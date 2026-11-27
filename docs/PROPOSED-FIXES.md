@@ -42,7 +42,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 **Add to Architecture → Scheduled jobs:**
 
-> **Reminder queue.** The phone works out every upcoming reminder (appointments, refills, bills, birthdays) for the next 30 days and uploads a list of `{fireAt (UTC), text, tag}` entries, replacing the previous list. Text for vault items is generic ("A bill is due tomorrow"). The Worker never learns which bill or drug. A cron job every **5 minutes** sends whatever is due. If a phone hasn't uploaded in 7 days, the queue keeps working from the last list, and the helper gets a stale-sync alert (Fix 19).
+> **Reminder queue.** The phone works out every upcoming reminder (appointments, refills and birthdays; bills have no reminders, Fix 8) for the next 30 days and uploads a list of `{fireAt (UTC), text, tag}` entries, replacing the previous list. Text for vault items is generic ("A refill is coming up"). The Worker never learns which bill or drug. A cron job every **5 minutes** sends whatever is due. If a phone hasn't uploaded in 7 days, the queue keeps working from the last list, and the helper gets a stale-sync alert (Fix 19).
 
 **Data model.** `reminder_queue` (Worker: householdId, fireAt, text, tag, sent). Remove "daily reminder sweep" from the parts table; make it "Reminder sender, every 5 minutes."
 
@@ -117,22 +117,53 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 ## B. Data model and spec gaps
 
-### Fix 8 — Regular bills and a "Paid" state
+### Fix 8 — Bills: next due date, Paid or Due, and what's spoken for (decided)
 
 **Problem.** Today and the prototype show "Electric due $118" and "Water due," but there's no table for non-card bills, and nothing can be marked paid, so a paid bill stays on Today.
 
+**Rules (from her):** every bill is marked paid by hand. No autopay handling and no bill reminders. The app tracks each bill's next due date and whether it's **Paid** or **Due**, and shows how much is due before her next paycheck.
+
 **Add to Money:**
 
-> - **Bills:** Money → Bills lists every regular bill: payee, usual amount (or "varies"), due rule (day of month, or every N months), autopay yes/no, and the account it's paid from. Card payments show up here automatically from each card's due day.
-> - **Paid:** each due bill on Today has a **Paid** button. One tap marks this cycle paid, with an undo. Paid bills drop off Today. Autopay bills show as "Autopay · Dec 4" and mark themselves paid on the due date.
-> - Bills due, the which-card ranking and pay-week totals all use the unpaid amounts.
+> - **Bills:** Money → Bills lists every regular bill and card payment: name, amount (or "varies"), how often it's due (monthly on a day, every N months), and its **next due date**. Card payments appear automatically from each card's due day and minimum payment.
+> - **Paid or Due:** each bill shows one of two states, in words and color:
+>   - **Due Dec 4 · $118**: not paid yet. Once the date passes it stays Due and adds "· was due Dec 4" in amber, so it can't be missed.
+>   - **Paid Dec 1 · next due Jan 4**: one tap on **Paid** marks it, with an undo. The next due date moves forward by itself.
+> - **Amounts that change:** for a bill marked "varies" (electric, water), **Paid** asks for the amount, prefilled from last time. Until then it shows "about $118," from the last payment. For a card, it shows the minimum payment unless she types the amount she plans to pay.
+> - **No automatic anything:** nothing is ever marked paid without her tap, and bills send no push notifications. They show on Today and in Money only.
+>
+> **Until my next paycheck.** At the top of Money → Bills, and as a card on Today:
+>
+> > **Until payday Fri, Dec 18 (12 days)**
+> > Due $193 · Paid $35 · **Still due $158**
+> > Discover · Due Dec 2 · $35 → Paid
+> > Electric · Due Dec 4 · about $118
+> > Water · Due Dec 15 · $40
+>
+> The window runs from today to the day before her next payday (from `pay_schedule`). Bills that are past due and still unpaid are always included, at the top. Tapping **Next pay period** shows the period after that, so she can look ahead.
+>
+> **What's spoken for, when she gets paid.** In the tithe calculator, after **I got paid** → amount, the screen shows the whole paycheck before she records it:
+>
+> > **Paycheck $1,200**
+> > First tithe (10%) · $120
+> > Second tithe (10%) · $120
+> > Bills due before your next payday (Jan 1) · $273
+> > **Left after tithes and bills · $687**
+>
+> - "Bills due before your next payday" covers today through the day before the following payday, plus any past-due bills, and counts only bills still marked Due. Tapping the line lists them.
+> - If bills and tithes add up to more than the paycheck, the last line turns amber: "$54 more than this paycheck." It's information only; nothing is blocked.
+> - **Record both** saves the tithe entries as before. The bills stay Due until she marks each one Paid.
+> - These are her own numbers, not advice, and the screen carries the Money note: "Estimates to help you plan."
 
 **Data model.**
 
 | Table | Key fields |
 | --- | --- |
-| bills | payeeContactId, name, amount, amountVaries, dueRule (recurrence, Fix 10), autopay, fromAccountId, active |
-| bill_payments | billId or accountId, cycleDate, paidOn, amount |
+| bills | name, payeeContactId (optional), amount, amountVaries, dueRule (recurrence, Fix 10), nextDue, active. Card payments are generated from `accounts` (dueDay, minPayment, plannedPayment) instead of being typed twice. |
+| bill_payments | billId or accountId, dueDate (the cycle it paid), paidOn, amount |
+| pay_schedule | frequency (weekly, biweekly, semimonthly), next payday, usual paycheck (prefills the tithe calculator) |
+
+Status is worked out, not stored: **Paid** when a `bill_payments` row exists for the current due date, otherwise **Due**. Marking paid adds the row and moves `nextDue` forward. Undo removes the row and moves it back.
 
 ### Fix 9 — Events can be done, cancelled, or moved
 
@@ -215,7 +246,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 | 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push |
 | 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset cutoff, almanac, Winter Friday prompt | Sets a week, moves lunch with the buttons, answers the winter prompt |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
-| 4 — Money | Accounts, bills and Paid (Fix 8), bills by pay week, payoff, which-card; optional bank sync at the end | Marks a bill paid; picks a card for a planned purchase |
+| 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card; optional bank sync at the end | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
 | 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
 | 6 — Records + extras | Birthdays, medical history, visits, labs and compares, event expenses, Bible study, desserts | Prints a visit history; marks a chapter studied |
 | 7 — Groceries + recipes | Stores and rules, list, Kroger API, AI deal search, recipe box | Builds a list grouped by store |
@@ -299,10 +330,10 @@ Also:
 
 ### Additions to Open questions
 
-- [ ] Does she need reminders to **take** doses, or only to refill?
-- [ ] Which bills are on autopay, and which does she pay by hand?
+- [x] No reminders to take doses
+- [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
 - [ ] Does she travel for the Feast every year, and to where (Fix 11)?
-- [ ] Is your phone an iPhone? Web Push on iOS works only for an installed PWA, which affects the Help button.
+- [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
 - [x] Tithe year starts the day after the Last Great Day
 - [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
@@ -317,4 +348,4 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
-| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills with a Paid state; event status; one recurrence model; sunset by location; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
+| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset by location; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
