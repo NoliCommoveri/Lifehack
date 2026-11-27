@@ -201,7 +201,8 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - `feast_expenses` → `second_tithe_expenses` (date, holyDayId, category, amount, overAmount, note, receipt photo key).
 - **Second tithe balance** is computed, never stored: all second tithe entries − all second tithe expenses (minus overAmount), across every year. Carry-over is the balance on the last day of the previous tithe year.
 - No `titheYearStart` setting: each tithe year is computed from `holy_days` as the day after one Last Great Day through the next Last Great Day. Second tithe expenses carry `holyDayId`, which ties late-logged Feast expenses to the right year.
-- Add `titheYearStartsAfter` to Settings (`lastGreatDay` by default, `tabernaclesDay7` as the alternative) only if she answers the open question that way.
+- **Holy-day seed:** `holy_days` ships with every COGWA holy day for **5 years ahead** (2027 through 2031), plus the 2026 Last Great Day (Oct 3, 2026) so the current tithe year has its start date. Dates are copied from COGWA's published festival calendar (members.cogwa.org/calendars/festival-calendar), never calculated, and a unit test checks that Tabernacles in each year matches the Hebrew calendar.
+- **Keeping 5 years ahead:** each year after the Feast, the helper's screen shows "Add the 2032 holy days from COGWA's calendar," so the table always runs 5 years ahead. Holy days are shared data, so one update covers every household.
 - `event_budgets.paidFrom` drops the "second tithe" option; second tithe is reachable only through `second_tithe_expenses`.
 
 ### Fix 14 — Write the roadmap down
@@ -303,8 +304,8 @@ Also:
 - [ ] Does she travel for the Feast every year, and to where (Fix 11)?
 - [ ] Is your phone an iPhone? Web Push on iOS works only for an installed PWA, which affects the Help button.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
-- [ ] Does the tithe year start after the Last Great Day (assumed), or after the seventh day of Tabernacles, before the Last Great Day?
-- [ ] How many years of the COGWA calendar should be preloaded? COGWA usually publishes a few years ahead.
+- [x] Tithe year starts the day after the Last Great Day
+- [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
 - [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
 - [ ] If she spends past her second tithe, should the app record the extra as her own money (Fix 13's default), or not let her log it?
 - [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
