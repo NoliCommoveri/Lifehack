@@ -1,6 +1,12 @@
-# Proposed fixes — Mom's Life Scheduler v0.8 → v0.9
+# Proposed fixes — Lifehack v0.8 → v0.9
 
-Each fix gives the problem, the proposed replacement text or spec, the data model changes, and the phase it belongs in. Items marked **Decision** need your call before they can go into the doc. Everything else can be pasted in as written.
+Each fix gives the problem, the proposed replacement text or spec, the data model changes, and the phase it belongs in. Everything can be pasted into the doc as written.
+
+**Decisions made (Nov 27):**
+- **Name:** the app is **Lifehack**. Use it everywhere the doc says "Mom's Life Scheduler" and the prototype says "My Days."
+- **Encryption:** encrypt everything (Fix 4), as long as it stays fast and light on data on a low-cost phone.
+- **PIN:** stays on the phone (Fix 6).
+- **Second tithe:** rolls over to the next year, and can pay for any holy day, not just the Feast (Fix 13).
 
 ---
 
@@ -40,17 +46,42 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 **Data model.** `reminder_queue` (Worker: householdId, fireAt, text, tag, sent). Remove "daily reminder sweep" from the parts table; make it "Reminder sender, every 5 minutes."
 
-### Fix 4 — Stop leaking appointment and contact details (**Decision**)
+### Fix 4 — Encrypt everything (decided)
 
 **Problem.** D1 holds readable doctor names, reasons, notes, birthdays and other people's phone numbers. That contradicts the overview, and the two-tier rule ("a note's tier follows its target") is a source of bugs.
 
-**Option A (recommended): encrypt every user record.** Keep record-by-record sync, but each record's body is AES-GCM encrypted with the vault key. D1 sees only `{id, householdId, table, seq, updatedAt, deleted, ciphertext}`. The Worker keeps plaintext only for shared data (holy days, deals cache, recipe imports) and the reminder queue (Fix 3). The "Private vault" as a separate whole-file package goes away, and so does the tier column in every table. Server-side features don't need the data: reminders come from the queue, and deal matching runs on the phone against the shared deals cache.
+**Decision: encrypt every user record.** Keep record-by-record sync, but each record (table name included) is AES-GCM encrypted with the household key before it leaves the phone. D1 sees only `{id, householdId, seq, deleted, ciphertext}`, so it can't even tell a blood sugar reading from a grocery item. The Worker keeps plaintext only for shared data (holy days, deals cache, recipe imports) and the generic reminder queue (Fix 3). The whole-file "Private vault" package and the tier column on every table go away. Deal matching runs on the phone against the shared deals cache.
 
-**Option B (smaller change): move the sensitive fields.** Events keep type, start, end and repeat in the cloud. contactId, reasonId and notes move to the vault. Contacts and birthdays move to the vault.
+**Replace the overview's privacy sentence with:**
 
-**Text to replace the overview's privacy sentence (with Option A):**
+> The Worker stores her records but can't read them. Everything she enters is encrypted on her phone before it syncs. The Worker can read only shared data (holy days and store deals) and the generic text of upcoming reminders.
 
-> The Worker stores her records but can't read them. Everything she enters is encrypted on her device before it syncs. The Worker can read only shared data (holy days and store deals) and the generic text of upcoming reminders.
+**Replace the "Sync, privacy and the support door" intro and tier table with:**
+
+> All of her data is encrypted on her devices and syncs record by record. There are no tiers. What changes is which screens ask for her fingerprint:
+>
+> | Screens | Opens with |
+> | --- | --- |
+> | Today, Calendar, Groceries, Recipes, Desserts, Bible study | A device key, so they can open without unlocking if she chooses (her setting) |
+> | Money, Tithes, Health, Meds, Medical records, Passwords | Fingerprint, face or PIN, every time the app locks |
+>
+> Both keys come from the same household key on the server side, so sync doesn't care which is which. The device key is stored as a non-extractable WebCrypto key on the phone. It keeps the server and anyone on the network out, but it protects less than the fingerprint if someone gets the phone itself unlocked, which is why money and health always ask.
+
+**Keeping it fast and light on a low-cost phone.** Encryption is not the expensive part. WebCrypto's AES-GCM is built into Chrome and uses the phone's hardware AES support, which almost every Android phone sold in the last several years has. A record is a few hundred bytes, so encrypting or decrypting one takes a fraction of a millisecond. The design rules that keep it that way:
+
+> - **Decrypt only what's on screen.** On the phone, each record is stored encrypted, with a few plain index fields (table, date, updated) that never leave the device. Today reads only today's and the next 7 days' records by date and decrypts those, typically under 50 records. Other screens decrypt their own records when opened.
+> - **Batch work off the main thread.** Full decrypts (search, printing a year of visits, a full resync) run in a Web Worker, so taps never stall.
+> - **Unlock once per session.** The fingerprint unwraps the key once; it stays in memory until the app locks (5 minutes in the background by default).
+> - **Performance gate (every phase):** on a low-cost Android phone (about $100–150, 3–4 GB of RAM), Today appears in under 1.5 seconds from a cold start, unlock takes under 1 second, and a tap answers in under 100 ms. If an older Samsung is in the family, use that as the test phone.
+
+**Mobile data.** Encryption adds about 28 bytes per record, plus about a third more when it's sent as text. What actually uses data is photos and app updates, so the rules are about those:
+
+> - **Sync sends only changes**, never the whole database. A normal day of use (a few appointments, readings and list items) is a few tens of kilobytes. My estimate for everyday use is **under 2 MB a month**, about what one short video clip uses.
+> - **Photos (receipts, recipes, lab reports) are shrunk on the phone** to about 1,600 px and 200–300 KB before encrypting.
+> - **Settings → Data use → Photos and updates only on Wi-Fi** is on by default. Text records still sync on mobile data, so her calendar stays current.
+> - **The app itself** (about 300–400 KB with Dexie and the font) downloads once and is cached by the service worker. Updates download only changed files, on Wi-Fi when that setting is on.
+> - **The weekly deals cache** (Phase 7) downloads once a week, a few kilobytes per store.
+> - **Settings → Data use** shows this month's sync total, so you can check the estimate against her real use.
 
 ### Fix 5 — Conflict ordering that doesn't trust the phone's clock
 
@@ -62,13 +93,17 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 > - Tombstones stay 90 days. A device whose cursor is older than the oldest kept tombstone does a **full resync**: it downloads every live record and drops anything local the server doesn't have, after first uploading local changes newer than its cursor.
 > - Upload on `visibilitychange` (app hidden), not only after a 10-second wait, so a change isn't stuck if Android closes the tab.
 
-### Fix 6 — PIN that can't be cracked offline (**Decision**)
+### Fix 6 — PIN stays on the phone (decided)
 
-**Problem.** 10⁶ PINs through PBKDF2 can be tried offline in seconds. The 5-try lockout exists only in the UI.
+**Problem.** 10⁶ PINs through PBKDF2 can be tried offline in seconds by someone who copies the phone's storage. No setting changes that without involving the server.
 
-**Option A (recommended): server-assisted PIN.** The PIN unlock key = HKDF(PBKDF2(PIN), serverShare). The Worker holds `serverShare` per device and releases it only to a valid device token, at most 5 tries per hour and 10 total before it's deleted. Copied phone storage is then useless without the Worker. Cost: no PIN unlock offline; fingerprint (PRF) still works offline.
+**Decision:** the PIN works entirely on the phone, including offline. The wait after wrong tries costs nothing to keep, so it stays; it stops someone guessing on the phone itself, which is the real risk.
 
-**Option B: keep the local PIN** and say plainly in the doc that it only protects against a casual person holding the phone, not against someone who copies its storage.
+**Replace the "PIN backup" bullet with:**
+
+> - **PIN backup:** 6 digits, checked on the phone, works with no signal. The PIN is turned into a key with PBKDF2 (WebCrypto, 600,000 rounds) that wraps the household key. After 5 wrong tries the wait starts at 1 minute and doubles each time; after 10, only the fingerprint or the recovery sheet opens it. This stops someone guessing at her phone. It doesn't stop a person who copies the phone's raw storage with special tools, which is why fingerprint is the main lock and the PIN is the backup.
+
+**PBKDF2 rounds on a cheap phone:** 600,000 rounds takes about half a second to a second on a low-cost phone, and runs only when she uses the PIN. Measure it on the test phone in Phase 0 and lower it to keep the PIN under 1.5 seconds.
 
 ### Fix 7 — Say honestly what the helper can do
 
@@ -142,23 +177,29 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 > **Desktop (wider than 900 px):** a left sidebar with every switched-on module replaces the bottom menu. Today becomes a two-column dashboard (work timeline across the top, then Coming up, Bills by pay week, Tithes, Blood sugar, Refills and Shopping). Each card is the same component as on the phone, just laid out side by side. Desktop is mainly for the helper and for printing; every feature still works on the phone. Between 600 and 900 px (tablet), the phone layout gets two columns of cards.
 
-### Fix 13 — Feast budget is limited to second tithe
+### Fix 13 — Second tithe: holy days only, rolls over (decided)
 
-**Replace the Tithes bullets "Second tithe budget," "Feast expenses" and "Saved vs. budget" with:**
+**Rules (from her):** second tithe is spent only on holy days. The Feast of Tabernacles is the biggest, but Passover, Unleavened Bread, Pentecost, Trumpets, Atonement and the Last Great Day can use it too. Whatever's left at the end of the tithe year carries into the next year.
 
-> - **Feast money:** what she can spend at the Feast is her second tithe, nothing else. The Tithes screen shows **Saved $2,880 · about $3,240 by the Feast**. The projection is paydays left before the Feast × her usual second tithe, from `pay_schedule`.
-> - **Plan the Feast:** she splits her Feast money across categories (Lodging, Food, Entertainment, Gifts, Travel, Other, or her own), by dollars or by percent, and a line shows **Not planned yet: $340**. If the plan adds up to more than she'll have, the total turns amber: "Your plan is $160 more than your second tithe." Nothing stops her saving it, but it never shows as on track.
-> - **Feast expenses:** **Add Feast expense** → category → amount → Save. Every Feast expense comes out of second tithe. The Feast event has no "paid from" choice.
-> - **At the Feast:** the main number is **Second tithe left: $612**, with each category's spent-of-planned underneath.
-> - **Going over:** if an expense is more than what's left, she sees "This is $40 more than your second tithe left," and the extra $40 is recorded as **from my own money**, kept separate from tithe totals.
-> - **After the Feast:** leftover second tithe follows her setting (see the open questions: carry into next year, or record where it went).
-> - **Countdown tile:** "323 days to the Feast · $2,880 saved."
+**Replace the Tithes bullets "Running totals," "Second tithe budget," "Feast expenses" and "Saved vs. budget" with:**
+
+> - **Second tithe balance:** one running number that never resets: **Second tithe: $2,880**. Under it: "Carried from last year $310 · Saved this year $2,570 · Spent this year $0." Tap to see every entry and expense behind it.
+> - **First tithe** keeps its "paid this tithe year" total, which does start over each tithe year.
+> - **Spending it:** only holy days can be paid from second tithe. Every holy day on the calendar gets **+ Second tithe expense** (category → amount → Save). Ordinary events don't offer second tithe at all.
+> - **Plan the year's holy days:** Tithes → **Plan** lists the year's holy days in order, each with a planned amount. The Feast splits further into categories (Lodging, Food, Entertainment, Gifts, Travel, Other, or her own), by dollars or percent. A line at the bottom shows **Not planned yet: $340**.
+> - **Will I have enough?** The app projects her balance on each holy day: today's balance, plus paydays before that day × her usual second tithe (from `pay_schedule`), minus what she's planned for earlier holy days. The Feast line reads "About $3,240 by the Feast, after $120 planned for Passover and Pentecost." If the plan adds up to more than she'll have, it turns amber: "Your plan is $160 more than your second tithe will be." She can still save it, but it never shows as on track.
+> - **At the Feast:** the main number is **Second tithe left: $612**, with each category's spent-of-planned underneath. **Add Feast expense** stays one-handed and works offline.
+> - **Going over:** if an expense is more than what's left, she sees "This is $40 more than your second tithe left," and the extra $40 is recorded as **from my own money**, kept out of tithe totals. (Default; see open questions.)
+> - **New tithe year:** on the first day of her tithe year, the app shows "Your second tithe carried over: $310" and starts the year's first tithe total at zero. Nothing is moved or lost; the carry-over is just the balance.
+> - **Countdown tile:** "323 days to the Feast · $2,880 second tithe."
 
 **Data model.**
-- `feast_budget` → `feast_plan` (vault: year, category, amount or percent).
-- `feast_expenses` gains `overAmount` (the part paid from her own money).
-- Add a computed second tithe balance: second tithe entries − Feast expenses (excluding overAmount), per tithe year.
-- `event_budgets.paidFrom` can't be "second tithe" for any event except the Feast (and other holy days, if she says so).
+- `tithe_entries` unchanged (date, paycheck, basis, first amount, second amount).
+- `feast_budget` → `holy_day_plan` (year, holyDayId, category (Feast only, optional), amount or percent).
+- `feast_expenses` → `second_tithe_expenses` (date, holyDayId, category, amount, overAmount, note, receipt photo key).
+- **Second tithe balance** is computed, never stored: all second tithe entries − all second tithe expenses (minus overAmount), across every year. Carry-over is the balance on the last day of the previous tithe year.
+- Settings gains `titheYearStart` (month-day).
+- `event_budgets.paidFrom` drops the "second tithe" option; second tithe is reachable only through `second_tithe_expenses`.
 
 ### Fix 14 — Write the roadmap down
 
@@ -166,12 +207,12 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 | Phase | Builds | Gate (she does it alone, on her phone) |
 | --- | --- | --- |
-| 0 — Foundations | Repo, Pages + Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, **installed PWA + storage persistence (Fix 16)**, unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), test harness (Fix 21) | Opens the app from the home screen icon with her fingerprint; you test the recovery sheet on a spare device |
+| 0 — Foundations | Repo, Pages + Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, **installed PWA + storage persistence (Fix 16)**, unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), test harness (Fix 15), data-use counter (Fix 4) | Opens the app from the home screen icon with her fingerprint; you test the recovery sheet on a spare device; the low-cost test phone meets the performance gate (Fix 4) |
 | 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push |
 | 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset cutoff, almanac, Winter Friday prompt | Sets a week, moves lunch with the buttons, answers the winter prompt |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
 | 4 — Money | Accounts, bills and Paid (Fix 8), bills by pay week, payoff, which-card; optional bank sync at the end | Marks a bill paid; picks a card for a planned purchase |
-| 5 — Tithes + holy days | Calculator, totals, Feast plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
+| 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
 | 6 — Records + extras | Birthdays, medical history, visits, labs and compares, event expenses, Bible study, desserts | Prints a visit history; marks a chapter studied |
 | 7 — Groceries + recipes | Stores and rules, list, Kroger API, AI deal search, recipe box | Builds a list grouped by store |
 | 8 — Friends | Invites, household setup, export and delete, privacy note, compliance check (Fix 24) | One friend sets up her own household without you |
@@ -239,7 +280,7 @@ Passwords, if built, is an optional add-on after Phase 3.
 Also:
 - **Winter Friday prompt:** compare the **cutoff** (sunset − buffer), not sunset, with her end time, in the prototype's Desktop card as well as the code. Per the spec, it should have asked in early November for a 5:00 end.
 - **Help button:** make it work in the next prototype round, even if it only shows "Ray will get a message: Mom asked for help on Today." It's the button she most needs to trust.
-- **Name:** pick one, "My Days" (the prototype) or "Life Scheduler" (the doc), and use it on the lock screen, icon and print headers.
+- **Name:** "Lifehack" everywhere: lock screen ("Lifehack is locked"), home screen icon, manifest `name` and `short_name`, page titles, print headers and push notifications.
 
 ---
 
@@ -258,15 +299,16 @@ Also:
 - [ ] Which bills are on autopay, and which does she pay by hand?
 - [ ] Does she travel for the Feast every year, and to where (Fix 11)?
 - [ ] Is your phone an iPhone? Web Push on iOS works only for an installed PWA, which affects the Help button.
-- [ ] Can second tithe also pay for other holy days (a Passover or Pentecost meal), or only the Feast of Tabernacles?
-- [ ] What happens to second tithe left over after the Feast: carried into next year, or given or recorded elsewhere?
+- [ ] When does her tithe year start (Fix 13's `titheYearStart`)?
+- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
 - [ ] If she spends past her second tithe, should the app record the extra as her own money (Fix 13's default), or not let her log it?
-- [ ] Fix 4: encrypt everything (A) or move only the sensitive fields (B)?
-- [ ] Fix 6: server-assisted PIN (A) or a local-only PIN with the stated limits (B)?
-- [ ] App name: "My Days" or "Life Scheduler"?
+- [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
+- [x] PIN: stays on the phone (Fix 6)
+- [x] Second tithe: rolls over each year and pays for any holy day (Fix 13)
+- [x] App name: Lifehack
 
 ### Changelog entry
 
 | Date | Version | Change |
 | --- | --- | --- |
-| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; record-level encryption (proposed); clock-safe sync; bills with a Paid state; event status; one recurrence model; sunset by location; desktop layout; Feast budget limited to second tithe; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; prototype size fixes; continuity and compliance risks |
+| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills with a Paid state; event status; one recurrence model; sunset by location; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
