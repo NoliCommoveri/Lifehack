@@ -189,7 +189,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 > - **Plan the year's holy days:** Tithes → **Plan** lists the year's holy days in order, each with a planned amount. The Feast splits further into categories (Lodging, Food, Entertainment, Gifts, Travel, Other, or her own), by dollars or percent. A line at the bottom shows **Not planned yet: $340**.
 > - **Will I have enough?** The app projects her balance on each holy day: today's balance, plus paydays before that day × her usual second tithe (from `pay_schedule`), minus what she's planned for earlier holy days. The Feast line reads "About $3,240 by the Feast, after $120 planned for Passover and Pentecost." If the plan adds up to more than she'll have, it turns amber: "Your plan is $160 more than your second tithe will be." She can still save it, but it never shows as on track.
 > - **At the Feast:** the main number is **Second tithe left: $612**, with each category's spent-of-planned underneath. **Add Feast expense** stays one-handed and works offline.
-> - **Going over:** if an expense is more than what's left, she sees "This is $40 more than your second tithe left," and the extra $40 is recorded as **from my own money**, kept out of tithe totals. (Default; see open questions.)
+> - **Going over:** if an expense is more than what's left, she sees "This is $40 more than your second tithe left," and the extra $40 is recorded as **from my own money**, kept out of tithe totals. She can still save the whole expense in one step; the app never blocks it. Money → Spending by event shows it as "Feast 2027 · $40 from my own money."
 > - **New tithe year:** her tithe year runs from the end of one Feast to the end of the next, using the COGWA festival calendar. The new year starts the day after the Last Great Day; for example, the 2026–27 tithe year began Sun, Oct 4, 2026 and ends Sat, Oct 23, 2027. So each year's second tithe builds up all year and the Feast at the end spends it. That morning the app shows "A new tithe year started. Your second tithe carried over: $310," and first tithe paid starts again at zero. Nothing is moved or lost; the carry-over is just the balance.
 > - **Where the dates come from:** the start date isn't a fixed day of the year, because the Feast moves. It's read from the preloaded COGWA holy-day table (`holy_days`). For years past the end of the table, the app works out the date from the Hebrew calendar built into the browser (Tabernacles always matches it; only Pentecost differs), marks it "estimated," and asks you to confirm it when COGWA publishes that year's calendar.
 > - **Expenses on the last days:** a Feast or Last Great Day expense always counts in the tithe year whose Feast it belongs to, even if she logs it a day or two later.
@@ -307,7 +307,7 @@ Also:
 - [x] Tithe year starts the day after the Last Great Day
 - [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
 - [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
-- [ ] If she spends past her second tithe, should the app record the extra as her own money (Fix 13's default), or not let her log it?
+- [x] Spending past her second tithe: the extra is recorded as her own money (Fix 13)
 - [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
 - [x] PIN: stays on the phone (Fix 6)
 - [x] Second tithe: rolls over each year and pays for any holy day (Fix 13)
