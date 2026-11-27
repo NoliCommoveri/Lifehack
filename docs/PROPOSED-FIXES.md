@@ -201,7 +201,8 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 > - Settings holds `homeLat`, `homeLng` and `timeZone` (IANA, such as "America/Chicago"). At setup the app asks once for her location to fill these in, or she types her zip code instead. It never uses her location again.
 > - Friday cutoffs, the sunset almanac and the Winter Friday prompt all use home.
-> - Holy days just say "begins at sunset" with no time, so nothing is wrong when she's away for the Feast.
+> - When the evening before a holy day is a workday, the work card shows the same kind of stop time as Fridays, from home ("Stop by 6:12 pm · Trumpets begins at sunset").
+> - On the calendar, holy days just say "begins at sunset" with no time, so nothing is wrong when she's away for the Feast.
 > - Server-side reminders (Fix 3) are sent in UTC, worked out on the phone in her home time zone.
 
 ### Fix 12 — Desktop layout
