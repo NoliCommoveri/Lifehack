@@ -193,14 +193,16 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 `custom_items` and `dessert_deliveries.seriesId` are replaced by events with a recurrence.
 
-### Fix 11 — Sunset and time zone follow where she is
+### Fix 11 — Sunset from home only, plus her time zone (decided)
 
-**Add to Work schedule → Friday sunset, and to Settings:**
+**Decision:** sunset matters only for her work cutoff, and she doesn't work during the Feast, so sunset is always worked out for her home. No travel mode and no location tracking.
 
-> - Settings holds `homeLat`, `homeLng` and `timeZone` (IANA, such as "America/Chicago"), set from the phone at setup.
-> - Any event can carry its own location. During an event that has a location, such as the Feast, sunset for Fridays and holy days is worked out for that place. Today shows "Sunset here (Branson) 6:31."
-> - **I'm traveling** in Settings uses the phone's current location for sunset until she turns it off. It asks permission once and never tracks in the background.
-> - Server-side reminders (Fix 3) are already in UTC, worked out on the phone in her time zone.
+**Add to Settings:**
+
+> - Settings holds `homeLat`, `homeLng` and `timeZone` (IANA, such as "America/Chicago"). At setup the app asks once for her location to fill these in, or she types her zip code instead. It never uses her location again.
+> - Friday cutoffs, the sunset almanac and the Winter Friday prompt all use home.
+> - Holy days just say "begins at sunset" with no time, so nothing is wrong when she's away for the Feast.
+> - Server-side reminders (Fix 3) are sent in UTC, worked out on the phone in her home time zone.
 
 ### Fix 12 — Desktop layout
 
@@ -332,7 +334,7 @@ Also:
 
 - [x] No reminders to take doses
 - [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
-- [ ] Does she travel for the Feast every year, and to where (Fix 11)?
+- [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
 - [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
 - [x] Tithe year starts the day after the Last Great Day
@@ -348,4 +350,4 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
-| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset by location; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
+| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
