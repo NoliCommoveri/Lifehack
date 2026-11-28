@@ -1,17 +1,165 @@
-// Money math. These are estimates to help her plan, not advice.
-import { addDays } from './dates.js';
+// Money math (Phase 4). These are estimates to help her plan, not advice.
+//
+// A bill (table 'bills'), Fix 8:
+//   { name, amount, varies, every (months: 1, 2, 3, 6 or 12), rule (recurrence, Fix 10),
+//     nextDue: 'YYYY-MM-DD', payeeId, notes, payments: [{ due, paidOn, amount }] }
+// A card (table 'accounts', kind 'card'). Its payment shows with the bills, so it's never typed twice:
+//   { kind: 'card', name, last4, apr, promoApr, promoEnds, dueDay (1-28 | -1), minPayment,
+//     plannedPayment, nextDue, notes, payments: [{ due, paidOn, amount }] }
+// Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
+// the payments, never stored. Marking paid adds a payment and moves nextDue forward.
+import { addDays, parseISO, toISO, daysInMonth } from './dates.js';
+import { nextAfter } from './recurrence.js';
 
-// Monthly payment and total interest for paying balance B over n months at APR %.
-export function payoff(balance, aprPercent, months) {
-  if (months <= 0) throw new Error('months must be at least 1');
-  if (!aprPercent) return { payment: balance / months, interest: 0 };
-  const r = aprPercent / 100 / 12;
-  const payment = (balance * r) / (1 - Math.pow(1 + r, -months));
-  return { payment, interest: payment * months - balance };
+const round2 = (v) => Math.round(v * 100) / 100;
+const USD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const USD2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// "$118", "$131.20", "$1,200": cents only when there are some. usd2 always shows them.
+export const usd = (v) => (Math.round((v || 0) * 100) % 100 ? USD2 : USD0).format(v || 0);
+export const usd2 = (v) => USD2.format(v || 0);
+export const EVERY_CHOICES = [[1, 'Every month'], [2, 'Every 2 months'], [3, 'Every 3 months'], [6, 'Every 6 months'], [12, 'Every year']];
+export const everyText = (n) => (EVERY_CHOICES.find(([m]) => m === n) || [0, `Every ${n} months`])[1];
+
+// The same day n months later; the 31st lands on the last day of shorter months.
+export function addMonths(iso, n, day = parseISO(iso).d) {
+  const a = parseISO(iso), i = a.m - 1 + n;
+  const y = a.y + Math.floor(i / 12), m = ((i % 12) + 12) % 12 + 1;
+  const dim = daysInMonth(y, m);
+  return toISO(y, m, day === -1 ? dim : Math.min(day, dim));
 }
 
-// A promo APR that ends partway through is worked month by month; that comes
-// with the Money phase (Phase 4), with its own tests.
+// The first date on or after `from` that falls on day-of-month `day` (-1 = last day).
+export function nextOnDay(from, day) {
+  const a = parseISO(from);
+  const here = addMonths(toISO(a.y, a.m, 1), 0, day);
+  return here >= from ? here : addMonths(toISO(a.y, a.m, 1), 1, day);
+}
+
+// ---- cleaning what the forms send. Each returns { record } or { error } in her words. ----
+const money = (v) => { const t = String(v ?? '').replace(/[$,\s]/g, ''); const n = t === '' ? NaN : Number(t); return Number.isFinite(n) ? round2(n) : NaN; };
+const text = (v, max) => String(v || '').trim().slice(0, max);
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount) })).slice(-36);
+
+export function emptyBill(today) {
+  return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', payments: [] };
+}
+
+export function cleanBill(b) {
+  const name = text(b.name, 60);
+  if (!name) return { error: 'Type the name of the bill first, like Electric.' };
+  const amount = money(b.amount);
+  if (!(amount > 0 && amount < 100000)) return { error: b.varies ? 'Type about how much it usually is.' : 'Type how much it is.' };
+  const every = [1, 2, 3, 6, 12].includes(Number(b.every)) ? Number(b.every) : 1;
+  if (!isDate(b.nextDue)) return { error: 'Pick the day it’s due next.' };
+  return { record: {
+    name, amount, varies: !!b.varies, every, nextDue: b.nextDue,
+    rule: { freq: 'monthly', interval: every, anchor: b.nextDue },
+    payeeId: b.payeeId || '', notes: text(b.notes, 300), payments: cleanPayments(b.payments),
+  } };
+}
+
+export function emptyCard(today) {
+  return { kind: 'card', name: '', last4: '', apr: '', promoApr: '', promoEnds: '', dueDay: Number(today.slice(8)) > 28 ? -1 : Number(today.slice(8)), minPayment: '', plannedPayment: '', nextDue: '', notes: '', payments: [] };
+}
+
+export function cleanCard(c, today) {
+  const name = text(c.name, 40);
+  if (!name) return { error: 'Type the card’s name, like Discover.' };
+  const last4 = String(c.last4 || '').replace(/\D/g, '');
+  if (last4 && last4.length !== 4) return { error: 'Type only the last 4 numbers of the card, or leave it empty.' };
+  const apr = money(c.apr);
+  if (!(apr >= 0 && apr < 100)) return { error: 'Type the card’s interest rate (APR), like 24.99. It’s on the statement.' };
+  const hasPromo = String(c.promoApr ?? '') !== '' || !!c.promoEnds;
+  const promoApr = hasPromo ? money(c.promoApr || 0) : null;
+  if (hasPromo && !(promoApr >= 0 && promoApr < 100)) return { error: 'Type the special rate, like 0.' };
+  if (hasPromo && !isDate(c.promoEnds)) return { error: 'Pick the day the special rate ends.' };
+  const dueDay = Number(c.dueDay);
+  if (!(dueDay === -1 || (dueDay >= 1 && dueDay <= 28))) return { error: 'Pick the day the payment is due each month.' };
+  const minPayment = money(c.minPayment);
+  if (!(minPayment >= 0 && minPayment < 100000)) return { error: 'Type the minimum payment. It’s on the statement.' };
+  const planned = String(c.plannedPayment ?? '') === '' ? null : money(c.plannedPayment);
+  if (planned != null && !(planned >= 0 && planned < 100000)) return { error: 'Type what you plan to pay, or leave it empty.' };
+  // A new due day moves the next due date; otherwise it stays where Mark paid put it.
+  const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
+    ? c.nextDue : nextOnDay(today, dueDay);
+  return { record: {
+    kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '',
+    dueDay, minPayment, plannedPayment: planned, nextDue, notes: text(c.notes, 300), payments: cleanPayments(c.payments),
+  } };
+}
+
+// ---- bills and card payments as one list ----
+// payable = { id, table, card, name, amount, varies, nextDue, rule, payments, record }
+export function payables(bills, cards) {
+  const out = [];
+  for (const r of bills) {
+    const b = r.data;
+    out.push({ id: r.id, table: 'bills', card: false, name: b.name, amount: b.amount, varies: b.varies, nextDue: b.nextDue, rule: b.rule || { freq: 'monthly', interval: b.every || 1, anchor: b.nextDue }, payments: b.payments || [], record: b });
+  }
+  for (const r of cards) {
+    const c = r.data;
+    if (c.kind !== 'card' || !c.nextDue) continue;
+    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: c.plannedPayment ?? c.minPayment, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: c.payments || [], record: c });
+  }
+  return out;
+}
+
+export const lastPayment = (p) => (p.payments?.length ? p.payments[p.payments.length - 1] : null);
+
+// What a row shows: a varying bill says "about" the last amount paid.
+export function expected(p) {
+  if (p.varies) return { amount: lastPayment(p)?.amount ?? p.amount, about: true };
+  return { amount: p.amount, about: false };
+}
+
+// The due dates of a bill from its next due date on, up to `to` (at most 60).
+export function dueDates(p, to) {
+  const out = [];
+  for (let d = p.nextDue, i = 0; d && d <= to && i < 60; d = nextAfter(p.rule, d), i++) out.push(d);
+  return out;
+}
+
+// Marks the current due date paid. Returns the new record; never changes the old one.
+export function markPaid(record, rule, paidOn, amount) {
+  const pay = { due: record.nextDue, paidOn, amount: round2(amount) };
+  return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+}
+
+// One pay period: from `from` through `end` (the day before the next payday).
+// The current period (current: true) also lists bills past due, first, and what she paid
+// since `paidSince` (her last payday). A later period lists only what comes due in it.
+// Returns { rows: [{ p, state: 'late'|'due'|'paid', date, amount, about }], due, paid, still }.
+export function period(list, { from, end, paidSince = from, current = true }) {
+  const rows = [];
+  for (const p of list) {
+    if (current) for (const pay of p.payments) if (pay.paidOn >= paidSince && pay.paidOn <= end) rows.push({ p, state: 'paid', date: pay.paidOn, due: pay.due, amount: pay.amount, about: false });
+    const e = expected(p);
+    for (const d of dueDates(p, end)) {
+      if (d < from && !current) continue;
+      rows.push({ p, state: d < from ? 'late' : 'due', date: d, amount: e.amount, about: e.about });
+    }
+  }
+  const order = { late: 0, due: 1, paid: 1 };
+  rows.sort((a, b) => order[a.state] - order[b.state] || a.date.localeCompare(b.date) || a.p.name.localeCompare(b.p.name));
+  const sum = (s) => round2(rows.filter((r) => s.includes(r.state)).reduce((t, r) => t + r.amount, 0));
+  const still = sum(['late', 'due']), paid = sum(['paid']);
+  return { rows, still, paid, due: round2(still + paid) };
+}
+
+// Bills whose next due date comes after the period, for the "After payday" list.
+export function afterPeriod(list, rows, end) {
+  const shown = new Set(rows.map((r) => r.p.id));
+  return list.filter((p) => p.nextDue > end && !shown.has(p.id)).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+}
+
+// Bills due on each day from..to, for the calendar: { 'YYYY-MM-DD': [payable] }.
+export function dueByDay(list, from, to) {
+  const out = {};
+  for (const p of list) for (const d of dueDates(p, to)) if (d >= from) (out[d] ||= []).push(p);
+  return out;
+}
 
 // Fix 8: what's spoken for between a payday and the day before the next one.
 // bills: [{ name, nextDue: 'YYYY-MM-DD', amount, paid: boolean }]
@@ -30,4 +178,75 @@ export function paycheckView(paycheck, billsTotal, rate = 0.1) {
   return { first, second, bills: round2(billsTotal), left, short: left < 0 ? -left : 0 };
 }
 
-const round2 = (v) => Math.round(v * 100) / 100;
+// What she typed on the number pad: digits and one point, two decimals at most.
+export function padPress(s, k, max = 7) {
+  if (k === '⌫') return s.slice(0, -1);
+  if (k === '.') return s.includes('.') ? s : (s || '0') + '.';
+  if (s.includes('.') && s.split('.')[1].length >= 2) return s;
+  if (!s.includes('.') && s.replace(/^0+/, '').length >= max) return s;
+  return s === '0' ? k : s + k;
+}
+
+// ---- payoff and which card ----
+// Monthly payment and total interest for paying balance B over n months at APR %.
+export function payoff(balance, aprPercent, months) {
+  if (months <= 0) throw new Error('months must be at least 1');
+  if (!aprPercent) return { payment: balance / months, interest: 0 };
+  const r = aprPercent / 100 / 12;
+  const payment = (balance * r) / (1 - Math.pow(1 + r, -months));
+  return { payment, interest: payment * months - balance };
+}
+
+// Month by month, with a special rate that ends partway through: the same payment each month
+// pays it off in `months`. Month i's interest uses the special rate while the month ends on or
+// before promoEnds. Returns { payment, interest, doneOn, promoLeft (owed when the special rate
+// ends, if that comes before it's paid off), schedule: [{ month, date, rate, interest, balance }] }.
+export function payoffPlan(balance, card, months, startISO) {
+  if (!(months >= 1)) throw new Error('months must be at least 1');
+  const rates = [];
+  for (let i = 1; i <= months; i++) {
+    const date = addMonths(startISO, i);
+    const promo = card.promoApr != null && card.promoEnds && date <= card.promoEnds;
+    rates.push({ date, apr: promo ? card.promoApr : card.apr || 0 });
+  }
+  // Balance after n months is B·G − P·S, linear in P; solve for 0.
+  let G = 1, S = 0;
+  for (const r of rates) { const f = 1 + r.apr / 1200; G *= f; S = S * f + 1; }
+  const payment = (balance * G) / S;
+  const schedule = [];
+  let bal = balance, interest = 0, promoLeft = null;
+  rates.forEach((r, i) => {
+    const int = bal * (r.apr / 1200);
+    interest += int; bal = bal + int - payment;
+    schedule.push({ month: i + 1, date: r.date, rate: r.apr, interest: round2(int), balance: round2(Math.max(0, bal)) });
+    if (promoLeft == null && card.promoEnds && r.date <= card.promoEnds && rates[i + 1] && rates[i + 1].date > card.promoEnds) promoLeft = round2(Math.max(0, bal));
+  });
+  return { payment: round2(payment), interest: round2(interest), doneOn: rates[rates.length - 1].date, promoLeft, schedule };
+}
+
+// Which card for a planned purchase: least interest over the months she picks, then the lower
+// rate. Returns [{ id, card, plan, covered (the special rate lasts until it's paid off) }].
+export function rankCards(cards, amount, months, startISO) {
+  return cards.map((r) => {
+    const card = r.data || r, plan = payoffPlan(amount, card, months, startISO);
+    const covered = card.promoApr != null && !!card.promoEnds && plan.doneOn <= card.promoEnds;
+    return { id: r.id, card, plan, covered };
+  }).sort((a, b) => a.plan.interest - b.plan.interest || (a.card.apr || 0) - (b.card.apr || 0) || a.card.name.localeCompare(b.card.name));
+}
+
+const pct = (n) => `${Number(n).toString()}%`;
+const monthYear = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+export const rateText = (c) => (c.promoApr != null && c.promoEnds ? `${pct(c.promoApr)} until ${monthYear(c.promoEnds)}, then ${pct(c.apr)}` : pct(c.apr));
+
+// "Store card: 0% until March 2027, and you pay it off before then."
+export function bestText(ranked, today) {
+  const b = ranked[0];
+  if (!b) return '';
+  const promoLive = (c) => c.promoApr != null && c.promoEnds && c.promoEnds >= today;
+  if (b.covered && promoLive(b.card)) return `${b.card.name}: ${pct(b.card.promoApr)} until ${monthYear(b.card.promoEnds)}, and you pay it off before then.`;
+  if (ranked.length === 1) return `${b.card.name}: your only card here.`;
+  if (promoLive(b.card)) return `${b.card.name}: the least interest, even after its ${pct(b.card.promoApr)} ends in ${monthYear(b.card.promoEnds)}.`;
+  const promoOther = ranked.slice(1).find((r) => promoLive(r.card) && !r.covered);
+  if (promoOther) return `${b.card.name}: the least interest, because ${promoOther.card.name}’s ${pct(promoOther.card.promoApr)} ends before it’s paid off.`;
+  return `${b.card.name}: the lowest rate, so the least interest.`;
+}

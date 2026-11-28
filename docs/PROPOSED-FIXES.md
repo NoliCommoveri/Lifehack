@@ -181,6 +181,23 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 Status is worked out, not stored: **Paid** when a `bill_payments` row exists for the current due date, otherwise **Due**. Marking paid adds the row and moves `nextDue` forward. Undo removes the row and moves it back.
 
+*As built (Phase 4):* payments are kept inside each bill or card record (`payments: [{ due, paidOn, amount }]`, the last 36), like a medicine's fills, so a payment and its next due date sync together. Cards live in `accounts` (kind `card`).
+
+### Fix 8a — A paycheck split across accounts (decided Nov 28, built)
+
+**Her case:** payday is Friday, but a flat amount lands in one account on Wednesday and the rest in another on Thursday. Tithes come from the sum of both.
+
+> - **Settings → Pay schedule → Where it goes:** up to 3 accounts. Each has a name, the day its money is there (on payday, or 1 to 3 days before) and how much: **the same each time** (an amount) or **what's left** (exactly one account). Payday stays the stated day; time off and the paycheck go by it, and the deposit days move with it when a weekend or holiday moves payday.
+> - **Each bill and card picks its account** ("Paid from"). Money shows one **until its money comes** card per account, from today to the day before that account's next money, with its own Due, Paid and Still due. A bill with no account counts against the "what's left" account.
+> - **It came:** on each deposit day, Today and Money ask. A same-each-time account is one tap; "what's left" is typed on a number pad that starts from last time. Only the last 6 days ask, and never about money from before the accounts were set up.
+> - **I got paid** shows the whole paycheck once the last deposit is in: each account's amount, the take-home, both tithes from the total, the bills due before the next payday, and what's left. **Record both tithes** saves it.
+
+| Table | Key fields |
+| --- | --- |
+| settings.pay.deposits | id, name, daysBefore (0–5), fixed (dollars, or null for what's left); `since` (the day they were set up) |
+| paychecks | one record per payday (id `paycheck-YYYY-MM-DD`): payday, deposits `{ [accountId]: { amount, on } }`, total and recordedOn once all are in. Phase 5's Tithes screen reads these. |
+| bills, accounts | `accountId`: which account pays it |
+
 ### Fix 9 — Events can be done, cancelled, or moved
 
 **Add to `events`:** `status` (planned, done, cancelled, rescheduled), `doneAt`, `rescheduledToId`.
@@ -369,7 +386,7 @@ Balances are computed, never stored: `startHours` + accruals after `startDate` �
 | 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push. **Done Nov 28:** Today, Calendar (month and week), Add with Who with?, repeats, done/moved/cancelled, reminder pushes, contacts with Call/Text/Email/Directions/portal (Fix 11c), and Fix 19 helper alerts. A repeat doctor visit is 5 taps. Helper edits wait for Phase 3. |
 | 2 — Work | Week template picker, schedules A to J (1 to 10), overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b), time off with accrual and Feast balance (Fix 25) | Sets a week, moves lunch with the buttons, answers the winter prompt, logs a day off and reads her balance by the Feast. **Done Nov 28:** weeks Sunday to Saturday, This week with Change per day, breaks on a bar she can tap or drag, the sunset almanac, time off with accrual, company holidays and the Feast balance (Fix 25). |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you. **Done Nov 28:** Health's 4-way toggle (Lab results and History wait for Phase 6), blood sugar with her doctor's range and alert numbers, medicines with run-out dates, Filled today and refill reminders ("A refill is coming up"), the printed list with allergies, the Help button pushing helper phones, helper phones that open Looking only with Make changes, and Settings → Activity. Re-keying when a device is removed (Fix 7) is still to do. |
-| 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card (bank balances moved to Phase 9) | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
+| 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card (bank balances moved to Phase 9) | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase. **Done Nov 28:** bills and cards with Paid/Due and the next due date, a paycheck split across up to 3 accounts on their own days (Fix 8a), each account's bills until its money comes, It came, I got paid with both tithes and what's left, the payoff calculator worked month by month, and Best card for this. Bank balances are Phase 9. |
 | 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
 | 6 — Records + extras | Birthdays, medical history, visits, labs and compares, event expenses, Bible study, desserts | Prints a visit history; marks a chapter studied |
 | 7 — Groceries + recipes | Stores and rules, list, Kroger API, AI deal search, recipe box | Builds a list grouped by store |
@@ -504,6 +521,7 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-11-28 | 0.11.0 | Phase 4 done: bills and cards with Paid/Due and next due dates, a paycheck split across accounts on their own days (Fix 8a), It came, I got paid with both tithes and what's left, the payoff calculator month by month, and Best card for this |
 | 2026-11-28 | 0.10.0 | Phase 3 done: blood sugar, medicines with refill reminders and the printed list, the Help button, helper edits and the activity list |
 | 2026-11-28 | 0.9.3 | Phase 2 done: weeks start Sunday; a day changed by hand; breaks on a bar she can drag; sunset almanac; time off with accrual, company holidays, the Feast balance, and taken days folded away (Fix 25); COGWA holy days 2026–2028 |
 | 2026-11-28 | 0.9.2 | Phase 1 done: contacts with Call/Text/Email/Directions and portal links (Fix 11c), Who with? on Add, the week view, helper alerts and the helper's Her phones screen (Fix 19) |

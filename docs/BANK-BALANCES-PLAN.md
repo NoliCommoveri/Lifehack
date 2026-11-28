@@ -69,7 +69,7 @@ Claude will confirm the exact button names on SimpleFIN's site when this phase i
 - The screen opens with her fingerprint, like the rest of Money (Fix 4).
 - The note stays: "These are your own numbers to help you plan, not financial advice."
 
-**Matching to her Lifehack accounts:** the first time a bank account appears, Lifehack asks once: "Which of your accounts is this? Discover ••1234." She picks from the accounts she set up in Phase 4, or taps **New account**. After that, the balance shows on that account everywhere in Money, including the payoff calculator, which can start from the real balance.
+**Matching to her Lifehack accounts:** the first time a bank account appears, Lifehack asks once: "Which of your accounts is this? Discover ••1234." She picks from what she set up in Phase 4: a bank account from **Where it goes** (her paycheck accounts, Fix 8a, like "Bills account" and "Checking"), or a card from **My bills and cards**. She can also tap **Not one of these** to show it under its bank's name. After that, the balance shows on that account everywhere in Money. A paycheck account's card shows its balance next to "Still due". The payoff calculator can start from a card's real balance.
 
 **Bills don't change.** Fix 8's rule stands: nothing is ever marked paid without her tap. Bank data is for information only. (Open question 4 asks whether a "Looks paid. Mark paid?" hint is wanted.)
 
@@ -91,7 +91,7 @@ That's at most about 10 requests a day, under SimpleFIN's limit of 24. Going ove
 - **Encrypting a snapshot:** make a fresh ECDH key pair for each snapshot, derive an AES-GCM key with HKDF from the shared secret, and store `{ephemeralPublicKey, iv, ciphertext}`. The phone reverses it. Snapshots aren't synced as records; the phone asks for the latest one when Balances opens, and when the app unlocks if it's more than an hour old.
 - **Size:** about 13 logins × 10 transactions is a few KB per snapshot. That doesn't change Fix 4's data estimate.
 
-**Matching and descriptions** happen on the phone: a `bank_links` vault record maps each SimpleFIN account id to a Lifehack `accounts` id. Cleaning up descriptions ("KROGER #123" → "Kroger") is a small list of rules in `js/core/`, with tests.
+**Matching and descriptions** happen on the phone: a `bank_links` vault record maps each SimpleFIN account id to one of her paycheck accounts (`deposits`, Fix 8a) or one of her cards. Cleaning up descriptions ("KROGER #123" → "Kroger") is a small list of rules in `js/core/`, with tests.
 
 **New database pieces** (one new numbered migration file, plus its line in `migrations/index.js`; shipped files are never edited):
 

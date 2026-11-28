@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off) and 3 (meds, blood sugar, Help and helper edits) done.** Phase 4 (Money) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off) and 3 (meds, blood sugar, Help and helper edits) and 4 (Money) done.** Phase 5 (Tithes and holy days) is next.
 
 ## What works now
 
@@ -65,9 +65,17 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Helper edits** (Fix 7): a helper's phone opens **Looking only**. **Make changes** at the top lets the helper add or change anything for her (calendar, contacts, medicines, readings, work and time off) until **Done** or the phone locks. Her reminders update when her phone syncs.
 - **Activity** (More → Settings → Activity): every change made from a helper's phone in the last 90 days, like "Added the medicine “Vitamin D” · by Jen". Looking isn't listed, only changes. The helper sets the name it shows in their own Settings.
 
+### Phase 4 (Money)
+
+- **Money** (More → Money): **Add a bill** with its amount (or "the amount changes each time", like electric), how often (every month, 2, 3 or 6 months, or every year), its next due date, who it's paid to and notes. **Add a card** with its name, only the last 4 numbers, its interest rate, a special rate and the day it ends (like 0% until March), the payment's due day, the minimum and what she plans to pay. A card's payment shows with the bills by itself.
+- **Where her paycheck goes** (Settings → Pay schedule → Where it goes): one account on payday, or up to 3 accounts, each with its own day ("2 days before payday") and either the same amount every paycheck or what's left. Payday itself stays her stated day, for time off and tithes. Each bill and card says which account pays it.
+- **Until her money comes:** one card per account, from today to the day before that account's next money: Due, Paid and Still due, then each bill as **Due 12/03** (amber "was due" once the date passes, listed first) or **Paid 11/28 · next due 01/07**. **Mark paid** is one tap with Undo; a bill that changes, or a card, asks how much first (starting from last time, or the minimum). The next due date moves forward by itself. **Next pay period** looks ahead; **After payday** lists the rest. No bill is ever marked paid without her tap, and bills send no reminders.
+- **It came:** on the day each account's money should be in, Today and Money ask: "Bills account: $400 should be in today" (one tap on **It came**) or "Checking: how much came in today?" (a number pad starting from last time). Once every account's money is in, **I got paid** shows the whole paycheck: each deposit, the take-home, both tithes (10% each, from the total), the bills due before her next payday (tap to list them) and what's left, amber if bills and tithes are more than the paycheck. **Record both tithes** saves it for the Tithes screen (Phase 5).
+- **Payoff calculator:** how much ($500, $1,000, $2,500 or her own amount), which card and how many months (3 to 24) gives the monthly payment, the payoff date and the interest, worked month by month so a special rate that ends partway is counted right, with a note on how much would be left when it ends. **Best card for this** names the card with the least interest and why.
+- **Today's Bills card** shows what's still due before payday and how many are past due. Bills also show on the calendar on the day they're due, and in Coming up.
+
 ## Still to come
 
-- **Phase 4 (Money):** accounts, bills marked Paid or Due with the next due date, what's due before her next paycheck, payoff and which card to use.
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **With the holy days (Fix 11):** when the evening before a holy day is a workday that ends after her stop time, Lifehack asks to use her earliest schedule that day.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
