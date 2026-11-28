@@ -27,7 +27,16 @@ None of her stores has a public price service, so all 4 work the same way: **onc
 
 **Only deals have prices.** Lifehack knows what's on sale and for how much (and how much it saves, when the ad prints it), not every store's everyday price. So an item with no deal at any of her stores goes to her **usual store** (Walmart, unless she picks another), with "No deal this week".
 
-**AI cost (checked Nov 28, Fix 23):** web search costs **$10 per 1,000 searches**, plus the model's tokens. One store's weekly search is about 5–10 searches and around 60,000 tokens read. On Claude Opus 5.5 ($4 per million tokens read, $20 per million written) that's about **$0.30–$0.45 per store per week**, so **about $5–8 a month for her 4 stores**. A cheaper model (Claude Sonnet 5.5 or Haiku 5.5) would cost much less, but may find fewer deals or misread more; that's Jen's call (question 1). The Worker keeps a monthly limit and stops searching once it's reached (section 4).
+**The model (Jen, Nov 28): not Opus.** The search starts on **Claude Haiku 5.5**, with **Claude Sonnet 5.5** as the step up if Haiku misses too many deals. Before this goes live, Claude runs both on the same week's ads for her 4 stores (a few cents) and compares how many deals each finds and gets right. Haiku stays unless it clearly does worse.
+
+**AI cost (checked Nov 28, Fix 23):** web search costs **$10 per 1,000 searches**, plus the model's tokens. One store's weekly search is about 5–10 searches and around 60,000 tokens read.
+
+| Model | Tokens read / written, per million | Per store per week | Her 4 stores, per month |
+| --- | --- | --- | --- |
+| **Claude Haiku 5.5** (the start) | $0.10 / $0.50 | about $0.06–$0.11, almost all of it the searches | **about $1–2** |
+| Claude Sonnet 5.5 (if needed) | $2 / $10 | about $0.20–$0.25 | about $3.50–4.50 |
+
+The Worker keeps a monthly limit and stops searching once it's reached (section 4).
 
 **Not chosen:**
 - **Store apps' digital coupons:** they need her store logins and are often only in the store's own app.
@@ -131,11 +140,11 @@ As in the prototype: a search box (**Title, ingredient or tag**), her recipes, a
 
 **The weekly AI search:** the existing 5-minute cron (`wrangler.jsonc`) gets one more job. Early each Wednesday her time (Publix, Food City and Aldi ads start Wednesday in most places; Claude confirms each at build time, and the job uses the dates the ad itself gives), it searches each wanted store, one at a time. The call uses the official Anthropic SDK (`@anthropic-ai/sdk`, the first package the Worker depends on; Cloudflare's build installs it by itself) with the `ANTHROPIC_API_KEY` secret:
 
-- model `claude-opus-5-5` (unless Jen picks another, question 1), low effort, web search with `max_uses: 10`, limited to the store's own site and a few weekly-ad sites, `user_location` Ooltewah, TN;
+- model `claude-haiku-5-5` (or `claude-sonnet-5-5` if the comparison in section 1 says so), set in one place, the `DEALS_MODEL` variable in `wrangler.jsonc`, so switching is a one-line change Claude pushes; web search with `max_uses: 10` (the newest web search version the model takes; Claude checks which at build time), limited to the store's own site and a few weekly-ad sites, `user_location` Ooltewah, TN;
 - structured output (`output_config.format`): `{validFrom, validTo, items: [{name, price, unit, tag, saves, wording, source}]}`;
 - the answer is checked before it's saved (prices between $0.01 and $200, dates inside two weeks of today), and anything that fails is dropped. A run with no usable deals saves `empty`, and the phone says "No deals found for Walmart this week."
 
-**Limits:** at most 1 search per store per week, plus one retry if it fails. A monthly AI limit (Worker variable `AI_MONTHLY_LIMIT_CENTS`, default $10) stops all searches once reached until the 1st; the app then says "Deals for Aldi are paused until 01/01." Stores are searched in order of how many items matched last week, so the most useful ones run first if the limit is close.
+**Limits:** at most 1 search per store per week, plus one retry if it fails. A monthly AI limit (Worker variable `AI_MONTHLY_LIMIT_CENTS`, default $5) stops all searches once reached until the 1st; the app then says "Deals for Aldi are paused until 01/01." Stores are searched in order of how many items matched last week, so the most useful ones run first if the limit is close.
 
 **Offline:** the phone keeps this week's deals and the last store lists in its own database, so a list checked at home still works in a store with no signal.
 
@@ -146,7 +155,7 @@ As in the prototype: a search box (**Title, ingredient or tag**), her recipes, a
 1. **Anthropic API key** (about 5 minutes): open **platform.claude.com**, sign in, **Settings** → **Billing**: add a card and buy $10 of credit, and turn off auto-reload so it can never charge more. Then **API keys** → **Create key**, named "Lifehack deals", and copy it. (Claude will check these button names again right before this part is built.)
 2. **Add the secret** in Cloudflare: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add** → Type **Secret**, Variable name `ANTHROPIC_API_KEY`, paste the key, **Deploy**. Until it's there, `/ops` says "Weekly deals are off: add the ANTHROPIC_API_KEY secret", and Groceries says "Weekly deals aren't set up yet". The list, the store lists by usual store, and the recipe box all work without it.
 3. **Merge the pull request** on github.com.
-4. **Top up credit** when `/ops` says it's running low (about every 1–2 months at $10).
+4. **Top up credit** when `/ops` says it's running low (on Haiku, $10 lasts about 5 months or more).
 
 Never paste the key to Claude or into the chat. It goes straight into Cloudflare.
 
@@ -204,7 +213,7 @@ Still to add, once section 11 is answered (everything the Food screen shows now 
 
 ## 11. Open questions for Jen
 
-1. **AI model:** Claude Opus 5.5 at about $5–8 a month for her 4 stores, or a cheaper model (Claude Sonnet 5.5 or Haiku 5.5) that may find fewer deals? And is a $10 monthly limit right?
+1. ~~AI model~~ **Answered Nov 28:** not Opus. Haiku 5.5 first, Sonnet 5.5 if Haiku misses too many (section 1). The monthly limit is $5.
 2. **Usual store:** is Walmart where she buys things that aren't on sale?
 3. **Today:** should Today show "Shopping list · 6 items" when the list isn't empty? The plan leaves it off Today.
 4. **"No meat":** does that mean "don't buy meat at this store"? That's how the prototype works (it's on Aldi in the sample).
@@ -213,7 +222,7 @@ Still to add, once section 11 is answered (everything the Food screen shows now 
 
 ## 12. Costs and outside risks
 
-- **Running cost:** about $5–8 a month in AI for 4 stores on Claude Opus 5.5 (question 1); Dollar General would add about $1.50. The Worker and D1 stay on Cloudflare's free plan at this size.
+- **Running cost:** about $1–2 a month in AI for 4 stores on Claude Haiku 5.5 (about $3.50–4.50 on Sonnet 5.5); Dollar General would add about a quarter of that. The Worker and D1 stay on Cloudflare's free plan at this size.
 - **AI-found deals can be wrong or late,** and Walmart's Rollbacks are hard to find without an ad. That's why every list says to check prices at the store, and why the ad's own wording is shown when the match is loose.
 - **A store may block searches of its site.** Then the search uses weekly-ad sites that republish it, or that store shows "No deals found this week".
 
