@@ -5,6 +5,7 @@
 //
 // An entry: { at (ms), by (the helper's first name), what, table, recordId }
 import { mdy } from './dates.js';
+import { chainName } from './grocery.js';
 
 // What each kind of record is called, and the name to show for it.
 const WORDS = {
@@ -26,6 +27,11 @@ const WORDS = {
   holy_plan: { thing: 'holy day plan', name: (d) => (d.year ? `${d.year - 1}–${String(d.year).slice(2)}` : '') },
   tithe_expenses: { thing: 'second tithe expense', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}${d.date ? ' on ' + mdy(d.date) : ''}` : '') },
   settings: { thing: 'settings', name: () => '' },
+  grocery_item: { thing: 'grocery item', name: (d) => d.name },
+  grocery_store: { thing: 'store', name: (d) => chainName(d.chain) },
+  grocery_settings: { thing: 'grocery settings', name: () => '' },
+  recipe: { thing: 'recipe', name: (d) => d.title },
+  desserts: { thing: 'dessert list', name: () => '' },
 };
 // Records that are bookkeeping, not her information: never listed.
 const QUIET = new Set(['activity', 'problems']);

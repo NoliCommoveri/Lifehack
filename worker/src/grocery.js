@@ -157,6 +157,7 @@ const DEAL_SCHEMA = {
 // One store's search. Returns { answer, usage } or throws. `fetchFn` lets tests use a fake server.
 export async function searchStore(env, { chain, zip, tz, today, fetchFn }) {
   const model = dealsModel(env);
+  fetchFn ||= env.aiFetch; // a fake AI server in tests and on Claude's local test server
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 3 * MIN, ...(fetchFn ? { fetch: fetchFn } : {}), ...(env.AI_BASE_URL ? { baseURL: env.AI_BASE_URL } : {}) });
   const place = PLACES[zip];
   const where = place ? `${place.words} ${zip}` : `ZIP code ${zip}`;

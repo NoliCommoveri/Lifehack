@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days) and 6 (records and extras) done.** Phase 7 (groceries and recipes) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras) and 7 (groceries and recipes) done.** Phase 8 (Friends) is next.
 
 ## What works now
 
@@ -102,11 +102,26 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Money → Spending by event:** each item's expenses, and second tithe by holy day ("Feast of Tabernacles 2027 · $1,840.00 · $40.00 from my own money"), with the receipts.
 - **Desserts for next door** (More → Desserts, or Add → Dessert delivered): **Made one today for Joan** (whoever she took the last one to) opens the log with today and her filled in; she taps the dessert and Save. **Haven't made in a while** lists her desserts, the longest ago (or never) first, in red after 60 days. **Delivered** lists each one, with Delete and Undo. **Desserts I make** is her own list to add to or remove from.
 
+### Phase 7 (groceries and recipes)
+
+- **More → Food** opens with **Groceries | Recipe box** at the top.
+- **Shopping list:** **Add an item** (or press Enter). As she types, things she has bought before show as one-tap suggestions, most often first, with the quantity and note from last time. Tap an item to give it a **quantity** ("2 lb") and a **note** ("the store brand"), or **Take it off the list** (with Undo). Nothing goes on the list twice.
+- **Buy again:** her regular items (bought 3 or more times), each with **Add**.
+- **My stores and rules:** Walmart (her usual store), Publix, Food City and Aldi to start. Tap a store for its rule (**Anything**, **Deals only**, **BOGO only**), **Make this my usual store** (never a Deals only store) and **Remove** (with Undo). **Add a store** adds Dollar General or any store she removed.
+- **Find this week's deals:** her list split into one short list per store. Each item goes to the store with the best deal her rules allow (a BOGO counts as half price), with the tag, price and what it saves. An item with no deal goes to her usual store, with "No deal this week". A loose match shows the ad's own words. **Fewer stops** moves a lone deal saving under $1 to a store she's already going to. **Check deals again** re-matches the list (it never searches again, so it costs nothing).
+- **In the store:** tap an item's box when she has it. It moves to **Got it** at the bottom of that store's list, with Undo. **Clear what I got** empties them; anything still checked clears by itself the next morning. The store lists stay on her phone, so they work with no signal.
+- **Weekly deals:** each Wednesday the Worker asks Claude Haiku 5.5, with web search, for each store's weekly ad near Ooltewah (Walmart's Rollbacks), one store every 5 minutes, checks the answer (prices $0.01 to $200, ad dates within two weeks) and saves it. Her list never leaves her phones; only the store names and zip code reach the server. A store not searched yet says "Looking for this week's deals"; one with nothing says "No deals found this week". The monthly AI limit is $5 (then "paused until" the 1st).
+- **Recipe box:** search by title, ingredient or tag. Add a recipe three ways: **From a link** (Lifehack's server reads the recipe the way recipe sites publish it, with its picture; no AI, nothing kept), **From a photo** (read on her phone; **Just keep the photo** for handwritten cards), or **Type it**. A recipe shows its picture, ingredients, steps, servings, time and **My notes**, with **View the photo**, **Edit** and **Delete** (with Undo).
+- **Add to my list:** every ingredient checked; she unchecks what she has, then **Add 6 to my list**. "2 cups flour" goes on as Flour, 2 cups. Things already on the list are greyed out.
+- **Desserts for next door:** each dessert in **Desserts I make** can **Link a recipe**, then shows **See the recipe**.
+- A helper's phone in **Make changes** can add to her list, change stores and add recipes; each change shows in her Activity.
+
 ## Still to come
 
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
-- **Phase 7 (groceries and recipes):** her stores and their rules, the shopping list grouped by store, weekly deals at Walmart, Publix, Food City and Aldi, and the recipe box. Plan: `docs/GROCERIES-PLAN.md`.
+- **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
+- **Phase 8 (Friends):** invites, a friend's own household without Jen, export and delete, the privacy note (with the groceries line), the compliance check.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
 - **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
@@ -138,9 +153,12 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - lab results: ranges as printed ("> 39", "Not Estab."), High and Low only from them, reading the portal's report and a lab's printed table (the current result, not the previous one), a misread photo asking for a look, comparing dates and tests
 - expenses and Spending by event, with second tithe from her own money; desserts
 - photos: locked with the household key and bound to their id; stored only under her household, sizes only on /ops
+- groceries: the store plan (each rule, BOGO at half, the usual store, Fewer stops, no deal anywhere), deal matching (exact, loose, never into a store her rules exclude), no item twice, suggestions and Buy again, check-off, Undo and the next-morning clear
+- recipes: quantity and name from ingredient lines, Add to my list, search, splitting words read from a card into ingredients and steps, the recipe page reader, and Fix 21's limits on recipe links (private addresses, redirects, size, time)
+- weekly deals: only wanted stores, one at a time, once a week with one retry, the AI answer check, the monthly limit, out of credit, the secret missing, and the request never holding her list (against a fake AI server, so tests never spend money)
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, the holy-day evening question, birthdays, Bible study, doctors and visits with filters and printing, lab results read from a PDF and from a photo, typed, kept and compared, an expense with a receipt photo, Spending by event, and desserts), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, the holy-day evening question, birthdays, Bible study, doctors and visits with filters and printing, lab results read from a PDF and from a photo, typed, kept and compared, an expense with a receipt photo, Spending by event, desserts, and groceries: adding items, rules, finding deals, checking off, recipes from a link and typed, Add to my list, and a dessert's recipe), before pushing.
 
 ## Online
 
@@ -215,7 +233,7 @@ Once a week Lifehack searches each of her stores' ads (Walmart, Publix, Food Cit
 2. **API keys** → **Create key**, named "Lifehack deals". Copy it.
 3. At dash.cloudflare.com: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add**. Type **Secret**, Variable name `ANTHROPIC_API_KEY`, paste the key, **Deploy**.
 
-Never send the key to Claude. Nothing uses it until the weekly deals are merged; until then `/ops` doesn't mention it. Top up the credit when `/ops` says it's running low ($10 lasts about 5 months or more).
+Never send the key to Claude. Without it the list, the store lists (everything at her usual store) and the recipe box still work, Groceries says "Weekly deals aren't set up yet", and `/ops` says so in red. Top up the credit when `/ops` says it ran out ($10 lasts about 5 months or more): **Settings** → **Billing** at platform.claude.com. Searches try again by themselves.
 
 ## Helper alerts: turn on once on your phone
 
@@ -244,6 +262,7 @@ https://lifehack.immotus.app/ops is your control page. It's the same setup as Ke
   - when any device last synced
   - **Reminders:** devices signed up, reminders waiting, sent and failed in the last 24 hours, and when the 5-minute sender last ran (red if more than 20 minutes ago)
   - **Helper alerts:** helper phones signed up (red if none), alerts sent in the last 24 hours, and when the last one went out
+  - **Weekly grocery deals:** whether `ANTHROPIC_API_KEY` is set, the model, AI searches and cost this month against the $5 limit, whether credit ran out, recipe links read and not read, and each store's last weekly search with its status and number of deals (never lists or recipes)
   - **Data use:** sync totals by month, for all devices together
 
 It shows counts only. It can't read her records, because they're encrypted on her phone.
@@ -260,6 +279,8 @@ public/vendor/                      Dexie, qrcode-generator and the Atkinson Hyp
 public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
 public/prototype/                   clickable prototype (Claude rebuilds it with public/prototype/build.mjs)
 worker/src/index.js                 the API; worker/src/ops.js is /ops; worker/src/migrations/ the numbered database updates
+worker/src/grocery.js               weekly deals (the AI search) and reading a recipe link
+package.json                        one package: the Anthropic SDK, for the deal search (Cloudflare installs it when it builds)
 tests/                              run by GitHub on every push
 tools/dev-server.mjs                Claude's local test server: app + Worker + in-memory database
 ```

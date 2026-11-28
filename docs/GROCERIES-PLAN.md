@@ -1,6 +1,6 @@
 # Plan: groceries and the recipe box (Phase 7)
 
-**Status:** planned, not built. Researched Nov 28, 2026. Comes after Phase 6 (records and extras) and before Phase 8 (Friends). See the roadmap in `PROPOSED-FIXES.md`, Fix 14.
+**Status:** built Nov 28, 2026 (all three steps of section 9), waiting on its pull request. Researched Nov 28, 2026. Comes after Phase 6 (records and extras) and before Phase 8 (Friends). See the roadmap in `PROPOSED-FIXES.md`, Fix 14.
 
 **Goal:** she keeps one shopping list. Lifehack finds this week's deals at her stores, follows her rules for each store, and splits the list into one short list per store. Recipes live in the same place, and one tap puts a recipe's ingredients on the list.
 
@@ -27,7 +27,9 @@ None of her stores has a public price service, so all 4 work the same way: **onc
 
 **Only deals have prices.** Lifehack knows what's on sale and for how much (and how much it saves, when the ad prints it), not every store's everyday price. So an item with no deal at any of her stores goes to her **usual store** (Walmart, unless she picks another), with "No deal this week".
 
-**The model (Jen, Nov 28): not Opus.** The search starts on **Claude Haiku 5.5**, with **Claude Sonnet 5.5** as the step up if Haiku misses too many deals. Before this goes live, Claude runs both on the same week's ads for her 4 stores (a few cents) and compares how many deals each finds and gets right. Haiku stays unless it clearly does worse.
+**The model (Jen, Nov 28): not Opus.** The search starts on **Claude Haiku 5.5**, with **Claude Sonnet 5.5** as the step up if Haiku misses too many deals. Claude compares both on the same week's ads for her 4 stores (a few cents) once the first live weeks are in (Claude's sessions can't hold the key, so it can't run before the deploy). Haiku stays unless it clearly does worse.
+
+**Built with (checked Nov 28):** the Anthropic SDK 1.8.0 for JavaScript; Haiku 5.5 takes the basic web search tool (`web_search_20250305`), Sonnet 5.5 the newer one (`web_search_20260209`), and the Worker picks by model; structured output through `output_config.format`. The deals week runs Wednesday to Tuesday; the cron searches one store per 5-minute run from 5 am Wednesday her time.
 
 **AI cost (checked Nov 28, Fix 23):** web search costs **$10 per 1,000 searches**, plus the model's tokens. One store's weekly search is about 5–10 searches and around 60,000 tokens read.
 
@@ -200,7 +202,7 @@ Each step is usable by itself, so it can merge on its own if wanted.
 
 ## 10. Prototype changes to make first (CLAUDE.md rule 3)
 
-**Done Nov 28:** her 4 stores (Walmart as usual store, Publix, Food City, Aldi), deals only from the weekly ads, "No deal this week" items going to the usual store, Fewer stops for deals saving under $1, and the note that her list isn't sent anywhere.
+**All done Nov 28** (the list below was added to the prototype before the app). **Done earlier Nov 28:** her 4 stores (Walmart as usual store, Publix, Food City, Aldi), deals only from the weekly ads, "No deal this week" items going to the usual store, Fewer stops for deals saving under $1, and the note that her list isn't sent anywhere.
 
 Still to add before building (everything the Food screen shows now stays):
 
