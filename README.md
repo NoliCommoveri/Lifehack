@@ -4,7 +4,8 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras) and 7 (groceries and recipes) done.** Phase 8 (Friends) is next.
+- Code review fix order: `docs/REVIEW-FIX-ORDER.md` (Nov 28, before Phase 8)
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras) and 7 (groceries and recipes) done.** The code review fixes (`docs/REVIEW-FIX-ORDER.md`) are next, then Phase 8 (Friends).
 
 ## What works now
 
@@ -118,6 +119,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 
 ## Still to come
 
+- **Review fixes, before Friends** (`docs/REVIEW-FIX-ORDER.md`): changes made on one phone never undone by another, sync that can't get stuck, a new recovery sheet that can't be lost, then tidy-ups, the screens file split up, and clearer Today, Money, Health, Food and Calendar screens (Coming up stays one row).
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
