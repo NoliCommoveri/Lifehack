@@ -176,6 +176,8 @@ textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text
 .evrow .when { width: 5.6rem; flex: none; color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
 .evrow .what { flex: 1; min-width: 0; font-weight: 700; }
 .evrow.done .what, .evrow.cancelled .what { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.days7 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.days7 .chip { padding: 0; }
 .monthnav { display: flex; align-items: center; gap: 0.5rem; }
 .monthnav h2 { flex: 1; text-align: center; margin: 0; }
 .monthnav .btn2 { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }

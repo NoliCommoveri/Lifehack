@@ -13,7 +13,7 @@ import { bytesText } from './core/datause.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 import { icon } from './icons.js';
 import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
-import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate } from './core/work.js';
+import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate, workDays, daysText, DAY_SHORT } from './core/work.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -107,7 +107,9 @@ const WORK_ID = 'work-setup';
 // New users start with Schedule A and add more, up to 10 (A to J).
 const PRESET_IDS = 'ABCDEFGHIJ'.split('');
 const MAX_PRESETS = PRESET_IDS.length;
-const newPreset = (id) => ({ id, name: 'Schedule ' + id, start: '', end: '' });
+const newPreset = (id) => ({ id, name: 'Schedule ' + id, start: '', end: '', days: [1, 2, 3, 4, 5] });
+// "8:00 am – 4:45 pm · Mon–Fri"
+const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
 async function loadWork() {
   const w = (await store.get(WORK_ID))?.data;
   st.work = w || { presets: [newPreset('A')], blocks: DEFAULT_BLOCKS };
@@ -540,13 +542,14 @@ function workCardHtml(iso) {
   // A week whose schedule was deleted or cleared asks again.
   const week = set_ && presets.some((p) => p.id === set_.templateId) ? set_ : null;
   const ask = winterQuestion(iso);
-  if (!week && wd >= 1 && wd <= 5) {
-    const btns = presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+  if (!week && presets.some((p) => workDays(p).includes(wd))) {
+    const btns = presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}">${esc(presetText(p))}</button>`).join('');
     return head('Which start this week?', `<div class="stack" style="margin-top:0.6rem">${btns}</div>`);
   }
   const shift = shiftFor(iso, { templates: presets, week, winterFridays: !!s.winterFridays });
   if (!shift) {
-    return ask + head('Off today', `<div class="muted">${wd === 0 || wd === 6 ? 'Enjoy your day.' : 'No work set for today.'}</div>`);
+    const sched = week && presets.find((p) => p.id === week.templateId);
+    return ask + head('Off today', `<div class="muted">${sched ? `${esc(sched.name)} works ${esc(daysText(workDays(sched)))}. Enjoy your day.` : 'No work set for today.'}</div>`);
   }
   const blocks = dayBlocks(shift, st.work.blocks);
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
@@ -584,8 +587,8 @@ function workHtml() {
   const presets = st.work.presets, ready = readyPresets(), s = st.settings;
   const wk = weekStart(today()), week = st.weeks[wk];
   const rows = presets.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div>
-      <div class="muted">${p.start && p.end ? esc(range12(p.start, p.end)) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('');
-  const weekBtns = ready.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}" aria-pressed="${week?.templateId === p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+      <div class="muted">${p.start && p.end ? esc(presetText(p)) : 'Not set yet · ' + esc(daysText(workDays(p)))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const weekBtns = ready.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}" aria-pressed="${week?.templateId === p.id}">${esc(presetText(p))}</button>`).join('');
   const blockRows = st.work.blocks.map((b, i) => {
     const lens = [10, 15, 30, 45, 60].map((m) => `<button class="chip" data-act="blockLen" data-i="${i}" data-m="${m}" aria-pressed="${b.len === m}">${m} min</button>`).join('');
     const after = `${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''}`;
@@ -612,6 +615,10 @@ function presetHtml() {
     <label class="stack"><span class="label">Starts at</span><select class="input" data-act="presetTime" data-field="start">${opts(p.start)}</select></label>
     <label class="stack"><span class="label">Ends at</span><select class="input" data-act="presetTime" data-field="end">${opts(p.end)}</select></label>
     ${p.start && p.end && p.end <= p.start ? '<p class="bad">The end time needs to be after the start time.</p>' : ''}
+    <section class="card stack"><p class="label">Which days?</p>
+      <div class="days7">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}" aria-label="${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}">${DAY_SHORT[d]}</button>`).join('')}</div>
+      <div><strong>${esc(daysText(workDays(p)))}</strong></div>
+      ${workDays(p).length ? '' : '<p class="bad">Pick at least one day.</p>'}</section>
     <button class="btn main" data-act="go" data-to="work">Done</button>
     ${st.work.presets.length > 1 ? '<button class="btn2" data-act="deletePreset">Delete this schedule</button>' : p.start || p.end ? '<button class="btn2" data-act="clearPreset">Clear this schedule</button>' : ''}
   </main>`;
@@ -630,7 +637,7 @@ function moreHtml() {
       <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
       <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
     </div>
-    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules and days, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
     ${row('money', 'Money', 'Bills, paid or due, and what’s due before payday')}
     ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
     ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
@@ -829,6 +836,13 @@ root.addEventListener('click', async (e) => {
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
     if (act === 'clearPreset') return clearPreset(st.editPreset);
     if (act === 'addPreset') return addPreset();
+    if (act === 'presetDay') {
+      const p = st.work.presets.find((x) => x.id === st.editPreset), d = Number(b.dataset.d);
+      const days = new Set(workDays(p));
+      if (days.has(d)) days.delete(d); else days.add(d);
+      p.days = [...days].sort();
+      await saveWork(); return render();
+    }
     if (act === 'deletePreset') {
       const p = st.work.presets.find((x) => x.id === st.editPreset);
       if (!confirm(`Delete ${p.name}? A week that uses it will ask again which schedule it uses.`)) return;

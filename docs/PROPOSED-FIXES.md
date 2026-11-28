@@ -16,7 +16,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Health layout:** a 4-way toggle at the top of Health: Blood sugar, Medications, Lab results (by date, compare 2 dates, compare 2 tests) and History (past surgeries and procedures, visits). Nothing in Health is more than one tap from the top.
 - **Build order (Nov 28):** the home-screen install (manifest, offline service worker, icon) moves to the **end of the build**, after Phase 8. Until then Lifehack is a plain website, so a refresh always shows the latest version (Fix 16, 18). Reminder pushes (Phase 1) need a service worker, so Phase 1 adds one that only receives pushes and caches nothing.
 - **Staging is deferred (Nov 28):** no separate staging database for now (Fix 20). Branch previews use the real Worker's database, so Claude tests with the local test server (app + Worker + in-memory database) before pushing, and nobody sets up a household on a preview.
-- **Work schedules (Nov 28):** she starts with **Schedule A** and taps **Add a schedule** for more, **up to 10** (A to J). There's no fixed number. Her saved schedules carry over as they are.
+- **Work schedules (Nov 28):** she starts with **Schedule A** and taps **Add a schedule** for more, **up to 10** (A to J). There's no fixed number. Each schedule has its own **workdays** as well as its hours, on the same card: "Schedule A · 8:00 am – 4:45 pm · Mon–Fri". New schedules start as Monday to Friday, and any day can be turned on or off, because other users may not work Monday to Friday. Her saved schedules carry over as they are (Monday to Friday).
 - **Time off (PTO), planned (Nov 28):** tracked against her work schedule, with her balance now and by the Feast each year (Fix 25). Planned for Phase 2, not built yet.
 - **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
@@ -231,7 +231,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > - **If even the earliest ends too late** (a short December Friday with a long buffer), the Friday card says so plainly: "Your earliest schedule ends at 3:30, after your 3:20 stop time." It doesn't invent new hours.
 > - The Friday card reads **"Winter Friday · 7:00 am – 3:30 pm"**, with "Sunset 5:28" underneath.
 
-**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds her presets: 1 to 10, named Schedule A to Schedule J. New users start with Schedule A and add more.
+**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds her presets: 1 to 10, named Schedule A to Schedule J, each with start, end and **days** (any of Sunday to Saturday; Monday to Friday when not set). New users start with Schedule A and add more. A week's schedule applies only on its days; a day she changes by hand can be any day. Winter Fridays apply only when the week's schedule works Fridays.
 
 **Built:** `js/core/work.js` (`earliestTemplate`, `shiftFor`, `winterCheck`) with tests in `tests/work.test.js`.
 
@@ -276,8 +276,8 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 **Logging time off:**
 
-> - **Log time off** → pick the day → **Full day** or **Some hours** (in half hours, from 0.5 up to a full day). For several days, pick the first and last day: only Monday to Friday are counted, so a week off is 5 days, not 7.
-> - Weekends can't be logged. Days already logged show a check, and a second entry on the same day asks first.
+> - **Log time off** → pick the day → **Full day** or **Some hours** (in half hours, from 0.5 up to a full day). For several days, pick the first and last day: only her workdays are counted (the days of that week's schedule, Monday to Friday if no week is set), so a week off on a Monday-to-Friday schedule is 5 days, not 7.
+> - Days she doesn't work can't be logged. Days already logged show a check, and a second entry on the same day asks first.
 > - A day logged ahead of time is **planned**; it counts against what she'll have from the day it falls on. Any entry can be changed or deleted, with undo.
 > - **Today** says "Time off today" on a full day off, or "2 hours off today" under her work hours.
 
@@ -290,7 +290,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 >
 > - **Now:** her starting hours plus everything that has built up through today, minus what she used through today.
 > - **After your planned days:** minus the days she's logged ahead.
-> - **By the Feast:** everything that builds up before the first day of the Feast, minus every day logged before it. The Feast dates come from the holy-day table (Fix 13), the first day of the Feast through the Last Great Day; "workdays" counts the Mondays to Fridays in that span. If the balance by the Feast is less than the Feast's workdays, the line turns amber: "16 hrs short of taking every Feast workday off." It's information only.
+> - **By the Feast:** everything that builds up before the first day of the Feast, minus every day logged before it. The Feast dates come from the holy-day table (Fix 13), the first day of the Feast through the Last Great Day; "workdays" counts her workdays in that span (the days of her usual schedule). If the balance by the Feast is less than the Feast's workdays, the line turns amber: "16 hrs short of taking every Feast workday off." It's information only.
 > - **Every year:** the Feast line always shows the coming Feast. The day after the Last Great Day, it moves to next year's.
 > - Tapping any number lists what's behind it: each accrual and each day off, by date.
 
