@@ -23,3 +23,12 @@ The last message of each session has two short parts, in plain words, no code or
 - **Next session.** What the next planned session should deliver, taken from the roadmap in `docs/PROPOSED-FIXES.md` (Fix 14) and README's "Still to come", again as things she'll be able to do, plus anything Jen has to do first (a merge, a dashboard step).
 
 Check the recap against the code on `main`, not against memory or the plan. Keep README's "What works now" in step with it.
+
+## 3. The prototype is the plan. Check it every session.
+
+The clickable prototype (`public/prototype/`, online at `/prototype/` and on claude.ai as "Lifehack Prototype") shows what Lifehack should look like and do.
+
+- **Before building anything, open the prototype** and build the app to match its screens, words and flow. If the app and the prototype disagree, ask Jen which is right before changing either.
+- **Every new request goes into the prototype too.** A change Jen asks for (a screen, a button, wording, a layout) is made in `public/prototype/proto.js` as well as, or before, the app, so the prototype always shows the full plan, built or not.
+- Rebuild it with `public/prototype/build.mjs` after changing it, click through it in a browser, and republish the claude.ai "Lifehack Prototype" page so Jen sees the same version on her phone.
+- Nothing in the prototype may be dropped by accident. When rebuilding a screen, keep everything it already shows unless Jen asked for it to go.
