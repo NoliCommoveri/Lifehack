@@ -2935,29 +2935,84 @@ function medsHtml() {
     <p class="muted small">Refill reminders only, never reminders to take a dose. They say just "A refill is coming up", so the medicine's name never shows on your lock screen.</p>`;
 }
 
-// ---------- lab results (sample numbers; ranges as printed on the report) ----------
+// ---------- lab results (sample numbers; tests, units and ranges laid out the way her lab prints them) ----------
+// Her lab's report (through her doctor's portal) groups tests into panels, prints each range
+// as text ("0 - 40", ">59", "Not Estab."), marks H or L itself, and can cancel one ("n/a*").
+// Lifehack keeps the range exactly as printed, and flags High or Low only from that range.
 const LAB_DATES = ['2025-12-09', '2026-06-10', '2026-11-18'];
+const T = (panel, test, plain, unit, range, lo, hi, v, note = '') => ({ panel, test, plain, unit, range, lo, hi, v, note });
+// Panel names as her lab prints them.
+const CBC = 'CBC with differential', CMP = 'Comp. metabolic panel (14)', LIP = 'Lipid panel with LDL/HDL ratio', A1C = 'Hemoglobin A1c', IRON = 'Iron and TIBC', FER = 'Ferritin';
 const LABS = [
-  { test: 'A1C', unit: '%', lo: 4.0, hi: 5.6, v: [6.4, 6.1, 5.9] },
-  { test: 'Fasting glucose', unit: 'mg/dL', lo: 70, hi: 99, v: [124, 118, 112] },
-  { test: 'LDL cholesterol', unit: 'mg/dL', lo: 0, hi: 99, v: [131, 124, 118] },
-  { test: 'HDL cholesterol', unit: 'mg/dL', lo: 40, hi: null, v: [48, 51, 55] },
-  { test: 'Triglycerides', unit: 'mg/dL', lo: 0, hi: 149, v: [168, 152, 139] },
-  { test: 'TSH (thyroid)', unit: 'mIU/L', lo: 0.45, hi: 4.5, v: [2.1, 2.4, 2.2] },
-  { test: 'Creatinine (kidney)', unit: 'mg/dL', lo: 0.57, hi: 1.0, v: [0.9, 0.95, 0.92] },
+  T(CBC, 'WBC', 'White blood cells', 'x10E3/uL', '3.4 - 10.8', 3.4, 10.8, [5.8, 6.5, 5.9]),
+  T(CBC, 'RBC', 'Red blood cells', 'x10E6/uL', '3.77 - 5.28', 3.77, 5.28, [4.71, 4.85, 4.8]),
+  T(CBC, 'Hemoglobin', '', 'g/dL', '11.1 - 15.9', 11.1, 15.9, [13.6, 13.9, 13.8]),
+  T(CBC, 'Hematocrit', '', '%', '34.0 - 46.6', 34, 46.6, [41.2, 42, 41.5]),
+  T(CBC, 'MCV', 'Size of red cells', 'fL', '79 - 97', 79, 97, [88, 87, 86]),
+  T(CBC, 'MCH', 'Hemoglobin in each red cell', 'pg', '26.6 - 33.0', 26.6, 33, [28.9, 28.7, 28.8]),
+  T(CBC, 'MCHC', 'Hemoglobin concentration', 'g/dL', '31.5 - 35.7', 31.5, 35.7, [33, 33.1, 33.3]),
+  T(CBC, 'RDW', 'Spread of red cell sizes', '%', '11.7 - 15.4', 11.7, 15.4, [13.1, 13.4, 13.2]),
+  T(CBC, 'Platelets', '', 'x10E3/uL', '150 - 450', 150, 450, [212, 198, 205]),
+  T(CBC, 'Neutrophils', '', '%', 'Not Estab.', null, null, [62, 64, 60]),
+  T(CBC, 'Lymphs', 'Lymphocytes', '%', 'Not Estab.', null, null, [28, 27, 30]),
+  T(CBC, 'Monocytes', '', '%', 'Not Estab.', null, null, [7, 6, 7]),
+  T(CBC, 'Eos', 'Eosinophils', '%', 'Not Estab.', null, null, [2, 2, 2]),
+  T(CBC, 'Basos', 'Basophils', '%', 'Not Estab.', null, null, [1, 1, 1]),
+  T(CBC, 'Neutrophils (Absolute)', '', 'x10E3/uL', '1.4 - 7.0', 1.4, 7, [3.6, 4.2, 3.5]),
+  T(CBC, 'Lymphs (Absolute)', '', 'x10E3/uL', '0.7 - 3.1', 0.7, 3.1, [1.6, 1.8, 1.8]),
+  T(CBC, 'Monocytes (Absolute)', '', 'x10E3/uL', '0.1 - 0.9', 0.1, 0.9, [0.4, 0.4, 0.4]),
+  T(CBC, 'Eos (Absolute)', '', 'x10E3/uL', '0.0 - 0.4', 0, 0.4, [0.1, 0.1, 0.1]),
+  T(CBC, 'Baso (Absolute)', '', 'x10E3/uL', '0.0 - 0.2', 0, 0.2, [0.1, 0.1, 0]),
+  T(CBC, 'Immature Granulocytes', '', '%', 'Not Estab.', null, null, [0, 0, 0]),
+  T(CBC, 'NRBC', 'Young red cells', '', 'N/A', null, null, [0, 0, 'Not done'], 'Results cancelled due to non-performance.'),
+  T(CMP, 'Glucose', 'Blood sugar', 'mg/dL', '70 - 99', 70, 99, [96, 104, 92]),
+  T(CMP, 'BUN', 'Kidneys (urea nitrogen)', 'mg/dL', '6 - 24', 6, 24, [15, 17, 14]),
+  T(CMP, 'Creatinine', 'Kidneys', 'mg/dL', '0.57 - 1.00', 0.57, 1, [0.84, 0.88, 0.82]),
+  T(CMP, 'eGFR', 'Kidney filtering', 'mL/min/1.73', '>59', 60, null, [80, 77, 83]),
+  T(CMP, 'BUN/Creatinine Ratio', '', '', '9 - 23', 9, 23, [18, 19, 17]),
+  T(CMP, 'Sodium', '', 'mmol/L', '134 - 144', 134, 144, [140, 139, 141]),
+  T(CMP, 'Potassium', '', 'mmol/L', '3.5 - 5.2', 3.5, 5.2, [4.4, 4.6, 4.3]),
+  T(CMP, 'Chloride', '', 'mmol/L', '96 - 106', 96, 106, [101, 100, 102]),
+  T(CMP, 'Carbon Dioxide, Total', '', 'mmol/L', '20 - 29', 20, 29, [24, 26, 25]),
+  T(CMP, 'Calcium', '', 'mg/dL', '8.7 - 10.2', 8.7, 10.2, [9.6, 9.9, 10.4]),
+  T(CMP, 'Protein, Total', '', 'g/dL', '6.0 - 8.5', 6, 8.5, [7.1, 7.3, 7]),
+  T(CMP, 'Albumin', '', 'g/dL', '3.8 - 4.9', 3.8, 4.9, [4.5, 4.6, 4.4]),
+  T(CMP, 'Globulin, Total', '', 'g/dL', '1.5 - 4.5', 1.5, 4.5, [2.6, 2.7, 2.6]),
+  T(CMP, 'Bilirubin, Total', 'Liver', 'mg/dL', '0.0 - 1.2', 0, 1.2, [0.7, 0.8, 0.6]),
+  T(CMP, 'Alkaline Phosphatase', 'Liver and bone', 'IU/L', '49 - 135', 49, 135, [58, 52, 47]),
+  T(CMP, 'AST (SGOT)', 'Liver', 'IU/L', '0 - 40', 0, 40, [21, 24, 22]),
+  T(CMP, 'ALT (SGPT)', 'Liver', 'IU/L', '0 - 32', 0, 32, [18, 20, 19]),
+  T(LIP, 'Cholesterol, Total', '', 'mg/dL', '100 - 199', 100, 199, [214, 201, 192]),
+  T(LIP, 'Triglycerides', '', 'mg/dL', '0 - 149', 0, 149, [168, 152, 139]),
+  T(LIP, 'HDL Cholesterol', '"Good" cholesterol', 'mg/dL', '> 39', 40, null, [48, 51, 55]),
+  T(LIP, 'VLDL Cholesterol Cal', '', 'mg/dL', '5 - 40', 5, 40, [31, 28, 26]),
+  T(LIP, 'LDL Chol Calc (NIH)', '"Bad" cholesterol', 'mg/dL', '0 - 99', 0, 99, [131, 124, 118], 'The report adds a table of LDL goals by heart-risk group.'),
+  T(LIP, 'LDL/HDL Ratio', '', 'ratio', '0.0 - 3.2', 0, 3.2, [2.7, 2.4, 2.1], 'The report adds average-risk ratios for men and women.'),
+  T(A1C, 'Hemoglobin A1c', 'Average blood sugar, 3 months', '%', '4.8 - 5.6', 4.8, 5.6, [6.4, 6.1, 5.9], 'Prediabetes: 5.7 - 6.4. Diabetes: >6.4. Glycemic control for adults with diabetes: <7.0'),
+  T(IRON, 'Iron Bind.Cap.(TIBC)', 'How much iron the blood can carry', 'ug/dL', '250 - 450', 250, 450, [340, 352, 347]),
+  T(IRON, 'UIBC', '', 'ug/dL', '131 - 425', 131, 425, [262, 270, 268]),
+  T(IRON, 'Iron', '', 'ug/dL', '27 - 159', 27, 159, [78, 82, 79]),
+  T(IRON, 'Iron Saturation', '', '%', '15 - 55', 15, 55, [23, 23, 23]),
+  T(FER, 'Ferritin', 'Stored iron', 'ng/mL', '30 - 327', 30, 327, [120, 131, 128]),
 ];
 // The report itself, kept with the results (a photo of the paper, or the PDF from the portal).
 const LAB_DOCS = { 1: { kind: 'Photo', who: 'Dr. Patel' }, 2: { kind: 'PDF', who: 'Dr. Patel' } };
 // Kept without typing the numbers in: she can view it, or have Lifehack read it later.
 const LAB_KEPT = [{ date: '2026-09-02', what: 'Eye pressure test', who: 'Dr. Nguyen', kind: 'Photo' }];
-const flag = (t, v) => (t.hi != null && v > t.hi ? 'High' : v < t.lo ? 'Low' : '');
-const rangeText = (t) => (t.hi == null ? `${t.lo} or more` : t.lo === 0 ? `under ${t.hi + (t.unit === '%' ? 0.1 : 1)}` : `${t.lo}–${t.hi}`);
-const fmtV = (v) => (Number.isInteger(v) ? String(v) : String(v));
+const PANELS = [...new Set(LABS.map((t) => t.panel))];
+const isNum = (v) => typeof v === 'number';
+const hasRange = (t) => t.lo != null || t.hi != null;
+const flag = (t, v) => (!isNum(v) || !hasRange(t) ? '' : t.hi != null && v > t.hi ? 'High' : t.lo != null && v < t.lo ? 'Low' : '');
+const rangeText = (t) => (hasRange(t) ? t.range : 'No range on the report');
+const fmtV = (v) => (v == null ? '–' : String(v));
+const testName = (t) => `<strong>${esc(t.test)}</strong>${t.plain ? `<span class="muted small"> · ${esc(t.plain)}</span>` : ''}`;
+const valText = (t, v) => (isNum(v) ? `<strong class="money">${fmtV(v)}</strong> <span class="muted small">${esc(t.unit)}</span>` : `<span class="muted">${esc(v)}</span>`);
 
 function labsHtml() {
   st.labMode = st.labMode || 'date';
   st.labDate = st.labDate ?? 2; st.labA = st.labA ?? 1; st.labB = st.labB ?? 2;
-  st.labTests = st.labTests || ['A1C', 'Fasting glucose'];
+  st.labTests = st.labTests || ['Hemoglobin A1c', 'Glucose'];
+  st.labOpen = st.labOpen || {};
   const modes = [['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']]
     .map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${st.labMode === id}">${l}</button>`).join('');
   const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}</button>`).join('');
@@ -2965,41 +3020,51 @@ function labsHtml() {
   if (st.labMode === 'date') {
     const i = st.labDate;
     const out = LABS.filter((t) => flag(t, t.v[i]));
-    const alert = i > 0 && out.length ? `<div class="note" style="margin-top:0">${esc(out[0].test)} ${fmtV(out[0].v[i])} is above the lab's range. It was ${fmtV(out[0].v[i - 1])} in ${esc(new Date(LAB_DATES[i - 1] + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' }))}.</div>` : '';
+    const alert = out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${out.map((t) => `${esc(t.test)} ${fmtV(t.v[i])} ${flag(t, t.v[i])}`).join(', ')}.</div>` : '';
+    // One card per panel. A panel with something High or Low opens by itself; the rest fold to one row.
+    const panels = PANELS.map((p) => {
+      const tests = LABS.filter((t) => t.panel === p && t.v[i] != null), flagged = tests.filter((t) => flag(t, t.v[i]));
+      const open = st.labOpen[p] ?? flagged.length > 0;
+      const rows = tests.map((t) => { const f = flag(t, t.v[i]); return `<div class="kv"><span>${testName(t)}<br><span class="muted small">Range ${esc(rangeText(t))} ${hasRange(t) ? esc(t.unit) : ''}</span>${t.note ? `<br><span class="muted small">On the report: ${esc(t.note)}</span>` : ''}</span>
+        <span style="text-align:right">${valText(t, t.v[i])}${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('');
+      return `<section class="card"><button class="foldrow" data-act="labFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${flagged.length ? `${flagged.length} outside the range` : 'All in range'}</strong> <span class="muted small">· ${tests.length} tests</span></span><span class="chev">${icon('chevron')}</span></button>${open ? rows : ''}</section>`;
+    }).join('');
     body = `<div class="chips">${dateChips('labDate')}</div>${alert}
       ${LAB_DOCS[i] ? `<button class="btn2 linkbtn" data-act="labView" data-i="${i}">${icon('list', 22)}<span>View the report (${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'})</span></button>` : ''}
-      <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>
-      <section class="card">${LABS.map((t) => { const f = flag(t, t.v[i]); return `<div class="kv"><span><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span></span>
-        <span style="text-align:right"><strong class="money">${fmtV(t.v[i])}</strong> <span class="muted small">${esc(t.unit)}</span>${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('')}</section>`;
+      <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>${panels}`;
   } else if (st.labMode === 'dates') {
     const a = st.labA, b = st.labB;
+    const rows = (p) => LABS.filter((t) => t.panel === p).map((t) => { const x = t.v[a], y = t.v[b];
+      const d = isNum(x) && isNum(y) ? Math.round((y - x) * 100) / 100 : null;
+      return `<div class="kv"><span>${esc(t.test)}</span><span class="money">${fmtV(isNum(x) ? x : null)} → <strong>${fmtV(isNum(y) ? y : null)}</strong>${d == null ? '' : ` ${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)}`}${flag(t, y) ? ` <span class="pill due">${flag(t, y)}</span>` : ''}</span></div>`; }).join('');
     body = `<p class="label" style="margin:0">First date</p><div class="chips">${dateChips('labA')}</div>
       <p class="label" style="margin:0">Second date</p><div class="chips">${dateChips('labB')}</div>
-      <section class="card"><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]))} → ${esc(shortDate(LAB_DATES[b]))}</span></div>
-      ${LABS.map((t) => { const d = t.v[b] - t.v[a]; const arrow = d > 0 ? '▲' : d < 0 ? '▼' : '='; return `<div class="kv"><span>${esc(t.test)}</span><span class="money">${fmtV(t.v[a])} → <strong>${fmtV(t.v[b])}</strong> ${arrow} ${fmtV(Math.round(Math.abs(d) * 100) / 100)}</span></div>`; }).join('')}</section>`;
+      ${PANELS.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]).slice(4))} → ${esc(shortDate(LAB_DATES[b]).slice(4))}</span></div>${rows(p)}</section>`).join('')}`;
   } else {
-    const chips = LABS.map((t) => `<button class="chip" data-act="labTest" data-t="${esc(t.test)}" aria-pressed="${st.labTests.includes(t.test)}">${esc(t.test)}</button>`).join('');
-    body = `<p class="muted">Pick two tests to see side by side.</p><div class="chips">${chips}</div>
-      <div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>`;
+    const chips = (p) => LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<button class="chip" data-act="labTest" data-t="${esc(t.test)}" aria-pressed="${st.labTests.includes(t.test)}">${esc(t.test)}</button>`).join('');
+    body = `<p class="muted">Pick two tests to see side by side.</p><div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>
+      ${PANELS.map((p) => `<p class="label" style="margin:0.4rem 0 0">${esc(p)}</p><div class="chips">${chips(p)}</div>`).join('')}`;
   }
   const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
       <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
   return `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>
     <div class="chips">${modes}</div>${body}${kept}
     <div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>
-    <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low.</p>`;
+    <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
 }
 
 function miniChart(t) {
-  const W = 160, H = 110, vals = t.v, lo = Math.min(...vals, t.lo || Infinity, t.hi ?? Infinity), hi = Math.max(...vals, t.hi ?? -Infinity, t.lo);
+  const W = 160, H = 110, pts = t.v.map((v, i) => [i, v]).filter(([, v]) => isNum(v)), vals = pts.map(([, v]) => v);
+  const lo = Math.min(...vals, t.lo ?? Infinity, t.hi ?? Infinity), hi = Math.max(...vals, t.hi ?? -Infinity, t.lo ?? -Infinity);
   const pad = (hi - lo) * 0.15 || 1, min = lo - pad, max = hi + pad;
-  const x = (i) => 14 + (i / (vals.length - 1)) * (W - 28), y = (v) => 10 + ((max - v) / (max - min)) * (H - 30);
-  const band = t.hi != null ? `<rect x="10" y="${y(t.hi)}" width="${W - 20}" height="${Math.max(0, y(Math.max(t.lo, min)) - y(t.hi))}" fill="var(--tint-green)"/>` : `<rect x="10" y="10" width="${W - 20}" height="${Math.max(0, y(t.lo) - 10)}" fill="var(--tint-green)"/>`;
+  const x = (i) => 14 + (i / (t.v.length - 1)) * (W - 28), y = (v) => 10 + ((max - v) / (max - min)) * (H - 30);
+  const top = t.hi != null ? y(t.hi) : 10, bottom = t.lo != null ? y(Math.max(t.lo, min)) : H - 20;
+  const band = hasRange(t) ? `<rect x="10" y="${top}" width="${W - 20}" height="${Math.max(0, bottom - top)}" fill="var(--tint-green)"/>` : '';
   return `<section class="card" style="padding:0.8rem"><div class="title">${esc(t.test)}</div>
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.test)}: ${vals.join(', ')} ${esc(t.unit)}">${band}
-      <polyline points="${vals.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-      ${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${flag(t, v) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-      <text x="14" y="${H - 4}">${LAB_DATES[0].slice(2, 7)}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${LAB_DATES[2].slice(2, 7)}</text></svg>
+      <polyline points="${pts.map(([i, v]) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      ${pts.map(([i, v]) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${flag(t, v) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
+      <text x="14" y="${H - 4}">${LAB_DATES[0].slice(2, 7)}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${LAB_DATES[LAB_DATES.length - 1].slice(2, 7)}</text></svg>
     <div class="small muted">${vals.map(fmtV).join(' → ')} ${esc(t.unit)}</div></section>`;
 }
 
@@ -3053,22 +3118,30 @@ S.labAdd = () => {
       ${LAB_WAYS.map(([id, ic, t, sub]) => `<button class="icard" data-act="labHow" data-h="${id}">${icon(ic, 28)}<div class="body"><div class="title">${esc(t)}</div><div class="muted">${esc(sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}`;
   } else if (x.how === 'type') {
     const last = LAB_DATES.length - 1;
-    body = `${head}<section class="card stack"><p class="label">Type the numbers from the report</p><p class="muted small" style="margin:0">Leave a test empty if it wasn't done this time.</p>
-      ${LABS.map((t) => `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><div class="row" style="align-items:center;flex-wrap:nowrap"><strong style="flex:1">${esc(t.test)}</strong>
-        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" placeholder="${fmtV(t.v[last])}"><span class="muted small" style="min-width:3.2rem">${esc(t.unit)}</span></div>
-        <div class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRange">Change</button></div></div>`).join('')}
+    x.open = x.open || {};
+    const panel = (p) => { const tests = LABS.filter((t) => t.panel === p), open = !!x.open[p];
+      return `<section class="card"><button class="foldrow" data-act="labTypeFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${tests.length} tests</strong> <span class="muted small">· tap to type them</span></span><span class="chev">${icon('chevron')}</span></button>
+      ${open ? tests.map((t) => `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${testName(t)}</span>
+        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" placeholder="${isNum(t.v[last]) ? fmtV(t.v[last]) : ''}"><span class="muted small" style="min-width:3.2rem">${esc(t.unit)}</span></div>
+        <div class="muted small">Range ${esc(t.range)} ${hasRange(t) ? esc(t.unit) : ''}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRange">Change</button></div></div>`).join('') : ''}</section>`; };
+    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p><p class="muted small" style="margin:0">Open the parts your report has. Leave a test empty if it wasn't done.</p>
+      ${PANELS.map(panel).join('')}
       <button class="btn2" data-act="labNewTest">+ A test that's not here</button>
-      ${x.newTest ? `<section class="card stack" style="margin:0"><label class="stack"><span class="label">Test name, as printed</span><input class="input" placeholder="For example Vitamin D"></label>
-        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" placeholder="ng/mL"></label></div>
-        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Range low</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Range high</span><input class="input" inputmode="decimal"></label></div>
-        <p class="muted small" style="margin:0">Copy the range printed on the report. Lifehack never makes one up.</p></section>` : ''}</section>
+      ${x.newTest ? `<section class="card stack" style="margin:0"><label class="stack"><span class="label">Test name, as printed</span><input class="input" placeholder="For example CA 27.29"></label>
+        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" placeholder="U/mL"></label></div>
+        <label class="stack"><span class="label">Reference range, as printed</span><input class="input" placeholder="For example 0.0 - 38.6, or >59, or Not Estab."></label>
+        <p class="muted small" style="margin:0">Copy the range from the report. Lifehack never makes one up, and a test with no range is never marked High or Low.</p></section>` : ''}
       <label class="row check"><input type="checkbox"> <span>Also keep a photo or PDF of the report</span></label>
       <button class="btn main" data-act="labSave">Save these results</button>`;
   } else if (x.how === 'read') {
-    body = !x.got ? `${head}${source('Lifehack reads the numbers right on your phone.')}`
-      : `${head}<section class="card stack"><p class="label">Here's what Lifehack read</p><p class="muted small" style="margin:0">Check each number against the report before you save. Tap a number to fix it.</p>
-      ${LABS.map((t, j) => { const unsure = j === 4; return `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1"><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span>${unsure ? '<br><span class="pill due">Check this one</span>' : ''}</span>
-        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" value="${unsure ? '13' : fmtV(t.v[LAB_DATES.length - 1])}"></div>`; }).join('')}
+    const last = LAB_DATES.length - 1;
+    const row = (t) => { const v = t.v[last], unsure = t.test === 'Triglycerides', said = flag(t, v) ? flag(t, v)[0] : '';
+      return `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${testName(t)}<br><span class="muted small">Range ${esc(t.range)} ${hasRange(t) ? esc(t.unit) : ''}</span>${unsure ? '<br><span class="pill due">Check this one</span>' : ''}${said ? `<br><span class="pill due">Report says ${said}</span>` : ''}</span>
+        <input class="input" style="flex:0 0 6.5rem" aria-label="${esc(t.test)}" value="${unsure ? '13' : esc(fmtV(v))}"></div>`; };
+    body = !x.got ? `${head}${source('Lifehack reads the numbers right on your phone.')}
+      <section class="note small" style="margin:0">From the portal: open the message with the report, tap <strong>Download</strong>, then come back here and tap <strong>Pick a PDF from the portal</strong>.</section>`
+      : `${head}<section class="card stack"><p class="label">Here's what Lifehack read</p><p class="muted small" style="margin:0">Collected ${esc(shortDate(x.date))}, as printed on the report. Check each number against it before you save. Tap a number to fix it.</p>
+      ${PANELS.map((p) => `<p class="label" style="margin:0.5rem 0 0">${esc(p)}</p>${LABS.filter((t) => t.panel === p).map(row).join('')}`).join('')}
       <p class="muted small" style="margin:0">It found ${LABS.length} tests. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
       <label class="row check"><input type="checkbox" checked> <span>Keep the ${x.got === 'pdf' ? 'PDF' : 'photo'} with these results</span></label>
       <button class="btn main" data-act="labSave">Save these results</button>`;
@@ -3086,7 +3159,7 @@ S.labDoc = () => {
   const date = kept ? kept.date : LAB_DATES[v.i], who = kept ? kept.who : LAB_DOCS[v.i].who, kind = kept ? kept.kind : LAB_DOCS[v.i].kind;
   const c = CONTACTS[who];
   const rows = kept ? '<div class="kv"><span>Eye pressure, right</span><span>16 mmHg</span></div><div class="kv"><span>Eye pressure, left</span><span>17 mmHg</span></div>'
-    : LABS.map((t) => `<div class="kv"><span>${esc(t.test)}</span><span>${fmtV(t.v[v.i])} ${esc(t.unit)} <span class="muted small">(${esc(rangeText(t))})</span></span></div>`).join('');
+    : PANELS.map((p) => `<div style="font-weight:700;margin-top:0.5rem">${esc(p.toUpperCase())}</div>${LABS.filter((t) => t.panel === p).map((t) => { const f = flag(t, t.v[v.i]); return `<div class="kv"><span>${esc(t.test)}</span><span${f ? ' style="color:#b42318;font-weight:700"' : ''}>${fmtV(t.v[v.i])}${f ? ' ' + f[0] : ''} ${esc(t.unit)} <span class="small" style="color:#666">(${esc(t.range)})</span></span></div>`; }).join('')}`).join('');
   return shell('Lab report', 'heart', `<main class="screen">
     <p class="muted small" style="margin:0">${kind === 'PDF' ? 'PDF' : 'Photo'} kept ${esc(shortDate(date))}. Pinch to zoom.</p>
     <section class="card" style="background:#fff;color:#222;font-family:Georgia,serif;border:1px solid var(--line)">
@@ -3414,6 +3487,8 @@ root.addEventListener('click', (e) => {
     case 'tag': st.tag = d.t; return render();
     case 'htab': st.htab = d.t; return render();
     case 'labMode': st.labMode = d.m; return render();
+    case 'labFold': { const p = d.p, i = st.labDate, auto = LABS.some((t) => t.panel === p && flag(t, t.v[i])); st.labOpen[p] = !(st.labOpen[p] ?? auto); return render(); }
+    case 'labTypeFold': st.labAdd.open[d.p] = !st.labAdd.open[d.p]; return render();
     case 'labAddOpen': return go('labAdd', { labAdd: { how: null, got: null, date: TODAY, who: 'Dr. Patel' } });
     case 'labHow': st.labAdd.how = d.h || null; st.labAdd.got = null; return render();
     case 'labWho': st.labAdd.who = d.w; return render();
