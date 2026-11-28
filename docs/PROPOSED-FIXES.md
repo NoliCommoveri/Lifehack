@@ -229,6 +229,31 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 **Built:** `js/core/work.js` (`earliestTemplate`, `shiftFor`, `winterCheck`) with tests in `tests/work.test.js`.
 
+### Fix 11c — Doctors carry specialty, address and their online portal (decided)
+
+**Rule (from you):** every doctor record holds the kind of doctor, the office's address, and a link to whatever website the office uses for scheduling or posting results.
+
+**Replace the `contacts` row in the lookup tables with:**
+
+| Table | Key fields | Feeds |
+| --- | --- | --- |
+| contacts | kind (doctor, vendor, pharmacy, person), name, **specialty** (picked from `specialties`), **office name**, phone, text-capable (yes/no), email, **address** (street, city, state, zip), **portal links** (0 or more: label such as "Patient portal" or "Online scheduling", URL, what it's for: schedule, messages, results, bills), notes, useCount | Event pickers, med prescriber and pharmacy, visits, labs, dessert recipient |
+| specialties | name (Family medicine, Internal medicine, Eye doctor, Dentist, Heart (cardiology), Diabetes and hormones (endocrinology), Skin (dermatology), Bones and joints (orthopedics), Stomach (GI), Lab, Hospital, Pharmacy, Other, or her own) | The specialty picker; visit filters by kind of doctor |
+
+**Where they show:**
+
+> - **Any appointment** with a doctor shows the office name and specialty, and under Call, Text and Email, two more buttons: **Directions** (opens Google Maps to the address, `https://www.google.com/maps/search/?api=1&query=<address>`, no key or cost) and the portal button with its own label, such as **Patient portal**.
+> - **Health → History → My doctors** lists every doctor with specialty, office, address and portal, each with Call, Map and Portal buttons. Visits can be filtered by doctor or by kind of doctor.
+> - **Lab results** link back to the portal of the doctor who ordered them: "See the full report on Dr. Patel's portal."
+> - **Adding a doctor:** name, specialty (picked from the list), office, phone, address, and the portal link. She enters them once; you can also add them from your helper phone.
+
+**Safety rules for portal links:**
+
+> - Only `https://` links are saved, and the button always shows the site's address (for example `portal.example.com`) so she can see where it goes.
+> - Links come from the office's own card, paper or email, typed or pasted once by her or by you. Lifehack never fills them in from a search.
+> - Lifehack never stores portal passwords. The portal opens in Chrome, where Google Password Manager fills in her login.
+> - Like everything else, contacts are encrypted on her phone (Fix 4).
+
 ### Fix 12 — Desktop layout
 
 **Add under Module specs:**
@@ -359,6 +384,8 @@ Also:
 
 - [x] No reminders to take doses
 - [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
+- [x] Doctors: specialty, office, address and portal links on every doctor record (Fix 11c)
+- [ ] Which lab tests does she get regularly? (Not sure yet; ask after her next blood work.)
 - [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)
 - [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
 - [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.

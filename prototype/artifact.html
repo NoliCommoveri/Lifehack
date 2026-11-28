@@ -590,8 +590,8 @@ const PRESETS = [
   { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00' },
 ];
 const CONTACTS = {
-  'Dr. Patel': { kind: 'Doctor', sub: 'Family medicine', phone: '(423) 555-0142', email: 'frontdesk@example.com', uses: 9, last: { reason: 'Checkup', time: '10:30', len: 30 } },
-  'Dr. Nguyen': { kind: 'Doctor', sub: 'Eye doctor', phone: '(423) 555-0187', email: 'appointments@example.com', uses: 3, last: { reason: 'Eye exam', time: '14:30', len: 45 } },
+  'Dr. Patel': { kind: 'Doctor', sub: 'Family medicine', office: 'Ooltewah Family Practice', address: '4410 Sample Pkwy, Suite 200, Ooltewah, TN 37363', portal: { label: 'Patient portal', url: 'https://portal.example.com/ooltewah-family', for: 'Schedule, messages and lab results' }, phone: '(423) 555-0142', email: 'frontdesk@example.com', uses: 9, last: { reason: 'Checkup', time: '10:30', len: 30 } },
+  'Dr. Nguyen': { kind: 'Doctor', sub: 'Eye doctor', office: 'Clear View Eye Care', address: '210 Example Rd, Chattanooga, TN 37421', portal: { label: 'Online scheduling', url: 'https://booking.example.com/clearview', for: 'Schedule and reminders' }, phone: '(423) 555-0187', email: 'appointments@example.com', uses: 3, last: { reason: 'Eye exam', time: '14:30', len: 45 } },
   'Bug Busters': { kind: 'Home upkeep', sub: 'Pest control', phone: '(423) 555-0119', uses: 6, last: { reason: 'Quarterly spray', time: '09:00', len: 60 } },
   'Cool Air': { kind: 'Home upkeep', sub: 'Heating and air', phone: '(423) 555-0163', uses: 2, last: { reason: 'Tune-up', time: '13:00', len: 60 } },
   Pharmacy: { kind: 'Errand', sub: 'Pickup', phone: '(423) 555-0174', uses: 7, last: { reason: 'Pickup', time: '11:00', len: 15 } },
@@ -801,10 +801,12 @@ S.calendar = () => {
     const c = it.ev ? CONTACTS[it.ev.who] : (it.kind === 'bday' ? CONTACTS[it.who] : null);
     const when = it.time ? t12(it.time) : 'All day';
     const acts = c ? `<div class="acts"><button class="btn2" data-act="contact" data-how="Call" data-who="${esc(it.ev?.who || it.who)}">Call</button><button class="btn2" data-act="contact" data-how="Text" data-who="${esc(it.ev?.who || it.who)}">Text</button>${c.email ? `<button class="btn2" data-act="contact" data-how="Email" data-who="${esc(it.ev.who)}">Email</button>` : '<span></span>'}</div>` : '';
+    const who2 = it.ev?.who || it.who;
+    const links = c && (c.address || c.portal) ? `<div class="row">${c.address ? `<button class="btn2" data-act="directions" data-who="${esc(who2)}">Directions</button>` : ''}${c.portal ? `<button class="btn2" data-act="portal" data-who="${esc(who2)}">${esc(c.portal.label)}</button>` : ''}</div>` : '';
     const note = it.ev?.note ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(it.ev.note)}</div>` : '';
     const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>` : '';
     const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Expense</button></div>` : '';
-    return `<div class="item"><div class="when">${esc(when)}</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${note}${exp}${acts}${more}</div>`;
+    return `<div class="item"><div class="when">${esc(when)}</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${note}${exp}${acts}${links}${more}</div>`;
   }).join('') || '<p class="muted">Nothing on this day.</p>';
   return shell('Calendar', 'calendar', `<main class="screen">
     <section class="card stack">
@@ -1006,6 +1008,7 @@ function labsHtml() {
     const out = LABS.filter((t) => flag(t, t.v[i]));
     const alert = i > 0 && out.length ? `<div class="note" style="margin-top:0">${esc(out[0].test)} ${fmtV(out[0].v[i])} is above the lab's range. It was ${fmtV(out[0].v[i - 1])} in ${esc(new Date(LAB_DATES[i - 1] + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' }))}.</div>` : '';
     body = `<div class="chips">${dateChips('labDate')}</div>${alert}
+      <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>
       <section class="card">${LABS.map((t) => { const f = flag(t, t.v[i]); return `<div class="kv"><span><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span></span>
         <span style="text-align:right"><strong class="money">${fmtV(t.v[i])}</strong> <span class="muted small">${esc(t.unit)}</span>${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('')}</section>`;
   } else if (st.labMode === 'dates') {
@@ -1049,7 +1052,13 @@ function historyHtml() {
   const filters = ['All visits', 'Dr. Patel', 'Dr. Nguyen'].map((f) => `<button class="chip" data-act="vFilter" data-f="${f}" aria-pressed="${st.vFilter === f}">${f}</button>`).join('');
   const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter);
   const procs = st.procs.map((p) => `<div class="kv"><span><strong>${esc(p.what)}</strong><br><span class="muted">${esc(p.who)}</span></span><span>${esc(p.year)}</span></div>`).join('');
-  return `<section class="card"><p class="label">Past surgeries and procedures</p>${procs}
+  const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').sort((a, b) => b[1].uses - a[1].uses).map(([n, c]) => `<div class="item">
+      <div class="what">${esc(n)}</div><div class="muted">${esc(c.sub)} · ${esc(c.office)}</div><div class="muted">${esc(c.address)}</div>
+      ${c.portal ? `<div class="muted small">${esc(c.portal.label)}: ${esc(c.portal.for)} · <span style="word-break:break-all">${esc(new URL(c.portal.url).hostname)}</span></div>` : ''}
+      <div class="acts"><button class="btn2" data-act="contact" data-how="Call" data-who="${esc(n)}">Call</button><button class="btn2" data-act="directions" data-who="${esc(n)}">Map</button>${c.portal ? `<button class="btn2" data-act="portal" data-who="${esc(n)}">Portal</button>` : '<span></span>'}</div></div>`).join('');
+  return `<section class="card"><p class="label">My doctors</p>${docs}
+      <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addDoctor">+ Add a doctor</button></section>
+    <section class="card"><p class="label">Past surgeries and procedures</p>${procs}
       <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addProc">+ Add a past surgery or procedure</button></section>
     <section class="card"><p class="label">Visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
       ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}, ${v.date.slice(0, 4)}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
@@ -1126,6 +1135,9 @@ root.addEventListener('click', (e) => {
     case 'pickDay': st.sel = d.d; return render();
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }
     case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who} with "Hi, I have an appointment with you on ${longDate(st.sel)}."` : `In the app, this opens your email to ${c.email}.`); }
+    case 'directions': { const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
+    case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
+    case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
     case 'expense': { const ev = st.events.find((x) => x.id === d.id); ev.exp.push({ cat: 'Copay', amt: 25 }); toast('Added a $25 copay. In the app you pick the kind and type the amount.'); return render(); }
     case 'addType': addTap(); a.type = d.t; a.step = 1; return render();
