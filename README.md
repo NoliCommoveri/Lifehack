@@ -106,7 +106,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
-- **Phase 7 (groceries and recipes):** her stores and their rules, the shopping list grouped by store, Kroger's prices and weekly deals, and the recipe box.
+- **Phase 7 (groceries and recipes):** her stores and their rules, the shopping list grouped by store, weekly deals at Walmart, Publix, Food City and Aldi, and the recipe box. Plan: `docs/GROCERIES-PLAN.md`.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
 - **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
@@ -206,6 +206,16 @@ At dash.cloudflare.com:
 Then tell Claude it's done. There's nothing to copy: Claude connects it by its name in the Phase 6 pull request. Make the bucket **before** merging that pull request, or the deploy stops with an error and the live app stays as it was.
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
+
+## AI key for weekly grocery deals (Phase 7, about 5 minutes) — done Nov 28
+
+Once a week Lifehack searches each of her stores' ads (Walmart, Publix, Food City and Aldi) for deals, using Claude Haiku 5.5. Her shopping list is never sent; only the store's name and her area are. It costs about $1–2 a month, with a $5 monthly limit. Plan: `docs/GROCERIES-PLAN.md`.
+
+1. At **platform.claude.com**, sign in. **Settings** → **Billing**: add a card, buy $10 of credit, and turn off auto-reload so it can never charge more.
+2. **API keys** → **Create key**, named "Lifehack deals". Copy it.
+3. At dash.cloudflare.com: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add**. Type **Secret**, Variable name `ANTHROPIC_API_KEY`, paste the key, **Deploy**.
+
+Never send the key to Claude. Nothing uses it until the weekly deals are merged; until then `/ops` doesn't mention it. Top up the credit when `/ops` says it's running low ($10 lasts about 5 months or more).
 
 ## Helper alerts: turn on once on your phone
 
