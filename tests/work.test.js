@@ -51,3 +51,28 @@ test('deep winter: says so if even the earliest preset ends too late', () => {
   const r = winterCheck('2026-12-04', { templates: T, week: { templateId: 'D' }, winterFridays: true, home: HOME, bufferMinutes: 150 });
   assert.equal(r.tooLate, true);
 });
+
+import { dayBlocks, barPosition, weekStart, timeChoices } from '../js/core/work.js';
+
+test('break and lunch times come from the shift start', () => {
+  const b = dayBlocks({ start: '08:00', end: '16:30' });
+  assert.deepEqual(b.map((x) => [x.label, x.start, x.end]), [['Break', '10:00', '10:15'], ['Lunch', '12:00', '12:30'], ['Break', '14:30', '14:45']]);
+  assert.ok(Math.abs(b[1].left - (240 / 510) * 100) < 1e-9);
+});
+
+test('blocks that do not fit a short shift are left off', () => {
+  assert.deepEqual(dayBlocks({ start: '08:00', end: '12:00' }).map((x) => x.start), ['10:00']);
+});
+
+test('sunset marker position on the bar', () => {
+  assert.equal(barPosition({ start: '08:00', end: '18:00' }, '13:00'), 50);
+  assert.equal(barPosition({ start: '08:00', end: '16:00' }, '17:29'), null);
+});
+
+test('work week starts Monday; time choices every 15 minutes', () => {
+  assert.equal(weekStart('2026-11-27'), '2026-11-23');
+  assert.equal(weekStart('2026-11-29'), '2026-11-23'); // Sunday belongs to the week before
+  assert.equal(weekStart('2026-11-30'), '2026-11-30');
+  const t = timeChoices();
+  assert.equal(t[0], '05:00'); assert.equal(t[1], '05:15'); assert.equal(t.at(-1), '23:45');
+});

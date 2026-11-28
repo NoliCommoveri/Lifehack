@@ -1,6 +1,6 @@
 // Lifehack service worker: keeps the app working offline and updates only when she taps Update.
 // When you add or rename a file, add it to FILES and bump VERSION. A test checks this list.
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE = `lifehack-${VERSION}`;
 const FILES = [
   './', 'index.html', 'check.html', 'theme.css', 'manifest.webmanifest',

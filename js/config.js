@@ -9,4 +9,4 @@ export const DEFAULT_HOME = { zip: '37363', lat: 35.0745, lng: -85.0624, timeZon
 // Sunset buffer until she tells us hers (open question, Phase 2).
 export const DEFAULT_SUNSET_BUFFER = 20;
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';

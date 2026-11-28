@@ -125,6 +125,16 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .menu .addbtn .disc { width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; }
 .lockmark { width: 4.5rem; height: 4.5rem; border-radius: 1.2rem; background: var(--bar); color: var(--bar-ink); display: flex; align-items: center; justify-content: center; margin: 0 auto; }
 
+/* Work bar */
+.workcard .title { font-weight: 700; }
+.shiftbar { position: relative; height: 1.6rem; margin: 0.9rem 0 0.2rem; border-radius: 0.8rem; background: var(--tint-green); overflow: hidden; }
+.shiftbar .blk { position: absolute; top: 0; bottom: 0; min-width: 0.9rem; background: var(--accent); opacity: 0.55; border-radius: 0.3rem; }
+.shiftbar .blk.lunch { opacity: 1; }
+.shiftbar .sunline { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--sun); }
+.ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--text-sm); }
+.blocktimes { margin-top: 0.4rem; }
+select.input { appearance: auto; }
+
 @media print {
   body { background: #fff; color: #000; font-size: 12pt; }
   .noprint, .menu, .top button { display: none !important; }

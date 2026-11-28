@@ -8,6 +8,7 @@ import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js
 import { sunsetLocal } from './core/sunset.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 import { icon } from './icons.js';
+import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate } from './core/work.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -45,8 +46,27 @@ async function afterUnlock(key) {
   store.openSession(key, createClock(deviceId));
   let settings = await store.getSettings();
   if (!settings) { settings = { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER }; await store.saveSettings(settings); }
+  st.settings = settings;
+  await loadWork();
   set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
+}
+
+// ---------- work data (encrypted records like everything else) ----------
+const WORK_ID = 'work-setup';
+const PRESET_IDS = ['A', 'B', 'C', 'D'];
+async function loadWork() {
+  const w = (await store.get(WORK_ID))?.data;
+  st.work = w || { presets: PRESET_IDS.map((id) => ({ id, name: 'Schedule ' + id, start: '', end: '' })), blocks: DEFAULT_BLOCKS };
+  const wk = weekStart(today());
+  st.weeks = {};
+  for (const r of await store.range('work_weeks', addDays(wk, -7), addDays(wk, 14))) st.weeks[r.date] = r.data;
+}
+const saveWork = () => store.put('work', st.work, { id: WORK_ID });
+const readyPresets = () => st.work.presets.filter((p) => p.start && p.end && p.end > p.start);
+async function chooseWeek(templateId, wk = weekStart(today())) {
+  st.weeks[wk] = { templateId };
+  await store.put('work_weeks', { templateId }, { id: 'week-' + wk, date: wk });
 }
 
 function lockNow() {
@@ -169,6 +189,8 @@ function screenHtml() {
     case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications and refills. Health always asks for your fingerprint or PIN.', 'a later update'));
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
+    case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
+    case 'preset': return withMenu('Schedule ' + st.editPreset, 'briefcase', presetHtml(), 'work');
     default:
       return '';
   }
@@ -203,24 +225,106 @@ function greeting() {
 }
 
 function todayHtml() {
-  const s = st.settings, h = s.home, iso = today(), wd = weekday(iso);
+  const s = st.settings, h = s.home, iso = today();
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
-  const fri = wd === 5 ? iso : addDays(iso, (5 - wd + 7) % 7);
-  const friSun = sunsetLocal(fri, h.lat, h.lng, h.timeZone);
-  const friLine = fri === iso ? '' : `<div class="muted">Sunset Friday: ${esc(formatTime(friSun))}</div>`;
-  // Winter Fridays use her earliest preset schedule (js/core/work.js). Her presets
-  // and the switch question arrive with the Work schedule (Phase 2).
   return `<main class="screen">
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
-    <button class="icard" data-act="soon" data-what="Work hours">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div>
-      <div class="muted">Your hours, breaks and lunch come in the next update.</div>${friLine}</div><span class="chev">${icon('chevron')}</span></button>
+    ${workCardHtml(iso)}
     <div class="grid2">
       <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Next up</div><div class="muted">Nothing added yet</div></button>
       <button class="icard" data-act="soon" data-what="Bills">${icon('bill', 28)}<div class="title">Bills</div><div class="muted">Due before payday will show here</div></button>
       <button class="icard" data-act="go" data-to="health">${icon('drop', 28)}<div class="title">Health</div><div class="muted">Your last reading will show here</div></button>
       <button class="icard" data-act="soon" data-what="Tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Feast countdown and second tithe</div></button>
     </div>
+  </main>`;
+}
+
+const t12 = (hhmm) => formatTime(hhmm);
+const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
+
+// The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
+function workCardHtml(iso) {
+  const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
+  const head = (title, body) => `<section class="card workcard"><div class="icard" style="cursor:default">${icon('briefcase', 28)}<div class="body"><div class="title">${title}</div>${body}</div></div></section>`;
+  if (!presets.length) {
+    return `<button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div><div class="muted">Set up your work schedules once, and your hours, breaks and lunch show here.</div></div><span class="chev">${icon('chevron')}</span></button>`;
+  }
+  const wk = weekStart(iso), week = st.weeks[wk];
+  const ask = winterQuestion(iso);
+  if (!week && wd >= 1 && wd <= 5) {
+    const btns = presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+    return head('Which start this week?', `<div class="stack" style="margin-top:0.6rem">${btns}</div>`);
+  }
+  const shift = shiftFor(iso, { templates: presets, week, winterFridays: !!s.winterFridays });
+  if (!shift) {
+    return ask + head('Off today', `<div class="muted">${wd === 0 || wd === 6 ? 'Enjoy your day.' : 'No work set for today.'}</div>`);
+  }
+  const blocks = dayBlocks(shift, st.work.blocks);
+  const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+  const sunAt = barPosition(shift, sun);
+  const bar = `<div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}
+      ${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
+    <div class="ticks" aria-hidden="true"><span>${esc(t12(shift.start))}</span><span>${esc(t12(shift.end))}</span></div>`;
+  const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
+  const title = shift.why === 'winter' ? 'Winter Friday' : 'Work today';
+  const sunNote = sunAt != null ? `<div class="line"><span>Sunset</span><strong>${esc(t12(sun))}</strong></div>` : '';
+  return ask + `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${title}</div>
+      <div class="big" style="font-size:var(--text-lg)">${esc(range12(shift.start, shift.end))}</div></div></div>
+    ${bar}<div class="blocktimes">${times}${sunNote}</div></section>`;
+}
+
+// Fix 11b: asks before switching Fridays to her earliest schedule, and back in spring.
+function winterQuestion(iso) {
+  const s = st.settings, wd = weekday(iso);
+  if (wd < 1 || wd > 5) return '';
+  const fri = addDays(iso, 5 - wd), week = st.weeks[weekStart(iso)];
+  if (!week || s.winterAnswered === fri) return '';
+  const r = winterCheck(fri, { templates: readyPresets(), week, winterFridays: !!s.winterFridays, home: s.home, bufferMinutes: s.sunsetBuffer });
+  if (r.ask === 'winter') {
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Use your earliest schedule (${esc(range12(r.earliest.start, r.earliest.end))}) on Fridays?</div>
+      <div class="row"><button class="btn" data-act="winter" data-v="yes">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
+  }
+  if (r.ask === 'spring') {
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Go back to your regular Friday hours?</div>
+      <div class="row"><button class="btn" data-act="winter" data-v="spring">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
+  }
+  return '';
+}
+
+function workHtml() {
+  const presets = st.work.presets, ready = readyPresets(), s = st.settings;
+  const wk = weekStart(today()), week = st.weeks[wk];
+  const rows = presets.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div>
+      <div class="muted">${p.start && p.end ? esc(range12(p.start, p.end)) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const weekBtns = ready.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}" aria-pressed="${week?.templateId === p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+  const blockRows = st.work.blocks.map((b, i) => {
+    const lens = [10, 15, 30, 45, 60].map((m) => `<button class="chip" data-act="blockLen" data-i="${i}" data-m="${m}" aria-pressed="${b.len === m}">${m} min</button>`).join('');
+    const after = `${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''}`;
+    return `<div class="stack" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${esc(after)} after you start</div>
+      <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div>
+      <div class="row">${lens}</div></div>`;
+  }).join('');
+  const early = earliestTemplate(ready);
+  return `<main class="screen">
+    <section class="card stack"><p class="label">This week</p>${ready.length ? `<div class="stack">${weekBtns}</div>` : '<p class="muted">Set up your schedules below first.</p>'}</section>
+    <p class="label" style="margin:0.4rem 0 0">Your 4 schedules</p>${rows}
+    <section class="card stack"><p class="label">Winter Fridays</p>
+      <p>${s.winterFridays ? `On. Fridays use your earliest schedule${early ? ` (${esc(range12(early.start, early.end))})` : ''}.` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
+      <button class="btn2" data-act="winter" data-v="${s.winterFridays ? 'spring' : 'yes'}">${s.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small">The same for every schedule. Today shows the times.</p>${blockRows}</section>
+  </main>`;
+}
+
+function presetHtml() {
+  const p = st.work.presets.find((x) => x.id === st.editPreset);
+  const opts = (sel) => '<option value="">Choose a time</option>' + timeChoices().map((t) => `<option value="${t}" ${t === sel ? 'selected' : ''}>${esc(t12(t))}</option>`).join('');
+  return `<main class="screen">
+    <label class="stack"><span class="label">Starts at</span><select class="input" data-act="presetTime" data-field="start">${opts(p.start)}</select></label>
+    <label class="stack"><span class="label">Ends at</span><select class="input" data-act="presetTime" data-field="end">${opts(p.end)}</select></label>
+    ${p.start && p.end && p.end <= p.start ? '<p class="bad">The end time needs to be after the start time.</p>' : ''}
+    <button class="btn main" data-act="go" data-to="work">Done</button>
+    ${p.start || p.end ? '<button class="btn2" data-act="clearPreset">Clear this schedule</button>' : ''}
   </main>`;
 }
 
@@ -237,7 +341,7 @@ function moreHtml() {
       <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
       <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
     </div>
-    ${row('briefcase', 'Work', 'Your 4 schedules, breaks and winter Fridays')}
+    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your 4 schedules, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
     ${row('money', 'Money', 'Bills, paid or due, and what’s due before payday')}
     ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
     ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
@@ -310,6 +414,21 @@ root.addEventListener('click', async (e) => {
     }
     if (act === 'update') { st.updateReady?.postMessage('skipWaiting'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); return; }
     if (act === 'help') return toast('The Help button will send Ray a message once his phone is paired.');
+    if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
+    if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
+    if (act === 'clearPreset') { const p = st.work.presets.find((x) => x.id === st.editPreset); p.start = ''; p.end = ''; await saveWork(); return render(); }
+    if (act === 'blockMove' || act === 'blockLen') {
+      const blk = st.work.blocks[Number(b.dataset.i)];
+      if (act === 'blockMove') blk.after = Math.max(0, blk.after + Number(b.dataset.d)); else blk.len = Number(b.dataset.m);
+      await saveWork(); return render();
+    }
+    if (act === 'winter') {
+      const fri = addDays(today(), (5 - weekday(today()) + 7) % 7);
+      if (b.dataset.v === 'yes') st.settings.winterFridays = true;
+      if (b.dataset.v === 'spring') st.settings.winterFridays = false;
+      st.settings.winterAnswered = fri; // ask at most once per Friday
+      await store.saveSettings(st.settings); return render();
+    }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (act === 'pairSoon') return toast('Adding a second phone comes in a later update.');
   } catch (err) {
@@ -317,6 +436,15 @@ root.addEventListener('click', async (e) => {
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
     toast('Something went wrong: ' + err.message);
   }
+});
+
+// Time pickers (selects) report through 'change'.
+root.addEventListener('change', async (e) => {
+  const el = e.target.closest('[data-act="presetTime"]');
+  if (!el) return;
+  const p = st.work.presets.find((x) => x.id === st.editPreset);
+  p[el.dataset.field] = el.value;
+  await saveWork(); render();
 });
 
 function locate() {
