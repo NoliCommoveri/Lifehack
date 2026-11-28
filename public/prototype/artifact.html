@@ -3006,14 +3006,18 @@ function miniChart(t) {
 // ---------- medical history ----------
 function historyHtml() {
   const visits = [
-    ...st.events.filter((e) => e.date < TODAY && CONTACTS[e.who]?.kind === 'Doctor').map((e) => ({ date: e.date, who: e.who, reason: e.reason, note: e.note || '', spent: e.exp.reduce((s, x) => s + x.amt, 0) })),
+    ...st.events.filter((e) => e.date < TODAY && CONTACTS[e.who]?.kind === 'Doctor' && st.marks[e.id] !== 'cancelled').map((e) => ({ date: e.date, who: e.who, reason: e.reason, note: e.note || '', spent: e.exp.reduce((s, x) => s + x.amt, 0) })),
     { date: '2026-06-10', who: 'Dr. Patel', reason: 'Checkup', note: 'Lab work done the same day.', spent: 25 },
     { date: '2026-03-02', who: 'Dr. Nguyen', reason: 'Eye exam', note: 'New reading glasses.', spent: 40 },
     { date: '2025-12-09', who: 'Dr. Patel', reason: 'Checkup', note: '', spent: 25 },
   ].sort((a, b) => b.date.localeCompare(a.date));
+  // Filter by doctor, or by kind of doctor (their specialty). One filter at a time.
   st.vFilter = st.vFilter || 'All visits';
-  const filters = ['All visits', 'Dr. Patel', 'Dr. Nguyen'].map((f) => `<button class="chip" data-act="vFilter" data-f="${f}" aria-pressed="${st.vFilter === f}">${f}</button>`).join('');
-  const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter);
+  const seen = [...new Set(visits.map((v) => v.who))], kinds = [...new Set(seen.map((w) => CONTACTS[w]?.sub).filter(Boolean))];
+  const fchip = (f) => `<button class="chip" data-act="vFilter" data-f="${esc(f)}" aria-pressed="${st.vFilter === f}">${esc(f)}</button>`;
+  const filters = `${fchip('All visits')}</div><p class="label" style="margin:0.3rem 0">By doctor</p><div class="chips">${seen.map(fchip).join('')}</div>
+    <p class="label" style="margin:0.3rem 0">By kind of doctor</p><div class="chips" style="margin-bottom:0.4rem">${kinds.map(fchip).join('')}`;
+  const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter || CONTACTS[v.who]?.sub === st.vFilter);
   const procs = st.procs.map((p) => `<div class="kv"><span><strong>${esc(p.what)}</strong><br><span class="muted">${esc(p.who)}</span></span><span>${esc(p.year)}</span></div>`).join('');
   const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').sort((a, b) => b[1].uses - a[1].uses).map(([n, c]) => `<div class="item">
       <div class="what">${esc(n)}</div><div class="muted">${esc(c.sub)} · ${esc(c.office)}</div><div class="muted">${esc(c.address)}</div>
@@ -3025,8 +3029,8 @@ function historyHtml() {
       <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addProc">+ Add a past surgery or procedure</button></section>
     <section class="card"><p class="label">Visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
       ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
-    <div class="row"><button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button><button class="btn2" data-act="print" data-what="these visits">Print these visits</button></div>
-    <p class="muted small">Doctor appointments become visits by themselves once the day passes.</p>`;
+    <div class="row"><button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button><button class="btn2" data-act="print" data-what="the visits you see, with the filter you picked">Print these visits</button></div>
+    <p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>`;
 }
 
 // Adding lab results, three ways: type them in, read them from a photo or PDF, or just keep the report.

@@ -169,6 +169,21 @@ The two secrets:
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
+## Storage for photos (Phase 6, about 2 minutes)
+
+Receipt photos and kept lab reports need a place to live. Each one is shrunk and locked on her phone before it's sent, so this storage only ever holds locked files. The free allowance (10 GB) is far more than she'll use.
+
+At dash.cloudflare.com:
+1. In the left menu, open **Storage & databases** → **R2 object storage** → **Overview**.
+2. The first time, Cloudflare may ask you to turn on R2 and add a payment method. The free allowance still applies, and this use stays inside it.
+3. Tap **Create bucket**.
+4. Name it `lifehack-photos`. Leave **Location** on **Automatic** and **Default storage class** on **Standard**.
+5. Tap **Create bucket**.
+
+Then tell Claude it's done. There's nothing to copy: Claude connects it by its name in the Phase 6 pull request. Make the bucket **before** merging that pull request, or the deploy stops with an error and the live app stays as it was.
+
+(Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
+
 ## Helper alerts: turn on once on your phone
 
 Once your phone is added as a helper (her phone: **Settings → Phones and tablets → Add → A helper's phone**, then the 24-hour wait), on your phone open Lifehack, then **More → Settings → Alerts → Turn on alerts**, tap **Allow**, then **Send me a test alert**. Set your phone's **Settings → Apps → Chrome → Battery** to **Unrestricted** too. /ops shows how many helper phones get alerts.
