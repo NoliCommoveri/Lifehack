@@ -6,6 +6,7 @@ import { schemaReady } from './gate.js';
 import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
+import { getDeals, importRecipe, runDealSearch } from './grocery.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -49,7 +50,8 @@ export default {
     }
   },
   // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3), then
-  // tell the helpers about any phone of hers that stopped syncing (Fix 19).
+  // tell the helpers about any phone of hers that stopped syncing (Fix 19), then search one
+  // store's weekly deals if one still needs this week's (Phase 7, grocery.js).
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     ctx.waitUntil((async () => {
@@ -57,6 +59,10 @@ export default {
       await sendDue(env);
       await checkStale(env);
     })().catch((e) => console.error('reminders:', e?.message ?? e)));
+    ctx.waitUntil((async () => {
+      if (!(await schemaReady(env.DB))) return;
+      await runDealSearch(env);
+    })().catch((e) => console.error('deals:', e?.message ?? e)));
   },
 };
 
@@ -170,7 +176,28 @@ const ROUTES = {
   'POST /api/reminders': remindersReplace,
   'POST /api/help': helpAsk,
   'GET /api/help': helpList,
+  'GET /api/grocery/deals': groceryDeals,
+  'POST /api/recipe/import': recipeImport,
 };
+
+// ---------- groceries (Phase 7, grocery.js) ----------
+// This week's saved deals for her stores. Only the store names and zip code come here; her
+// list stays on her phones, which match it themselves.
+async function groceryDeals(request, env) {
+  const dev = await authDevice(request, env);
+  await limit(env, 'deals:' + dev.id, 60, HOUR);
+  const out = await getDeals(env, new URL(request.url));
+  if (out.error) fail(400, out.error);
+  return json(out);
+}
+// A recipe read from a link (or that recipe's picture). Nothing is kept.
+async function recipeImport(request, env) {
+  const dev = await authDevice(request, env);
+  await limit(env, 'recipe:' + dev.id, 30, HOUR);
+  const r = await importRecipe(env, await body(request, 8 * 1024));
+  if (r.bytes) return new Response(r.bytes, { headers: { 'Content-Type': r.type, 'Cache-Control': 'no-store' } });
+  return json(r.recipe ? { recipe: r.recipe } : { error: r.error }, r.status);
+}
 
 // ---------- photos and reports (Phase 6) ----------
 // Each file is encrypted on her phone with the household key (bound to its id), so R2 only
