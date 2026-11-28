@@ -226,4 +226,4 @@ Still to add, once section 11 is answered (everything the Food screen shows now 
 - **AI-found deals can be wrong or late,** and Walmart's Rollbacks are hard to find without an ad. That's why every list says to check prices at the store, and why the ad's own wording is shown when the match is loose.
 - **A store may block searches of its site.** Then the search uses weekly-ad sites that republish it, or that store shows "No deals found this week".
 
-**Sources (Nov 28, 2026):** platform.claude.com/docs (web search tool: "$10 USD per 1,000 searches, plus standard token costs"); Anthropic model pricing (Claude Opus 5.5 $4 / $20 per million tokens).
+**Sources (Nov 28, 2026):** platform.claude.com/docs (web search tool: "$10 USD per 1,000 searches, plus standard token costs"); Anthropic model pricing (Claude Haiku 5.5 $0.10 / $0.50 and Claude Sonnet 5.5 $2 / $10 per million tokens).
