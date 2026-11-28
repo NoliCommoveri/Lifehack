@@ -75,6 +75,7 @@ const st = {
     { name: 'Allergy tablet 10 mg', how: '1 at bedtime', last: '2026-11-04', qty: 55, perDay: 1 },
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
+  procs: [{ what: 'Colonoscopy', who: 'GI doctor', year: '2022' }, { what: 'Gallbladder removal', who: 'General surgeon', year: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', year: '2015' }],
   winterFridays: true, weekTpl: 'D',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
   sel: TODAY, calMonth: '2026-12',
@@ -197,7 +198,7 @@ S.today = () => {
       <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'This morning' : shortDate(last.date)}</div></button>
       <button class="icard" data-go="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div><strong>${tv.days}</strong> days to the Feast</div><div class="muted">Second tithe <span class="money">${usd0(tv.balance)}</span></div></button>
     </div>
-    <button class="icard" data-go="meds">${icon('shield', 28)}<div class="body"><div class="title">Refills</div><div class="muted">${esc(soonMed.name.split(' ')[0])} ${soonMed.name.includes(' ') ? soonMed.name.split(' ').slice(1, 2).join(' ') : ''} runs out about ${esc(shortDate(runsOut(soonMed)))}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-go="health" data-tab="meds">${icon('shield', 28)}<div class="body"><div class="title">Refills</div><div class="muted">${esc(soonMed.name.split(' ')[0])} ${soonMed.name.includes(' ') ? soonMed.name.split(' ').slice(1, 2).join(' ') : ''} runs out about ${esc(shortDate(runsOut(soonMed)))}</div></div><span class="chev">${icon('chevron')}</span></button>
   </main>`);
 };
 
@@ -372,7 +373,17 @@ S.tithes = () => {
   </main>`, 'more');
 };
 
+// Health: one toggle at the top for each part, so nothing is buried.
+const HTABS = [['sugar', 'drop', 'Blood sugar'], ['meds', 'shield', 'Medications'], ['labs', 'list', 'Lab results'], ['history', 'book', 'History']];
 S.health = () => {
+  st.htab = st.htab || 'sugar';
+  const toggle = `<div class="htabs" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+  const body = { sugar: sugarHtml, meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
+  return shell('Health', 'heart', `<main class="screen">${toggle}${body}
+    <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`);
+};
+
+function sugarHtml() {
   const r = st.readings.slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
   const W = 340, H = 170, x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((180 - Math.min(180, Math.max(60, v))) / 120) * (H - 34);
   const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
@@ -384,14 +395,97 @@ S.health = () => {
     <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
     ${r.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < 80 || p.v > 130 ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
     <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
-  return shell('Health', 'heart', `<main class="screen">
-    <section class="card stack"><p class="label">Blood sugar</p><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
+  return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
-      <p class="muted small">Sample range 80–130. In the app this comes from your doctor. Lifehack tracks numbers; it doesn't give medical advice.</p>
-      <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
-    <button class="icard" data-go="meds">${icon('shield', 28)}<div class="body"><div class="title">Medications and refills</div><div class="muted">${st.meds.length} medications · print your list for the doctor</div></div><span class="chev">${icon('chevron')}</span></button>
-  </main>`);
-};
+      <p class="muted small">Sample range 80–130. In the app this comes from your doctor.</p>
+      <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>`;
+}
+
+function medsHtml() {
+  return st.meds.map((m, i) => `<section class="card stack"><div class="title">${esc(m.name)}</div><div class="muted">${esc(m.how)} · last filled ${esc(shortDate(m.last))}</div>
+    <div>Runs out about <strong>${esc(shortDate(runsOut(m)))}</strong></div><button class="btn2" data-act="filled" data-i="${i}">Filled today</button></section>`).join('')
+    + `<button class="btn2" data-act="print" data-what="your medication list">Print my list</button>
+    <p class="muted small">Refill reminders only. They never name the medicine on your lock screen.</p>`;
+}
+
+// ---------- lab results (sample numbers; ranges as printed on the report) ----------
+const LAB_DATES = ['2025-12-09', '2026-06-10', '2026-11-18'];
+const LABS = [
+  { test: 'A1C', unit: '%', lo: 4.0, hi: 5.6, v: [6.4, 6.1, 5.9] },
+  { test: 'Fasting glucose', unit: 'mg/dL', lo: 70, hi: 99, v: [124, 118, 112] },
+  { test: 'LDL cholesterol', unit: 'mg/dL', lo: 0, hi: 99, v: [131, 124, 118] },
+  { test: 'HDL cholesterol', unit: 'mg/dL', lo: 40, hi: null, v: [48, 51, 55] },
+  { test: 'Triglycerides', unit: 'mg/dL', lo: 0, hi: 149, v: [168, 152, 139] },
+  { test: 'TSH (thyroid)', unit: 'mIU/L', lo: 0.45, hi: 4.5, v: [2.1, 2.4, 2.2] },
+  { test: 'Creatinine (kidney)', unit: 'mg/dL', lo: 0.57, hi: 1.0, v: [0.9, 0.95, 0.92] },
+];
+const flag = (t, v) => (t.hi != null && v > t.hi ? 'High' : v < t.lo ? 'Low' : '');
+const rangeText = (t) => (t.hi == null ? `${t.lo} or more` : t.lo === 0 ? `under ${t.hi + (t.unit === '%' ? 0.1 : 1)}` : `${t.lo}–${t.hi}`);
+const fmtV = (v) => (Number.isInteger(v) ? String(v) : String(v));
+
+function labsHtml() {
+  st.labMode = st.labMode || 'date';
+  st.labDate = st.labDate ?? 2; st.labA = st.labA ?? 1; st.labB = st.labB ?? 2;
+  st.labTests = st.labTests || ['A1C', 'Fasting glucose'];
+  const modes = [['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']]
+    .map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${st.labMode === id}">${l}</button>`).join('');
+  const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}, ${d.slice(0, 4)}</button>`).join('');
+  let body = '';
+  if (st.labMode === 'date') {
+    const i = st.labDate;
+    const out = LABS.filter((t) => flag(t, t.v[i]));
+    const alert = i > 0 && out.length ? `<div class="note" style="margin-top:0">${esc(out[0].test)} ${fmtV(out[0].v[i])} is above the lab's range. It was ${fmtV(out[0].v[i - 1])} in ${esc(new Date(LAB_DATES[i - 1] + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' }))}.</div>` : '';
+    body = `<div class="chips">${dateChips('labDate')}</div>${alert}
+      <section class="card">${LABS.map((t) => { const f = flag(t, t.v[i]); return `<div class="kv"><span><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span></span>
+        <span style="text-align:right"><strong class="money">${fmtV(t.v[i])}</strong> <span class="muted small">${esc(t.unit)}</span>${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('')}</section>`;
+  } else if (st.labMode === 'dates') {
+    const a = st.labA, b = st.labB;
+    body = `<p class="label" style="margin:0">First date</p><div class="chips">${dateChips('labA')}</div>
+      <p class="label" style="margin:0">Second date</p><div class="chips">${dateChips('labB')}</div>
+      <section class="card"><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]))} → ${esc(shortDate(LAB_DATES[b]))}</span></div>
+      ${LABS.map((t) => { const d = t.v[b] - t.v[a]; const arrow = d > 0 ? '▲' : d < 0 ? '▼' : '='; return `<div class="kv"><span>${esc(t.test)}</span><span class="money">${fmtV(t.v[a])} → <strong>${fmtV(t.v[b])}</strong> ${arrow} ${fmtV(Math.round(Math.abs(d) * 100) / 100)}</span></div>`; }).join('')}</section>`;
+  } else {
+    const chips = LABS.map((t) => `<button class="chip" data-act="labTest" data-t="${esc(t.test)}" aria-pressed="${st.labTests.includes(t.test)}">${esc(t.test)}</button>`).join('');
+    body = `<p class="muted">Pick two tests to see side by side.</p><div class="chips">${chips}</div>
+      <div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>`;
+  }
+  return `<div class="chips">${modes}</div>${body}
+    <div class="row"><button class="btn2" data-act="soon" data-what="Adding lab results from a photo">+ From a photo</button><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>
+    <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low.</p>`;
+}
+
+function miniChart(t) {
+  const W = 160, H = 110, vals = t.v, lo = Math.min(...vals, t.lo || Infinity, t.hi ?? Infinity), hi = Math.max(...vals, t.hi ?? -Infinity, t.lo);
+  const pad = (hi - lo) * 0.15 || 1, min = lo - pad, max = hi + pad;
+  const x = (i) => 14 + (i / (vals.length - 1)) * (W - 28), y = (v) => 10 + ((max - v) / (max - min)) * (H - 30);
+  const band = t.hi != null ? `<rect x="10" y="${y(t.hi)}" width="${W - 20}" height="${Math.max(0, y(Math.max(t.lo, min)) - y(t.hi))}" fill="var(--tint-green)"/>` : `<rect x="10" y="10" width="${W - 20}" height="${Math.max(0, y(t.lo) - 10)}" fill="var(--tint-green)"/>`;
+  return `<section class="card" style="padding:0.8rem"><div class="title">${esc(t.test)}</div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.test)}: ${vals.join(', ')} ${esc(t.unit)}">${band}
+      <polyline points="${vals.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      ${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${flag(t, v) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
+      <text x="14" y="${H - 4}">${LAB_DATES[0].slice(2, 7)}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${LAB_DATES[2].slice(2, 7)}</text></svg>
+    <div class="small muted">${vals.map(fmtV).join(' → ')} ${esc(t.unit)}</div></section>`;
+}
+
+// ---------- medical history ----------
+function historyHtml() {
+  const visits = [
+    ...st.events.filter((e) => e.date < TODAY && CONTACTS[e.who]?.kind === 'Doctor').map((e) => ({ date: e.date, who: e.who, reason: e.reason, note: e.note || '', spent: e.exp.reduce((s, x) => s + x.amt, 0) })),
+    { date: '2026-06-10', who: 'Dr. Patel', reason: 'Checkup', note: 'Lab work done the same day.', spent: 25 },
+    { date: '2026-03-02', who: 'Dr. Nguyen', reason: 'Eye exam', note: 'New reading glasses.', spent: 40 },
+    { date: '2025-12-09', who: 'Dr. Patel', reason: 'Checkup', note: '', spent: 25 },
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  st.vFilter = st.vFilter || 'All visits';
+  const filters = ['All visits', 'Dr. Patel', 'Dr. Nguyen'].map((f) => `<button class="chip" data-act="vFilter" data-f="${f}" aria-pressed="${st.vFilter === f}">${f}</button>`).join('');
+  const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter);
+  const procs = st.procs.map((p) => `<div class="kv"><span><strong>${esc(p.what)}</strong><br><span class="muted">${esc(p.who)}</span></span><span>${esc(p.year)}</span></div>`).join('');
+  return `<section class="card"><p class="label">Past surgeries and procedures</p>${procs}
+      <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addProc">+ Add a past surgery or procedure</button></section>
+    <section class="card"><p class="label">Visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
+      ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}, ${v.date.slice(0, 4)}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
+    <div class="row"><button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button><button class="btn2" data-act="print" data-what="these visits">Print these visits</button></div>
+    <p class="muted small">Doctor appointments become visits by themselves once the day passes.</p>`;
+}
 
 S.reading = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
@@ -402,13 +496,6 @@ S.reading = () => {
     <div class="numpad">${keys.map((k) => k ? `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<span></span>').join('')}</div>
     <div class="chips">${tags.map((t) => `<button class="chip" data-act="tag" data-t="${t}" aria-pressed="${st.tag === t}">${t}</button>`).join('')}</div>
     <button class="btn main" data-act="saveReading" ${st.pad ? '' : 'disabled'}>Save</button></main>`, 'health');
-};
-
-S.meds = () => {
-  const cards = st.meds.map((m, i) => `<section class="card stack"><div class="title">${esc(m.name)}</div><div class="muted">${esc(m.how)} · last filled ${esc(shortDate(m.last))}</div>
-    <div>Runs out about <strong>${esc(shortDate(runsOut(m)))}</strong></div><button class="btn2" data-act="filled" data-i="${i}">Filled today</button></section>`).join('');
-  return shell('Medications', 'shield', `<main class="screen">${cards}
-    <p class="muted small">Refill reminders only, and they never name the medicine on your lock screen. In the app, "Print my list" makes a page for your doctor.</p></main>`, 'health');
 };
 
 S.more = () => shell('More', 'grid', `<main class="screen">
@@ -438,7 +525,7 @@ S.desserts = () => {
   </main>`, 'more');
 };
 
-const PARENT = { work: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', meds: 'health', reading: 'health' };
+const PARENT = { work: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -452,6 +539,7 @@ const addTap = () => { st.add.taps = (st.add.taps || 0) + 1; };
 root.addEventListener('click', (e) => {
   const g = e.target.closest('[data-go]');
   if (g) {
+    if (g.dataset.tab) st.htab = g.dataset.tab;
     if (g.dataset.sel) { st.sel = g.dataset.sel; st.calMonth = g.dataset.sel.slice(0, 7); }
     if (g.dataset.go === 'add' && (!st.add || st.add.step === 5)) st.add = { step: 0, taps: 1 };
     else if (g.dataset.go === 'add') addTap();
@@ -491,7 +579,14 @@ root.addEventListener('click', (e) => {
     case 'pad': { const k = d.k; if (k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 8 && !(k === '.' && st.pad.includes('.'))) st.pad += k; return render(); }
     case 'record': { const amt = Number(st.pad || st.pay.usual); st.tithe.entries.push([TODAY, amt]); toast(`Recorded ${usd(amt * 0.1)} first tithe and ${usd(amt * 0.1)} second tithe.`); st.pad = ''; return go('tithes'); }
     case 'tag': st.tag = d.t; return render();
-    case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: TODAY, time: '08:00', v, tag: st.tag }); st.pad = ''; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
+    case 'htab': st.htab = d.t; return render();
+    case 'labMode': st.labMode = d.m; return render();
+    case 'labPick': st[d.k] = Number(d.i); return render();
+    case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
+    case 'vFilter': st.vFilter = d.f; return render();
+    case 'print': return toast(`In the app, this prints ${d.what} on one page, or saves it as a PDF.`);
+    case 'addProc': st.procs.push({ what: 'Cataract surgery, right eye', who: 'Eye surgeon', year: '2012' }); toast('Added an example. In the app you pick or type it once, with the year.'); return render();
+    case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: TODAY, time: '08:00', v, tag: st.tag }); st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
     case 'filled': { const m = st.meds[Number(d.i)]; m.last = TODAY; toast(`${m.name.split(' ')[0]} filled today. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
     case 'madeToday': st.deliveries.unshift({ date: TODAY, d: 'Banana bread', to: 'Joan next door' }); toast('Logged banana bread for Joan today.'); return render();
   }

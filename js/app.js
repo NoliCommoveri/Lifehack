@@ -186,7 +186,7 @@ function screenHtml() {
     case 'today': return withMenu('Lifehack', 'home', todayHtml());
     case 'calendar': return withMenu('Calendar', 'calendar', soonHtml('calendar', 'Your calendar', 'Appointments, birthdays, holy days and your own items will show here, with a month view.', 'next update'));
     case 'add': return withMenu('Add', 'plus', soonHtml('plus', 'Add something', "You'll pick what kind of thing it is, then who and when, mostly with taps.", 'next update'));
-    case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications and refills. Health always asks for your fingerprint or PIN.', 'a later update'));
+    case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications, lab results and your history of surgeries, procedures and visits, each one tap away at the top. Health always asks for your fingerprint or PIN.', 'a later update'));
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');

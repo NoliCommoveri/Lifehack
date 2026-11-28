@@ -55,3 +55,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .undo span { flex: 1; }
 .undo button { min-height: var(--tap); background: none; border: 0; color: var(--tint-yellow); font: inherit; font-weight: 700; cursor: pointer; padding: 0 0.8rem; }
 .toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
+.htabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
+.htabs .chip .ic { flex: none; }
