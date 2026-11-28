@@ -9,11 +9,13 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/ops", "/ops/*"]
   },
+  // Her address, lifehack.immotus.app, is attached in the dashboard (Settings → Domains & Routes).
+  // Her fingerprint login is tied to it, so it must never change once she's set up.
   "vars": {
-    "ALLOWED_ORIGIN": "https://lifehack.meta-suchon66.workers.dev"
+    "ALLOWED_ORIGIN": "https://lifehack.immotus.app"
   },
 
   // Sync database (D1), created by Jen in the Cloudflare dashboard. The Worker builds and
   // updates its tables by itself (worker/src/gate.js); /ops is the fallback.
-  "d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "e31abda2-c336-41f4-946f-d66c21de773a" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "19a23c12-6969-47aa-885b-fe98be4fef4b" }]
 }
