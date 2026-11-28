@@ -9,8 +9,8 @@ const root = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const t12 = (h) => formatTime(h);
 const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
-const usd = (v) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-const usd0 = (v) => usd(v).replace('.00', '');
+// usd and usd2 come from the app's money core: usd2 always shows cents.
+const usd0 = (v) => usd2(v).replace('.00', '');
 // Dates are mm/dd/yyyy, from the app's core (dates.js shortDate / longDate).
 const dayName = shortDate;
 
@@ -86,14 +86,17 @@ const st = {
     { date: '2026-07-28', d: 'Peach cobbler', to: 'Joan next door' },
   ],
   bills: [
-    { id: 'b1', name: 'Internet', due: '2026-12-03', amt: 70, paid: null },
-    { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null },
-    { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null },
-    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-01' },
-    { id: 'b5', name: 'Water', due: '2026-12-15', amt: 40, paid: null },
-    { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null },
+    { id: 'b1', name: 'Internet', due: '2026-12-03', amt: 70, paid: null, acct: 'a', every: 'Every month' },
+    { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null, acct: 'a', every: 'Every month' },
+    { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null, acct: 'b', every: 'Every month' },
+    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-01', next: '2027-01-02', acct: 'b' },
+    { id: 'b5', name: 'Water', due: '2026-12-15', amt: 40, paid: null, acct: 'b', every: 'Every 3 months' },
+    { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b' },
   ],
   pay: { usual: 1200, next: '2026-12-11', every: 14, last: '2026-11-27' },
+  // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
+  deposits: [{ id: 'a', name: 'Bills account', before: 2, fixed: 400 }, { id: 'b', name: 'Checking', before: 1, fixed: null }],
+  got: {}, moneyAhead: false, depPreview: false, bpay: null, bdraft: null, kdraft: null,
   tithe: { carried: 310, entries: [['2026-10-16', 1200], ['2026-10-30', 1200], ['2026-11-13', 1200], ['2026-11-27', 1200]], spent: [] },
   plan: { Passover: 40, 'Unleavened Bread': 60, Pentecost: 60, Trumpets: 40, Atonement: 20, Feast: { Lodging: 1400, Food: 900, Travel: 400, Entertainment: 250, Gifts: 150, Other: 100 } },
   readings: [],
@@ -175,11 +178,28 @@ const holidayOn = (iso) => st.pto.holidays.find((h) => h.date === iso);
 const ptoSummary = () => summary(st.pto.setup, { pay: PTO_PAY, used: st.pto.used, today: TODAY, isWorkday: ptoWork });
 
 // Bills (Fix 8)
+// Each account's money comes before payday; its window ends the day before its next money.
+const depDay = (payday, d) => addDays(payday, -d.before);
+function acctWindow(d, ahead = false) {
+  const nextMoney = depDay(st.pay.next, d), lastMoney = depDay(st.pay.last, d);
+  if (!ahead) return { from: TODAY, end: addDays(nextMoney, -1), arrive: nextMoney, since: lastMoney };
+  const after = depDay(addDays(st.pay.next, st.pay.every), d);
+  return { from: nextMoney, end: addDays(after, -1), arrive: after, since: null };
+}
+function acctView(d, ahead = false) {
+  const w = acctWindow(d, ahead), mine = st.bills.filter((b) => b.acct === d.id);
+  const rows = [];
+  for (const b of mine) {
+    if (!ahead && b.paid && b.paid >= w.since) rows.push({ b, state: 'paid', date: b.paid });
+    else if (!b.paid && b.due <= w.end && (ahead ? b.due >= w.from : true)) rows.push({ b, state: b.due < TODAY && !ahead ? 'late' : 'due', date: b.due });
+  }
+  rows.sort((x, y) => (x.state === 'late' ? 0 : 1) - (y.state === 'late' ? 0 : 1) || x.date.localeCompare(y.date));
+  const still = rows.filter((r) => r.state !== 'paid').reduce((t, r) => t + r.b.amt, 0), paid = rows.filter((r) => r.state === 'paid').reduce((t, r) => t + r.b.amt, 0);
+  return { d, ...w, rows, still, paid, due: still + paid };
+}
 function billsView() {
-  const list = st.bills.map((b) => ({ ...b, nextDue: b.due, amount: b.amt, paid: !!b.paid }));
-  const r = spokenFor(list, TODAY, st.pay.next);
-  const paidThis = st.bills.filter((b) => b.paid && b.paid >= st.pay.last).reduce((s, b) => s + b.amt, 0);
-  return { ...r, paidThis };
+  const views = st.deposits.map((d) => acctView(d));
+  return { views, total: views.reduce((t, v) => t + v.still, 0), late: views.flatMap((v) => v.rows).filter((r) => r.state === 'late').length };
 }
 // Second tithe (Fix 13)
 function titheView() {
@@ -229,12 +249,13 @@ S.today = () => {
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(TODAY))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(t12(sun))}</span></div></section>
     ${askCard()}
+    ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
     ${comingUp()}
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextEv.who)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(t12(nextEv.time))}</div></button>
-      <button class="icard" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(shortDate(st.pay.next))}</div></button>
+      <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(shortDate(st.pay.next))}</div>${bv.late ? `<div class="bad">${bv.late} past due</div>` : ''}</button>
       <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'This morning' : shortDate(last.date)}</div></button>
       <button class="icard" data-go="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div><strong>${tv.days}</strong> days to the Feast</div><div class="muted">Second tithe <span class="money">${usd0(tv.balance)}</span></div></button>
     </div>
@@ -623,67 +644,144 @@ S.ptoAdd = () => {
   return shell('Add time off', 'plus', `<main class="screen">${body}<button class="btn2" data-act="ptoBack">${a.step === 'kind' ? 'Cancel' : 'Back'}</button></main>`, 'timeoff');
 };
 
+// "It came": on the day each account's money should be in. The sample is Friday, so
+// Settings → Pay schedule → Preview shows what she sees on Wednesday and Thursday.
+function depositPrompts() {
+  if (!st.depPreview) return '';
+  return st.deposits.filter((d) => !st.got[d.id]).map((d) => `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${d.fixed != null ? `${esc(d.name)}: ${usd0(d.fixed)} should be in today.` : `${esc(d.name)}: how much came in today?`}</strong><div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · preview of ${esc(dayName(depDay(st.pay.next, d)))}</div></div>
+    <div class="row"><button class="btn" data-act="depCame" data-d="${d.id}">${d.fixed != null ? 'It came' : 'Type it'}</button></div></section>`).join('');
+}
+
 S.money = () => {
-  const bv = billsView();
-  const row = (b) => {
-    const late = !b.paid && b.due < TODAY;
-    const state = b.paid ? `<span class="pill paid">Paid ${esc(shortDate(b.paid))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">Due ${esc(shortDate(b.due))}</span>`;
-    return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && !b.paid ? 'about ' : ''}${usd0(b.amt)}${b.card ? ' minimum' : ''}${late ? ` · was due ${esc(shortDate(b.due))}` : ''}</div><div>${state}</div></div>
-      ${b.paid ? '' : `<button class="btn" data-act="paid" data-id="${b.id}">Mark paid</button>`}</div>`;
+  const ahead = st.moneyAhead, views = st.deposits.map((d) => acctView(d, ahead));
+  const row = (r) => {
+    const b = r.b, late = r.state === 'late';
+    const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">Due ${esc(shortDate(b.due))}</span>`;
+    return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}${late ? ` · <span style="color:var(--amber)">was due ${esc(shortDate(b.due))}</span>` : ''}</div><div>${state}</div></div>
+      ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}">Mark paid</button>`}</div>`;
   };
-  const inWindow = st.bills.filter((b) => b.due < st.pay.next || (b.paid && b.paid >= st.pay.last));
-  const later = st.bills.filter((b) => !inWindow.includes(b));
+  const shown = new Set(views.flatMap((v) => v.rows.map((r) => r.b.id)));
+  const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid).sort((x, y) => x.due.localeCompare(y.due));
+  const cards = views.map((v) => `<section class="card stack"><p class="label">${ahead ? 'Next pay period · ' : ''}${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))}${ahead ? '' : ` (${daysBetween(TODAY, v.arrive)} days)`}</p>
+      ${ahead ? `<div class="muted small">${esc(dayName(v.from))} to ${esc(dayName(v.end))}</div>` : ''}
+      <div class="kv"><span>Due</span><strong class="money">${usd0(v.due)}</strong></div>
+      ${ahead ? '' : `<div class="kv"><span>Paid</span><strong class="money">${usd0(v.paid)}</strong></div>`}
+      <div class="kv total"><span>Still due</span><span class="money">${usd0(v.still)}</span></div>
+      ${v.rows.length ? v.rows.map(row).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}</section>`).join('');
+  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardEdit' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(CARDS.find((c) => b.name.startsWith(c.name))?.rate || '')}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return shell('Money', 'money', `<main class="screen">
-    <section class="card stack"><p class="label">Until payday ${esc(dayName(st.pay.next))} (${daysBetween(TODAY, st.pay.next)} days)</p>
-      <div class="kv"><span>Due</span><strong class="money">${usd0(bv.total + bv.paidThis)}</strong></div>
-      <div class="kv"><span>Paid</span><strong class="money">${usd0(bv.paidThis)}</strong></div>
-      <div class="kv total"><span>Still due</span><span class="money">${usd0(bv.total)}</span></div>
-      ${inWindow.sort((a, b) => a.due.localeCompare(b.due)).map(row).join('')}</section>
-    <button class="btn main" data-go="paycheck">${icon('money', 24)} I got paid</button>
-    <section class="card"><p class="label">After payday</p>${later.map(row).join('')}</section>
+    ${depositPrompts()}
+    ${cards}
+    <button class="btn2" data-act="moneyAhead">${ahead ? 'Back to this pay period' : 'Next pay period'}</button>
+    <button class="btn main" data-act="gotPaid">${icon('money', 24)} I got paid</button>
+    ${ahead || !later.length ? '' : `<section class="card"><p class="label">After payday</p>${later.map((b) => row({ b, state: 'due' })).join('').replace(/<button class="btn" data-act="paid"[^>]*>Mark paid<\/button>/g, '')}</section>`}
     ${payoffHtml()}
-    <p class="muted small">These are your own numbers to help you plan, not financial advice.</p>
+    <section class="card"><p class="label">My bills and cards</p>${mine}
+      <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div></section>
+    <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing is marked paid unless you tap it, and bills never send reminders.</p>
   </main>`, 'more');
 };
 
-// Payoff calculator and which card (sample cards).
-const CARDS = [{ name: 'Discover', apr: 24.99 }, { name: 'Visa', apr: 19.99 }, { name: 'Store card', apr: 0, promo: 'March' }];
+// Mark paid on a bill that changes, or a card: how much, starting from last time or the minimum.
+S.billPay = () => {
+  const b = st.bills.find((x) => x.id === st.bpay);
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  return shell('Paid', 'bill', `<main class="screen"><section class="card stack"><p class="label">${esc(b.name)} · due ${esc(dayName(b.due))}</p>
+      <div class="amount money">${usd2(Number(st.pad || b.amt))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">${b.card ? `How much you paid. The minimum is ${usd0(b.amt)}.` : 'How much you paid. It starts with last time’s amount.'}</p></section>
+    <button class="btn main" data-act="bpSave">Paid today</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+};
+
+S.billEdit = () => {
+  const d = st.bdraft;
+  return shell(d.id ? 'Change bill' : 'Add a bill', 'bill', `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" value="${esc(d.name)}" placeholder="For example Electric"></label>
+    <label class="stack"><span class="label">${d.varies ? 'About how much' : 'How much'}</span><input class="input" inputmode="decimal" value="${d.amt || ''}" placeholder="For example 118"></label>
+    <label class="row check"><input type="checkbox" data-act="bVaries" ${d.varies ? 'checked' : ''}> <span>The amount changes each time (like electric). Paid asks how much.</span></label>
+    <section class="card stack"><p class="label">How often</p><div class="chips">${['Every month', 'Every 2 months', 'Every 3 months', 'Every 6 months', 'Every year'].map((e) => `<button class="chip" data-act="bEvery" data-v="${e}" aria-pressed="${d.every === e}">${e}</button>`).join('')}</div></section>
+    <section class="card stack"><p class="label">Next due</p><input type="date" class="input" value="${d.due}"><p class="small muted" style="margin:0">After you mark it paid, the next due date moves forward by itself.</p></section>
+    <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="bAcct" data-v="${x.id}" aria-pressed="${d.acct === x.id}">${esc(x.name)}</button>`).join('')}</div><p class="small muted" style="margin:0">It counts against that account's money.</p></section>
+    <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input"><option>None</option><option>City Power</option></select></label>
+    <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2" placeholder="For example Pay online or by phone"></textarea></label>
+    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+};
+
+S.cardEdit = () => {
+  const c = st.kdraft;
+  return shell(c.id ? 'Change card' : 'Add a card', 'money', `<main class="screen">
+    <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Card name</span><input class="input" value="${esc(c.name)}" placeholder="For example Discover"></label><label class="stack" style="max-width:8rem"><span class="label">Last 4 numbers</span><input class="input" inputmode="numeric" maxlength="4" value="${esc(c.last4 || '')}"></label></div>
+    <p class="small muted" style="margin:0">Only the last 4 numbers, never the whole card number.</p>
+    <label class="stack"><span class="label">Interest rate (APR %)</span><input class="input" inputmode="decimal" value="${c.apr ?? ''}" placeholder="For example 24.99"></label>
+    <section class="card stack"><p class="label">A special rate (optional)</p><p class="small muted" style="margin:0">Like 0% for 12 months. Leave it empty if there isn't one.</p>
+      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Rate %</span><input class="input" inputmode="decimal" value="${c.promo ? '0' : ''}"></label><label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" value="${c.promo ? '2027-03-31' : ''}"></label></div></section>
+    <section class="card stack"><p class="label">Payment due each month on</p><select class="input"><option>The ${c.dueDay || 2}${[, 'st', 'nd', 'rd'][c.dueDay || 2] || 'th'}</option></select></section>
+    <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
+    <p class="small muted" style="margin:0">Bills shows the minimum unless you type what you plan to pay. The payment shows with your bills, so it's never typed twice.</p>
+    <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
+    <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+};
+
+// Payoff calculator and which card (sample cards), with the app's month-by-month math.
+const CARDS = [{ id: 'd', name: 'Discover', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: 'Store card', apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', rate: '0% until March 2027, then 29.99%' }];
 function payoffHtml() {
-  const o = st.payoff, c = CARDS[o.card], n = o.months, bal = o.amt;
-  let pay = bal / n, interest = 0;
-  if (c.apr > 0) { const r = c.apr / 1200; pay = (bal * r) / (1 - Math.pow(1 + r, -n)); interest = pay * n - bal; }
-  const done = addDays(TODAY, Math.round(n * 30.44));
-  const promoWarn = c.promo && n > 3;
-  const best = n <= 3 ? 'Store card: 0% until March, and you pay it off before then.' : 'Visa: the lowest rate after the store card\'s 0% ends.';
-  const chips = (key, list, label) => list.map(([v, l]) => `<button class="chip" data-act="payoff" data-k="${key}" data-v="${v}" aria-pressed="${o[key] === v}">${l}</button>`).join('');
+  const o = st.payoff, n = o.months, bal = o.amt;
+  const ranked = rankCards(CARDS, bal, n, TODAY), pick = ranked.find((r) => r.card === CARDS[o.card]) || ranked[0], p = pick.plan, c = pick.card;
+  const promoWarn = c.promoApr != null && !pick.covered;
+  const chips = (key, list) => list.map(([v, l]) => `<button class="chip" data-act="payoff" data-k="${key}" data-v="${v}" aria-pressed="${o[key] === v}">${l}</button>`).join('');
   return `<section class="card stack"><p class="label">Payoff calculator</p>
-    <div><strong>How much?</strong><div class="chips" style="margin-top:0.4rem">${chips('amt', [[500, '$500'], [1000, '$1,000'], [2500, '$2,500']])}</div></div>
-    <div><strong>On which card?</strong><div class="chips" style="margin-top:0.4rem">${chips('card', CARDS.map((x, i) => [i, `${x.name} · ${x.apr ? x.apr + '%' : '0% until March'}`]))}</div></div>
+    <div><strong>How much?</strong><div class="chips" style="margin-top:0.4rem">${chips('amt', [[500, '$500'], [1000, '$1,000'], [2500, '$2,500']])}</div>
+      <input class="input" inputmode="decimal" placeholder="Or type an amount" style="margin-top:0.4rem"></div>
+    <div><strong>On which card?</strong><div class="chips" style="margin-top:0.4rem">${chips('card', CARDS.map((x, i) => [i, `${x.name} · ${x.rate}`]))}</div></div>
     <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
-    <div class="kv total"><span>${usd(pay)} a month</span><span class="small">paid off about ${esc(shortDate(done))}</span></div>
-    <div class="kv"><span>Interest</span><span class="money">${usd(interest)} total</span></div>
-    ${promoWarn ? '<div class="note" style="margin:0">0% ends in March. Anything left after that gets charged interest.</div>' : ''}
-    <div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(best)}</strong></div>
-    <p class="muted small" style="margin:0">Estimates to help you decide, not financial advice.</p></section>`;
+    <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(shortDate(p.doneOn))}</span></div>
+    <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
+    ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
+    <div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>
+    <p class="muted small" style="margin:0">Estimates to help you decide, not financial advice. A card's real rate and rules are on its statement.</p></section>`;
 }
 
+// I got paid: Wednesday's flat amount is one tap; Thursday's "what's left" is typed. Once both
+// are in, she sees the whole paycheck and records both tithes from the total.
 S.paycheck = () => {
-  const amt = Number(st.pad || st.pay.usual);
+  const typing = st.deposits.find((d) => d.fixed == null);
+  const amt = (d) => (d.fixed != null ? d.fixed : Number(st.pad || 800));
+  const total = st.deposits.reduce((t, d) => t + amt(d), 0);
   const next2 = addDays(st.pay.next, st.pay.every);
-  const bills = spokenFor(st.bills.map((b) => ({ ...b, nextDue: b.due, amount: b.amt, paid: !!b.paid })), TODAY, next2);
-  const v = paycheckView(amt, bills.total);
+  const bills = billsView().total;
+  const v = paycheckView(total, bills);
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   return shell('I got paid', 'money', `<main class="screen">
-    <section class="card stack"><p class="label">Take-home pay</p><div class="amount money">${usd(amt)}</div>
+    <section class="card stack"><p class="label">${esc(typing.name)}: how much came in?</p><div class="amount money">${usd2(amt(typing))}</div>
       <div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      <p class="muted small">Type what you took home. It starts with your last paycheck's amount.</p></section>
-    <section class="card"><div class="kv"><span>First tithe (10%)</span><span class="money">${usd(v.first)}</span></div>
-      <div class="kv"><span>Second tithe (10%)</span><span class="money">${usd(v.second)}</span></div>
-      <div class="kv"><span>Bills due before your next payday (${esc(shortDate(next2))})</span><span class="money">${usd(v.bills)}</span></div>
-      <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? 'More than this paycheck' : 'Left after tithes and bills'}</span><span class="money">${usd(v.short || v.left)}</span></div></section>
+      <p class="muted small">Type what came in. It starts with last time's amount.</p></section>
+    <section class="card"><p class="label">Your ${esc(shortDate(st.pay.next))} paycheck</p>
+      ${st.deposits.map((d) => `<div class="kv"><span>${esc(d.name)}${d.fixed != null ? ` <span class="muted small">· came ${esc(dayName(depDay(st.pay.next, d)))}</span>` : ''}</span><span class="money">${usd2(amt(d))}</span></div>`).join('')}
+      <div class="kv total"><span>Take-home pay</span><span class="money">${usd2(total)}</span></div>
+      <div class="kv"><span>First tithe (10%)</span><span class="money">${usd2(v.first)}</span></div>
+      <div class="kv"><span>Second tithe (10%)</span><span class="money">${usd2(v.second)}</span></div>
+      <div class="kv"><span>Bills due before your next payday (${esc(shortDate(next2))})</span><span class="money">${usd2(v.bills)}</span></div>
+      <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? 'More than this paycheck' : 'Left after tithes and bills'}</span><span class="money">${usd2(v.short || v.left)}</span></div></section>
     <button class="btn main" data-act="record">Record both tithes</button>
+    <p class="muted small">Estimates to help you plan. The bills stay Due until you mark each one Paid.</p>
   </main>`, 'money');
 };
+
+// Settings → Pay schedule, with where the paycheck goes.
+S.paySetup = () => shell('Pay schedule', 'money', `<main class="screen">
+  <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
+  <section class="card"><div class="title">Every 2 weeks on Friday</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(st.pay.next))}</div></section>
+  <section class="card stack"><p class="label">Where it goes</p><p class="small muted" style="margin:0">Each account's money, and the day it's there. Payday stays Friday, for time off and your tithes.</p>
+    ${st.deposits.map((d) => `<div class="stack" style="border-top:1px solid var(--line);padding-top:0.6rem">
+      <label class="stack"><span class="label">Account name</span><input class="input" value="${esc(d.name)}"></label>
+      <div><strong>Money is there</strong><div class="chips" style="margin-top:0.4rem">${[0, 1, 2, 3].map((n) => `<button class="chip" data-act="noop" aria-pressed="${d.before === n}">${n ? `${n} day${n > 1 ? 's' : ''} before payday` : 'On payday'}</button>`).join('')}</div></div>
+      <div><strong>How much</strong><div class="chips" style="margin-top:0.4rem"><button class="chip" data-act="noop" aria-pressed="${d.fixed != null}">The same each time</button><button class="chip" data-act="noop" aria-pressed="${d.fixed == null}">What's left</button></div>
+        ${d.fixed != null ? `<input class="input" inputmode="decimal" value="${d.fixed}" style="margin-top:0.4rem">` : ''}</div></div>`).join('')}
+    <button class="btn2" data-act="noop">+ Add another account</button></section>
+  <section class="card stack"><p class="label">Preview</p><p class="small muted" style="margin:0">Today is Friday in this sample. See the "It came" questions she gets on Wednesday and Thursday, on Today and in Money.</p>
+    <button class="chip" data-act="depPreview" aria-pressed="${st.depPreview}">${st.depPreview ? 'Showing them' : 'Show them'}</button></section>
+  <button class="btn main" data-go="settings">Save</button>
+</main>`, 'settings');
 
 S.tithes = () => {
   const tv = titheView(), f = tv.feast;
@@ -699,12 +797,12 @@ S.tithes = () => {
   return shell('Tithes', 'tithe', `<main class="screen">
     <section class="card stack"><p class="label">Feast of Tabernacles</p><div class="big">${tv.days} days</div>
       <div class="muted">${esc(shortDate(f.date))} – ${esc(shortDate(f.end))}, 2027 · begins at sunset ${esc(dayName(addDays(f.date, -1)))}</div></section>
-    <section class="card"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd(tv.balance)}</div>
-      <div class="kv"><span>Carried from last year</span><span class="money">${usd(st.tithe.carried)}</span></div>
-      <div class="kv"><span>Saved this year</span><span class="money">${usd(tv.saved)}</span></div>
-      <div class="kv"><span>Spent this year</span><span class="money">${usd(tv.spent)}</span></div>
+    <section class="card"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd2(tv.balance)}</div>
+      <div class="kv"><span>Carried from last year</span><span class="money">${usd2(st.tithe.carried)}</span></div>
+      <div class="kv"><span>Saved this year</span><span class="money">${usd2(tv.saved)}</span></div>
+      <div class="kv"><span>Spent this year</span><span class="money">${usd2(tv.spent)}</span></div>
       <p class="muted small">For holy days only. What's left after the Last Great Day carries into next year.</p></section>
-    <section class="card"><p class="label">First tithe paid this year</p><div class="big money">${usd(tv.first)}</div><p class="muted small">Tithe year: Oct 4, 2026 to the Last Great Day, Oct 23, 2027.</p></section>
+    <section class="card"><p class="label">First tithe paid this year</p><div class="big money">${usd2(tv.first)}</div><p class="muted small">Tithe year: Oct 4, 2026 to the Last Great Day, Oct 23, 2027.</p></section>
     <section class="card"><p class="label">Holy day plan</p>${planRows}
       <div class="kv total"><span>Feast plan</span><span class="money">${usd0(tv.feastPlan)}</span></div>${feastRows}
       <div class="note">${over > 0 ? `Your plan is ${usd0(over)} more than your second tithe will be.` : `About ${usd0(tv.atFeast)} by the Feast, after ${usd0(tv.earlier)} planned for the earlier holy days.`}</div></section>
@@ -935,7 +1033,7 @@ S.contactEdit = () => {
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
-  <button class="icard" data-act="soon" data-what="Changing the pay schedule">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks · next ${esc(longDate(st.pay.next))}</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-go="paySetup">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks on Friday · next ${esc(longDate(st.pay.next))} · 2 accounts</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-act="soon" data-what="Changing the time zone">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">Eastern</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · Ooltewah, TN</div><button class="btn2" data-act="soon" data-what="Using where you are now">Use where I am now</button></section>
   <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${[10, 15, 20, 30, 45].map((m) => `<button class="chip" aria-pressed="${m === BUFFER}" data-act="noop">${m} min</button>`).join('')}</div></section>
@@ -978,7 +1076,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
 </main>`, 'settings');
 
-const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
+const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -1038,7 +1136,7 @@ root.addEventListener('click', (e) => {
     case 'payoff': st.payoff[d.k] = Number(d.v); return render();
     case 'expOpen': st.expOpen = !st.expOpen; return render();
     case 'expCat': st.expCat = d.c; return render();
-    case 'expSave': { const amt = parseFloat(document.getElementById('expAmt')?.value || ''); if (!(amt > 0)) return toast('Type the amount first.'); st.tithe.spent.push({ cat: st.expCat, amt }); st.expOpen = false; toast(`Added ${usd(amt)} for ${st.expCat}.`); return render(); }
+    case 'expSave': { const amt = parseFloat(document.getElementById('expAmt')?.value || ''); if (!(amt > 0)) return toast('Type the amount first.'); st.tithe.spent.push({ cat: st.expCat, amt }); st.expOpen = false; toast(`Added ${usd2(amt)} for ${st.expCat}.`); return render(); }
     case 'logDessert': st.add = { step: 1, taps: 1, type: 'Dessert delivered' }; return go('add');
     case 'dRemove': DESSERTS.splice(Number(d.i), 1); return render();
     case 'dAdd': { const v = document.getElementById('dNew')?.value.trim(); if (v && !DESSERTS.includes(v)) DESSERTS.push(v); return render(); }
@@ -1134,10 +1232,25 @@ root.addEventListener('click', (e) => {
     case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
     case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
     case 'blockMove': { const blk = st.blocks[Number(d.i)]; blk.after = Math.max(0, blk.after + Number(d.d)); return render(); }
-    case 'paid': { const bill = st.bills.find((x) => x.id === d.id); bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
+    case 'paid': { const bill = st.bills.find((x) => x.id === d.id); if (bill.varies || bill.card) { st.bpay = bill.id; st.pad = ''; return go('billPay'); } bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
+    case 'bpSave': { const bill = st.bills.find((x) => x.id === st.bpay); const before = bill.amt; bill.paid = TODAY; bill.amt = Number(st.pad || bill.amt); st.pad = ''; st.undo = { text: `${bill.name} paid.`, fn: () => { bill.paid = null; bill.amt = before; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return go('money'); }
+    case 'moneyAhead': st.moneyAhead = !st.moneyAhead; return render();
+    case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; return render();
+    case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null) { st.got[dep.id] = true; toast(`${dep.name}: ${usd0(dep.fixed)} came in.`); return render(); } st.pad = ''; return go('paycheck'); }
+    case 'gotPaid': st.pad = ''; return go('paycheck');
+    case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b' }; return go('billEdit');
+    case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id) }; return go('billEdit');
+    case 'bVaries': st.bdraft.varies = !st.bdraft.varies; return render();
+    case 'bEvery': st.bdraft.every = d.v; return render();
+    case 'bAcct': st.bdraft.acct = d.v; return render();
+    case 'billSave': toast('Saved. (Sample only.)'); return go('money');
+    case 'cardNew': st.kdraft = { name: '', acct: 'b' }; return go('cardEdit');
+    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c.name, apr: c.apr, promo: c.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: '1234' }; return go('cardEdit'); }
+    case 'kAcct': st.kdraft.acct = d.v; return render();
+    case 'kSave': toast('Saved. (Sample only.)'); return go('money');
     case 'undo': st.undo?.fn(); st.undo = null; return render();
     case 'pad': { const k = d.k; if (k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 8 && !(k === '.' && st.pad.includes('.'))) st.pad += k; return render(); }
-    case 'record': { const amt = Number(st.pad || st.pay.usual); st.tithe.entries.push([TODAY, amt]); toast(`Recorded ${usd(amt * 0.1)} first tithe and ${usd(amt * 0.1)} second tithe.`); st.pad = ''; return go('tithes'); }
+    case 'record': { const amt = st.deposits.reduce((t, x) => t + (x.fixed != null ? x.fixed : Number(st.pad || 800)), 0); st.got = {}; st.tithe.entries.push([TODAY, amt]); toast(`Recorded ${usd2(amt * 0.1)} first tithe and ${usd2(amt * 0.1)} second tithe.`); st.pad = ''; return go('tithes'); }
     case 'tag': st.tag = d.t; return render();
     case 'htab': st.htab = d.t; return render();
     case 'labMode': st.labMode = d.m; return render();

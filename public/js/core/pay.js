@@ -69,3 +69,77 @@ export function describePay(s) {
   if (s.frequency === 'semimonthly') return `Twice a month, on the ${ord(s.days[0])} and the ${ord(s.days[1])}`;
   return `Once a month, on the ${ord(s.day)}`;
 }
+
+// ---- where the paycheck goes (Phase 4) ----
+// Her paycheck can land in more than one account, on different days before payday:
+//   schedule.deposits = [{ id, name, daysBefore (0-5), fixed: dollars | null }]
+// Exactly one gets "what's left" (fixed: null); the others get the same amount every paycheck.
+// No deposits set up means one account, on payday, that gets it all.
+// Payday itself stays the stated day: time off and the paycheck's tithes go by it.
+export const MAX_DEPOSITS = 3;
+export const DEFAULT_DEPOSIT = { id: 'main', name: 'My account', daysBefore: 0, fixed: null };
+export function depositsOf(s) {
+  return s?.deposits?.length ? s.deposits : [DEFAULT_DEPOSIT];
+}
+export const restDeposit = (s) => depositsOf(s).find((d) => d.fixed == null) || depositsOf(s)[0];
+// The account a bill is paid from: the one it picked, or the "what's left" one.
+export const depositFor = (s, accountId) => depositsOf(s).find((d) => d.id === accountId) || restDeposit(s);
+
+// Cleans the "Where it goes" part of the form. Returns { deposits } or { error }.
+export function cleanDeposits(list) {
+  if (!list?.length) return { deposits: [] };
+  const out = [];
+  for (const [i, d] of list.slice(0, MAX_DEPOSITS).entries()) {
+    const name = String(d.name || '').trim().slice(0, 30) || `Account ${i + 1}`;
+    const daysBefore = Math.max(0, Math.min(5, Math.round(Number(d.daysBefore) || 0)));
+    let fixed = null;
+    if (d.fixed != null) {
+      fixed = Math.round(Number(String(d.fixed).replace(/[$,\s]/g, '')) * 100) / 100;
+      if (!(fixed > 0 && fixed < 100000)) return { error: `Type how much goes to ${name} each paycheck.` };
+    }
+    out.push({ id: d.id || `acct${i + 1}`, name, daysBefore, fixed });
+  }
+  if (new Set(out.map((d) => d.name.toLowerCase())).size !== out.length) return { error: 'Give each account its own name.' };
+  const rest = out.filter((d) => d.fixed == null).length;
+  if (rest !== 1) return { error: rest ? 'Only one account can get what’s left.' : 'Pick the account that gets what’s left.' };
+  return { deposits: out.length === 1 && out[0].daysBefore === 0 ? [] : out };
+}
+
+// The day an account gets its money for a payday.
+export const depositDay = (payday, d) => addDays(payday, -(d.daysBefore || 0));
+
+// An account's money: the last arrival on or before today, and the next one after today.
+// Its "until" window runs from today to the day before the next one.
+export function arrivals(s, d, today) {
+  const list = paydays(s, addDays(today, -70), addDays(today, 70 + (d.daysBefore || 0)))
+    .map((p) => ({ payday: p, day: depositDay(p, d) }));
+  const last = [...list].reverse().find((a) => a.day <= today) || null;
+  const next = list.find((a) => a.day > today) || null;
+  return { last, next };
+}
+
+// Deposits that should have come by today and aren't marked yet, for the "It came" prompts.
+// paychecks: { [payday]: { deposits: { [id]: { amount, on } } } }. Only the last 6 days ask,
+// and never about money from before she set up where it goes (s.since).
+export function depositsToMark(s, today, paychecks = {}) {
+  const out = [];
+  for (const p of paydays(s, addDays(today, -6), addDays(today, 6))) {
+    for (const d of depositsOf(s)) {
+      const day = depositDay(p, d);
+      if (day > today || day < addDays(today, -6) || (s.since && day < s.since)) continue;
+      if (paychecks[p]?.deposits?.[d.id]) continue;
+      out.push({ payday: p, deposit: d, day });
+    }
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day) || a.deposit.daysBefore - b.deposit.daysBefore);
+}
+
+// A paycheck is complete when every account's deposit is marked. Its take-home is their sum.
+export function paycheckTotal(s, pc) {
+  const deps = depositsOf(s), got = pc?.deposits || {};
+  const total = Math.round(deps.reduce((t, d) => t + (got[d.id]?.amount || 0), 0) * 100) / 100;
+  return { total, complete: deps.every((d) => got[d.id]), waiting: deps.filter((d) => !got[d.id]) };
+}
+
+// "2 days before payday"
+export const daysBeforeText = (n) => (n ? `${n} day${n === 1 ? '' : 's'} before payday` : 'On payday');
