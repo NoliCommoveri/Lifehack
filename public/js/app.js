@@ -10,6 +10,7 @@ import { todayIn, addDays, weekday, longDate, formatTime, daysInMonth } from './
 import { KINDS, REPEATS, REMINDS, expand, mark, move, skip, toAsk, recentTitles, repeatId, repeatLabel } from './core/events.js';
 import { sunsetLocal } from './core/sunset.js';
 import { bytesText } from './core/datause.js';
+import { buildReminders } from './core/reminders.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 import { icon } from './icons.js';
 import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
@@ -67,8 +68,10 @@ function toast(text) {
 // ---------- start ----------
 async function start() {
   try { await navigator.storage?.persist?.(); } catch { /* asked; Chrome decides */ }
-  // No service worker until the end of the build. Remove any that an earlier version installed.
-  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  // The only service worker before the end of the build shows reminder pushes (sw.js), and only
+  // on a phone where she turned reminders on. Elsewhere, remove any an earlier version installed.
+  if (await store.getMeta('remindersOn')) navigator.serviceWorker?.register('/sw.js').catch(() => {});
+  else navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
   // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
   const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
   if (pairCode) history.replaceState(null, '', location.pathname);
@@ -98,6 +101,7 @@ async function afterUnlock(key) {
   st.settings = settings;
   await loadWork();
   await loadEvents();
+  st.remindersOn = !!(await store.getMeta('remindersOn'));
   set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
 }
@@ -171,7 +175,8 @@ async function syncNow() {
   try { pulled = (await store.sync(API_URL, token, { readOnly: st.helper })).pulled; st.syncError = ''; } catch (e) { st.syncError = e.message; }
   if (!store.isUnlocked()) return;
   // Changes from her other phones: reload what's on screen (never mid-typing).
-  if (pulled) { await loadWork(); await loadEvents(); remindersChanged(); }
+  if (pulled) { await loadWork(); await loadEvents(); }
+  uploadReminders().catch(() => {}); // sends only when the list changed
   if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work'].includes(st.screen) && !st.moving)) render();
 }
 
@@ -381,6 +386,7 @@ function screenHtml() {
     case 'approve': return withMenu('Add this phone?', 'phone', approveHtml());
     case 'approved': return withMenu('Added', 'phone', approvedHtml());
     case 'testSheet': return withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings');
+    case 'reminders': return withMenu('Reminders', 'bell', remindersHtml(), 'settings');
     default:
       return '';
   }
@@ -494,7 +500,7 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet'];
+    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders'];
     const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && st.screen === 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
@@ -704,6 +710,7 @@ function settingsHtml() {
       <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div>
       ${st.helper ? '<div class="muted">This is a helper phone. It can look, but changes are made on her phone for now.</div>' : ''}
       <button class="btn2" data-act="devices">Phones and tablets</button></section>
+    <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
@@ -821,6 +828,15 @@ root.addEventListener('click', async (e) => {
       } catch (err) { return set({ msg: err.code ? serverError(err) : err.message, msgOk: false }); }
     }
     if (act === 'lock') return lockNow();
+    if (act === 'reminders') return openReminders();
+    if (act === 'remindOn') { try { return await busy(turnOnReminders); } catch (err) { return set({ msg: err.code ? serverError(err) : "Couldn't turn on reminders: " + err.message }); } }
+    if (act === 'remindOff') { try { return await busy(turnOffReminders); } catch (err) { return set({ msg: serverError(err) }); } }
+    if (act === 'remindTest') {
+      try {
+        const r = await busy(async () => account.api('/api/push/test', { method: 'POST', token: await store.getMeta('token') }));
+        return set(r.ok ? { msg: 'Sent. It should show in a few seconds.', msgOk: true } : { msg: "The test didn't go through. Tap Turn off, then Turn on again.", msgOk: false });
+      } catch (err) { return set({ msg: err.code === 'not_subscribed' ? 'This phone isn\'t signed up for reminders. Tap Turn off, then Turn on again.' : serverError(err) }); }
+    }
     if (act === 'buffer') { st.settings.sunsetBuffer = Number(b.dataset.m); await store.saveSettings(st.settings); return render(); }
     if (act === 'locate') return locate();
     if (act === 'newRecovery') {
@@ -1022,7 +1038,8 @@ function editHtml() {
       ${d.date ? `<div><strong>${esc(longDate(d.date))}</strong></div>` : ''}</section>
     <label class="stack"><span class="label">What time?</span><select id="evtime" class="input">${times}</select></label>
     <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
-    ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>` : ''}
+    ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>
+      ${st.remindersOn ? '' : '<p class="small muted">Reminders are off on this phone. Turn them on in More → Settings → Reminders.</p>'}` : ''}
     <label class="stack"><span class="label">Notes</span><textarea id="notes" class="input" rows="3">${esc(d.notes)}</textarea></label>
     ${series ? '<p class="small muted">Changes here apply to every time it repeats.</p>' : ''}
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
@@ -1169,9 +1186,87 @@ function addMonths(m, n) {
   return `${yy}-${String(mm).padStart(2, '0')}`;
 }
 
-// Reminder pushes come next (Phase 1, Fix 3). Until then the Remind me choice stays hidden.
-function pushReady() { return false; }
-function remindersChanged() {}
+// ---------- reminder pushes (Fix 3) ----------
+// Her phones work out the next 30 days of reminders and send the list (generic text only) to
+// the Worker, which pushes each one when it's due. Any of her synced phones can send the list;
+// each phone that turned reminders on gets them.
+function pushReady() { return !!st.synced && !st.helper; }
+let remindTimer = null;
+function remindersChanged() {
+  clearTimeout(remindTimer);
+  remindTimer = setTimeout(() => uploadReminders().catch(() => {}), 1500);
+}
+async function uploadReminders(force = false) {
+  if (!pushReady() || !store.isUnlocked()) return;
+  const list = buildReminders(st.events, today(), st.settings.home.timeZone);
+  const sig = JSON.stringify(list);
+  if (!force && sig === (await store.getMeta('remindersSent'))) return;
+  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
+  await store.setMeta('remindersSent', sig);
+}
+
+const b64uToBytes = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+async function openReminders() {
+  st.remindStatus = null;
+  set({ screen: 'reminders', msg: '' });
+  if (!st.synced) return;
+  try { st.remindStatus = await account.api('/api/reminders', { token: await store.getMeta('token') }); } catch (e) { st.msg = serverError(e); }
+  if (st.screen === 'reminders') render();
+}
+
+async function turnOnReminders() {
+  if (!canPush()) return set({ msg: "This phone's browser can't show reminders. Open Lifehack in Chrome." });
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return set({ msg: perm === 'denied' ? BLOCKED : 'Reminders stay off. Tap Turn on again and choose Allow.' });
+  const token = await store.getMeta('token');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const { publicKey } = await account.api('/api/push/key', { token });
+  let sub = await reg.pushManager.getSubscription();
+  if (sub) await sub.unsubscribe(); // a fresh one, tied to this Worker's key
+  sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+  const j = sub.toJSON();
+  await account.api('/api/push/subscribe', { method: 'POST', token, body: { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth } });
+  await store.setMeta('remindersOn', true);
+  st.remindersOn = true;
+  await uploadReminders(true);
+  toast('Reminders are on for this phone.');
+  return openReminders();
+}
+
+async function turnOffReminders() {
+  const token = await store.getMeta('token');
+  try { const reg = await navigator.serviceWorker?.getRegistration(); const sub = await reg?.pushManager.getSubscription(); await sub?.unsubscribe(); } catch { /* already gone */ }
+  await account.api('/api/push/unsubscribe', { method: 'POST', token });
+  await store.setMeta('remindersOn', false);
+  st.remindersOn = false;
+  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  toast('Reminders are off for this phone.');
+  return openReminders();
+}
+const BLOCKED = 'Chrome is blocking notifications for Lifehack. In Chrome, tap the icon left of the address, then Permissions → Notifications → Allow. Then tap Turn on again.';
+
+function remindersHtml() {
+  if (!st.synced) return `<main class="screen"><section class="card"><p>Reminders need syncing, which isn't turned on yet.</p></section></main>`;
+  if (st.helper) return `<main class="screen"><section class="card"><p>Reminders go to her phones. Helper alerts come later.</p></section></main>`;
+  const r = st.remindStatus, on = st.remindersOn && r?.subscribed;
+  const blocked = canPush() && Notification.permission === 'denied';
+  return `<main class="screen">
+    <section class="card stack"><p class="label">This phone</p>
+      <div class="big" style="font-size:var(--text-lg)">${on ? 'Reminders are on' : 'Reminders are off'}</div>
+      <p class="muted">${on ? 'This phone shows a reminder before each item that has one, even when Lifehack is closed.' : 'Turn them on to get a reminder before appointments and other items, even when Lifehack is closed.'}</p>
+      ${blocked ? `<p class="bad">${esc(BLOCKED)}</p>` : ''}
+      ${on ? '<button class="btn main" data-act="remindTest">Send me a test reminder</button><button class="btn2" data-act="remindOff">Turn off on this phone</button>'
+        : '<button class="btn main" data-act="remindOn">Turn on reminders</button>'}</section>
+    ${r ? `<section class="card"><div class="line"><span>Reminders waiting</span><strong>${esc(r.queued)}</strong></div>
+      ${r.nextAt ? `<div class="line"><span>Next one</span><strong>${esc(when(r.nextAt))}</strong></div>` : ''}</section>` : ''}
+    ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
+    <section class="note small">For reminders to arrive on time, turn off battery saving for Chrome: phone <strong>Settings → Apps → Chrome → Battery → Unrestricted</strong>.</section>
+    <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am", because they pass through Lifehack's server. Open Lifehack to see the rest.</p>
+  </main>`;
+}
 
 function locate() {
   if (!navigator.geolocation) return toast("This phone can't share its location.");

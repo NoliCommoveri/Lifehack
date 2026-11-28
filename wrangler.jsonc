@@ -11,6 +11,8 @@
   },
   // Her address, lifehack.immotus.app, is attached in the dashboard (Settings → Domains & Routes).
   // Her fingerprint login is tied to it, so it must never change once she's set up.
+  // Reminder pushes (Fix 3): every 5 minutes the Worker sends whatever is due.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "ALLOWED_ORIGIN": "https://lifehack.immotus.app"
   },

@@ -63,3 +63,19 @@ export function longDate(iso) {
   const { y, m, d } = parseISO(iso);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 }
+
+// A local date and time in an IANA time zone, as UTC milliseconds (for reminders, Fix 11:
+// worked out on the phone in her home time zone). Daylight saving is handled by asking Intl
+// for the zone's offset at that moment; a time skipped by the spring change moves an hour later.
+function zoneOffsetMs(utcMs, timeZone) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs));
+  const g = (t) => Number(p.find((x) => x.type === t).value);
+  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - utcMs;
+}
+export function localToUtc(iso, hhmm, timeZone) {
+  const { y, m, d } = parseISO(iso);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  const first = wall - zoneOffsetMs(wall, timeZone);
+  return wall - zoneOffsetMs(first, timeZone);
+}

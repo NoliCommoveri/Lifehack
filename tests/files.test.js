@@ -10,10 +10,11 @@ test('nothing loads from another site at runtime', () => {
   }
 });
 
-test('the service worker only removes itself until the end of the build', () => {
+test('until the end of the build, the service worker only shows pushes and caches nothing', () => {
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
-  assert.match(sw, /unregister\(\)/);
+  assert.match(sw, /addEventListener\('push'/);
   assert.doesNotMatch(sw, /addEventListener\('fetch'/);
+  assert.doesNotMatch(sw, /caches\.open|cache\.put|cache\.add/);
 });
 
 // Every app script must parse, or the app sticks on "Opening…" (a stray apostrophe did once).
