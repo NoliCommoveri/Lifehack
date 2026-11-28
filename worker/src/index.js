@@ -133,6 +133,7 @@ const getRecoveryWrap = async (env, householdId) =>
 // ---------- routes ----------
 const ROUTES = {
   'POST /api/households': createHousehold,
+  'POST /api/invite/check': checkInvite,
   'POST /api/restore': restore,
   'GET /api/recovery': getRecovery,
   'POST /api/recovery': replaceRecovery,
@@ -150,8 +151,20 @@ const ROUTES = {
 // Invite-only: needs SETUP_SECRET. The phone has already made the household key and
 // wrapped it for the recovery key; the server stores only that wrap, plus a hash of a
 // separate secret from the sheet so the sheet can find the household again (Fix 16).
-async function createHousehold(request, env) {
+async function requireInvite(request, env) {
+  await limit(env, 'setup:' + ip(request), 20, HOUR); // guessing the invite is slow
   if (!env.SETUP_SECRET || !timingSafeEqual(request.headers.get('X-Setup-Secret') || '', env.SETUP_SECRET)) fail(403, 'not_invited');
+}
+
+// The setup link is checked before she picks a PIN, so a wrong link stops her at the start
+// instead of leaving a phone that can't sync. Creates nothing.
+async function checkInvite(request, env) {
+  await requireInvite(request, env);
+  return json({ ok: true });
+}
+
+async function createHousehold(request, env) {
+  await requireInvite(request, env);
   const b = await body(request, 64 * 1024);
   const name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
   const recoveryWrap = field(b.recoveryWrap, 512, true), recoveryAuth = field(b.recoveryAuth, 64, true);
