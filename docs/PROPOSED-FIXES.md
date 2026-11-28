@@ -264,7 +264,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > - Lifehack never stores portal passwords. The portal opens in Chrome, where Google Password Manager fills in her login.
 > - Like everything else, contacts are encrypted on her phone (Fix 4).
 
-### Fix 25 — Time off (PTO): accrual, balance now, and by the Feast (planned, Phase 2)
+### Fix 25 — Time off (PTO): accrual, balance now, and by the Feast (built, Phase 2)
 
 **Rule (from you, Nov 28):** she sets how her time off builds up, logs days off against her work schedule, and always sees what she has now and what she'll have by the Feast of Tabernacles each year.
 
@@ -312,7 +312,14 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 Balances are computed, never stored: `startHours` + accruals after `startDate` − time off after `startDate` that has arrived, as of a date, with the Dec 31 reset or carry-over cap applied each year. Dates use her time zone (Settings → Time zone). Accrual dates come from `occurrences()` (Fix 10) for yearly and monthly, and from `paydays()` for every paycheck. A core module `pto.js` with tests: month ends, paydays, leap years, a range that spans a weekend, and the Feast balance.
 
+**Built (Nov 28):** `js/core/pto.js` and `js/core/holydays.js`, tests in `tests/pto.test.js`; Work → Time off in the app and the prototype. Notes from building it:
+- **After your planned days** is her balance on the day the last planned day arrives, so time off that builds up until then counts (otherwise it could read below zero while the Feast line looked fine).
+- Time off logged on the day she typed **Hours I have now** still comes off; accruals count from the next day. Changing the setup starts again from her balance that morning.
+- Taken time off folds away under one **Taken** bar, most recent first (Jen, Nov 28).
+- Holy days: COGWA's festival calendar lists 2026 to 2028 only, so those are copied in. 2029 on are worked out from the Hebrew calendar (Pentecost counted as 50 days from the Sunday during Unleavened Bread, which matches all three published years) and shown as estimated until COGWA publishes them.
+
 **Answered (Nov 28):**
+- [x] Weeks start on Sunday, at work too (Jen, Nov 28).
 - [x] Unused time off resets at the end of the year, but it's a setting (reset or carry over, with an optional cap).
 - [x] "All at once" is on Jan 1.
 - [x] Company holidays are separate from time off: their own list, never counted as workdays.
@@ -360,7 +367,7 @@ Balances are computed, never stored: `startHours` + accruals after `startDate` �
 | --- | --- | --- |
 | 0 — Foundations | Repo, Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, storage persistence (Fix 16), unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), restore and pairing (Fix 2, 16), test harness (Fix 15), data-use counter (Fix 4), /ops with migrations that apply by themselves | Opens Lifehack in Chrome with her fingerprint; you test the recovery sheet on a spare device; her phone meets the performance gate (Fix 4). **Done Nov 28.** |
 | 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push. **Done Nov 28:** Today, Calendar (month and week), Add with Who with?, repeats, done/moved/cancelled, reminder pushes, contacts with Call/Text/Email/Directions/portal (Fix 11c), and Fix 19 helper alerts. A repeat doctor visit is 5 taps. Helper edits wait for Phase 3. |
-| 2 — Work | Week template picker, schedules A to J (1 to 10), overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b), time off with accrual and Feast balance (Fix 25) | Sets a week, moves lunch with the buttons, answers the winter prompt, logs a day off and reads her balance by the Feast |
+| 2 — Work | Week template picker, schedules A to J (1 to 10), overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b), time off with accrual and Feast balance (Fix 25) | Sets a week, moves lunch with the buttons, answers the winter prompt, logs a day off and reads her balance by the Feast. **Done Nov 28:** weeks Sunday to Saturday, This week with Change per day, breaks on a bar she can tap or drag, the sunset almanac, time off with accrual, company holidays and the Feast balance (Fix 25). |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
 | 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card; optional bank sync at the end | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
 | 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
@@ -494,6 +501,7 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-11-28 | 0.9.3 | Phase 2 done: weeks start Sunday; a day changed by hand; breaks on a bar she can drag; sunset almanac; time off with accrual, company holidays, the Feast balance, and taken days folded away (Fix 25); COGWA holy days 2026–2028 |
 | 2026-11-28 | 0.9.2 | Phase 1 done: contacts with Call/Text/Email/Directions and portal links (Fix 11c), Who with? on Add, the week view, helper alerts and the helper's Her phones screen (Fix 19) |
 | 2026-11-28 | 0.9.1 | Home-screen install moves to the end of the build; staging deferred; work schedules start with A and go up to 10; time off with accrual and Feast balance planned (Fix 25); data-use counter built, Phase 0 done |
 | 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; winter Fridays use her earliest preset schedule; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |

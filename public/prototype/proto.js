@@ -97,6 +97,16 @@ const st = {
   tithe: { carried: 310, entries: [['2026-10-16', 1200], ['2026-10-30', 1200], ['2026-11-13', 1200], ['2026-11-27', 1200]], spent: [] },
   plan: { Passover: 40, 'Unleavened Bread': 60, Pentecost: 60, Trumpets: 40, Atonement: 20, Feast: { Lodging: 1400, Food: 900, Travel: 400, Entertainment: 250, Gifts: 150, Other: 100 } },
   readings: [],
+  pto: {
+    setup: { method: 'paycheck', hoursEach: 308, monthDay: 1, startHours: 4800, startDate: '2026-12-03', fullDayHours: 800, yearEnd: 'reset', carryMax: null },
+    used: [
+      { id: 'p0', date: '2026-11-13', hours: 800, full: true, groupId: 'g0', note: '' },
+      { id: 'p1', date: '2026-12-04', hours: 200, full: false, groupId: 'g1', note: '' },
+      { id: 'p2', date: '2026-12-23', hours: 800, full: true, groupId: 'g2', note: '' },
+    ],
+    holidays: [{ date: '2026-12-24', name: 'Christmas Eve' }, { date: '2026-12-25', name: 'Christmas Day' }, { date: '2027-01-01', name: "New Year's Day" }, { date: '2027-05-31', name: 'Memorial Day' }],
+  },
+  ptoAdd: null, ptoDetail: null,
   meds: [
     { name: 'Vitamin D 2000 IU', how: '1 a day', last: '2026-10-16', qty: 60, perDay: 1 },
     { name: 'Allergy tablet 10 mg', how: '1 at bedtime', last: '2026-11-04', qty: 55, perDay: 1 },
@@ -134,8 +144,10 @@ function runsOut(m) { return addDays(m.last, Math.floor(m.qty / m.perDay)); }
 
 function itemsOn(iso) {
   const out = [];
-  const sh = shiftOn(iso);
-  if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}`, kind: 'work' });
+  const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
+  if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
+  else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
+  else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
   for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.who, sub: e.reason, ev: e, kind: 'event', status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
   for (const b of st.birthdays) if (b.date.slice(5) === iso.slice(5)) out.push({ time: '', title: `${b.name}'s birthday`, sub: b.date.startsWith('0000') ? 'Birthday' : `Turns ${Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4))}`, kind: 'bday', who: b.name });
@@ -145,33 +157,22 @@ function itemsOn(iso) {
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
-// Holy days from the Hebrew calendar built into the browser. (The app uses COGWA's
-// published table; Pentecost is counted differently, so it comes from that table.)
+// Holy days from the app's core table (COGWA's published dates; later years estimated).
+const HD_SHORT = { passover: 'Passover', ub1: 'Unleavened Bread', pentecost: 'Pentecost', trumpets: 'Trumpets', atonement: 'Atonement', tabernacles: 'Feast of Tabernacles', lgd: 'Last Great Day' };
 let HD;
 function holyDays() {
   if (HD) return HD;
-  const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-  const find = (from, to, month, day) => {
-    for (let d = from; d <= to; d = addDays(d, 1)) {
-      const { y, m, d: dd } = parseISO(d);
-      const parts = f.formatToParts(new Date(Date.UTC(y, m - 1, dd, 12)));
-      if (parts.find((p) => p.type === 'month')?.value === month && Number(parts.find((p) => p.type === 'day')?.value) === day) return d;
-    }
-    return null;
-  };
-  const passover = find('2027-03-01', '2027-05-15', 'Nisan', 14);
-  const trumpets = find('2027-09-01', '2027-10-31', 'Tishri', 1);
-  HD = [
-    { name: 'Passover', date: passover },
-    { name: 'Unleavened Bread', date: addDays(passover, 1), end: addDays(passover, 7) },
-    { name: 'Pentecost', date: '2027-06-13' },
-    { name: 'Trumpets', date: trumpets },
-    { name: 'Atonement', date: addDays(trumpets, 9) },
-    { name: 'Feast of Tabernacles', date: addDays(trumpets, 14), end: addDays(trumpets, 20) },
-    { name: 'Last Great Day', date: addDays(trumpets, 21) },
-  ];
+  HD = holyDaysOf(2027).filter((h) => HD_SHORT[h.key]).map((h) => ({ ...h, name: HD_SHORT[h.key], end: h.key === 'ub1' ? addDays(h.date, 6) : h.end }));
   return HD;
 }
+
+// ---------- time off (Fix 25): sample setup, every paycheck ----------
+const PTO_PAY = { frequency: 'biweekly', lastPaid: '2026-11-27' };
+const ptoWeeks = () => ({ [weekStart(TODAY)]: { templateId: st.weekTpl } });
+const ptoWork = (iso) => isWorkday(iso, { templates: PRESETS, weeks: ptoWeeks(), usualId: st.weekTpl, overrides: st.overrides || {}, holidays: st.pto.holidays.map((h) => h.date) });
+const ptoOn = (iso) => st.pto.used.filter((u) => u.date === iso);
+const holidayOn = (iso) => st.pto.holidays.find((h) => h.date === iso);
+const ptoSummary = () => summary(st.pto.setup, { pay: PTO_PAY, used: st.pto.used, today: TODAY, isWorkday: ptoWork });
 
 // Bills (Fix 8)
 function billsView() {
@@ -382,14 +383,16 @@ function comingUp() {
 
 function workCard(iso) {
   if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sunset(iso)))}.</div></div></section>`;
-  const sh = shiftOn(iso);
+  const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso), offH = off.reduce((s, u) => s + u.hours, 0);
+  if (hol) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Company holiday</div><div class="big" style="font-size:var(--text-lg)">${esc(hol.name)}</div><div class="muted">No work, and it doesn't use time off.</div></div></div></section>`;
+  if (off.some((u) => u.full)) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Time off today</div><div class="big" style="font-size:var(--text-lg)">Enjoy your day!</div><div class="muted">${esc(hrs(offH))} of time off.</div></div></div></section>`;
   if (!sh) return `<section class="card"><div class="title">Off today</div></section>`;
   const blocks = dayBlocks(sh, st.blocks);
   const sun = sunset(iso), sunAt = barPosition(sh, sun);
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
   return `<button class="card workcard" data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
     <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : 'Work today'}</div>
-    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div></div><span class="chev">${icon('chevron')}</span></div>
+    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div><span class="chev">${icon('chevron')}</span></div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
     <div class="blocktimes">${times}${sunAt != null ? `<div class="line"><span>Sunset</span><strong>${esc(t12(sun))}</strong></div>` : ''}</div>
@@ -431,7 +434,7 @@ function weekHtml() {
   const rows = days.map((iso) => {
     const items = itemsOn(iso), work = items.find((x) => x.kind === 'work'), rest = items.filter((x) => x.kind !== 'work');
     return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(iso === TODAY ? 'Today · ' + dayName(iso) : dayName(iso))}</strong>
-        ${work ? `<div class="muted small">${esc(work.title)} ${esc(t12(work.time))} ${esc(work.sub)}</div>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
+        ${work ? `<div class="muted small">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</div>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
       ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
@@ -506,21 +509,118 @@ S.add = () => {
 
 S.work = () => {
   const wk = weekStart(TODAY);
-  const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).map((d) => {
+    const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
+    const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
+    const pills = `${!hol && !full && sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${!hol && !full && sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${!hol && !full && off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
+    return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${hours}${pills}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`;
+  }).join('');
   const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
+  const changed = st.changeDay && (st.overrides || {})[st.changeDay];
   const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
-    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
-  const blockRows = st.blocks.map((b, i) => `<div class="stack" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>
-    <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div></div>`).join('');
+    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${changed === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
+    ${changed ? `<button class="btn2" data-act="overrideClear">Use the week’s schedule</button>` : ''}
+    <button class="btn2" data-act="ptoStart" data-d="${st.changeDay}">Take time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
+  // Breaks and lunch on a bar she can tap or drag, with buttons as well.
+  const tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
+  const bl = dayBlocks(tpl, st.blocks), span = hhmmToMinutes(tpl.end) - hhmmToMinutes(tpl.start);
+  const dragbar = `<div class="dragbar" data-span="${span}">${bl.map((b) => { const i = st.blocks.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''} ${st.blockSel === i ? 'sel' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
+    <div class="ticks" aria-hidden="true"><span>${esc(t12(tpl.start))}</span><span>${esc(t12(tpl.end))}</span></div>`;
+  const blockRows = st.blocks.map((b, i) => { const at = bl.find((x) => x.kind === b.kind); return `<div class="stack ${st.blockSel === i ? 'blocksel' : ''}" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${at ? esc(at.len >= 30 ? range12(at.start, at.end) : t12(at.start)) : 'doesn’t fit'} · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>
+    <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div></div>`; }).join('');
+  const sm = ptoSummary(), f = sm.feast;
+  const alm = almanac(TODAY, 8, { sunsetFor: sunset, bufferMinutes: BUFFER, holyEves: holyDaysBetween(TODAY, addDays(TODAY, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? dayName(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(dayName(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
   return shell('Work', 'briefcase', `<main class="screen">
     ${workCard(TODAY).replace('data-go="work"', '')}
     ${change}
     <section class="card"><p class="label">This week</p>${days}</section>
     <section class="card stack"><p class="label">Which start this week?</p><div class="stack">${weekBtns}</div></section>
+    <button class="icard" data-go="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ` · <span style="color:var(--amber)">${esc(hrs(f.short))} short</span>` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
     <section class="card stack"><p class="label">Winter Fridays</p><p>${st.winterFridays ? 'On. Fridays use your earliest schedule, 7:00 am – 3:30 pm.' : 'Off. Fridays use the week’s schedule.'} Lifehack asks you when sunset gets early, and again in spring. Nothing changes until you say yes.</p>
       <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off' : 'Turn on'}</button></section>
-    <section class="card"><p class="label">Breaks and lunch</p>${blockRows}<p class="muted small">In the app you can also drag them on the bar.</p></section>
+    <section class="card"><p class="label">Sunset almanac</p><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
+    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small" style="margin-top:0">Tap one, or drag it along the bar. The buttons move it too.</p>${dragbar}${blockRows}</section>
   </main>`, 'more');
+};
+
+// ---------- Work → Time off (Fix 25) ----------
+S.timeoff = () => {
+  const sm = ptoSummary(), f = sm.feast, s = st.pto.setup;
+  const groups = {};
+  for (const u of st.pto.used) (groups[u.groupId] ||= []).push(u);
+  const groupRow = (list) => {
+    const first = list[0].date, last = list[list.length - 1].date, h = list.reduce((a, u) => a + u.hours, 0), done = last <= TODAY;
+    const label = list[0].holyDayId ? holyDayById(list[0].holyDayId)?.name : '';
+    return `<div class="billrow"><div class="body"><div class="title">${done ? '✓ ' : ''}${esc(first === last ? dayName(first) : `${dayName(first)} – ${dayName(last).slice(4)}`)}</div><div class="muted">${label ? esc(label) + ' · ' : ''}${list.length} work day${list.length === 1 ? '' : 's'} · ${esc(hrs(h))}${list.length === 1 && !list[0].full ? ' (some hours)' : ''}</div><div><span class="pill ${done ? 'paid' : 'due'}">${done ? 'Taken' : 'Planned'}</span></div></div>
+      <button class="btn2" data-act="ptoDelete" data-g="${list[0].groupId}">Delete</button></div>`;
+  };
+  const sorted = Object.values(groups).map((l) => l.sort((a, b) => a.date.localeCompare(b.date))).sort((a, b) => a[0].date.localeCompare(b[0].date));
+  // Planned: soonest first. Taken: folded away under one bar, most recent first.
+  const planned = sorted.filter((l) => l[l.length - 1].date > TODAY), taken = sorted.filter((l) => l[l.length - 1].date <= TODAY).reverse();
+  const detail = st.ptoDetail ? `<section class="card"><p class="label">${st.ptoDetail === 'feast' ? 'Up to the Feast' : 'Up to today'}</p>${ledger(s, { pay: PTO_PAY, used: st.pto.used, to: st.ptoDetail === 'feast' ? addDays(f.firstDay, -1) : TODAY }).map((r) => `<div class="kv"><span>${esc(dayName(r.date))}<br><span class="muted small">${{ start: 'What you had', accrual: s.method === 'paycheck' ? 'Paycheck' : 'Built up', yearEnd: 'Dec 31: unused time off goes away', used: 'Time off' }[r.kind]}</span></span><span style="text-align:right"><strong>${r.kind === 'start' ? '' : r.hours > 0 ? '+' : '−'}${esc(hrs(Math.abs(r.hours)))}</strong><br><span class="muted small">${esc(hrs(r.balance))}</span></span></div>`).join('')}
+    <button class="btn2" data-act="ptoDetail" data-k="">Close</button></section>` : '';
+  return shell('Time off', 'calendar', `<main class="screen">
+    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Time off</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
+      <div class="kv"><span>After your planned days</span><strong>${esc(hrs(sm.afterPlanned))}</strong></div>
+      <button class="foldrow" data-act="ptoDetail" data-k="feast" style="border-top:1px solid var(--line)"><span><strong>By the Feast (${esc(dayName(f.firstDay))}): ${esc(hrs(f.before))}</strong>
+        <div class="muted">${f.planned ? `Feast time off: ${f.workDays} work days · ${esc(hrs(f.uses))}. Left after: ${esc(hrs(f.left))}.` : `The Feast has ${f.workDays} work days (${esc(hrs(f.uses))}).`}</div>
+        ${f.short ? `<div class="note" style="margin:0.4rem 0 0">${esc(hrs(f.short))} short.</div>` : ''}${f.estimated ? '<div class="muted small">Feast dates estimated until COGWA publishes them.</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button></section>
+    ${detail}
+    <button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>
+    <section class="card"><p class="label">Planned</p>${planned.length ? planned.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
+    ${taken.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${taken.length} time${taken.length === 1 ? '' : 's'} · ${esc(hrs(taken.flat().reduce((a, u) => a + u.hours, 0)))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? taken.map(groupRow).join('') : ''}</section>` : ''}
+    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(METHODS.find((m) => m.id === s.method).label)}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
+      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${s.yearEnd === 'reset' ? 'Unused time off goes away Dec 31.' : `Unused time off carries over${s.carryMax != null ? `, up to ${hrs(s.carryMax)}` : ''}.`}</div>
+      <div class="muted">${st.pto.holidays.length} company holidays</div><button class="btn2" data-go="ptoSetup">Change</button></section>
+  </main>`, 'work');
+};
+
+S.ptoSetup = () => {
+  const s = st.pto.setup;
+  const chip = (k, v, l) => `<button class="chip" data-act="ptoSet" data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`;
+  return shell('How time off builds up', 'calendar', `<main class="screen">
+    <section class="card stack"><p class="label">How it builds up</p><div class="stack">${METHODS.map((m) => chip('method', m.id, m.label)).join('')}</div>
+      ${s.method === 'monthly' ? `<label class="stack"><span>On day</span><select class="input" id="ptoDay">${[...range1(28).map((d) => [d, String(d)]), [-1, 'The last day']].map(([v, l]) => `<option value="${v}" ${s.monthDay === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${s.method === 'paycheck' ? '<p class="muted small" style="margin:0">Uses your pay schedule (every 2 weeks on Friday), so you never type paydays.</p>' : ''}</section>
+    <section class="card stack"><label class="stack"><span class="label">Hours each time</span><input class="input" id="ptoEach" inputmode="decimal" value="${s.hoursEach / 100}"></label>
+      <label class="stack"><span class="label">Hours I have now</span><input class="input" id="ptoNow" inputmode="decimal" value="${(ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0)) / 100}"><span class="muted small">From your pay stub or HR. Everything after today counts from this.</span></label>
+      <label class="stack"><span class="label">A full day off is</span><input class="input" id="ptoFull" inputmode="decimal" value="${s.fullDayHours / 100}"><span class="muted small">hours</span></label></section>
+    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p><div class="stack">${chip('yearEnd', 'reset', 'Unused time off goes away')}${chip('yearEnd', 'carry', 'Unused time off carries over')}</div>
+      ${s.yearEnd === 'carry' ? `<label class="stack"><span>Most it can carry over (hours, leave empty for no limit)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax == null ? '' : s.carryMax / 100}"></label>` : ''}</section>
+    <section class="card stack"><p class="label">Company holidays</p><p class="muted small" style="margin:0">Days off that never use time off, from your employer's holiday calendar.</p>
+      ${st.pto.holidays.map((h, i) => `<div class="kv"><span>${esc(h.name)}<br><span class="muted small">${esc(dayName(h.date))}</span></span><button class="btn2" data-act="holRemove" data-i="${i}">Remove</button></div>`).join('')}
+      <input class="input" id="holName" placeholder="Name, like Labor Day"><input class="input" id="holDate" type="date"><button class="btn2" data-act="holAdd">${icon('plus', 22)} Add a holiday</button></section>
+    <button class="btn main" data-act="ptoSave">Save</button>
+  </main>`, 'timeoff');
+};
+
+S.ptoAdd = () => {
+  const a = st.ptoAdd, s = st.pto.setup;
+  let body = '';
+  if (a.step === 'kind') {
+    body = `<h2>What is it for?</h2><button class="btn main" data-act="ptoKind" data-k="holy">For a holy day</button><button class="btn2" data-act="ptoKind" data-k="other">Other time off</button>`;
+  } else if (a.step === 'holy') {
+    const f = comingFeast(TODAY);
+    const list = holyDaysBetween(TODAY, addDays(TODAY, 400)).filter((h) => h.key !== 'tabernacles' || h.id === f.id);
+    const feastFirst = [list.find((h) => h.id === f.id), ...list.filter((h) => h.id !== f.id && h.key !== 'lgd')].filter(Boolean);
+    body = `<h2>Which holy day?</h2>${feastFirst.map((h) => `<button class="${h.key === 'tabernacles' ? 'btn main' : 'btn2'}" data-act="ptoHoly" data-id="${h.id}">${esc(h.key === 'tabernacles' ? 'Feast of Tabernacles and the Last Great Day' : h.name)}<span class="muted small" style="display:block">${esc(dayName(h.date))}${h.key === 'tabernacles' ? ' – ' + esc(dayName(f.end).slice(4)) : ''}</span></button>`).join('')}`;
+  } else if (a.step === 'other') {
+    body = `<h2>Which days?</h2><label class="stack"><span class="label">First day</span><input class="input" type="date" id="ptoFirst" value="${a.first || ''}"></label>
+      <label class="stack"><span class="label">Last day</span><input class="input" type="date" id="ptoLast" value="${a.last || ''}"><span class="muted small">Leave it the same for one day.</span></label><button class="btn main" data-act="ptoRange">Next</button>`;
+  } else {
+    const one = a.days.length === 1, t = planTotal(a.days, s.fullDayHours, one && a.some ? a.someHours : null);
+    const ends = a.holyId?.endsWith('tabernacles') ? `<div class="row"><button class="btn2" data-act="ptoEnd" data-k="before" data-d="1">+ Day before</button><button class="btn2" data-act="ptoEnd" data-k="before" data-d="-1">− First day</button></div>
+      <div class="row"><button class="btn2" data-act="ptoEnd" data-k="after" data-d="1">+ Day after</button><button class="btn2" data-act="ptoEnd" data-k="after" data-d="-1">− Last day</button></div>` : '';
+    const someRow = one ? `<div class="row" role="group">${[['full', 'Full day'], ['some', 'Some hours']].map(([k, l]) => `<button class="chip" data-act="ptoSome" data-k="${k}" aria-pressed="${(k === 'some') === !!a.some}">${l}</button>`).join('')}</div>
+      ${a.some ? `<div class="row" style="align-items:center"><button class="btn2" data-act="ptoHalf" data-d="-50" aria-label="Half an hour less">−</button><strong class="big">${esc(hrs(a.someHours))}</strong><button class="btn2" data-act="ptoHalf" data-d="50" aria-label="Half an hour more">+</button></div>` : ''}` : '';
+    const twice = a.days.filter((d) => d.work && ptoOn(d.date).some((u) => u.groupId !== a.groupId));
+    body = `<h2>Which days use time off?</h2>${ends}${someRow}
+      <section class="card">${a.days.map((d, i) => { const hol = holidayOn(d.date); return `<div class="kv"><span>${esc(dayName(d.date))}${hol ? `<br><span class="muted small">${esc(hol.name)}</span>` : ''}</span><span class="row" style="flex-wrap:nowrap" role="group" aria-label="Work day?"><button class="chip" data-act="ptoFlip" data-i="${i}" data-v="1" aria-pressed="${d.work}">Yes</button><button class="chip" data-act="ptoFlip" data-i="${i}" data-v="0" aria-pressed="${!d.work}">No</button></span></div>`; }).join('')}
+      <p class="muted small">Work day? Filled in from your schedule. Days you're off and company holidays start as No.</p></section>
+      <div class="big">${esc(t.text)}</div>${twice.length ? `<div class="note">You already have time off on ${esc(twice.map((d) => dayName(d.date)).join(', '))}. Saving adds more.</div>` : ''}
+      <button class="btn main" data-act="ptoAddSave">Save</button>`;
+  }
+  return shell('Add time off', 'plus', `<main class="screen">${body}<button class="btn2" data-act="ptoBack">${a.step === 'kind' ? 'Cancel' : 'Back'}</button></main>`, 'timeoff');
 };
 
 S.money = () => {
@@ -857,13 +957,13 @@ S.herPhones = () => shell('Her phones', 'phone', `<main class="screen">
   <section class="note small" style="margin:0">This is <strong>Jen's</strong> phone's view. Jen also gets an alert if her phone hasn't synced in 2 days, or a reminder didn't reach it.</section>
   <section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon('phone', 28)}<h2 style="margin:0;flex:1">Samsung Galaxy S26 FE</h2></div>
     <div class="line"><span>Last synced</span><strong>${esc(shortDate(TODAY))}, 7:42 am</strong></div>
-    <div class="line"><span>Lifehack version</span><strong>0.8.0</strong></div>
+    <div class="line"><span>Lifehack version</span><strong>0.9.0</strong></div>
     <div class="line"><span>Reminders</span><strong>On</strong></div>
     <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p><p class="muted small" style="margin:0">None.</p></div></section>
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
 </main>`, 'settings');
 
-const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', work: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
+const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -972,6 +1072,48 @@ root.addEventListener('click', (e) => {
     case 'week': st.weekTpl = d.id; return render();
     case 'changeDay': st.changeDay = d.d || null; return render();
     case 'override': st.overrides = { ...(st.overrides || {}), [st.changeDay]: d.id }; st.changeDay = null; return render();
+    case 'overrideClear': { const o = { ...(st.overrides || {}) }; delete o[st.changeDay]; st.overrides = o; st.changeDay = null; return render(); }
+    case 'ptoDetail': st.ptoDetail = d.k || null; return render();
+    case 'takenToggle': st.takenOpen = !st.takenOpen; return render();
+    case 'ptoStart': st.changeDay = null; st.ptoAdd = d.d ? ptoDaysStep({ first: d.d, last: d.d }) : { step: 'kind' }; return go('ptoAdd');
+    case 'ptoKind': st.ptoAdd = { step: d.k }; return render();
+    case 'ptoBack': { const a = st.ptoAdd; if (a.step === 'kind' || a.fromDay) return go(a.fromDay ? 'work' : 'timeoff'); st.ptoAdd = { step: a.step === 'days' ? (a.holyId ? 'holy' : 'other') : 'kind' }; return render(); }
+    case 'ptoHoly': {
+      const h = holyDayById(d.id), f = comingFeast(TODAY);
+      const r = h.key === 'tabernacles' ? { first: f.start, last: f.end } : { first: h.date, last: h.date };
+      st.ptoAdd = ptoDaysStep({ ...r, holyId: h.id, before: 0, after: 0 }); return render();
+    }
+    case 'ptoEnd': { const a = st.ptoAdd, f = comingFeast(TODAY); a[d.k] += Number(d.d); const r = feastRange(f, { before: a.before, after: a.after }); if (r.first > r.last) { a[d.k] -= Number(d.d); return; } st.ptoAdd = ptoDaysStep({ ...a, ...r }); return render(); }
+    case 'ptoRange': {
+      const first = document.getElementById('ptoFirst')?.value, last = document.getElementById('ptoLast')?.value || first;
+      if (!first) return toast('Pick the first day.');
+      if (last < first) return toast('The last day needs to be on or after the first day.');
+      st.ptoAdd = ptoDaysStep({ first, last }); return render();
+    }
+    case 'ptoFlip': st.ptoAdd.days[Number(d.i)].work = d.v === '1'; return render();
+    case 'ptoSome': st.ptoAdd.some = d.k === 'some'; st.ptoAdd.someHours ||= 200; return render();
+    case 'ptoHalf': { const a = st.ptoAdd; a.someHours = Math.min(st.pto.setup.fullDayHours, Math.max(50, a.someHours + Number(d.d))); return render(); }
+    case 'ptoAddSave': {
+      const a = st.ptoAdd, s0 = st.pto.setup, g = 'g' + Date.now(), one = a.days.length === 1;
+      const add = a.days.filter((x) => x.work).map((x, i) => ({ id: g + i, date: x.date, hours: one && a.some ? a.someHours : s0.fullDayHours, full: !(one && a.some), groupId: g, holyDayId: a.holyId || null }));
+      if (!add.length) return toast('No work days picked, so nothing to save.');
+      st.pto.used.push(...add);
+      undoBar(`Saved ${planTotal(a.days, s0.fullDayHours, one && a.some ? a.someHours : null).text}.`, () => { st.pto.used = st.pto.used.filter((u) => u.groupId !== g); });
+      st.ptoAdd = null; return go('timeoff');
+    }
+    case 'ptoDelete': { const before = st.pto.used; st.pto.used = before.filter((u) => u.groupId !== d.g); undoBar('Deleted that time off.', () => { st.pto.used = before; }); return render(); }
+    case 'ptoSet': { const v = d.v; st.pto.setup[d.k] = v; return render(); }
+    case 'ptoSave': {
+      const s0 = st.pto.setup, val = (id) => document.getElementById(id)?.value;
+      const each = parseHours(val('ptoEach')), now = parseHours(val('ptoNow')), full = parseHours(val('ptoFull'));
+      if (each == null || now == null || !full) return toast('Type the hours as a number, like 6.67.');
+      Object.assign(s0, { hoursEach: each, startHours: now, startDate: TODAY, fullDayHours: full }); // today's time off still comes off
+      if (s0.method === 'monthly') s0.monthDay = Number(val('ptoDay'));
+      if (s0.yearEnd === 'carry') s0.carryMax = val('ptoMax') ? parseHours(val('ptoMax')) : null;
+      toast('Saved. Your hours count from today.'); return go('timeoff');
+    }
+    case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
+    case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
     case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
     case 'blockMove': { const blk = st.blocks[Number(d.i)]; blk.after = Math.max(0, blk.after + Number(d.d)); return render(); }
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
@@ -990,6 +1132,34 @@ root.addEventListener('click', (e) => {
     case 'filled': { const m = st.meds[Number(d.i)]; m.last = TODAY; toast(`${m.name.split(' ')[0]} filled today. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
     case 'madeToday': st.deliveries.unshift({ date: TODAY, d: 'Banana bread', to: 'Joan next door' }); toast('Logged banana bread for Joan today.'); return render();
   }
+});
+
+// The "which days use time off" step, filled in from her schedule.
+function ptoDaysStep(a) {
+  const fromDay = a.fromDay ?? (st.screen !== 'ptoAdd');
+  return { ...a, fromDay, step: 'days', days: guessDays(a.first, a.last, ptoWork), someHours: a.someHours || 200 };
+}
+
+// Breaks and lunch: tap one to pick it, or drag it along the bar (5-minute steps).
+let drag = null;
+root.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-drag]'); if (!b) return;
+  const bar = b.parentElement, i = Number(b.dataset.drag);
+  drag = { b, i, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: st.blocks[i].after, moved: false };
+  b.setPointerCapture(e.pointerId);
+});
+root.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  const blk = st.blocks[drag.i], after = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
+  drag.now = after; drag.b.style.left = `${((after + blk.len / 2) / drag.span) * 100}%`;
+});
+root.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const d0 = drag; drag = null;
+  if (d0.moved && d0.now != null) st.blocks[d0.i].after = d0.now;
+  st.blockSel = d0.i; render();
 });
 
 function undoBar(text, fn) {

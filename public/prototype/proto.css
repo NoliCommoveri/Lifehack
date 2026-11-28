@@ -9,13 +9,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .demo { background: var(--tint-yellow); color: var(--ink); font-size: var(--text-sm); text-align: center; padding: 0.45rem 1rem; }
 .demo strong { font-weight: 700; }
 .money { font-variant-numeric: tabular-nums; }
-.kv { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap); padding: 0.55rem 0; border-top: 1px solid var(--line); }
-.kv:first-child { border-top: 0; }
-.kv.total { font-weight: 700; font-size: var(--text-lg); border-top: 2px solid var(--line-strong); }
-.billrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
-.billrow:first-of-type { border-top: 0; }
-.billrow .body { flex: 1; min-width: 0; }
-.billrow .btn { min-width: 5.5rem; }
 .progress { height: 0.8rem; border-radius: 0.4rem; background: var(--tint-green); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 0.4rem; }
 .progress.over span { background: var(--amber); }
@@ -27,10 +20,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .chart { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
-.weekrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
-.weekrow:first-child { border-top: 0; }
-.weekrow .d { width: 3.2rem; font-weight: 700; }
-.weekrow .h { flex: 1; }
 .toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
 .htabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
