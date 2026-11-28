@@ -121,3 +121,17 @@ Glucose 01 96 mg/dL 70-99`;
   // The same text from a PDF trusts the text.
   assert.equal(labs.parseReport('WBC 01 5.8 x10E3/uL 3.4-10.8').results[0].check, '');
 });
+
+test('finding a test as she types: names, other names and plain words, hers first', () => {
+  const names = (q, own) => labs.searchTests(q, own).map((t) => t.name);
+  assert.deepEqual(names(''), []);
+  assert.equal(names('a1')[0], 'Hemoglobin A1c');
+  assert.ok(names('kidney').includes('Creatinine'));
+  assert.ok(names('thyroid').includes('TSH'));
+  assert.ok(names('hemo').includes('Hemoglobin'));
+  assert.deepEqual(names('ca').slice(0, 4), ['Carbon Dioxide, Total', 'Calcium', 'CA 27.29', 'CA 15-3']); // ones starting with it, in the lab's order
+  assert.equal(names('ca', ['Calcium'])[0], 'Calcium'); // one she has had comes first
+  assert.deepEqual(names('eye pressure', ['Eye pressure, right']), ['Eye pressure, right']); // her own test not in the list
+  assert.ok(names('iron sat').includes('Iron Saturation')); // every word counts
+  assert.ok(labs.searchTests('e').length <= 8);
+});

@@ -1422,6 +1422,7 @@ root.addEventListener('input', (e) => {
   if (ds.lreadr && st.lab?.read) st.lab.read[Number(ds.lreadr)].range = e.target.value;
   if (ds.ef && st.exp) st.exp[ds.ef] = e.target.value;
   if (ds.df6 && st.dlog && e.target.type !== 'date') st.dlog[ds.df6] = e.target.value;
+  if (e.target.id === 'labSearch' && st.lab) { st.lab.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFoundHtml(); }
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 
@@ -3574,7 +3575,17 @@ const LAB_WAYS = [
 ];
 function newLabDraft(from = {}) {
   const docs = doctorRecords();
-  return { how: null, date: today(), orderedBy: docs[0]?.id || null, title: '', vals: {}, ranges: {}, units: {}, open: {}, extra: [], file: null, read: null, reading: '', ...from };
+  return { how: null, date: today(), orderedBy: docs[0]?.id || null, title: '', vals: {}, ranges: {}, units: {}, open: {}, extra: [], added: [], search: '', file: null, read: null, reading: '', ...from };
+}
+// The tests matching what she has typed so far, filtered on every letter. Tap one to add it.
+function labFoundHtml() {
+  const x = st.lab, q = (x.search || '').trim();
+  if (!q) return '<p class="muted small" style="margin:0">Type a few letters of the test’s name as it’s printed, or a word like kidney, thyroid or iron.</p>';
+  const found = labs.searchTests(q, Object.keys(labs.lastKnown(st.labs || [])));
+  const exact = found.some((t) => t.name.toLowerCase() === q.toLowerCase());
+  return `<div class="stack" style="gap:0.4rem">${found.map((t) => { const on = x.added.includes(t.name);
+    return `<button class="evrow" data-act="labAddTest" data-t="${esc(t.name)}" ${on ? 'aria-pressed="true"' : ''}><span class="what">${esc(t.name)}<div class="muted small" style="font-weight:400">${esc([t.plain, t.panel].filter(Boolean).join(' · '))}${t.had ? ' · you’ve had this' : ''}</div></span><span class="${on ? 'ok' : 'muted'}">${on ? 'Added' : icon('plus', 22)}</span></button>`; }).join('')}
+    ${exact ? '' : `<button class="btn2" data-act="labNewTest">+ Add “${esc(q)}” as a new test</button>`}</div>`;
 }
 function labAddHtml() {
   const x = st.lab, docs = doctorRecords();
@@ -3600,13 +3611,18 @@ function labAddHtml() {
         <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" data-lv="${esc(n)}" aria-label="${esc(n)}" value="${esc(x.vals[n] ?? '')}"><span class="muted small" style="min-width:3.2rem">${esc(unit)}</span></div>
         ${k && x.ranges[n] == null ? `<div class="muted small">Range ${esc(k.range || 'none')}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRangeEdit" data-t="${esc(n)}">Change</button></div>`
           : `<input class="input" data-lr="${esc(n)}" value="${esc(range)}" placeholder="Range as printed, like 3.4 - 10.8" aria-label="Range for ${esc(n)}">`}</div>`; };
-    const panels = Object.keys(byPanel).sort((a, b) => labs.PANELS.indexOf(a) - labs.PANELS.indexOf(b));
-    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p><p class="muted small" style="margin:0">Open the parts your report has. Leave a test empty if it wasn’t done.</p>
-      ${panels.map((p) => { const open = !!x.open[p]; return `<section class="card"><button class="foldrow" data-act="labTypeFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${byPanel[p].length} tests</strong> <span class="muted small">· tap to type them</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? byPanel[p].map(row).join('') : ''}</section>`; }).join('')}
+    for (const p of Object.keys(byPanel)) byPanel[p] = byPanel[p].filter((n) => !x.added.includes(n));
+    const panels = Object.keys(byPanel).filter((p) => byPanel[p].length).sort((a, b) => labs.PANELS.indexOf(a) - labs.PANELS.indexOf(b));
+    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p>
+      <section class="card stack"><label class="stack"><span class="label">Find a test</span><input id="labSearch" class="input" type="search" value="${esc(x.search)}" placeholder="Start typing, like A1c or kidney" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div id="labFound">${labFoundHtml()}</div></section>
+      ${x.added.length ? `<section class="card"><p class="label">Adding</p>${x.added.map(row).join('')}</section>` : ''}
       ${x.extra.map((e, i) => `<section class="card stack"><p class="label" style="margin:0">A test that’s not here</p>
         <label class="stack"><span class="label">Test name, as printed</span><input class="input" data-le="test" data-i="${i}" value="${esc(e.test)}" placeholder="For example CA 27.29" autocomplete="off"></label>
         <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal" data-le="value" data-i="${i}" value="${esc(e.value)}"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" data-le="unit" data-i="${i}" value="${esc(e.unit)}" placeholder="U/mL"></label></div>
         <label class="stack"><span class="label">Reference range, as printed</span><input class="input" data-le="range" data-i="${i}" value="${esc(e.range)}" placeholder="For example 0.0 - 38.6, or >59, or Not Estab."></label></section>`).join('')}
+      <p class="muted small" style="margin:0">Or open the parts your report has. Leave a test empty if it wasn’t done.</p>
+      ${panels.map((p) => { const open = !!x.open[p]; return `<section class="card"><button class="foldrow" data-act="labTypeFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${byPanel[p].length} tests</strong> <span class="muted small">· tap to type them</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? byPanel[p].map(row).join('') : ''}</section>`; }).join('')}
       <button class="btn2" data-act="labExtra">+ A test that’s not here</button>
       <p class="muted small" style="margin:0">Copy each range from the report. Lifehack never makes one up, and a test with no range is never marked High or Low.</p>
       ${x.file ? `<p class="ok" style="margin:0">The report is kept with these results.</p>` : `<button class="btn2" data-act="labAttach">Also keep the PDF or a photo of the report</button>`}
@@ -3789,6 +3805,19 @@ async function recordsAction(act, b) {
     case 'labTypeFold': st.lab.open[d.p] = !st.lab.open[d.p]; render(); return true;
     case 'labRangeEdit': st.lab.ranges[d.t] = labs.lastKnown(st.labs || [])[d.t]?.range || ''; render(); return true;
     case 'labExtra': st.lab.extra.push({ test: '', value: '', unit: '', range: '' }); render(); return true;
+    case 'labAddTest': {
+      const x = st.lab;
+      if (!x.added.includes(d.t)) x.added.push(d.t);
+      x.search = ''; render();
+      document.querySelector(`[data-lv="${CSS.escape(d.t)}"]`)?.focus();
+      return true;
+    }
+    case 'labNewTest': {
+      const x = st.lab;
+      x.extra.push({ test: x.search.trim().slice(0, 60), value: '', unit: '', range: '' }); x.search = ''; render();
+      document.querySelector(`[data-le="value"][data-i="${x.extra.length - 1}"]`)?.focus();
+      return true;
+    }
     case 'labSrc':
     case 'labAttach': {
       const f = await addFile(act === 'labAttach' ? 'photo' : d.s);

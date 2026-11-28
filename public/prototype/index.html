@@ -3127,6 +3127,14 @@ const LAB_WAYS = [
   ['read', 'camera', 'Read them from a photo or PDF', 'Take a photo of the paper, or pick the PDF from the portal. Lifehack reads the numbers, and you check each one.'],
   ['keep', 'list', 'Just keep the report', 'Save the photo or PDF to look at later. You can type or read the numbers any time.'],
 ];
+// Find a test as she types: every letter filters the list. Tap one to add it.
+function labFound() {
+  const q = (st.labAdd.search || '').trim().toLowerCase();
+  if (!q) return '<p class="muted small" style="margin:0">Type a few letters of the test’s name as it’s printed, or a word like kidney, thyroid or iron.</p>';
+  const found = LABS.filter((t) => q.split(/\s+/).every((w) => `${t.test} ${t.plain} ${t.panel}`.toLowerCase().includes(w))).slice(0, 8);
+  return `<div class="stack" style="gap:0.4rem">${found.map((t) => `<button class="evrow" data-act="labAddTest" data-t="${esc(t.test)}"><span class="what">${esc(t.test)}<div class="muted small" style="font-weight:400">${esc([t.plain, t.panel].filter(Boolean).join(' · '))} · you’ve had this</div></span><span class="${st.labAdd.added?.includes(t.test) ? 'ok' : 'muted'}">${st.labAdd.added?.includes(t.test) ? 'Added' : icon('plus', 22)}</span></button>`).join('')}
+    ${found.some((t) => t.test.toLowerCase() === q) ? '' : `<button class="btn2" data-act="labAddTest" data-t="${esc(st.labAdd.search.trim())}">+ Add “${esc(st.labAdd.search.trim())}” as a new test</button>`}</div>`;
+}
 S.labAdd = () => {
   const x = st.labAdd;
   const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').map(([n]) => n);
@@ -3147,7 +3155,13 @@ S.labAdd = () => {
       ${open ? tests.map((t) => `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${testName(t)}</span>
         <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" placeholder="${isNum(t.v[last]) ? fmtV(t.v[last]) : ''}"><span class="muted small" style="min-width:3.2rem">${esc(t.unit)}</span></div>
         <div class="muted small">Range ${esc(t.range)} ${hasRange(t) ? esc(t.unit) : ''}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRange">Change</button></div></div>`).join('') : ''}</section>`; };
-    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p><p class="muted small" style="margin:0">Open the parts your report has. Leave a test empty if it wasn't done.</p>
+    x.added = x.added || [];
+    const addedRows = x.added.map((n) => { const t = LABS.find((y) => y.test === n); return t ? `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${testName(t)}</span><input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}"><span class="muted small" style="min-width:3.2rem">${esc(t.unit)}</span></div><div class="muted small">Range ${esc(t.range)} ${hasRange(t) ? esc(t.unit) : ''}, from last time</div></div>`
+      : `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><strong>${esc(n)}</strong><div class="row" style="flex-wrap:nowrap"><input class="input" inputmode="decimal" placeholder="Number" aria-label="Number"><input class="input" placeholder="Unit" aria-label="Unit"></div><input class="input" placeholder="Range as printed, like 10 - 21" aria-label="Range"></div>`; }).join('');
+    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p>
+      <section class="card stack"><label class="stack"><span class="label">Find a test</span><input id="labSearch" class="input" type="search" value="${esc(x.search || '')}" placeholder="Start typing, like A1c or kidney" autocomplete="off"></label><div id="labFound">${labFound()}</div></section>
+      ${x.added.length ? `<section class="card"><p class="label">Adding</p>${addedRows}</section>` : ''}
+      <p class="muted small" style="margin:0">Or open the parts your report has. Leave a test empty if it wasn't done.</p>
       ${PANELS.map(panel).join('')}
       <button class="btn2" data-act="labNewTest">+ A test that's not here</button>
       ${x.newTest ? `<section class="card stack" style="margin:0"><label class="stack"><span class="label">Test name, as printed</span><input class="input" placeholder="For example CA 27.29"></label>
@@ -3378,6 +3392,7 @@ function render() {
 
 root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
+  if (e.target.id === 'labSearch' && st.labAdd) { st.labAdd.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFound(); return; }
   if (e.target.id === 'rSearch') { st.rSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('rSearch'); el.focus(); el.setSelectionRange(pos, pos); }
 });
 
@@ -3555,6 +3570,7 @@ root.addEventListener('click', (e) => {
     case 'htab': st.htab = d.t; return render();
     case 'labMode': st.labMode = d.m; return render();
     case 'labFold': { const p = d.p, i = st.labDate, auto = LABS.some((t) => t.panel === p && flag(t, t.v[i])); st.labOpen[p] = !(st.labOpen[p] ?? auto); return render(); }
+    case 'labAddTest': { const x = st.labAdd; x.added = x.added || []; if (!x.added.includes(d.t)) x.added.push(d.t); x.search = ''; return render(); }
     case 'labTypeFold': st.labAdd.open[d.p] = !st.labAdd.open[d.p]; return render();
     case 'labAddOpen': return go('labAdd', { labAdd: { how: null, got: null, date: TODAY, who: 'Dr. Patel' } });
     case 'labHow': st.labAdd.how = d.h || null; st.labAdd.got = null; return render();

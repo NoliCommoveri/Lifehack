@@ -82,6 +82,22 @@ const panelIndex = (p) => { const i = PANELS.indexOf(p); return i < 0 ? 99 : i; 
 const testIndex = (n) => { const i = TESTS.findIndex((x) => x.name === n); return i < 0 ? 999 : i; };
 export const resultOrder = (a, b) => panelIndex(a.panel) - panelIndex(b.panel) || testIndex(a.test) - testIndex(b.test) || a.test.localeCompare(b.test);
 
+// Finding a test as she types: by its name as printed, another name for it, or plain words
+// ("kidney", "thyroid", "sugar"). Her own tests (ones she has had) come first, then the rest
+// in the lab's order. `own` is a list of test names she has had, including ones not listed here.
+export function searchTests(query, own = [], max = 8) {
+  const q = String(query || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!q) return [];
+  const words = q.split(' ');
+  const all = [...own.filter((n) => !testInfo(n)).map((n) => ({ name: n, panel: P.OTHER, plain: '', aliases: [] })), ...TESTS];
+  const hay = (t) => [t.name, ...t.aliases, t.plain, t.panel].join(' ').toLowerCase();
+  const starts = (t) => [t.name, ...t.aliases].some((n) => n.toLowerCase().startsWith(q));
+  const mine = new Set(own);
+  return all.filter((t) => words.every((w) => hay(t).includes(w)))
+    .sort((a, b) => (mine.has(b.name) - mine.has(a.name)) || (starts(b) - starts(a)) || testIndex(a.name) - testIndex(b.name))
+    .slice(0, max).map((t) => ({ name: t.name, panel: t.panel, plain: t.plain, had: mine.has(t.name) }));
+}
+
 // ---------- ranges and values ----------
 const NUM = /-?\d+(?:\.\d+)?/;
 // parseRange('3.4 - 10.8') → { lo: 3.4, hi: 10.8 }; '> 39' → { lo: 39, loStrict: true };
