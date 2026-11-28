@@ -1,0 +1,65 @@
+// Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
+// Dates are pure calendar days (no time zone), so daylight saving never moves them.
+
+export function parseISO(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { y, m, d };
+}
+
+export function toISO(y, m, d) {
+  // Normalizes overflow (e.g. month 13, day 0) through Date.UTC.
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.toISOString().slice(0, 10);
+}
+
+export function addDays(iso, n) {
+  const { y, m, d } = parseISO(iso);
+  return toISO(y, m, d + n);
+}
+
+export function daysBetween(a, b) {
+  const pa = parseISO(a), pb = parseISO(b);
+  return Math.round((Date.UTC(pb.y, pb.m - 1, pb.d) - Date.UTC(pa.y, pa.m - 1, pa.d)) / 864e5);
+}
+
+export function daysInMonth(y, m) {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+// 0 = Sunday … 6 = Saturday
+export function weekday(iso) {
+  const { y, m, d } = parseISO(iso);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+export function isLeapYear(y) {
+  return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+}
+
+// Today's date in a given IANA time zone.
+export function todayIn(timeZone, now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const get = (t) => parts.find((p) => p.type === t).value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+// 'HH:MM' (24 h) -> '4:41 pm'
+export function formatTime(hhmm) {
+  const [h, mm] = hhmm.split(':').map(Number);
+  return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h >= 12 ? 'pm' : 'am'}`;
+}
+
+export function minutesToHHMM(min) {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function hhmmToMinutes(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function longDate(iso) {
+  const { y, m, d } = parseISO(iso);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+}

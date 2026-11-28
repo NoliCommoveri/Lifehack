@@ -1,0 +1,406 @@
+# Proposed fixes — Lifehack v0.8 → v0.9
+
+Each fix gives the problem, the proposed replacement text or spec, the data model changes, and the phase it belongs in. Everything can be pasted into the doc as written.
+
+**Decisions made (Nov 27):**
+- **Name:** the app is **Lifehack**. Use it everywhere the doc says "Mom's Life Scheduler" and the prototype says "My Days."
+- **Encryption:** encrypt everything (Fix 4), as long as it stays fast and light on data on a low-cost phone.
+- **PIN:** stays on the phone (Fix 6).
+- **Second tithe:** rolls over to the next year, and can pay for any holy day, not just the Feast (Fix 13).
+- **Platform:** a JavaScript web app, installed from Chrome. No native Android build.
+- **Address:** `lifehack.pages.dev` for now. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
+- **Her phone:** Samsung Galaxy S26 FE. Ray's phone is also a Samsung.
+- **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
+- **Health layout:** a 4-way toggle at the top of Health: Blood sugar, Medications, Lab results (by date, compare 2 dates, compare 2 tests) and History (past surgeries and procedures, visits). Nothing in Health is more than one tap from the top.
+- **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
+
+---
+
+## A. Security and sync (do before Phase 0 ends)
+
+### Fix 1 — Recovery key that survives a re-key
+
+**Problem.** The recovery sheet prints the vault key. Removing a device rotates the vault key, so every printed sheet silently stops working.
+
+**Replace "Recovery sheet" with:**
+
+> **Recovery sheet.** At setup the app makes a separate random 256-bit **recovery key**. It never changes. The server stores the vault key wrapped with the recovery key, alongside the per-device wraps. The printed sheet holds the recovery key and the household ID as a QR code, plus the same key as 13 groups of 4 characters (Crockford base32, so 0/O and 1/I/L can't be confused) in case the QR won't scan. Whenever the vault key rotates, the app re-wraps the new key for the recovery key too, so the old sheet keeps working. **Settings → Recovery → Test my sheet** scans it and confirms it still opens the vault, without changing anything. Printing a new sheet makes a new recovery key and makes the old sheet stop working; the app says so before it prints.
+
+**Data model.** `vault_keys` (Worker: householdId, wrappedFor = deviceId | "recovery", wrappedKey, keyVersion).
+
+### Fix 2 — Pairing that proves the key, and resists phone scams
+
+**Problem.** A random code only proves both screens reach the same server. Reading codes aloud is also how scams on older people work.
+
+**Replace "Pairing a device" steps with:**
+
+> 1. On the new device, tap **Add this device**. It makes its key pair and sends its public key to the Worker.
+> 2. On a paired device, tap **Approve a device**. It downloads the new public key.
+> 3. Both screens show a 6-digit code **computed from the new device's public key** (first 20 bits of SHA-256(publicKey ‖ householdId), shown as 6 digits). If a tampered server swapped the key, the codes won't match.
+> 4. The approve screen names the device ("Samsung Galaxy Tab, Chrome") and says: **"Only tap Yes if this is your own device, or Ray asked you to just now. Never for someone who called you."**
+> 5. On Yes, the paired device wraps the vault key for the new device.
+>
+> **Every pairing sends a push to all helpers and her other devices:** "A new device was added to Mom's account." A new **helper** device can see Calendar right away, but the vault opens for it only after 24 hours, and she can cancel during that time from Settings → Devices.
+
+### Fix 3 — Reminders without vault details on the server
+
+**Problem.** Refill, bill and tithe reminders are vault data, but the Worker sends the pushes, and the plan doesn't say where the times live. "2 hours before" also can't come from a daily sweep.
+
+**Add to Architecture → Scheduled jobs:**
+
+> **Reminder queue.** The phone works out every upcoming reminder (appointments, refills and birthdays; bills have no reminders, Fix 8) for the next 30 days and uploads a list of `{fireAt (UTC), text, tag}` entries, replacing the previous list. Text for vault items is generic ("A refill is coming up"). The Worker never learns which bill or drug. A cron job every **5 minutes** sends whatever is due. If a phone hasn't uploaded in 7 days, the queue keeps working from the last list, and the helper gets a stale-sync alert (Fix 19).
+
+**Data model.** `reminder_queue` (Worker: householdId, fireAt, text, tag, sent). Remove "daily reminder sweep" from the parts table; make it "Reminder sender, every 5 minutes."
+
+### Fix 4 — Encrypt everything (decided)
+
+**Problem.** D1 holds readable doctor names, reasons, notes, birthdays and other people's phone numbers. That contradicts the overview, and the two-tier rule ("a note's tier follows its target") is a source of bugs.
+
+**Decision: encrypt every user record.** Keep record-by-record sync, but each record (table name included) is AES-GCM encrypted with the household key before it leaves the phone. D1 sees only `{id, householdId, seq, deleted, ciphertext}`, so it can't even tell a blood sugar reading from a grocery item. The Worker keeps plaintext only for shared data (holy days, deals cache, recipe imports) and the generic reminder queue (Fix 3). The whole-file "Private vault" package and the tier column on every table go away. Deal matching runs on the phone against the shared deals cache.
+
+**Replace the overview's privacy sentence with:**
+
+> The Worker stores her records but can't read them. Everything she enters is encrypted on her phone before it syncs. The Worker can read only shared data (holy days and store deals) and the generic text of upcoming reminders.
+
+**Replace the "Sync, privacy and the support door" intro and tier table with:**
+
+> All of her data is encrypted on her devices and syncs record by record. There are no tiers. What changes is which screens ask for her fingerprint:
+>
+> | Screens | Opens with |
+> | --- | --- |
+> | Today, Calendar, Groceries, Recipes, Desserts, Bible study | A device key, so they can open without unlocking if she chooses (her setting) |
+> | Money, Tithes, Health, Meds, Medical records, Passwords | Fingerprint, face or PIN, every time the app locks |
+>
+> Both keys come from the same household key on the server side, so sync doesn't care which is which. The device key is stored as a non-extractable WebCrypto key on the phone. It keeps the server and anyone on the network out, but it protects less than the fingerprint if someone gets the phone itself unlocked, which is why money and health always ask.
+
+**Keeping it fast and light on a low-cost phone.** Encryption is not the expensive part. WebCrypto's AES-GCM is built into Chrome and uses the phone's hardware AES support, which almost every Android phone sold in the last several years has. A record is a few hundred bytes, so encrypting or decrypting one takes a fraction of a millisecond. The design rules that keep it that way:
+
+> - **Decrypt only what's on screen.** On the phone, each record is stored encrypted, with a few plain index fields (table, date, updated) that never leave the device. Today reads only today's and the next 7 days' records by date and decrypts those, typically under 50 records. Other screens decrypt their own records when opened.
+> - **Batch work off the main thread.** Full decrypts (search, printing a year of visits, a full resync) run in a Web Worker, so taps never stall.
+> - **Unlock once per session.** The fingerprint unwraps the key once; it stays in memory until the app locks (5 minutes in the background by default).
+> - **Performance gate (every phase):** on a low-cost Android phone (about $100–150, 3–4 GB of RAM), Today appears in under 1.5 seconds from a cold start, unlock takes under 1 second, and a tap answers in under 100 ms. If an older Samsung is in the family, use that as the test phone.
+
+**Mobile data.** Encryption adds about 28 bytes per record, plus about a third more when it's sent as text. What actually uses data is photos and app updates, so the rules are about those:
+
+> - **Sync sends only changes**, never the whole database. A normal day of use (a few appointments, readings and list items) is a few tens of kilobytes. My estimate for everyday use is **under 2 MB a month**, about what one short video clip uses.
+> - **Photos (receipts, recipes, lab reports) are shrunk on the phone** to about 1,600 px and 200–300 KB before encrypting.
+> - **Settings → Data use → Photos and updates only on Wi-Fi** is on by default. Text records still sync on mobile data, so her calendar stays current.
+> - **The app itself** (about 300–400 KB with Dexie and the font) downloads once and is cached by the service worker. Updates download only changed files, on Wi-Fi when that setting is on.
+> - **The weekly deals cache** (Phase 7) downloads once a week, a few kilobytes per store.
+> - **Settings → Data use** shows this month's sync total, so you can check the estimate against her real use.
+
+### Fix 5 — Conflict ordering that doesn't trust the phone's clock
+
+**Replace the "Cloud sync" bullets with:**
+
+> - Every record carries `id` (UUID), `hlc` (hybrid logical clock: wall time + counter + deviceId), and `deleted`.
+> - Push changes, then pull everything with a server `seq` above the device's cursor.
+> - When the same record changes on two devices, the higher `hlc` wins. An HLC stays ordered even if one phone's clock is minutes off.
+> - Tombstones stay 90 days. A device whose cursor is older than the oldest kept tombstone does a **full resync**: it downloads every live record and drops anything local the server doesn't have, after first uploading local changes newer than its cursor.
+> - Upload on `visibilitychange` (app hidden), not only after a 10-second wait, so a change isn't stuck if Android closes the tab.
+
+### Fix 6 — PIN stays on the phone (decided)
+
+**Problem.** 10⁶ PINs through PBKDF2 can be tried offline in seconds by someone who copies the phone's storage. No setting changes that without involving the server.
+
+**Decision:** the PIN works entirely on the phone, including offline. The wait after wrong tries costs nothing to keep, so it stays; it stops someone guessing on the phone itself, which is the real risk.
+
+**Replace the "PIN backup" bullet with:**
+
+> - **PIN backup:** 6 digits, checked on the phone, works with no signal. The PIN is turned into a key with PBKDF2 (WebCrypto, 600,000 rounds) that wraps the household key. After 5 wrong tries the wait starts at 1 minute and doubles each time; after 10, only the fingerprint or the recovery sheet opens it. This stops someone guessing at her phone. It doesn't stop a person who copies the phone's raw storage with special tools, which is why fingerprint is the main lock and the PIN is the backup.
+
+**PBKDF2 rounds on a cheap phone:** 600,000 rounds takes about half a second to a second on a low-cost phone, and runs only when she uses the PIN. Measure it on the test phone in Phase 0 and lower it to keep the PIN under 1.5 seconds.
+
+### Fix 7 — Say honestly what the helper can do
+
+**Replace the support door's "She can see it" bullet with:**
+
+> - **What she can see:** Settings → Devices shows your phone and when it last synced. Settings → Activity lists every change the helper made, marked "by Ray." Viewing can't be logged reliably once data is on your phone, so the list shows changes only.
+> - **What "read-only" means:** the helper opens in view mode so you don't change things by accident. It's a safety catch, not a lock: a helper device holds the key. Only pair a helper you'd trust with her checkbook.
+> - **Removing the helper** re-keys the vault (Fix 1), so the helper can't read anything she adds afterwards.
+
+---
+
+## B. Data model and spec gaps
+
+### Fix 8 — Bills: next due date, Paid or Due, and what's spoken for (decided)
+
+**Problem.** Today and the prototype show "Electric due $118" and "Water due," but there's no table for non-card bills, and nothing can be marked paid, so a paid bill stays on Today.
+
+**Rules (from her):** every bill is marked paid by hand. No autopay handling and no bill reminders. The app tracks each bill's next due date and whether it's **Paid** or **Due**, and shows how much is due before her next paycheck.
+
+**Add to Money:**
+
+> - **Bills:** Money → Bills lists every regular bill and card payment: name, amount (or "varies"), how often it's due (monthly on a day, every N months), and its **next due date**. Card payments appear automatically from each card's due day and minimum payment.
+> - **Paid or Due:** each bill shows one of two states, in words and color:
+>   - **Due Dec 4 · $118**: not paid yet. Once the date passes it stays Due and adds "· was due Dec 4" in amber, so it can't be missed.
+>   - **Paid Dec 1 · next due Jan 4**: one tap on **Paid** marks it, with an undo. The next due date moves forward by itself.
+> - **Amounts that change:** for a bill marked "varies" (electric, water), **Paid** asks for the amount, prefilled from last time. Until then it shows "about $118," from the last payment. For a card, it shows the minimum payment unless she types the amount she plans to pay.
+> - **No automatic anything:** nothing is ever marked paid without her tap, and bills send no push notifications. They show on Today and in Money only.
+>
+> **Until my next paycheck.** At the top of Money → Bills, and as a card on Today:
+>
+> > **Until payday Fri, Dec 18 (12 days)**
+> > Due $193 · Paid $35 · **Still due $158**
+> > Discover · Due Dec 2 · $35 → Paid
+> > Electric · Due Dec 4 · about $118
+> > Water · Due Dec 15 · $40
+>
+> The window runs from today to the day before her next payday (from `pay_schedule`). Bills that are past due and still unpaid are always included, at the top. Tapping **Next pay period** shows the period after that, so she can look ahead.
+>
+> **What's spoken for, when she gets paid.** In the tithe calculator, after **I got paid** → amount, the screen shows the whole paycheck before she records it:
+>
+> > **Paycheck $1,200**
+> > First tithe (10%) · $120
+> > Second tithe (10%) · $120
+> > Bills due before your next payday (Jan 1) · $273
+> > **Left after tithes and bills · $687**
+>
+> - "Bills due before your next payday" covers today through the day before the following payday, plus any past-due bills, and counts only bills still marked Due. Tapping the line lists them.
+> - If bills and tithes add up to more than the paycheck, the last line turns amber: "$54 more than this paycheck." It's information only; nothing is blocked.
+> - **Record both** saves the tithe entries as before. The bills stay Due until she marks each one Paid.
+> - These are her own numbers, not advice, and the screen carries the Money note: "Estimates to help you plan."
+
+**Data model.**
+
+| Table | Key fields |
+| --- | --- |
+| bills | name, payeeContactId (optional), amount, amountVaries, dueRule (recurrence, Fix 10), nextDue, active. Card payments are generated from `accounts` (dueDay, minPayment, plannedPayment) instead of being typed twice. |
+| bill_payments | billId or accountId, dueDate (the cycle it paid), paidOn, amount |
+| pay_schedule | frequency (weekly, biweekly, semimonthly), next payday, usual paycheck (prefills the tithe calculator) |
+
+Status is worked out, not stored: **Paid** when a `bill_payments` row exists for the current due date, otherwise **Due**. Marking paid adds the row and moves `nextDue` forward. Undo removes the row and moves it back.
+
+### Fix 9 — Events can be done, cancelled, or moved
+
+**Add to `events`:** `status` (planned, done, cancelled, rescheduled), `doneAt`, `rescheduledToId`.
+
+**Add to Calendar:**
+
+> Past items ask once, on Today the next morning: **"Did your Dr. Patel checkup happen?" Yes · Moved it · Cancelled.** Yes marks it done, turns it into a visit (Medical history), and offers the next one if the type repeats ("Put the next pest control on Feb 27?"). Moved it opens the date and time pickers with everything else kept.
+
+### Fix 10 — One recurrence model for everything
+
+**Problem.** There are four repeat models: `events.repeat`, `custom_items`, the dessert `seriesId`, and birthdays. The prototype already has two bugs from this: monthly on the 31st skips short months, and "monthly" desserts are +28 days.
+
+**Add a section "Repeats" under Data model:**
+
+> Every repeating thing (events, Type my own items, dessert series, bills, birthdays, holy-day reminders) uses one `recurrence` object:
+>
+> `{ freq: once|daily|weekly|monthly|yearly, interval: N, byDay?: [MO..SU], byMonthDay?: 1–31 | -1 (last day), anchor: YYYY-MM-DD, until?: date, count?: N }`
+>
+> plus `recurrence_exceptions` (`seriesId, date, kind: skip | override, overrideRecordId`).
+>
+> - Monthly on the 29th–31st falls on the month's last day when the month is shorter.
+> - "Every 3 months" is monthly with interval 3.
+> - Birthdays are yearly. Feb 29 birthdays show on Feb 28 in non-leap years.
+> - "Just this one, or every time?" writes an exception, or ends the series and starts a new one from that date.
+> - One function, `occurrences(recurrence, from, to)`, generates dates everywhere, with unit tests (Fix 15).
+
+`custom_items` and `dessert_deliveries.seriesId` are replaced by events with a recurrence.
+
+### Fix 11 — Sunset from home only, plus her time zone (decided)
+
+**Decision:** sunset matters only for her work cutoff, and she doesn't work during the Feast, so sunset is always worked out for her home. No travel mode and no location tracking.
+
+**Add to Settings:**
+
+> - Settings holds `homeLat`, `homeLng` and `timeZone` (IANA, such as "America/Chicago"). At setup the app asks once for her location to fill these in, or she types her zip code instead. It never uses her location again.
+> - The sunset almanac and the winter Friday question (Fix 11b) all use home.
+> - When the evening before a holy day is a workday and her schedule that day ends after sunset minus her buffer, Lifehack asks the same way: "Trumpets begins at sunset Tuesday (6:52). Use your earliest schedule that day?" Yes changes that one day only.
+> - On the calendar, holy days just say "begins at sunset" with no time, so nothing is wrong when she's away for the Feast.
+> - Server-side reminders (Fix 3) are sent in UTC, worked out on the phone in her home time zone.
+
+### Fix 11b — Winter Fridays use her earliest schedule (decided)
+
+**Rule (from her):** in winter, Fridays don't just get an earlier stop time. They use the **earliest of her preset schedules**, start and end. There's no separate "Winter Friday" schedule to set up.
+
+**Replace the "Friday sunset" and "Winter schedule prompt" bullets in Work schedule with:**
+
+> - **Friday sunset:** sunset is worked out on the phone from her home with the NOAA formula, offline. Her **stop time** is sunset minus a buffer she sets. The stop time is only used to decide when to ask about winter Fridays; Today shows her actual hours.
+> - **Winter Fridays:** when the coming Friday's normal schedule ends after the stop time, Today asks: **"Sunset Friday is 5:28. Use your earliest schedule (7:00 am – 3:30 pm) on Fridays?"** Yes means every Friday uses her earliest preset until spring. The rest of the week keeps the week's schedule.
+> - **Spring:** once her normal Friday ends before the stop time again, it asks: **"Sunset Friday is 7:58. Go back to your regular Friday hours?"**
+> - **Nothing switches without her Yes**, and a Friday she changed by hand keeps her change.
+> - **Earliest schedule** means the preset that ends first. If she edits her presets, winter Fridays follow the new earliest one.
+> - **If even the earliest ends too late** (a short December Friday with a long buffer), the Friday card says so plainly: "Your earliest schedule ends at 3:30, after your 3:20 stop time." It doesn't invent new hours.
+> - The Friday card reads **"Winter Friday · 7:00 am – 3:30 pm"**, with "Sunset 5:28" underneath.
+
+**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds only her 4 presets.
+
+**Built:** `js/core/work.js` (`earliestTemplate`, `shiftFor`, `winterCheck`) with tests in `tests/work.test.js`.
+
+### Fix 11c — Doctors carry specialty, address and their online portal (decided)
+
+**Rule (from you):** every doctor record holds the kind of doctor, the office's address, and a link to whatever website the office uses for scheduling or posting results.
+
+**Replace the `contacts` row in the lookup tables with:**
+
+| Table | Key fields | Feeds |
+| --- | --- | --- |
+| contacts | kind (doctor, vendor, pharmacy, person), name, **specialty** (picked from `specialties`), **office name**, phone, text-capable (yes/no), email, **address** (street, city, state, zip), **portal links** (0 or more: label such as "Patient portal" or "Online scheduling", URL, what it's for: schedule, messages, results, bills), notes, useCount | Event pickers, med prescriber and pharmacy, visits, labs, dessert recipient |
+| specialties | name (Family medicine, Internal medicine, Eye doctor, Dentist, Heart (cardiology), Diabetes and hormones (endocrinology), Skin (dermatology), Bones and joints (orthopedics), Stomach (GI), Lab, Hospital, Pharmacy, Other, or her own) | The specialty picker; visit filters by kind of doctor |
+
+**Where they show:**
+
+> - **Any appointment** with a doctor shows the office name and specialty, and under Call, Text and Email, two more buttons: **Directions** (opens Google Maps to the address, `https://www.google.com/maps/search/?api=1&query=<address>`, no key or cost) and the portal button with its own label, such as **Patient portal**.
+> - **Health → History → My doctors** lists every doctor with specialty, office, address and portal, each with Call, Map and Portal buttons. Visits can be filtered by doctor or by kind of doctor.
+> - **Lab results** link back to the portal of the doctor who ordered them: "See the full report on Dr. Patel's portal."
+> - **Adding a doctor:** name, specialty (picked from the list), office, phone, address, and the portal link. She enters them once; you can also add them from your helper phone.
+
+**Safety rules for portal links:**
+
+> - Only `https://` links are saved, and the button always shows the site's address (for example `portal.example.com`) so she can see where it goes.
+> - Links come from the office's own card, paper or email, typed or pasted once by her or by you. Lifehack never fills them in from a search.
+> - Lifehack never stores portal passwords. The portal opens in Chrome, where Google Password Manager fills in her login.
+> - Like everything else, contacts are encrypted on her phone (Fix 4).
+
+### Fix 12 — Desktop layout
+
+**Add under Module specs:**
+
+> **Desktop (wider than 900 px):** a left sidebar with every switched-on module replaces the bottom menu. Today becomes a two-column dashboard (work timeline across the top, then Coming up, Bills by pay week, Tithes, Blood sugar, Refills and Shopping). Each card is the same component as on the phone, just laid out side by side. Desktop is mainly for the helper and for printing; every feature still works on the phone. Between 600 and 900 px (tablet), the phone layout gets two columns of cards.
+
+### Fix 13 — Second tithe: holy days only, rolls over (decided)
+
+**Rules (from her):** second tithe is spent only on holy days. The Feast of Tabernacles is the biggest, but Passover, Unleavened Bread, Pentecost, Trumpets, Atonement and the Last Great Day can use it too. Whatever's left at the end of the tithe year carries into the next year.
+
+**Replace the Tithes bullets "Running totals," "Second tithe budget," "Feast expenses" and "Saved vs. budget" with:**
+
+> - **Second tithe balance:** one running number that never resets: **Second tithe: $2,880**. Under it: "Carried from last year $310 · Saved this year $2,570 · Spent this year $0." Tap to see every entry and expense behind it.
+> - **First tithe** keeps its "paid this tithe year" total, which does start over each tithe year.
+> - **Spending it:** only holy days can be paid from second tithe. Every holy day on the calendar gets **+ Second tithe expense** (category → amount → Save). Ordinary events don't offer second tithe at all.
+> - **Plan the year's holy days:** Tithes → **Plan** lists the year's holy days in order, each with a planned amount. The Feast splits further into categories (Lodging, Food, Entertainment, Gifts, Travel, Other, or her own), by dollars or percent. A line at the bottom shows **Not planned yet: $340**.
+> - **Will I have enough?** The app projects her balance on each holy day: today's balance, plus paydays before that day × her usual second tithe (from `pay_schedule`), minus what she's planned for earlier holy days. The Feast line reads "About $3,240 by the Feast, after $120 planned for Passover and Pentecost." If the plan adds up to more than she'll have, it turns amber: "Your plan is $160 more than your second tithe will be." She can still save it, but it never shows as on track.
+> - **At the Feast:** the main number is **Second tithe left: $612**, with each category's spent-of-planned underneath. **Add Feast expense** stays one-handed and works offline.
+> - **Going over:** if an expense is more than what's left, she sees "This is $40 more than your second tithe left," and the extra $40 is recorded as **from my own money**, kept out of tithe totals. She can still save the whole expense in one step; the app never blocks it. Money → Spending by event shows it as "Feast 2027 · $40 from my own money."
+> - **New tithe year:** her tithe year runs from the end of one Feast to the end of the next, using the COGWA festival calendar. The new year starts the day after the Last Great Day; for example, the 2026–27 tithe year began Sun, Oct 4, 2026 and ends Sat, Oct 23, 2027. So each year's second tithe builds up all year and the Feast at the end spends it. That morning the app shows "A new tithe year started. Your second tithe carried over: $310," and first tithe paid starts again at zero. Nothing is moved or lost; the carry-over is just the balance.
+> - **Where the dates come from:** the start date isn't a fixed day of the year, because the Feast moves. It's read from the preloaded COGWA holy-day table (`holy_days`). For years past the end of the table, the app works out the date from the Hebrew calendar built into the browser (Tabernacles always matches it; only Pentecost differs), marks it "estimated," and asks you to confirm it when COGWA publishes that year's calendar.
+> - **Expenses on the last days:** a Feast or Last Great Day expense always counts in the tithe year whose Feast it belongs to, even if she logs it a day or two later.
+> - **Countdown tile:** "323 days to the Feast · $2,880 second tithe."
+
+**Data model.**
+- `tithe_entries` unchanged (date, paycheck, basis, first amount, second amount).
+- `feast_budget` → `holy_day_plan` (year, holyDayId, category (Feast only, optional), amount or percent).
+- `feast_expenses` → `second_tithe_expenses` (date, holyDayId, category, amount, overAmount, note, receipt photo key).
+- **Second tithe balance** is computed, never stored: all second tithe entries − all second tithe expenses (minus overAmount), across every year. Carry-over is the balance on the last day of the previous tithe year.
+- No `titheYearStart` setting: each tithe year is computed from `holy_days` as the day after one Last Great Day through the next Last Great Day. Second tithe expenses carry `holyDayId`, which ties late-logged Feast expenses to the right year.
+- **Holy-day seed:** `holy_days` ships with every COGWA holy day for **5 years ahead** (2027 through 2031), plus the 2026 Last Great Day (Oct 3, 2026) so the current tithe year has its start date. Dates are copied from COGWA's published festival calendar (members.cogwa.org/calendars/festival-calendar), never calculated, and a unit test checks that Tabernacles in each year matches the Hebrew calendar.
+- **Keeping 5 years ahead:** each year after the Feast, the helper's screen shows "Add the 2032 holy days from COGWA's calendar," so the table always runs 5 years ahead. Holy days are shared data, so one update covers every household.
+- `event_budgets.paidFrom` drops the "second tithe" option; second tithe is reachable only through `second_tithe_expenses`.
+
+### Fix 14 — Write the roadmap down
+
+**Problem.** The roadmap and architecture diagrams didn't come through in the Markdown, and the text says both "nine phases" and "8 phases." This is rebuilt from the phase references in the doc. Adjust the order to match the original if it differs.
+
+| Phase | Builds | Gate (she does it alone, on her phone) |
+| --- | --- | --- |
+| 0 — Foundations | Repo, Pages + Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, **installed PWA + storage persistence (Fix 16)**, unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), test harness (Fix 15), data-use counter (Fix 4) | Opens the app from the home screen icon with her fingerprint; you test the recovery sheet on a spare device; the low-cost test phone meets the performance gate (Fix 4) |
+| 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push |
+| 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b) | Sets a week, moves lunch with the buttons, answers the winter prompt |
+| 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
+| 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card; optional bank sync at the end | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
+| 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
+| 6 — Records + extras | Birthdays, medical history, visits, labs and compares, event expenses, Bible study, desserts | Prints a visit history; marks a chapter studied |
+| 7 — Groceries + recipes | Stores and rules, list, Kroger API, AI deal search, recipe box | Builds a list grouped by store |
+| 8 — Friends | Invites, household setup, export and delete, privacy note, compliance check (Fix 24) | One friend sets up her own household without you |
+
+Passwords, if built, is an optional add-on after Phase 3.
+
+---
+
+## C. Engineering and operations (new section: "Running it")
+
+### Fix 15 — Tests for the math (Phase 0)
+
+> Core is plain ES modules with no DOM, so it's tested with `node --test` and no build step. Required before each gate: sunset (NOAA formula against published times for her city, four dates a year), payoff and promo month-by-month, which-card ranking, refill run-out dates, recurrence occurrences (month ends, leap years, DST), the sync merge, and vault encrypt/decrypt round trips. A GitHub Action runs them on every push, and Pages deploys only when they pass.
+
+### Fix 16 — Install early, and plan for "my phone forgot everything" (Phase 0)
+
+> - The manifest, service worker and **Add to Home screen** come in Phase 0, not the last phase. An installed app gets persistent storage more reliably, survives lost tabs, and is what Samsung's battery settings treat best.
+> - **If Chrome's data is cleared,** the app opens to "This phone needs to be set up again" with two choices: **Approve from my other device** (pairing) or **Scan my recovery sheet**. Her data comes back from the server; only unsynced changes are lost.
+
+### Fix 17 — Data versions and migrations (Phase 0)
+
+> Every Dexie schema change is a numbered `db.version(n).upgrade()` step, and never edits a previous one. Encrypted records carry `v` (format version), so an older device that sees a newer format shows "Update the app" instead of misreading it.
+
+### Fix 18 — App updates without a build step (Phase 0)
+
+> `sw.js` holds a `VERSION` constant and the list of app files, and is regenerated by a small script before each commit. A new version installs in the background, and the app shows **"New version ready · Update"** at the top of Today. It never reloads by itself while she's in the middle of something.
+
+### Fix 19 — Know when something breaks (Phase 1)
+
+> - The helper's screen shows each of her devices with last sync, app version and reminder queue status.
+> - If her phone hasn't synced in 48 hours, or a push fails to deliver, your phone gets a push.
+> - Errors on her phone go into an on-device log that the helper can view (no data values, just the screen and the error).
+
+### Fix 20 — Staging (Phase 0)
+
+> Every branch other than `main` deploys to a Pages preview with its own Worker and D1 database (`staging`), using sample data. Her real household exists only in production.
+
+### Fix 21 — Worker hardening (Phase 0, with recipe import in Phase 7)
+
+> - Each device gets a token at pairing (random 256-bit, stored hashed in D1) and sends it on every request. The Worker checks the token's householdId against every row and R2 key it touches.
+> - Per-device rate limits; CORS limited to the app's own origin; a strict Content-Security-Policy on Pages.
+> - **Recipe import** fetches only http/https on ports 80 and 443, refuses private and link-local addresses, follows at most 3 redirects, and stops at 2 MB and 10 seconds.
+> - Secrets (VAPID keys, AI keys, bank token key) live in Worker secrets, never in the repo.
+
+### Fix 22 — Self-host the font (Phase 0)
+
+> Atkinson Hyperlegible (SIL Open Font License) is vendored in `/vendor/fonts/` and cached by the service worker. Nothing loads from Google Fonts at runtime.
+
+### Fix 23 — Honest AI cost line
+
+**Replace the grocery AI row in the costs table:**
+
+> | Weekly deal search | A paid API model with a web search tool (Workers AI has none) | About $0.50–$2 a month for 2–3 stores, my estimate; check current per-search and token pricing before Phase 7 | Cached per store per ad week; daily cap |
+
+---
+
+## D. UX: make the prototype match its own rules
+
+| Rule 4 says | Prototype has | Change |
+| --- | --- | --- |
+| 56 px targets | `.chip` 48 px, `.link` 44 px, `.act` 48 px | All 56 px minimum, 64 px for the main button |
+| 18 px base text | Nav labels 13 px, `.lbl` 14 px, dates 15 px, hints 14 px | 16 px minimum anywhere, 18 px for anything she reads to act on |
+| Text scales | Everything in px | Use rem with an 18 px root so Samsung's font size setting applies; test at the largest font and display size |
+
+Also:
+- **Winter Friday prompt:** offer her earliest schedule (Fix 11b), and compare the **stop time** (sunset − buffer), not sunset, with her end time, in the prototype's Desktop card as well as the code. Per the spec, it should have asked in early November for a 5:00 end.
+- **Help button:** make it work in the next prototype round, even if it only shows "Ray will get a message: Mom asked for help on Today." It's the button she most needs to trust.
+- **Name:** "Lifehack" everywhere: lock screen ("Lifehack is locked"), home screen icon, manifest `name` and `short_name`, page titles, print headers and push notifications.
+
+---
+
+## E. Scope, continuity and compliance
+
+### Fix 24 — Add to "Risks, pushback and open questions"
+
+> 8. **Too many modules for one person to build.** Phases 0–2 plus Meds and Bills are the version that changes her day. If she isn't using those every day, stop and fix them before building more.
+> 9. **Everything depends on Ray.** Write a one-page "if Ray isn't available" note: who has the Cloudflare and GitHub logins (in a shared password manager), when the domain renews, and a second helper. Once a year, the app prints an **emergency binder**: med list, history, allergies, contacts, accounts (no full numbers) and bills, readable without the app.
+> 10. **Friends make it a health-data service.** Once anyone outside the family uses it, the FTC Health Breach Notification Rule for personal health record apps, and state laws such as Washington's My Health My Data Act, may apply. Get that checked before the first invite, alongside the Kroger API terms.
+> 11. **Scams.** Any app that holds her balances and can be paired by reading a code aloud will attract scammers. Keep the pairing warning (Fix 2) and the helper delay, and tell her plainly: Ray will never ask her for a code he didn't just tell her he needs.
+
+### Additions to Open questions
+
+- [x] No reminders to take doses
+- [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
+- [x] Doctors: specialty, office, address and portal links on every doctor record (Fix 11c)
+- [ ] Which lab tests does she get regularly? (Not sure yet; ask after her next blood work.)
+- [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)
+- [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
+- [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
+- [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
+- [x] Tithe year starts the day after the Last Great Day
+- [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
+- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
+- [x] Spending past her second tithe: the extra is recorded as her own money (Fix 13)
+- [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
+- [x] PIN: stays on the phone (Fix 6)
+- [x] Second tithe: rolls over each year and pays for any holy day (Fix 13)
+- [x] App name: Lifehack
+
+### Changelog entry
+
+| Date | Version | Change |
+| --- | --- | --- |
+| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; winter Fridays use her earliest preset schedule; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |

@@ -1,0 +1,109 @@
+// On-device database (IndexedDB through Dexie, loaded as /vendor/dexie.min.js).
+// Every record body is encrypted; only a few index fields stay plain, and those
+// never leave the phone (Fix 4: "decrypt only what's on screen").
+import { encryptRecord, decryptRecord, randomBytes, b64 } from './crypto.js';
+
+const Dexie = globalThis.Dexie;
+export const db = new Dexie('lifehack');
+
+// Fix 17: never edit a past version; add db.version(2)… with an upgrade step.
+db.version(1).stores({
+  records: 'id, [table+date], table, dirty',  // { id, table, date, hlc, deleted, enc, dirty: 0|1 }
+  meta: 'k',                                  // device-only settings and wrapped keys
+});
+
+export const getMeta = async (k) => (await db.meta.get(k))?.v;
+export const setMeta = (k, v) => db.meta.put({ k, v });
+
+export function newRecordId() { return b64(randomBytes(12)); }
+
+let session = null; // { key, clock } while unlocked; cleared on lock
+export function openSession(key, clock) { session = { key, clock }; }
+export function closeSession() { session = null; }
+export const isUnlocked = () => !!session;
+function need() { if (!session) throw new Error('LOCKED'); return session; }
+
+// Save a record. `date` is the plain local index (YYYY-MM-DD) for day lookups.
+export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
+  const { key, clock } = need();
+  const body = { table, date, data };
+  await db.records.put({ id, table, date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, id), dirty: 1 });
+  return id;
+}
+
+export async function get(id) {
+  const { key } = need();
+  const r = await db.records.get(id);
+  if (!r || r.deleted) return null;
+  return { id, ...(await decryptRecord(key, r.enc, id)) };
+}
+
+// Records of one table between two dates (inclusive). Decrypts only those.
+export async function range(table, from, to) {
+  const { key } = need();
+  const rows = await db.records.where('[table+date]').between([table, from], [table, to], true, true).toArray();
+  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(key, r.enc, r.id)) })));
+}
+
+export async function all(table) {
+  const { key } = need();
+  const rows = await db.records.where('table').equals(table).toArray();
+  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(key, r.enc, r.id)) })));
+}
+
+// Deletes keep a tombstone so other devices learn about it. (The 30-day trash
+// with undo is a view on top of this, in Phase 1.)
+export async function remove(id) {
+  const { clock } = need();
+  const r = await db.records.get(id);
+  if (!r) return;
+  await db.records.put({ ...r, deleted: 1, enc: null, hlc: clock.now(), dirty: 1 });
+}
+
+// Settings live in one encrypted record.
+const SETTINGS_ID = 'settings-main';
+export async function getSettings() { return (await get(SETTINGS_ID))?.data ?? null; }
+export async function saveSettings(s) { return put('settings', s, { id: SETTINGS_ID }); }
+
+// ---------- sync (Fix 5) ----------
+// Push dirty records, pull everything after the cursor, keep the newer edit.
+export async function sync(apiUrl, token) {
+  const { key, clock } = need();
+  if (!apiUrl || !token) return { skipped: true };
+  let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
+  let dirty = await db.records.where('dirty').equals(1).toArray();
+  while (more || dirty.length) {
+    const batch = dirty.splice(0, 500);
+    const res = await fetch(apiUrl + '/api/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ cursor, changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
+    });
+    if (!res.ok) throw new Error(`Sync failed (${res.status})`);
+    const out = await res.json();
+    await db.transaction('rw', db.records, async () => {
+      for (const r of batch) {
+        const now = await db.records.get(r.id);
+        if (now && now.hlc === r.hlc) await db.records.update(r.id, { dirty: 0 }); // unchanged since we sent it
+      }
+    });
+    for (const c of out.changes) {
+      clock.receive(c.hlc);
+      const local = await db.records.get(c.id);
+      if (local && local.hlc >= c.hlc) continue; // ours is the same or newer
+      if (c.deleted) {
+        await db.records.put({ id: c.id, table: local?.table ?? '', date: local?.date ?? '', hlc: c.hlc, deleted: 1, enc: null, dirty: 0 });
+      } else {
+        const body = await decryptRecord(key, c.ct, c.id); // needed to rebuild the local index
+        await db.records.put({ id: c.id, table: body.table, date: body.date || '', hlc: c.hlc, deleted: 0, enc: c.ct, dirty: 0 });
+      }
+      pulled++;
+    }
+    pushed += batch.length;
+    cursor = out.cursor;
+    more = out.more;
+    await setMeta('cursor', cursor);
+  }
+  await setMeta('lastSync', Date.now());
+  return { pushed, pulled };
+}

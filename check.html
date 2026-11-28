@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phone check</title>
+<meta name="theme-color" content="#1F6F6B">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="theme.css">
+<script type="module" src="js/check.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="top"><div><div class="date">Lifehack</div><h1>Phone check</h1></div><a class="btn2 noprint" href="./" style="display:flex;align-items:center;text-decoration:none">Back</a></header>
+  <main class="screen">
+    <p>This checks whether this phone can run Lifehack well. It doesn't look at or send any of your information.</p>
+    <button class="btn main" id="run">Check this phone</button>
+    <section class="card"><p class="label">Fingerprint lock</p>
+      <p class="small muted">Makes a test passkey called "Lifehack phone check". You can delete it afterwards in Google Password Manager.</p>
+      <button class="btn2" id="prf" style="width:100%">Test fingerprint protection</button>
+      <div id="prfOut"></div></section>
+    <section class="card"><p class="label">Results</p><div id="out"><p class="muted">Tap "Check this phone" to start.</p></div></section>
+    <button class="btn2" id="copy">Copy results to send to Ray</button>
+  </main>
+</div>
+</body>
+</html>

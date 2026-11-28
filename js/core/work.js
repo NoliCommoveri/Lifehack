@@ -1,0 +1,77 @@
+// Work schedule rules. Her 4 preset schedules (templates) are her own; on winter
+// Fridays Lifehack uses the earliest of them, rather than telling her to stop early.
+// templates: [{ id, name, start: 'HH:MM', end: 'HH:MM' }]
+import { weekday, addDays, hhmmToMinutes, minutesToHHMM } from './dates.js';
+import { cutoff } from './sunset.js';
+
+// Earliest preset: the one that ends first (ties: starts first).
+export function earliestTemplate(templates) {
+  return [...templates].sort((a, b) => a.end.localeCompare(b.end) || a.start.localeCompare(b.start))[0] ?? null;
+}
+
+// Which schedule a weekday uses. A day she changed by hand always wins.
+// week: { templateId } for that week; overrides: { 'YYYY-MM-DD': templateId | { start, end } }
+export function shiftFor(iso, { templates, week, overrides = {}, winterFridays = false }) {
+  const wd = weekday(iso);
+  if (wd === 0 || wd === 6) return null;
+  const byId = (id) => templates.find((t) => t.id === id) ?? null;
+  const o = overrides[iso];
+  if (o) return typeof o === 'string' ? { ...byId(o), why: 'changed' } : { ...o, why: 'changed' };
+  if (wd === 5 && winterFridays) return { ...earliestTemplate(templates), why: 'winter' };
+  return week?.templateId ? { ...byId(week.templateId), why: 'week' } : null;
+}
+
+// Should Lifehack ask about winter Fridays this week? Nothing changes until she taps Yes.
+// - Fall: her normal Friday ends after the stop time (sunset minus buffer) -> ask to switch.
+// - Spring: her normal Friday ends before the stop time again -> ask to switch back.
+// - Deep winter: even the earliest schedule ends after the stop time -> tell her.
+export function winterCheck(fridayISO, { templates, week, winterFridays, home, bufferMinutes }) {
+  const c = cutoff(fridayISO, { ...home, bufferMinutes });
+  const normal = week?.templateId ? templates.find((t) => t.id === week.templateId) : null;
+  const earliest = earliestTemplate(templates);
+  if (!c || !normal || !earliest) return { ask: null, cutoff: c };
+  if (!winterFridays && normal.end > c.stopBy && earliest.id !== normal.id) return { ask: 'winter', cutoff: c, earliest, normal };
+  if (winterFridays && normal.end <= c.stopBy) return { ask: 'spring', cutoff: c, normal };
+  if (earliest.end > c.stopBy && (winterFridays || earliest.id === normal.id)) return { ask: null, tooLate: true, cutoff: c, earliest };
+  return { ask: null, cutoff: c };
+}
+
+// ---------- breaks and lunch ----------
+// Starting point until she sets her own (Work → Breaks and lunch). Minutes after start.
+export const DEFAULT_BLOCKS = [
+  { kind: 'break1', label: 'Break', after: 120, len: 15 },
+  { kind: 'lunch', label: 'Lunch', after: 240, len: 30 },
+  { kind: 'break2', label: 'Break', after: 390, len: 15 },
+];
+
+// Blocks for one shift, with clock times and positions on the bar (percent of the shift).
+// Blocks that wouldn't fit inside a short shift are left off.
+export function dayBlocks(shift, blocks = DEFAULT_BLOCKS) {
+  const s = hhmmToMinutes(shift.start), e = hhmmToMinutes(shift.end), span = e - s;
+  if (span <= 0) return [];
+  return blocks.filter((b) => b.after >= 0 && b.after + b.len <= span).map((b) => ({
+    ...b,
+    start: minutesToHHMM(s + b.after),
+    end: minutesToHHMM(s + b.after + b.len),
+    left: (b.after / span) * 100,
+    width: (b.len / span) * 100,
+  }));
+}
+
+// Where a clock time falls on the shift bar (percent), or null if outside the shift.
+export function barPosition(shift, hhmm) {
+  const s = hhmmToMinutes(shift.start), e = hhmmToMinutes(shift.end), t = hhmmToMinutes(hhmm);
+  return t < s || t > e ? null : ((t - s) / (e - s)) * 100;
+}
+
+// Monday of the week a date is in (weeks run Monday to Sunday at work).
+export function weekStart(iso) {
+  return addDays(iso, -((weekday(iso) + 6) % 7));
+}
+
+// Every 15 minutes from 5:00 am to 11:45 pm, for the time pickers.
+export function timeChoices(from = 5 * 60, to = 23 * 60 + 45, step = 15) {
+  const out = [];
+  for (let m = from; m <= to; m += step) out.push(minutesToHHMM(m));
+  return out;
+}
