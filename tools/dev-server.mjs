@@ -1,6 +1,8 @@
 // Runs Lifehack on this computer: the app from public/ and the real Worker code for /api/,
 // with an in-memory database (Node's built-in SQLite). Data is gone when it stops.
 //   node tools/dev-server.mjs   → http://localhost:8787 (invite /#invite=dev, /ops token dev)
+//   FAKE_AI=1 node tools/dev-server.mjs   → weekly deals from a fake AI (never the real one, never
+//   costs anything), searched every 10 seconds, and a fake recipe site at recipes.example.com.
 // Node 22+. Same security headers as Cloudflare (public/_headers).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -22,6 +24,27 @@ for (const line of headersFile.split('\n').slice(1)) {
   if (!/^\s/.test(line)) break;
   const i = line.indexOf(':');
   common[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+}
+
+if (process.env.FAKE_AI) {
+  const SAMPLE = {
+    walmart: [{ name: 'Cereal', price: 3.48, unit: '', tag: 'Rollback', saves: 0.5, wording: 'Great Value cereal Rollback', source: '' }],
+    publix: [{ name: 'Chicken thighs', price: 2.29, unit: '/lb', tag: 'Sale', saves: 0.7, wording: '', source: '' }, { name: "Kellogg's Frosted Flakes", price: 4.99, unit: '', tag: 'BOGO', saves: 4.99, wording: "Kellogg's cereal, select varieties, buy 1 get 1 free", source: '' }, { name: 'Pasta sauce', price: 3.49, unit: '', tag: 'BOGO', saves: 3.49, wording: '', source: '' }],
+    foodcity: [{ name: 'Boneless chicken thighs', price: 1.99, unit: '/lb', tag: 'Sale', saves: 1, wording: '', source: '' }, { name: 'Large eggs, dozen', price: 2.99, unit: '', tag: 'Sale', saves: 0.8, wording: '', source: '' }],
+    aldi: [{ name: 'Bananas', price: 0.44, unit: '/lb', tag: 'Sale', saves: 0.1, wording: '', source: '' }, { name: 'Pasta sauce', price: 1.89, unit: '', tag: 'Sale', saves: 0.4, wording: '', source: '' }],
+  };
+  env.ANTHROPIC_API_KEY = 'fake';
+  env.aiFetch = async (url, init) => {
+    const body = JSON.parse(init.body), chain = Object.keys(SAMPLE).find((c) => body.tools[0].allowed_domains[0].startsWith(c)) || 'walmart';
+    const today = new Date().toISOString().slice(0, 10);
+    return new Response(JSON.stringify({ id: 'msg_fake', type: 'message', role: 'assistant', model: body.model, stop_reason: 'end_turn', stop_sequence: null,
+      content: [{ type: 'text', text: JSON.stringify({ validFrom: today, validTo: today, items: SAMPLE[chain] || [] }) }],
+      usage: { input_tokens: 60000, output_tokens: 2000, server_tool_use: { web_search_requests: 7 } } }), { headers: { 'content-type': 'application/json' } });
+  };
+  const PAGE = `<html><script type="application/ld+json">{"@type":"Recipe","name":"Lemon Bars","recipeIngredient":["1 cup butter, softened","2 cups flour","4 eggs","1 1/2 cups sugar","4 lemons"],"recipeInstructions":[{"@type":"HowToStep","text":"Heat the oven to 350."},{"@type":"HowToStep","text":"Press the crust into a pan and bake 20 minutes."}],"recipeYield":"24","totalTime":"PT1H5M"}</script></html>`;
+  env.importResolve = async () => ['93.184.216.34'];
+  env.importFetch = async (u) => (/recipes\.example\.com\/lemon/.test(u) ? new Response(PAGE, { headers: { 'content-type': 'text/html' } }) : new Response('<p>No recipe here</p>', { headers: { 'content-type': 'text/html' } }));
+  setInterval(() => worker.scheduled({}, env, { waitUntil: (p) => p.catch((e) => console.error(e)) }), 10000);
 }
 
 createServer(async (req, res) => {

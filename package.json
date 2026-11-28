@@ -2,9 +2,12 @@
   "name": "lifehack",
   "private": true,
   "type": "module",
-  "description": "Lifehack: one app that answers \"what's my day?\" No build step; package.json exists only to run tests.",
+  "description": "Lifehack: one app that answers \"what's my day?\" No build step; package.json lists the one package the Worker uses (the Anthropic SDK, for the weekly deal search) and runs the tests.",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "dev": "node tools/dev-server.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0"
   }
 }

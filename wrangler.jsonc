@@ -11,10 +11,15 @@
   },
   // Her address, lifehack.immotus.app, is attached in the dashboard (Settings → Domains & Routes).
   // Her fingerprint login is tied to it, so it must never change once she's set up.
-  // Reminder pushes (Fix 3): every 5 minutes the Worker sends whatever is due.
+  // Reminder pushes (Fix 3): every 5 minutes the Worker sends whatever is due. The same run
+  // searches one store's weekly grocery deals when one still needs this week's (Phase 7).
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "ALLOWED_ORIGIN": "https://lifehack.immotus.app"
+    "ALLOWED_ORIGIN": "https://lifehack.immotus.app",
+    // Weekly grocery deals (Phase 7): the model that searches each store's ad, and the most the
+    // searches may cost in a month, in cents ($5). The ANTHROPIC_API_KEY secret is in the dashboard.
+    "DEALS_MODEL": "claude-haiku-5-5",
+    "AI_MONTHLY_LIMIT_CENTS": "500"
   },
 
   // Sync database (D1), created by Jen in the Cloudflare dashboard. The Worker builds and
