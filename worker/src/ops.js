@@ -6,9 +6,11 @@
 // and says how to set it: it never falls open.
 //
 // It shows counts and times only, never a household's records, device names or keys.
-// While a migration is pending or drifted, the page shows the migration table and
-// Apply pending first; the API answers 503 (maintenance) until they're applied.
+// New migrations apply by themselves on the first request after a deploy (gate.js,
+// the KennelPort pattern). One still pending here means that failed: Apply pending
+// runs it again and shows the error.
 import { applyPending, migrationStatus } from './migrate.js';
+import { schemaReady } from './gate.js';
 
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -128,6 +130,8 @@ const ago = (ms) => {
 };
 
 async function dashboard(env, flash) {
+  // Opening /ops counts as the first request after a deploy: pending updates apply now.
+  if (env.DB) await schemaReady(env.DB);
   const h = await healthCheck(env);
   const migrations = h.d1.reachable ? await migrationStatus(env.DB) : [];
   const pending = migrations.filter((m) => m.state === 'pending').length;
@@ -136,7 +140,9 @@ async function dashboard(env, flash) {
   const apiState = !h.d1.bound
     ? '<p class="bad">No database yet, so sync is off. See "Turn on sync" in the README.</p>'
     : !h.d1.reachable ? '<p class="bad">The database is not reachable, so the API is answering 503.</p>'
-      : behind ? '<p class="bad">The API is paused (maintenance) until every migration below reads applied. Tap Apply pending.</p>'
+      : behind ? (migrations.some((m) => m.state === 'drifted')
+        ? '<p class="bad">Sync is paused: a migration has drifted (see below).</p>'
+        : '<p class="bad">Sync is paused. New database updates apply by themselves on the first request after a deploy, so one still pending here failed. Tap Apply pending to run it again and see the error, then tell Claude.</p>')
         : '<p class="ok">Database is up to date. Sync is working.</p>';
 
   const migrationRows = migrations.map((m) => `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.name)}</td>

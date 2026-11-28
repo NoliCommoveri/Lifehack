@@ -74,11 +74,9 @@ The two secrets:
 
 **3. Claude connects the database.** Claude adds the ID to `wrangler.jsonc` and opens a pull request. Merge it on github.com.
 
-**4. Build the tables.** Once it has deployed (a minute or two):
-1. Open https://lifehack.meta-suchon66.workers.dev/ops.
-2. Sign in with `OPS_TOKEN`.
-3. Tap **Apply pending**.
-4. The page should say **Database is up to date. Sync is working.**
+**4. Check it.** Once it has deployed (a minute or two):
+1. Open https://lifehack.meta-suchon66.workers.dev/ops and sign in with `OPS_TOKEN`.
+2. The database tables are built by themselves the first time anything asks, and opening /ops counts. The page should say **Database is up to date. Sync is working.**
 
 **5. Her setup link** is `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by `SETUP_SECRET`. Open it on her phone, in Chrome, when you sit down with her.
 
@@ -87,7 +85,7 @@ The two secrets:
 ## Ops page (/ops)
 
 https://lifehack.meta-suchon66.workers.dev/ops is your control page. It's the same setup as KennelOS. You sign in with `OPS_TOKEN`, and it runs no scripts.
-- **Database updates:** each migration shows as applied, pending, drifted or orphaned. **Apply pending** applies the new ones. After a merge that changes the database, Claude will tell you to tap it. Until you do, the app's syncing pauses (it says "being updated") and nothing is lost.
+- **Database updates:** when a new version deploys, its database updates apply by themselves on the first request (all or nothing). /ops lists each one as applied, pending, drifted or orphaned. If one is still **pending**, it failed. Syncing pauses (the app says "being updated") and nothing is lost. Tap **Apply pending** to run it again and see the error, then tell Claude.
 - **Health:**
   - whether the database is connected
   - whether each secret is set

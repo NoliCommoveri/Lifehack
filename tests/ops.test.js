@@ -30,19 +30,15 @@ test('/ops needs the token; a wrong one is refused', async () => {
   assert.match(cookie, /^ops_session=\d+\.[0-9a-f]{64}$/);
 });
 
-test('Apply pending on /ops builds the database, then the API and health work', async () => {
+test('opening /ops applies new migrations by itself, then shows health and counts', async () => {
   const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken', SETUP_SECRET: 's' };
   const cookie = await signIn(env);
   let html = await (await go(env, '/ops', { cookie })).text();
-  assert.match(html, /API is paused/);
-  assert.match(html, /Apply pending \(1\)/);
-  assert.match(html, /Secret <code>SETUP_SECRET<\/code> set<\/td><td><span class="ok">yes/);
-
-  html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
-  assert.match(html, /Applied <code>0001<\/code> schema/);
   assert.match(html, /Database is up to date/);
-  assert.match(html, /Not synced in 48 hours/);
+  assert.match(html, /0001<\/code><\/td><td>schema<\/td>\s*<td class="ok">applied/);
   assert.match(html, /Apply pending \(0\)/);
+  assert.match(html, /Secret <code>SETUP_SECRET<\/code> set<\/td><td><span class="ok">yes/);
+  assert.match(html, /Not synced in 48 hours/);
 
   const created = await worker.fetch(new Request('https://x.example/api/households', { method: 'POST', headers: { 'X-Setup-Secret': 's' },
     body: JSON.stringify({ deviceName: 'Phone', publicKey: 'pk', recoveryWrap: 'w', recoveryAuth: 'a' }) }), env);
@@ -50,6 +46,19 @@ test('Apply pending on /ops builds the database, then the API and health work', 
   html = await (await go(env, '/ops', { cookie })).text();
   assert.match(html, /<code>households<\/code><\/td><td>1</);
   assert.doesNotMatch(html, /Phone/, 'no device names on /ops');
+});
+
+test('when a migration failed by itself, /ops says so and Apply pending shows the error', async (t) => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  await env.DB.prepare('CREATE TABLE records (household_id TEXT, id TEXT)').run();
+  t.mock.method(console, 'error', () => {});
+  const cookie = await signIn(env);
+  let html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /one still pending here failed/);
+  assert.match(html, /Apply pending \(1\)/);
+  html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
+  assert.match(html, /Failed on <code>0001<\/code>/);
+  assert.match(html, /no such column: seq/);
 });
 
 test('/ops allows no script', async () => {

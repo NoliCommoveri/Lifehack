@@ -53,13 +53,32 @@ test('statements split on semicolons, but not inside strings or comments', () =>
     ["CREATE TABLE a (x TEXT DEFAULT 'a;b')", 'CREATE TABLE b (y TEXT)']);
 });
 
-test('the API pauses (maintenance) until Apply pending, then works', async () => {
+test('a new deploy applies its pending migrations by itself on the first request', async () => {
   const env = { DB: fakeD1(), SETUP_SECRET: 's' };
-  const health = async () => (await worker.fetch(new Request('https://x.example/api/health'), env)).json();
-  assert.deepEqual(await health(), { ok: true, sync: false, maintenance: true });
+  assert.equal(await schemaIsCurrent(env.DB), false);
+  const health = await (await worker.fetch(new Request('https://x.example/api/health'), env)).json();
+  assert.deepEqual(health, { ok: true, sync: true, maintenance: false });
+  assert.equal(await schemaIsCurrent(env.DB), true);
+});
+
+test('a drifted migration is never re-run by itself: sync waits for Ray', async () => {
+  const env = { DB: fakeD1() };
+  await applyPending(env.DB);
+  await env.DB.prepare("UPDATE _migrations SET checksum = 'edited' WHERE id = '0001'").run();
   const res = await worker.fetch(new Request('https://x.example/api/devices'), env);
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'maintenance');
-  await applyPending(env.DB);
-  assert.deepEqual(await health(), { ok: true, sync: true, maintenance: false });
+});
+
+test('a migration that fails by itself pauses sync, and is not retried on every request', async (t) => {
+  const env = { DB: fakeD1() };
+  // A leftover table without the column the schema's index needs makes 0001 fail.
+  await env.DB.prepare('CREATE TABLE records (household_id TEXT, id TEXT)').run();
+  t.mock.method(console, 'error', () => {});
+  const health = async () => (await worker.fetch(new Request('https://x.example/api/health'), env)).json();
+  assert.equal((await health()).maintenance, true);
+  const tries = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'households'").first()).n;
+  assert.equal(await tries(), 0, 'nothing from the failed migration landed');
+  assert.equal((await health()).maintenance, true);
+  assert.equal(console.error.mock.callCount(), 1, 'the second request waited instead of retrying');
 });

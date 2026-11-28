@@ -29,8 +29,8 @@ export default {
     try {
       const route = `${request.method} ${url.pathname}`;
       let res;
-      // Between a deploy and Apply pending on /ops, the database is older than the code:
-      // the API pauses (the app treats it like being offline) until they match (gate.js).
+      // After a deploy the first request applies new migrations by itself (gate.js). The API
+      // answers 503 maintenance only while that runs or if it failed (then /ops shows why).
       const ready = env.DB ? await schemaReady(env.DB) : false;
       if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB && ready, maintenance: !!env.DB && !ready });
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
