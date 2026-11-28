@@ -258,6 +258,20 @@ button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row;
 .docimg { width: 100%; height: auto; display: block; border-radius: var(--radius-sm); border: 1px solid var(--line); background: #fff; }
 .money { font-variant-numeric: tabular-nums; }
 
+/* Phase 7: groceries and the recipe box */
+.gitem { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.gitem:first-of-type { border-top: none; }
+.gbox { flex: none; width: 2.6rem; height: 2.6rem; min-height: 2.6rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 0.5rem; border: 2px solid var(--line-strong); background: var(--surface); color: var(--accent-ink); vertical-align: middle; }
+.gitem.got .gbox, .gbox.on { background: var(--accent); border-color: var(--accent); }
+.gitem.got .gname strong { text-decoration: line-through; color: var(--muted); }
+.gname { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; padding-top: 0.35rem; }
+button.kv.gpick { width: 100%; background: none; border: none; color: inherit; text-align: left; padding: 0.45rem 0; font: inherit; }
+button.kv.gpick:disabled { opacity: 0.7; }
+.recipeimg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; min-height: 9rem; border-radius: var(--radius); background: var(--tint-sun); color: var(--warn-ink); }
+.recipepic { width: 100%; max-height: 16rem; object-fit: cover; border-radius: var(--radius); display: block; }
+ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
+.suggest { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 @media print {
   body { background: #fff; color: #000; font-size: 12pt; }
   .noprint, .menu, .top button { display: none !important; }

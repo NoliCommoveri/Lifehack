@@ -45,25 +45,27 @@ const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36],
 const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
 const BOOKS = OT.concat(NT);
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
-// Groceries: a sample week of deals from each store's weekly ad ([price, tag, unit, saves]).
+// Groceries: a sample week of deals from each store's weekly ad, as the Worker saves them.
 // There are no regular prices: an item with no deal goes to her usual store.
-const STORES = [{ id: 'w', name: 'Walmart', src: 'Rollbacks, found by AI' }, { id: 'p', name: 'Publix', src: 'weekly ad, found by AI' }, { id: 'f', name: 'Food City', src: 'weekly ad, found by AI' }, { id: 'a', name: 'Aldi', src: 'weekly ad, found by AI' }];
-const USUAL = 'w';
-const RULES = ['Anything', 'Deals only', 'BOGO only'];
-const PRICES = {
-  'Chicken thighs': { f: [1.99, 'Sale', '/lb', 1.0], p: [2.29, 'Sale', '/lb', 0.7] },
-  Bananas: { a: [0.44, 'Sale', '/lb', 0.1] },
-  Eggs: { f: [2.99, 'Sale', '', 0.8] },
-  Cereal: { p: [4.99, 'BOGO', '', 4.99], w: [3.48, 'Rollback', '', 0.5] },
-  'Pasta sauce': { p: [3.49, 'BOGO', '', 3.49], a: [1.89, 'Sale', '', 0.4] },
+const SD = (name, price, tag, saves, unit = '', wording = '') => ({ name, price, tag, saves, unit, wording });
+const SAMPLE_DEALS = {
+  foodcity: [SD('Boneless chicken thighs', 1.99, 'Sale', 1.0, '/lb'), SD('Large eggs, dozen', 2.99, 'Sale', 0.8)],
+  publix: [SD('Chicken thighs', 2.29, 'Sale', 0.7, '/lb'), SD("Kellogg's Frosted Flakes", 4.99, 'BOGO', 4.99, '', "Kellogg's cereal, select varieties, buy 1 get 1 free"), SD('Pasta sauce', 3.49, 'BOGO', 3.49)],
+  walmart: [SD('Cereal', 3.48, 'Rollback', 0.5)],
+  aldi: [SD('Bananas', 0.44, 'Sale', 0.1, '/lb'), SD('Pasta sauce', 1.89, 'Sale', 0.4)],
 };
-const RECIPES = [
-  { name: "Grandma's pound cake", from: 'From a photo', tags: 'cake, dessert' },
-  { name: 'Lemon bars', from: 'From a link', tags: 'dessert' },
-  { name: 'Banana bread', from: 'Typed in', tags: 'bread, dessert, bananas' },
-  { name: 'Chicken and rice', from: 'From a link', tags: 'supper, chicken' },
-  { name: 'Peach cobbler', from: 'From a photo', tags: 'dessert, peaches' },
+const gRec = (name, x = {}) => ({ id: 'g-' + name.toLowerCase().replace(/\W+/g, '-'), data: { name, qty: '', note: '', status: 'need', gotAt: 0, gotDay: '', timesBought: 0, lastBought: '', fromRecipeId: null, ...x } });
+const rRec = (id, r) => ({ id, data: cleanRecipe(r).recipe });
+const SAMPLE_RECIPES = [
+  rRec('r1', { title: "Grandma's pound cake", photoOnly: true, tags: 'cake, dessert', source: { kind: 'photo' } }),
+  rRec('r2', { title: 'Lemon bars', tags: 'dessert', source: { kind: 'link', url: 'https://recipes.example.com/lemon-bars' }, servings: '24', time: '1 hr 5 min', ingredients: '1 cup butter, softened\n2 cups flour\n½ cup powdered sugar\n4 eggs\n1 ½ cups sugar\n4 lemons', steps: 'Heat the oven to 350°.\nMix the butter, flour and powdered sugar. Press into a 9×13 pan and bake 20 minutes.\nBeat the eggs, sugar and lemon juice. Pour over the crust and bake 25 minutes more.\nCool, then dust with powdered sugar.' }),
+  rRec('r3', { title: 'Banana bread', tags: 'bread, dessert, bananas', ingredients: '3 ripe bananas\n⅓ cup butter, melted\n¾ cup sugar\n1 egg\n1 tsp vanilla\n1 tsp baking soda\nPinch of salt\n1 ½ cups flour', steps: 'Heat the oven to 350°.\nMash the bananas and stir in the butter.\nMix in the sugar, egg, vanilla, baking soda and salt, then the flour.\nBake in a loaf pan for about an hour.', servings: '1 loaf', notes: 'Use less sugar.' }),
+  rRec('r4', { title: 'Chicken and rice', tags: 'supper, chicken', source: { kind: 'link', url: 'https://recipes.example.com/chicken-rice' }, ingredients: '2 lb chicken thighs\n1 cup rice\n1 can cream of chicken soup\n1 onion, chopped\nSalt and pepper to taste', steps: 'Heat the oven to 350°.\nSpread the rice in a baking dish, then the soup mixed with 2 cups of water.\nLay the chicken on top, season, and bake covered for an hour.', servings: '4' }),
+  rRec('r5', { title: 'Peach cobbler', tags: 'dessert, peaches', source: { kind: 'photo' }, ingredients: '4 cups sliced peaches\n1 cup sugar\n1 cup flour\n1 cup milk\n½ cup butter', steps: 'Melt the butter in a baking dish in the oven.\nMix the flour, sugar and milk and pour over the butter.\nSpoon the peaches on top and bake at 350° for 45 minutes.' }),
 ];
+// A sample recipe page and a sample recipe card, for From a link and From a photo.
+const SAMPLE_PAGE = { title: 'Lemon Bars', ingredients: ['1 cup butter, softened', '2 cups flour', '½ cup powdered sugar', '4 eggs', '1 ½ cups sugar', '4 lemons'], steps: ['Heat the oven to 350°.', 'Press the crust into a 9×13 pan and bake 20 minutes.', 'Pour the lemon filling over the crust and bake 25 minutes more.'], servings: '24', time: '1 hr 5 min' };
+const SAMPLE_CARD = "Aunt Ruth's Sweet Potato Pie\nIngredients\n2 cups mashed sweet potatoes\n1 cup sugar\n2 eggs\n½ cup milk\n1 tsp cinnamon\n1 pie crust\nDirections\n1. Mix everything but the crust until\nsmooth.\n2. Pour into the crust and bake at 350 for 1 hour.";
 const FEAST_CATS = ['Lodging', 'Food', 'Travel', 'Entertainment', 'Gifts', 'Other'];
 const DESSERTS = ['Pecan pie', 'Banana bread', 'Lemon bars', 'Peach cobbler', 'Coconut cake', 'Pound cake', 'Sweet potato pie'];
 
@@ -124,7 +126,11 @@ const st = {
   bible: { testament: 'ot', book: null,
     marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
     log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
-  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { w: 'Anything', p: 'BOGO only', f: 'Deals only', a: 'Anything' }, gSearched: false, gFewer: false, rSearch: '',
+  foodTab: 'groc', gText: '', gSearched: false, gFewer: false, rSearch: '', gItemId: null, gStoreId: null, recipeId: null, rPicked: [], rDraft: null,
+  gItems: [gRec('Chicken thighs', { qty: '2 lb', timesBought: 4 }), gRec('Bananas', { timesBought: 6 }), gRec('Milk', { qty: '1 gallon', timesBought: 9 }), gRec('Eggs', { qty: '1 dozen', timesBought: 5 }), gRec('Cereal', { note: 'the store brand' }), gRec('Pasta sauce'),
+    gRec('Bread', { status: 'past', timesBought: 7, lastBought: '2026-11-27' }), gRec('Coffee', { status: 'past', timesBought: 4, qty: '1 can' }), gRec('Butter', { status: 'past', timesBought: 3 }), gRec('Mustard', { status: 'past', timesBought: 1 })],
+  gStores: [{ chain: 'walmart', rule: 'any', usual: true, order: 0 }, { chain: 'publix', rule: 'bogo', usual: false, order: 1 }, { chain: 'foodcity', rule: 'deals', usual: false, order: 2 }, { chain: 'aldi', rule: 'any', usual: false, order: 3 }],
+  recipes: SAMPLE_RECIPES, dessertRecipes: { 'Lemon bars': 'r2', 'Banana bread': 'r3', 'Peach cobbler': 'r5', 'Pound cake': 'r1' },
   payoff: { amt: 1000, card: 1, months: 6 },
   name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
@@ -331,58 +337,131 @@ function markChapter(book, ch, on) {
 }
 
 // ---------- Food: Groceries | Recipe box (a toggle at the top, like Health) ----------
+// The store plan, matching, the list rules and the recipe parsing are the app's own
+// (js/core/grocery.js and recipes.js), so the prototype can't drift from the real rules.
 S.food = () => {
   const toggle = `<div class="htabs" role="tablist" aria-label="Food">${[['groc', 'cart', 'Groceries'], ['recipes', 'book', 'Recipe box']].map(([id, ic, l]) => `<button role="tab" class="chip" data-act="foodTab" data-t="${id}" aria-selected="${st.foodTab === id}" aria-pressed="${st.foodTab === id}">${icon(ic, 24)}${l}</button>`).join('')}</div>`;
   return shell('Food', 'cart', `<main class="screen">${toggle}${st.foodTab === 'groc' ? groceriesHtml() : recipesHtml()}</main>`, 'more');
 };
-function groceryPlan() {
-  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'BOGO only') return tag === 'BOGO'; return true; };
-  const eff = (pr) => (pr[1] === 'BOGO' ? pr[0] / 2 : pr[0]);
-  const chosen = {}, noDeal = [];
-  for (const item of st.gList) {
-    const P = PRICES[item] || {};
-    const opts = STORES.filter((x) => P[x.id] && ok(x.id, item, P[x.id][1])).map((x) => ({ sid: x.id, pr: P[x.id] })).sort((a, b) => eff(a.pr) - eff(b.pr));
-    if (opts.length) chosen[item] = opts[0]; else { chosen[item] = { sid: USUAL, pr: null }; noDeal.push(item); }
-  }
-  if (st.gFewer) { // a lone deal that saves under $1 is bought at a store she's already going to
-    const counts = {};
-    for (const c of Object.values(chosen)) counts[c.sid] = (counts[c.sid] || 0) + 1;
-    for (const i of Object.keys(chosen)) {
-      const c = chosen[i];
-      if (!c.pr || counts[c.sid] !== 1 || c.pr[3] >= 1) continue;
-      const to = counts[USUAL] ? USUAL : Object.keys(counts).filter((k) => k !== c.sid && counts[k] > 0).sort((x, y) => counts[y] - counts[x])[0];
-      if (!to) continue;
-      const there = PRICES[i] && PRICES[i][to];
-      counts[c.sid]--; counts[to]++; chosen[i] = { sid: to, pr: there && ok(to, i, there[1]) ? there : null };
-    }
-  }
-  const plan = STORES.map((x) => ({ store: x.name, items: Object.keys(chosen).filter((i) => chosen[i].sid === x.id).map((i) => ({ name: i, pr: chosen[i].pr })) })).filter((g) => g.items.length);
-  return { plan, noDeal };
+const gList = () => onList(st.gItems);
+const gPlan = () => storePlan({ items: gList(), stores: st.gStores, deals: SAMPLE_DEALS, fewerStops: st.gFewer });
+const chainSrc = (c) => CHAINS.find((x) => x.id === c)?.src || 'weekly ad';
+const qtyNote = (dta) => [dta.qty, dta.note].filter(Boolean).join(' · ');
+function gSuggestHtml() {
+  const list = suggestions(st.gItems, st.gText);
+  return list.length ? `<div class="chips" style="margin-top:0.4rem">${list.map((r) => `<button class="chip" data-act="gSuggest" data-id="${esc(r.id)}">${esc(r.data.name)}${r.data.qty ? ` · ${esc(r.data.qty)}` : ''}</button>`).join('')}</div>` : '';
 }
 function groceriesHtml() {
-  const { plan, noDeal } = groceryPlan();
-  const usual = STORES.find((x) => x.id === USUAL).name;
+  const list = gList(), usual = usualStore(st.gStores), again = buyAgain(st.gItems);
   const tag = (t) => (t === 'BOGO' ? '<span class="pill due">BOGO</span>' : `<span class="pill paid">${esc(t)}</span>`);
+  const row = (it) => {
+    const dta = it.rec.data, got = dta.status === 'got';
+    return `<div class="gitem ${got ? 'got' : ''}"><button class="gbox" data-act="gCheck" data-id="${esc(it.rec.id)}" role="checkbox" aria-checked="${got}" aria-label="${got ? 'Got' : 'Get'} ${esc(dta.name)}">${got ? icon('check', 22) : ''}</button>
+      <span class="gname"><strong>${esc(dta.name)}</strong>${qtyNote(dta) ? ` <span class="muted small">${esc(qtyNote(dta))}</span>` : ''}
+        <span class="small">${it.deal ? `${tag(it.deal.tag)} <span class="money">${esc(priceText(it.deal))}</span>${it.deal.saves ? ` <span class="muted">saves $${it.deal.saves.toFixed(2)}</span>` : ''}` : `<span class="muted">${st.gDealsOff ? '' : 'No deal this week'}</span>`}</span>
+        ${it.loose && it.deal.wording ? `<span class="muted small">The ad says: “${esc(it.deal.wording)}”</span>` : ''}${it.moved ? '<span class="muted small">Moved here: Fewer stops</span>' : ''}</span></div>`;
+  };
+  const plan = gPlan();
+  const lists = plan.groups.map((grp) => {
+    const need = grp.items.filter((i) => i.rec.data.status !== 'got'), got = grp.items.filter((i) => i.rec.data.status === 'got');
+    return `<section class="card"><p class="label" style="margin:0">${esc(chainName(grp.chain))} · ${need.length} item${need.length === 1 ? '' : 's'}${got.length ? `, ${got.length} got` : ''}</p>
+      ${need.map(row).join('')}${got.length ? `<p class="label" style="margin:0.6rem 0 0">Got it</p>${got.map(row).join('')}` : ''}</section>`;
+  }).join('');
+  const anyGot = list.some((r) => r.data.status === 'got');
   return `<section class="card stack"><p class="label">Shopping list</p>
-      <div class="row" style="flex-wrap:nowrap"><input id="gItem" class="input" placeholder="Add an item" aria-label="Add an item" autocomplete="off"><button class="btn" style="flex:0" data-act="gAdd">Add</button></div>
-      ${st.gList.map((g, i) => `<div class="kv"><span>${esc(g)}</span><button class="link" data-act="gRemove" data-i="${i}">Remove</button></div>`).join('')}</section>
+      <div class="row" style="flex-wrap:nowrap"><input id="gItem" class="input" placeholder="Add an item" aria-label="Add an item" autocomplete="off" value="${esc(st.gText)}"><button class="btn" style="flex:0" data-act="gAdd">Add</button></div>
+      <div id="gSuggest">${gSuggestHtml()}</div>
+      ${list.length ? list.map((r) => `<button class="evrow" data-act="gItemOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}${r.data.status === 'got' ? ' <span class="pill paid">Got it</span>' : ''}${qtyNote(r.data) ? `<div class="muted small" style="font-weight:400">${esc(qtyNote(r.data))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">Nothing on the list.</p>'}
+      <p class="muted small" style="margin:0">Tap an item to add a quantity ("2 lb") or a note ("the store brand").</p></section>
+    ${again.length ? `<section class="card"><p class="label">Buy again</p>${again.map((r) => `<div class="kv"><span>${esc(r.data.name)}<br><span class="muted small">Bought ${r.data.timesBought} times</span></span><button class="btn2" style="flex:0;min-width:5rem" data-act="gAgain" data-id="${esc(r.id)}">Add</button></div>`).join('')}</section>` : ''}
     <section class="card"><p class="label">My stores and rules</p>
-      ${STORES.map((x) => `<button class="evrow" data-act="gRule" data-s="${x.id}"><span class="what">${esc(x.name)}${x.id === USUAL ? ' · usual store' : ''}<div class="muted small" style="font-weight:400">Deals from its ${esc(x.src)}</div></span><span class="pill paid">${esc(st.gRules[x.id])}</span></button>`).join('')}
-      <p class="muted small">Tap a rule to change it.</p></section>
+      ${sortStores(st.gStores).map((x) => `<button class="evrow" data-act="gStoreOpen" data-c="${x.chain}"><span class="what">${esc(chainName(x.chain))}${usual?.chain === x.chain ? ' · usual store' : ''}<div class="muted small" style="font-weight:400">Deals from its ${esc(chainSrc(x.chain))}, found by AI</div></span><span class="pill paid">${esc(ruleLabel(x.rule))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      <button class="btn2" data-act="gAddStoreOpen">+ Add a store</button></section>
     <button class="btn main" data-act="gSearch">${st.gSearched ? 'Check deals again' : "Find this week's deals"}</button>
     ${st.gSearched ? `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><div><strong>Fewer stops</strong><div class="muted small">A lone deal that saves under $1 is bought at a store you're already going to.</div></div><button class="chip" style="flex:0" data-act="gFewer" aria-pressed="${st.gFewer}">${st.gFewer ? 'On' : 'Off'}</button></div>
-      ${plan.map((g) => `<div><p class="label" style="margin:0.6rem 0 0">${esc(g.store)} · ${g.items.length} item${g.items.length > 1 ? 's' : ''}</p>${g.items.map((it) => `<div class="kv"><span>${esc(it.name)} ${it.pr ? tag(it.pr[1]) : '<span class="muted small">No deal this week</span>'}</span><span class="money">${it.pr ? `$${it.pr[0].toFixed(2)}${esc(it.pr[2])}` : ''}</span></div>`).join('')}</div>`).join('')}
-      ${noDeal.length ? `<div class="note" style="margin:0">No deal this week for: ${esc(noDeal.join(', '))}. These go to your usual store, ${esc(usual)}.</div>` : ''}
-      <p class="muted small" style="margin:0">Checked ${esc(shortDate('2026-12-02'))}. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search and saved until the ads change. Your list isn't sent anywhere. Check prices at the store.</p></section>` : ''}`;
+      ${plan.noDeal.length ? `<div class="note" style="margin:0">No deal this week for: ${esc(plan.noDeal.join(', '))}. These go to your usual store, ${esc(chainName(plan.usual))}.</div>` : ''}</section>
+      <p class="muted small" style="margin:0">In the store, tap a box when you have it. It moves to Got it.</p>
+      ${lists}
+      ${anyGot ? '<button class="btn2" data-act="gClear">Clear what I got</button><p class="muted small" style="margin:0">Anything still checked clears by itself the next morning.</p>' : ''}
+      <p class="muted small" style="margin:0">Checked ${esc(shortDate('2026-12-02'))}. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search and saved until the ads change. Your list isn't sent anywhere. Check prices at the store.</p>` : ''}`;
 }
+S.gItem = () => {
+  const r = st.gItems.find((x) => x.id === st.gItemId);
+  if (!r) return S.food();
+  return shell(r.data.name, 'cart', `<main class="screen">
+    <label class="stack"><span class="label">How much</span><input class="input" id="gQty" value="${esc(r.data.qty)}" placeholder="For example 2 lb, or 1 dozen" autocomplete="off"></label>
+    <label class="stack"><span class="label">Note</span><input class="input" id="gNote" value="${esc(r.data.note)}" placeholder="For example the store brand" autocomplete="off"></label>
+    <button class="btn main" data-act="gItemSave">Save</button>
+    <button class="btn2" data-act="gItemRemove">Take it off the list</button></main>`, 'food');
+};
+S.gStore = () => {
+  const s = st.gStores.find((x) => x.chain === st.gStoreId), usual = usualStore(st.gStores);
+  if (!s) return S.food();
+  return shell(chainName(s.chain), 'cart', `<main class="screen">
+    <section class="card stack"><p class="label">Rule</p>${RULES.map((r) => `<button class="evrow" data-act="gRule" data-r="${r.id}" aria-pressed="${s.rule === r.id}"><span class="what">${esc(r.label)}<div class="muted small" style="font-weight:400">${esc(r.text)}</div></span>${s.rule === r.id ? `<span class="pill paid">${icon('check', 18)}</span>` : ''}</button>`).join('')}
+      <p class="muted small" style="margin:0">Each item goes to the store with the best deal your rules allow. A BOGO counts as half price.</p></section>
+    ${usual?.chain === s.chain ? `<div class="note" style="margin:0">${esc(chainName(s.chain))} is your usual store. Items with no deal anywhere go here.</div>` : `<button class="btn2" data-act="gUsual">Make this my usual store</button>`}
+    <button class="btn2" data-act="gStoreRemove">Remove ${esc(chainName(s.chain))}</button></main>`, 'food');
+};
+S.gAddStore = () => {
+  const left = CHAINS.filter((c) => !st.gStores.some((s) => s.chain === c.id));
+  return shell('Add a store', 'cart', `<main class="screen">
+    <section class="card">${left.length ? left.map((c) => `<div class="kv"><span>${esc(c.name)}<br><span class="muted small">Deals from its ${esc(c.src)}</span></span><button class="btn2" style="flex:0;min-width:5rem" data-act="gStoreAdd" data-c="${c.id}">Add</button></div>`).join('') : '<p class="muted" style="margin:0">Every store Lifehack can search is already yours.</p>'}</section>
+    <p class="muted small">A new store is searched next Wednesday, or right away if this month's AI limit allows. Ask Jen if your store isn't here.</p></main>`, 'food');
+};
 function recipesHtml() {
-  const q = st.rSearch.trim().toLowerCase();
-  const list = RECIPES.filter((r) => !q || (r.name + ' ' + r.tags).toLowerCase().includes(q));
+  const list = searchRecipes(st.recipes, st.rSearch);
   return `<input id="rSearch" class="input" type="search" placeholder="Title, ingredient or tag" aria-label="Find a recipe" value="${esc(st.rSearch)}">
-    <section class="card">${list.map((r) => `<button class="evrow" data-act="recipe" data-n="${esc(r.name)}"><span class="what">${esc(r.name)}<div class="muted small" style="font-weight:400">${esc(r.from)} · ${esc(r.tags)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') || '<p class="muted">No recipe by that name.</p>'}</section>
-    <div class="row"><button class="btn2" data-act="soon" data-what="Adding a recipe from a link">From a link</button><button class="btn2" data-act="soon" data-what="Adding a recipe from a photo">From a photo</button><button class="btn2" data-act="soon" data-what="Typing a recipe">Type it</button></div>
-    <p class="muted small">Recipe box comes with Groceries in a later phase.</p>`;
+    <section class="card">${list.map((r) => `<button class="evrow" data-act="recipe" data-id="${esc(r.id)}"><span class="what">${esc(r.data.title)}<div class="muted small" style="font-weight:400">${esc(sourceWords(r.data))}${r.data.tags.length ? ' · ' + esc(r.data.tags.join(', ')) : ''}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') || '<p class="muted">No recipe by that name.</p>'}</section>
+    <p class="label" style="margin:0">Add a recipe</p>
+    <div class="row"><button class="btn2" data-act="rAdd" data-m="link">From a link</button><button class="btn2" data-act="rAdd" data-m="photo">From a photo</button><button class="btn2" data-act="rAdd" data-m="type">Type it</button></div>`;
 }
+const recipeById = (id) => st.recipes.find((r) => r.id === id);
+function putG(id, data) { const r = id && st.gItems.find((x) => x.id === id); if (r) r.data = data; else st.gItems.push({ id: 'g' + Date.now() + Math.random().toString(36).slice(2, 6), data }); }
+S.recipe = () => {
+  const r = recipeById(st.recipeId);
+  if (!r) return S.food();
+  const x = r.data;
+  return shell(x.title, 'book', `<main class="screen">
+    ${x.photoOnly || x.photo ? `<div class="recipeimg" role="img" aria-label="Photo of the recipe">${icon('camera', 40)}<span class="muted small">${x.photoOnly ? 'The card, as a photo' : 'The picture from the page'}</span></div>` : ''}
+    <p class="muted small" style="margin:0">${esc([sourceWords(x), x.servings && `Serves ${x.servings}`, x.time].filter(Boolean).join(' · '))}${x.source.url ? `<br>${esc(new URL(x.source.url).hostname)}` : ''}</p>
+    ${x.ingredients.length ? `<button class="btn main" data-act="rToList">Add to my list</button>` : ''}
+    ${x.photoOnly ? '<button class="btn main" data-act="soon" data-what="Opening the photo full screen">View the photo</button><p class="muted small" style="margin:0">Kept as a photo. Tap Edit to type it in when you want.</p>' : ''}
+    ${x.ingredients.length ? `<section class="card"><p class="label">Ingredients</p>${x.ingredients.map((i) => `<div class="kv"><span>${esc(i.text)}</span></div>`).join('')}</section>` : ''}
+    ${x.steps.length ? `<section class="card stack"><p class="label">Steps</p><ol class="steps">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>` : ''}
+    <section class="card stack"><p class="label">My notes</p><p style="margin:0">${x.notes ? esc(x.notes) : '<span class="muted">None yet. Tap Edit to add one, like “Use less sugar”.</span>'}</p></section>
+    <div class="row"><button class="btn2" data-act="rEdit">Edit</button><button class="btn2" data-act="rDelete">Delete</button></div></main>`, 'food');
+};
+S.recipeList = () => {
+  const r = recipeById(st.recipeId), have = gList().map((i) => nameKey(i.data.name));
+  const n = ingredientsToAdd(r.data, st.rPicked, gList().map((i) => i.data.name)).length;
+  return shell('Add to my list', 'cart', `<main class="screen"><p style="margin:0">Uncheck what you already have.</p>
+    <section class="card">${r.data.ingredients.map((ing, i) => {
+      const on = have.includes(nameKey(ing.name));
+      return `<button class="kv gpick" data-act="rPick" data-i="${i}" ${on ? 'disabled' : ''} aria-pressed="${!on && st.rPicked.includes(i)}"><span><span class="gbox ${!on && st.rPicked.includes(i) ? 'on' : ''}">${!on && st.rPicked.includes(i) ? icon('check', 20) : ''}</span> <strong>${esc(ing.name)}</strong>${ing.qty ? ` <span class="muted small">${esc(ing.qty)}</span>` : ''}${on ? ' <span class="muted small">already on your list</span>' : ''}</span></button>`;
+    }).join('')}</section>
+    <button class="btn main" data-act="rListSave" ${n ? '' : 'disabled'}>Add ${n} to my list</button><button class="btn2" data-go="recipe">Cancel</button></main>`, 'recipe');
+};
+S.recipeAdd = () => {
+  const x = st.rDraft;
+  const head = { link: 'From a link', photo: 'From a photo', type: 'Type it' }[x.mode];
+  let top = '';
+  if (x.mode === 'link' && !x.read) top = `<label class="stack"><span class="label">The recipe page's address</span><input class="input" id="rUrl" inputmode="url" placeholder="Paste it here" value="${esc(x.url)}" autocomplete="off"></label>
+    <button class="btn main" data-act="rRead">Read the recipe</button>
+    <p class="muted small" style="margin:0">Lifehack opens the page and reads the recipe the way most recipe sites publish it. Try “https://recipes.example.com/lemon-bars”, or anything else to see what happens when a page has no recipe.</p>${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}`;
+  if (x.mode === 'photo' && !x.read) top = `<div class="row"><button class="btn2" data-act="rPhoto" data-k="camera">${icon('camera', 22)} Take a photo</button><button class="btn2" data-act="rPhoto" data-k="card">Choose a photo</button></div>
+    <p class="muted small" style="margin:0">A recipe card, a cookbook page or a magazine. Lifehack reads printed words right on your phone. Handwriting usually can't be read: use <strong>Just keep the photo</strong>.</p>`;
+  const form = x.read ? `${x.mode === 'photo' ? `<div class="note" style="margin:0">Read from the photo. Check each line before you save.${x.photoOnly ? '' : ' <button class="link" data-act="rKeepPhoto">Just keep the photo</button>'}</div>` : ''}
+    ${x.mode === 'link' ? `<div class="note" style="margin:0">Read from ${esc(x.host)}. Check it, then Save.</div>` : ''}
+    <label class="stack"><span class="label">Title</span><input class="input" data-rf="title" value="${esc(x.title)}" autocomplete="off"></label>
+    ${x.photoOnly ? '<p class="muted small" style="margin:0">Kept as a photo, with its title and tags, to read on screen. You can type it in later.</p>' : `<label class="stack"><span class="label">Ingredients, one per line</span><textarea class="input" rows="6" data-rf="ingredients">${esc(x.ingredients)}</textarea></label>
+    <label class="stack"><span class="label">Steps, one per line</span><textarea class="input" rows="6" data-rf="steps">${esc(x.steps)}</textarea></label>
+    <div class="row"><label class="stack" style="flex:1"><span class="label">Serves</span><input class="input" data-rf="servings" value="${esc(x.servings)}" autocomplete="off"></label><label class="stack" style="flex:1"><span class="label">Time</span><input class="input" data-rf="time" value="${esc(x.time)}" placeholder="1 hr" autocomplete="off"></label></div>`}
+    <label class="stack"><span class="label">Tags</span><input class="input" data-rf="tags" value="${esc(x.tags)}" placeholder="For example dessert, cake" autocomplete="off"></label>
+    ${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}
+    <button class="btn main" data-act="rSave">Save</button>` : '';
+  return shell(x.id ? 'Edit recipe' : head, 'book', `<main class="screen">${top}${form}<button class="btn2" data-act="rCancel">Cancel</button></main>`, x.id ? 'recipe' : 'food');
+};
 
 // The next 7 days on Today.
 function comingUp() {
@@ -1385,7 +1464,7 @@ S.desserts = () => {
     <section class="card"><p class="label">Haven't made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span class="muted">${esc(shortDate(x.date))}</span></div>`).join('')}</section>
     <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
-      ${DESSERTS.map((x, i) => `<div class="kv"><span>${esc(x)}</span><button class="link" data-act="dRemove" data-i="${i}">Remove</button></div>`).join('')}
+      ${DESSERTS.map((x, i) => `<div class="kv"><span>${esc(x)}${st.dessertRecipes[x] ? `<br><button class="link" style="min-height:0;padding:0" data-act="recipe" data-id="${st.dessertRecipes[x]}">See the recipe</button>` : `<br><button class="link" style="min-height:0;padding:0" data-act="dLink" data-n="${esc(x)}">Link a recipe</button>`}</span><button class="link" data-act="dRemove" data-i="${i}">Remove</button></div>`).join('')}
       <div class="row" style="flex-wrap:nowrap"><input id="dNew" class="input" placeholder="New dessert" aria-label="New dessert" autocomplete="off"><button class="btn" style="flex:0" data-act="dAdd">Add</button></div></section>
   </main>`, 'more');
 };
@@ -1480,7 +1559,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -1492,6 +1571,9 @@ function render() {
 root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (e.target.id === 'labSearch' && st.labAdd) { st.labAdd.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFound(); return; }
+  if (e.target.id === 'gItem') { st.gText = e.target.value; const box = document.getElementById('gSuggest'); if (box) box.innerHTML = gSuggestHtml(); return; }
+  if (e.target.id === 'rUrl' && st.rDraft) { st.rDraft.url = e.target.value; return; }
+  if (e.target.dataset.rf && st.rDraft) { st.rDraft[e.target.dataset.rf] = e.target.value; return; }
   if (e.target.id === 'rSearch') { st.rSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('rSearch'); el.focus(); el.setSelectionRange(pos, pos); }
 });
 
@@ -1533,12 +1615,72 @@ root.addEventListener('click', (e) => {
     case 'bookClear': st.bible.marks[st.bible.book] = []; st.bible.log = st.bible.log.filter((l) => l.book !== st.bible.book); return render();
     case 'logNext': { const n = nextChapter(); markChapter(n.book, n.ch, true); undoBar(`Logged ${chName(n.book, n.ch)} for today.`, () => markChapter(n.book, n.ch, false)); return render(); }
     case 'foodTab': st.foodTab = d.t; return render();
-    case 'gAdd': { const v = document.getElementById('gItem')?.value.trim(); if (v) st.gList.push(v); return render(); }
-    case 'gRemove': st.gList.splice(Number(d.i), 1); return render();
-    case 'gRule': st.gRules[d.s] = RULES[(RULES.indexOf(st.gRules[d.s]) + 1) % RULES.length]; return render();
-    case 'gSearch': st.gSearched = true; return render();
+    case 'gAdd': {
+      const out = addToList(st.gItems, { name: document.getElementById('gItem')?.value });
+      if (out.error) return toast(out.error);
+      if (out.already) return toast(`${out.already.data.name} is already on your list.`);
+      putG(out.id, out.data); st.gText = ''; return render();
+    }
+    case 'gSuggest':
+    case 'gAgain': {
+      const r = st.gItems.find((x) => x.id === d.id);
+      const out = addToList(st.gItems, { name: r.data.name, qty: r.data.qty, note: r.data.note });
+      if (out.data) putG(out.id, out.data);
+      st.gText = ''; return render();
+    }
+    case 'gItemOpen': return go('gItem', { gItemId: d.id });
+    case 'gItemSave': { const r = st.gItems.find((x) => x.id === st.gItemId); r.data = { ...r.data, qty: document.getElementById('gQty').value.trim().slice(0, 30), note: document.getElementById('gNote').value.trim().slice(0, 80) }; return go('food'); }
+    case 'gItemRemove': { const r = st.gItems.find((x) => x.id === st.gItemId), before = r.data; r.data = cleared(before); undoBar(`Took ${before.name} off the list.`, () => { r.data = before; }); return go('food'); }
+    case 'gCheck': {
+      const r = st.gItems.find((x) => x.id === d.id), before = r.data;
+      if (before.status === 'got') { r.data = uncheck(before); return render(); }
+      r.data = checkOff(before, Date.now(), TODAY);
+      undoBar(`Got ${before.name}.`, () => { r.data = before; });
+      return render();
+    }
+    case 'gClear': { const was = st.gItems.map((r) => ({ r, data: r.data })); for (const r of st.gItems) if (r.data.status === 'got') r.data = cleared(r.data); undoBar('Cleared what you got.', () => was.forEach((w) => { w.r.data = w.data; })); return render(); }
+    case 'gStoreOpen': return go('gStore', { gStoreId: d.c });
+    case 'gRule': st.gStores = setRule(st.gStores, st.gStoreId, d.r); return render();
+    case 'gUsual': { const out = makeUsual(st.gStores, st.gStoreId); if (out.error) return toast(out.error); st.gStores = out.stores; toast(`${chainName(st.gStoreId)} is now your usual store.`); return render(); }
+    case 'gStoreRemove': { const before = st.gStores, name = chainName(st.gStoreId); st.gStores = removeStore(st.gStores, st.gStoreId); undoBar(`Removed ${name}.`, () => { st.gStores = before; }); return go('food'); }
+    case 'gAddStoreOpen': return go('gAddStore');
+    case 'gStoreAdd': { const out = addStore(st.gStores, d.c); if (out.error) return toast(out.error); st.gStores = out.stores; toast(`Added ${chainName(d.c)}. Its deals come with the next search.`); return go('food'); }
+    case 'gSearch': if (st.gSearched) toast('Checked your list against this week\'s deals again.'); st.gSearched = true; return render();
     case 'gFewer': st.gFewer = !st.gFewer; return render();
-    case 'recipe': return toast(`In the app, ${d.n} opens with its ingredients and steps, and Add to my list.`);
+    case 'recipe': return go('recipe', { recipeId: d.id });
+    case 'rToList': { const r = recipeById(st.recipeId); st.rPicked = r.data.ingredients.map((_, i) => i); return go('recipeList'); }
+    case 'rPick': { const i = Number(d.i); st.rPicked = st.rPicked.includes(i) ? st.rPicked.filter((x) => x !== i) : [...st.rPicked, i]; return render(); }
+    case 'rListSave': {
+      const r = recipeById(st.recipeId), add = ingredientsToAdd(r.data, st.rPicked, gList().map((x) => x.data.name));
+      for (const a of add) { const out = addToList(st.gItems, { ...a, fromRecipeId: r.id }); if (out.data) putG(out.id, out.data); }
+      toast(`Added ${add.length} to your list.`); st.foodTab = 'groc'; return go('food');
+    }
+    case 'rAdd': return go('recipeAdd', { rDraft: { mode: d.m, read: d.m === 'type', url: '', title: '', ingredients: '', steps: '', servings: '', time: '', tags: '', photoOnly: false, msg: '' } });
+    case 'rRead': {
+      const x = st.rDraft;
+      if (!/^https?:\/\/[^\s.]+\.[^\s]+/.test(x.url.trim())) { x.msg = 'Paste the whole address, starting with https://'; return render(); }
+      if (!/lemon/.test(x.url)) { x.msg = "Couldn't read a recipe on that page. Type it in, or take a photo."; return render(); }
+      Object.assign(x, { read: true, msg: '', host: new URL(x.url.trim()).hostname, title: SAMPLE_PAGE.title, ingredients: SAMPLE_PAGE.ingredients.join('\n'), steps: SAMPLE_PAGE.steps.join('\n'), servings: SAMPLE_PAGE.servings, time: SAMPLE_PAGE.time, tags: 'dessert' });
+      return render();
+    }
+    case 'rPhoto': {
+      const x = st.rDraft, t = splitRecipeText(SAMPLE_CARD);
+      Object.assign(x, { read: true, title: t.title, ingredients: t.ingredients.join('\n'), steps: t.steps.join('\n'), tags: 'pie, dessert' });
+      toast('Read the sample card on the phone. Check each line.'); return render();
+    }
+    case 'rKeepPhoto': st.rDraft.photoOnly = true; return render();
+    case 'rCancel': { const back = st.rDraft?.id ? 'recipe' : 'food'; st.rDraft = null; return go(back); }
+    case 'rEdit': { const r = recipeById(st.recipeId).data; return go('recipeAdd', { rDraft: { id: st.recipeId, mode: r.source.kind === 'link' ? 'link' : r.source.kind === 'photo' ? 'photo' : 'type', read: true, url: r.source.url, host: r.source.url ? new URL(r.source.url).hostname : '', title: r.title, ingredients: r.ingredients.map((i) => i.text).join('\n'), steps: r.steps.join('\n'), servings: r.servings, time: r.time, tags: r.tags.join(', '), photoOnly: r.photoOnly && !r.ingredients.length, notes: r.notes, msg: '' } }); }
+    case 'rSave': {
+      const x = st.rDraft;
+      const { recipe, error } = cleanRecipe({ ...x, photoOnly: x.photoOnly, source: { kind: x.mode === 'type' ? 'typed' : x.mode, url: x.url }, notes: x.notes || '' });
+      if (error) { x.msg = error; return render(); }
+      if (x.id) { recipeById(x.id).data = recipe; st.rDraft = null; toast('Saved.'); return go('recipe'); }
+      const id = 'r' + Date.now(); st.recipes.push({ id, data: recipe }); st.rDraft = null; st.foodTab = 'recipes';
+      toast(`Saved ${recipe.title}.`); return go('recipe', { recipeId: id });
+    }
+    case 'rDelete': { const r = recipeById(st.recipeId); st.recipes = st.recipes.filter((x) => x !== r); undoBar(`Deleted ${r.data.title}.`, () => st.recipes.push(r)); st.foodTab = 'recipes'; return go('food'); }
+    case 'dLink': { const r = searchRecipes(st.recipes, d.n.split(' ')[0])[0]; if (!r) return toast(`No recipe like ${d.n} in your recipe box yet. In the app you pick one from your recipes.`); st.dessertRecipes[d.n] = r.id; toast(`Linked ${d.n} to ${r.data.title}.`); return render(); }
     case 'payoff': st.payoff[d.k] = Number(d.v); return render();
     case 'logDessert': st.add = { step: 1, taps: 1, type: 'Dessert delivered' }; return go('add');
     case 'dRemove': DESSERTS.splice(Number(d.i), 1); return render();
