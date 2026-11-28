@@ -1,4 +1,5 @@
-// Builds the clickable prototype from the real app's theme, icons and core logic,
+// Builds the clickable prototype from the real app's theme, icons and core logic
+// (dates, sunset, work, repeats, calendar items, contacts, money),
 // so the prototype always matches the app. Run: node public/prototype/build.mjs
 // Writes prototype/index.html (served at lifehack.pages.dev/prototype/) and
 // prototype/artifact.html (the same page without the outer HTML skeleton, for sharing).
@@ -11,7 +12,7 @@ const strip = (src) => src.split('\n')
   .map((l) => l.replace(/^export (const|function|async function|let)/, '$1'))
   .join('\n');
 
-const core = ['js/core/dates.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/money.js', 'js/icons.js']
+const core = ['js/core/dates.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/icons.js']
   .map((f) => `// ---- ${f} ----\n${strip(read(f))}`).join('\n');
 const theme = read('theme.css').replace(/@font-face[^\n]*\n/g, '');
 const css = read('prototype/proto.css');

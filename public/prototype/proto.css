@@ -35,3 +35,4 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .htabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
 .htabs .chip .ic { flex: none; }
+.weekday { padding: 0.8rem var(--pad); }
