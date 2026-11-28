@@ -19,6 +19,9 @@ const WORDS = {
   pto: { thing: 'time off setup', name: () => '' },
   pto_used: { thing: 'time off', name: (d) => (d.date ? mdy(d.date) : '') },
   company_holidays: { thing: 'company holiday', name: (d) => d.name },
+  bills: { thing: 'bill', name: (d) => d.name },
+  accounts: { thing: 'card', name: (d) => d.name },
+  paychecks: { thing: 'paycheck', name: (d) => (d.payday ? mdy(d.payday) : '') },
   settings: { thing: 'settings', name: () => '' },
 };
 // Records that are bookkeeping, not her information: never listed.
