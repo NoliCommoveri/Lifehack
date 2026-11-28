@@ -91,6 +91,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **Receipt photos** for second tithe expenses, and **Money → Spending by event** ("Feast 2027 · $40 from my own money"), with Phase 6's event expenses.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
+- **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
 ## Prototype to show her
 
