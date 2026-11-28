@@ -566,6 +566,11 @@ const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 // The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
 function workCardHtml(iso) {
   const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
+  // Saturday: no work card, a Sabbath greeting instead.
+  if (wd === 6) {
+    const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+    return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${s.name ? ', ' + esc(s.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sun))}.</div></div></section>`;
+  }
   const head = (title, body) => `<section class="card workcard"><div class="icard" style="cursor:default">${icon('briefcase', 28)}<div class="body"><div class="title">${title}</div>${body}</div></div></section>`;
   if (!presets.length) {
     return `<button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div><div class="muted">Set up your work schedules once, and your hours, breaks and lunch show here.</div></div><span class="chev">${icon('chevron')}</span></button>`;
@@ -741,6 +746,7 @@ function settingsHtml() {
   return `<main class="screen">
     <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(zoneName(h.timeZone))}${h.timeZone !== phoneTimeZone() ? ` · this phone is set to ${esc(zoneName(phoneTimeZone()))}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(s.name || '')}" autocomplete="given-name" placeholder="For Happy Sabbath on Saturdays"></label>
     <section class="card stack"><p class="label">Home, for sunset</p>
       <div>Zip ${esc(h.zip || '')} · ${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}</div>
       <button class="btn2" data-act="locate">Use where I am now</button>
@@ -938,6 +944,7 @@ root.addEventListener('click', async (e) => {
       if (st.firstRun) return set({ screen: 'tz' }); // then her time zone
       return set({ screen: 'settings' });
     }
+    if (act === 'comingToggle') { st.comingOpen = !st.comingOpen; return render(); }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (act === 'herPhones') { if (st.screen !== 'herPhones') st.herBack = st.screen === 'today' ? 'today' : 'settings'; set({ screen: 'herPhones' }); return loadHerPhones(); }
     if (await calendarAction(act, b)) return;
@@ -969,6 +976,7 @@ root.addEventListener('change', async (e) => {
     if (id === 'evremind') st.draft.remind = e.target.value === '' ? null : Number(e.target.value);
     return render();
   }
+  if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }
   if (st.draft && id === 'evcontact') { pickContact(e.target.value); return render(); }
   if (e.target.dataset.cf && st.cdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) {
     if (e.target.dataset.cf === 'specialtyPick') { st.cdraft.ownSpecialty = e.target.value === 'Other'; st.cdraft.specialty = e.target.value === 'Other' ? '' : e.target.value; }
@@ -1043,11 +1051,14 @@ function askHtml(iso) {
   return cards + next;
 }
 
+// Coming up: one collapsed row with the count; tap it to see the next 7 days.
 function comingUpHtml(iso) {
-  const list = expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled').slice(0, 8);
-  return `<section class="card"><p class="label">Coming up</p>
-    ${list.length ? list.map((o) => evRow(o, true)).join('') : '<p class="muted">Nothing on your calendar this week.</p>'}
-    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div></section>`;
+  const all = expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled');
+  const list = all.slice(0, 8), open = !!st.comingOpen;
+  const count = all.length ? `${all.length} item${all.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
+  return `<section class="card"><button class="foldrow" data-act="comingToggle" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => evRow(o, true)).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
+    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
 }
 
 const monthTitle = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });

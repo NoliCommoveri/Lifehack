@@ -1,6 +1,8 @@
 // Lifehack clickable prototype. Sample data only; nothing is saved.
 // Uses the app's real core logic (sunset, schedules, repeats, calendar items, contacts, bill math) via build.mjs.
-const TODAY = '2026-12-04'; // a Friday, so winter Fridays show
+// A Friday, so winter Fridays show. The banner's See Saturday switches to the next day.
+const FRIDAY = '2026-12-04';
+let TODAY = FRIDAY;
 const HOME = { lat: 35.0745, lng: -85.0624, timeZone: 'America/New_York' };
 const BUFFER = 20;
 const root = document.getElementById('app');
@@ -107,7 +109,7 @@ const st = {
     log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
   foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { k: 'No meat', p: 'BOGO only', w: 'Anything' }, gSearched: false, gFewer: false, rSearch: '',
   payoff: { amt: 1000, card: 1, months: 6 }, expOpen: false, expCat: 'Food',
-  bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
+  name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
   sel: TODAY, calMonth: '2026-12', calView: 'month', marks: {}, moving: null, offerNext: null, remindersOn: true,
   add: null, pad: '', undo: null, noteFor: null,
@@ -201,7 +203,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved.</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button></div>
     ${inner}
     <nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
 }
@@ -252,7 +254,7 @@ function askCard() {
 
 // Fix 11b: asks before switching Fridays to her earliest schedule.
 function winterAsk() {
-  if (st.winterFridays || st.winterAsked) return '';
+  if (st.winterFridays || st.winterAsked || weekday(TODAY) !== 5) return '';
   const fri = TODAY, sun = sunset(fri);
   return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(sun))}.</strong> Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))}. Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
     <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes, switch</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
@@ -370,12 +372,16 @@ function comingUp() {
     for (const it of itemsOn(iso)) if (['event', 'own', 'bday'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
   }
   const label = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso));
-  return `<section class="card"><p class="label">Coming up</p>${rows.slice(0, 6).map(({ iso, it }) => `<button class="evrow ${it.status || ''}" data-go="calendar" data-sel="${iso}">
+  const count = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
+  const head = `<button class="foldrow" data-act="comingToggle" aria-expanded="${st.comingOpen}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${st.comingOpen ? 'up' : ''}">${icon('chevron')}</span></button>`;
+  if (!st.comingOpen) return `<section class="card">${head}</section>`;
+  return `<section class="card">${head}${rows.slice(0, 8).map(({ iso, it }) => `<button class="evrow ${it.status || ''}" data-go="calendar" data-sel="${iso}">
       <span class="when">${esc(label(iso))}<br>${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span>${it.status === 'done' ? '<span class="pill paid">Done</span>' : ''}<span class="chev">${icon('chevron')}</span></button>`).join('')}
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-go="calendar">See the month</button><button class="btn2" data-go="add">Add</button></div></section>`;
 }
 
 function workCard(iso) {
+  if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sunset(iso)))}.</div></div></section>`;
   const sh = shiftOn(iso);
   if (!sh) return `<section class="card"><div class="title">Off today</div></section>`;
   const blocks = dayBlocks(sh, st.blocks);
@@ -822,6 +828,7 @@ S.contactEdit = () => {
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
+  <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
   <button class="icard" data-act="soon" data-what="Changing the pay schedule">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks · next ${esc(longDate(st.pay.next))}</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-act="soon" data-what="Changing the time zone">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">Eastern</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · Ooltewah, TN</div><button class="btn2" data-act="soon" data-what="Using where you are now">Use where I am now</button></section>
@@ -866,6 +873,7 @@ function render() {
 }
 
 root.addEventListener('input', (e) => {
+  if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (e.target.id === 'rSearch') { st.rSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('rSearch'); el.focus(); el.setSelectionRange(pos, pos); }
 });
 
@@ -890,6 +898,8 @@ root.addEventListener('click', (e) => {
     case 'soon': return toast(`${d.what} is planned for a later version.`);
     case 'pickDay': st.sel = d.d; return render();
     case 'noop': return;
+    case 'comingToggle': st.comingOpen = !st.comingOpen; return render();
+    case 'dayFlip': TODAY = TODAY === FRIDAY ? addDays(FRIDAY, 1) : FRIDAY; st.sel = TODAY; return render();
     case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
     case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go('today', { locked: false }); } return render(); }
     case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
