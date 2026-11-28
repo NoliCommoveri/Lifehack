@@ -67,11 +67,12 @@ export async function saveSettings(s) { return put('settings', s, { id: SETTINGS
 
 // ---------- sync (Fix 5) ----------
 // Push dirty records, pull everything after the cursor, keep the newer edit.
-export async function sync(apiUrl, token) {
+// A helper's phone is view-only for now (Phase 3 adds helper edits), so it only pulls.
+export async function sync(apiUrl, token, { readOnly = false } = {}) {
   const { key, clock } = need();
   if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
-  let dirty = await db.records.where('dirty').equals(1).toArray();
+  let dirty = readOnly ? [] : await db.records.where('dirty').equals(1).toArray();
   while (more || dirty.length) {
     const batch = dirty.splice(0, 500);
     const res = await fetch(apiUrl + '/api/sync', {

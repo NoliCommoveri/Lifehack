@@ -5,18 +5,29 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
 - Status: **Phase 0 (foundations) in progress**
 
-## What works now (Phase 0, first slice)
+## What works now (Phase 0)
 
-- Setup on her phone: a 6-digit PIN, then fingerprint unlock (passkey + PRF), then a printable recovery sheet (13 groups of 4 characters).
+- Setup on her phone: a 6-digit PIN, then fingerprint unlock (passkey + PRF), then a printable recovery sheet (13 groups of 4 characters, plus a QR code of the same key).
 - Lock screen: fingerprint, PIN (with the wait after 5 wrong tries), or the recovery sheet. Locks after 5 minutes in the background.
 - Everything saved on the phone is encrypted (AES-GCM, WebCrypto). Only a date index stays plain, and it never leaves the phone.
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
-- More: home location, sunset buffer, print a new recovery sheet, phone check, lock now.
+- More → Settings: pay schedule, home location, sunset buffer, phones and tablets, test my recovery sheet, print a new recovery sheet, phone check, lock now.
+- **Restore a phone** (Fix 1, 16): on a new or wiped phone, **I already use Lifehack → Use my recovery sheet**, type or scan the sheet, choose a PIN, and everything comes back from the server. A separate secret from the sheet finds her household; the server keeps only its hash.
+- **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (Ray's) gets the key 24 hours later, and she can cancel before then. Helper phones are view-only for now.
+- **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Ray.
 - No service worker for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only removes the service worker phones picked up earlier.
-- Sync Worker (`worker/`): invite-only household creation, device tokens, encrypted record sync with clock-safe "newer edit wins". Not connected to the app until you deploy it.
+- Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Waiting for the sync database (below).
 
-Not yet: pairing a second device and the helper phone, restoring on a wiped phone from the server, the reminder queue and push, QR on the recovery sheet. These are the rest of Phase 0.
+Not yet in Phase 0: the data-use counter (Fix 4). Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it. The reminder queue and push are Phase 1.
+
+## Try it on your computer
+
+```
+npm run dev
+```
+
+Opens Lifehack at http://localhost:8787 with the real Worker and a throwaway database. Start a household at http://localhost:8787/#invite=dev, then open a second browser profile (or a private window) to pair or restore. Fingerprint unlock and QR scanning need a phone.
 
 ## Prototype to show her
 
@@ -54,7 +65,7 @@ npx wrangler d1 execute lifehack --remote --file=worker/schema.sql
 npx wrangler secret put SETUP_SECRET       # a long random string; this is the invite code
 ```
 
-Then add the `d1_databases` block shown in `wrangler.jsonc` with that id, push, and send her the setup link as `https://lifehack.meta-suchon66.workers.dev/#invite=<SETUP_SECRET>`.
+Then add the `d1_databases` block shown in `wrangler.jsonc` with that id (or paste the id to Claude), push, and send her the setup link as `https://lifehack.meta-suchon66.workers.dev/#invite=<SETUP_SECRET>`.
 
 ## Layout
 
@@ -64,9 +75,10 @@ public/index.html, theme.css        app shell and the whole look (restyle = repl
 public/js/app.js                    views
 public/js/check.js                  phone check page
 public/js/core/                     data, sync, encryption, calculations; never touches the page
-public/vendor/                      Dexie and the Atkinson Hyperlegible font (no CDN at runtime)
+public/vendor/                      Dexie, qrcode-generator and the Atkinson Hyperlegible font (no CDN at runtime)
 public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
 public/prototype/                   clickable prototype (rebuild: node public/prototype/build.mjs)
 worker/                             API code and the D1 schema
 tests/                              node --test
+tools/dev-server.mjs                local server: app + Worker + in-memory database (npm run dev)
 ```

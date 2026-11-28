@@ -72,21 +72,36 @@ export async function unlockWithFingerprint() {
   return c.unwrapHouseholdKey(await c.prfWrappingKey(prf), await getMeta('prfWrap'), 'prf');
 }
 
-// ---------- first-time setup (this device starts a new household) ----------
-export async function setUpNewHousehold({ pin }) {
-  const key = await c.newHouseholdKey();
+// ---------- setting up this device ----------
+// Saves everything this phone needs to unlock: the household key wrapped by her PIN and
+// (later) her fingerprint, her device key pair, and the recovery wrap.
+async function saveLocalUnlock({ key, pin, deviceKeys, recoveryWrap }) {
   const salt = c.randomBytes(16);
   const rounds = c.PIN_ROUNDS;
-  const deviceKeys = await c.newDeviceKeyPair();
-  const recovery = c.newRecoveryKey();
-  await setMeta('deviceId', c.b64(c.randomBytes(9)));
+  await setMeta('deviceId', c.b64(c.randomBytes(9))); // for edit stamps (hlc), not the server's id
   await setMeta('pinSalt', c.b64(salt));
   await setMeta('pinRounds', rounds);
   await setMeta('pinWrap', await c.wrapHouseholdKey(await c.pinWrappingKey(pin, salt, rounds), key, 'pin'));
+  await setMeta('pinFails', { n: 0, until: 0 });
   await setMeta('deviceKeys', deviceKeys); // CryptoKey objects store directly in IndexedDB
-  await setMeta('recoveryWrap', await c.wrapHouseholdKey(await c.recoveryWrappingKey(recovery), key, 'recovery'));
+  if (recoveryWrap) await setMeta('recoveryWrap', recoveryWrap);
   await setMeta('setupDone', true);
-  return { key, recoveryText: c.formatRecoveryKey(recovery) };
+}
+
+// This device starts a new household.
+export async function setUpNewHousehold({ pin }) {
+  const key = await c.newHouseholdKey();
+  const recovery = c.newRecoveryKey();
+  await saveLocalUnlock({
+    key, pin, deviceKeys: await c.newDeviceKeyPair(),
+    recoveryWrap: await c.wrapHouseholdKey(await c.recoveryWrappingKey(recovery), key, 'recovery'),
+  });
+  return { key, recovery, recoveryText: c.formatRecoveryKey(recovery) };
+}
+
+// This device joins her household (paired, or restored from the sheet) with its own PIN.
+export async function setUpJoinedDevice({ key, pin, deviceKeys, recoveryWrap }) {
+  await saveLocalUnlock({ key, pin, deviceKeys, recoveryWrap });
 }
 
 // Adds fingerprint unlock after setup. Returns false if PRF isn't supported (PIN stays the lock).
@@ -98,8 +113,4 @@ export async function addFingerprint(key, userName) {
   await setMeta('prfWrap', await c.wrapHouseholdKey(await c.prfWrappingKey(prf), key, 'prf'));
   await setMeta('prf', true);
   return true;
-}
-
-export async function unlockWithRecovery(text) {
-  return c.unwrapHouseholdKey(await c.recoveryWrappingKey(c.parseRecoveryKey(text)), await getMeta('recoveryWrap'), 'recovery');
 }

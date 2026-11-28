@@ -396,12 +396,33 @@ Also:
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
 - [x] Tithe year starts the day after the Last Great Day
 - [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
-- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
+- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)? Her Galaxy S26 FE passed with room to spare (Nov 28: Today 1 ms, PIN 66 ms, PRF works). Suggest testing a low-cost phone before Phase 8 (friends).
+- [ ] Voice (Alexa) for hearing and adding schedule items: research after Phase 1 (see Ideas to research)
+- [ ] Email through Resend for invites, device links and backup alerts: decide by Phase 3 (see Ideas to research)
 - [x] Spending past her second tithe: the extra is recorded as her own money (Fix 13)
 - [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
 - [x] PIN: stays on the phone (Fix 6)
 - [x] Second tithe: rolls over each year and pays for any holy day (Fix 13)
 - [x] App name: Lifehack
+
+### Ideas to research (added Nov 28)
+
+**Voice, especially Alexa: hear the schedule and add to it.**
+- *How an Alexa skill works:* Alexa sends what she says to a web address of ours (the Worker) and reads back whatever text we return. Her Amazon account is linked to her Lifehack household once, through account linking (OAuth).
+- *Adding by voice works with encryption.* ("Alexa, tell Lifehack: doctor Tuesday at 2.") The Worker can lock the item with a household public key it can't unlock itself. It sits in an inbox until her phone pulls it, decrypts it and files it on the calendar. The Worker never keeps a readable copy.
+- *Reading the schedule aloud does not.* ("Alexa, what's my day?") The Worker would need a readable copy of whatever Alexa can say. That means choosing an opt-in "voice can read this" slice: for example, calendar titles and times only, never Health, Money or Tithes. The Worker could read that slice. Amazon also keeps voice recordings unless she turns that off.
+- *Other options to compare:* Google Assistant and Gemini on her Samsung, and Android app shortcuts once Lifehack is installed. A web app gets fewer voice hooks than a native app.
+- *When:* after Phase 1, since the calendar has to exist first. Research the Alexa Skills Kit's account linking, Amazon's certification rules for health-related skills, and whether an Echo Show's screen helps her more than spoken answers.
+
+**Email with Resend (magic links and alerts).**
+- *What email can't do here:* an emailed sign-in link can't open her data. The household key exists only on her devices and the recovery sheet, so a magic link can't replace the PIN, fingerprint or sheet.
+- *Where it could help:*
+  1. Sending the first setup link (the invite) by email instead of a text.
+  2. Sending an "add a device" link to Ray's own email address, so nobody reads a code aloud (fewer scam openings, Fix 2, 24).
+  3. Backup alerts when push fails: new device added, phone hasn't synced in 48 hours (Fix 19).
+  4. Friend invites in Phase 8.
+- *Costs:* the server would hold email addresses, which is new personal data (list it in the privacy note). Resend needs an API key, kept as a Worker secret. It also needs a sending domain we own, so the custom-domain decision comes first.
+- *When:* not needed for Phase 0–1. Decide by Phase 3 (helper alerts) or Phase 8 (friends).
 
 ### Changelog entry
 

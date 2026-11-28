@@ -3,6 +3,7 @@
 CREATE TABLE IF NOT EXISTS households (
   id TEXT PRIMARY KEY,
   seq INTEGER NOT NULL DEFAULT 0,          -- increases with every write; devices pull "everything after my cursor"
+  recovery_auth_hash TEXT UNIQUE,          -- SHA-256 of a secret derived from the recovery sheet; finds the household on restore (Fix 1, 16)
   created_at INTEGER NOT NULL
 );
 
@@ -14,6 +15,9 @@ CREATE TABLE IF NOT EXISTS devices (
   kind TEXT NOT NULL DEFAULT 'owner',      -- owner | helper
   public_key TEXT NOT NULL,                -- ECDH P-256, for wrapping the household key to this device
   created_at INTEGER NOT NULL,
+  approved_at INTEGER,                     -- null while a paired device waits for her Yes (Fix 2)
+  key_available_at INTEGER,                -- helpers get the household key 24 hours after approval
+  added_by TEXT,                           -- the device that approved it, or 'setup' / 'recovery'
   last_sync_at INTEGER,
   removed_at INTEGER
 );
@@ -27,6 +31,16 @@ CREATE TABLE IF NOT EXISTS key_wraps (
   PRIMARY KEY (household_id, wrapped_for, key_version)
 );
 
+-- Short-lived codes for adding a device (Fix 2). Only a hash of the code is kept.
+CREATE TABLE IF NOT EXISTS pair_invites (
+  code_hash TEXT PRIMARY KEY,
+  household_id TEXT NOT NULL REFERENCES households(id),
+  kind TEXT NOT NULL,                      -- owner | helper: what the new device will be
+  created_by TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_by TEXT                             -- the device that claimed it
+);
+
 CREATE TABLE IF NOT EXISTS records (
   household_id TEXT NOT NULL REFERENCES households(id),
   id TEXT NOT NULL,
@@ -38,3 +52,10 @@ CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (household_id, id)
 );
 CREATE INDEX IF NOT EXISTS records_by_seq ON records (household_id, seq);
+
+-- Request counts per device or address, per time window (Fix 21).
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  count INTEGER NOT NULL
+);
