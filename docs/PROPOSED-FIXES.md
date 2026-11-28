@@ -17,7 +17,9 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Build order (Nov 28):** the home-screen install (manifest, offline service worker, icon) moves to the **end of the build**, after Phase 8. Until then Lifehack is a plain website, so a refresh always shows the latest version (Fix 16, 18). Reminder pushes (Phase 1) need a service worker, so Phase 1 adds one that only receives pushes and caches nothing.
 - **Staging is deferred (Nov 28):** no separate staging database for now (Fix 20). Branch previews use the real Worker's database, so Claude tests with the local test server (app + Worker + in-memory database) before pushing, and nobody sets up a household on a preview.
 - **Work schedules (Nov 28):** she starts with **Schedule A** and taps **Add a schedule** for more, **up to 10** (A to J). There's no fixed number. Each schedule has its own **workdays** as well as its hours, on the same card: "Schedule A · 8:00 am – 4:45 pm · Mon–Fri". New schedules start as Monday to Friday, and any day can be turned on or off, because other users may not work Monday to Friday. Her saved schedules carry over as they are (Monday to Friday).
-- **Time off (PTO), planned (Nov 28):** tracked against her work schedule, with her balance now and by the Feast each year (Fix 25). Planned for Phase 2, not built yet.
+- **Time off (PTO), planned (Nov 28):** tracked against her work schedule, with her balance now and by the Feast each year; resets Dec 31 by default (a setting); company holidays separate; the holy-day Add fills in the Feast dates and asks which days are work days; days come off her balance only when they arrive (Fix 25). Planned for Phase 2, not built yet.
+- **Time zone (Nov 28):** setup asks for it (starting on the phone's own zone), and More → Settings → Time zone changes it. Today's date, sunset, reminders and every time shown use it, never UTC or the phone's zone by accident (a test checks this).
+- **Dates (Nov 28):** every date on screen is mm/dd/yyyy, with the weekday: "Saturday, 11/28/2026", "Sat 11/28/2026".
 - **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
 ---
@@ -269,17 +271,21 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 **Setting it up (Work → Time off):**
 
 > - **How it builds up**, one of:
->   - **All at once, at the start of the year** (on Jan 1 unless she picks another date, such as her work anniversary)
+>   - **All at once, on Jan 1**
 >   - **Every month, on day __** (1–28, or the last day)
 >   - **Every paycheck** (uses her pay schedule, so paydays are never typed)
 > - **Hours each time:** how many hours she gets each time it builds up (for example 80 once a year, 6.67 a month, or 3.08 a paycheck). Hours keep two decimals.
 > - **Hours I have now:** her balance today, from her pay stub or HR. Everything after today counts from this.
 > - **A full day off is __ hours** (8 unless she says otherwise).
+> - **At the end of the year (Dec 31):** **Unused time off goes away** (the default, from her) or **Unused time off carries over**, with an optional **most it can carry over: __ hours**. A setting she can change. The new year's balance starts Jan 1.
+> - **Company holidays:** a list of dates she enters (for example from her employer's holiday calendar). They're days off that never use time off, and they're never counted as workdays.
 
-**Logging time off:**
+**Adding time off.** **Add time off** first asks: **For a holy day** or **Other time off**.
 
-> - **Log time off** → pick the day → **Full day** or **Some hours** (in half hours, from 0.5 up to a full day). For several days, pick the first and last day: only her workdays are counted (the days of that week's schedule, Monday to Friday if no week is set), so a week off on a Monday-to-Friday schedule is 5 days, not 7.
-> - Days she doesn't work can't be logged. Days already logged show a check, and a second entry on the same day asks first.
+> - **For a holy day** → pick it (**Feast of Tabernacles** first, then the other holy days). Lifehack fills in the dates from the holy-day table (Fix 13): for the Feast, the first day of the Feast through the Last Great Day. Buttons on both ends add or remove a day (**+ Day before**, **− First day**, **+ Day after**, **− Last day**), because she usually leaves a couple of days early to travel.
+> - **Other time off** → pick the first and last day (one day is fine), then **Full day** or **Some hours** (in half hours, up to a full day) for a single day.
+> - **Which days use time off.** Lifehack then lists every day in the range with **Work day? Yes / No** next to each. The answers are filled in from her schedule: the days of the week's schedule when that week is set, otherwise the days of her usual schedule. Days she's scheduled off and company holidays start as **No**. She can flip any day. Only **Yes** days use time off, a full day each (or the hours she chose for a single day). The screen shows the total: "6 work days · 48 hrs."
+> - **Nothing is taken off her balance until the day arrives.** Until then those days are **planned**. Planned days can be changed or deleted, with undo. Days already logged show a check, and a second entry on the same day asks first.
 > - A day logged ahead of time is **planned**; it counts against what she'll have from the day it falls on. Any entry can be changed or deleted, with undo.
 > - **Today** says "Time off today" on a full day off, or "2 hours off today" under her work hours.
 
@@ -290,9 +296,9 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > **By the Feast (Fri, Oct 15, 2027): 62 hrs**
 > The Feast has 6 workdays (48 hrs)
 >
-> - **Now:** her starting hours plus everything that has built up through today, minus what she used through today.
-> - **After your planned days:** minus the days she's logged ahead.
-> - **By the Feast:** everything that builds up before the first day of the Feast, minus every day logged before it. The Feast dates come from the holy-day table (Fix 13), the first day of the Feast through the Last Great Day; "workdays" counts her workdays in that span (the days of her usual schedule). If the balance by the Feast is less than the Feast's workdays, the line turns amber: "16 hrs short of taking every Feast workday off." It's information only.
+> - **Now:** her starting hours plus everything that has built up through today, minus the days off that have arrived. Planned days don't count yet.
+> - **After your planned days:** what's left once every planned day has arrived.
+> - **By the Feast:** what she'll have the day before her Feast time off starts: everything that builds up before then, minus the days off before it (planned ones count, since they'll have arrived). If she has already planned her Feast days, it shows what they use: "Feast time off: 6 work days · 48 hrs. Left after: 14 hrs." If she hasn't, it counts the work days from the first day of the Feast through the Last Great Day. If she won't have enough, the line turns amber: "16 hrs short." It's information only. The year-end reset (if on) is counted, so a Feast in a new year starts from that year's balance.
 > - **Every year:** the Feast line always shows the coming Feast. The day after the Last Great Day, it moves to next year's.
 > - Tapping any number lists what's behind it: each accrual and each day off, by date.
 
@@ -300,16 +306,17 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 | Table | Key fields |
 | --- | --- |
-| pto_setup | method (yearly, monthly, paycheck), hoursEach (hundredths of an hour), yearlyOn (month, day), monthDay (1–28, -1 = last day), startHours, startDate, fullDayHours |
-| pto_used | date, hours (hundredths), full (yes/no), note |
+| pto_setup | method (yearly on Jan 1, monthly, paycheck), hoursEach (hundredths of an hour), monthDay (1–28, -1 = last day), startHours, startDate, fullDayHours, yearEnd (reset or carry), carryMax (hours, optional) |
+| pto_used | date, hours (hundredths), full (yes/no), groupId (one Add), holyDayId (for holy-day time off), note |
+| company_holidays | date, name |
 
-Balances are computed, never stored: `startHours` + accruals after `startDate` − time off after `startDate`, as of a date. Accrual dates come from `occurrences()` (Fix 10) for yearly and monthly, and from `paydays()` for every paycheck. A core module `pto.js` with tests: month ends, paydays, leap years, a range that spans a weekend, and the Feast balance.
+Balances are computed, never stored: `startHours` + accruals after `startDate` − time off after `startDate` that has arrived, as of a date, with the Dec 31 reset or carry-over cap applied each year. Dates use her time zone (Settings → Time zone). Accrual dates come from `occurrences()` (Fix 10) for yearly and monthly, and from `paydays()` for every paycheck. A core module `pto.js` with tests: month ends, paydays, leap years, a range that spans a weekend, and the Feast balance.
 
-**Questions to ask her before building:**
-- [ ] Does unused time off carry over into the next year, is there a cap, or does it reset (use it or lose it)? Until she says, it carries over with no cap.
-- [ ] For "all at once," which date: Jan 1, her work anniversary, or another?
-- [ ] Are company holidays separate (not taken from PTO)? If so, they need their own list so they don't count as workdays.
-- [ ] Does she take the day before the Feast off to travel? If so, "by the Feast" should be the balance before that day.
+**Answered (Nov 28):**
+- [x] Unused time off resets at the end of the year, but it's a setting (reset or carry over, with an optional cap).
+- [x] "All at once" is on Jan 1.
+- [x] Company holidays are separate from time off: their own list, never counted as workdays.
+- [x] She usually takes a couple of days before the Feast to travel: the holy-day Add fills in the Feast dates and lets her add or remove days on either side, and asks which days are work days.
 
 ### Fix 12 — Desktop layout
 

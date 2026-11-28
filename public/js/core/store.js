@@ -68,14 +68,16 @@ export async function saveSettings(s) { return put('settings', s, { id: SETTINGS
 
 // ---------- data use (Fix 4): counted on this phone, never synced ----------
 let queue = Promise.resolve();
+// Her time zone, kept in device meta so the lock screen and data use have it before unlock.
+export const homeZone = async () => (await getMeta('homeTz')) || Intl.DateTimeFormat().resolvedOptions().timeZone;
 function countUse(up, down) {
-  queue = queue.then(async () => setMeta('dataUse', addUse(await getMeta('dataUse'), up, down))).catch(() => {});
+  queue = queue.then(async () => setMeta('dataUse', addUse(await getMeta('dataUse'), up, down, new Date(), await homeZone()))).catch(() => {});
   return queue;
 }
 
 export async function dataUseThisMonth(now = new Date()) {
   const u = await getMeta('dataUse');
-  const month = monthOf(now);
+  const month = monthOf(now, await homeZone());
   if (!u) return { month, up: 0, down: 0, requests: 0, last: null };
   if (u.month === month) return u;
   return { month, up: 0, down: 0, requests: 0, last: { month: u.month, up: u.up, down: u.down, requests: u.requests } };

@@ -9,8 +9,8 @@ const t12 = (h) => formatTime(h);
 const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 const usd = (v) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const usd0 = (v) => usd(v).replace('.00', '');
-const shortDate = (iso) => { const { y, m, d } = parseISO(iso); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); };
-const dayName = (iso) => { const { y, m, d } = parseISO(iso); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
+// Dates are mm/dd/yyyy, from the app's core (dates.js shortDate / longDate).
+const dayName = shortDate;
 
 // ---------- sample data ----------
 const PRESETS = [
@@ -291,7 +291,7 @@ S.add = () => {
 
 S.work = () => {
   const wk = weekStart(TODAY);
-  const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).split(',')[0])}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
+  const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
   const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
   const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
     <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';

@@ -59,10 +59,16 @@ export function hhmmToMinutes(hhmm) {
   return h * 60 + m;
 }
 
-export function longDate(iso) {
+// Every date on screen is mm/dd/yyyy (her choice, Nov 28), with the weekday in front.
+const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export function mdy(iso) {
   const { y, m, d } = parseISO(iso);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  return `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}/${y}`;
 }
+// 'Saturday, 11/28/2026'
+export function longDate(iso) { return `${DOW_LONG[weekday(iso)]}, ${mdy(iso)}`; }
+// 'Sat 11/28/2026'
+export function shortDate(iso) { return `${DOW_LONG[weekday(iso)].slice(0, 3)} ${mdy(iso)}`; }
 
 // A local date and time in an IANA time zone, as UTC milliseconds (for reminders, Fix 11:
 // worked out on the phone in her home time zone). Daylight saving is handled by asking Intl

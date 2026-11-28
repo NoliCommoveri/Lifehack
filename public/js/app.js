@@ -6,12 +6,12 @@ import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
 import { createClock } from './core/hlc.js';
 import { qrSvg, canScan, scanQr } from './qr.js';
-import { todayIn, addDays, weekday, longDate, formatTime, daysInMonth } from './core/dates.js';
+import { todayIn, addDays, weekday, longDate, shortDate, formatTime, daysInMonth } from './core/dates.js';
 import { KINDS, REPEATS, REMINDS, expand, mark, move, skip, toAsk, recentTitles, repeatId, repeatLabel } from './core/events.js';
 import { sunsetLocal } from './core/sunset.js';
 import { bytesText } from './core/datause.js';
 import { buildReminders } from './core/reminders.js';
-import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
+import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION, US_ZONES, zoneName, phoneTimeZone } from './config.js';
 import { icon } from './icons.js';
 import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
 import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate, workDays, daysText, DAY_SHORT } from './core/work.js';
@@ -57,7 +57,12 @@ function serverError(e) {
   if (/letters and numbers|used in recovery keys/.test(e?.message || '')) return e.message;
   return 'Something went wrong (' + (code || 'unknown') + '). Please try again.';
 }
-const when = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+// A moment (ms), in her time zone: "Sat 11/28/2026, 8:30 am".
+const when = (ms) => {
+  const t = new Date(ms).toLocaleString('en-CA', { timeZone: zone(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const [, iso, hhmm] = /^(\d{4}-\d{2}-\d{2}),? (\d{2}:\d{2})/.exec(t);
+  return `${shortDate(iso)}, ${formatTime(hhmm)}`;
+};
 const sixDigits = (code) => code.slice(0, 3) + ' ' + code.slice(3);
 function toast(text) {
   const t = document.createElement('div');
@@ -75,6 +80,7 @@ async function start() {
   // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
   const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
   if (pairCode) history.replaceState(null, '', location.pathname);
+  st.homeTz = await store.getMeta('homeTz');
   if (await store.getMeta('setupDone')) return set({ screen: 'lock', prf: !!(await store.getMeta('prf')) });
   if (await account.pendingPair()) return showJoinWait();
   if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
@@ -99,6 +105,8 @@ async function afterUnlock(key) {
   // settings yet can't overwrite them with defaults.
   const settings = (await store.getSettings()) || { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER };
   st.settings = settings;
+  st.homeTz = settings.home.timeZone;
+  store.setMeta('homeTz', settings.home.timeZone); // for the lock screen and data use
   await loadWork();
   await loadEvents();
   st.remindersOn = !!(await store.getMeta('remindersOn'));
@@ -301,7 +309,9 @@ async function pinMessage(code) {
 }
 
 // ---------- screens ----------
-function today() { return todayIn(st.settings?.home?.timeZone || DEFAULT_HOME.timeZone); }
+// Her time zone: from settings once unlocked; before that, the copy kept on this phone.
+function zone() { return st.settings?.home?.timeZone || st.homeTz || DEFAULT_HOME.timeZone; }
+function today() { return todayIn(zone()); }
 
 function screenHtml() {
   switch (st.screen) {
@@ -387,6 +397,7 @@ function screenHtml() {
     case 'approved': return withMenu('Added', 'phone', approvedHtml());
     case 'testSheet': return withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings');
     case 'reminders': return withMenu('Reminders', 'bell', remindersHtml(), 'settings');
+    case 'tz': return withMenu('Time zone', 'gear', tzHtml(), st.firstRun ? null : 'settings');
     default:
       return '';
   }
@@ -492,7 +503,7 @@ function recoveryHtml() {
     <div class="card stack"><p class="label">Lifehack recovery key</p><div class="recovery">${groups}</div>
       ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a square code')}
       <p class="small center">A new phone can scan this square instead of typing the letters.</p>
-      <p class="small">Printed ${esc(longDate(todayIn(DEFAULT_HOME.timeZone)))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
+      <p class="small">Printed ${esc(longDate(today()))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
     <button class="btn main noprint" data-act="print">Print this sheet</button>
     <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
 }
@@ -500,7 +511,7 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders'];
+    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz'];
     const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && st.screen === 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
@@ -651,7 +662,7 @@ function moreHtml() {
   </main>`;
 }
 
-const shortDay = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
+const shortDay = shortDate; // 'Sat 11/28/2026'
 
 // ---------- pay schedule (her setup) ----------
 // She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
@@ -696,11 +707,24 @@ function dataUseHtml() {
     <p class="small muted">What this phone sent and got while syncing, on Wi-Fi and mobile data together. Lifehack should use under 2 MB a month.</p></section>`;
 }
 
+// Her time zone: Today's date, sunset, reminders and times all use it. It starts as the phone's.
+function tzHtml() {
+  const cur = st.settings.home.timeZone, phone = phoneTimeZone();
+  const zones = US_ZONES.some(([z]) => z === phone) ? US_ZONES : [[phone, zoneName(phone)], ...US_ZONES];
+  const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  return `<main class="screen">
+    <p>${st.firstRun ? 'Last thing: which time zone do you live in? ' : ''}Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
+    <div class="stack">${zones.map(([z, label]) => `<button class="chip" data-act="setTz" data-tz="${esc(z)}" aria-pressed="${z === cur}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(label)}${z === phone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+    ${st.firstRun ? `<button class="btn main" data-act="setTz" data-tz="${esc(cur)}">Keep ${esc(zoneName(cur))}</button>` : ''}
+  </main>`;
+}
+
 function settingsHtml() {
   const s = st.settings, h = s.home;
   const buffers = [10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="buffer" data-m="${m}" aria-pressed="${s.sunsetBuffer === m}">${m} min</button>`).join('');
   return `<main class="screen">
     <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="go" data-to="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(zoneName(h.timeZone))}${h.timeZone !== phoneTimeZone() ? ` · this phone is set to ${esc(zoneName(phoneTimeZone()))}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
     <section class="card stack"><p class="label">Home, for sunset</p>
       <div>Zip ${esc(h.zip || '')} · ${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}</div>
       <button class="btn2" data-act="locate">Use where I am now</button>
@@ -829,6 +853,17 @@ root.addEventListener('click', async (e) => {
     }
     if (act === 'lock') return lockNow();
     if (act === 'reminders') return openReminders();
+    if (act === 'setTz') {
+      const tz = b.dataset.tz;
+      st.settings.home = { ...st.settings.home, timeZone: tz };
+      st.homeTz = tz;
+      await store.saveSettings(st.settings);
+      await store.setMeta('homeTz', tz);
+      remindersChanged(); // reminder times move with the zone
+      toast(`Time zone: ${zoneName(tz)}.`);
+      if (st.firstRun) { st.firstRun = false; return set({ screen: 'today' }); }
+      return render();
+    }
     if (act === 'remindOn') { try { return await busy(turnOnReminders); } catch (err) { return set({ msg: err.code ? serverError(err) : "Couldn't turn on reminders: " + err.message }); } }
     if (act === 'remindOff') { try { return await busy(turnOffReminders); } catch (err) { return set({ msg: serverError(err) }); } }
     if (act === 'remindTest') {
@@ -881,8 +916,9 @@ root.addEventListener('click', async (e) => {
     if (act === 'payWeekend') { st.payDraft.weekend = b.dataset.w; return render(); }
     if (act === 'paySave' || act === 'payLater') {
       if (act === 'paySave') { const { frequency, lastPaid, days, day, weekend } = st.payDraft; st.settings.pay = { frequency, lastPaid, days, day, weekend }; await store.saveSettings(st.settings); toast('Pay schedule saved.'); }
-      const back = st.firstRun ? 'today' : 'settings'; st.firstRun = false; st.payDraft = null;
-      return set({ screen: back });
+      st.payDraft = null;
+      if (st.firstRun) return set({ screen: 'tz' }); // then her time zone
+      return set({ screen: 'settings' });
     }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (await calendarAction(act, b)) return;
@@ -1271,8 +1307,8 @@ function remindersHtml() {
 function locate() {
   if (!navigator.geolocation) return toast("This phone can't share its location.");
   navigator.geolocation.getCurrentPosition(async (p) => {
-    st.settings.home = { ...st.settings.home, zip: '', lat: p.coords.latitude, lng: p.coords.longitude, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-    await store.saveSettings(st.settings); render(); toast('Home updated.');
+    st.settings.home = { ...st.settings.home, zip: '', lat: p.coords.latitude, lng: p.coords.longitude };
+    await store.saveSettings(st.settings); render(); toast('Home updated. Your time zone stays the same; change it in Time zone.');
   }, () => toast("Couldn't get your location. Your home stays the same."), { enableHighAccuracy: false, timeout: 15000 });
 }
 

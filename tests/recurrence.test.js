@@ -46,3 +46,10 @@ test('plain words', () => {
   assert.equal(describe({ freq: 'weekly', interval: 2 }), 'Every 2 weeks');
   assert.equal(describe({ freq: 'monthly' }), 'Every month');
 });
+
+test('dates show as mm/dd/yyyy', async () => {
+  const { mdy, longDate, shortDate } = await import('../public/js/core/dates.js');
+  assert.equal(mdy('2026-11-28'), '11/28/2026');
+  assert.equal(longDate('2026-12-04'), 'Friday, 12/04/2026');
+  assert.equal(shortDate('2027-01-01'), 'Fri 01/01/2027');
+});

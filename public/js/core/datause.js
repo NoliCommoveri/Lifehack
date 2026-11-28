@@ -4,11 +4,13 @@
 
 export const HEADER_BYTES = 600; // a request and its answer's headers, roughly, each way together
 
-export const monthOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+// The month in her time zone, not the phone's or UTC.
+export const monthOf = (d = new Date(), timeZone = 'America/New_York') =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
 
 // Adds one request to this month's total. Keeps this month and last month.
-export function addUse(usage, up, down, now = new Date()) {
-  const month = monthOf(now);
+export function addUse(usage, up, down, now = new Date(), timeZone) {
+  const month = monthOf(now, timeZone);
   const u = usage && usage.month === month ? { ...usage } : { month, up: 0, down: 0, requests: 0, last: usage?.month ? { month: usage.month, up: usage.up, down: usage.down, requests: usage.requests } : usage?.last ?? null };
   u.up += up; u.down += down; u.requests += 1;
   return u;

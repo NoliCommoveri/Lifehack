@@ -15,6 +15,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Everything saved on the phone is encrypted (AES-GCM, WebCrypto). Only a date index stays plain, and it never leaves the phone.
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
 - More → Settings: pay schedule, home location, sunset buffer, phones and tablets, reminders, data use, test my recovery sheet, print a new recovery sheet, phone check, lock now.
+- **Time zone:** setup asks for it (starting on the phone's own), and **More → Settings → Time zone** changes it. Every date and time uses it. Dates show as mm/dd/yyyy.
 - **Data use** (Fix 4): More → Settings shows what this phone used syncing this month (and last month). /ops shows the monthly total for all devices.
 - **Work schedules:** she starts with Schedule A and taps **Add a schedule** for more, up to 10. Each schedule has its own hours and its own days ("8:00 am – 4:45 pm · Mon–Fri"), set on the same screen.
 - **Restore a phone** (Fix 1, 16): on a new or wiped phone, **I already use Lifehack → Use my recovery sheet**, type or scan the sheet, choose a PIN, and everything comes back from the server. A separate secret from the sheet finds her household; the server keeps only its hash.
