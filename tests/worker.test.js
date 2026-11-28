@@ -2,14 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from './fake-d1.js';
+import { applyPending } from '../worker/src/migrate.js';
 
 const ORIGIN = 'https://lifehack.meta-suchon66.workers.dev';
 function setup() {
   const env = { DB: fakeD1(), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
+  const migrated = applyPending(env.DB); // as Ray's Apply pending on /ops would
   const call = async (method, path, { body, token, secret, ip } = {}) => {
     const headers = { Origin: ORIGIN, 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (secret) headers['X-Setup-Secret'] = secret;
+    await migrated;
     if (ip) headers['CF-Connecting-IP'] = ip;
     const res = await worker.fetch(new Request('https://api.example' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
     return { status: res.status, data: await res.json(), headers: res.headers };
@@ -88,7 +91,7 @@ test('pages outside /api/ are served from the app files', async () => {
 
 test('without the sync database, the API says sync is not set up', async () => {
   const health = await worker.fetch(new Request('https://x.example/api/health'), {});
-  assert.deepEqual(await health.json(), { ok: true, sync: false });
+  assert.deepEqual(await health.json(), { ok: true, sync: false, maintenance: false });
   const res = await worker.fetch(new Request('https://x.example/api/sync', { method: 'POST', body: '{}' }), {});
   assert.equal(res.status, 503);
 });
@@ -220,15 +223,4 @@ test('claiming codes is limited per address', async () => {
   const { call } = setup();
   for (let i = 0; i < 20; i++) await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } });
   assert.equal((await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } })).status, 429);
-});
-
-test('the Worker builds its own tables on a new, empty database, once', async () => {
-  const { call, env } = setup();
-  assert.equal((await call('GET', '/api/health')).data.sync, true);
-  const v = await env.DB.prepare('SELECT MAX(version) AS v FROM schema_migrations').first();
-  const { MIGRATIONS } = await import('../worker/src/migrations.js');
-  assert.equal(v.v, MIGRATIONS.at(-1).version);
-  assert.equal((await newHousehold(call)).status, 201);
-  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM schema_migrations').first();
-  assert.equal(n.n, MIGRATIONS.length);
 });

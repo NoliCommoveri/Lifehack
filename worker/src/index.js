@@ -2,7 +2,8 @@
 // under /api/ from the same address, so the app needs no separate API URL.
 // Phase 0 API: create a household, restore from the recovery sheet, pair devices, sync records.
 // Every record body and every wrapped key is made on the phone; this code never sees her data.
-import { migrate } from './migrations.js';
+import { schemaReady } from './gate.js';
+import { handleOps } from './ops.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -19,6 +20,8 @@ const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L,
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // /ops: Ray's page for database updates and health (ops.js). Its own cookie and CSP.
+    if (url.pathname === '/ops' || url.pathname.startsWith('/ops/')) return handleOps(request, env);
     // Everything outside /api/ is the app itself.
     if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     const cors = corsHeaders(request, env);
@@ -26,9 +29,12 @@ export default {
     try {
       const route = `${request.method} ${url.pathname}`;
       let res;
-      if (env.DB) await migrate(env.DB); // builds or updates the tables after a deploy
-      if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB });
+      // Between a deploy and Apply pending on /ops, the database is older than the code:
+      // the API pauses (the app treats it like being offline) until they match (gate.js).
+      const ready = env.DB ? await schemaReady(env.DB) : false;
+      if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB && ready, maintenance: !!env.DB && !ready });
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
+      else if (!ready) res = json({ error: 'maintenance' }, 503, { 'Retry-After': '300' });
       else if (ROUTES[route]) res = await ROUTES[route](request, env);
       else res = json({ error: 'not_found' }, 404);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);

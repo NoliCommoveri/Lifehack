@@ -52,9 +52,9 @@ Her fingerprint login is tied to the address. Moving to a custom domain later me
 
 Her phone check (Galaxy S26 FE, Chrome 158) passed: fingerprint protection (PRF) works, PIN unlock 66 ms, Today 1 ms. Don't do her real setup until sync, pairing and restore are built; until then her data would live only in that phone's Chrome.
 
-## Turn on sync (when you're ready, about 5 minutes, all in the browser)
+## Turn on sync (about 5 minutes, all in the browser)
 
-No commands. The Worker builds its own database tables the first time it runs.
+No commands, anywhere.
 
 **1. Create the database.** At dash.cloudflare.com:
 1. In the left menu, open **Storage & databases** → **D1 SQL database**.
@@ -62,17 +62,42 @@ No commands. The Worker builds its own database tables the first time it runs.
 3. Name it `lifehack` and tap **Create**.
 4. On the database's page, copy the **Database ID** (a long string of letters, numbers and dashes) and send it to Claude.
 
-**2. Make the invite secret.**
-1. In the left menu, open **Workers & Pages** and tap **lifehack**.
-2. Tap **Settings** → **Variables and Secrets** → **Add**.
-3. Set **Type** to **Secret**, **Variable name** to `SETUP_SECRET`, and **Value** to a long random password (30+ letters and numbers; your password manager's "generate" works). Save it in your password manager too, because it's her invite code.
+**2. Add two secrets.** In the left menu, open **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets**. Then, for each of these:
+1. Tap **Add**.
+2. Set **Type** to **Secret**.
+3. Fill in the name and value below.
 4. Tap **Deploy**.
 
-**3. Claude does the rest.** Claude adds the database ID to `wrangler.jsonc` and opens a pull request. Merge it on github.com. Then https://lifehack.meta-suchon66.workers.dev/api/health should say `"sync":true`.
+The two secrets:
+- `SETUP_SECRET`: a long random password (30+ letters and numbers; your password manager's "generate" works). It's her invite code, so save it in your password manager.
+- `OPS_TOKEN`: a different long random password. It signs you in to the ops page. Save it too.
 
-**4. Her setup link** is `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by the secret. Open it on her phone, in Chrome, when you sit down with her.
+**3. Claude connects the database.** Claude adds the ID to `wrangler.jsonc` and opens a pull request. Merge it on github.com.
+
+**4. Build the tables.** Once it has deployed (a minute or two):
+1. Open https://lifehack.meta-suchon66.workers.dev/ops.
+2. Sign in with `OPS_TOKEN`.
+3. Tap **Apply pending**.
+4. The page should say **Database is up to date. Sync is working.**
+
+**5. Her setup link** is `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by `SETUP_SECRET`. Open it on her phone, in Chrome, when you sit down with her.
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
+
+## Ops page (/ops)
+
+https://lifehack.meta-suchon66.workers.dev/ops is your control page. It's the same setup as KennelOS. You sign in with `OPS_TOKEN`, and it runs no scripts.
+- **Database updates:** each migration shows as applied, pending, drifted or orphaned. **Apply pending** applies the new ones. After a merge that changes the database, Claude will tell you to tap it. Until you do, the app's syncing pauses (it says "being updated") and nothing is lost.
+- **Health:**
+  - whether the database is connected
+  - whether each secret is set
+  - the database version
+  - devices signed in
+  - devices waiting for her Yes, and helpers in their 24-hour wait
+  - **devices that haven't synced in 48 hours**
+  - when any device last synced
+
+It shows counts only. It can't read her records, because they're encrypted on her phone.
 
 ## Layout
 
@@ -85,7 +110,7 @@ public/js/core/                     data, sync, encryption, calculations; never 
 public/vendor/                      Dexie, qrcode-generator and the Atkinson Hyperlegible font (no CDN at runtime)
 public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
 public/prototype/                   clickable prototype (Claude rebuilds it with public/prototype/build.mjs)
-worker/                             API code; the database builds itself from worker/src/migrations.js
+worker/src/index.js                 the API; worker/src/ops.js is /ops; worker/src/migrations/ the numbered database updates
 tests/                              run by GitHub on every push
 tools/dev-server.mjs                Claude's local test server: app + Worker + in-memory database
 ```

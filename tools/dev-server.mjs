@@ -1,16 +1,18 @@
 // Runs Lifehack on this computer: the app from public/ and the real Worker code for /api/,
 // with an in-memory database (Node's built-in SQLite). Data is gone when it stops.
-//   node tools/dev-server.mjs            → http://localhost:8787  (invite: /#invite=dev)
+//   node tools/dev-server.mjs   → http://localhost:8787 (invite /#invite=dev, /ops token dev)
 // Node 22+. Same security headers as Cloudflare (public/_headers).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from '../tests/fake-d1.js';
+import { applyPending } from '../worker/src/migrate.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const root = new URL('../public/', import.meta.url).pathname;
-const env = { DB: fakeD1(), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
+const env = { DB: fakeD1(), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', OPS_TOKEN: process.env.OPS_TOKEN || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
+if (!process.env.NO_MIGRATE) await applyPending(env.DB); // what Apply pending on /ops does
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 
 // The "/*" block of public/_headers applies to every response.
@@ -24,7 +26,7 @@ for (const line of headersFile.split('\n').slice(1)) {
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.startsWith('/api/') || url.pathname === '/ops' || url.pathname.startsWith('/ops/')) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const body = chunks.length ? Buffer.concat(chunks) : undefined;

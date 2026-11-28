@@ -45,6 +45,7 @@ function serverError(e) {
   const code = e?.code || e?.message;
   if (code === 'offline') return "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again.";
   if (code === 'sync_not_set_up') return "Syncing isn't turned on yet. Ray needs to finish that first.";
+  if (code === 'maintenance') return 'Lifehack is being updated. Please try again in a few minutes.';
   if (code === 'slow_down') return 'Too many tries. Please wait an hour, then try again.';
   if (code === 'bad_code') return "That code didn't work. Codes work once, for 15 minutes. Check it, or make a new one on the other phone.";
   if (code === 'NO_HOUSEHOLD') return "That sheet didn't open Lifehack. Check each group of letters and numbers and try again.";

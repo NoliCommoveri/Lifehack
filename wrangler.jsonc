@@ -7,14 +7,14 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/ops", "/ops/*"]
   },
   "vars": {
     "ALLOWED_ORIGIN": "https://lifehack.meta-suchon66.workers.dev"
   }
 
   // Sync database: Ray creates it in the Cloudflare dashboard (README, "Turn on sync")
-  // and sends Claude its Database ID. Claude adds this line with that id. The Worker
-  // builds its own tables (worker/src/migrations.js); nobody runs SQL or commands.
+  // and sends Claude its Database ID. Claude adds this line with that id. Ray then
+  // applies the tables from /ops (Apply pending); nobody runs SQL or commands.
   // ,"d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "PASTE_ID_HERE" }]
 }

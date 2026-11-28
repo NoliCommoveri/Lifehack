@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeD1 } from './fake-d1.js';
+import worker from '../worker/src/index.js';
+
+const go = (env, path, { method = 'GET', form, cookie } = {}) => {
+  const headers = {};
+  if (cookie) headers.Cookie = cookie;
+  const body = form ? new URLSearchParams(form) : undefined;
+  return worker.fetch(new Request('https://lifehack.example' + path, { method, headers, body, redirect: 'manual' }), env);
+};
+async function signIn(env) {
+  const res = await go(env, '/ops/login', { method: 'POST', form: { token: env.OPS_TOKEN } });
+  assert.equal(res.status, 303);
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
+test('/ops stays closed until OPS_TOKEN is set, and says how to set it', async () => {
+  const res = await go({ DB: fakeD1() }, '/ops');
+  assert.equal(res.status, 503);
+  assert.match(await res.text(), /Variables and Secrets/);
+});
+
+test('/ops needs the token; a wrong one is refused', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  assert.match(await (await go(env, '/ops')).text(), /Ops token/);
+  assert.match(await (await go(env, '/ops/login', { method: 'POST', form: { token: 'nope' } })).text(), /did not match/);
+  assert.match(await (await go(env, '/ops', { cookie: 'ops_session=123.abc' })).text(), /Ops token/);
+  const cookie = await signIn(env);
+  assert.match(cookie, /^ops_session=\d+\.[0-9a-f]{64}$/);
+});
+
+test('Apply pending on /ops builds the database, then the API and health work', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken', SETUP_SECRET: 's' };
+  const cookie = await signIn(env);
+  let html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /API is paused/);
+  assert.match(html, /Apply pending \(1\)/);
+  assert.match(html, /Secret <code>SETUP_SECRET<\/code> set<\/td><td><span class="ok">yes/);
+
+  html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
+  assert.match(html, /Applied <code>0001<\/code> schema/);
+  assert.match(html, /Database is up to date/);
+  assert.match(html, /Not synced in 48 hours/);
+  assert.match(html, /Apply pending \(0\)/);
+
+  const created = await worker.fetch(new Request('https://x.example/api/households', { method: 'POST', headers: { 'X-Setup-Secret': 's' },
+    body: JSON.stringify({ deviceName: 'Phone', publicKey: 'pk', recoveryWrap: 'w', recoveryAuth: 'a' }) }), env);
+  assert.equal(created.status, 201);
+  html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /<code>households<\/code><\/td><td>1</);
+  assert.doesNotMatch(html, /Phone/, 'no device names on /ops');
+});
+
+test('/ops allows no script', async () => {
+  const res = await go({ OPS_TOKEN: 't' }, '/ops');
+  assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.doesNotMatch(res.headers.get('content-security-policy'), /script-src/);
+});
