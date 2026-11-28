@@ -257,6 +257,11 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
 .htabs .chip .ic { flex: none; }
 .weekday { padding: 0.8rem var(--pad); }
+button.icard.biblebar { background: var(--tint-purple); border-color: transparent; }
+button.icard.biblebar > .ic { color: var(--accent-deep); }
+.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.45rem; }
+.chgrid .chip { padding: 0; }
+button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row; background: var(--surface); border: 1px solid var(--line); }
 
 </style>
 <div id="app" class="app"></div>
@@ -985,6 +990,31 @@ const TYPES = [
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
   { name: 'Type my own', ic: 'list', tint: 't-green', reasons: null },
 ];
+// Bible study: every book with its chapter count.
+const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
+const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
+const BOOKS = OT.concat(NT);
+const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
+// Groceries: a sample week of prices per store ([price, tag, unit]).
+const STORES = [{ id: 'k', name: 'Kroger', src: "Kroger's API" }, { id: 'p', name: 'Publix', src: 'AI web search' }, { id: 'w', name: 'Walmart', src: 'AI web search' }];
+const RULES = ['Anything', 'Deals only', 'BOGO only', 'No meat'];
+const MEAT = new Set(['Chicken thighs']);
+const PRICES = {
+  'Chicken thighs': { k: [1.99, 'Sale', '/lb'], p: [2.29, 'Sale', '/lb'], w: [2.17, '', '/lb'] },
+  Bananas: { k: [0.49, 'Sale', '/lb'], p: [0.69, '', '/lb'], w: [0.52, '', '/lb'] },
+  Milk: { k: [2.99, '', ''], p: [3.49, '', ''], w: [2.84, '', ''] },
+  Eggs: { k: [3.49, 'Sale', ''], p: [3.99, '', ''], w: [3.62, '', ''] },
+  Cereal: { k: [3.99, '', ''], p: [4.99, 'BOGO', ''], w: [3.48, '', ''] },
+  'Pasta sauce': { k: [2.79, '', ''], p: [3.49, 'BOGO', ''], w: [2.68, '', ''] },
+};
+const RECIPES = [
+  { name: "Grandma's pound cake", from: 'From a photo', tags: 'cake, dessert' },
+  { name: 'Lemon bars', from: 'From a link', tags: 'dessert' },
+  { name: 'Banana bread', from: 'Typed in', tags: 'bread, dessert, bananas' },
+  { name: 'Chicken and rice', from: 'From a link', tags: 'supper, chicken' },
+  { name: 'Peach cobbler', from: 'From a photo', tags: 'dessert, peaches' },
+];
+const FEAST_CATS = ['Lodging', 'Food', 'Travel', 'Entertainment', 'Gifts', 'Other'];
 const DESSERTS = ['Pecan pie', 'Banana bread', 'Lemon bars', 'Peach cobbler', 'Coconut cake', 'Pound cake', 'Sweet potato pie'];
 
 const st = {
@@ -1024,7 +1054,13 @@ const st = {
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', year: '2022' }, { what: 'Gallbladder removal', who: 'General surgeon', year: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', year: '2015' }],
-  winterFridays: true, weekTpl: 'D',
+  winterFridays: false, winterAsked: false, weekTpl: 'D',
+  bible: { testament: 'ot', book: null,
+    marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
+    log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
+  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { k: 'No meat', p: 'BOGO only', w: 'Anything' }, gSearched: false, gFewer: false, rSearch: '',
+  payoff: { amt: 1000, card: 1, months: 6 }, expOpen: false, expCat: 'Food',
+  bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
   sel: TODAY, calMonth: '2026-12', calView: 'month', marks: {}, moving: null, offerNext: null, remindersOn: true,
   add: null, pad: '', undo: null, noteFor: null,
@@ -1128,18 +1164,22 @@ const S = {};
 
 S.lock = () => `<main class="screen center" style="min-height:100dvh">
   <div class="lockmark">${icon('lock', 36)}</div><div class="date">${esc(longDate(TODAY))}</div><h1>Lifehack is locked</h1>
-  <button class="btn main row" style="align-items:center;justify-content:center" data-act="unlock">${icon('fingerprint', 30)} Unlock with fingerprint</button>
-  <p class="muted">In the app, this uses the fingerprint you use for your phone. Here, just tap it.</p></main>`;
+  ${st.pinMode ? `<p>Enter your 6-digit PIN</p><div class="dots">${[0, 1, 2, 3, 4, 5].map((i) => `<span class="${i < st.pin.length ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => k ? `<button data-act="pinKey" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<button class="blank" tabindex="-1" aria-hidden="true"></button>').join('')}</div>
+    <button class="link" data-act="pinMode" data-on="">Use my fingerprint instead</button><p class="muted small">Prototype: any 6 digits open it.</p>`
+  : `<button class="btn main row" style="align-items:center;justify-content:center" data-act="unlock">${icon('fingerprint', 30)} Unlock with fingerprint</button>
+  <p class="muted">In the app, this uses the fingerprint you use for your phone. Here, just tap it.</p>
+  <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}</main>`;
 
 S.today = () => {
   const sun = sunset(TODAY), bv = billsView(), tv = titheView();
   const nextEv = [...st.events].filter((e) => e.date >= TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
   const last = st.readings[st.readings.length - 1];
-  const soonMed = [...st.meds].sort((a, b) => runsOut(a).localeCompare(runsOut(b)))[0];
   return shell('Lifehack', 'home', `<main class="screen">
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(TODAY))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(t12(sun))}</span></div></section>
     ${askCard()}
+    ${winterAsk()}
     ${workCard(TODAY)}
     ${comingUp()}
     <div class="grid2">
@@ -1148,7 +1188,7 @@ S.today = () => {
       <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'This morning' : shortDate(last.date)}</div></button>
       <button class="icard" data-go="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div><strong>${tv.days}</strong> days to the Feast</div><div class="muted">Second tithe <span class="money">${usd0(tv.balance)}</span></div></button>
     </div>
-    <button class="icard" data-go="health" data-tab="meds">${icon('shield', 28)}<div class="body"><div class="title">Refills</div><div class="muted">${esc(soonMed.name.split(' ')[0])} ${soonMed.name.includes(' ') ? soonMed.name.split(' ').slice(1, 2).join(' ') : ''} runs out about ${esc(shortDate(runsOut(soonMed)))}</div></div><span class="chev">${icon('chevron')}</span></button>
+    ${bibleBar()}
   </main>`);
 };
 
@@ -1161,6 +1201,118 @@ function askCard() {
   const n = st.offerNext;
   return cards + (n ? `<section class="card stack"><div><strong>Put the next ${esc(n.who)} visit on your calendar?</strong></div>
     <div class="row"><button class="btn" data-act="offerYes">Pick a day</button><button class="btn2" data-act="offerNo">No, thanks</button></div></section>` : '');
+}
+
+// Fix 11b: asks before switching Fridays to her earliest schedule.
+function winterAsk() {
+  if (st.winterFridays || st.winterAsked) return '';
+  const fri = TODAY, sun = sunset(fri);
+  return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(sun))}.</strong> Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))}. Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
+    <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes, switch</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
+}
+
+// ---------- Bible study ----------
+const doneOf = (name) => (st.bible.marks[name] || []).length;
+const chName = (book, ch) => `${book === 'Psalms' ? 'Psalm' : book} ${ch}`;
+function nextChapter() {
+  const last = st.bible.log[st.bible.log.length - 1];
+  if (!last) return { book: 'Genesis', ch: 1 };
+  const i = BOOKS.findIndex(([b]) => b === last.book);
+  if (last.ch < BOOKS[i][1]) return { book: last.book, ch: last.ch + 1 };
+  const nb = BOOKS[(i + 1) % BOOKS.length];
+  return { book: nb[0], ch: 1 };
+}
+// The bar at the bottom of Today: what she studied last; tap to log the next.
+function bibleBar() {
+  const last = st.bible.log[st.bible.log.length - 1];
+  return `<button class="icard biblebar" data-go="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
+    <div>${last ? `Last studied <strong>${esc(chName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? esc(last.date === TODAY ? 'Today' : dayName(last.date)) + ' · ' : ''}Tap to log today's study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+S.bible = () => {
+  const b = st.bible, n = nextChapter(), last = b.log[b.log.length - 1];
+  const sum = (list) => list.reduce((a, [nm]) => a + doneOf(nm), 0), all = (list) => list.reduce((a, [, c]) => a + c, 0);
+  const booksDone = BOOKS.filter(([nm, c]) => doneOf(nm) === c).length;
+  const cur = b.book ? BOOKS.find(([nm]) => nm === b.book) : null;
+  let body;
+  if (cur) {
+    const set = new Set(b.marks[cur[0]] || []);
+    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="bookClose">‹ All books</button><div style="text-align:right"><strong>${esc(cur[0])}</strong><div class="muted small">${set.size} of ${cur[1]} chapters</div></div></div>
+      <div class="chgrid">${range1(cur[1]).map((c) => `<button class="chip" data-act="chToggle" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="Chapter ${c}">${c}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Tap a chapter to mark it studied. Tap again to unmark.</p>
+      <div class="row"><button class="btn2" data-act="bookAll">Mark entire book</button><button class="btn2" data-act="bookClear">Clear book</button></div></section>`;
+  } else {
+    const list = b.testament === 'ot' ? OT : NT;
+    body = `<div class="row" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="testament" data-t="${id}" aria-pressed="${b.testament === id}">${l}</button>`).join('')}</div>
+      <section class="card">${list.map(([nm, c]) => { const d = doneOf(nm); return `<button class="evrow" data-act="bookOpen" data-b="${esc(nm)}"><span class="what">${esc(nm)}<div class="progress" style="margin-top:0.35rem"><span style="width:${(d / c * 100).toFixed(1)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
+  }
+  return shell('Bible study', 'book', `<main class="screen">
+    <section class="card stack"><p class="label">Log today's study</p>
+      ${last ? `<div class="muted">Last: <strong>${esc(chName(last.book, last.ch))}</strong>, ${esc(last.date === TODAY ? 'today' : dayName(last.date))}</div>` : ''}
+      <button class="btn main" data-act="logNext">I studied ${esc(chName(n.book, n.ch))}</button>
+      <p class="muted small" style="margin:0">Studied something else? Pick the book below and tap its chapters.</p></section>
+    <section class="card"><div class="kv"><span>Books finished</span><strong>${booksDone} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${(sum(OT) + sum(NT)).toLocaleString('en-US')} of 1,189</strong></div>
+      <div class="kv"><span>Old Testament</span><span>${sum(OT)} of ${all(OT)} ch.</span></div><div class="progress"><span style="width:${(sum(OT) / all(OT) * 100).toFixed(1)}%"></span></div>
+      <div class="kv"><span>New Testament</span><span>${sum(NT)} of ${all(NT)} ch.</span></div><div class="progress"><span style="width:${(sum(NT) / all(NT) * 100).toFixed(1)}%"></span></div></section>
+    ${body}</main>`, 'more');
+};
+function markChapter(book, ch, on) {
+  const set = new Set(st.bible.marks[book] || []);
+  if (on) { set.add(ch); st.bible.log.push({ date: TODAY, book, ch }); } else { set.delete(ch); st.bible.log = st.bible.log.filter((l) => !(l.book === book && l.ch === ch)); }
+  st.bible.marks[book] = [...set].sort((a, b) => a - b);
+}
+
+// ---------- Food: Groceries | Recipe box (a toggle at the top, like Health) ----------
+S.food = () => {
+  const toggle = `<div class="htabs" role="tablist" aria-label="Food">${[['groc', 'cart', 'Groceries'], ['recipes', 'book', 'Recipe box']].map(([id, ic, l]) => `<button role="tab" class="chip" data-act="foodTab" data-t="${id}" aria-selected="${st.foodTab === id}" aria-pressed="${st.foodTab === id}">${icon(ic, 24)}${l}</button>`).join('')}</div>`;
+  return shell('Food', 'cart', `<main class="screen">${toggle}${st.foodTab === 'groc' ? groceriesHtml() : recipesHtml()}</main>`, 'more');
+};
+function groceryPlan() {
+  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'No meat') return !MEAT.has(item); if (r === 'BOGO only') return tag === 'BOGO'; if (r === 'Deals only') return !!tag; return true; };
+  const eff = (pr) => (pr[1] === 'BOGO' ? pr[0] / 2 : pr[0]);
+  const pick = {}, skipped = [];
+  for (const item of st.gList) {
+    const P = PRICES[item];
+    const opts = P ? STORES.filter((x) => P[x.id] && ok(x.id, item, P[x.id][1])).map((x) => ({ sid: x.id, pr: P[x.id] })).sort((a, b) => eff(a.pr) - eff(b.pr)) : [];
+    if (opts.length) pick[item] = opts; else skipped.push(item);
+  }
+  const chosen = {};
+  for (const i of Object.keys(pick)) chosen[i] = pick[i][0];
+  if (st.gFewer) { // move a lone item to a store she's already going to, if it costs under $1 more
+    const counts = {};
+    for (const c of Object.values(chosen)) counts[c.sid] = (counts[c.sid] || 0) + 1;
+    for (const i of Object.keys(chosen)) {
+      const c = chosen[i];
+      if (counts[c.sid] !== 1) continue;
+      const alt = pick[i].find((o) => o.sid !== c.sid && counts[o.sid] > 0 && eff(o.pr) - eff(c.pr) < 1);
+      if (alt) { counts[c.sid]--; counts[alt.sid]++; chosen[i] = alt; }
+    }
+  }
+  const plan = STORES.map((x) => ({ store: x.name, rule: st.gRules[x.id], items: Object.keys(chosen).filter((i) => chosen[i].sid === x.id).map((i) => ({ name: i, pr: chosen[i].pr })) })).filter((g) => g.items.length);
+  return { plan, skipped };
+}
+function groceriesHtml() {
+  const { plan, skipped } = groceryPlan();
+  const tag = (t) => (t === 'BOGO' ? '<span class="pill due">BOGO</span>' : t ? '<span class="pill paid">Sale</span>' : '<span class="muted small">Regular</span>');
+  return `<section class="card stack"><p class="label">Shopping list</p>
+      <div class="row" style="flex-wrap:nowrap"><input id="gItem" class="input" placeholder="Add an item" aria-label="Add an item" autocomplete="off"><button class="btn" style="flex:0" data-act="gAdd">Add</button></div>
+      ${st.gList.map((g, i) => `<div class="kv"><span>${esc(g)}</span><button class="link" data-act="gRemove" data-i="${i}">Remove</button></div>`).join('')}</section>
+    <section class="card"><p class="label">My stores and rules</p>
+      ${STORES.map((x) => `<button class="evrow" data-act="gRule" data-s="${x.id}"><span class="what">${esc(x.name)}<div class="muted small" style="font-weight:400">Deals from ${esc(x.src)}</div></span><span class="pill paid">${esc(st.gRules[x.id])}</span></button>`).join('')}
+      <p class="muted small">Tap a rule to change it.</p></section>
+    <button class="btn main" data-act="gSearch">${st.gSearched ? 'Check deals again' : "Find this week's deals"}</button>
+    ${st.gSearched ? `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><div><strong>Fewer stops</strong><div class="muted small">Moves a lone item to a store you're already going to, if it costs under $1 more.</div></div><button class="chip" style="flex:0" data-act="gFewer" aria-pressed="${st.gFewer}">${st.gFewer ? 'On' : 'Off'}</button></div>
+      ${plan.map((g) => `<div><p class="label" style="margin:0.6rem 0 0">${esc(g.store)} · ${g.items.length} item${g.items.length > 1 ? 's' : ''}</p>${g.items.map((it) => `<div class="kv"><span>${esc(it.name)} ${tag(it.pr[1])}</span><span class="money">$${it.pr[0].toFixed(2)}${esc(it.pr[2])}</span></div>`).join('')}</div>`).join('')}
+      ${skipped.length ? `<div class="note" style="margin:0">No price found yet for: ${esc(skipped.join(', '))}. These go to your usual store.</div>` : ''}
+      <p class="muted small" style="margin:0">Checked Wed ${esc(shortDate('2026-12-02'))}. Kroger from Kroger's API; Publix and Walmart from a weekly AI web search, saved until their ads change. Check prices at the store.</p></section>` : ''}`;
+}
+function recipesHtml() {
+  const q = st.rSearch.trim().toLowerCase();
+  const list = RECIPES.filter((r) => !q || (r.name + ' ' + r.tags).toLowerCase().includes(q));
+  return `<input id="rSearch" class="input" type="search" placeholder="Title, ingredient or tag" aria-label="Find a recipe" value="${esc(st.rSearch)}">
+    <section class="card">${list.map((r) => `<button class="evrow" data-act="recipe" data-n="${esc(r.name)}"><span class="what">${esc(r.name)}<div class="muted small" style="font-weight:400">${esc(r.from)} · ${esc(r.tags)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') || '<p class="muted">No recipe by that name.</p>'}</section>
+    <div class="row"><button class="btn2" data-act="soon" data-what="Adding a recipe from a link">From a link</button><button class="btn2" data-act="soon" data-what="Adding a recipe from a photo">From a photo</button><button class="btn2" data-act="soon" data-what="Typing a recipe">Type it</button></div>
+    <p class="muted small">Recipe box comes with Groceries in a later phase.</p>`;
 }
 
 // The next 7 days on Today.
@@ -1251,7 +1403,7 @@ S.calendar = () => {
       <div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="month" data-d="-1" aria-label="Previous month">${icon('back')}</button>
         <h2 style="text-align:center;margin:0">${esc(monthName)}</h2><button class="btn2" style="flex:0" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells.join('')}</div></section>
-    <section class="card"><h2>${esc(longDate(st.sel))}</h2>${items}</section>
+    <section class="card"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2><button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">+ Day note</button></div>${st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
     <button class="btn main" data-go="add">${icon('plus', 24)} Add something</button>
   </main>`);
 };
@@ -1287,9 +1439,11 @@ S.add = () => {
       <p class="muted small">Saturdays are left off. Tap Calendar for a day further out.</p>`;
   } else if (a.step === 4) {
     const times = ['07:00', '09:00', '09:30', '10:30', '11:00', '13:00', '14:30', '16:00', '18:00'];
-    body = `<div class="chips">${times.map((t) => `<button class="chip" data-act="addTime" data-t="${t}" aria-pressed="${a.time === t}">${esc(t12(t))}</button>`).join('')}</div>`;
+    body = `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${["Doesn't repeat", 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="addRepeat" data-r="${r}" aria-pressed="${(a.series || "Doesn't repeat") === r}">${r}</button>`).join('')}</div>
+      <p class="label" style="margin:0.4rem 0 0">Tap a time to save</p><div class="chips">${times.map((t) => `<button class="chip" data-act="addTime" data-t="${t}" aria-pressed="${a.time === t}">${esc(t12(t))}</button>`).join('')}</div>`;
   } else {
     body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
+      <p class="muted">${a.series && a.series !== "Doesn't repeat" ? esc(a.series) + '. ' : ''}Reminder: the day before.</p>
       <p class="muted">That took ${a.taps} taps.</p></section>
       <button class="btn main" data-act="seeIt">See it on the calendar</button><button class="btn2" data-act="addAgain">Add something else</button>`;
   }
@@ -1334,9 +1488,31 @@ S.money = () => {
       ${inWindow.sort((a, b) => a.due.localeCompare(b.due)).map(row).join('')}</section>
     <button class="btn main" data-go="paycheck">${icon('money', 24)} I got paid</button>
     <section class="card"><p class="label">After payday</p>${later.map(row).join('')}</section>
+    ${payoffHtml()}
     <p class="muted small">These are your own numbers to help you plan, not financial advice.</p>
   </main>`, 'more');
 };
+
+// Payoff calculator and which card (sample cards).
+const CARDS = [{ name: 'Discover', apr: 24.99 }, { name: 'Visa', apr: 19.99 }, { name: 'Store card', apr: 0, promo: 'March' }];
+function payoffHtml() {
+  const o = st.payoff, c = CARDS[o.card], n = o.months, bal = o.amt;
+  let pay = bal / n, interest = 0;
+  if (c.apr > 0) { const r = c.apr / 1200; pay = (bal * r) / (1 - Math.pow(1 + r, -n)); interest = pay * n - bal; }
+  const done = addDays(TODAY, Math.round(n * 30.44));
+  const promoWarn = c.promo && n > 3;
+  const best = n <= 3 ? 'Store card: 0% until March, and you pay it off before then.' : 'Visa: the lowest rate after the store card\'s 0% ends.';
+  const chips = (key, list, label) => list.map(([v, l]) => `<button class="chip" data-act="payoff" data-k="${key}" data-v="${v}" aria-pressed="${o[key] === v}">${l}</button>`).join('');
+  return `<section class="card stack"><p class="label">Payoff calculator</p>
+    <div><strong>How much?</strong><div class="chips" style="margin-top:0.4rem">${chips('amt', [[500, '$500'], [1000, '$1,000'], [2500, '$2,500']])}</div></div>
+    <div><strong>On which card?</strong><div class="chips" style="margin-top:0.4rem">${chips('card', CARDS.map((x, i) => [i, `${x.name} · ${x.apr ? x.apr + '%' : '0% until March'}`]))}</div></div>
+    <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
+    <div class="kv total"><span>${usd(pay)} a month</span><span class="small">paid off about ${esc(shortDate(done))}</span></div>
+    <div class="kv"><span>Interest</span><span class="money">${usd(interest)} total</span></div>
+    ${promoWarn ? '<div class="note" style="margin:0">0% ends in March. Anything left after that gets charged interest.</div>' : ''}
+    <div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(best)}</strong></div>
+    <p class="muted small" style="margin:0">Estimates to help you decide, not financial advice.</p></section>`;
+}
 
 S.paycheck = () => {
   const amt = Number(st.pad || st.pay.usual);
@@ -1379,7 +1555,10 @@ S.tithes = () => {
     <section class="card"><p class="label">Holy day plan</p>${planRows}
       <div class="kv total"><span>Feast plan</span><span class="money">${usd0(tv.feastPlan)}</span></div>${feastRows}
       <div class="note">${over > 0 ? `Your plan is ${usd0(over)} more than your second tithe will be.` : `About ${usd0(tv.atFeast)} by the Feast, after ${usd0(tv.earlier)} planned for the earlier holy days.`}</div></section>
-    <div class="row"><button class="btn" data-go="paycheck">I got paid</button><button class="btn2" data-act="soon" data-what="Second tithe expenses">+ Holy day expense</button></div>
+    <div class="row"><button class="btn" data-go="paycheck">I got paid</button><button class="btn2" data-act="expOpen">+ Holy day expense</button></div>
+    ${st.expOpen ? `<section class="card stack"><p class="label">Add a holy day expense</p><div class="chips">${FEAST_CATS.map((c) => `<button class="chip" data-act="expCat" data-c="${c}" aria-pressed="${st.expCat === c}">${c}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Amount ($)</span><input id="expAmt" class="input" inputmode="decimal" placeholder="0.00"></label>
+      <div class="row"><button class="btn" data-act="expSave">Add expense</button><button class="btn2" data-act="expOpen">Cancel</button></div></section>` : ''}
   </main>`, 'more');
 };
 
@@ -1515,21 +1694,26 @@ S.reading = () => {
     <button class="btn main" data-act="saveReading" ${st.pad ? '' : 'disabled'}>Save</button></main>`, 'health');
 };
 
+// Everything as tiles, the most used first. Settings is last.
 S.more = () => shell('More', 'grid', `<main class="screen">
   <div class="tiles">
-    <button class="tile t-green" data-act="soon" data-what="Groceries">${icon('cart', 34)}Groceries</button>
-    <button class="tile t-purple" data-go="desserts">${icon('cake', 34)}Desserts for next door</button>
-    <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
-    <button class="tile t-teal" data-go="settings">${icon('gear', 34)}Settings</button>
+    ${[['work', 'briefcase', 'Work', 't-teal'], ['money', 'money', 'Money', 't-green'], ['food', 'cart', 'Food', 't-yellow'], ['contacts', 'phone', 'Contacts', 't-teal'],
+      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['birthdays', 'gift', 'Birthdays', 't-yellow']]
+    .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
   </div>
-  ${[['contacts', 'phone', 'Contacts', 'Doctors, pharmacy and people, with Call, Text and Directions'], ['work', 'briefcase', 'Work', 'Your schedules (up to 10), breaks and winter Fridays'], ['money', 'money', 'Money', 'Bills, paid or due, and what’s due before payday'], ['tithes', 'tithe', 'Tithes', 'Second tithe, holy days and the Feast'], ['birthdays', 'gift', 'Birthdays', 'Who’s next']]
-    .map(([to, ic, t, s]) => `<button class="icard" data-go="${to}">${icon(ic, 28)}<div class="body"><div class="title">${t}</div><div class="muted">${s}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+  <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
 
 S.birthdays = () => {
   const next = st.birthdays.map((b) => { let d = `2026-${b.date.slice(5)}`; if (d < TODAY) d = `2027-${b.date.slice(5)}`; return { ...b, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
   return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<div class="kv"><span><strong>${esc(b.name)}</strong><br><span class="muted">${esc(shortDate(b.d))}${b.date.startsWith('0000') ? '' : ` · turns ${Number(b.d.slice(0, 4)) - Number(b.date.slice(0, 4))}`}</span></span><span>in ${b.n} days</span></div>`).join('')}</section>
-    <p class="muted small">Reminders a week before, the day before, and that morning.</p></main>`, 'more');
+    ${st.bdayForm ? `<section class="card stack"><p class="label">Add a birthday</p>
+      <label class="stack"><span class="label">Name</span><input id="bName" class="input" autocomplete="off"></label>
+      <label class="stack"><span class="label">Birthday (the year is optional)</span><input id="bDate" type="date" class="input"></label>
+      <div><strong>Remind me</strong><div class="chips" style="margin-top:0.4rem">${[['week', 'A week before'], ['day', 'The day before'], ['morning', 'That morning']].map(([k, l]) => `<button class="chip" data-act="bLead" data-k="${k}" aria-pressed="${st.bdayLead[k]}">${l}</button>`).join('')}</div></div>
+      <div class="row"><button class="btn" data-act="bSave">Save birthday</button><button class="btn2" data-act="bForm">Cancel</button></div></section>`
+    : '<button class="btn main" data-act="bForm">+ Add a birthday</button>'}
+    <p class="muted small">Birthdays show on the calendar every year. Reminders arrive as phone notifications.</p></main>`, 'more');
 };
 
 S.desserts = () => {
@@ -1537,8 +1721,12 @@ S.desserts = () => {
   const list = DESSERTS.map((d) => ({ d, last: lastMade(d) })).sort((a, b) => (a.last || '').localeCompare(b.last || ''));
   return shell('Desserts', 'cake', `<main class="screen">
     <button class="btn main" data-act="madeToday">Made one today for Joan</button>
+    <button class="btn2" data-act="logDessert">+ Log a dessert delivery</button>
     <section class="card"><p class="label">Haven't made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span class="muted">${esc(shortDate(x.date))}</span></div>`).join('')}</section>
+    <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
+      ${DESSERTS.map((x, i) => `<div class="kv"><span>${esc(x)}</span><button class="link" data-act="dRemove" data-i="${i}">Remove</button></div>`).join('')}
+      <div class="row" style="flex-wrap:nowrap"><input id="dNew" class="input" placeholder="New dessert" aria-label="New dessert" autocomplete="off"><button class="btn" style="flex:0" data-act="dAdd">Add</button></div></section>
   </main>`, 'more');
 };
 
@@ -1621,7 +1809,7 @@ S.herPhones = () => shell('Her phones', 'phone', `<main class="screen">
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
 </main>`, 'settings');
 
-const PARENT = { contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', work: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
+const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', work: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -1630,6 +1818,10 @@ function render() {
   if (focusKey === 'pad') root.querySelector('[data-act="pad"]')?.focus({ preventScroll: true });
 }
 
+root.addEventListener('input', (e) => {
+  if (e.target.id === 'rSearch') { st.rSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('rSearch'); el.focus(); el.setSelectionRange(pos, pos); }
+});
+
 // ---------- actions ----------
 const addTap = () => { st.add.taps = (st.add.taps || 0) + 1; };
 root.addEventListener('click', (e) => {
@@ -1637,7 +1829,7 @@ root.addEventListener('click', (e) => {
   if (g) {
     if (g.dataset.tab) st.htab = g.dataset.tab;
     if (g.dataset.sel) { st.sel = g.dataset.sel; st.calMonth = g.dataset.sel.slice(0, 7); }
-    if (g.dataset.go === 'add' && (!st.add || st.add.step === 5)) st.add = { step: 0, taps: 1 };
+    if (g.dataset.go === 'add' && (st.screen !== 'add' || !st.add || st.add.step === 5)) st.add = { step: 0, taps: 1 };
     else if (g.dataset.go === 'add') addTap();
     if (g.dataset.go === 'paycheck' || g.dataset.go === 'reading') st.pad = '';
     return go(g.dataset.go);
@@ -1651,6 +1843,35 @@ root.addEventListener('click', (e) => {
     case 'soon': return toast(`${d.what} is planned for a later version.`);
     case 'pickDay': st.sel = d.d; return render();
     case 'noop': return;
+    case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
+    case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go('today', { locked: false }); } return render(); }
+    case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
+    case 'testament': st.bible.testament = d.t; return render();
+    case 'bookOpen': st.bible.book = d.b; window.scrollTo(0, 0); return render();
+    case 'bookClose': st.bible.book = null; return render();
+    case 'chToggle': { const c = Number(d.c), on = !(st.bible.marks[st.bible.book] || []).includes(c); markChapter(st.bible.book, c, on); return render(); }
+    case 'bookAll': { const [nm, n] = BOOKS.find(([b]) => b === st.bible.book); st.bible.marks[nm] = range1(n); st.bible.log.push({ date: TODAY, book: nm, ch: n }); toast(`${nm} marked studied.`); return render(); }
+    case 'bookClear': st.bible.marks[st.bible.book] = []; st.bible.log = st.bible.log.filter((l) => l.book !== st.bible.book); return render();
+    case 'logNext': { const n = nextChapter(); markChapter(n.book, n.ch, true); undoBar(`Logged ${chName(n.book, n.ch)} for today.`, () => markChapter(n.book, n.ch, false)); return render(); }
+    case 'foodTab': st.foodTab = d.t; return render();
+    case 'gAdd': { const v = document.getElementById('gItem')?.value.trim(); if (v) st.gList.push(v); return render(); }
+    case 'gRemove': st.gList.splice(Number(d.i), 1); return render();
+    case 'gRule': st.gRules[d.s] = RULES[(RULES.indexOf(st.gRules[d.s]) + 1) % RULES.length]; return render();
+    case 'gSearch': st.gSearched = true; return render();
+    case 'gFewer': st.gFewer = !st.gFewer; return render();
+    case 'recipe': return toast(`In the app, ${d.n} opens with its ingredients and steps, and Add to my list.`);
+    case 'payoff': st.payoff[d.k] = Number(d.v); return render();
+    case 'expOpen': st.expOpen = !st.expOpen; return render();
+    case 'expCat': st.expCat = d.c; return render();
+    case 'expSave': { const amt = parseFloat(document.getElementById('expAmt')?.value || ''); if (!(amt > 0)) return toast('Type the amount first.'); st.tithe.spent.push({ cat: st.expCat, amt }); st.expOpen = false; toast(`Added ${usd(amt)} for ${st.expCat}.`); return render(); }
+    case 'logDessert': st.add = { step: 1, taps: 1, type: 'Dessert delivered' }; return go('add');
+    case 'dRemove': DESSERTS.splice(Number(d.i), 1); return render();
+    case 'dAdd': { const v = document.getElementById('dNew')?.value.trim(); if (v && !DESSERTS.includes(v)) DESSERTS.push(v); return render(); }
+    case 'bForm': st.bdayForm = !st.bdayForm; return render();
+    case 'bLead': st.bdayLead[d.k] = !st.bdayLead[d.k]; return render();
+    case 'bSave': { const name = document.getElementById('bName')?.value.trim(), date = document.getElementById('bDate')?.value; if (!name || !date) return toast('Type a name and pick the birthday.'); st.birthdays.push({ name, date }); st.bdayForm = false; toast(`${name}'s birthday is on your calendar every year.`); return render(); }
+    case 'addRepeat': a.series = d.r; return render();
+    case 'dayNote': { st.dayNotes = st.dayNotes || {}; st.dayNotes[st.sel] = 'Church potluck: bring the pecan pie.'; toast('Added an example. In the app you type a note for the whole day.'); return render(); }
     case 'calView': st.calView = d.v; return render();
     case 'weekNav': st.sel = addDays(st.sel, Number(d.d)); st.calMonth = st.sel.slice(0, 7); return render();
     case 'weekOpen': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; return render();
