@@ -151,6 +151,8 @@ As in the prototype: a search box (**Title, ingredient or tag**), her recipes, a
 
 ## 5. What Jen does (all taps and clicks)
 
+**Steps 1 and 2 done Nov 28:** the key is made and the `ANTHROPIC_API_KEY` secret is in Cloudflare.
+
 1. **Anthropic API key** (about 5 minutes): open **platform.claude.com**, sign in, **Settings** → **Billing**: add a card and buy $10 of credit, and turn off auto-reload so it can never charge more. Then **API keys** → **Create key**, named "Lifehack deals", and copy it. (Claude will check these button names again right before this part is built.)
 2. **Add the secret** in Cloudflare: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add** → Type **Secret**, Variable name `ANTHROPIC_API_KEY`, paste the key, **Deploy**. Until it's there, `/ops` says "Weekly deals are off: add the ANTHROPIC_API_KEY secret", and Groceries says "Weekly deals aren't set up yet". The list, the store lists by usual store, and the recipe box all work without it.
 3. **Merge the pull request** on github.com.

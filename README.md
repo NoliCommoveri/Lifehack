@@ -207,6 +207,16 @@ Then tell Claude it's done. There's nothing to copy: Claude connects it by its n
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
+## AI key for weekly grocery deals (Phase 7, about 5 minutes) — done Nov 28
+
+Once a week Lifehack searches each of her stores' ads (Walmart, Publix, Food City and Aldi) for deals, using Claude Haiku 5.5. Her shopping list is never sent; only the store's name and her area are. It costs about $1–2 a month, with a $5 monthly limit. Plan: `docs/GROCERIES-PLAN.md`.
+
+1. At **platform.claude.com**, sign in. **Settings** → **Billing**: add a card, buy $10 of credit, and turn off auto-reload so it can never charge more.
+2. **API keys** → **Create key**, named "Lifehack deals". Copy it.
+3. At dash.cloudflare.com: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add**. Type **Secret**, Variable name `ANTHROPIC_API_KEY`, paste the key, **Deploy**.
+
+Never send the key to Claude. Nothing uses it until the weekly deals are merged; until then `/ops` doesn't mention it. Top up the credit when `/ops` says it's running low ($10 lasts about 5 months or more).
+
 ## Helper alerts: turn on once on your phone
 
 Once your phone is added as a helper (her phone: **Settings → Phones and tablets → Add → A helper's phone**, then the 24-hour wait), on your phone open Lifehack, then **More → Settings → Alerts → Turn on alerts**, tap **Allow**, then **Send me a test alert**. Set your phone's **Settings → Apps → Chrome → Battery** to **Unrestricted** too. /ops shows how many helper phones get alerts.
