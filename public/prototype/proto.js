@@ -37,6 +37,7 @@ const TYPES = [
   { name: 'Errand', ic: 'cart', tint: 't-green', reasons: ['Pickup', 'Mail', 'Drop off'] },
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
+  { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
   { name: 'Type my own', ic: 'list', tint: 't-green', reasons: null },
 ];
 // Bible study: every book with its chapter count.
@@ -427,7 +428,7 @@ function itemHtml(it) {
   const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
     ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(who2)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}` : '';
   const note = it.ev?.note ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(it.ev.note)}</div>` : '';
-  const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>` : '';
+  const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>${it.ev.exp.some((x) => x.receipt) ? `<button class="link" data-act="receiptView" data-what="${esc(it.title)}">See the receipt</button>` : ''}` : '';
   const remind = it.ev?.remind ? `<div class="muted small">${icon('bell', 18)} Reminder ${esc(it.ev.remind)}</div>` : '';
   let status = '';
   if (it.ev) {
@@ -442,7 +443,7 @@ function itemHtml(it) {
     }
   }
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div><button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button></div>`;
-  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Expense</button></div>` : '';
+  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button></div>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
 }
 
@@ -680,6 +681,7 @@ S.money = () => {
     <button class="btn main" data-act="gotPaid">${icon('money', 24)} I got paid</button>
     ${ahead || !later.length ? '' : `<section class="card"><p class="label">After payday</p>${later.map((b) => row({ b, state: 'due' })).join('').replace(/<button class="btn" data-act="paid"[^>]*>Mark paid<\/button>/g, '')}</section>`}
     ${payoffHtml()}
+    <button class="icard" data-go="spending">${icon('list', 28)}<div class="body"><div class="title">Spending by event</div><div class="muted">What each visit, trip and holy day cost, with receipts</div></div><span class="chev">${icon('chevron')}</span></button>
     <section class="card"><p class="label">My bills and cards</p>${mine}
       <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div></section>
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing is marked paid unless you tap it, and bills never send reminders.</p>
@@ -905,6 +907,7 @@ S.titheExp = () => {
     ${x.noting ? `<label class="stack"><span class="label">Note (optional)</span><input class="input" id="texpNote" value="${esc(x.note || '')}" placeholder="For example Hotel deposit"></label>` : ''}
     <button class="btn main" data-act="texpSave" ${amt > 0 ? '' : 'disabled'}>Save</button>
     ${x.noting ? '' : '<button class="link" data-act="texpNote">+ Add a note</button>'}
+    ${x.receipt ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="texpReceipt">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <button class="btn2" data-go="${esc(x.back)}">Cancel</button></main>`, x.back);
 };
 
@@ -978,6 +981,7 @@ function titheAct(act, d) {
     case 'texpDay': st.texp.holyDayId = d.h; st.texp.picking = false; st.texp.catId = d.h.endsWith('-tabernacles') ? 'food' : ''; render(); return true;
     case 'texpCat': st.texp.catId = d.c; render(); return true;
     case 'texpNote': st.texp.noting = true; render(); return true;
+    case 'texpReceipt': st.texp.receipt = true; toast('In the app, the camera opens. The photo is shrunk and locked on her phone, then sent on Wi-Fi.'); render(); return true;
     case 'texpPad': st.texp.pad = padPress(st.texp.pad, d.k); render(); return true;
     case 'texpSave': {
       const x = st.texp, { record } = cleanExpense({ date: tToday(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, tSum().balance);
@@ -1286,6 +1290,43 @@ S.labDoc = () => {
     <button class="link" data-act="labDocDelete">Delete this report</button></main>`, 'health');
 };
 
+// An expense on a calendar item: what kind, how much, and a receipt photo.
+const EXP_KINDS = ['Copay', 'Prescription', 'Gas', 'Parking', 'Food', 'Lodging', 'Gift', 'Other'];
+S.expAdd = () => {
+  const x = st.expDraft, ev = st.events.find((e) => e.id === x.id), keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  return shell('Add an expense', 'money', `<main class="screen"><p class="muted" style="margin:0">${esc(ev.who)} · ${esc(ev.reason)} · ${esc(dayName(ev.date))}</p>
+    <div class="chips">${EXP_KINDS.map((k) => `<button class="chip" data-act="expKind" data-k="${k}" aria-pressed="${x.kind === k}">${k}</button>`).join('')}</div>
+    <section class="card stack"><div class="amount money">${usd2(Number(x.pad || 0))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="expPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${x.receipt ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="expReceipt">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" placeholder="For example Paid at the front desk"></label>
+    <button class="btn main" data-act="expSave" ${Number(x.pad) > 0 ? '' : 'disabled'}>Save</button><button class="btn2" data-go="${x.back}">Cancel</button></main>`, x.back);
+};
+// Money → Spending by event: each item's expenses, and second tithe by holy day.
+S.spending = () => {
+  const groups = [
+    ...st.events.filter((e) => e.exp.length).map((e) => ({ key: e.id, title: `${e.who} · ${e.reason}`, last: e.date, total: e.exp.reduce((s, x) => s + x.amt, 0), own: 0, items: e.exp.map((x) => ({ date: e.date, kind: x.cat, amt: x.amt, receipt: x.receipt })) })),
+    { key: 'feast', title: 'Feast of Tabernacles 2026', last: '2026-10-03', total: 1840, own: 40, items: [{ date: '2026-09-26', kind: 'Lodging', amt: 1100, receipt: true }, { date: '2026-09-28', kind: 'Food', amt: 620 }, { date: '2026-10-01', kind: 'Gifts', amt: 120, own: 40 }] },
+    { key: 'trip', title: 'Trip to see Cousin Beth', last: '2026-08-14', total: 86, own: 0, items: [{ date: '2026-08-14', kind: 'Gas', amt: 46 }, { date: '2026-08-14', kind: 'Food', amt: 40 }] },
+  ].sort((a, b) => b.last.localeCompare(a.last));
+  return shell('Spending by event', 'money', `<main class="screen">${groups.map((g) => { const open = st.spendOpen === g.key;
+    return `<section class="card"><button class="foldrow" data-act="spendFold" data-k="${g.key}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(dayName(g.last))}</span><strong>${esc(g.title)}</strong> · <span class="money">${usd2(g.total)}</span>${g.own ? `<div class="small" style="color:var(--amber)">${usd2(g.own)} from my own money</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>
+      ${open ? g.items.map((i) => `<div class="kv"><span>${esc(dayName(i.date))}<br><span class="muted small">${esc(i.kind)}</span>${i.own ? `<br><span class="small" style="color:var(--amber)">${usd2(i.own)} from my own money</span>` : ''}${i.receipt ? `<br><button class="link" data-act="receiptView" data-what="${esc(g.title)}">Receipt</button>` : ''}</span><span class="money">${usd2(i.amt)}</span></div>`).join('') : ''}</section>`; }).join('')}
+    <p class="muted small">Your own record of what things cost, not financial advice.</p></main>`, 'money');
+};
+// A receipt photo, shown right in Lifehack. A drawn stand-in for the photo.
+S.receipt = () => shell('Photo', 'list', `<main class="screen"><p class="muted small" style="margin:0">Receipt · ${esc(st.receiptOf || '')}. Pinch to zoom.</p>
+  <section class="card" style="background:#fff;color:#222;font-family:monospace;border:1px solid var(--line);max-width:18rem;margin:0 auto">
+    <div style="text-align:center;font-weight:700">RECEIPT</div><div class="kv"><span>Office visit copay</span><span>$25.00</span></div><div class="kv"><span>Paid, card ···1234</span><span>$25.00</span></div><div style="text-align:center">Thank you</div></section>
+  <button class="btn2" data-act="print" data-what="this receipt">Print</button></main>`, 'money');
+// A past surgery or procedure, typed once.
+S.procEdit = () => shell('Add a past surgery', 'heart', `<main class="screen">
+  <label class="stack"><span class="label">What was it?</span><input class="input" id="prWhat" placeholder="For example Gallbladder removal"></label>
+  <label class="stack"><span class="label">Who did it (optional)</span><input class="input" id="prWho" placeholder="For example Dr. Lee, or the hospital"></label>
+  <label class="stack"><span class="label">Year</span><input class="input" id="prYear" inputmode="numeric" maxlength="4" placeholder="For example 2019"></label>
+  <label class="stack"><span class="label">Notes (optional)</span><textarea class="input" rows="3"></textarea></label>
+  <button class="btn main" data-act="procSave">Save</button><button class="btn2" data-go="health">Cancel</button></main>`, 'health');
+
 S.reading = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
   const tags = ['Fasting', 'Before meal', 'After meal', 'Bedtime'];
@@ -1324,7 +1365,7 @@ S.desserts = () => {
   const lastMade = (d) => st.deliveries.filter((x) => x.d === d).map((x) => x.date).sort().pop();
   const list = DESSERTS.map((d) => ({ d, last: lastMade(d) })).sort((a, b) => (a.last || '').localeCompare(b.last || ''));
   return shell('Desserts', 'cake', `<main class="screen">
-    <button class="btn main" data-act="madeToday">Made one today for Joan</button>
+    <button class="btn main" data-act="madeToday">Made one today for Joan next door</button>
     <button class="btn2" data-act="logDessert">+ Log a dessert delivery</button>
     <section class="card"><p class="label">Haven't made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span class="muted">${esc(shortDate(x.date))}</span></div>`).join('')}</section>
@@ -1424,7 +1465,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -1519,8 +1560,15 @@ root.addEventListener('click', (e) => {
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
     case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
-    case 'expense': { const ev = st.events.find((x) => x.id === d.id); ev.exp.push({ cat: 'Copay', amt: 25 }); toast('Added a $25 copay. In the app you pick the kind and type the amount.'); return render(); }
-    case 'addType': addTap(); a.type = d.t; a.step = 1; return render();
+    case 'expense': st.expDraft = { id: d.id, kind: 'Copay', pad: '', receipt: false, back: st.screen }; return go('expAdd');
+    case 'expKind': st.expDraft.kind = d.k; return render();
+    case 'expPad': { const x = st.expDraft; if (d.k === '⌫') x.pad = x.pad.slice(0, -1); else if (d.k === '.') { if (!x.pad.includes('.')) x.pad = (x.pad || '0') + '.'; } else if (!/\.\d\d$/.test(x.pad)) x.pad += d.k; return render(); }
+    case 'expReceipt': st.expDraft.receipt = true; toast('In the app, the camera opens. The photo is shrunk and locked on her phone, then sent on Wi-Fi.'); return render();
+    case 'expSave': { const x = st.expDraft, ev = st.events.find((e) => e.id === x.id); ev.exp.push({ cat: x.kind, amt: Number(x.pad), receipt: x.receipt }); st.expDraft = null; toast(`Saved ${usd2(ev.exp[ev.exp.length - 1].amt)} ${ev.exp[ev.exp.length - 1].cat.toLowerCase()}.`); return go(x.back); }
+    case 'receiptView': return go('receipt', { receiptOf: d.what });
+    case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
+    case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', year: v('prYear') || '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
+    case 'addType': if (d.t === 'Birthday') { st.bdayForm = true; return go('birthdays'); } addTap(); a.type = d.t; a.step = 1; return render();
     case 'ownRepeat': addTap(); a.repeat = d.r; a.title = document.getElementById('ownTitle')?.value || a.title; return render();
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
@@ -1620,10 +1668,10 @@ root.addEventListener('click', (e) => {
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();
     case 'print': return toast(`In the app, this prints ${d.what} on one page, or saves it as a PDF.`);
-    case 'addProc': st.procs.push({ what: 'Cataract surgery, right eye', who: 'Eye surgeon', year: '2012' }); toast('Added an example. In the app you pick or type it once, with the year.'); return render();
+    case 'addProc': return go('procEdit');
     case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: TODAY, time: '08:00', v, tag: st.tag }); st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
     case 'filled': { const m = st.meds[Number(d.i)]; m.last = TODAY; toast(`${m.name.split(' ')[0]} filled today. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
-    case 'madeToday': st.deliveries.unshift({ date: TODAY, d: 'Banana bread', to: 'Joan next door' }); toast('Logged banana bread for Joan today.'); return render();
+    case 'madeToday': st.add = { step: 2, taps: 1, type: 'Dessert delivered', who: 'Joan next door', day: TODAY }; toast('Joan and today are filled in. Tap which dessert.'); return go('add');
   }
 });
 

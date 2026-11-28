@@ -7,12 +7,13 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from '../tests/fake-d1.js';
+import { fakeR2 } from '../tests/fake-r2.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const root = new URL('../public/', import.meta.url).pathname;
 // The database starts empty; the Worker builds it on the first request, as on Cloudflare.
-const env = { DB: fakeD1(), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', OPS_TOKEN: process.env.OPS_TOKEN || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
+const env = { DB: fakeD1(), FILES: fakeR2(), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', OPS_TOKEN: process.env.OPS_TOKEN || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.wasm': 'application/wasm', '.gz': 'application/gzip' };
 
 // The "/*" block of public/_headers applies to every response.
 const headersFile = await readFile(join(root, '_headers'), 'utf8');

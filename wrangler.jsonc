@@ -19,5 +19,9 @@
 
   // Sync database (D1), created by Jen in the Cloudflare dashboard. The Worker builds and
   // updates its tables by itself (worker/src/gate.js); /ops is the fallback.
-  "d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "19a23c12-6969-47aa-885b-fe98be4fef4b" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "19a23c12-6969-47aa-885b-fe98be4fef4b" }],
+
+  // Photos and reports (Phase 6): receipt photos and kept lab reports, locked on her phone first.
+  // Jen made the bucket in the dashboard (README, "Storage for photos").
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "lifehack-photos" }]
 }

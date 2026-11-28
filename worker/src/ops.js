@@ -15,7 +15,7 @@ import { schemaReady } from './gate.js';
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * 60 * 60;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET'];
-const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests'];
+const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests', 'files'];
 const enc = new TextEncoder();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,7 @@ export async function healthCheck(env) {
   const out = {
     d1: { bound: Boolean(env.DB), reachable: false, error: null },
     secrets: Object.fromEntries(SECRETS.map((s) => [s, Boolean(env[s])])),
-    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null, help: null,
+    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null, help: null, files: null, filesBound: Boolean(env.FILES),
   };
   if (!env.DB) return out;
   try {
@@ -103,6 +103,9 @@ export async function healthCheck(env) {
       out.help = await env.DB.prepare(
         `SELECT COUNT(*) AS week, SUM(CASE WHEN reached = 0 THEN 1 ELSE 0 END) AS missed,
            (SELECT MAX(at) FROM help_requests) AS last FROM help_requests WHERE at > ?1`).bind(week).first();
+    }
+    if (present.has('files')) {
+      out.files = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes, MAX(created_at) AS last FROM files').first();
     }
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
@@ -202,6 +205,11 @@ async function dashboard(env, flash) {
   const helpRows = hp ? `<tr><td>Help asked for in the last 7 days</td><td>${esc(hp.week ?? 0)}</td></tr>
     <tr><td>Of those, reached no helper phone</td><td>${hp.missed ? `<span class="bad">${esc(hp.missed)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Last time she asked</td><td>${esc(ago(hp.last))}</td></tr>` : '';
+  const f = h.files;
+  const fileRows = `<tr><td>Photo storage (<code>lifehack-photos</code>) connected</td><td>${yesNo(h.filesBound)}</td></tr>${f ? `
+    <tr><td>Photos and reports stored</td><td>${esc(f.n)}</td></tr>
+    <tr><td>Space used</td><td>${esc(size(f.bytes))}</td></tr>
+    <tr><td>Last one added</td><td>${esc(ago(f.last))}</td></tr>` : ''}`;
   const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');
 
@@ -231,6 +239,8 @@ ${alertRows ? `<h2>Helper alerts</h2><table>${alertRows}</table>
 <p class="muted">A helper phone turns these on in Lifehack: <strong>More → Settings → Alerts → Turn on alerts</strong>. Zero helper phones means nobody hears when her phone stops syncing.</p>` : ''}
 ${helpRows ? `<h2>Help button</h2><table>${helpRows}</table>
 <p class="muted">Each time she taps Help, every helper phone with alerts on gets a push naming the screen she was on. One that reached no helper phone shows in red: turn alerts on on the helper phone.</p>` : ''}
+<h2>Photos and reports</h2><table>${fileRows}</table>
+<p class="muted">Receipt photos and kept lab reports, locked on her phone before they're sent. Sizes and counts only. If storage shows <strong>no</strong>, the <code>lifehack-photos</code> bucket is missing from the Cloudflare dashboard (README, Storage for photos).</p>
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>
 <p class="muted">All devices together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);

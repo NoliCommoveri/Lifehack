@@ -51,6 +51,19 @@ export async function decryptRecord(key, blob, id) {
   return JSON.parse(dec.decode(pt));
 }
 
+// Photos and reports (Phase 6): raw bytes, bound to the file's id ('file:' + id) so a file
+// can't be swapped for another, or for a record.
+export async function encryptBytes(key, bytes, id) {
+  const iv = randomBytes(12);
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('file:' + id) }, key, bytes);
+  return concat(new Uint8Array([1]), iv, new Uint8Array(ct)); // 1: format version
+}
+export async function decryptBytes(key, blob, id) {
+  const raw = blob instanceof Uint8Array ? blob : new Uint8Array(blob);
+  if (raw[0] !== 1) throw new Error('UPDATE_APP');
+  return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(1, 13), additionalData: enc.encode('file:' + id) }, key, raw.subarray(13)));
+}
+
 // ---------- wrapping the household key ----------
 async function wrapWith(wrappingKey, key, label) {
   const iv = randomBytes(12);
