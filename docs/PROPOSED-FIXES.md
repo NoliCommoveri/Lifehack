@@ -204,10 +204,28 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 **Add to Settings:**
 
 > - Settings holds `homeLat`, `homeLng` and `timeZone` (IANA, such as "America/Chicago"). At setup the app asks once for her location to fill these in, or she types her zip code instead. It never uses her location again.
-> - Friday cutoffs, the sunset almanac and the Winter Friday prompt all use home.
-> - When the evening before a holy day is a workday, the work card shows the same kind of stop time as Fridays, from home ("Stop by 6:12 pm · Trumpets begins at sunset").
+> - The sunset almanac and the winter Friday question (Fix 11b) all use home.
+> - When the evening before a holy day is a workday and her schedule that day ends after sunset minus her buffer, Lifehack asks the same way: "Trumpets begins at sunset Tuesday (6:52). Use your earliest schedule that day?" Yes changes that one day only.
 > - On the calendar, holy days just say "begins at sunset" with no time, so nothing is wrong when she's away for the Feast.
 > - Server-side reminders (Fix 3) are sent in UTC, worked out on the phone in her home time zone.
+
+### Fix 11b — Winter Fridays use her earliest schedule (decided)
+
+**Rule (from her):** in winter, Fridays don't just get an earlier stop time. They use the **earliest of her preset schedules**, start and end. There's no separate "Winter Friday" schedule to set up.
+
+**Replace the "Friday sunset" and "Winter schedule prompt" bullets in Work schedule with:**
+
+> - **Friday sunset:** sunset is worked out on the phone from her home with the NOAA formula, offline. Her **stop time** is sunset minus a buffer she sets. The stop time is only used to decide when to ask about winter Fridays; Today shows her actual hours.
+> - **Winter Fridays:** when the coming Friday's normal schedule ends after the stop time, Today asks: **"Sunset Friday is 5:28. Use your earliest schedule (7:00 am – 3:30 pm) on Fridays?"** Yes means every Friday uses her earliest preset until spring. The rest of the week keeps the week's schedule.
+> - **Spring:** once her normal Friday ends before the stop time again, it asks: **"Sunset Friday is 7:58. Go back to your regular Friday hours?"**
+> - **Nothing switches without her Yes**, and a Friday she changed by hand keeps her change.
+> - **Earliest schedule** means the preset that ends first. If she edits her presets, winter Fridays follow the new earliest one.
+> - **If even the earliest ends too late** (a short December Friday with a long buffer), the Friday card says so plainly: "Your earliest schedule ends at 3:30, after your 3:20 stop time." It doesn't invent new hours.
+> - The Friday card reads **"Winter Friday · 7:00 am – 3:30 pm"**, with "Sunset 5:28" underneath.
+
+**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds only her 4 presets.
+
+**Built:** `js/core/work.js` (`earliestTemplate`, `shiftFor`, `winterCheck`) with tests in `tests/work.test.js`.
 
 ### Fix 12 — Desktop layout
 
@@ -251,7 +269,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 | --- | --- | --- |
 | 0 — Foundations | Repo, Pages + Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, **installed PWA + storage persistence (Fix 16)**, unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), test harness (Fix 15), data-use counter (Fix 4) | Opens the app from the home screen icon with her fingerprint; you test the recovery sheet on a spare device; the low-cost test phone meets the performance gate (Fix 4) |
 | 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push |
-| 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset cutoff, almanac, Winter Friday prompt | Sets a week, moves lunch with the buttons, answers the winter prompt |
+| 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b) | Sets a week, moves lunch with the buttons, answers the winter prompt |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
 | 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card; optional bank sync at the end | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
 | 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
@@ -320,7 +338,7 @@ Passwords, if built, is an optional add-on after Phase 3.
 | Text scales | Everything in px | Use rem with an 18 px root so Samsung's font size setting applies; test at the largest font and display size |
 
 Also:
-- **Winter Friday prompt:** compare the **cutoff** (sunset − buffer), not sunset, with her end time, in the prototype's Desktop card as well as the code. Per the spec, it should have asked in early November for a 5:00 end.
+- **Winter Friday prompt:** offer her earliest schedule (Fix 11b), and compare the **stop time** (sunset − buffer), not sunset, with her end time, in the prototype's Desktop card as well as the code. Per the spec, it should have asked in early November for a 5:00 end.
 - **Help button:** make it work in the next prototype round, even if it only shows "Ray will get a message: Mom asked for help on Today." It's the button she most needs to trust.
 - **Name:** "Lifehack" everywhere: lock screen ("Lifehack is locked"), home screen icon, manifest `name` and `short_name`, page titles, print headers and push notifications.
 
@@ -339,6 +357,7 @@ Also:
 
 - [x] No reminders to take doses
 - [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
+- [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)
 - [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
 - [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
@@ -355,4 +374,4 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
-| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
+| 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; winter Fridays use her earliest preset schedule; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |

@@ -1,0 +1,53 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { earliestTemplate, shiftFor, winterCheck } from '../js/core/work.js';
+
+// Sample presets until she gives her real ones (Phase 2 question).
+const T = [
+  { id: 'C', name: 'C', start: '08:00', end: '16:30' },
+  { id: 'A', name: 'A', start: '07:00', end: '15:30' },
+  { id: 'D', name: 'D', start: '08:30', end: '17:00' },
+  { id: 'B', name: 'B', start: '07:30', end: '16:00' },
+];
+const HOME = { lat: 35.0745, lng: -85.0624, timeZone: 'America/New_York' };
+
+test('earliest preset is the one that ends first', () => {
+  assert.equal(earliestTemplate(T).id, 'A');
+});
+
+test('winter Fridays use the earliest preset; other days keep the week', () => {
+  const opts = { templates: T, week: { templateId: 'D' }, winterFridays: true };
+  assert.equal(shiftFor('2026-12-04', opts).id, 'A');   // Friday
+  assert.equal(shiftFor('2026-12-04', opts).why, 'winter');
+  assert.equal(shiftFor('2026-12-03', opts).id, 'D');   // Thursday
+  assert.equal(shiftFor('2026-12-05', opts), null);     // Saturday
+  assert.equal(shiftFor('2026-12-04', { ...opts, winterFridays: false }).id, 'D');
+});
+
+test('a day she changed by hand wins, even a winter Friday', () => {
+  const s = shiftFor('2026-12-04', { templates: T, week: { templateId: 'D' }, winterFridays: true, overrides: { '2026-12-04': 'C' } });
+  assert.equal(s.id, 'C');
+  assert.equal(s.why, 'changed');
+});
+
+test('fall: asks to switch when her Friday ends after the stop time', () => {
+  // Sunset Fri Dec 4, 2026 at home is about 5:28 pm; with a 40 min buffer, stop by about 4:48.
+  const r = winterCheck('2026-12-04', { templates: T, week: { templateId: 'D' }, winterFridays: false, home: HOME, bufferMinutes: 40 });
+  assert.equal(r.ask, 'winter');
+  assert.equal(r.earliest.id, 'A');
+});
+
+test('no question when her normal Friday already ends in time', () => {
+  const r = winterCheck('2026-12-04', { templates: T, week: { templateId: 'B' }, winterFridays: false, home: HOME, bufferMinutes: 20 });
+  assert.equal(r.ask, null);
+});
+
+test('spring: asks to switch back once her normal Friday fits again', () => {
+  const r = winterCheck('2027-04-02', { templates: T, week: { templateId: 'D' }, winterFridays: true, home: HOME, bufferMinutes: 20 });
+  assert.equal(r.ask, 'spring');
+});
+
+test('deep winter: says so if even the earliest preset ends too late', () => {
+  const r = winterCheck('2026-12-04', { templates: T, week: { templateId: 'D' }, winterFridays: true, home: HOME, bufferMinutes: 150 });
+  assert.equal(r.tooLate, true);
+});

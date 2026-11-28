@@ -6,7 +6,7 @@ const FILES = [
   './', 'index.html', 'check.html', 'theme.css', 'manifest.webmanifest',
   'js/app.js', 'js/check.js', 'js/config.js',
   'js/core/crypto.js', 'js/core/dates.js', 'js/core/hlc.js', 'js/core/money.js',
-  'js/core/recurrence.js', 'js/core/store.js', 'js/core/sunset.js', 'js/core/unlock.js',
+  'js/core/recurrence.js', 'js/core/store.js', 'js/core/sunset.js', 'js/core/unlock.js', 'js/core/work.js',
   'vendor/dexie.min.js',
   'vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

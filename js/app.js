@@ -5,7 +5,7 @@ import * as unlock from './core/unlock.js';
 import { createClock } from './core/hlc.js';
 import { exportPublicKey, newRecoveryKey, formatRecoveryKey, recoveryWrappingKey, wrapHouseholdKey } from './core/crypto.js';
 import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js';
-import { cutoff, sunsetLocal } from './core/sunset.js';
+import { sunsetLocal } from './core/sunset.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 
 const root = document.getElementById('app');
@@ -192,14 +192,15 @@ function todayHtml() {
   const s = st.settings, h = s.home, iso = today(), wd = weekday(iso);
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
   const fri = wd === 5 ? iso : addDays(iso, (5 - wd + 7) % 7);
-  const c = cutoff(fri, { ...h, bufferMinutes: s.sunsetBuffer });
-  const friLabel = fri === iso ? 'Today' : 'Friday';
+  const friSun = sunsetLocal(fri, h.lat, h.lng, h.timeZone);
+  const friLabel = fri === iso ? 'today' : longDate(fri).replace(/^\w+, /, 'Friday, ');
+  // Winter Fridays use her earliest preset schedule (js/core/work.js); the presets
+  // and the switch question arrive with the Work schedule in Phase 2.
   return `<main class="screen">
     <section class="card"><p class="label">Work</p>
-      <div class="big">${friLabel}: stop by ${esc(formatTime(c.stopBy))}</div>
-      <div class="muted">Sunset ${friLabel === 'Today' ? 'today' : longDate(fri).replace(/^\w+, /, '')} is ${esc(formatTime(c.sunset))}</div>
+      <div class="big">Sunset ${esc(friLabel)}: ${esc(formatTime(friSun))}</div>
       ${fri !== iso ? `<div class="line"><span>Sunset today</span><strong>${esc(formatTime(sun))}</strong></div>` : ''}
-      <div class="note">Your work hours, breaks and lunch come in the next update.</div></section>
+      <div class="note">Your work hours come in the next update. On winter Fridays, Lifehack will put you on your earliest schedule.</div></section>
     <section class="card"><p class="label">Coming up</p><p class="muted">Appointments and bills will show here once adding them is ready.</p></section>
   </main>`;
 }
