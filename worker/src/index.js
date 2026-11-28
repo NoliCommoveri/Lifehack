@@ -152,6 +152,33 @@ const insertDevice = (env, d) => env.DB.prepare(
 const getRecoveryWrap = async (env, householdId) =>
   (await env.DB.prepare("SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'recovery' ORDER BY key_version DESC LIMIT 1").bind(householdId).first())?.data ?? null;
 
+// ---------- key numbers (Session 2: removing a phone re-keys her information) ----------
+// No new tables: key_wraps already had key_version. Every key has a 'recovery' row (the
+// recovery sheet must open each one), so the household's current key is the highest of those.
+// Other rows: one per device per key, 'prev' (key n locking key n-1: the key chain) and
+// 'sheetlock' (version 0: the public half of the recovery sheet's lock-only key, with a seal
+// made on the phone with key v, as JSON { lockKey, v, seal }; phones check the seal).
+const KEY_NOW = "(SELECT MAX(key_version) FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'recovery')";
+const keyVersion = async (env, hh) => (await env.DB.prepare(`SELECT ${KEY_NOW} AS v`).bind(hh).first())?.v ?? 1;
+async function keyChain(env, hh) {
+  const { results } = await env.DB.prepare("SELECT key_version, data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'prev' ORDER BY key_version").bind(hh).all();
+  return Object.fromEntries(results.map((r) => [r.key_version, r.data]));
+}
+const SAVE_LOCK = `INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, 'sheetlock', 0, ?2)
+  ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`;
+const saveSheetLock = (env, hh, lock) => env.DB.prepare(SAVE_LOCK).bind(hh, lock);
+// The lock-only key from the phone, for key v: { lockKey, v, seal }, kept as JSON.
+function sheetLockField(x, v) {
+  if (!x || typeof x !== 'object' || x.v !== v) fail(400, 'missing_fields');
+  return JSON.stringify({ lockKey: field(x.lockKey, 100, true), v, seal: field(x.seal, 300, true) });
+}
+const getSheetLock = async (env, hh) => {
+  const r = await env.DB.prepare("SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'sheetlock'").bind(hh).first();
+  try { return r ? JSON.parse(r.data) : null; } catch { return null; }
+};
+const keyNumber = (v) => (Number.isInteger(v) && v >= 1 && v < 1e6 ? v : fail(400, 'missing_fields'));
+const optional = (v, max) => (v === undefined || v === null ? null : field(v, max, true));
+
 // ---------- routes ----------
 const ROUTES = {
   'POST /api/households': createHousehold,
@@ -159,9 +186,12 @@ const ROUTES = {
   'POST /api/restore': restore,
   'GET /api/recovery': getRecovery,
   'POST /api/recovery': replaceRecovery,
+  'POST /api/recovery/lock': recoveryLock,
   'POST /api/sync': sync,
+  'GET /api/keys': getKeys,
   'GET /api/devices': listDevices,
   'POST /api/devices/remove': removeDevice,
+  'POST /api/devices/rekey': rekey,
   'POST /api/pair/invite': pairInvite,
   'POST /api/pair/claim': pairClaim,
   'GET /api/pair/pending': pairPending,
@@ -256,17 +286,21 @@ async function createHousehold(request, env) {
   const b = await body(request, 64 * 1024);
   const name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
   const recoveryWrap = field(b.recoveryWrap, 512, true), recoveryAuth = field(b.recoveryAuth, 64, true);
+  const lock = b.sheetLock ? sheetLockField(b.sheetLock, 1) : null;
   const householdId = newId(), deviceId = newId(), token = newId(32), now = Date.now();
   await env.DB.batch([
     env.DB.prepare('INSERT INTO households (id, seq, recovery_auth_hash, created_at) VALUES (?1, 0, ?2, ?3)').bind(householdId, await sha256(recoveryAuth), now),
     insertDevice(env, { id: deviceId, householdId, tokenHash: await sha256(token), name, kind: 'owner', publicKey, now, approvedAt: now, keyAvailableAt: now, addedBy: 'setup' }),
     env.DB.prepare('INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, ?2, 1, ?3)').bind(householdId, 'recovery', recoveryWrap),
+    ...(lock ? [saveSheetLock(env, householdId, lock)] : []),
   ]);
   return json({ householdId, deviceId, token }, 201);
 }
 
 // "My phone forgot everything": the sheet's secret finds the household, and this phone
-// joins as one of hers. It gets back the recovery wrap, which only the sheet can open.
+// joins as one of hers. It gets back the recovery wrap, which only the sheet can open, the
+// key number it's for and the key chain (Session 2), so it opens every earlier key too. Once it
+// has opened the key, it sends the sheet's lock-only key (recoveryLock).
 async function restore(request, env) {
   await limit(env, 'restore:' + ip(request), 10, HOUR);
   const b = await body(request, 16 * 1024);
@@ -275,25 +309,47 @@ async function restore(request, env) {
   if (!hh) fail(404, 'no_household');
   const deviceId = newId(), token = newId(32), now = Date.now();
   await insertDevice(env, { id: deviceId, householdId: hh.id, tokenHash: await sha256(token), name, kind: 'owner', publicKey, now, approvedAt: now, keyAvailableAt: now, addedBy: 'recovery' }).run();
-  return json({ householdId: hh.id, deviceId, token, recoveryWrap: await getRecoveryWrap(env, hh.id) }, 201);
+  return json({ householdId: hh.id, deviceId, token, recoveryWrap: await getRecoveryWrap(env, hh.id), keyVersion: await keyVersion(env, hh.id), chain: await keyChain(env, hh.id) }, 201);
 }
 
-// The current recovery wrap, for a device whose copy is older than the newest printed sheet.
+// The current recovery wrap, for a device whose copy is older than the newest printed sheet
+// or the newest key.
 async function getRecovery(request, env) {
   const dev = await authDevice(request, env);
-  return json({ recoveryWrap: await getRecoveryWrap(env, dev.household_id) });
+  const hh = dev.household_id;
+  return json({ recoveryWrap: await getRecoveryWrap(env, hh), keyVersion: await keyVersion(env, hh), chain: await keyChain(env, hh) });
 }
 
-// Printing a new sheet: the old sheet stops working, everywhere at once (Fix 1).
+// Printing a new sheet: the old sheet stops working, everywhere at once (Fix 1). It locks the
+// current key; if her information got a newer key meanwhile, the phone is told (new_key) and
+// nothing changes. The old sheet's lock-only key goes with it.
 async function replaceRecovery(request, env) {
   const dev = await authDevice(request, env, { owner: true });
   const b = await body(request, 16 * 1024);
   const recoveryWrap = field(b.recoveryWrap, 512, true), recoveryAuth = field(b.recoveryAuth, 64, true);
+  const hh = dev.household_id, v = b.keyVersion === undefined ? 1 : keyNumber(b.keyVersion); // before Session 2, phones sent none
+  if (v !== (await keyVersion(env, hh))) fail(409, 'new_key');
+  const lock = b.sheetLock ? sheetLockField(b.sheetLock, v) : null;
   await env.DB.batch([
-    env.DB.prepare('UPDATE households SET recovery_auth_hash = ?1 WHERE id = ?2').bind(await sha256(recoveryAuth), dev.household_id),
-    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, 'recovery', 1, ?2)
-      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(dev.household_id, recoveryWrap),
+    env.DB.prepare(`UPDATE households SET recovery_auth_hash = ?2 WHERE id = ?1 AND ${KEY_NOW} = ?3`).bind(hh, await sha256(recoveryAuth), v),
+    env.DB.prepare(`UPDATE key_wraps SET data = ?2 WHERE household_id = ?1 AND wrapped_for = 'recovery' AND key_version = ?3 AND ${KEY_NOW} = ?3`).bind(hh, recoveryWrap, v),
+    env.DB.prepare(`DELETE FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'sheetlock' AND ${KEY_NOW} = ?2`).bind(hh, v),
+    ...(lock ? [env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, 'sheetlock', 0, ?2 WHERE ${KEY_NOW} = ?3`).bind(hh, lock, v)] : []),
   ]);
+  if ((await getRecoveryWrap(env, hh)) !== recoveryWrap) fail(409, 'new_key');
+  return json({ ok: true });
+}
+
+// Test my recovery sheet and a restore (Session 2 step 9): a sheet that opens Lifehack leaves
+// its lock-only key here, proven by the sheet's own secret, so Remove can lock a new key for it.
+async function recoveryLock(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 4096);
+  const hh = dev.household_id, recoveryAuth = field(b.recoveryAuth, 64, true);
+  const lock = sheetLockField(b.sheetLock, await keyVersion(env, hh));
+  const h = await env.DB.prepare('SELECT recovery_auth_hash FROM households WHERE id = ?1').bind(hh).first();
+  if (!timingSafeEqual(h?.recovery_auth_hash ?? '', await sha256(recoveryAuth))) fail(403, 'wrong_sheet');
+  await saveSheetLock(env, hh, lock).run();
   return json({ ok: true });
 }
 
@@ -347,7 +403,8 @@ async function sync(request, env) {
     .bind(hh, cursor, PULL_LIMIT + 1).all();
   const more = results.length > PULL_LIMIT;
   const page = results.slice(0, PULL_LIMIT).map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct, seq: r.seq }));
-  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page, rejected, refused });
+  // keyVersion (Session 2): the household's current key, so a phone knows when to fetch a new one.
+  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page, rejected, refused, keyVersion: await keyVersion(env, hh) });
   await countUsage(env, sent.length, out.length);
   return new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
@@ -373,20 +430,90 @@ async function listDevices(request, env) {
   })) });
 }
 
-// Signs a device out for good: its token stops working and its copy of the key is deleted.
-// (A device that already had the key could have kept a copy; re-keying comes with Phase 3.)
+// Cancel: signs out a device that never got the key (a helper still in the 24-hour wait):
+// its token stops working and its copy of the key is deleted. A device that has had the key is
+// removed with a new key instead (rekey, below), so it can't open anything saved afterwards.
 async function removeDevice(request, env) {
   const dev = await authDevice(request, env, { owner: true });
   const b = await body(request, 4096);
   const id = field(b.deviceId, 64, true);
   if (id === dev.id) fail(400, 'cannot_remove_self');
-  const target = await env.DB.prepare('SELECT id FROM devices WHERE id = ?1 AND household_id = ?2 AND removed_at IS NULL').bind(id, dev.household_id).first();
+  const target = await env.DB.prepare('SELECT id, approved_at, key_available_at FROM devices WHERE id = ?1 AND household_id = ?2 AND removed_at IS NULL').bind(id, dev.household_id).first();
   if (!target) fail(404, 'no_device');
+  if (target.approved_at && !(target.key_available_at > Date.now())) fail(409, 'rekey_needed');
   await env.DB.batch([
     env.DB.prepare('UPDATE devices SET removed_at = ?1 WHERE id = ?2').bind(Date.now(), id),
     env.DB.prepare('DELETE FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2').bind(dev.household_id, id),
   ]);
   return json({ ok: true });
+}
+
+// This phone's copy of the current key, the key chain, and the phones a new key is locked
+// for (approved and not removed, a helper in the 24-hour wait too). Only public keys here.
+async function getKeys(request, env) {
+  const dev = await authDevice(request, env);
+  const hh = dev.household_id, v = await keyVersion(env, hh);
+  const mine = await env.DB.prepare('SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 AND key_version = ?3').bind(hh, dev.id, v).first();
+  const { results } = await env.DB.prepare('SELECT id, kind, public_key FROM devices WHERE household_id = ?1 AND approved_at IS NOT NULL AND removed_at IS NULL ORDER BY created_at').bind(hh).all();
+  return json({ keyVersion: v, wrap: mine ? JSON.parse(mine.data) : null, chain: await keyChain(env, hh), recoveryWrap: await getRecoveryWrap(env, hh),
+    sheetLock: await getSheetLock(env, hh), devices: results.map((d) => ({ id: d.id, kind: d.kind, publicKey: d.public_key })) });
+}
+
+// Remove, with a new key (Session 2 step 10). Her phone made key n = current + 1 and locked it
+// for every phone that stays, for the recovery sheet (with the sheet's lock-only key) and with
+// the key chain. One batch switches over: the removed phone is signed out and loses its copies.
+// Every step is tied to this request's own recovery row, so a second re-key made at the same
+// moment changes nothing (try_again, and that phone starts from the newer key). The lock-only
+// key must be the current sheet's, so a sheet printed meanwhile can't be left unable to open it.
+async function rekey(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 64 * 1024);
+  const hh = dev.household_id, id = field(b.deviceId, 64, true), n = keyNumber(b.keyVersion);
+  if (id === dev.id) fail(400, 'cannot_remove_self');
+  const target = await env.DB.prepare('SELECT id FROM devices WHERE id = ?1 AND household_id = ?2 AND removed_at IS NULL').bind(id, hh).first();
+  if (!target) fail(404, 'no_device');
+  const now = await keyVersion(env, hh);
+  if (n !== now + 1) fail(409, 'new_key');
+  const recoveryWrap = deviceWrap(b.recoveryWrap), chain = field(b.chain, 512, true), lock = sheetLockField(b.sheetLock, n);
+  const lockKey = b.sheetLock.lockKey, recoveryAuth = optional(b.recoveryAuth, 64);
+  const authHash = recoveryAuth ? await sha256(recoveryAuth) : null;
+  if (recoveryAuth) {
+    // She scanned her sheet just now: it must be the one that works now.
+    const h = await env.DB.prepare('SELECT recovery_auth_hash FROM households WHERE id = ?1').bind(hh).first();
+    if (!timingSafeEqual(h?.recovery_auth_hash ?? '', authHash)) fail(403, 'wrong_sheet');
+  } else if ((await getSheetLock(env, hh))?.lockKey !== lockKey) fail(409, 'scan_sheet');
+  const wraps = b.wraps && typeof b.wraps === 'object' ? b.wraps : fail(400, 'missing_fields');
+  const { results: staying } = await env.DB.prepare('SELECT id FROM devices WHERE household_id = ?1 AND approved_at IS NOT NULL AND removed_at IS NULL AND id != ?2').bind(hh, id).all();
+  if (staying.some((d) => !wraps[d.id])) fail(409, 'try_again'); // a phone was added since her phone looked
+  // Each statement runs only if this request's recovery row went in (the first statement).
+  const MINE = "EXISTS (SELECT 1 FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'recovery' AND key_version = ?2 AND data = ?3)";
+  // A sheet printed meanwhile (on another phone) changes both of these, so this one changes nothing.
+  const SAME_SHEET = recoveryAuth ? '(SELECT recovery_auth_hash FROM households WHERE id = ?1) = ?5'
+    : "(SELECT json_extract(data, '$.lockKey') FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'sheetlock') = ?5";
+  const stmts = [
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, 'recovery', ?2, ?3
+      WHERE ${KEY_NOW} = ?4 AND ${SAME_SHEET}`).bind(hh, n, recoveryWrap, now, authHash ?? lockKey),
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, 'prev', ?2, ?4 WHERE ${MINE}`).bind(hh, n, recoveryWrap, chain),
+    // The lock-only key, sealed again with the new key.
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, 'sheetlock', 0, ?4 WHERE ${MINE}
+      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(hh, n, recoveryWrap, lock),
+  ];
+  for (const d of staying) {
+    stmts.push(env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, ?4, ?2, ?5 WHERE ${MINE}`).bind(hh, n, recoveryWrap, d.id, deviceWrap(wraps[d.id])));
+  }
+  stmts.push(
+    env.DB.prepare(`UPDATE devices SET removed_at = ?4 WHERE id = ?5 AND household_id = ?1 AND ${MINE}`).bind(hh, n, recoveryWrap, Date.now(), id),
+    env.DB.prepare(`DELETE FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?4 AND ${MINE}`).bind(hh, n, recoveryWrap, id),
+    // A phone approved between her phone's look and this batch has no copy of the new key: the
+    // NULL makes this insert fail, which undoes the whole batch (try_again).
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, NULL, 0, '' WHERE ${MINE}
+      AND EXISTS (SELECT 1 FROM devices d WHERE d.household_id = ?1 AND d.approved_at IS NOT NULL AND d.removed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM key_wraps k WHERE k.household_id = ?1 AND k.wrapped_for = d.id AND k.key_version = ?2))`).bind(hh, n, recoveryWrap),
+  );
+  try { await env.DB.batch(stmts); } catch { fail(409, 'try_again'); }
+  const done = await env.DB.prepare("SELECT 1 AS ok FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'recovery' AND key_version = ?2 AND data = ?3").bind(hh, n, recoveryWrap).first();
+  if (!done) fail(409, 'try_again');
+  return json({ ok: true, keyVersion: n, recoveryWrap });
 }
 
 // ---------- pairing (Fix 2) ----------
@@ -445,13 +572,18 @@ async function pairApprove(request, env) {
   const dev = await authDevice(request, env, { owner: true });
   const b = await body(request, 16 * 1024);
   const target = await pendingTarget(env, dev, field(b.deviceId, 64, true));
-  const wrap = deviceWrap(b.wrap), now = Date.now();
+  const wrap = deviceWrap(b.wrap), now = Date.now(), hh = dev.household_id;
+  // The wrap is for the current key (Session 2); one made with an older key changes nothing.
+  const v = b.keyVersion === undefined ? 1 : keyNumber(b.keyVersion);
+  if (v !== (await keyVersion(env, hh))) fail(409, 'new_key');
   const keyAt = target.kind === 'helper' ? now + HELPER_WAIT_MS : now;
   await env.DB.batch([
-    env.DB.prepare('UPDATE devices SET approved_at = ?1, key_available_at = ?2 WHERE id = ?3').bind(now, keyAt, target.id),
-    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, ?2, 1, ?3)
-      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(dev.household_id, target.id, wrap),
+    env.DB.prepare(`UPDATE devices SET approved_at = ?2, key_available_at = ?3 WHERE id = ?4 AND ${KEY_NOW} = ?5`).bind(hh, now, keyAt, target.id, v),
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, ?2, ?4, ?3 WHERE ${KEY_NOW} = ?4
+      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(hh, target.id, wrap, v),
   ]);
+  const ok = await env.DB.prepare('SELECT approved_at FROM devices WHERE id = ?1').bind(target.id).first();
+  if (!ok?.approved_at) fail(409, 'new_key');
   return json({ ok: true, keyAvailableAt: keyAt });
 }
 
@@ -476,8 +608,10 @@ async function pairStatus(request, env) {
   if (dev.removed_at) return json({ ...base, state: dev.approved_at ? 'removed' : 'refused' });
   if (!dev.approved_at) return json({ ...base, state: 'waiting' });
   if (dev.key_available_at > Date.now()) return json({ ...base, state: 'approved', keyAvailableAt: dev.key_available_at });
-  const wrap = await env.DB.prepare('SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 ORDER BY key_version DESC LIMIT 1').bind(dev.household_id, dev.id).first();
-  return json({ ...base, state: 'ready', keyAvailableAt: dev.key_available_at, wrap: wrap ? JSON.parse(wrap.data) : null, recoveryWrap: await getRecoveryWrap(env, dev.household_id) });
+  const hh = dev.household_id;
+  const wrap = await env.DB.prepare('SELECT key_version, data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 ORDER BY key_version DESC LIMIT 1').bind(hh, dev.id).first();
+  return json({ ...base, state: 'ready', keyAvailableAt: dev.key_available_at, wrap: wrap ? JSON.parse(wrap.data) : null, keyVersion: wrap?.key_version ?? 1,
+    chain: await keyChain(env, hh), recoveryWrap: await getRecoveryWrap(env, hh), recoveryVersion: await keyVersion(env, hh) });
 }
 
 // ---------- reminder pushes (Fix 3) ----------

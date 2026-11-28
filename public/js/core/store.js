@@ -1,7 +1,8 @@
 // On-device database (IndexedDB through Dexie, loaded as /vendor/dexie.min.js).
 // Every record body is encrypted; only a few index fields stay plain, and those
 // never leave the phone (Fix 4: "decrypt only what's on screen").
-import { encryptRecord, decryptRecord, encryptBytes, decryptBytes, randomBytes, b64 } from './crypto.js';
+import { encryptRecord, decryptRecord, encryptBytes, decryptBytes, randomBytes, b64, recordKeyNumber, fileKeyNumber, unwrapForDevice, wrapNewestKey } from './crypto.js';
+import { asRing, ringKey, openRing, addKey } from './keyring.js';
 import { addUse, monthOf, HEADER_BYTES } from './datause.js';
 import { isMerged, merge3 } from './merge.js';
 
@@ -30,12 +31,13 @@ const HELD = '_held';
 
 export function newRecordId() { return b64(randomBytes(12)); }
 
-let session = null; // { key, clock } while unlocked; cleared on lock
+let session = null; // { ring, clock } while unlocked; cleared on lock
 // The edit clock starts after the newest edit already on this phone (Session 1 step 2), so a
 // phone opened again never stamps an edit older than one it has already seen from a phone
 // whose clock runs fast.
-export async function openSession(key, clock) {
-  session = { key, clock };
+// `ring` is every household key this phone has (keyring.js); a single key is key 1.
+export async function openSession(ring, clock) {
+  session = { ring: asRing(ring), clock };
   let top = '';
   for (const r of await db.records.toArray()) if (r.hlc > top) top = r.hlc;
   if (top) clock.receive(top);
@@ -43,6 +45,57 @@ export async function openSession(key, clock) {
 export function closeSession() { session = null; settingsSeen = null; }
 export const isUnlocked = () => !!session;
 function need() { if (!session) throw new Error('LOCKED'); return session; }
+// The keys of the open session (the app passes them to account.js for the sheet and pairing).
+export const sessionRing = () => need().ring;
+const seal = (ring, body, id) => encryptRecord(ringKey(ring), body, id, ring.version);
+
+// ---------- the household's keys on this phone (Session 2) ----------
+// Meta: unlockVersion (the key her PIN and fingerprint open; 1 before re-keying existed),
+// newestKey ({ version, from, data }: the newest key, locked with that one), keyChain
+// ({ n: key n-1 locked with key n }, as the server has it), householdId.
+export async function ringFromMeta(key, version) {
+  return openRing({ key, version: version ?? ((await getMeta('unlockVersion')) || 1), householdId: (await getMeta('householdId')) || '',
+    chain: (await getMeta('keyChain')) || {}, newest: (await getMeta('newestKey')) || null });
+}
+// Keeps a new key on this phone and uses it from now on: the chain links it brought, and the
+// key itself locked with her unlock key, so the next unlock opens it with no network.
+export async function adoptKey(key, n, { chain = {}, recoveryWrap } = {}) {
+  const { ring } = need();
+  const householdId = (await getMeta('householdId')) || '';
+  const all = { ...((await getMeta('keyChain')) || {}), ...chain };
+  if (!(await addKey(ring, key, n, { householdId, chain: all }))) return false;
+  await setMeta('keyChain', all);
+  const from = (await getMeta('unlockVersion')) || 1;
+  if (ring.keys.has(from)) await setMeta('newestKey', { version: n, from, data: await wrapNewestKey(ring.keys.get(from), key, n) });
+  if (recoveryWrap) { await setMeta('recoveryWrap', recoveryWrap); await setMeta('recoveryVersion', n); }
+  await relockWaiting(ring);
+  return true;
+}
+// Changes and photos saved on this phone with an older key, still waiting to go, are locked
+// again with the newest key before they're sent. Same edit stamp: it's the same edit.
+async function relockWaiting(ring) {
+  for (const r of await db.records.where('dirty').equals(1).toArray()) {
+    if (r.deleted || !r.enc || recordKeyNumber(r.enc) === ring.version) continue;
+    try { await db.records.update(r.id, { enc: await seal(ring, await decryptRecord(ring.keys, r.enc, r.id), r.id) }); } catch { /* sent as it is */ }
+  }
+  for (const f of await db.files.where('pending').equals(1).toArray()) {
+    if (f.gone || !f.enc || fileKeyNumber(f.enc) === ring.version) continue;
+    try { await db.files.update(f.id, { enc: await encryptBytes(ringKey(ring), await decryptBytes(ring.keys, f.enc, f.id), f.id, ring.version) }); } catch { /* sent as it is */ }
+  }
+}
+// Asks the server for this phone's copy of the newest key, if it's newer than what this phone
+// has. Returns true if a new key came. A key it can't open changes nothing.
+export async function learnKeys(apiUrl, token) {
+  const { ring } = need();
+  if (!token) return false;
+  const { res, text } = await countedFetch(apiUrl + '/api/keys', { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) return false;
+  const k = JSON.parse(text);
+  if (!(k.keyVersion > ring.version) || !k.wrap) return false;
+  const deviceKeys = await getMeta('deviceKeys');
+  const key = await unwrapForDevice(k.wrap, deviceKeys.privateKey, (await getMeta('householdId')) || '', k.keyVersion);
+  return adoptKey(key, k.keyVersion, { chain: k.chain || {}, recoveryWrap: k.recoveryWrap });
+}
 
 // Told about every save and delete, so a helper's phone can list its changes in the
 // activity list (Fix 7). Set by app.js; null on her own phones.
@@ -57,10 +110,10 @@ async function told(change) {
 // from (base: its edit stamp, '' for a new record; baseEnc: that version, still locked), so a
 // save turned down by the server can be merged with the one that got there first.
 export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
-  const { key, clock } = need();
+  const { ring, clock } = need();
   const before = onWrite ? (await get(id))?.data ?? null : null;
   const body = { table, date, data };
-  const row = { id, table, date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, id), dirty: 1 };
+  const row = { id, table, date, hlc: clock.now(), deleted: 0, enc: await seal(ring, body, id), dirty: 1 };
   if (isMerged(table)) {
     const was = await db.records.get(id);
     if (!was) Object.assign(row, { base: '', baseEnc: null });
@@ -73,23 +126,23 @@ export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
 }
 
 export async function get(id) {
-  const { key } = need();
+  const { ring } = need();
   const r = await db.records.get(id);
   if (!r || r.deleted || r.table === HELD) return null;
-  return { id, ...(await decryptRecord(key, r.enc, id)) };
+  return { id, ...(await decryptRecord(ring.keys, r.enc, id)) };
 }
 
 // Records of one table between two dates (inclusive). Decrypts only those.
 export async function range(table, from, to) {
-  const { key } = need();
+  const { ring } = need();
   const rows = await db.records.where('[table+date]').between([table, from], [table, to], true, true).toArray();
-  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(key, r.enc, r.id)) })));
+  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(ring.keys, r.enc, r.id)) })));
 }
 
 export async function all(table) {
-  const { key } = need();
+  const { ring } = need();
   const rows = await db.records.where('table').equals(table).toArray();
-  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(key, r.enc, r.id)) })));
+  return Promise.all(rows.filter((r) => !r.deleted).map(async (r) => ({ id: r.id, ...(await decryptRecord(ring.keys, r.enc, r.id)) })));
 }
 
 // Deletes keep a tombstone so other devices learn about it. (The 30-day trash
@@ -195,15 +248,16 @@ function takeBatch(rows) {
 }
 
 async function runSync(apiUrl, token, { readOnly = false, helperEdit = false, appVersion } = {}) {
-  const { key, clock } = need();
+  const { ring, clock } = need();
   if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
   const tries = new Map(); // merges per record this sync, so two phones can't go round forever
   const later = new Set(); // sent enough times this sync; tried again next time
   // Pulled records that wouldn't open before: try again (the key may have come since).
   for (const r of await db.records.where('table').equals(HELD).toArray()) {
-    pulled += await keep(key, { id: r.id, hlc: r.hlc, deleted: false, ct: r.enc }, false, r); // 0 while it still won't open
+    pulled += await keep(ring, { id: r.id, hlc: r.hlc, deleted: false, ct: r.enc }, false, r); // 0 while it still won't open
   }
+  let newKey = false;
   for (;;) {
     const dirty = readOnly ? [] : (await db.records.where('dirty').equals(1).toArray())
       .filter((r) => sendable(r) && !refusedNow(r) && !later.has(r.id)).sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
@@ -218,6 +272,11 @@ async function runSync(apiUrl, token, { readOnly = false, helperEdit = false, ap
     });
     if (!res.ok) throw new Error(`Sync failed (${res.status})`);
     const out = JSON.parse(text);
+    // Session 2: a phone was removed and her information has a new key. Fetch this phone's copy
+    // before reading what came, so it opens now; later saves use it.
+    if (out.keyVersion > ring.version) {
+      try { newKey = (await learnKeys(apiUrl, token)) || newKey; } catch { /* records stay set aside until it comes */ }
+    }
     const won = new Map((out.rejected || []).map((c) => [c.id, c]));
     const refused = new Set(out.refused || []);
     for (const r of batch) {
@@ -232,35 +291,39 @@ async function runSync(apiUrl, token, { readOnly = false, helperEdit = false, ap
       const n = (tries.get(r.id) || 0) + 1;
       tries.set(r.id, n);
       if (now && isMerged(now.table) && !now.deleted && !w.deleted && n <= 3) {
-        try { await mergeWith(key, clock, now, w); continue; } catch { /* the kept version is shown instead */ }
+        try { await mergeWith(ring, clock, now, w); continue; } catch { /* the kept version is shown instead */ }
       }
       if (now && now.hlc !== r.hlc) { if (n > 3) later.add(r.id); continue; } // changed again since: sent next round
-      pulled += await keep(key, w, true);
+      pulled += await keep(ring, w, true);
     }
     for (const c of out.changes) {
       clock.receive(c.hlc);
       const local = await db.records.get(c.id);
       if (local && local.hlc >= c.hlc) continue; // ours is the same or newer
-      pulled += await keep(key, c, false, local);
+      pulled += await keep(ring, c, false, local);
     }
     pushed += batch.filter((r) => !refused.has(r.id)).length;
     cursor = out.cursor;
     more = out.more;
     await setMeta('cursor', cursor);
   }
+  // Records set aside because they were locked with the key that just came: open them now.
+  if (newKey) {
+    for (const r of await db.records.where('table').equals(HELD).toArray()) pulled += await keep(ring, { id: r.id, hlc: r.hlc, deleted: false, ct: r.enc }, false, r);
+  }
   await setMeta('lastSync', Date.now());
-  return { pushed, pulled, held: await heldList() };
+  return { pushed, pulled, held: await heldList(), newKey };
 }
 
 // Keeps a version from the server on this phone. Returns 1 if it changed what's shown.
-async function keep(key, c, force, local) {
+async function keep(ring, c, force, local) {
   local ??= await db.records.get(c.id);
   if (c.deleted) {
     await db.records.put({ id: c.id, table: local?.table === HELD ? '' : local?.table ?? '', date: local?.date ?? '', hlc: c.hlc, deleted: 1, enc: null, dirty: 0 });
     return 1;
   }
   let body;
-  try { body = await decryptRecord(key, c.ct, c.id); } // needed to rebuild the local index
+  try { body = await decryptRecord(ring.keys, c.ct, c.id); } // needed to rebuild the local index
   catch {
     // Set aside, still locked, until it opens. Not shown on any screen.
     await db.records.put({ id: c.id, table: HELD, date: '', hlc: c.hlc, deleted: 0, enc: c.ct, dirty: 0 });
@@ -271,13 +334,13 @@ async function keep(key, c, force, local) {
 }
 
 // This phone's change and the one the server kept, merged and saved again (sent next round).
-async function mergeWith(key, clock, now, w) {
-  const open = async (ct) => (await decryptRecord(key, ct, now.id));
+async function mergeWith(ring, clock, now, w) {
+  const open = async (ct) => (await decryptRecord(ring.keys, ct, now.id));
   const ours = await open(now.enc), theirs = await open(w.ct);
   const base = now.baseEnc ? (await open(now.baseEnc)).data : undefined;
   const data = merge3(base, ours.data, theirs.data);
   const body = { table: now.table, date: ours.date || theirs.date || '', data };
-  await db.records.put({ id: now.id, table: now.table, date: body.date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, now.id), dirty: 1, base: w.hlc, baseEnc: w.ct });
+  await db.records.put({ id: now.id, table: now.table, date: body.date, hlc: clock.now(), deleted: 0, enc: await seal(ring, body, now.id), dirty: 1, base: w.hlc, baseEnc: w.ct });
 }
 
 // What's set aside on this phone, for the helper's Her phones screen: the kind of record
@@ -293,15 +356,15 @@ async function heldList() {
 }
 
 // ---------- photos and reports (Phase 6) ----------
-// Locked on the phone with the household key, kept here, and sent to R2 when it can.
+// Locked on the phone with the household key (the newest one), kept here, and sent to R2 when it can.
 export async function putFile(bytes, id = newRecordId()) {
-  const { key } = need();
-  await db.files.put({ id, enc: await encryptBytes(key, bytes, id), pending: 1, gone: 0 });
+  const { ring } = need();
+  await db.files.put({ id, enc: await encryptBytes(ringKey(ring), bytes, id, ring.version), pending: 1, gone: 0 });
   return id;
 }
 // Opens a file: from this phone, or fetched once from R2 and kept. null if it can't be had.
 export async function getFile(id, apiUrl, token) {
-  const { key } = need();
+  const { ring } = need();
   let row = await db.files.get(id);
   if (!row || row.gone) {
     if (!token || row?.gone) return null;
@@ -312,7 +375,7 @@ export async function getFile(id, apiUrl, token) {
     row = { id, enc, pending: 0, gone: 0 };
     await db.files.put(row);
   }
-  return decryptBytes(key, row.enc, id);
+  return decryptBytes(ring.keys, row.enc, id);
 }
 export async function removeFile(id) {
   if (!id) return;

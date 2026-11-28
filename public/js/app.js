@@ -129,11 +129,13 @@ async function start() {
   set({ screen: 'welcome', msg: '' });
 }
 
+// `key`: every household key this phone has (a ring, keyring.js; Session 2).
 async function afterUnlock(key) {
   st.synced = await account.isSynced();
   st.helper = await account.isHelper();
   const deviceId = await store.getMeta('deviceId');
   await store.openSession(key, createClock(deviceId));
+  key = store.sessionRing();
   await loadAll();
   const settings = st.settings;
   st.remindersOn = !!(await store.getMeta('remindersOn'));
@@ -344,13 +346,13 @@ const BAD_CODE = "That setup code didn't work. Check it with Jen, and copy it ex
 async function finishJoin(pin) {
   set({ screen: 'working', msg: 'Bringing your information to this phone…' });
   const j = st.join;
-  await unlock.setUpJoinedDevice({ key: j.key, pin, deviceKeys: j.deviceKeys, recoveryWrap: j.recoveryWrap });
+  await unlock.setUpJoinedDevice({ ring: j.ring, pin, deviceKeys: j.deviceKeys, recoveryWrap: j.recoveryWrap, recoveryVersion: j.recoveryVersion, chain: j.chain });
   await account.finishJoin(j.login);
   // Pull everything before Today opens, so nothing on this phone is older than the server.
-  await store.openSession(j.key, createClock(await store.getMeta('deviceId')));
+  await store.openSession(j.ring, createClock(await store.getMeta('deviceId')));
   try { await store.sync(API_URL, j.login.token, { readOnly: j.login.kind === 'helper' }); }
   catch { toast("Couldn't bring everything over yet. Lifehack will keep trying."); }
-  st.key = j.key; st.join = null;
+  st.key = j.ring; st.join = null;
   set({ screen: (await unlock.platformPasskeyAvailable()) ? 'fingerprint' : 'working' });
   if (st.screen === 'working') await joinDone();
 }
@@ -378,7 +380,7 @@ async function checkPair() {
   st.pair = p;
   if (p.state === 'ready') {
     stopPoll();
-    st.join = { key: p.key, deviceKeys: p.deviceKeys, recoveryWrap: p.recoveryWrap, login: p.login };
+    st.join = { ring: p.ring, deviceKeys: p.deviceKeys, recoveryWrap: p.recoveryWrap, recoveryVersion: p.recoveryVersion, chain: p.chain, login: p.login };
     return set({ screen: 'pinNew', setupMode: 'join', pin: '', msg: '' });
   }
   if (p.state !== 'waiting') stopPoll();
@@ -391,6 +393,24 @@ async function openDevices() {
   if (!st.synced) return;
   try { st.devices = await account.listDevices(); } catch (e) { st.msg = serverError(e); }
   if (st.screen === 'devices') render();
+}
+
+// Remove (Session 2): her information is locked with a new key the removed phone doesn't have.
+// If this phone has no lock-only key for her recovery sheet yet, she scans the sheet once first.
+async function removeWithNewKey(d, sheetText = '') {
+  set({ screen: 'working', msg: 'Locking your information with a new key…' });
+  try {
+    await account.removeDevice(d.id, { sheetText });
+    st.rkText = ''; st.removing = null;
+    toast('Removed. Your recovery sheet still works.');
+    syncNow();
+  } catch (err) {
+    const sheetMsg = err.code === 'wrong_sheet' ? "That's an older sheet. Use the newest one you printed."
+      : /letters and numbers|used in recovery/.test(err.message || '') ? err.message : err.code === 'need_sheet' ? '' : null;
+    if (sheetMsg !== null) return set({ screen: 'removeSheet', removing: d, msg: sheetMsg, msgOk: false, ...(err.code === 'need_sheet' ? { rkText: '' } : {}) });
+    toast("Couldn't finish removing it. " + serverError(err));
+  }
+  return openDevices();
 }
 
 async function makeInvite(kind) {
@@ -564,6 +584,7 @@ function screenHtml() {
     case 'approve': return withMenu('Add this phone?', 'phone', approveHtml());
     case 'approved': return withMenu('Added', 'phone', approvedHtml());
     case 'testSheet': return withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings');
+    case 'removeSheet': return withMenu('Remove a phone', 'phone', removeSheetHtml(), 'devices');
     case 'reminders': return withMenu(st.helper ? 'Alerts' : 'Reminders', 'bell', remindersHtml(), st.remindBack || 'settings');
     case 'tz': return withMenu('Time zone', 'gear', tzHtml(), st.firstRun ? null : 'settings');
     case 'contacts': return withMenu('Contacts', 'phone', contactsHtml(), 'more');
@@ -663,6 +684,16 @@ function approvedHtml() {
     <button class="btn main" data-act="devices">Done</button></main>`;
 }
 
+// Remove, the first time on a phone with no lock-only key for her sheet (Session 2 step 9).
+function removeSheetHtml() {
+  const name = st.removing?.name || 'this phone';
+  return `<main class="screen"><h2>Scan your recovery sheet once</h2>
+    <p>Removing ${esc(name)} locks your information with a new key. Your recovery sheet has to open the new key too, so scan it now. You only do this once.</p>
+    ${sheetInput()}
+    <button class="btn main" data-act="removeSheetGo">Remove ${esc(name)}</button>
+    <button class="btn2" data-act="go" data-to="devices">Cancel</button></main>`;
+}
+
 function testSheetHtml() {
   return `<main class="screen"><p>This checks that your sheet still opens Lifehack. It doesn't change anything.</p>
     ${sheetInput()}
@@ -684,7 +715,7 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit', 'tithes', 'titheStart', 'titheHistory', 'tithePlan', 'feastPlan', 'titheAmt', 'catEdit', ...RECORD_SCREENS, ...FOOD_SCREENS];
+    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'removeSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit', 'tithes', 'titheStart', 'titheHistory', 'tithePlan', 'feastPlan', 'titheAmt', 'catEdit', ...RECORD_SCREENS, ...FOOD_SCREENS];
     const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint', ...HEALTH_SCREENS].includes(st.screen)) || (id === 'health' && st.screen === 'fileView' && st.fileView?.back === 'health') || (id === 'calendar' && ['event', 'expAdd'].includes(st.screen)) || (id === 'calendar' && st.screen === 'fileView' && st.fileView?.back === 'event') || (id === 'more' && st.screen === 'fileView' && ['spending', 'recipe'].includes(st.fileView?.back)) || (id === 'health' && st.screen === 'contactEdit' && st.cReturn === 'health') || (id === 'more' && st.screen === 'titheExp' && st.texp?.back !== 'calendar' && st.texp?.back !== 'today') || (id === 'calendar' && st.screen === 'titheExp' && st.texp?.back === 'calendar') || (id === 'today' && st.screen === 'titheExp' && st.texp?.back === 'today') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit' && st.cReturn !== 'health');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
@@ -1154,9 +1185,20 @@ root.addEventListener('click', async (e) => {
       } catch (err) { toast(serverError(err)); return openDevices(); }
     }
     if (act === 'removeDevice') {
-      if (!confirm(`Remove ${b.dataset.name}? It stops syncing and can't open Lifehack again unless you add it back.`)) return;
-      try { await busy(() => account.removeDevice(b.dataset.id)); toast('Removed.'); } catch (err) { toast(serverError(err)); }
-      return openDevices();
+      const d = (st.devices || []).find((x) => x.id === b.dataset.id);
+      if (!d) return;
+      // A helper still in the 24-hour wait never got the key: Cancel signs it out, nothing more.
+      if (d.keyAvailableAt > Date.now()) {
+        if (!confirm(`Cancel ${d.name}? It stops syncing and can't open Lifehack unless you add it again.`)) return;
+        try { await busy(() => account.cancelDevice(d.id)); toast('Cancelled.'); } catch (err) { toast(serverError(err)); }
+        return openDevices();
+      }
+      if (!confirm(`Remove ${d.name}? It stops syncing, and anything you add from now on is locked with a new key it doesn't have.`)) return;
+      return removeWithNewKey(d);
+    }
+    if (act === 'removeSheetGo') {
+      if (!(st.rkText || '').trim()) return set({ msg: 'Scan the square on your sheet, or type its letters and numbers.', msgOk: false });
+      return removeWithNewKey(st.removing, st.rkText);
     }
     if (act === 'testSheet') {
       try {
@@ -2136,7 +2178,7 @@ async function contactAction(act, b) {
 // phone can show it under Her phones.
 const MAX_PROBLEMS = 30;
 // The screen, in words the helper knows.
-const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card', tithes: 'Tithes', titheStart: 'Starting her tithes', titheExp: 'Adding a second tithe expense', titheHistory: 'Second tithe', tithePlan: 'Holy day plan', feastPlan: 'Feast plan', titheAmt: 'Holy day plan', catEdit: 'A Feast category', food: 'Food', gItem: 'A grocery item', gStore: 'A grocery store', gAddStore: 'Adding a store', recipe: 'A recipe', recipeList: 'Adding a recipe to the list', recipeEdit: 'Adding or changing a recipe', dessertLink: 'Linking a dessert recipe' };
+const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', removeSheet: 'Removing a phone', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card', tithes: 'Tithes', titheStart: 'Starting her tithes', titheExp: 'Adding a second tithe expense', titheHistory: 'Second tithe', tithePlan: 'Holy day plan', feastPlan: 'Feast plan', titheAmt: 'Holy day plan', catEdit: 'A Feast category', food: 'Food', gItem: 'A grocery item', gStore: 'A grocery store', gAddStore: 'Adding a store', recipe: 'A recipe', recipeList: 'Adding a recipe to the list', recipeEdit: 'Adding or changing a recipe', dessertLink: 'Linking a dessert recipe' };
 async function logProblem(message) {
   try {
     const text = String(message || 'Unknown error').replace(/\s+/g, ' ').slice(0, 140);
