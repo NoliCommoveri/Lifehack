@@ -13,7 +13,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
 - More: home location, sunset buffer, print a new recovery sheet, phone check, lock now.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Ray.
-- Works offline once opened (service worker), with an **Update** button instead of surprise reloads.
+- No service worker for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only removes the service worker phones picked up earlier.
 - Sync Worker (`worker/`): invite-only household creation, device tokens, encrypted record sync with clock-safe "newer edit wins". Not connected to the app until you deploy it.
 
 Not yet: pairing a second device and the helper phone, restoring on a wiped phone from the server, the reminder queue and push, QR on the recovery sheet. These are the rest of Phase 0.
@@ -43,10 +43,7 @@ The Worker is connected to this GitHub repo, so every push to `main` deploys it 
 
 Her fingerprint login is tied to the address. Moving to a custom domain later means setting fingerprint unlock up again on each device, so decide before her real setup.
 
-On her phone, in **Chrome** (not Samsung Internet):
-1. Open the phone check, tap **Check this phone** and **Test fingerprint protection**, then **Copy results** and text them to yourself. Then delete the "Lifehack phone check" passkey in Google Password Manager.
-2. Open the app, then Chrome menu → **Add to Home screen** (Install).
-3. Settings → Apps → Chrome → Battery → **Unrestricted**, so notifications aren't delayed. Do the same on your phone.
+Her phone check (Galaxy S26 FE, Chrome 158) passed: fingerprint protection (PRF) works, PIN unlock 66 ms, Today 1 ms. Don't do her real setup until sync, pairing and restore are built; until then her data would live only in that phone's Chrome.
 
 ## Turn on sync (when you're ready)
 
@@ -68,7 +65,7 @@ public/js/app.js                    views
 public/js/check.js                  phone check page
 public/js/core/                     data, sync, encryption, calculations; never touches the page
 public/vendor/                      Dexie and the Atkinson Hyperlegible font (no CDN at runtime)
-public/sw.js, manifest.webmanifest  offline + install
+public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
 public/prototype/                   clickable prototype (rebuild: node public/prototype/build.mjs)
 worker/                             API code and the D1 schema
 tests/                              node --test

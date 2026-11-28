@@ -30,16 +30,10 @@ function toast(text) {
 // ---------- start ----------
 async function start() {
   try { await navigator.storage?.persist?.(); } catch { /* asked; Chrome decides */ }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(watchForUpdate).catch(() => {});
+  // No service worker until the end of the build. Remove any that an earlier version installed.
+  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
   const done = await store.getMeta('setupDone');
   set({ screen: done ? 'lock' : 'welcome', prf: !!(await store.getMeta('prf')) });
-}
-
-function watchForUpdate(reg) {
-  // Fix 18: never reload by itself; offer the update on Today.
-  const offer = () => { st.updateReady = reg.waiting; render(); };
-  if (reg.waiting) offer();
-  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', (e) => { if (e.target.state === 'installed' && navigator.serviceWorker.controller) offer(); }));
 }
 
 async function afterUnlock(key) {
@@ -219,7 +213,6 @@ function withMenu(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-act="go" data-to="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    ${st.updateReady ? '<div class="screen" style="flex:0;padding-bottom:0"><div class="note row" style="align-items:center"><span>A new version of Lifehack is ready.</span><button class="btn" style="flex:0" data-act="update">Update</button></div></div>' : ''}
     ${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
 }
 
@@ -450,7 +443,6 @@ root.addEventListener('click', async (e) => {
       await store.setMeta('recoveryWrap', await wrapHouseholdKey(await recoveryWrappingKey(raw), st.key, 'recovery'));
       return set({ screen: 'recovery', recoveryText: formatRecoveryKey(raw) });
     }
-    if (act === 'update') { st.updateReady?.postMessage('skipWaiting'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); return; }
     if (act === 'help') return toast('The Help button will send Ray a message once his phone is paired.');
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
