@@ -59,9 +59,12 @@ function json(body, status = 200, headers = {}) {
 }
 function fail(status, message) { const e = new Error(message); e.status = status; throw e; }
 async function body(request, max = 2 * 1024 * 1024) {
+  return (await bodyText(request, max)).data;
+}
+async function bodyText(request, max = 2 * 1024 * 1024) {
   const text = await request.text();
   if (text.length > max) fail(413, 'too_large');
-  try { return JSON.parse(text || '{}'); } catch { fail(400, 'bad_json'); }
+  try { return { text, data: JSON.parse(text || '{}') }; } catch { fail(400, 'bad_json'); }
 }
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -213,7 +216,7 @@ async function replaceRecovery(request, env) {
 // A change only replaces the stored record if its edit stamp (hlc) is newer.
 async function sync(request, env) {
   const dev = await authDevice(request, env);
-  const b = await body(request);
+  const { text: sent, data: b } = await bodyText(request);
   const cursor = Number.isInteger(b.cursor) && b.cursor >= 0 ? b.cursor : 0;
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > MAX_CHANGES) fail(413, 'too_many_changes');
@@ -239,7 +242,16 @@ async function sync(request, env) {
     .bind(hh, cursor, PULL_LIMIT + 1).all();
   const more = results.length > PULL_LIMIT;
   const page = results.slice(0, PULL_LIMIT).map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct, seq: r.seq }));
-  return json({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page });
+  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page });
+  await countUsage(env, sent.length, out.length);
+  return new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+// Data use for /ops (Fix 4): sizes only, all households together, by month.
+async function countUsage(env, bytesIn, bytesOut) {
+  const month = new Date().toISOString().slice(0, 7);
+  await env.DB.prepare(`INSERT INTO sync_usage (month, syncs, bytes_in, bytes_out) VALUES (?1, 1, ?2, ?3)
+    ON CONFLICT (month) DO UPDATE SET syncs = syncs + 1, bytes_in = bytes_in + ?2, bytes_out = bytes_out + ?3`).bind(month, bytesIn, bytesOut).run();
 }
 
 async function listDevices(request, env) {

@@ -2,7 +2,7 @@
 // from the recovery sheet (Fix 1, 16), pairing a new device (Fix 2), and the device list.
 // No page code here; app.js shows the screens.
 import * as c from './crypto.js';
-import { getMeta, setMeta, db } from './store.js';
+import { getMeta, setMeta, db, countedFetch } from './store.js';
 
 let base = ''; // '' = this same site
 export function setApiBase(url) { base = url || ''; }
@@ -12,13 +12,14 @@ export async function api(path, { method = 'GET', body, token, secret } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   if (secret) headers['X-Setup-Secret'] = secret;
-  let res;
+  let res, text;
   try {
-    res = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    ({ res, text } = await countedFetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
   } catch {
     throw Object.assign(new Error('OFFLINE'), { code: 'offline' });
   }
-  const data = await res.json().catch(() => ({}));
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* not JSON */ }
   if (!res.ok) throw Object.assign(new Error(data.error || `HTTP_${res.status}`), { code: data.error || `http_${res.status}`, status: res.status });
   return data;
 }

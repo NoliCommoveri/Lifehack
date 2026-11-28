@@ -15,7 +15,7 @@ import { schemaReady } from './gate.js';
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * 60 * 60;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET'];
-const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits'];
+const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage'];
 const enc = new TextEncoder();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,7 @@ export async function healthCheck(env) {
   const out = {
     d1: { bound: Boolean(env.DB), reachable: false, error: null },
     secrets: Object.fromEntries(SECRETS.map((s) => [s, Boolean(env[s])])),
-    schemaVersion: null, counts: {}, sync: null,
+    schemaVersion: null, counts: {}, sync: null, usage: [],
   };
   if (!env.DB) return out;
   try {
@@ -76,6 +76,9 @@ export async function healthCheck(env) {
            SUM(CASE WHEN approved_at IS NOT NULL AND key_available_at <= ?1 AND (last_sync_at IS NULL OR last_sync_at < ?2) THEN 1 ELSE 0 END) AS stale,
            MAX(last_sync_at) AS lastSync
          FROM devices WHERE removed_at IS NULL`).bind(now, now - 48 * 3600 * 1000).first();
+    }
+    if (present.has('sync_usage')) {
+      out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
     }
   } catch (err) {
     out.d1.error = String(err?.message ?? err);
@@ -123,6 +126,7 @@ ${message ? `<p class="bad">${esc(message)}</p>` : ''}
 </form>`);
 }
 
+export const size = (n) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(2)} MB`);
 const ago = (ms) => {
   if (!ms) return 'never';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -156,6 +160,7 @@ async function dashboard(env, flash) {
     <tr><td>Not synced in 48 hours</td><td>${s.stale ? `<span class="bad">${esc(s.stale)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Last sync from any device</td><td>${esc(ago(s.lastSync))}</td></tr>` : '';
 
+  const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');
 
   return page('Ops', `<h1>Lifehack ops</h1>
@@ -178,6 +183,8 @@ ${migrations.some((m) => m.state === 'orphaned') ? '<p class="bad">A migration i
   <tr><td>Database version</td><td>${esc(h.schemaVersion ?? 'none')}</td></tr>
 </table>
 ${syncRows && !behind ? `<h2>Sync</h2><table>${syncRows}</table>` : ''}
+${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Phones sent</th><th>Phones got</th></tr>${usageRows}</table>
+<p class="muted">All phones together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);
 }
 

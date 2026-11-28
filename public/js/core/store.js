@@ -2,6 +2,7 @@
 // Every record body is encrypted; only a few index fields stay plain, and those
 // never leave the phone (Fix 4: "decrypt only what's on screen").
 import { encryptRecord, decryptRecord, randomBytes, b64 } from './crypto.js';
+import { addUse, monthOf, HEADER_BYTES } from './datause.js';
 
 const Dexie = globalThis.Dexie;
 export const db = new Dexie('lifehack');
@@ -65,6 +66,30 @@ const SETTINGS_ID = 'settings-main';
 export async function getSettings() { return (await get(SETTINGS_ID))?.data ?? null; }
 export async function saveSettings(s) { return put('settings', s, { id: SETTINGS_ID }); }
 
+// ---------- data use (Fix 4): counted on this phone, never synced ----------
+let queue = Promise.resolve();
+function countUse(up, down) {
+  queue = queue.then(async () => setMeta('dataUse', addUse(await getMeta('dataUse'), up, down))).catch(() => {});
+  return queue;
+}
+
+export async function dataUseThisMonth(now = new Date()) {
+  const u = await getMeta('dataUse');
+  const month = monthOf(now);
+  if (!u) return { month, up: 0, down: 0, requests: 0, last: null };
+  if (u.month === month) return u;
+  return { month, up: 0, down: 0, requests: 0, last: { month: u.month, up: u.up, down: u.down, requests: u.requests } };
+}
+
+// fetch, counted. Returns { res, text } so the caller doesn't read the body twice.
+export async function countedFetch(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  const up = typeof opts.body === 'string' ? new TextEncoder().encode(opts.body).length : 0;
+  countUse(up + HEADER_BYTES / 2, new TextEncoder().encode(text).length + HEADER_BYTES / 2);
+  return { res, text };
+}
+
 // ---------- sync (Fix 5) ----------
 // Push dirty records, pull everything after the cursor, keep the newer edit.
 // A helper's phone is view-only for now (Phase 3 adds helper edits), so it only pulls.
@@ -75,13 +100,13 @@ export async function sync(apiUrl, token, { readOnly = false } = {}) {
   let dirty = readOnly ? [] : await db.records.where('dirty').equals(1).toArray();
   while (more || dirty.length) {
     const batch = dirty.splice(0, 500);
-    const res = await fetch(apiUrl + '/api/sync', {
+    const { res, text } = await countedFetch(apiUrl + '/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ cursor, changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
     });
     if (!res.ok) throw new Error(`Sync failed (${res.status})`);
-    const out = await res.json();
+    const out = JSON.parse(text);
     await db.transaction('rw', db.records, async () => {
       for (const r of batch) {
         const now = await db.records.get(r.id);

@@ -7,6 +7,7 @@ import { createClock } from './core/hlc.js';
 import { qrSvg, canScan, scanQr } from './qr.js';
 import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js';
 import { sunsetLocal } from './core/sunset.js';
+import { bytesText } from './core/datause.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 import { icon } from './icons.js';
 import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
@@ -658,6 +659,18 @@ function payHtml() {
   </main>`;
 }
 
+// Fix 4: this phone's sync total this month, to check against the "under 2 MB" estimate.
+function dataUseHtml() {
+  const u = st.dataUse;
+  if (!u) return '';
+  const monthName = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+  const total = u.up + u.down;
+  return `<section class="card stack"><p class="label">Data use</p>
+    <div class="line"><span>${esc(monthName(u.month))} so far</span><strong>About ${esc(bytesText(total))}</strong></div>
+    ${u.last ? `<div class="line"><span>${esc(monthName(u.last.month))}</span><strong>About ${esc(bytesText(u.last.up + u.last.down))}</strong></div>` : ''}
+    <p class="small muted">What this phone sent and got while syncing, on Wi-Fi and mobile data together. Lifehack should use under 2 MB a month.</p></section>`;
+}
+
 function settingsHtml() {
   const s = st.settings, h = s.home;
   const buffers = [10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="buffer" data-m="${m}" aria-pressed="${s.sunsetBuffer === m}">${m} min</button>`).join('');
@@ -672,6 +685,7 @@ function settingsHtml() {
       <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div>
       ${st.helper ? '<div class="muted">This is a helper phone. It can look, but changes are made on her phone for now.</div>' : ''}
       <button class="btn2" data-act="devices">Phones and tablets</button></section>
+    ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
       ${st.helper ? '' : '<button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>'}
@@ -692,7 +706,11 @@ root.addEventListener('click', async (e) => {
   if (!b || st.busy) return;
   const act = b.dataset.act;
   try {
-    if (act === 'go') { if (b.dataset.to === 'pay') st.payDraft = null; return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false }); }
+    if (act === 'go') {
+      if (b.dataset.to === 'pay') st.payDraft = null;
+      if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
+      return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
+    }
     if (act === 'key') {
       const k = b.dataset.k;
       if (k === '⌫') return set({ pin: st.pin.slice(0, -1) });
