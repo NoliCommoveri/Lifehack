@@ -43,7 +43,7 @@ export async function platformPasskeyAvailable() {
 
 export async function createPasskey(userName) {
   const cred = await navigator.credentials.create({ publicKey: {
-    rp: { name: RP_NAME }, // rp.id defaults to this site (lifehack.pages.dev)
+    rp: { name: RP_NAME }, // rp.id defaults to this site's address
     user: { id: c.randomBytes(16), name: userName, displayName: userName },
     challenge: c.randomBytes(32),
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
