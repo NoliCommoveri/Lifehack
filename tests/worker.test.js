@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from './fake-d1.js';
 
-const ORIGIN = 'https://lifehack.pages.dev';
+const ORIGIN = 'https://lifehack.meta-suchon66.workers.dev';
 function setup() {
   const env = { DB: fakeD1(new URL('../worker/schema.sql', import.meta.url)), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
   const call = async (method, path, { body, token, secret } = {}) => {
@@ -76,4 +76,17 @@ test('households are kept apart', async () => {
   await call('POST', '/api/sync', { token: a, body: { changes: [{ id: 'rec-dddddddd', hlc: hlc(1), ct: 'v1.mom' }] } });
   const r = await call('POST', '/api/sync', { token: b, body: { cursor: 0 } });
   assert.equal(r.data.changes.length, 0);
+});
+
+test('pages outside /api/ are served from the app files', async () => {
+  const env = { ASSETS: { fetch: async (r) => new Response('app:' + new URL(r.url).pathname) } };
+  const res = await worker.fetch(new Request('https://x.example/index.html'), env);
+  assert.equal(await res.text(), 'app:/index.html');
+});
+
+test('without the sync database, the API says sync is not set up', async () => {
+  const health = await worker.fetch(new Request('https://x.example/api/health'), {});
+  assert.deepEqual(await health.json(), { ok: true, sync: false });
+  const res = await worker.fetch(new Request('https://x.example/api/sync', { method: 'POST', body: '{}' }), {});
+  assert.equal(res.status, 503);
 });

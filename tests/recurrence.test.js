@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { occurrences, nextAfter, describe } from '../js/core/recurrence.js';
+import { occurrences, nextAfter, describe } from '../public/js/core/recurrence.js';
 
 test('monthly on the 31st falls on the last day of short months', () => {
   const r = { freq: 'monthly', anchor: '2026-12-31' };

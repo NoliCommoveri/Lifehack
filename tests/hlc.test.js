@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClock, decode, newer } from '../js/core/hlc.js';
+import { createClock, decode, newer } from '../public/js/core/hlc.js';
 
 test('stamps keep increasing even if the clock stands still or goes back', () => {
   let t = 1000;

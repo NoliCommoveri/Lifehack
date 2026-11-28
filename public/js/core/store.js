@@ -69,7 +69,7 @@ export async function saveSettings(s) { return put('settings', s, { id: SETTINGS
 // Push dirty records, pull everything after the cursor, keep the newer edit.
 export async function sync(apiUrl, token) {
   const { key, clock } = need();
-  if (!apiUrl || !token) return { skipped: true };
+  if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
   let dirty = await db.records.where('dirty').equals(1).toArray();
   while (more || dirty.length) {

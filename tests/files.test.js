@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
-const root = new URL('../', import.meta.url);
+const root = new URL('../public/', import.meta.url);
 const sw = readFileSync(new URL('sw.js', root), 'utf8');
 const files = JSON.parse('[' + /const FILES = \[([\s\S]*?)\];/.exec(sw)[1].replace(/'/g, '"').replace(/,\s*$/, '') + ']');
 
 test('every file the service worker caches exists', () => {
-  for (const f of files) if (f !== './') assert.ok(existsSync(new URL(f, root)), `missing ${f}`);
+  for (const f of files) {
+    const file = f === './' ? 'index.html' : /\.[a-z0-9]+$/.test(f) ? f : f + '.html';
+    assert.ok(existsSync(new URL(file, root)), `missing ${f}`);
+  }
 });
 
 test('every app script is in the service worker list (so it works offline)', () => {

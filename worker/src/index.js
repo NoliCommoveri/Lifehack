@@ -1,4 +1,6 @@
-// Lifehack API Worker. Phase 0: create a household, authenticate devices, sync records.
+// Lifehack Worker. Serves the app (the public/ folder, as static assets) and the API
+// under /api/ from the same address, so the app needs no separate API URL.
+// Phase 0 API: create a household, authenticate devices, sync records.
 // Every record body is ciphertext made on the phone; this code never sees her data.
 
 const MAX_CHANGES = 500;          // per push
@@ -9,13 +11,17 @@ const HLC_RE = /^\d{13}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
 
 export default {
   async fetch(request, env) {
+    const url0 = new URL(request.url);
+    // Everything outside /api/ is the app itself.
+    if (!url0.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
       const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let res;
-      if (route === 'GET /api/health') res = json({ ok: true });
+      if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB });
+      else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
       else if (route === 'POST /api/households') res = await createHousehold(request, env);
       else if (route === 'POST /api/sync') res = await sync(request, env);
       else if (route === 'GET /api/devices') res = await listDevices(request, env);
@@ -33,7 +39,7 @@ export default {
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');
   const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim());
-  const ok = origin && (allowed.includes(origin) || /^https:\/\/[a-z0-9-]+\.lifehack\.pages\.dev$/.test(origin));
+  const ok = origin && (allowed.includes(origin) || /^https:\/\/([a-z0-9-]+-)?lifehack\.meta-suchon66\.workers\.dev$/.test(origin));
   return ok ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Setup-Secret', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', Vary: 'Origin' } : { Vary: 'Origin' };
 }
 function json(body, status = 200, headers = {}) {

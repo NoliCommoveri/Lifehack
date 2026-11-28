@@ -1,0 +1,6 @@
+# Source files for the prototype build; the built page is what's served.
+prototype/build.mjs
+prototype/proto.js
+prototype/proto.css
+prototype/artifact.html
+.assetsignore

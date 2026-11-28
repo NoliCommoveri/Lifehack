@@ -8,6 +8,7 @@ import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js
 import { sunsetLocal } from './core/sunset.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
 import { icon } from './icons.js';
+import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
 import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate } from './core/work.js';
 
 const root = document.getElementById('app');
@@ -42,6 +43,7 @@ function watchForUpdate(reg) {
 }
 
 async function afterUnlock(key) {
+  st.synced = !!(await store.getMeta('token'));
   const deviceId = await store.getMeta('deviceId');
   store.openSession(key, createClock(deviceId));
   let settings = await store.getSettings();
@@ -81,8 +83,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function syncNow() {
-  if (!store.isUnlocked() || !API_URL) return;
-  try { await store.sync(API_URL, await store.getMeta('token')); st.syncError = ''; } catch (e) { st.syncError = e.message; }
+  const token = store.isUnlocked() && await store.getMeta('token');
+  if (!token) return;
+  try { await store.sync(API_URL, token); st.syncError = ''; } catch (e) { st.syncError = e.message; }
   if (st.screen === 'settings') render();
 }
 
@@ -98,7 +101,7 @@ async function finishSetup(pin) {
 // Only when the Worker is deployed and she opened an invite link (…/#invite=SECRET).
 async function registerWithServer() {
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-  if (!API_URL || !invite) return;
+  if (!invite) return;
   const deviceKeys = await store.getMeta('deviceKeys');
   const publicKey = await exportPublicKey(deviceKeys.publicKey);
   const res = await fetch(API_URL + '/api/households', {
@@ -191,6 +194,7 @@ function screenHtml() {
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
     case 'preset': return withMenu('Schedule ' + st.editPreset, 'briefcase', presetHtml(), 'work');
+    case 'pay': return withMenu('Pay schedule', 'money', payHtml(), st.firstRun ? null : 'settings');
     default:
       return '';
   }
@@ -349,20 +353,54 @@ function moreHtml() {
   </main>`;
 }
 
+const shortDay = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
+
+// ---------- pay schedule (her setup) ----------
+// She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
+function payHtml() {
+  const base = st.settings.pay || { frequency: 'biweekly', weekend: 'before', days: [1, 15], day: 1 };
+  const d = st.payDraft || (st.payDraft = { ...base, days: [...(base.days || [1, 15])], day: base.day ?? 1, weekend: base.weekend || 'before' });
+  const freq = FREQUENCIES.map((f) => `<button class="chip" data-act="payFreq" data-f="${f.id}" aria-pressed="${d.frequency === f.id}">${f.label}</button>`).join('');
+  let detail = '';
+  if (d.frequency === 'weekly' || d.frequency === 'biweekly') {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), -i));
+    detail = `<p class="label">When was your last paycheck?</p><div class="grid2">${days.map((iso) => `<button class="chip" data-act="payLast" data-d="${iso}" aria-pressed="${d.lastPaid === iso}">${esc(iso === today() ? 'Today' : shortDay(iso))}</button>`).join('')}</div>`;
+  } else {
+    const dayOpts = (sel) => Array.from({ length: 28 }, (_, i) => i + 1).concat([-1]).map((n) => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n === -1 ? 'Last day of the month' : n}</option>`).join('');
+    const weekend = [['before', 'Friday before'], ['after', 'Monday after'], ['same', 'Same day']].map(([id, l]) => `<button class="chip" data-act="payWeekend" data-w="${id}" aria-pressed="${(d.weekend || 'before') === id}">${l}</button>`).join('');
+    detail = d.frequency === 'semimonthly'
+      ? `<p class="label">Which two days?</p><div class="row"><select class="input" data-act="payDay" data-i="0" aria-label="First payday of the month">${dayOpts(d.days[0])}</select><select class="input" data-act="payDay" data-i="1" aria-label="Second payday of the month">${dayOpts(d.days[1])}</select></div>`
+      : `<p class="label">Which day?</p><select class="input" data-act="payDay" data-i="m" aria-label="Payday of the month">${dayOpts(d.day)}</select>`;
+    detail += `<p class="label">If payday lands on a weekend, it comes</p><div class="row">${weekend}</div>`;
+  }
+  const ready = (d.frequency === 'weekly' || d.frequency === 'biweekly') ? !!d.lastPaid : true;
+  const next = ready ? nextPayday(d, today()) : null;
+  return `<main class="screen">
+    ${st.firstRun ? '<p>One more thing: when do you get paid? Lifehack uses this to show which bills are due before payday.</p>' : ''}
+    <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${freq}</div></section>
+    <section class="card stack">${detail}</section>
+    ${next ? `<section class="card"><div class="title">${esc(describePay(d))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(next))}</div></section>` : ''}
+    <button class="btn main" data-act="paySave" ${ready ? '' : 'disabled'}>Save</button>
+    ${st.firstRun ? '<button class="btn2" data-act="payLater">Set this up later</button>' : ''}
+    <p class="small muted">When you get paid, you'll type your take-home amount, and Lifehack works out your tithes from that.</p>
+  </main>`;
+}
+
 function settingsHtml() {
   const s = st.settings, h = s.home;
   const buffers = [10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="buffer" data-m="${m}" aria-pressed="${s.sunsetBuffer === m}">${m} min</button>`).join('');
   return `<main class="screen">
+    <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <section class="card stack"><p class="label">Home, for sunset</p>
       <div>Zip ${esc(h.zip || '')} · ${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}</div>
       <button class="btn2" data-act="locate">Use where I am now</button>
       <p class="small muted">Lifehack asks for your location only when you tap this, and never tracks you.</p></section>
     <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${buffers}</div></section>
     <section class="card stack"><p class="label">Syncing</p>
-      <div>${API_URL ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div></section>
+      <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div></section>
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>
-      <a class="btn2" href="check.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
+      <a class="btn2" href="check" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
       <button class="btn" data-act="lock">Lock Lifehack now</button></section>
     <p class="small muted">Lifehack ${APP_VERSION}</p></main>`;
 }
@@ -379,7 +417,7 @@ root.addEventListener('click', async (e) => {
   if (!b || st.busy) return;
   const act = b.dataset.act;
   try {
-    if (act === 'go') return set({ screen: b.dataset.to, pin: '', msg: '' });
+    if (act === 'go') { if (b.dataset.to === 'pay') st.payDraft = null; return set({ screen: b.dataset.to, pin: '', msg: '' }); }
     if (act === 'key') {
       const k = b.dataset.k;
       if (k === '⌫') return set({ pin: st.pin.slice(0, -1) });
@@ -395,7 +433,7 @@ root.addEventListener('click', async (e) => {
       return set({ screen: 'recovery' });
     }
     if (act === 'print') return window.print();
-    if (act === 'recoveryDone') { const key = st.key; st.recoveryText = ''; return afterUnlock(key); }
+    if (act === 'recoveryDone') { const key = st.key; st.recoveryText = ''; st.firstRun = true; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay' }); }
     if (act === 'fingerprint') return afterUnlock(await unlock.unlockWithFingerprint());
     if (act === 'recover') {
       try { await afterUnlock(await unlock.unlockWithRecovery(document.getElementById('rk').value)); }
@@ -429,6 +467,14 @@ root.addEventListener('click', async (e) => {
       st.settings.winterAnswered = fri; // ask at most once per Friday
       await store.saveSettings(st.settings); return render();
     }
+    if (act === 'payFreq') { st.payDraft.frequency = b.dataset.f; return render(); }
+    if (act === 'payLast') { st.payDraft.lastPaid = b.dataset.d; return render(); }
+    if (act === 'payWeekend') { st.payDraft.weekend = b.dataset.w; return render(); }
+    if (act === 'paySave' || act === 'payLater') {
+      if (act === 'paySave') { const { frequency, lastPaid, days, day, weekend } = st.payDraft; st.settings.pay = { frequency, lastPaid, days, day, weekend }; await store.saveSettings(st.settings); toast('Pay schedule saved.'); }
+      const back = st.firstRun ? 'today' : 'settings'; st.firstRun = false; st.payDraft = null;
+      return set({ screen: back });
+    }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (act === 'pairSoon') return toast('Adding a second phone comes in a later update.');
   } catch (err) {
@@ -440,6 +486,8 @@ root.addEventListener('click', async (e) => {
 
 // Time pickers (selects) report through 'change'.
 root.addEventListener('change', async (e) => {
+  const pd = e.target.closest('[data-act="payDay"]');
+  if (pd) { const v = Number(pd.value); if (pd.dataset.i === 'm') st.payDraft.day = v; else st.payDraft.days[Number(pd.dataset.i)] = v; return render(); }
   const el = e.target.closest('[data-act="presetTime"]');
   if (!el) return;
   const p = st.work.presets.find((x) => x.id === st.editPreset);
