@@ -23,6 +23,16 @@ const newHousehold = (call, recoveryAuth = 'auth-' + Math.random().toString(36).
   call('POST', '/api/households', { secret: 's3cret', body: { deviceName: 'Mom S26 FE', publicKey: 'pk', recoveryWrap: 'rwrap', recoveryAuth } });
 const hlc = (ms, dev = 'devA') => `${String(ms).padStart(13, '0')}-00000-${dev}`;
 
+test('the setup link can be checked first, and guessing it is limited', async () => {
+  const { call } = setup();
+  assert.equal((await call('POST', '/api/invite/check', { secret: 's3cret', ip: '1.1.1.1' })).status, 200);
+  assert.equal((await call('POST', '/api/invite/check', { secret: 'nope', ip: '1.1.1.1' })).data.error, 'not_invited');
+  assert.equal((await call('POST', '/api/invite/check', { ip: '1.1.1.1' })).status, 403);
+  for (let i = 0; i < 17; i++) await call('POST', '/api/invite/check', { secret: 'nope', ip: '1.1.1.1' });
+  assert.equal((await call('POST', '/api/invite/check', { secret: 's3cret', ip: '1.1.1.1' })).status, 429);
+  assert.equal((await call('POST', '/api/invite/check', { secret: 's3cret', ip: '2.2.2.2' })).status, 200);
+});
+
 test('creating a household needs the invite secret', async () => {
   const { call } = setup();
   assert.equal((await call('POST', '/api/households', { secret: 'wrong', body: {} })).status, 403);

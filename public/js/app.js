@@ -46,6 +46,7 @@ function serverError(e) {
   if (code === 'offline') return "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again.";
   if (code === 'sync_not_set_up') return "Syncing isn't turned on yet. Jen needs to finish that first.";
   if (code === 'maintenance') return 'Lifehack is being updated. Please try again in a few minutes.';
+  if (code === 'not_invited') return BAD_INVITE;
   if (code === 'slow_down') return 'Too many tries. Please wait an hour, then try again.';
   if (code === 'bad_code') return "That code didn't work. Codes work once, for 15 minutes. Check it, or make a new one on the other phone.";
   if (code === 'NO_HOUSEHOLD') return "That sheet didn't open Lifehack. Check each group of letters and numbers and try again.";
@@ -71,7 +72,16 @@ async function start() {
   if (await store.getMeta('setupDone')) return set({ screen: 'lock', prf: !!(await store.getMeta('prf')) });
   if (await account.pendingPair()) return showJoinWait();
   if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
-  set({ screen: 'welcome' });
+  // A setup link: check it now, so a wrong one stops her before she picks a PIN.
+  st.invite = account.inviteFromHash();
+  if (st.invite) {
+    try { await account.checkInvite(st.invite); }
+    catch (e) {
+      if (e?.code === 'not_invited') st.invite = ''; // Set up will ask for the code instead
+      return set({ screen: 'welcome', msg: e?.code === 'not_invited' ? BAD_INVITE : serverError(e) });
+    }
+  }
+  set({ screen: 'welcome', msg: '' });
 }
 
 async function afterUnlock(key) {
@@ -129,21 +139,28 @@ async function syncNow() {
 // ---------- setup ----------
 // setupMode 'new': this phone starts her household. 'join': it was paired or restored,
 // and already holds the household key in memory (st.join) while she picks a PIN.
+// A new household needs the setup link (…/#invite=SECRET). The server saves the household
+// first; only then is this phone set up. If the server step fails, nothing is kept and she
+// sees why, with Try again. A phone that can't sync is never left behind.
 async function finishSetup(pin) {
   if (st.setupMode === 'join') return finishJoin(pin);
   set({ screen: 'working', msg: 'Setting up Lifehack. This takes a few seconds.' });
-  const { key, recovery, recoveryText } = await unlock.setUpNewHousehold({ pin });
-  // Only when the Worker is deployed and she opened an invite link (…/#invite=SECRET).
-  const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-  if (invite) {
-    try {
-      await account.registerNewHousehold(invite, recovery);
-      history.replaceState(null, '', location.pathname); // don't leave the invite in the address bar
-    } catch (e) { toast("Couldn't turn on syncing: " + serverError(e)); }
+  if (!st.made) st.made = await unlock.newHouseholdKeys(); // kept for Try again, same sheet
+  st.newPin = pin;
+  try {
+    await account.registerNewHousehold(st.invite, st.made);
+  } catch (e) {
+    return set({ screen: 'setupFailed', msg: e?.code === 'not_invited' ? BAD_INVITE : serverError(e) });
   }
+  await unlock.saveNewHousehold(st.made, pin);
+  history.replaceState(null, '', location.pathname); // don't leave the invite in the address bar
+  const { key, recoveryText } = st.made;
+  st.made = null; st.newPin = '';
   st.key = key; st.recoveryText = recoveryText; st.sheetReprint = false;
   set({ screen: (await unlock.platformPasskeyAvailable()) ? 'fingerprint' : 'recovery' });
 }
+const BAD_INVITE = "This setup link didn't work. Tap Set up and enter the setup code from Jen instead.";
+const BAD_CODE = "That setup code didn't work. Check it with Jen, and copy it exactly.";
 
 async function finishJoin(pin) {
   set({ screen: 'working', msg: 'Bringing your information to this phone…' });
@@ -245,11 +262,24 @@ function today() { return todayIn(st.settings?.home?.timeZone || DEFAULT_HOME.ti
 function screenHtml() {
   switch (st.screen) {
     case 'loading':
+    case 'inviteEnter':
+      return `<main class="screen"><h1>Enter the setup code</h1>
+        <p>Jen has a setup code for you. Type it or paste it here. Capital letters matter.</p>
+        <input id="invite" class="input" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Setup code" value="${esc(st.inviteText || '')}">
+        ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+        <button class="btn main" data-act="inviteCheck" ${st.busy ? 'disabled' : ''}>Continue</button>
+        <button class="btn2" data-act="go" data-to="welcome">Back</button></main>`;
+    case 'setupFailed':
+      return `<main class="screen center"><h1>Lifehack isn't set up yet</h1>
+        <p class="bad">${esc(st.msg)}</p><p>Nothing was saved on this phone.</p>
+        <button class="btn main" data-act="setupRetry">Try again</button>
+        <button class="btn2" data-act="setupCancel">Back</button></main>`;
     case 'working':
       return `<main class="screen center"><p class="big">Lifehack</p><p>${esc(st.msg || 'Opening…')}</p></main>`;
     case 'welcome':
       return `<main class="screen center"><h1>Welcome to Lifehack</h1>
         <p>Your day, your appointments, bills and more, in one place. Everything you add is locked so only your phones can read it.</p>
+        ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
         <button class="btn main" data-act="setupNew">Set up Lifehack for the first time</button>
         <button class="btn2" data-act="go" data-to="join">I already use Lifehack</button></main>`;
     case 'join':
@@ -661,7 +691,18 @@ root.addEventListener('click', async (e) => {
       return;
     }
     // ---- a new phone joining ----
-    if (act === 'setupNew') return set({ screen: 'pinNew', setupMode: 'new', pin: '', msg: '' });
+    if (act === 'setupNew') return set({ screen: st.invite ? 'pinNew' : 'inviteEnter', setupMode: 'new', pin: '', msg: '' });
+    if (act === 'inviteCheck') {
+      st.inviteText = document.getElementById('invite')?.value || ''; // kept when the screen redraws
+      const v = account.inviteFromHash('#invite=' + st.inviteText);
+      if (!v) return set({ msg: 'Type or paste the setup code first.' });
+      return busy(async () => {
+        try { await account.checkInvite(v); } catch (e) { return set({ msg: e?.code === 'not_invited' ? BAD_CODE : serverError(e) }); }
+        st.invite = v; set({ screen: 'pinNew', pin: '', msg: '' });
+      });
+    }
+    if (act === 'setupRetry') return finishSetup(st.newPin);
+    if (act === 'setupCancel') { st.made = null; st.newPin = ''; return set({ screen: 'welcome', msg: '' }); }
     if (act === 'scan') {
       const text = await scanQr(b.dataset.for === 'rk' ? 'Point the camera at the square on your recovery sheet.' : 'Point the camera at the square on your other phone.');
       if (!text) return;

@@ -18,7 +18,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Jen.
 - No service worker for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only removes the service worker phones picked up earlier.
-- Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Waiting for the sync database (below).
+- Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Sync is on (the `lifehack` database is connected).
 
 Not yet in Phase 0: the data-use counter (Fix 4). Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it. The reminder queue and push are Phase 1.
 
@@ -44,7 +44,7 @@ One Cloudflare Worker, **lifehack**, serves the app and the sync API from the sa
 - App: https://lifehack.meta-suchon66.workers.dev
 - Phone check: https://lifehack.meta-suchon66.workers.dev/check
 - Prototype: https://lifehack.meta-suchon66.workers.dev/prototype/
-- API: `/api/health` answers `{"ok":true,"sync":false}` until the sync database is added.
+- API: `/api/health` answers `{"ok":true,"sync":true}` when sync is working.
 
 The Worker is connected to this GitHub repo, so merging a pull request into `main` on github.com deploys it. Cloudflare builds it from `wrangler.jsonc`. Other branches get preview addresses like `<branch>-lifehack.meta-suchon66.workers.dev`.
 
@@ -78,7 +78,12 @@ The two secrets:
 1. Open https://lifehack.meta-suchon66.workers.dev/ops and sign in with `OPS_TOKEN`.
 2. The database tables are built by themselves the first time anything asks, and opening /ops counts. The page should say **Database is up to date. Sync is working.**
 
-**5. Her setup link** is `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by `SETUP_SECRET`. Open it on her phone, in Chrome, when you sit down with her.
+**5. Setting up a phone for the first time** needs `SETUP_SECRET`, the setup code. On the phone, in Chrome:
+1. Open https://lifehack.meta-suchon66.workers.dev and tap **Set up Lifehack for the first time**.
+2. Type or paste `SETUP_SECRET` into **Enter the setup code** and tap **Continue**. A wrong code stops here, before anything is saved.
+3. Choose a PIN, and so on.
+
+(A link with the code on the end, `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by `SETUP_SECRET`, skips step 2.) Setup only finishes once the server has her household. If the server can't be reached, it says so, saves nothing, and offers **Try again**.
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 

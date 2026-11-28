@@ -50,15 +50,21 @@ export const isSynced = async () => !!(await getMeta('token'));
 export const isHelper = async () => (await getMeta('kind')) === 'helper';
 
 // ---------- a brand-new household (first setup, from the invite link) ----------
-export async function registerNewHousehold(invite, recoveryBytes) {
-  const deviceKeys = await getMeta('deviceKeys');
+// `made` is from unlock.newHouseholdKeys(): nothing is on the phone yet. The server login
+// is saved only once the server has the household.
+export async function registerNewHousehold(invite, made) {
   const out = await api('/api/households', { method: 'POST', secret: invite, body: {
-    deviceName: await thisDeviceName(), publicKey: await c.exportPublicKey(deviceKeys.publicKey),
-    recoveryWrap: await getMeta('recoveryWrap'), recoveryAuth: await c.recoveryAuth(recoveryBytes),
+    deviceName: await thisDeviceName(), publicKey: await c.exportPublicKey(made.deviceKeys.publicKey),
+    recoveryWrap: made.recoveryWrap, recoveryAuth: await c.recoveryAuth(made.recovery),
   } });
   await saveServerLogin({ ...out, kind: 'owner' });
   return out;
 }
+
+// Checks the setup link before she picks a PIN. Creates nothing.
+export const checkInvite = (invite) => api('/api/invite/check', { method: 'POST', secret: invite });
+
+export { inviteFromHash } from './invite.js';
 
 // ---------- recovery sheet ----------
 // Accepts what she typed or what the QR code held.

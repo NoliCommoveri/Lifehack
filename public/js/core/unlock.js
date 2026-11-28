@@ -88,15 +88,19 @@ async function saveLocalUnlock({ key, pin, deviceKeys, recoveryWrap }) {
   await setMeta('setupDone', true);
 }
 
-// This device starts a new household.
-export async function setUpNewHousehold({ pin }) {
+// This device starts a new household. Everything is made in memory first; `register`
+// (the server step) runs before anything is saved, so if it fails the phone is left
+// exactly as it was and setup can simply be tried again.
+export async function newHouseholdKeys() {
   const key = await c.newHouseholdKey();
   const recovery = c.newRecoveryKey();
-  await saveLocalUnlock({
-    key, pin, deviceKeys: await c.newDeviceKeyPair(),
+  return {
+    key, recovery, recoveryText: c.formatRecoveryKey(recovery), deviceKeys: await c.newDeviceKeyPair(),
     recoveryWrap: await c.wrapHouseholdKey(await c.recoveryWrappingKey(recovery), key, 'recovery'),
-  });
-  return { key, recovery, recoveryText: c.formatRecoveryKey(recovery) };
+  };
+}
+export async function saveNewHousehold(made, pin) {
+  await saveLocalUnlock({ key: made.key, pin, deviceKeys: made.deviceKeys, recoveryWrap: made.recoveryWrap });
 }
 
 // This device joins her household (paired, or restored from the sheet) with its own PIN.
