@@ -69,10 +69,10 @@ test('sunset marker position on the bar', () => {
   assert.equal(barPosition({ start: '08:00', end: '16:00' }, '17:29'), null);
 });
 
-test('work week starts Monday; time choices every 15 minutes', () => {
-  assert.equal(weekStart('2026-11-27'), '2026-11-23');
-  assert.equal(weekStart('2026-11-29'), '2026-11-23'); // Sunday belongs to the week before
-  assert.equal(weekStart('2026-11-30'), '2026-11-30');
+test('weeks start on Sunday; time choices every 15 minutes', () => {
+  assert.equal(weekStart('2026-11-27'), '2026-11-22');
+  assert.equal(weekStart('2026-11-28'), '2026-11-22'); // Saturday ends the week
+  assert.equal(weekStart('2026-11-29'), '2026-11-29'); // Sunday starts the next
   const t = timeChoices();
   assert.equal(t[0], '05:00'); assert.equal(t[1], '05:15'); assert.equal(t.at(-1), '23:45');
 });
@@ -101,6 +101,7 @@ test('each schedule has its own workdays (older ones mean Mon–Fri)', async () 
   assert.equal(daysText([1, 3, 5]), 'Mon, Wed, Fri');
   assert.equal(daysText([0, 1, 2, 3, 4, 5, 6]), 'Every day');
   assert.equal(daysText([2, 3, 4, 5, 6]), 'Tue–Sat');
-  assert.equal(daysText([0, 1, 2, 6]), 'Mon, Tue, Sat, Sun');
+  assert.equal(daysText([0, 1, 2, 6]), 'Sun–Tue, Sat');
+  assert.equal(daysText([0, 1, 2, 3, 4]), 'Sun–Thu');
   assert.equal(daysText([4, 5]), 'Thu, Fri');
 });

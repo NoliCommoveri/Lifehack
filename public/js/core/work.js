@@ -16,14 +16,13 @@ export const workDays = (t) => (Array.isArray(t?.days) ? t.days : WEEKDAYS);
 
 // "Mon–Fri", "Mon, Wed, Fri", "Every day". Runs of 3 or more days read as a range.
 export function daysText(days) {
-  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d));
+  const order = [0, 1, 2, 3, 4, 5, 6].filter((d) => days.includes(d));
   if (order.length === 7) return 'Every day';
   if (!order.length) return 'No days';
-  const pos = (d) => (d + 6) % 7; // Monday first
   const runs = [];
   for (const d of order) {
     const last = runs[runs.length - 1];
-    if (last && pos(d) === pos(last[last.length - 1]) + 1) last.push(d); else runs.push([d]);
+    if (last && d === last[last.length - 1] + 1) last.push(d); else runs.push([d]); // Sunday first
   }
   return runs.map((r) => (r.length >= 3 ? `${DAY_SHORT[r[0]]}–${DAY_SHORT[r[r.length - 1]]}` : r.map((d) => DAY_SHORT[d]).join(', '))).join(', ');
 }
@@ -88,9 +87,11 @@ export function barPosition(shift, hhmm) {
   return t < s || t > e ? null : ((t - s) / (e - s)) * 100;
 }
 
-// Monday of the week a date is in (weeks run Monday to Sunday at work).
+// Sunday of the week a date is in. Weeks run Sunday to Saturday, at work and on the calendar.
+// (Before Dec 2026, work weeks were saved under their Monday; the app reads those as the
+// week starting the Sunday before.)
 export function weekStart(iso) {
-  return addDays(iso, -((weekday(iso) + 6) % 7));
+  return addDays(iso, -weekday(iso));
 }
 
 // Every 15 minutes from 5:00 am to 11:45 pm, for the time pickers.
@@ -98,4 +99,33 @@ export function timeChoices(from = 5 * 60, to = 23 * 60 + 45, step = 15) {
   const out = [];
   for (let m = from; m <= to; m += step) out.push(minutesToHHMM(m));
   return out;
+}
+
+// Is this a workday? For time off (Fix 25): a company holiday never is. Otherwise the week's
+// schedule when that week is set, or her usual schedule (the one she picked last) when it isn't.
+// weeks: { 'YYYY-MM-DD' (Sunday): { templateId } }; holidays: Set or array of dates.
+export function isWorkday(iso, { templates, weeks = {}, usualId = null, overrides = {}, holidays = [], winterFridays = false }) {
+  const off = holidays instanceof Set ? holidays : new Set(holidays);
+  if (off.has(iso) || !templates.length) return false;
+  const set = weeks[weekStart(iso)];
+  const id = set && templates.some((t) => t.id === set.templateId) ? set.templateId
+    : templates.some((t) => t.id === usualId) ? usualId : templates[0].id;
+  return !!shiftFor(iso, { templates, week: { templateId: id }, overrides, winterFridays });
+}
+
+// Fridays, and holy-day evenings, for the sunset almanac: sunset and her stop time.
+// sunsetFor(iso) -> 'HH:MM'; holyEves: [{ name, date }] (the evening before is the eve).
+export function almanac(from, count, { sunsetFor, bufferMinutes, holyEves = [] }) {
+  const out = [];
+  let fri = addDays(from, (5 - weekday(from) + 7) % 7);
+  const last = addDays(fri, 7 * (count - 1));
+  for (; fri <= last; fri = addDays(fri, 7)) out.push({ date: fri, what: 'Friday' });
+  for (const h of holyEves) {
+    const eve = addDays(h.date, -1);
+    if (eve >= from && eve <= last && weekday(eve) !== 5) out.push({ date: eve, what: `${h.name} begins` });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date)).map((r) => {
+    const sunset = sunsetFor(r.date);
+    return { ...r, sunset, stopBy: sunset ? minutesToHHMM(hhmmToMinutes(sunset) - bufferMinutes) : null };
+  });
 }

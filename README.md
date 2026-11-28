@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phase 0 (foundations) and Phase 1 (Today and Calendar) done.** Phase 2 (Work) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar) and 2 (Work and time off) done.** Phase 3 (meds, health and helper edits) is next.
 
 ## What works now
 
@@ -41,6 +41,25 @@ Removing a device doesn't change the household key yet (that re-key comes with P
 
 Helper phones are still view-only: they can look at contacts and the calendar, and changes are made on her phone until Phase 3.
 
+### Phase 2 (Work and time off)
+
+- **Weeks run Sunday to Saturday**, at work and on the calendar. Work weeks saved earlier under their Monday are read as the week starting the Sunday before.
+- **Work → This week:** each day, Sunday to Saturday, with its hours and **Change**. Change picks other hours for that day only (it shows **Changed**), **Use the week's schedule** puts it back, and **Take time off this day** goes straight to Add time off. **Which start this week?** sets the week, and the one she picks last is her usual schedule.
+- **Breaks and lunch:** a bar she can tap or drag (5-minute steps), plus the **15 min earlier / later** buttons and the lengths. Each row shows the clock time.
+- **Sunset almanac:** the next 8 Fridays, plus any holy-day evenings among them, with sunset at home and her stop time.
+- **Time off** (Fix 25), **Work → Time off**:
+  - **How it builds up:** all at once on Jan 1, every month on a day she picks, or every paycheck (from her pay schedule); hours each time; **Hours I have now**; how long a full day is; at Dec 31 unused time off goes away or carries over (with an optional most); and **company holidays**, which never use time off.
+  - **Add time off:** **For a holy day** (the Feast of Tabernacles first, with **+ Day before / − First day / + Day after / − Last day**) or **Other time off** (first and last day; one day can be **Some hours**, in half hours). Every day in the range shows **Work day? Yes / No**, filled in from her schedule, and the total ("7 work days · 56 hrs").
+  - **What she sees:** her hours now, after her planned days, and **by the Feast**, with what the Feast uses and what's left (amber when short). Tap either number for each paycheck and day off behind it. **Planned** days can be changed or deleted, with Undo. **Taken** days fold away under one bar, most recent first. Nothing comes off until the day arrives.
+  - **Today** says **Time off today** on a full day off, **2 hours off today** under her hours on a partial one, and names a company holiday. The calendar's week view shows them too.
+- **Holy days** come from COGWA's published festival calendar (2026 to 2028). Later years are worked out from the Hebrew calendar and marked "estimated" until COGWA publishes them; the tests check that this gives COGWA's dates for every published year.
+
+## Still to come
+
+- **Phase 3:** meds, fills and refill reminders, a printable med list; blood sugar with alerts; helper edits from Jen's phone, the Help button and the activity log.
+- **With the holy days (Fix 11):** when the evening before a holy day is a workday that ends after her stop time, Lifehack asks to use her earliest schedule that day.
+- **Copy in the 2029–2031 holy days** once COGWA publishes them.
+
 ## Prototype to show her
 
 `public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. Claude rebuilds it when the app changes.
@@ -54,12 +73,14 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - bill math
 - calendar repeats, done / moved / cancelled, and reminder times across daylight saving
 - push encryption and signing (checked by decrypting the way the phone does) and the 5-minute sender
-- work schedules and their days
+- work schedules and their days; weeks starting Sunday
+- time off: accruals (month ends, leap years, paydays), the Dec 31 reset or carry-over, a range over a weekend, company holidays, the balance by the Feast
+- holy days: COGWA's published dates, and the Hebrew-calendar estimate matching them
 - contacts: phone numbers, Call/Text/Email/Directions links, https-only portal links, the Who with? order, the week view
 - helper alerts: her reminders reach only her phones, a failed reminder or a phone quiet for 48 hours alerts the helper once, app versions
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, adding and moving calendar items, contacts, the week view, reminders, and a helper's phone with Her phones and Alerts), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, and a helper's phone with Her phones and Alerts), before pushing.
 
 ## Online
 
