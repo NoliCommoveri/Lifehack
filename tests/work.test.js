@@ -76,3 +76,31 @@ test('work week starts Monday; time choices every 15 minutes', () => {
   const t = timeChoices();
   assert.equal(t[0], '05:00'); assert.equal(t[1], '05:15'); assert.equal(t.at(-1), '23:45');
 });
+
+test('any number of schedules from 1 to 10; a deleted one is never used', () => {
+  const ten = 'ABCDEFGHIJ'.split('').map((id, i) => ({ id, start: `0${5 + (i % 5)}:00`.slice(-5), end: `${13 + i}:00` }));
+  assert.equal(earliestTemplate(ten).id, 'A');
+  assert.equal(shiftFor('2026-12-07', { templates: ten, week: { templateId: 'J' } }).end, '22:00');
+  const one = [{ id: 'A', start: '08:00', end: '16:30' }];
+  assert.equal(shiftFor('2026-12-11', { templates: one, week: { templateId: 'A' }, winterFridays: true }).id, 'A');
+  assert.equal(shiftFor('2026-12-07', { templates: one, week: { templateId: 'C' } }), null);
+  assert.equal(shiftFor('2026-12-07', { templates: one, week: { templateId: 'A' }, overrides: { '2026-12-07': 'C' } }).why, 'week');
+});
+
+test('each schedule has its own workdays (older ones mean Mon–Fri)', async () => {
+  const { daysText, workDays } = await import('../public/js/core/work.js');
+  const tue_sat = { id: 'E', start: '10:00', end: '18:30', days: [2, 3, 4, 5, 6] };
+  assert.equal(shiftFor('2026-12-05', { templates: [tue_sat], week: { templateId: 'E' } }).id, 'E'); // Saturday
+  assert.equal(shiftFor('2026-12-07', { templates: [tue_sat], week: { templateId: 'E' } }), null);   // Monday off
+  assert.equal(shiftFor('2026-12-05', { templates: T, week: { templateId: 'A' } }), null);            // old record: Saturday off
+  assert.equal(shiftFor('2026-12-06', { templates: T, week: { templateId: 'A' }, overrides: { '2026-12-06': 'B' } }).id, 'B'); // Sunday by hand
+  const monThu = { id: 'F', start: '07:00', end: '17:30', days: [1, 2, 3, 4] };
+  assert.equal(shiftFor('2026-12-04', { templates: [monThu, ...T], week: { templateId: 'F' }, winterFridays: true }), null, 'no Friday, no winter Friday');
+  assert.deepEqual(workDays({}), [1, 2, 3, 4, 5]);
+  assert.equal(daysText([1, 2, 3, 4, 5]), 'Mon–Fri');
+  assert.equal(daysText([1, 3, 5]), 'Mon, Wed, Fri');
+  assert.equal(daysText([0, 1, 2, 3, 4, 5, 6]), 'Every day');
+  assert.equal(daysText([2, 3, 4, 5, 6]), 'Tue–Sat');
+  assert.equal(daysText([0, 1, 2, 6]), 'Mon, Tue, Sat, Sun');
+  assert.equal(daysText([4, 5]), 'Thu, Fri');
+});

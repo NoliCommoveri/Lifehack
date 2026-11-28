@@ -9,7 +9,11 @@
 //   additive, and a shipped file is never edited: its checksum is how drift is found.
 // - Each file's text is the SQL; src/lib/sql.js splits it into statements.
 import schema from './0001_schema.js';
+import syncUsage from './0002_sync_usage.js';
+import reminders from './0003_reminders.js';
 
 export const MIGRATIONS = [
   { id: '0001', name: 'schema', sql: schema },
+  { id: '0002', name: 'sync_usage', sql: syncUsage },
+  { id: '0003', name: 'reminders', sql: reminders },
 ];

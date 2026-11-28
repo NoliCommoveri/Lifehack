@@ -4,6 +4,7 @@
 // Every record body and every wrapped key is made on the phone; this code never sees her data.
 import { schemaReady } from './gate.js';
 import { handleOps } from './ops.js';
+import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -45,6 +46,13 @@ export default {
       return json({ error: status === 500 ? 'server_error' : e.message }, status, cors);
     }
   },
+  // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3).
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    ctx.waitUntil((async () => {
+      if (await schemaReady(env.DB)) await sendDue(env);
+    })().catch((e) => console.error('reminders:', e?.message ?? e)));
+  },
 };
 
 // ---------- helpers ----------
@@ -59,9 +67,12 @@ function json(body, status = 200, headers = {}) {
 }
 function fail(status, message) { const e = new Error(message); e.status = status; throw e; }
 async function body(request, max = 2 * 1024 * 1024) {
+  return (await bodyText(request, max)).data;
+}
+async function bodyText(request, max = 2 * 1024 * 1024) {
   const text = await request.text();
   if (text.length > max) fail(413, 'too_large');
-  try { return JSON.parse(text || '{}'); } catch { fail(400, 'bad_json'); }
+  try { return { text, data: JSON.parse(text || '{}') }; } catch { fail(400, 'bad_json'); }
 }
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -146,6 +157,12 @@ const ROUTES = {
   'POST /api/pair/approve': pairApprove,
   'POST /api/pair/refuse': pairRefuse,
   'GET /api/pair/status': pairStatus,
+  'GET /api/push/key': pushKey,
+  'POST /api/push/subscribe': pushSubscribe,
+  'POST /api/push/unsubscribe': pushUnsubscribe,
+  'POST /api/push/test': pushTest,
+  'GET /api/reminders': remindersStatus,
+  'POST /api/reminders': remindersReplace,
 };
 
 // Invite-only: needs SETUP_SECRET. The phone has already made the household key and
@@ -213,7 +230,7 @@ async function replaceRecovery(request, env) {
 // A change only replaces the stored record if its edit stamp (hlc) is newer.
 async function sync(request, env) {
   const dev = await authDevice(request, env);
-  const b = await body(request);
+  const { text: sent, data: b } = await bodyText(request);
   const cursor = Number.isInteger(b.cursor) && b.cursor >= 0 ? b.cursor : 0;
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > MAX_CHANGES) fail(413, 'too_many_changes');
@@ -239,7 +256,16 @@ async function sync(request, env) {
     .bind(hh, cursor, PULL_LIMIT + 1).all();
   const more = results.length > PULL_LIMIT;
   const page = results.slice(0, PULL_LIMIT).map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct, seq: r.seq }));
-  return json({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page });
+  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page });
+  await countUsage(env, sent.length, out.length);
+  return new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+// Data use for /ops (Fix 4): sizes only, all households together, by month.
+async function countUsage(env, bytesIn, bytesOut) {
+  const month = new Date().toISOString().slice(0, 7);
+  await env.DB.prepare(`INSERT INTO sync_usage (month, syncs, bytes_in, bytes_out) VALUES (?1, 1, ?2, ?3)
+    ON CONFLICT (month) DO UPDATE SET syncs = syncs + 1, bytes_in = bytes_in + ?2, bytes_out = bytes_out + ?3`).bind(month, bytesIn, bytesOut).run();
 }
 
 async function listDevices(request, env) {
@@ -358,4 +384,71 @@ async function pairStatus(request, env) {
   if (dev.key_available_at > Date.now()) return json({ ...base, state: 'approved', keyAvailableAt: dev.key_available_at });
   const wrap = await env.DB.prepare('SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 ORDER BY key_version DESC LIMIT 1').bind(dev.household_id, dev.id).first();
   return json({ ...base, state: 'ready', keyAvailableAt: dev.key_available_at, wrap: wrap ? JSON.parse(wrap.data) : null, recoveryWrap: await getRecoveryWrap(env, dev.household_id) });
+}
+
+// ---------- reminder pushes (Fix 3) ----------
+const MAX_REMINDERS = 300;
+const REMINDER_TEXT = /^[\w .,:;'!?()&/-]{1,120}$/;  // generic words and times only
+const subject = (env) => (env.ALLOWED_ORIGIN || 'https://lifehack.immotus.app').split(',')[0].trim();
+
+async function pushKey(request, env) {
+  await authDevice(request, env);
+  return json({ publicKey: (await vapidKeys(env.DB)).publicKey });
+}
+
+// This phone's push address. One per device; subscribing again replaces it.
+async function pushSubscribe(request, env) {
+  const dev = await authDevice(request, env);
+  const b = await body(request, 8 * 1024);
+  const endpoint = field(b.endpoint, 1024), p256dh = field(b.p256dh, 200, true), auth = field(b.auth, 64, true);
+  if (!allowedEndpoint(endpoint)) fail(400, 'bad_endpoint');
+  await env.DB.prepare(`INSERT INTO push_subscriptions (device_id, household_id, endpoint, p256dh, auth, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+    ON CONFLICT (device_id) DO UPDATE SET endpoint = excluded.endpoint, p256dh = excluded.p256dh, auth = excluded.auth, created_at = excluded.created_at, last_error_at = NULL, last_error = NULL`)
+    .bind(dev.id, dev.household_id, endpoint, p256dh, auth, Date.now()).run();
+  return json({ ok: true });
+}
+
+async function pushUnsubscribe(request, env) {
+  const dev = await authDevice(request, env);
+  await env.DB.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).run();
+  return json({ ok: true });
+}
+
+// "Send me a test reminder": straight to this phone, now.
+async function pushTest(request, env) {
+  const dev = await authDevice(request, env);
+  await limit(env, 'pushtest:' + dev.id, 10, HOUR);
+  const sub = await env.DB.prepare('SELECT device_id, endpoint, p256dh, auth FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).first();
+  if (!sub) fail(404, 'not_subscribed');
+  const status = await sendPush(sub, { title: 'Lifehack', body: 'This is a test reminder. Reminders are working on this phone.', tag: 'test' }, await vapidKeys(env.DB), subject(env));
+  if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).run();
+  return json({ ok: status >= 200 && status < 300, status });
+}
+
+async function remindersStatus(request, env) {
+  const dev = await authDevice(request, env);
+  const q = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(fire_at) AS next FROM reminder_queue WHERE household_id = ?1 AND sent_at IS NULL').bind(dev.household_id).first();
+  const sub = await env.DB.prepare('SELECT last_error_at FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).first();
+  return json({ queued: q?.n ?? 0, nextAt: q?.next ?? null, subscribed: !!sub, lastErrorAt: sub?.last_error_at ?? null });
+}
+
+// Her phone's whole list for the next 30 days, replacing the last one (Fix 3).
+async function remindersReplace(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 128 * 1024);
+  const list = Array.isArray(b.reminders) ? b.reminders : fail(400, 'missing_fields');
+  if (list.length > MAX_REMINDERS) fail(413, 'too_many_reminders');
+  const now = Date.now();
+  const stmts = [env.DB.prepare('DELETE FROM reminder_queue WHERE household_id = ?1 AND sent_at IS NULL').bind(dev.household_id)];
+  for (const r of list) {
+    if (!Number.isInteger(r.at) || r.at < now - HOUR || r.at > now + 40 * 24 * HOUR) fail(400, 'bad_reminder');
+    if (typeof r.text !== 'string' || !REMINDER_TEXT.test(r.text) || typeof r.tag !== 'string' || !/^[\w-]{1,40}$/.test(r.tag)) fail(400, 'bad_reminder');
+    // One already sent with the same tag and time isn't queued again.
+    stmts.push(env.DB.prepare(`INSERT INTO reminder_queue (household_id, fire_at, text, tag)
+      SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM reminder_queue WHERE household_id = ?1 AND tag = ?4 AND fire_at = ?2 AND sent_at IS NOT NULL)`)
+      .bind(dev.household_id, r.at, r.text, r.tag));
+  }
+  stmts.push(env.DB.prepare('DELETE FROM reminder_queue WHERE sent_at IS NOT NULL AND sent_at < ?1').bind(now - 7 * 24 * HOUR));
+  await env.DB.batch(stmts);
+  return json({ ok: true, queued: list.length });
 }

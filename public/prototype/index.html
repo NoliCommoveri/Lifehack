@@ -154,6 +154,44 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--text-sm); }
 .blocktimes { margin-top: 0.4rem; }
 select.input { appearance: auto; }
+textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text); line-height: 1.4; }
+
+/* Calendar (Phase 1): month grid, item rows, status pills, undo bar */
+.chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.chips .chip { flex: 0 0 auto; }
+.pill { display: inline-block; font-size: var(--text-sm); font-weight: 700; border-radius: 999px; padding: 0.1rem 0.6rem; white-space: nowrap; }
+.pill.due { background: var(--tint-sun); color: var(--warn-ink); }
+.pill.paid { background: var(--tint-green); color: var(--accent-deep); }
+.pill.late { background: var(--warn-bg); color: var(--danger); }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; text-align: center; }
+.month .dow { font-size: var(--text-sm); color: var(--muted); font-weight: 700; padding: 0.2rem 0; }
+.month button { min-height: 3.1rem; border-radius: 0.7rem; border: 2px solid transparent; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0; }
+.month button.today { border-color: var(--accent); }
+.month button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.month .dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--amber); }
+.month button[aria-pressed="true"] .dot { background: var(--accent-ink); }
+.month .blank { visibility: hidden; }
+.item { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.item:first-of-type { border-top: 0; }
+.item .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+.item .what { font-weight: 700; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.acts .btn2 { padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; gap: 0.3rem; }
+.undo { position: fixed; left: 1rem; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); max-width: 38rem; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: var(--radius-sm); padding: 0.5rem 0.5rem 0.5rem 1rem; display: flex; align-items: center; gap: 0.6rem; z-index: 5; }
+.undo span { flex: 1; }
+.undo button { min-height: var(--tap); background: none; border: 0; color: var(--tint-yellow); font: inherit; font-weight: 700; cursor: pointer; padding: 0 0.8rem; }
+.month .num { font-size: var(--text); }
+.evrow { display: flex; gap: 0.75rem; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 0.7rem 0; min-height: var(--tap); color: var(--ink); font: inherit; cursor: pointer; }
+.evrow:first-of-type { border-top: 0; }
+.evrow .when { width: 5.6rem; flex: none; color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+.evrow .what { flex: 1; min-width: 0; font-weight: 700; }
+.evrow.done .what, .evrow.cancelled .what { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.days7 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.days7 .chip { padding: 0; }
+.monthnav { display: flex; align-items: center; gap: 0.5rem; }
+.monthnav h2 { flex: 1; text-align: center; margin: 0; }
+.monthnav .btn2 { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }
+
 
 @media print {
   body { background: #fff; color: #000; font-size: 12pt; }
@@ -172,12 +210,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 
 .demo { background: var(--tint-yellow); color: var(--ink); font-size: var(--text-sm); text-align: center; padding: 0.45rem 1rem; }
 .demo strong { font-weight: 700; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.chips .chip { flex: 0 0 auto; }
-.pill { display: inline-block; font-size: var(--text-sm); font-weight: 700; border-radius: 999px; padding: 0.1rem 0.6rem; white-space: nowrap; }
-.pill.due { background: var(--tint-sun); color: var(--warn-ink); }
-.pill.paid { background: var(--tint-green); color: var(--accent-deep); }
-.pill.late { background: var(--warn-bg); color: var(--danger); }
 .money { font-variant-numeric: tabular-nums; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap); padding: 0.55rem 0; border-top: 1px solid var(--line); }
 .kv:first-child { border-top: 0; }
@@ -189,20 +221,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .progress { height: 0.8rem; border-radius: 0.4rem; background: var(--tint-green); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 0.4rem; }
 .progress.over span { background: var(--amber); }
-.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; text-align: center; }
-.month .dow { font-size: var(--text-sm); color: var(--muted); font-weight: 700; padding: 0.2rem 0; }
-.month button { min-height: 3.1rem; border-radius: 0.7rem; border: 2px solid transparent; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0; }
-.month button.today { border-color: var(--accent); }
-.month button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.month .dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--amber); }
-.month button[aria-pressed="true"] .dot { background: var(--accent-ink); }
-.month .blank { visibility: hidden; }
-.item { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
-.item:first-of-type { border-top: 0; }
-.item .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
-.item .what { font-weight: 700; }
-.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.acts .btn2 { padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; gap: 0.3rem; }
 .typetiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .typetiles .tile { min-height: 5.6rem; border: 2px solid transparent; }
 .step { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
@@ -215,9 +233,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .weekrow:first-child { border-top: 0; }
 .weekrow .d { width: 3.2rem; font-weight: 700; }
 .weekrow .h { flex: 1; }
-.undo { position: fixed; left: 1rem; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); max-width: 38rem; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: var(--radius-sm); padding: 0.5rem 0.5rem 0.5rem 1rem; display: flex; align-items: center; gap: 0.6rem; z-index: 5; }
-.undo span { flex: 1; }
-.undo button { min-height: var(--tap); background: none; border: 0; color: var(--tint-yellow); font: inherit; font-weight: 700; cursor: pointer; padding: 0 0.8rem; }
 .toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
 .htabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
 .htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
@@ -289,9 +304,31 @@ function hhmmToMinutes(hhmm) {
   return h * 60 + m;
 }
 
-function longDate(iso) {
+// Every date on screen is mm/dd/yyyy (her choice, Nov 28), with the weekday in front.
+const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function mdy(iso) {
   const { y, m, d } = parseISO(iso);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  return `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}/${y}`;
+}
+// 'Saturday, 11/28/2026'
+function longDate(iso) { return `${DOW_LONG[weekday(iso)]}, ${mdy(iso)}`; }
+// 'Sat 11/28/2026'
+function shortDate(iso) { return `${DOW_LONG[weekday(iso)].slice(0, 3)} ${mdy(iso)}`; }
+
+// A local date and time in an IANA time zone, as UTC milliseconds (for reminders, Fix 11:
+// worked out on the phone in her home time zone). Daylight saving is handled by asking Intl
+// for the zone's offset at that moment; a time skipped by the spring change moves an hour later.
+function zoneOffsetMs(utcMs, timeZone) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs));
+  const g = (t) => Number(p.find((x) => x.type === t).value);
+  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - utcMs;
+}
+function localToUtc(iso, hhmm, timeZone) {
+  const { y, m, d } = parseISO(iso);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  const first = wall - zoneOffsetMs(wall, timeZone);
+  return wall - zoneOffsetMs(first, timeZone);
 }
 
 // ---- js/core/sunset.js ----
@@ -360,25 +397,49 @@ function cutoff(iso, { lat, lng, timeZone, bufferMinutes }) {
 }
 
 // ---- js/core/work.js ----
-// Work schedule rules. Her 4 preset schedules (templates) are her own; on winter
+// Work schedule rules. Her preset schedules (templates, 1 to 10) are her own; on winter
 // Fridays Lifehack uses the earliest of them, rather than telling her to stop early.
-// templates: [{ id, name, start: 'HH:MM', end: 'HH:MM' }]
+// templates: [{ id, name, start: 'HH:MM', end: 'HH:MM', days: [0-6] }]  (0 = Sunday; days left
+// out on older records means Monday to Friday)
 
 // Earliest preset: the one that ends first (ties: starts first).
 function earliestTemplate(templates) {
   return [...templates].sort((a, b) => a.end.localeCompare(b.end) || a.start.localeCompare(b.start))[0] ?? null;
 }
 
-// Which schedule a weekday uses. A day she changed by hand always wins.
+const WEEKDAYS = [1, 2, 3, 4, 5];
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const workDays = (t) => (Array.isArray(t?.days) ? t.days : WEEKDAYS);
+
+// "Mon–Fri", "Mon, Wed, Fri", "Every day". Runs of 3 or more days read as a range.
+function daysText(days) {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d));
+  if (order.length === 7) return 'Every day';
+  if (!order.length) return 'No days';
+  const pos = (d) => (d + 6) % 7; // Monday first
+  const runs = [];
+  for (const d of order) {
+    const last = runs[runs.length - 1];
+    if (last && pos(d) === pos(last[last.length - 1]) + 1) last.push(d); else runs.push([d]);
+  }
+  return runs.map((r) => (r.length >= 3 ? `${DAY_SHORT[r[0]]}–${DAY_SHORT[r[r.length - 1]]}` : r.map((d) => DAY_SHORT[d]).join(', '))).join(', ');
+}
+
+// Which schedule a day uses. A day she changed by hand always wins. Otherwise the week's
+// schedule, on the days that schedule works.
 // week: { templateId } for that week; overrides: { 'YYYY-MM-DD': templateId | { start, end } }
 function shiftFor(iso, { templates, week, overrides = {}, winterFridays = false }) {
   const wd = weekday(iso);
-  if (wd === 0 || wd === 6) return null;
   const byId = (id) => templates.find((t) => t.id === id) ?? null;
   const o = overrides[iso];
-  if (o) return typeof o === 'string' ? { ...byId(o), why: 'changed' } : { ...o, why: 'changed' };
+  if (o) {
+    const t = typeof o === 'string' ? byId(o) : o;
+    if (t) return { ...t, why: 'changed' };
+  }
+  const t = week?.templateId ? byId(week.templateId) : null;
+  if (!t || !workDays(t).includes(wd)) return null;
   if (wd === 5 && winterFridays) return { ...earliestTemplate(templates), why: 'winter' };
-  return week?.templateId ? { ...byId(week.templateId), why: 'week' } : null;
+  return { ...t, why: 'week' };
 }
 
 // Should Lifehack ask about winter Fridays this week? Nothing changes until she taps Yes.
@@ -389,7 +450,7 @@ function winterCheck(fridayISO, { templates, week, winterFridays, home, bufferMi
   const c = cutoff(fridayISO, { ...home, bufferMinutes });
   const normal = week?.templateId ? templates.find((t) => t.id === week.templateId) : null;
   const earliest = earliestTemplate(templates);
-  if (!c || !normal || !earliest) return { ask: null, cutoff: c };
+  if (!c || !normal || !earliest || !workDays(normal).includes(5)) return { ask: null, cutoff: c };
   if (!winterFridays && normal.end > c.stopBy && earliest.id !== normal.id) return { ask: 'winter', cutoff: c, earliest, normal };
   if (winterFridays && normal.end <= c.stopBy) return { ask: 'spring', cutoff: c, normal };
   if (earliest.end > c.stopBy && (winterFridays || earliest.id === normal.id)) return { ask: null, tooLate: true, cutoff: c, earliest };
@@ -577,6 +638,7 @@ const P = {
   gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.5-2-5 1"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/>',
@@ -597,15 +659,15 @@ const t12 = (h) => formatTime(h);
 const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 const usd = (v) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const usd0 = (v) => usd(v).replace('.00', '');
-const shortDate = (iso) => { const { y, m, d } = parseISO(iso); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); };
-const dayName = (iso) => { const { y, m, d } = parseISO(iso); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
+// Dates are mm/dd/yyyy, from the app's core (dates.js shortDate / longDate).
+const dayName = shortDate;
 
 // ---------- sample data ----------
 const PRESETS = [
-  { id: 'A', name: 'Schedule A', start: '07:00', end: '15:30' },
-  { id: 'B', name: 'Schedule B', start: '08:00', end: '16:30' },
-  { id: 'C', name: 'Schedule C', start: '09:00', end: '17:30' },
-  { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00' },
+  { id: 'A', name: 'Schedule A', start: '07:00', end: '15:30', days: [1, 2, 3, 4, 5] },
+  { id: 'B', name: 'Schedule B', start: '08:00', end: '16:30', days: [1, 2, 3, 4, 5] },
+  { id: 'C', name: 'Schedule C', start: '09:00', end: '17:30', days: [1, 2, 3, 4, 5] },
+  { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00', days: [1, 2, 3, 4, 5] },
 ];
 const CONTACTS = {
   'Dr. Patel': { kind: 'Doctor', sub: 'Family medicine', office: 'Ooltewah Family Practice', address: '4410 Sample Pkwy, Suite 200, Ooltewah, TN 37363', portal: { label: 'Patient portal', url: 'https://portal.example.com/ooltewah-family', for: 'Schedule, messages and lab results' }, phone: '(423) 555-0142', email: 'frontdesk@example.com', uses: 9, last: { reason: 'Checkup', time: '10:30', len: 30 } },
@@ -879,8 +941,8 @@ S.add = () => {
 
 S.work = () => {
   const wk = weekStart(TODAY);
-  const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).split(',')[0])}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
-  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+  const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
+  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
   const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
     <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
   const blockRows = st.blocks.map((b, i) => `<div class="stack" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>

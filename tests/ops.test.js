@@ -55,7 +55,7 @@ test('when a migration failed by itself, /ops says so and Apply pending shows th
   const cookie = await signIn(env);
   let html = await (await go(env, '/ops', { cookie })).text();
   assert.match(html, /one still pending here failed/);
-  assert.match(html, /Apply pending \(1\)/);
+  assert.match(html, /Apply pending \(3\)/); // 0001 failed, so the later ones wait behind it
   html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
   assert.match(html, /Failed on <code>0001<\/code>/);
   assert.match(html, /no such column: seq/);
@@ -65,4 +65,24 @@ test('/ops allows no script', async () => {
   const res = await go({ OPS_TOKEN: 't' }, '/ops');
   assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
   assert.doesNotMatch(res.headers.get('content-security-policy'), /script-src/);
+});
+
+test('/ops shows sync data use by month, sizes only', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  const cookie = await signIn(env);
+  await go(env, '/ops', { cookie }); // builds the tables
+  await env.DB.prepare("INSERT INTO sync_usage (month, syncs, bytes_in, bytes_out) VALUES ('2026-11', 40, 20480, 1048576)").run();
+  const html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /Data use \(sync\)/);
+  assert.match(html, /2026-11<\/td><td>40<\/td><td>20.0 KB<\/td><td>1.00 MB/);
+});
+
+test('/ops shows reminder health, counts only', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  const cookie = await signIn(env);
+  await go(env, '/ops', { cookie });
+  const html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /<h2>Reminders<\/h2>/);
+  assert.match(html, /Reminders waiting to send<\/td><td>0/);
+  assert.match(html, /Reminder sender last ran<\/td><td><span class="muted">not yet/);
 });

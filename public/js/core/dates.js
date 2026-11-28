@@ -59,7 +59,29 @@ export function hhmmToMinutes(hhmm) {
   return h * 60 + m;
 }
 
-export function longDate(iso) {
+// Every date on screen is mm/dd/yyyy (her choice, Nov 28), with the weekday in front.
+const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export function mdy(iso) {
   const { y, m, d } = parseISO(iso);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  return `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}/${y}`;
+}
+// 'Saturday, 11/28/2026'
+export function longDate(iso) { return `${DOW_LONG[weekday(iso)]}, ${mdy(iso)}`; }
+// 'Sat 11/28/2026'
+export function shortDate(iso) { return `${DOW_LONG[weekday(iso)].slice(0, 3)} ${mdy(iso)}`; }
+
+// A local date and time in an IANA time zone, as UTC milliseconds (for reminders, Fix 11:
+// worked out on the phone in her home time zone). Daylight saving is handled by asking Intl
+// for the zone's offset at that moment; a time skipped by the spring change moves an hour later.
+function zoneOffsetMs(utcMs, timeZone) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utcMs));
+  const g = (t) => Number(p.find((x) => x.type === t).value);
+  return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - utcMs;
+}
+export function localToUtc(iso, hhmm, timeZone) {
+  const { y, m, d } = parseISO(iso);
+  const [h, mi] = hhmm.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, mi);
+  const first = wall - zoneOffsetMs(wall, timeZone);
+  return wall - zoneOffsetMs(first, timeZone);
 }

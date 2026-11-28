@@ -234,3 +234,14 @@ test('claiming codes is limited per address', async () => {
   for (let i = 0; i < 20; i++) await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } });
   assert.equal((await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } })).status, 429);
 });
+
+test('sync counts its data use by month, sizes only, for /ops', async () => {
+  const { env, call } = setup();
+  const { token } = (await newHousehold(call)).data;
+  await call('POST', '/api/sync', { token, body: { cursor: 0, changes: [{ id: 'rec-cccccccc', hlc: hlc(5000), ct: 'v1.' + 'x'.repeat(300) }] } });
+  await call('POST', '/api/sync', { token, body: { cursor: 0, changes: [] } });
+  const row = await env.DB.prepare('SELECT * FROM sync_usage').first();
+  assert.equal(row.month, new Date().toISOString().slice(0, 7));
+  assert.equal(row.syncs, 2);
+  assert.ok(row.bytes_in > 300 && row.bytes_out > 600);
+});

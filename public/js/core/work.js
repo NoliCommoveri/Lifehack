@@ -1,6 +1,7 @@
-// Work schedule rules. Her 4 preset schedules (templates) are her own; on winter
+// Work schedule rules. Her preset schedules (templates, 1 to 10) are her own; on winter
 // Fridays Lifehack uses the earliest of them, rather than telling her to stop early.
-// templates: [{ id, name, start: 'HH:MM', end: 'HH:MM' }]
+// templates: [{ id, name, start: 'HH:MM', end: 'HH:MM', days: [0-6] }]  (0 = Sunday; days left
+// out on older records means Monday to Friday)
 import { weekday, addDays, hhmmToMinutes, minutesToHHMM } from './dates.js';
 import { cutoff } from './sunset.js';
 
@@ -9,16 +10,39 @@ export function earliestTemplate(templates) {
   return [...templates].sort((a, b) => a.end.localeCompare(b.end) || a.start.localeCompare(b.start))[0] ?? null;
 }
 
-// Which schedule a weekday uses. A day she changed by hand always wins.
+export const WEEKDAYS = [1, 2, 3, 4, 5];
+export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const workDays = (t) => (Array.isArray(t?.days) ? t.days : WEEKDAYS);
+
+// "Mon–Fri", "Mon, Wed, Fri", "Every day". Runs of 3 or more days read as a range.
+export function daysText(days) {
+  const order = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d));
+  if (order.length === 7) return 'Every day';
+  if (!order.length) return 'No days';
+  const pos = (d) => (d + 6) % 7; // Monday first
+  const runs = [];
+  for (const d of order) {
+    const last = runs[runs.length - 1];
+    if (last && pos(d) === pos(last[last.length - 1]) + 1) last.push(d); else runs.push([d]);
+  }
+  return runs.map((r) => (r.length >= 3 ? `${DAY_SHORT[r[0]]}–${DAY_SHORT[r[r.length - 1]]}` : r.map((d) => DAY_SHORT[d]).join(', '))).join(', ');
+}
+
+// Which schedule a day uses. A day she changed by hand always wins. Otherwise the week's
+// schedule, on the days that schedule works.
 // week: { templateId } for that week; overrides: { 'YYYY-MM-DD': templateId | { start, end } }
 export function shiftFor(iso, { templates, week, overrides = {}, winterFridays = false }) {
   const wd = weekday(iso);
-  if (wd === 0 || wd === 6) return null;
   const byId = (id) => templates.find((t) => t.id === id) ?? null;
   const o = overrides[iso];
-  if (o) return typeof o === 'string' ? { ...byId(o), why: 'changed' } : { ...o, why: 'changed' };
+  if (o) {
+    const t = typeof o === 'string' ? byId(o) : o;
+    if (t) return { ...t, why: 'changed' };
+  }
+  const t = week?.templateId ? byId(week.templateId) : null;
+  if (!t || !workDays(t).includes(wd)) return null;
   if (wd === 5 && winterFridays) return { ...earliestTemplate(templates), why: 'winter' };
-  return week?.templateId ? { ...byId(week.templateId), why: 'week' } : null;
+  return { ...t, why: 'week' };
 }
 
 // Should Lifehack ask about winter Fridays this week? Nothing changes until she taps Yes.
@@ -29,7 +53,7 @@ export function winterCheck(fridayISO, { templates, week, winterFridays, home, b
   const c = cutoff(fridayISO, { ...home, bufferMinutes });
   const normal = week?.templateId ? templates.find((t) => t.id === week.templateId) : null;
   const earliest = earliestTemplate(templates);
-  if (!c || !normal || !earliest) return { ask: null, cutoff: c };
+  if (!c || !normal || !earliest || !workDays(normal).includes(5)) return { ask: null, cutoff: c };
   if (!winterFridays && normal.end > c.stopBy && earliest.id !== normal.id) return { ask: 'winter', cutoff: c, earliest, normal };
   if (winterFridays && normal.end <= c.stopBy) return { ask: 'spring', cutoff: c, normal };
   if (earliest.end > c.stopBy && (winterFridays || earliest.id === normal.id)) return { ask: null, tooLate: true, cutoff: c, earliest };

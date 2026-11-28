@@ -14,6 +14,12 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Tithes come from take-home pay.** She types the take-home amount of each paycheck; Lifehack never works out take-home from gross. There's no gross-or-net setting.
 - **Pay schedule is part of setup:** she picks how often (every week, every 2 weeks, twice a month, once a month) and taps the date of her last paycheck (or picks the days of the month). Lifehack works out every payday from that. Jen enters the bills, schedules and other data himself.
 - **Health layout:** a 4-way toggle at the top of Health: Blood sugar, Medications, Lab results (by date, compare 2 dates, compare 2 tests) and History (past surgeries and procedures, visits). Nothing in Health is more than one tap from the top.
+- **Build order (Nov 28):** the home-screen install (manifest, offline service worker, icon) moves to the **end of the build**, after Phase 8. Until then Lifehack is a plain website, so a refresh always shows the latest version (Fix 16, 18). Reminder pushes (Phase 1) need a service worker, so Phase 1 adds one that only receives pushes and caches nothing.
+- **Staging is deferred (Nov 28):** no separate staging database for now (Fix 20). Branch previews use the real Worker's database, so Claude tests with the local test server (app + Worker + in-memory database) before pushing, and nobody sets up a household on a preview.
+- **Work schedules (Nov 28):** she starts with **Schedule A** and taps **Add a schedule** for more, **up to 10** (A to J). There's no fixed number. Each schedule has its own **workdays** as well as its hours, on the same card: "Schedule A · 8:00 am – 4:45 pm · Mon–Fri". New schedules start as Monday to Friday, and any day can be turned on or off, because other users may not work Monday to Friday. Her saved schedules carry over as they are (Monday to Friday).
+- **Time off (PTO), planned (Nov 28):** tracked against her work schedule, with her balance now and by the Feast each year; resets Dec 31 by default (a setting); company holidays separate; the holy-day Add fills in the Feast dates and asks which days are work days; days come off her balance only when they arrive (Fix 25). Planned for Phase 2, not built yet.
+- **Time zone (Nov 28):** setup asks for it (starting on the phone's own zone), and More → Settings → Time zone changes it. Today's date, sunset, reminders and every time shown use it, never UTC or the phone's zone by accident (a test checks this).
+- **Dates (Nov 28):** every date on screen is mm/dd/yyyy, with the weekday: "Saturday, 11/28/2026", "Sat 11/28/2026".
 - **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
 ---
@@ -51,6 +57,8 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 **Add to Architecture → Scheduled jobs:**
 
 > **Reminder queue.** The phone works out every upcoming reminder (appointments, refills and birthdays; bills have no reminders, Fix 8) for the next 30 days and uploads a list of `{fireAt (UTC), text, tag}` entries, replacing the previous list. Text for vault items is generic ("A refill is coming up"). The Worker never learns which bill or drug. A cron job every **5 minutes** sends whatever is due. If a phone hasn't uploaded in 7 days, the queue keeps working from the last list, and the helper gets a stale-sync alert (Fix 19).
+
+**Built (Nov 28).** Reminder text is generic for every item, not only vault items: "Appointment today at 10:30 am," "Something to do tomorrow." Titles never leave the phone, so the overview's privacy sentence stays true. Choices on each item: no reminder, at the time, 30 minutes, 1 hour, 2 hours (the default for appointments) or the day before (all-day items: 6 pm the day before, otherwise 8 am that day). The Worker's push key pair (VAPID) is made by the Worker the first time it's needed and kept in D1, not as a Worker secret, so Jen never has to make keys with a command (CLAUDE.md rule 1). It can only send pushes to phones that signed up; it can't read anything. Before the install at the end of the build, the service worker only shows pushes and caches nothing.
 
 **Data model.** `reminder_queue` (Worker: householdId, fireAt, text, tag, sent). Remove "daily reminder sweep" from the parts table; make it "Reminder sender, every 5 minutes."
 
@@ -227,7 +235,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > - **If even the earliest ends too late** (a short December Friday with a long buffer), the Friday card says so plainly: "Your earliest schedule ends at 3:30, after your 3:20 stop time." It doesn't invent new hours.
 > - The Friday card reads **"Winter Friday · 7:00 am – 3:30 pm"**, with "Sunset 5:28" underneath.
 
-**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds only her 4 presets.
+**Data model.** `settings.winterFridays` (on or off) replaces the per-week `work_weeks.isWinter` and the `settings` "winter Friday template". `shift_templates` holds her presets: 1 to 10, named Schedule A to Schedule J, each with start, end and **days** (any of Sunday to Saturday; Monday to Friday when not set). New users start with Schedule A and add more. A week's schedule applies only on its days; a day she changes by hand can be any day. Winter Fridays apply only when the week's schedule works Fridays.
 
 **Built:** `js/core/work.js` (`earliestTemplate`, `shiftFor`, `winterCheck`) with tests in `tests/work.test.js`.
 
@@ -255,6 +263,60 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > - Links come from the office's own card, paper or email, typed or pasted once by her or by you. Lifehack never fills them in from a search.
 > - Lifehack never stores portal passwords. The portal opens in Chrome, where Google Password Manager fills in her login.
 > - Like everything else, contacts are encrypted on her phone (Fix 4).
+
+### Fix 25 — Time off (PTO): accrual, balance now, and by the Feast (planned, Phase 2)
+
+**Rule (from you, Nov 28):** she sets how her time off builds up, logs days off against her work schedule, and always sees what she has now and what she'll have by the Feast of Tabernacles each year.
+
+**Setting it up (Work → Time off):**
+
+> - **How it builds up**, one of:
+>   - **All at once, on Jan 1**
+>   - **Every month, on day __** (1–28, or the last day)
+>   - **Every paycheck** (uses her pay schedule, so paydays are never typed)
+> - **Hours each time:** how many hours she gets each time it builds up (for example 80 once a year, 6.67 a month, or 3.08 a paycheck). Hours keep two decimals.
+> - **Hours I have now:** her balance today, from her pay stub or HR. Everything after today counts from this.
+> - **A full day off is __ hours** (8 unless she says otherwise).
+> - **At the end of the year (Dec 31):** **Unused time off goes away** (the default, from her) or **Unused time off carries over**, with an optional **most it can carry over: __ hours**. A setting she can change. The new year's balance starts Jan 1.
+> - **Company holidays:** a list of dates she enters (for example from her employer's holiday calendar). They're days off that never use time off, and they're never counted as workdays.
+
+**Adding time off.** **Add time off** first asks: **For a holy day** or **Other time off**.
+
+> - **For a holy day** → pick it (**Feast of Tabernacles** first, then the other holy days). Lifehack fills in the dates from the holy-day table (Fix 13): for the Feast, the first day of the Feast through the Last Great Day. Buttons on both ends add or remove a day (**+ Day before**, **− First day**, **+ Day after**, **− Last day**), because she usually leaves a couple of days early to travel.
+> - **Other time off** → pick the first and last day (one day is fine), then **Full day** or **Some hours** (in half hours, up to a full day) for a single day.
+> - **Which days use time off.** Lifehack then lists every day in the range with **Work day? Yes / No** next to each. The answers are filled in from her schedule: the days of the week's schedule when that week is set, otherwise the days of her usual schedule. Days she's scheduled off and company holidays start as **No**. She can flip any day. Only **Yes** days use time off, a full day each (or the hours she chose for a single day). The screen shows the total: "6 work days · 48 hrs."
+> - **Nothing is taken off her balance until the day arrives.** Until then those days are **planned**. Planned days can be changed or deleted, with undo. Days already logged show a check, and a second entry on the same day asks first.
+> - A day logged ahead of time is **planned**; it counts against what she'll have from the day it falls on. Any entry can be changed or deleted, with undo.
+> - **Today** says "Time off today" on a full day off, or "2 hours off today" under her work hours.
+
+**What she sees (Work → Time off, and a line on the Work screen):**
+
+> **Time off · 46 hrs now**
+> After your planned days: 30 hrs
+> **By the Feast (Fri, Oct 15, 2027): 62 hrs**
+> The Feast has 6 workdays (48 hrs)
+>
+> - **Now:** her starting hours plus everything that has built up through today, minus the days off that have arrived. Planned days don't count yet.
+> - **After your planned days:** what's left once every planned day has arrived.
+> - **By the Feast:** what she'll have the day before her Feast time off starts: everything that builds up before then, minus the days off before it (planned ones count, since they'll have arrived). If she has already planned her Feast days, it shows what they use: "Feast time off: 6 work days · 48 hrs. Left after: 14 hrs." If she hasn't, it counts the work days from the first day of the Feast through the Last Great Day. If she won't have enough, the line turns amber: "16 hrs short." It's information only. The year-end reset (if on) is counted, so a Feast in a new year starts from that year's balance.
+> - **Every year:** the Feast line always shows the coming Feast. The day after the Last Great Day, it moves to next year's.
+> - Tapping any number lists what's behind it: each accrual and each day off, by date.
+
+**Data model.**
+
+| Table | Key fields |
+| --- | --- |
+| pto_setup | method (yearly on Jan 1, monthly, paycheck), hoursEach (hundredths of an hour), monthDay (1–28, -1 = last day), startHours, startDate, fullDayHours, yearEnd (reset or carry), carryMax (hours, optional) |
+| pto_used | date, hours (hundredths), full (yes/no), groupId (one Add), holyDayId (for holy-day time off), note |
+| company_holidays | date, name |
+
+Balances are computed, never stored: `startHours` + accruals after `startDate` − time off after `startDate` that has arrived, as of a date, with the Dec 31 reset or carry-over cap applied each year. Dates use her time zone (Settings → Time zone). Accrual dates come from `occurrences()` (Fix 10) for yearly and monthly, and from `paydays()` for every paycheck. A core module `pto.js` with tests: month ends, paydays, leap years, a range that spans a weekend, and the Feast balance.
+
+**Answered (Nov 28):**
+- [x] Unused time off resets at the end of the year, but it's a setting (reset or carry over, with an optional cap).
+- [x] "All at once" is on Jan 1.
+- [x] Company holidays are separate from time off: their own list, never counted as workdays.
+- [x] She usually takes a couple of days before the Feast to travel: the holy-day Add fills in the Feast dates and lets her add or remove days on either side, and asks which days are work days.
 
 ### Fix 12 — Desktop layout
 
@@ -296,15 +358,16 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 
 | Phase | Builds | Gate (she does it alone, on her phone) |
 | --- | --- | --- |
-| 0 — Foundations | Repo, Pages + Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, **installed PWA + storage persistence (Fix 16)**, unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), test harness (Fix 15), data-use counter (Fix 4) | Opens the app from the home screen icon with her fingerprint; you test the recovery sheet on a spare device; the low-cost test phone meets the performance gate (Fix 4) |
-| 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push |
-| 2 — Work | Week template picker, overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b) | Sets a week, moves lunch with the buttons, answers the winter prompt |
+| 0 — Foundations | Repo, Worker, Dexie, sync (Fix 5), encryption (Fix 4), householdId everywhere, storage persistence (Fix 16), unlock (passkey, check PRF on her Samsung), recovery sheet (Fix 1), restore and pairing (Fix 2, 16), test harness (Fix 15), data-use counter (Fix 4), /ops with migrations that apply by themselves | Opens Lifehack in Chrome with her fingerprint; you test the recovery sheet on a spare device; her phone meets the performance gate (Fix 4). **Done Nov 28.** |
+| 1 — Today + Calendar | Today, Add flow, contacts and lookup tables, recurrence (Fix 10), month and week views, notes, Call/Text/Email, reminder queue (Fix 3), done/moved (Fix 9) | Adds a repeat doctor visit in ≤5 taps; gets the reminder push. **Started Nov 28:** Today, Calendar (month), Add, repeats, done/moved/cancelled and reminder pushes are built; contacts, week view and Fix 19 alerts are next. |
+| 2 — Work | Week template picker, schedules A to J (1 to 10), overrides, timeline with tap and drag, sunset almanac, winter Fridays on her earliest schedule (Fix 11b), time off with accrual and Feast balance (Fix 25) | Sets a week, moves lunch with the buttons, answers the winter prompt, logs a day off and reads her balance by the Feast |
 | 3 — Meds, health, pairing, helper | Meds, fills, refill reminders, print sheet; blood sugar and alerts; pairing (Fix 2), helper device, Help button, activity log | Logs a fill and a reading, prints her med list, pairs a second device over the phone with you |
 | 4 — Money | Accounts, bills with Paid/Due and next due date (Fix 8), Until my next paycheck, what's spoken for in the tithe calculator, payoff, which-card; optional bank sync at the end | Enters a paycheck and reads what's left after tithes and bills; marks a bill paid; picks a card for a planned purchase |
 | 5 — Tithes + holy days | Calculator, second tithe balance with carry-over, holy-day plan and expenses (Fix 13), holy days on the calendar | Records a paycheck; logs a Feast expense one-handed |
 | 6 — Records + extras | Birthdays, medical history, visits, labs and compares, event expenses, Bible study, desserts | Prints a visit history; marks a chapter studied |
 | 7 — Groceries + recipes | Stores and rules, list, Kroger API, AI deal search, recipe box | Builds a list grouped by store |
 | 8 — Friends | Invites, household setup, export and delete, privacy note, compliance check (Fix 24) | One friend sets up her own household without you |
+| Last — Install | Manifest, offline service worker with app updates (Fix 18), Add to Home screen, the new icon (Fix 16) | Opens Lifehack from the home screen icon, with no signal |
 
 Passwords, if built, is an optional add-on after Phase 3.
 
@@ -316,16 +379,17 @@ Passwords, if built, is an optional add-on after Phase 3.
 
 > Core is plain ES modules with no DOM, so it's tested with `node --test` and no build step. Required before each gate: sunset (NOAA formula against published times for her city, four dates a year), payoff and promo month-by-month, which-card ranking, refill run-out dates, recurrence occurrences (month ends, leap years, DST), the sync merge, and vault encrypt/decrypt round trips. A GitHub Action runs them on every push, and Pages deploys only when they pass.
 
-### Fix 16 — Install early, and plan for "my phone forgot everything" (Phase 0)
+### Fix 16 — Install at the end, and plan for "my phone forgot everything"
 
-> - The manifest, service worker and **Add to Home screen** come in Phase 0, not the last phase. An installed app gets persistent storage more reliably, survives lost tabs, and is what Samsung's battery settings treat best.
+> - **Decided Nov 28: the install comes at the end of the build.** The manifest, offline service worker and **Add to Home screen** come after Phase 8. Until then Lifehack is a plain website in Chrome, so every refresh shows the latest version while it changes often. It still asks Chrome for persistent storage at every start. (An installed app gets persistent storage more reliably and is what Samsung's battery settings treat best, which is why it comes before she relies on it for years.)
+> - Reminder pushes (Phase 1) need a service worker. That one only receives pushes and opens Lifehack when she taps one. It has no fetch handler and caches nothing, so it can't serve an old version.
 > - **If Chrome's data is cleared,** the app opens to "This phone needs to be set up again" with two choices: **Approve from my other device** (pairing) or **Scan my recovery sheet**. Her data comes back from the server; only unsynced changes are lost.
 
 ### Fix 17 — Data versions and migrations (Phase 0)
 
 > Every Dexie schema change is a numbered `db.version(n).upgrade()` step, and never edits a previous one. Encrypted records carry `v` (format version), so an older device that sees a newer format shows "Update the app" instead of misreading it.
 
-### Fix 18 — App updates without a build step (Phase 0)
+### Fix 18 — App updates without a build step (with the install, at the end)
 
 > `sw.js` holds a `VERSION` constant and the list of app files, and is regenerated by a small script before each commit. A new version installs in the background, and the app shows **"New version ready · Update"** at the top of Today. It never reloads by itself while she's in the middle of something.
 
@@ -335,9 +399,9 @@ Passwords, if built, is an optional add-on after Phase 3.
 > - If her phone hasn't synced in 48 hours, or a push fails to deliver, your phone gets a push.
 > - Errors on her phone go into an on-device log that the helper can view (no data values, just the screen and the error).
 
-### Fix 20 — Staging (Phase 0)
+### Fix 20 — Staging (deferred, Nov 28)
 
-> Every branch other than `main` deploys to a Pages preview with its own Worker and D1 database (`staging`), using sample data. Her real household exists only in production.
+> **Deferred.** No separate staging database for now. Branch previews (`<branch>-lifehack.….workers.dev`) run the new code against the real database, so nobody sets up a household on a preview, and new database changes stay additive (they apply by themselves on the first request after a deploy, CLAUDE.md). Claude tests every change first on its local test server (`tools/dev-server.mjs`: app + Worker + in-memory database) and in the browser. Revisit before Phase 8 (friends): then every branch other than `main` gets its own D1 database (`lifehack-staging`) with sample data, set up through the dashboard.
 
 ### Fix 21 — Worker hardening (Phase 0, with recipe import in Phase 7)
 
@@ -390,7 +454,7 @@ Also:
 - [x] Pay schedule: picked in setup (how often, plus last paycheck date or days of the month)
 - [x] Doctors: specialty, office, address and portal links on every doctor record (Fix 11c)
 - [ ] Which lab tests does she get regularly? (Not sure yet; ask after her next blood work.)
-- [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)
+- [x] Winter Fridays: use the earliest of her preset schedules, so there are no separate Winter Friday hours (Fix 11b)
 - [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
 - [x] Jen's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
@@ -428,4 +492,5 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-11-28 | 0.9.1 | Home-screen install moves to the end of the build; staging deferred; work schedules start with A and go up to 10; time off with accrual and Feast balance planned (Fix 25); data-use counter built, Phase 0 done |
 | 2026-11-27 | 0.9 | Review fixes: stable recovery key; key-bound pairing codes with scam warnings; a reminder queue that hides vault details; everything encrypted on the device, with performance and data-use rules for low-cost phones; PIN stays on the phone; clock-safe sync; bills marked paid by hand with next due date, Paid/Due status, bills until the next paycheck and what's spoken for with each paycheck; no dose or bill reminders; event status; one recurrence model; sunset from home only, with her time zone; winter Fridays use her earliest preset schedule; desktop layout; second tithe as a running balance that rolls over and pays for any holy day, with a holy-day plan and projection; written roadmap; testing, migrations, updates, staging, monitoring and Worker hardening; app named Lifehack; prototype size fixes; continuity and compliance risks |
