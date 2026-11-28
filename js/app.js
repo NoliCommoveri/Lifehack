@@ -7,6 +7,7 @@ import { exportPublicKey, newRecoveryKey, formatRecoveryKey, recoveryWrappingKey
 import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js';
 import { sunsetLocal } from './core/sunset.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
+import { icon } from './icons.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -152,8 +153,8 @@ function screenHtml() {
     case 'recovery':
       return recoveryHtml();
     case 'lock':
-      return `<main class="screen center"><div class="date">${esc(longDate(today()))}</div><h1>Lifehack is locked</h1>
-        ${st.prf ? '<button class="btn main" data-act="fingerprint">Unlock with fingerprint</button><p class="muted">or enter your PIN</p>' : '<p>Enter your PIN</p>'}
+      return `<main class="screen center"><div class="lockmark">${icon('lock', 36)}</div><div class="date">${esc(longDate(today()))}</div><h1>Lifehack is locked</h1>
+        ${st.prf ? `<button class="btn main row" style="align-items:center;justify-content:center" data-act="fingerprint">${icon('fingerprint', 30)} Unlock with fingerprint</button><p class="muted">or enter your PIN</p>` : '<p>Enter your PIN</p>'}
         ${st.msg ? `<p class="${st.msg === 'Checking…' ? 'muted' : 'bad'}">${esc(st.msg)}</p>` : ''}${pinPad()}
         <button class="link" data-act="go" data-to="recoverEnter">Use my recovery sheet</button></main>`;
     case 'recoverEnter':
@@ -162,10 +163,12 @@ function screenHtml() {
         <textarea id="rk" class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false"></textarea>
         ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
         <button class="btn main" data-act="recover">Unlock</button><button class="btn2" data-act="go" data-to="lock">Back</button></main>`;
-    case 'today':
-      return withMenu(todayHtml());
-    case 'settings':
-      return withMenu(settingsHtml());
+    case 'today': return withMenu('Lifehack', 'home', todayHtml());
+    case 'calendar': return withMenu('Calendar', 'calendar', soonHtml('calendar', 'Your calendar', 'Appointments, birthdays, holy days and your own items will show here, with a month view.', 'next update'));
+    case 'add': return withMenu('Add', 'plus', soonHtml('plus', 'Add something', "You'll pick what kind of thing it is, then who and when, mostly with taps.", 'next update'));
+    case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications and refills. Health always asks for your fingerprint or PIN.', 'a later update'));
+    case 'more': return withMenu('More', 'grid', moreHtml());
+    case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     default:
       return '';
   }
@@ -180,12 +183,23 @@ function recoveryHtml() {
     <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
 }
 
-function withMenu(inner) {
-  const tab = (id, label) => `<button data-act="go" data-to="${id}" ${st.screen === id ? 'aria-current="page"' : ''}>${label}</button>`;
-  return `<header class="top"><div><div class="date">${esc(longDate(today()))}</div><h1>${st.screen === 'today' ? 'Today' : 'More'}</h1></div>
-      <button class="btn2" data-act="help">Help</button></header>
-    ${st.updateReady ? '<div class="screen" style="flex:0;padding-bottom:0"><div class="note row"><span>A new version of Lifehack is ready.</span><button class="btn" style="flex:0" data-act="update">Update</button></div></div>' : ''}
-    ${inner}<nav class="menu noprint">${tab('today', 'Today')}${tab('settings', 'More')}</nav>`;
+// Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
+function withMenu(title, ic, inner, backTo) {
+  const tab = (id, label, name) => {
+    const on = st.screen === id || (id === 'more' && st.screen === 'settings');
+    return id === 'add'
+      ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
+      : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
+  };
+  const lead = backTo ? `<button class="barbtn plain" data-act="go" data-to="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
+  return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
+    ${st.updateReady ? '<div class="screen" style="flex:0;padding-bottom:0"><div class="note row" style="align-items:center"><span>A new version of Lifehack is ready.</span><button class="btn" style="flex:0" data-act="update">Update</button></div></div>' : ''}
+    ${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
+}
+
+function greeting() {
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: st.settings.home.timeZone, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  return h < 12 ? 'Good morning!' : h < 17 ? 'Good afternoon!' : 'Good evening!';
 }
 
 function todayHtml() {
@@ -193,15 +207,41 @@ function todayHtml() {
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
   const fri = wd === 5 ? iso : addDays(iso, (5 - wd + 7) % 7);
   const friSun = sunsetLocal(fri, h.lat, h.lng, h.timeZone);
-  const friLabel = fri === iso ? 'today' : longDate(fri).replace(/^\w+, /, 'Friday, ');
-  // Winter Fridays use her earliest preset schedule (js/core/work.js); the presets
-  // and the switch question arrive with the Work schedule in Phase 2.
+  const friLine = fri === iso ? '' : `<div class="muted">Sunset Friday: ${esc(formatTime(friSun))}</div>`;
+  // Winter Fridays use her earliest preset schedule (js/core/work.js). Her presets
+  // and the switch question arrive with the Work schedule (Phase 2).
   return `<main class="screen">
-    <section class="card"><p class="label">Work</p>
-      <div class="big">Sunset ${esc(friLabel)}: ${esc(formatTime(friSun))}</div>
-      ${fri !== iso ? `<div class="line"><span>Sunset today</span><strong>${esc(formatTime(sun))}</strong></div>` : ''}
-      <div class="note">Your work hours come in the next update. On winter Fridays, Lifehack will put you on your earliest schedule.</div></section>
-    <section class="card"><p class="label">Coming up</p><p class="muted">Appointments and bills will show here once adding them is ready.</p></section>
+    <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
+      <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
+    <button class="icard" data-act="soon" data-what="Work hours">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div>
+      <div class="muted">Your hours, breaks and lunch come in the next update.</div>${friLine}</div><span class="chev">${icon('chevron')}</span></button>
+    <div class="grid2">
+      <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Next up</div><div class="muted">Nothing added yet</div></button>
+      <button class="icard" data-act="soon" data-what="Bills">${icon('bill', 28)}<div class="title">Bills</div><div class="muted">Due before payday will show here</div></button>
+      <button class="icard" data-act="go" data-to="health">${icon('drop', 28)}<div class="title">Health</div><div class="muted">Your last reading will show here</div></button>
+      <button class="icard" data-act="soon" data-what="Tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Feast countdown and second tithe</div></button>
+    </div>
+  </main>`;
+}
+
+function soonHtml(ic, title, text, when) {
+  return `<main class="screen"><section class="card empty">${icon(ic, 44)}<h2>${esc(title)}</h2><p>${esc(text)}</p><span class="soon">Coming in the ${esc(when)}</span></section></main>`;
+}
+
+function moreHtml() {
+  const row = (ic, title, sub) => `<button class="icard" data-act="soon" data-what="${esc(title)}">${icon(ic, 28)}<div class="body"><div class="title">${esc(title)}</div><div class="muted">${esc(sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`;
+  return `<main class="screen">
+    <div class="tiles">
+      <button class="tile t-green" data-act="soon" data-what="Groceries">${icon('cart', 34)}Groceries</button>
+      <button class="tile t-purple" data-act="soon" data-what="Desserts">${icon('cake', 34)}Desserts for next door</button>
+      <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
+      <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
+    </div>
+    ${row('briefcase', 'Work', 'Your 4 schedules, breaks and winter Fridays')}
+    ${row('money', 'Money', 'Bills, paid or due, and what’s due before payday')}
+    ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
+    ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
+    ${row('book', 'Bible study', 'Chapters and books studied')}
   </main>`;
 }
 
@@ -270,6 +310,7 @@ root.addEventListener('click', async (e) => {
     }
     if (act === 'update') { st.updateReady?.postMessage('skipWaiting'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); return; }
     if (act === 'help') return toast('The Help button will send Ray a message once his phone is paired.');
+    if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (act === 'pairSoon') return toast('Adding a second phone comes in a later update.');
   } catch (err) {
     console.error(err);

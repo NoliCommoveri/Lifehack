@@ -11,6 +11,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Address:** `lifehack.pages.dev` for now. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
 - **Her phone:** Samsung Galaxy S26 FE. Ray's phone is also a Samsung.
 - **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
+- **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
 ---
 
