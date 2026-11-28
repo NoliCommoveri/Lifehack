@@ -132,14 +132,39 @@ export async function testSheet(text, key) {
 
 // A new sheet: new recovery key, saved on the server first (when syncing), so a failed
 // upload never leaves her holding a sheet that doesn't work.
+// Session 1 step 4: the old sheet stops working as soon as the new one is saved, so the new
+// one is kept on this phone (locked with the household key) until she taps "I printed it or
+// wrote it down". It's kept before the upload, so closing the phone at any moment can't lose it.
 export async function newSheet(key) {
   const bytes = c.newRecoveryKey();
   const recoveryWrap = await c.wrapHouseholdKey(await c.recoveryWrappingKey(bytes), key, 'recovery');
+  const text = c.formatRecoveryKey(bytes);
+  await keepSheet(key, text, recoveryWrap);
   const token = await getMeta('token');
   if (token) await api('/api/recovery', { method: 'POST', token, body: { recoveryWrap, recoveryAuth: await c.recoveryAuth(bytes) } });
   await setMeta('recoveryWrap', recoveryWrap);
-  return c.formatRecoveryKey(bytes);
+  return text;
 }
+
+const PENDING_SHEET = 'pendingSheet';
+// `setup`: the sheet from first setup, which then goes on to the pay schedule.
+export async function keepSheet(key, text, recoveryWrap, { setup = false } = {}) {
+  await setMeta(PENDING_SHEET, { recoveryWrap, enc: await c.encryptRecord(key, { text, setup }, 'pending-sheet') });
+}
+// The sheet to show again when she opens Lifehack: { text, setup }, or null. Shown only if it's
+// the sheet that works now (the server has it); one that never reached the server is dropped,
+// because her old sheet still works. Offline, it waits for the next time.
+export async function sheetToShow(key) {
+  const p = await getMeta(PENDING_SHEET);
+  if (!p) return null;
+  const token = await getMeta('token');
+  const current = token ? (await api('/api/recovery', { token })).recoveryWrap : await getMeta('recoveryWrap');
+  if (current !== p.recoveryWrap) { await db.meta.delete(PENDING_SHEET); return null; }
+  await setMeta('recoveryWrap', current);
+  return c.decryptRecord(key, p.enc, 'pending-sheet');
+}
+// She tapped "I printed it or wrote it down".
+export const sheetPrinted = () => db.meta.delete(PENDING_SHEET);
 
 // ---------- pairing: the new device ----------
 export async function claimInvite(code) {

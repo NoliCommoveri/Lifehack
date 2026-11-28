@@ -78,11 +78,36 @@ test('push, pull, newer edit wins, tombstones, cursors', async () => {
   assert.equal(r.data.changes.length, 2);
 });
 
-test('bad input is refused', async () => {
+test('bad changes are refused one by one, and the rest are kept (Session 1 step 3)', async () => {
   const { call } = setup();
   const { token } = (await newHousehold(call)).data;
-  assert.equal((await call('POST', '/api/sync', { token, body: { changes: [{ id: '../x', hlc: hlc(1), ct: 'a' }] } })).status, 400);
-  assert.equal((await call('POST', '/api/sync', { token, body: { changes: [{ id: 'rec-cccccccc', hlc: 'yesterday', ct: 'a' }] } })).status, 400);
+  const r = await call('POST', '/api/sync', { token, body: { changes: [
+    { id: '../x', hlc: hlc(1), ct: 'a' },
+    { id: 'rec-cccccccc', hlc: 'yesterday', ct: 'a' },
+    { id: 'rec-big00000', hlc: hlc(1), ct: 'v1.' + 'x'.repeat(64 * 1024) },
+    { id: 'rec-badbase0', hlc: hlc(1), ct: 'v1.a', base: 'nope' },
+    { id: 'rec-fine0000', hlc: hlc(1), ct: 'v1.fine' },
+  ] } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.refused, ['../x', 'rec-cccccccc', 'rec-big00000', 'rec-badbase0']);
+  assert.deepEqual(r.data.changes.map((c) => c.id), ['rec-fine0000']);
+});
+
+test('a change sent with the version it was made from is kept only if that is still the stored one', async () => {
+  const { call } = setup();
+  const { token } = (await newHousehold(call)).data;
+  const send = async (c) => (await call('POST', '/api/sync', { token, body: { cursor: 0, changes: [c] } })).data;
+  let r = await send({ id: 'bill-aaaaaaaa', hlc: hlc(1000, 'a'), ct: 'v1.a1', base: '' });
+  assert.deepEqual(r.rejected, []);
+  // A second phone also adding it new is turned down, and gets the first one back.
+  r = await send({ id: 'bill-aaaaaaaa', hlc: hlc(2000, 'b'), ct: 'v1.b1', base: '' });
+  assert.deepEqual(r.rejected.map((x) => x.ct), ['v1.a1']);
+  // Made from the stored version: kept.
+  r = await send({ id: 'bill-aaaaaaaa', hlc: hlc(3000, 'b'), ct: 'v1.b2', base: hlc(1000, 'a') });
+  assert.deepEqual(r.rejected, []);
+  // Made from an older one: turned down, even with a newer stamp.
+  r = await send({ id: 'bill-aaaaaaaa', hlc: hlc(4000, 'a'), ct: 'v1.a2', base: hlc(1000, 'a') });
+  assert.deepEqual(r.rejected.map((x) => [x.hlc, x.ct]), [[hlc(3000, 'b'), 'v1.b2']]);
 });
 
 test('households are kept apart', async () => {

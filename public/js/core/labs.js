@@ -278,3 +278,9 @@ export function collectedDate(text) {
   if (!m) return null;
   return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
 }
+
+// Re-reading a kept report (Session 1 step 5). The draft remembers the kept report's own file
+// (`kept`). Choosing a different file removes only a file this draft added, never the kept
+// one, so Cancel leaves the report as it was; the kept file goes once the new one is saved.
+export const fileToRemoveOnSwap = (draft) => (draft?.file && draft.file.id !== draft.kept ? draft.file.id : null);
+export const fileToRemoveOnSave = (draft) => (draft?.kept && draft.file?.id !== draft.kept ? draft.kept : null);

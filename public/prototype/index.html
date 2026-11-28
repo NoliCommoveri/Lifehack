@@ -3771,11 +3771,23 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
     <p class="small muted">What this phone sent and got while syncing. Lifehack should use under 2 MB a month.</p></section>
   <section class="card stack"><p class="label">Safety</p>
     <button class="btn2" data-act="soon" data-what="Testing your recovery sheet">Test my recovery sheet</button>
-    <button class="btn2" data-act="soon" data-what="Printing a new recovery sheet">Print a new recovery sheet</button>
+    <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
     <button class="btn2" data-act="soon" data-what="Checking this phone">Check this phone</button>
     <button class="btn" data-go="lock">Lock Lifehack now</button></section>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
+
+// The recovery sheet (Session 1 step 4): it shows again each time she opens Lifehack until she
+// taps "I printed it or wrote it down", because her old sheet stopped working when this one was made.
+S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
+  <div class="card stack"><p class="label">Lifehack recovery key</p>
+    <div class="recovery">${'K7M2 9QXP 4RTV H8NC 2WFJ 6YBD Q3SA M5EG 7KPX R9VT 1NHC 8DJW 4ZQF'.split(' ').map((g) => `<span>${g}</span>`).join('')}</div>
+    <div class="center muted small" style="border:2px dashed var(--line);border-radius:12px;padding:2.5rem 0">Square code for a new phone to scan</div>
+    <p class="small center">A new phone can scan this square instead of typing the letters.</p>
+    <p class="small">Printed ${esc(longDate(TODAY))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
+  <p class="small muted">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
+  <button class="btn main" data-act="soon" data-what="Printing">Print this sheet</button>
+  <button class="btn2" data-go="settings">I printed it or wrote it down</button></main>`;
 
 S.reminders = () => shell('Reminders', 'bell', `<main class="screen">
   <section class="card stack"><p class="label">This phone</p><div class="big" style="font-size:var(--text-lg)">${st.remindersOn ? 'Reminders are on' : 'Reminders are off'}</div>
@@ -3793,7 +3805,7 @@ S.activity = () => shell('Activity', 'list', `<main class="screen">
 
 // What the helper's phone shows (Fix 19). Sample numbers.
 S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div class="helperbar on"><span>Making changes for her. Each one shows in her Activity.</span><button class="btn2" data-act="editMode">Done</button></div>` : `<div class="helperbar"><span>Looking only</span><button class="btn2" data-act="editMode">Make changes</button></div>`}<main class="screen">
-  <section class="note small" style="margin:0">This is <strong>Jen's</strong> phone's view. Jen's phone opens looking only (the bar above); <strong>Make changes</strong> lets Jen add or change anything for her. Jen also gets an alert when she taps <strong>Help</strong>, if her phone hasn't synced in 2 days, or if a reminder didn't reach it.</section>
+  <section class="note small" style="margin:0">This is <strong>Jen's</strong> phone's view. Jen's phone opens looking only (the bar above); <strong>Make changes</strong> lets Jen add or change anything for her. Jen also gets an alert when she taps <strong>Help</strong>, if her phone hasn't synced in 2 days, or if a reminder didn't reach it. If a change on her phone can't sync (too big, or one it can't open yet), it's named here under <strong>Not syncing from this phone</strong>, and everything else keeps syncing.</section>
   <section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon('phone', 28)}<h2 style="margin:0;flex:1">Samsung Galaxy S26 FE</h2></div>
     <div class="line"><span>Last synced</span><strong>${esc(shortDate(TODAY))}, 7:42 am</strong></div>
     <div class="line"><span>Lifehack version</span><strong>0.9.0</strong></div>

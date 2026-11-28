@@ -25,6 +25,7 @@ import * as contacts from './core/contacts.js';
 import { sunsetLocal } from './core/sunset.js';
 import { bytesText } from './core/datause.js';
 import { buildReminders } from './core/reminders.js';
+import { shouldRedraw } from './core/redraw.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION, US_ZONES, zoneName, phoneTimeZone } from './config.js';
 import { icon } from './icons.js';
 import { FREQUENCIES, nextPayday, describePay, depositsOf, depositFor, cleanDeposits, arrivals, depositsToMark, paycheckTotal, depositDay, daysBeforeText, MAX_DEPOSITS, DEFAULT_DEPOSIT } from './core/pay.js';
@@ -35,6 +36,7 @@ import { holyDaysBetween, holyDayById, comingFeast, PUBLISHED_THROUGH } from './
 import * as meds from './core/meds.js';
 import * as sugar from './core/sugar.js';
 import * as activity from './core/activity.js';
+import { heldLines } from './core/activity.js';
 import * as tithes from './core/tithes.js';
 import { holyEveCheck } from './core/work.js';
 import * as birthdays from './core/birthdays.js';
@@ -131,32 +133,38 @@ async function afterUnlock(key) {
   st.synced = await account.isSynced();
   st.helper = await account.isHelper();
   const deviceId = await store.getMeta('deviceId');
-  store.openSession(key, createClock(deviceId));
-  // Defaults stay unsaved until she changes something, so a phone that hasn't pulled her
-  // settings yet can't overwrite them with defaults.
-  const settings = (await store.getSettings()) || { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER };
-  st.settings = settings;
-  st.homeTz = settings.home.timeZone;
-  store.setMeta('homeTz', settings.home.timeZone); // for the lock screen and data use
-  await loadWork();
-  await loadPto();
-  await loadEvents();
-  await loadContacts();
-  await loadHealth();
-  await loadMoney();
-  await loadTithes();
-  await loadRecords();
-  await loadFood();
+  await store.openSession(key, createClock(deviceId));
+  await loadAll();
+  const settings = st.settings;
   st.remindersOn = !!(await store.getMeta('remindersOn'));
   // A helper's phone opens looking only, and lists every change it makes (Fix 7).
   st.editing = false; lastActivity = null;
   st.helperName = st.helper ? (await store.getMeta('helperName')) || 'Jen' : '';
   store.setOnWrite(st.helper ? logActivity : null);
-  set({ key, settings, screen: 'today', pin: '', msg: '' });
+  // A new recovery sheet she hasn't said she printed shows again (Session 1 step 4).
+  const sheet = st.helper ? null : await account.sheetToShow(key).catch(() => null);
+  if (sheet) set({ key, settings, screen: 'recovery', recoveryText: sheet.text, sheetReprint: !sheet.setup, sheetBack: 'today', pin: '', msg: '' });
+  else set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
   flushProblems();
   if (st.helper) loadHerPhones(); // the helper's Today shows how her phones are doing
 }
+
+// Every section's information, loaded at unlock and again whenever a sync brings changes from
+// her other phones (Session 1 step 1). One list, so a new section can't be left out: a section
+// that isn't reloaded saves its old information over the newer changes the next time she
+// saves something there.
+async function loadSettings() {
+  // Defaults stay unsaved until she changes something, so a phone that hasn't pulled her
+  // settings yet can't overwrite them with defaults.
+  const s = (await store.getSettings()) || { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER };
+  s.home ||= DEFAULT_HOME;
+  st.settings = s;
+  st.homeTz = s.home.timeZone;
+  store.setMeta('homeTz', s.home.timeZone); // for the lock screen and data use
+}
+const SECTIONS = [loadSettings, loadWork, loadPto, loadEvents, loadContacts, loadHealth, loadMoney, loadTithes, loadRecords, loadFood];
+async function loadAll() { for (const load of SECTIONS) await load(); }
 
 // ---------- work data (encrypted records like everything else) ----------
 const WORK_ID = 'work-setup';
@@ -270,21 +278,39 @@ document.addEventListener('visibilitychange', () => {
 // While she's using it, sync once a minute too, so her other phones keep up.
 setInterval(() => { if (!document.hidden) syncNow(); }, 60 * 1000);
 
-async function syncNow() {
+// Only one runs at a time (Session 1 step 1); one asked for meanwhile runs right after it.
+let syncing = null, syncAgain = null;
+function syncNow() {
+  if (!syncing) { syncing = syncOnce().finally(() => { syncing = null; }); return syncing; }
+  syncAgain ||= syncing.then(() => { syncAgain = null; return syncNow(); });
+  return syncAgain;
+}
+async function syncOnce() {
   const token = store.isUnlocked() && await store.getMeta('token');
   if (!token) return;
   let pulled = 0;
-  try { pulled = (await store.sync(API_URL, token, { helperEdit: st.helper, appVersion: APP_VERSION })).pulled; st.syncError = ''; }
-  catch (e) {
+  try {
+    const out = await store.sync(API_URL, token, { helperEdit: st.helper, appVersion: APP_VERSION });
+    pulled = out.pulled; st.syncError = '';
+    await noteHeld(out.held || []);
+  } catch (e) {
     st.syncError = e.message;
     if (e.code !== 'offline' && !/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Sync: ' + e.message);
   }
   if (!store.isUnlocked()) return;
-  // Changes from her other phones: reload what's on screen (never mid-typing).
-  if (pulled) { await loadWork(); await loadPto(); await loadEvents(); await loadContacts(); await loadHealth(); await loadRecords(); }
+  // Changes from her other phones: reload every section, so nothing on this phone is older than
+  // the server and her reminder list is built from what's current.
+  if (pulled) await loadAll();
+  if (!store.isUnlocked()) return;
   uploadReminders().catch(() => {}); // sends only when the list changed
   await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
-  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact', 'health', 'activity', 'birthdays', 'bible', 'desserts', 'spending'].includes(st.screen) && !st.moving)) render();
+  // Redraw what's on screen, never while she's typing (Session 1 step 6).
+  if (shouldRedraw({ screen: st.screen, pulled, typing: typing(), moving: !!st.moving })) render();
+}
+// Is she typing in a box on this screen right now?
+function typing() {
+  const a = document.activeElement;
+  return !!a && a !== document.body && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
 }
 
 // ---------- setup ----------
@@ -305,7 +331,9 @@ async function finishSetup(pin) {
   }
   await unlock.saveNewHousehold(st.made, pin);
   history.replaceState(null, '', location.pathname); // don't leave the invite in the address bar
-  const { key, recoveryText } = st.made;
+  const { key, recoveryText, recoveryWrap } = st.made;
+  // Kept until she taps "I printed it or wrote it down", so closing Lifehack first can't lose it.
+  await account.keepSheet(key, recoveryText, recoveryWrap, { setup: true });
   st.made = null; st.newPin = '';
   st.key = key; st.recoveryText = recoveryText; st.sheetReprint = false;
   set({ screen: (await unlock.platformPasskeyAvailable()) ? 'fingerprint' : 'recovery' });
@@ -319,7 +347,7 @@ async function finishJoin(pin) {
   await unlock.setUpJoinedDevice({ key: j.key, pin, deviceKeys: j.deviceKeys, recoveryWrap: j.recoveryWrap });
   await account.finishJoin(j.login);
   // Pull everything before Today opens, so nothing on this phone is older than the server.
-  store.openSession(j.key, createClock(await store.getMeta('deviceId')));
+  await store.openSession(j.key, createClock(await store.getMeta('deviceId')));
   try { await store.sync(API_URL, j.login.token, { readOnly: j.login.kind === 'helper' }); }
   catch { toast("Couldn't bring everything over yet. Lifehack will keep trying."); }
   st.key = j.key; st.join = null;
@@ -648,6 +676,7 @@ function recoveryHtml() {
       ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a square code')}
       <p class="small center">A new phone can scan this square instead of typing the letters.</p>
       <p class="small">Printed ${esc(longDate(today()))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
+    <p class="small muted noprint">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
     <button class="btn main noprint" data-act="print">Print this sheet</button>
     <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
 }
@@ -1064,8 +1093,9 @@ root.addEventListener('click', async (e) => {
     if (act === 'skipFingerprint') return st.setupMode === 'join' ? joinDone() : set({ screen: 'recovery' });
     if (act === 'print') return window.print();
     if (act === 'recoveryDone') {
+      await account.sheetPrinted();
       st.recoveryText = '';
-      if (st.sheetReprint) { st.sheetReprint = false; return set({ screen: 'settings' }); }
+      if (st.sheetReprint) { st.sheetReprint = false; const back = st.sheetBack || 'settings'; st.sheetBack = null; return set({ screen: back }); }
       const key = st.key; st.firstRun = true; st.setupMode = null; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay' });
     }
     if (act === 'fingerprint') return afterUnlock(await unlock.unlockWithFingerprint());
@@ -1162,7 +1192,7 @@ root.addEventListener('click', async (e) => {
       if (!confirm('Printing a new sheet makes your old sheet stop working. Continue?')) return;
       try {
         const text = await busy(() => account.newSheet(st.key));
-        return set({ screen: 'recovery', recoveryText: text, sheetReprint: true });
+        return set({ screen: 'recovery', recoveryText: text, sheetReprint: true, sheetBack: 'settings' });
       } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
     }
     if (act === 'help') return askForHelp();
@@ -2121,12 +2151,20 @@ async function logProblem(message) {
   } catch { /* never let the log cause a problem */ }
 }
 let problemTimer = null;
+// Records sync set aside on this phone (Session 1 step 3): too big, refused, or not opening
+// yet. Only their kind and why go in the log, and so to the helper's Her phones screen.
+async function noteHeld(held) {
+  if (JSON.stringify(held) === JSON.stringify((await store.getMeta('held')) || [])) return;
+  await store.setMeta('held', held);
+  await store.setMeta('problemsDirty', true);
+  flushProblems();
+}
 async function flushProblems() {
   try {
     if (!store.isUnlocked() || st.helper || !(await store.getMeta('problemsDirty'))) return;
     const id = await store.getMeta('serverDeviceId');
     if (!id) return;
-    await store.put('problems', { deviceId: id, version: APP_VERSION, entries: (await store.getMeta('problems')) || [] }, { id: 'problems-' + id });
+    await store.put('problems', { deviceId: id, version: APP_VERSION, entries: (await store.getMeta('problems')) || [], held: (await store.getMeta('held')) || [] }, { id: 'problems-' + id });
     await store.setMeta('problemsDirty', false);
   } catch { /* tried again at the next unlock */ }
 }
@@ -2141,12 +2179,20 @@ async function loadHerPhones() {
       account.api('/api/devices', { token }), account.api('/api/reminders', { token }), store.all('problems'),
       account.api('/api/help', { token }).catch(() => ({ requests: [] })),
     ]);
-    st.her = { devices: devices.filter((d) => d.kind === 'owner'), status, help: help.requests || [], problems: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.entries || []])), at: Date.now(), error: '' };
+    st.her = { devices: devices.filter((d) => d.kind === 'owner'), status, help: help.requests || [], problems: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.entries || []])), held: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.held || []])), at: Date.now(), error: '' };
   } catch (e) { st.her = { ...(st.her || {}), error: serverError(e) }; }
   if (['herPhones', 'today'].includes(st.screen)) render();
 }
+// What sync set aside on one of her phones, in words: "A lab report is too big to sync."
+function heldHtml(list) {
+  if (!list.length) return '';
+  const lines = heldLines(list);
+  return `<div class="note small" style="margin:0"><strong>Not syncing from this phone</strong>
+    ${lines.map((t) => `<div>${esc(t)}</div>`).join('')}
+    <div>Everything else on it keeps syncing. Ask Claude to look.</div></div>`;
+}
 const STALE = 48 * 3600 * 1000;
-const herTrouble = (h) => (h?.devices || []).filter((d) => !d.lastSyncAt || Date.now() - d.lastSyncAt > STALE || (d.pushErrorAt && Date.now() - d.pushErrorAt < 7 * 24 * 3600 * 1000));
+const herTrouble = (h) => (h?.devices || []).filter((d) => !d.lastSyncAt || Date.now() - d.lastSyncAt > STALE || (h.held?.[d.id] || []).length || (d.pushErrorAt && Date.now() - d.pushErrorAt < 7 * 24 * 3600 * 1000));
 
 function herSummaryHtml() {
   const h = st.her;
@@ -2170,6 +2216,7 @@ function herPhonesHtml() {
       ${d.pushErrorAt ? `<div class="line"><span>Last reminder that didn't arrive</span><strong class="bad">${esc(when(d.pushErrorAt))}</strong></div>` : ''}
       ${stale ? `<p class="note small" style="margin:0">Not synced in 2 days. Is the phone on, with Wi-Fi or data? Ask her to open Lifehack.</p>` : ''}
       ${!d.pushOn ? `<p class="note small" style="margin:0">Reminders are off on this phone. On it: <strong>More → Settings → Reminders → Turn on reminders</strong>.</p>` : ''}
+      ${heldHtml((h.held || {})[d.id] || [])}
       <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p>
         ${probs.length ? probs.map((p) => `<div class="line small"><span>${esc(when(p.at))} · ${esc(p.screen)}${p.n > 1 ? ` · ${esc(p.n)} times` : ''}</span><strong style="text-align:right">${esc(p.error)}</strong></div>`).join('') : '<p class="muted small" style="margin:0">None.</p>'}</div>
     </section>`;
@@ -3849,7 +3896,8 @@ async function recordsAction(act, b) {
     case 'labAttach': {
       const f = await addFile(act === 'labAttach' ? 'photo' : d.s);
       if (!f) return true;
-      if (st.lab.file) await store.removeFile(st.lab.file.id);
+      const old = labs.fileToRemoveOnSwap(st.lab); // never the kept report's own file
+      if (old) await store.removeFile(old);
       st.lab.file = f;
       if (st.lab.how === 'read') await readLabFile(f); else render();
       return true;
@@ -3857,7 +3905,7 @@ async function recordsAction(act, b) {
     case 'labReadKept': {
       const r = labById(d.id);
       if (!r?.data.file) return true;
-      st.lab = newLabDraft({ how: 'read', date: r.data.date, orderedBy: r.data.orderedBy, title: r.data.title, file: r.data.file, replaces: r.id });
+      st.lab = newLabDraft({ how: 'read', date: r.data.date, orderedBy: r.data.orderedBy, title: r.data.title, file: r.data.file, replaces: r.id, kept: r.data.file.id });
       set({ screen: 'labAdd', msg: '' });
       const bytes = await store.getFile(r.data.file.id, API_URL, await store.getMeta('token'));
       if (!bytes) { st.lab.read = []; set({ msg: "This report hasn't reached this phone yet. Try again on Wi-Fi." }); return true; }
@@ -3877,6 +3925,8 @@ async function recordsAction(act, b) {
       const { report, error } = labs.cleanReport({ date: x.date, orderedBy: x.orderedBy, title: x.title, results, file: x.file }, today());
       if (error) { set({ msg: error }); return true; }
       const id = await store.put('labs', report, x.replaces ? { id: x.replaces, date: report.date } : { date: report.date });
+      const gone = labs.fileToRemoveOnSave(x); // the kept report's old file, now replaced
+      if (gone) await store.removeFile(gone);
       st.labs = [...st.labs.filter((r) => r.id !== id), { id, table: 'labs', date: report.date, data: report }];
       st.lab = null; st.htab = 'labs'; st.labSel = report.results.length ? id : st.labSel; st.labMode = 'date';
       set({ screen: 'health', msg: '' });

@@ -3,6 +3,7 @@
 // never leave the phone (Fix 4: "decrypt only what's on screen").
 import { encryptRecord, decryptRecord, encryptBytes, decryptBytes, randomBytes, b64 } from './crypto.js';
 import { addUse, monthOf, HEADER_BYTES } from './datause.js';
+import { isMerged, merge3 } from './merge.js';
 
 const Dexie = globalThis.Dexie;
 export const db = new Dexie('lifehack');
@@ -24,11 +25,22 @@ db.version(2).stores({
 export const getMeta = async (k) => (await db.meta.get(k))?.v;
 export const setMeta = (k, v) => db.meta.put({ k, v });
 
+// Pulled records that won't open yet are kept under this table, still locked (see sync).
+const HELD = '_held';
+
 export function newRecordId() { return b64(randomBytes(12)); }
 
 let session = null; // { key, clock } while unlocked; cleared on lock
-export function openSession(key, clock) { session = { key, clock }; }
-export function closeSession() { session = null; }
+// The edit clock starts after the newest edit already on this phone (Session 1 step 2), so a
+// phone opened again never stamps an edit older than one it has already seen from a phone
+// whose clock runs fast.
+export async function openSession(key, clock) {
+  session = { key, clock };
+  let top = '';
+  for (const r of await db.records.toArray()) if (r.hlc > top) top = r.hlc;
+  if (top) clock.receive(top);
+}
+export function closeSession() { session = null; settingsSeen = null; }
 export const isUnlocked = () => !!session;
 function need() { if (!session) throw new Error('LOCKED'); return session; }
 
@@ -41,11 +53,21 @@ async function told(change) {
 }
 
 // Save a record. `date` is the plain local index (YYYY-MM-DD) for day lookups.
+// A record that two phones may change at once (merge.js) remembers the version it was changed
+// from (base: its edit stamp, '' for a new record; baseEnc: that version, still locked), so a
+// save turned down by the server can be merged with the one that got there first.
 export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
   const { key, clock } = need();
   const before = onWrite ? (await get(id))?.data ?? null : null;
   const body = { table, date, data };
-  await db.records.put({ id, table, date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, id), dirty: 1 });
+  const row = { id, table, date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, id), dirty: 1 };
+  if (isMerged(table)) {
+    const was = await db.records.get(id);
+    if (!was) Object.assign(row, { base: '', baseEnc: null });
+    else if (!was.dirty) Object.assign(row, { base: was.hlc, baseEnc: was.enc });
+    else if (was.base !== undefined) Object.assign(row, { base: was.base, baseEnc: was.baseEnc });
+  }
+  await db.records.put(row);
   if (onWrite) await told({ table, id, date, data, before, deleted: false });
   return id;
 }
@@ -53,7 +75,7 @@ export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
 export async function get(id) {
   const { key } = need();
   const r = await db.records.get(id);
-  if (!r || r.deleted) return null;
+  if (!r || r.deleted || r.table === HELD) return null;
   return { id, ...(await decryptRecord(key, r.enc, id)) };
 }
 
@@ -77,14 +99,37 @@ export async function remove(id) {
   const r = await db.records.get(id);
   if (!r) return;
   const before = onWrite && !r.deleted ? await get(id) : null;
-  await db.records.put({ ...r, deleted: 1, enc: null, hlc: clock.now(), dirty: 1 });
+  const { base, baseEnc, refused, ...rest } = r;
+  await db.records.put({ ...rest, deleted: 1, enc: null, hlc: clock.now(), dirty: 1 });
   if (before) await told({ table: r.table, id, date: r.date, data: null, before: before.data, deleted: true });
 }
 
-// Settings live in one encrypted record.
+// Settings (Session 1 step 7). Each setting is its own small record ('settings-p-pay',
+// 'settings-p-home', …), so a pay change on one phone and a home change on another don't
+// overwrite each other. Before Dec 2026 every setting was in one record, 'settings-main'. It
+// still opens, and is never written again: each setting moves to its own record the first
+// time it changes, and those win over the old record.
 const SETTINGS_ID = 'settings-main';
-export async function getSettings() { return (await get(SETTINGS_ID))?.data ?? null; }
-export async function saveSettings(s) { return put('settings', s, { id: SETTINGS_ID }); }
+const PART = 'settings-p-';
+let settingsSeen = null; // the settings as last read or saved, to tell which ones changed
+export async function getSettings() {
+  const old = (await get(SETTINGS_ID))?.data ?? null;
+  const parts = (await all('settings')).filter((r) => r.id.startsWith(PART));
+  if (!old && !parts.length) { settingsSeen = {}; return null; }
+  const s = { ...(old || {}) };
+  for (const p of parts) { if (p.data.unset) delete s[p.data.key]; else s[p.data.key] = p.data.value; }
+  settingsSeen = structuredClone(s);
+  return s;
+}
+export async function saveSettings(s) {
+  if (!settingsSeen) await getSettings();
+  const was = settingsSeen || {};
+  for (const k of new Set([...Object.keys(was), ...Object.keys(s)])) {
+    if (!/^[A-Za-z0-9_]{1,40}$/.test(k) || JSON.stringify(was[k]) === JSON.stringify(s[k])) continue;
+    await put('settings', s[k] === undefined ? { key: k, unset: true } : { key: k, value: s[k] }, { id: PART + k });
+  }
+  settingsSeen = structuredClone(s);
+}
 
 // ---------- data use (Fix 4): counted on this phone, never synced ----------
 let queue = Promise.resolve();
@@ -112,49 +157,139 @@ export async function countedFetch(url, opts = {}) {
   return { res, text };
 }
 
-// ---------- sync (Fix 5) ----------
+// ---------- sync (Fix 5, Session 1) ----------
 // Push dirty records, pull everything after the cursor, keep the newer edit.
 // A helper's phone sends its changes too (Phase 3), marked helperEdit so the Worker knows
 // it means to; readOnly only pulls.
-export async function sync(apiUrl, token, { readOnly = false, helperEdit = false, appVersion } = {}) {
+//
+// Session 1: only one sync runs at a time (one asked for meanwhile runs right after). Changes
+// go in batches by size as well as count, under the Worker's 2 MB limit. A record over 64 KB,
+// one the Worker refuses, or one pulled that won't open (a newer format, or a key this phone
+// doesn't have yet) is set aside and listed in what sync returns (`held`), and everything else
+// keeps syncing. The Worker sends back the version it kept for any change it turned down: this
+// phone shows that one, or, for records merged (merge.js), merges and saves again.
+export const MAX_CT = 64 * 1024;          // the Worker's limit for one record
+const BATCH_BYTES = 1536 * 1024;          // under the Worker's 2 MB per request
+const BATCH_COUNT = 500;
+let running = null, queued = null;
+export function sync(apiUrl, token, opts = {}) {
+  if (!running) {
+    running = runSync(apiUrl, token, opts).finally(() => { running = null; });
+    return running;
+  }
+  queued ||= running.catch(() => {}).then(() => { queued = null; return sync(apiUrl, token, opts); });
+  return queued;
+}
+
+const sendable = (r) => r.enc === null || r.enc.length <= MAX_CT;
+const refusedNow = (r) => r.refused && r.refused === r.hlc;
+function takeBatch(rows) {
+  const out = [];
+  let bytes = 0;
+  for (const r of rows) {
+    const size = (r.enc?.length || 0) + 200;
+    if (out.length && (bytes + size > BATCH_BYTES || out.length >= BATCH_COUNT)) break;
+    out.push(r); bytes += size;
+  }
+  return out;
+}
+
+async function runSync(apiUrl, token, { readOnly = false, helperEdit = false, appVersion } = {}) {
   const { key, clock } = need();
   if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
-  let dirty = readOnly ? [] : await db.records.where('dirty').equals(1).toArray();
-  while (more || dirty.length) {
-    const batch = dirty.splice(0, 500);
+  const tries = new Map(); // merges per record this sync, so two phones can't go round forever
+  const later = new Set(); // sent enough times this sync; tried again next time
+  // Pulled records that wouldn't open before: try again (the key may have come since).
+  for (const r of await db.records.where('table').equals(HELD).toArray()) {
+    pulled += await keep(key, { id: r.id, hlc: r.hlc, deleted: false, ct: r.enc }, false, r); // 0 while it still won't open
+  }
+  for (;;) {
+    const dirty = readOnly ? [] : (await db.records.where('dirty').equals(1).toArray())
+      .filter((r) => sendable(r) && !refusedNow(r) && !later.has(r.id)).sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
+    const batch = takeBatch(dirty);
+    if (!batch.length && !more) break;
     const { res, text } = await countedFetch(apiUrl + '/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ cursor, appVersion, ...(helperEdit ? { helperEdit: true } : {}), changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
+      body: JSON.stringify({ cursor, appVersion, ...(helperEdit ? { helperEdit: true } : {}), changes: batch.map((r) => ({
+        id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc, ...(r.base !== undefined && !r.deleted ? { base: r.base } : {}),
+      })) }),
     });
     if (!res.ok) throw new Error(`Sync failed (${res.status})`);
     const out = JSON.parse(text);
-    await db.transaction('rw', db.records, async () => {
-      for (const r of batch) {
-        const now = await db.records.get(r.id);
-        if (now && now.hlc === r.hlc) await db.records.update(r.id, { dirty: 0 }); // unchanged since we sent it
+    const won = new Map((out.rejected || []).map((c) => [c.id, c]));
+    const refused = new Set(out.refused || []);
+    for (const r of batch) {
+      const now = await db.records.get(r.id);
+      if (refused.has(r.id)) { if (now) await db.records.update(r.id, { refused: r.hlc }); continue; }
+      const w = won.get(r.id);
+      if (!w) {
+        if (now && now.hlc === r.hlc) await db.records.update(r.id, { dirty: 0, base: undefined, baseEnc: undefined }); // unchanged since we sent it
+        continue;
       }
-    });
+      clock.receive(w.hlc);
+      const n = (tries.get(r.id) || 0) + 1;
+      tries.set(r.id, n);
+      if (now && isMerged(now.table) && !now.deleted && !w.deleted && n <= 3) {
+        try { await mergeWith(key, clock, now, w); continue; } catch { /* the kept version is shown instead */ }
+      }
+      if (now && now.hlc !== r.hlc) { if (n > 3) later.add(r.id); continue; } // changed again since: sent next round
+      pulled += await keep(key, w, true);
+    }
     for (const c of out.changes) {
       clock.receive(c.hlc);
       const local = await db.records.get(c.id);
       if (local && local.hlc >= c.hlc) continue; // ours is the same or newer
-      if (c.deleted) {
-        await db.records.put({ id: c.id, table: local?.table ?? '', date: local?.date ?? '', hlc: c.hlc, deleted: 1, enc: null, dirty: 0 });
-      } else {
-        const body = await decryptRecord(key, c.ct, c.id); // needed to rebuild the local index
-        await db.records.put({ id: c.id, table: body.table, date: body.date || '', hlc: c.hlc, deleted: 0, enc: c.ct, dirty: 0 });
-      }
-      pulled++;
+      pulled += await keep(key, c, false, local);
     }
-    pushed += batch.length;
+    pushed += batch.filter((r) => !refused.has(r.id)).length;
     cursor = out.cursor;
     more = out.more;
     await setMeta('cursor', cursor);
   }
   await setMeta('lastSync', Date.now());
-  return { pushed, pulled };
+  return { pushed, pulled, held: await heldList() };
+}
+
+// Keeps a version from the server on this phone. Returns 1 if it changed what's shown.
+async function keep(key, c, force, local) {
+  local ??= await db.records.get(c.id);
+  if (c.deleted) {
+    await db.records.put({ id: c.id, table: local?.table === HELD ? '' : local?.table ?? '', date: local?.date ?? '', hlc: c.hlc, deleted: 1, enc: null, dirty: 0 });
+    return 1;
+  }
+  let body;
+  try { body = await decryptRecord(key, c.ct, c.id); } // needed to rebuild the local index
+  catch {
+    // Set aside, still locked, until it opens. Not shown on any screen.
+    await db.records.put({ id: c.id, table: HELD, date: '', hlc: c.hlc, deleted: 0, enc: c.ct, dirty: 0 });
+    return force || (local && local.table !== HELD) ? 1 : 0;
+  }
+  await db.records.put({ id: c.id, table: body.table, date: body.date || '', hlc: c.hlc, deleted: 0, enc: c.ct, dirty: 0 });
+  return 1;
+}
+
+// This phone's change and the one the server kept, merged and saved again (sent next round).
+async function mergeWith(key, clock, now, w) {
+  const open = async (ct) => (await decryptRecord(key, ct, now.id));
+  const ours = await open(now.enc), theirs = await open(w.ct);
+  const base = now.baseEnc ? (await open(now.baseEnc)).data : undefined;
+  const data = merge3(base, ours.data, theirs.data);
+  const body = { table: now.table, date: ours.date || theirs.date || '', data };
+  await db.records.put({ id: now.id, table: now.table, date: body.date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, now.id), dirty: 1, base: w.hlc, baseEnc: w.ct });
+}
+
+// What's set aside on this phone, for the helper's Her phones screen: the kind of record
+// (its table, plain on this phone only) and why. Never what's in it.
+async function heldList() {
+  const out = [];
+  for (const r of await db.records.where('dirty').equals(1).toArray()) {
+    if (!sendable(r)) out.push({ table: r.table, why: 'too_big' });
+    else if (refusedNow(r)) out.push({ table: r.table, why: 'refused' });
+  }
+  for (let i = await db.records.where('table').equals(HELD).count(); i > 0; i--) out.push({ table: '', why: 'wont_open' });
+  return out;
 }
 
 // ---------- photos and reports (Phase 6) ----------

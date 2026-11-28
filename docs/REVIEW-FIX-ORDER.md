@@ -12,6 +12,15 @@ Every finding from the review is listed at the end with the step that covers it.
 
 ## Session 1: changes never get lost (most important)
 
+**Built Nov 28 (version 0.14.1).** Tests: `tests/sync.test.js` (two phones syncing through the real Worker code, steps 1–3 and 7), `tests/merge.test.js` and `tests/session1.test.js` (steps 1 and 3–6). Each fails on the code before this session, except two that check old behaviour still works (a turned-down edit already in the pull, and settings saved as one record by an earlier version). How it was done:
+- Step 1: one list of sections in `app.js` (`SECTIONS`), loaded at unlock and after every sync that brings changes; only one sync runs at a time, in the app and in `store.sync`.
+- Step 2: `store.openSession` starts the clock after the newest edit on the phone. The Worker's sync answer lists the version it kept for each change it turned down (`rejected`), and the phone keeps that version.
+- Step 3: batches of up to 1.5 MB or 500 changes. A record over 64 KB, or one the Worker refuses (`refused`), stays on the phone, set aside; a pulled record that won't open is kept locked under its own table (`_held`) and tried again each sync (Session 2 relies on this). What's set aside goes in the phone's problems record and shows on the helper's **Her phones** as **Not syncing from this phone**. The Worker refuses a bad change on its own instead of failing the whole request.
+- Step 4: the new sheet is kept on the phone, locked with the household key, before it's uploaded, and shown at the next unlock if the server has it. The sheet from first setup is kept the same way, and setup goes on to the pay schedule once she taps the button. The sheet also says "If you close Lifehack before printing, this sheet shows again the next time you open it" (in the prototype too).
+- Step 5: the lab draft remembers the kept report's file; it's removed only after Save.
+- Step 6: a sync never redraws a screen while she's typing in a box on it (`core/redraw.js`).
+- Step 7: bills, cards and the work setup send the version they were changed from (`base`); the Worker keeps a change only if that's still the stored one, else sends back the one it kept, and the phone merges the two (`core/merge.js`: payments from both, the later next due date, whatever only one side changed) and sends it again. Each setting is its own record (`settings-p-pay`, …); the old single record still opens underneath, and each setting moves out of it the first time it changes. No database change.
+
 She sees no difference, except step 4. Each step gets a test that fails before the fix and passes after it.
 
 1. **Her open phone stops saving old information over newer changes.** After a sync brings in changes, the app reloads every section: settings, Money, Tithes and Food as well as the ones it reloads today. One list of sections, so a new one can't be left out. Only one sync runs at a time.
