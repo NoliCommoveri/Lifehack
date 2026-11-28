@@ -20,7 +20,7 @@ Not yet: pairing a second device and the helper phone, restoring on a wiped phon
 
 ## Prototype to show her
 
-`prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. After changing it, run `node prototype/build.mjs`. Once Pages is set up it's at `lifehack.pages.dev/prototype/`.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. After changing it, run `node public/prototype/build.mjs`. It's online at `/prototype/`.
 
 ## Run the tests
 
@@ -30,40 +30,46 @@ npm test
 
 No installs needed (Node 22+). Tests cover sunset times for Ooltewah against an independent library, repeats (month ends, leap years), the sync clock, encryption, pairing codes, the recovery key, bill math, the Worker's SQL, and that every app file works offline.
 
-## Put it online (Cloudflare Pages)
+## Online
 
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick this repo.
-2. Project name: **lifehack** (that gives `lifehack.pages.dev`). If Cloudflare says the name is taken, stop and pick the final address now: her fingerprint login is tied to it, and moving later means setting it up again on every device.
-3. Production branch: `main`. Build command: *(none)*. Build output directory: `/`.
-4. Every other branch gets its own preview address, such as `<branch>.lifehack.pages.dev`. Test there; her real data only ever lives on `lifehack.pages.dev`.
+One Cloudflare Worker, **lifehack**, serves the app and the sync API from the same address:
 
-Then on her phone, in **Chrome** (not Samsung Internet):
-1. Open `https://lifehack.pages.dev/check.html`, tap **Check this phone** and **Test fingerprint protection**, then **Copy results** and text them to yourself.
-2. Open `https://lifehack.pages.dev`, then Chrome menu → **Add to Home screen** (Install).
+- App: https://lifehack.meta-suchon66.workers.dev
+- Phone check: https://lifehack.meta-suchon66.workers.dev/check
+- Prototype: https://lifehack.meta-suchon66.workers.dev/prototype/
+- API: `/api/health` answers `{"ok":true,"sync":false}` until the sync database is added.
+
+The Worker is connected to this GitHub repo, so every push to `main` deploys it (`npx wrangler deploy`, configured by `wrangler.jsonc`). Other branches get preview addresses like `<branch>-lifehack.meta-suchon66.workers.dev`.
+
+Her fingerprint login is tied to the address. Moving to a custom domain later means setting fingerprint unlock up again on each device, so decide before her real setup.
+
+On her phone, in **Chrome** (not Samsung Internet):
+1. Open the phone check, tap **Check this phone** and **Test fingerprint protection**, then **Copy results** and text them to yourself. Then delete the "Lifehack phone check" passkey in Google Password Manager.
+2. Open the app, then Chrome menu → **Add to Home screen** (Install).
 3. Settings → Apps → Chrome → Battery → **Unrestricted**, so notifications aren't delayed. Do the same on your phone.
 
-## Deploy the sync Worker (when you're ready for sync)
+## Turn on sync (when you're ready)
 
 ```
-cd worker
 npx wrangler login
-npx wrangler d1 create lifehack            # paste the database_id into wrangler.toml
-npx wrangler d1 execute lifehack --remote --file=schema.sql
+npx wrangler d1 create lifehack            # copy the database_id it prints
+npx wrangler d1 execute lifehack --remote --file=worker/schema.sql
 npx wrangler secret put SETUP_SECRET       # a long random string; this is the invite code
-npx wrangler deploy
 ```
 
-Put the Worker's URL in `js/config.js` (`API_URL`), and send her the setup link as `https://lifehack.pages.dev/#invite=<SETUP_SECRET>`.
+Then add the `d1_databases` block shown in `wrangler.jsonc` with that id, push, and send her the setup link as `https://lifehack.meta-suchon66.workers.dev/#invite=<SETUP_SECRET>`.
 
 ## Layout
 
 ```
-index.html, theme.css        app shell and the whole look (restyle = replace theme.css)
-js/app.js                    views
-js/check.js                  phone check page
-js/core/                     data, sync, encryption, calculations; never touches the page
-vendor/                      Dexie and the Atkinson Hyperlegible font (no CDN at runtime)
-sw.js, manifest.webmanifest  offline + install
-worker/                      Cloudflare Worker API and D1 schema
-tests/                       node --test
+wrangler.jsonc                      the Cloudflare Worker: serves public/ and /api/
+public/index.html, theme.css        app shell and the whole look (restyle = replace theme.css)
+public/js/app.js                    views
+public/js/check.js                  phone check page
+public/js/core/                     data, sync, encryption, calculations; never touches the page
+public/vendor/                      Dexie and the Atkinson Hyperlegible font (no CDN at runtime)
+public/sw.js, manifest.webmanifest  offline + install
+public/prototype/                   clickable prototype (rebuild: node public/prototype/build.mjs)
+worker/                             API code and the D1 schema
+tests/                              node --test
 ```

@@ -43,6 +43,7 @@ function watchForUpdate(reg) {
 }
 
 async function afterUnlock(key) {
+  st.synced = !!(await store.getMeta('token'));
   const deviceId = await store.getMeta('deviceId');
   store.openSession(key, createClock(deviceId));
   let settings = await store.getSettings();
@@ -82,8 +83,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function syncNow() {
-  if (!store.isUnlocked() || !API_URL) return;
-  try { await store.sync(API_URL, await store.getMeta('token')); st.syncError = ''; } catch (e) { st.syncError = e.message; }
+  const token = store.isUnlocked() && await store.getMeta('token');
+  if (!token) return;
+  try { await store.sync(API_URL, token); st.syncError = ''; } catch (e) { st.syncError = e.message; }
   if (st.screen === 'settings') render();
 }
 
@@ -99,7 +101,7 @@ async function finishSetup(pin) {
 // Only when the Worker is deployed and she opened an invite link (…/#invite=SECRET).
 async function registerWithServer() {
   const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-  if (!API_URL || !invite) return;
+  if (!invite) return;
   const deviceKeys = await store.getMeta('deviceKeys');
   const publicKey = await exportPublicKey(deviceKeys.publicKey);
   const res = await fetch(API_URL + '/api/households', {
@@ -395,10 +397,10 @@ function settingsHtml() {
       <p class="small muted">Lifehack asks for your location only when you tap this, and never tracks you.</p></section>
     <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${buffers}</div></section>
     <section class="card stack"><p class="label">Syncing</p>
-      <div>${API_URL ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div></section>
+      <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div></section>
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>
-      <a class="btn2" href="check.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
+      <a class="btn2" href="check" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
       <button class="btn" data-act="lock">Lock Lifehack now</button></section>
     <p class="small muted">Lifehack ${APP_VERSION}</p></main>`;
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paydays, nextPayday, lastPayday, describePay } from '../js/core/pay.js';
+import { paydays, nextPayday, lastPayday, describePay } from '../public/js/core/pay.js';
 
 const biweekly = { frequency: 'biweekly', lastPaid: '2026-11-27' }; // a Friday
 

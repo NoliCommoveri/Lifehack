@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { earliestTemplate, shiftFor, winterCheck } from '../js/core/work.js';
+import { earliestTemplate, shiftFor, winterCheck } from '../public/js/core/work.js';
 
 // Sample presets until she gives her real ones (Phase 2 question).
 const T = [
@@ -52,7 +52,7 @@ test('deep winter: says so if even the earliest preset ends too late', () => {
   assert.equal(r.tooLate, true);
 });
 
-import { dayBlocks, barPosition, weekStart, timeChoices } from '../js/core/work.js';
+import { dayBlocks, barPosition, weekStart, timeChoices } from '../public/js/core/work.js';
 
 test('break and lunch times come from the shift start', () => {
   const b = dayBlocks({ start: '08:00', end: '16:30' });

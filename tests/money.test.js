@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { payoff, spokenFor, paycheckView } from '../js/core/money.js';
+import { payoff, spokenFor, paycheckView } from '../public/js/core/money.js';
 
 test('payoff formula', () => {
   const { payment, interest } = payoff(1000, 24.99, 6);

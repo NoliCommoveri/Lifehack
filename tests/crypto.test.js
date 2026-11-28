@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as c from '../js/core/crypto.js';
+import * as c from '../public/js/core/crypto.js';
 
 test('records round-trip and are bound to their id', async () => {
   const k = await c.newHouseholdKey();

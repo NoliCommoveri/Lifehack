@@ -1,10 +1,10 @@
 // Builds the clickable prototype from the real app's theme, icons and core logic,
-// so the prototype always matches the app. Run: node prototype/build.mjs
+// so the prototype always matches the app. Run: node public/prototype/build.mjs
 // Writes prototype/index.html (served at lifehack.pages.dev/prototype/) and
 // prototype/artifact.html (the same page without the outer HTML skeleton, for sharing).
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const root = new URL('../', import.meta.url);
+const root = new URL('../', import.meta.url); // the public/ folder
 const read = (p) => readFileSync(new URL(p, root), 'utf8');
 const strip = (src) => src.split('\n')
   .filter((l) => !/^import /.test(l) && !/^export \{/.test(l))

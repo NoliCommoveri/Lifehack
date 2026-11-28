@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sunsetLocal, cutoff } from '../js/core/sunset.js';
-import { hhmmToMinutes } from '../js/core/dates.js';
+import { sunsetLocal, cutoff } from '../public/js/core/sunset.js';
+import { hhmmToMinutes } from '../public/js/core/dates.js';
 
 // Ooltewah, TN 37363. Reference times from the astral library (independent
 // implementation), rounded to the minute. Includes both DST changes.
