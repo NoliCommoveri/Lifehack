@@ -1872,6 +1872,8 @@ const P = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/>',
 };
 
@@ -1960,7 +1962,7 @@ const st = {
     { id: 'o1', title: 'Trash day', rule: { freq: 'weekly', anchor: '2026-11-02' }, time: '07:00' },
     { id: 'o2', title: 'Call Cousin Beth', rule: { freq: 'weekly', anchor: '2026-11-01' }, time: '18:00' },
   ],
-  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09' }, { name: 'Joan next door', date: '0000-12-02' }, { name: 'Aunt Ruth', date: '1950-01-14' }, { name: 'Friend Carol', date: '0000-02-21' }],
+  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09' }, { name: 'Joan next door', date: '1949-12-02' }, { name: 'Aunt Ruth', date: '1950-01-14' }, { name: 'Friend Carol', date: '1961-02-21' }],
   deliveries: [
     { date: '2026-11-24', d: 'Pecan pie', to: 'Joan next door' }, { date: '2026-11-15', d: 'Banana bread', to: 'Joan next door' },
     { date: '2026-11-03', d: 'Lemon bars', to: 'Joan next door' }, { date: '2026-10-06', d: 'Pound cake', to: 'Joan next door' },
@@ -2029,6 +2031,11 @@ const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId:
 function greeting() { return 'Good morning!'; }
 function runsOut(m) { return addDays(m.last, Math.floor(m.qty / m.perDay)); }
 
+// Birthdays always have the year she was born, so the age is worked out, never typed.
+// A Feb 29 birthday shows on Feb 28 in years without a Feb 29 (Fix 10).
+const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const bdayIn = (b, y) => (b.date.slice(5) === '02-29' && !leap(y) ? `${y}-02-28` : `${y}${b.date.slice(4)}`);
+const turns = (b, iso) => Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4));
 function itemsOn(iso) {
   const out = [];
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
@@ -2037,7 +2044,7 @@ function itemsOn(iso) {
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
   for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.who, sub: e.reason, ev: e, kind: 'event', status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
-  for (const b of st.birthdays) if (b.date.slice(5) === iso.slice(5)) out.push({ time: '', title: `${b.name}'s birthday`, sub: b.date.startsWith('0000') ? 'Birthday' : `Turns ${Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4))}`, kind: 'bday', who: b.name });
+  for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert' });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
@@ -2939,6 +2946,10 @@ const LABS = [
   { test: 'TSH (thyroid)', unit: 'mIU/L', lo: 0.45, hi: 4.5, v: [2.1, 2.4, 2.2] },
   { test: 'Creatinine (kidney)', unit: 'mg/dL', lo: 0.57, hi: 1.0, v: [0.9, 0.95, 0.92] },
 ];
+// The report itself, kept with the results (a photo of the paper, or the PDF from the portal).
+const LAB_DOCS = { 1: { kind: 'Photo', who: 'Dr. Patel' }, 2: { kind: 'PDF', who: 'Dr. Patel' } };
+// Kept without typing the numbers in: she can view it, or have Lifehack read it later.
+const LAB_KEPT = [{ date: '2026-09-02', what: 'Eye pressure test', who: 'Dr. Nguyen', kind: 'Photo' }];
 const flag = (t, v) => (t.hi != null && v > t.hi ? 'High' : v < t.lo ? 'Low' : '');
 const rangeText = (t) => (t.hi == null ? `${t.lo} or more` : t.lo === 0 ? `under ${t.hi + (t.unit === '%' ? 0.1 : 1)}` : `${t.lo}–${t.hi}`);
 const fmtV = (v) => (Number.isInteger(v) ? String(v) : String(v));
@@ -2949,13 +2960,14 @@ function labsHtml() {
   st.labTests = st.labTests || ['A1C', 'Fasting glucose'];
   const modes = [['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']]
     .map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${st.labMode === id}">${l}</button>`).join('');
-  const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}, ${d.slice(0, 4)}</button>`).join('');
+  const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}</button>`).join('');
   let body = '';
   if (st.labMode === 'date') {
     const i = st.labDate;
     const out = LABS.filter((t) => flag(t, t.v[i]));
     const alert = i > 0 && out.length ? `<div class="note" style="margin-top:0">${esc(out[0].test)} ${fmtV(out[0].v[i])} is above the lab's range. It was ${fmtV(out[0].v[i - 1])} in ${esc(new Date(LAB_DATES[i - 1] + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' }))}.</div>` : '';
     body = `<div class="chips">${dateChips('labDate')}</div>${alert}
+      ${LAB_DOCS[i] ? `<button class="btn2 linkbtn" data-act="labView" data-i="${i}">${icon('list', 22)}<span>View the report (${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'})</span></button>` : ''}
       <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>
       <section class="card">${LABS.map((t) => { const f = flag(t, t.v[i]); return `<div class="kv"><span><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span></span>
         <span style="text-align:right"><strong class="money">${fmtV(t.v[i])}</strong> <span class="muted small">${esc(t.unit)}</span>${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('')}</section>`;
@@ -2970,8 +2982,11 @@ function labsHtml() {
     body = `<p class="muted">Pick two tests to see side by side.</p><div class="chips">${chips}</div>
       <div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>`;
   }
-  return `<div class="chips">${modes}</div>${body}
-    <div class="row"><button class="btn2" data-act="soon" data-what="Adding lab results from a photo">+ From a photo</button><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>
+  const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
+      <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
+  return `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>
+    <div class="chips">${modes}</div>${body}${kept}
+    <div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>
     <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low.</p>`;
 }
 
@@ -3009,10 +3024,73 @@ function historyHtml() {
     <section class="card"><p class="label">Past surgeries and procedures</p>${procs}
       <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addProc">+ Add a past surgery or procedure</button></section>
     <section class="card"><p class="label">Visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
-      ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}, ${v.date.slice(0, 4)}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
+      ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
     <div class="row"><button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button><button class="btn2" data-act="print" data-what="these visits">Print these visits</button></div>
     <p class="muted small">Doctor appointments become visits by themselves once the day passes.</p>`;
 }
+
+// Adding lab results, three ways: type them in, read them from a photo or PDF, or just keep the report.
+const LAB_WAYS = [
+  ['type', 'edit', 'Type them in', 'Pick each test and type the number. The range comes from last time.'],
+  ['read', 'camera', 'Read them from a photo or PDF', 'Take a photo of the paper, or pick the PDF from the portal. Lifehack reads the numbers, and you check each one.'],
+  ['keep', 'list', 'Just keep the report', 'Save the photo or PDF to look at later. You can type or read the numbers any time.'],
+];
+S.labAdd = () => {
+  const x = st.labAdd;
+  const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').map(([n]) => n);
+  const head = `<section class="card stack"><label class="stack"><span class="label">Date of the blood work</span><input class="input" type="date" value="${esc(x.date)}"></label>
+      <div><span class="label">Ordered by</span><div class="chips" style="margin-top:0.3rem">${docs.map((n) => `<button class="chip" data-act="labWho" data-w="${esc(n)}" aria-pressed="${x.who === n}">${esc(n)}</button>`).join('')}</div></div></section>`;
+  const source = (verb) => `<div class="stack"><button class="btn main" data-act="labSrc" data-s="photo">${icon('camera', 24)} Take a photo of the paper</button>
+      <button class="btn2" data-act="labSrc" data-s="pdf">Pick a PDF from the portal</button>
+      <p class="muted small" style="margin:0">${verb} A photo is shrunk and locked on your phone before it's saved, like everything else.</p></div>`;
+  let body;
+  if (!x.how) {
+    body = `${head}<p class="label" style="margin:0">How do you want to add them?</p>
+      ${LAB_WAYS.map(([id, ic, t, sub]) => `<button class="icard" data-act="labHow" data-h="${id}">${icon(ic, 28)}<div class="body"><div class="title">${esc(t)}</div><div class="muted">${esc(sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}`;
+  } else if (x.how === 'type') {
+    const last = LAB_DATES.length - 1;
+    body = `${head}<section class="card stack"><p class="label">Type the numbers from the report</p><p class="muted small" style="margin:0">Leave a test empty if it wasn't done this time.</p>
+      ${LABS.map((t) => `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line)"><div class="row" style="align-items:center;flex-wrap:nowrap"><strong style="flex:1">${esc(t.test)}</strong>
+        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" placeholder="${fmtV(t.v[last])}"><span class="muted small" style="min-width:3.2rem">${esc(t.unit)}</span></div>
+        <div class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRange">Change</button></div></div>`).join('')}
+      <button class="btn2" data-act="labNewTest">+ A test that's not here</button>
+      ${x.newTest ? `<section class="card stack" style="margin:0"><label class="stack"><span class="label">Test name, as printed</span><input class="input" placeholder="For example Vitamin D"></label>
+        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" placeholder="ng/mL"></label></div>
+        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Range low</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Range high</span><input class="input" inputmode="decimal"></label></div>
+        <p class="muted small" style="margin:0">Copy the range printed on the report. Lifehack never makes one up.</p></section>` : ''}</section>
+      <label class="row check"><input type="checkbox"> <span>Also keep a photo or PDF of the report</span></label>
+      <button class="btn main" data-act="labSave">Save these results</button>`;
+  } else if (x.how === 'read') {
+    body = !x.got ? `${head}${source('Lifehack reads the numbers right on your phone.')}`
+      : `${head}<section class="card stack"><p class="label">Here's what Lifehack read</p><p class="muted small" style="margin:0">Check each number against the report before you save. Tap a number to fix it.</p>
+      ${LABS.map((t, j) => { const unsure = j === 4; return `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1"><strong>${esc(t.test)}</strong><br><span class="muted small">Range ${esc(rangeText(t))} ${esc(t.unit)}</span>${unsure ? '<br><span class="pill due">Check this one</span>' : ''}</span>
+        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" aria-label="${esc(t.test)}" value="${unsure ? '13' : fmtV(t.v[LAB_DATES.length - 1])}"></div>`; }).join('')}
+      <p class="muted small" style="margin:0">It found ${LABS.length} tests. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
+      <label class="row check"><input type="checkbox" checked> <span>Keep the ${x.got === 'pdf' ? 'PDF' : 'photo'} with these results</span></label>
+      <button class="btn main" data-act="labSave">Save these results</button>`;
+  } else {
+    body = !x.got ? `${head}<label class="stack card"><span class="label">What is it? (optional)</span><input class="input" placeholder="For example Blood work, Eye pressure test"></label>${source('You can have Lifehack read the numbers later.')}`
+      : `${head}<section class="card stack">${icon('list', 34)}<strong>${x.got === 'pdf' ? 'PDF' : 'Photo'} ready to keep.</strong><p class="muted small" style="margin:0">It shows under Lab results → Reports kept. Tap it any time to view it, or to have Lifehack read the numbers.</p></section>
+      <button class="btn main" data-act="labSave">Keep this report</button>`;
+  }
+  return shell('Add lab results', 'heart', `<main class="screen">${x.how ? `<button class="btn2" style="align-self:flex-start" data-act="labHow" data-h="">‹ Another way</button>` : ''}${body}</main>`, 'health');
+};
+
+// Viewing a kept report, right in Lifehack. A drawn stand-in for the photo or PDF.
+S.labDoc = () => {
+  const v = st.labDoc, kept = v.k != null ? LAB_KEPT[v.k] : null;
+  const date = kept ? kept.date : LAB_DATES[v.i], who = kept ? kept.who : LAB_DOCS[v.i].who, kind = kept ? kept.kind : LAB_DOCS[v.i].kind;
+  const c = CONTACTS[who];
+  const rows = kept ? '<div class="kv"><span>Eye pressure, right</span><span>16 mmHg</span></div><div class="kv"><span>Eye pressure, left</span><span>17 mmHg</span></div>'
+    : LABS.map((t) => `<div class="kv"><span>${esc(t.test)}</span><span>${fmtV(t.v[v.i])} ${esc(t.unit)} <span class="muted small">(${esc(rangeText(t))})</span></span></div>`).join('');
+  return shell('Lab report', 'heart', `<main class="screen">
+    <p class="muted small" style="margin:0">${kind === 'PDF' ? 'PDF' : 'Photo'} kept ${esc(shortDate(date))}. Pinch to zoom.</p>
+    <section class="card" style="background:#fff;color:#222;font-family:Georgia,serif;border:1px solid var(--line)">
+      <div style="font-weight:700">${esc(c?.office || who)}</div><div class="small">${esc(c?.address || '')}</div>
+      <div style="margin:0.6rem 0;border-top:2px solid #222;padding-top:0.4rem"><strong>${kept ? esc(kept.what) : 'Laboratory report'}</strong> · Collected ${esc(longDate(date))}<br><span class="small">Ordered by ${esc(who)}</span></div>${rows}</section>
+    <div class="row">${kept ? '<button class="btn2" data-act="labReadKept" data-k="' + v.k + '">Read the numbers</button>' : ''}<button class="btn2" data-act="print" data-what="this report">Print</button><button class="btn2" data-act="soon" data-what="Sharing a report">Share</button></div>
+    <button class="link" data-act="labDocDelete">Delete this report</button></main>`, 'health');
+};
 
 S.reading = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
@@ -3036,15 +3114,16 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 </main>`);
 
 S.birthdays = () => {
-  const next = st.birthdays.map((b) => { let d = `2026-${b.date.slice(5)}`; if (d < TODAY) d = `2027-${b.date.slice(5)}`; return { ...b, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
-  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<div class="kv"><span><strong>${esc(b.name)}</strong><br><span class="muted">${esc(shortDate(b.d))}${b.date.startsWith('0000') ? '' : ` · turns ${Number(b.d.slice(0, 4)) - Number(b.date.slice(0, 4))}`}</span></span><span>in ${b.n} days</span></div>`).join('')}</section>
+  const y = Number(TODAY.slice(0, 4));
+  const next = st.birthdays.map((b) => { let d = bdayIn(b, y); if (d < TODAY) d = bdayIn(b, y + 1); return { ...b, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
+  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<div class="kv"><span><strong>${esc(b.name)}</strong><br><span class="muted">${esc(shortDate(b.d))} · turns ${turns(b, b.d)}</span></span><span>${b.n === 0 ? 'Today' : b.n === 1 ? 'Tomorrow' : `in ${b.n} days`}</span></div>`).join('')}</section>
     ${st.bdayForm ? `<section class="card stack"><p class="label">Add a birthday</p>
       <label class="stack"><span class="label">Name</span><input id="bName" class="input" autocomplete="off"></label>
-      <label class="stack"><span class="label">Birthday (the year is optional)</span><input id="bDate" type="date" class="input"></label>
+      <label class="stack"><span class="label">Birthday, with the year they were born</span><input id="bDate" type="date" class="input" required><span class="muted small">Lifehack works out how old they turn each year.</span></label>
       <div><strong>Remind me</strong><div class="chips" style="margin-top:0.4rem">${[['week', 'A week before'], ['day', 'The day before'], ['morning', 'That morning']].map(([k, l]) => `<button class="chip" data-act="bLead" data-k="${k}" aria-pressed="${st.bdayLead[k]}">${l}</button>`).join('')}</div></div>
       <div class="row"><button class="btn" data-act="bSave">Save birthday</button><button class="btn2" data-act="bForm">Cancel</button></div></section>`
     : '<button class="btn main" data-act="bForm">+ Add a birthday</button>'}
-    <p class="muted small">Birthdays show on the calendar every year. Reminders arrive as phone notifications.</p></main>`, 'more');
+    <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders arrive as phone notifications.</p></main>`, 'more');
 };
 
 S.desserts = () => {
@@ -3151,7 +3230,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
+const PARENT = { labAdd: 'health', labDoc: 'health', bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3215,7 +3294,7 @@ root.addEventListener('click', (e) => {
     case 'dAdd': { const v = document.getElementById('dNew')?.value.trim(); if (v && !DESSERTS.includes(v)) DESSERTS.push(v); return render(); }
     case 'bForm': st.bdayForm = !st.bdayForm; return render();
     case 'bLead': st.bdayLead[d.k] = !st.bdayLead[d.k]; return render();
-    case 'bSave': { const name = document.getElementById('bName')?.value.trim(), date = document.getElementById('bDate')?.value; if (!name || !date) return toast('Type a name and pick the birthday.'); st.birthdays.push({ name, date }); st.bdayForm = false; toast(`${name}'s birthday is on your calendar every year.`); return render(); }
+    case 'bSave': { const name = document.getElementById('bName')?.value.trim(), date = document.getElementById('bDate')?.value; if (!name || !/^\d{4}-\d\d-\d\d$/.test(date || '')) return toast('Type a name and pick the birthday, with the year they were born.'); st.birthdays.push({ name, date }); st.bdayForm = false; toast(`${name}'s birthday is on your calendar every year.`); return render(); }
     case 'addRepeat': a.series = d.r; return render();
     case 'dayNote': { st.dayNotes = st.dayNotes || {}; st.dayNotes[st.sel] = 'Church potluck: bring the pecan pie.'; toast('Added an example. In the app you type a note for the whole day.'); return render(); }
     case 'calView': st.calView = d.v; return render();
@@ -3331,6 +3410,16 @@ root.addEventListener('click', (e) => {
     case 'tag': st.tag = d.t; return render();
     case 'htab': st.htab = d.t; return render();
     case 'labMode': st.labMode = d.m; return render();
+    case 'labAddOpen': return go('labAdd', { labAdd: { how: null, got: null, date: TODAY, who: 'Dr. Patel' } });
+    case 'labHow': st.labAdd.how = d.h || null; st.labAdd.got = null; return render();
+    case 'labWho': st.labAdd.who = d.w; return render();
+    case 'labSrc': st.labAdd.got = d.s; if (st.labAdd.how === 'read') toast(d.s === 'pdf' ? 'Read the PDF.' : 'Read the photo.'); return render();
+    case 'labNewTest': st.labAdd.newTest = !st.labAdd.newTest; return render();
+    case 'labRange': return toast('In the app you type the range printed on this report. It is used from then on.');
+    case 'labSave': { const how = st.labAdd.how; st.htab = 'labs'; toast(how === 'keep' ? 'Kept. Find it under Reports kept.' : 'Saved. Values outside the range on the report are marked High or Low.'); return go('health'); }
+    case 'labView': return go('labDoc', { labDoc: d.k != null ? { k: Number(d.k) } : { i: Number(d.i) } });
+    case 'labReadKept': return go('labAdd', { labAdd: { how: 'read', got: 'photo', date: LAB_KEPT[Number(d.k)].date, who: LAB_KEPT[Number(d.k)].who } });
+    case 'labDocDelete': toast('In the app this asks first, then deletes only the report. The numbers stay.'); st.htab = 'labs'; return go('health');
     case 'labPick': st[d.k] = Number(d.i); return render();
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();
