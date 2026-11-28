@@ -8,7 +8,7 @@
 
 **Gate (she does it alone, on her phone):** adds items to her list, taps **Find this week's deals**, and reads the list grouped by store; checks items off in the store.
 
-**The prototype shows** More → Food with the **Groceries | Recipe box** toggle, the list, her 4 stores with their rules, **Find this week's deals**, **Fewer stops**, and the recipe search. This plan fills in what it doesn't show yet (section 10). Those screens go into the prototype once Jen answers the questions in section 11.
+**The prototype shows** More → Food with the **Groceries | Recipe box** toggle, the list, her 4 stores with their rules, **Find this week's deals**, **Fewer stops**, and the recipe search. This plan fills in what it doesn't show yet (section 10).
 
 ---
 
@@ -52,7 +52,6 @@ The Worker keeps a monthly limit and stops searching once it's reached (section 
 - **Anything**: any deal here counts.
 - **Deals only**: same for deals; it also means this store is never her usual store.
 - **BOGO only**: only buy-one-get-one deals here.
-- **No meat**: any deal except meat. (Lifehack guesses meat from the name, like chicken, beef, pork or ground turkey. She can change it on any item: **This is meat** / **Not meat**.)
 
 Each item goes to the store with the best deal her rules allow; a BOGO counts as half price. **Usual store:** one store is marked **usual store**, and items with no deal go there: "No deal this week for: Milk. These go to your usual store, Walmart."
 
@@ -88,7 +87,7 @@ Each item goes to the store with the best deal her rules allow; a BOGO counts as
 >
 > Checked Wed 12/02/2026. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search. Check prices at the store.
 
-- **Add an item** suggests as she types, from things she has bought before (most often first), the way **Find a test** works in Lab results. A suggestion keeps the item's quantity, note and meat setting from last time. Each item can have a **quantity** ("2 lb", "1 dozen") and a **note** ("the store brand").
+- **Add an item** suggests as she types, from things she has bought before (most often first), the way **Find a test** works in Lab results. A suggestion keeps the item's quantity and note from last time. Each item can have a **quantity** ("2 lb", "1 dozen") and a **note** ("the store brand").
 - **In the store** she taps an item's box to check it off. It moves to **Got it** at the bottom of that store's list, with **Undo**. **Clear what I got** empties them; anything still checked the next morning clears by itself.
 - **Buy again** lists her regular items (bought 3 or more times), each with **Add**.
 - The store lists stay as they were last checked, even without a signal in the store. **Check deals again** re-matches her list against this week's saved deals (it doesn't search again, so it costs nothing).
@@ -118,12 +117,12 @@ As in the prototype: a search box (**Title, ingredient or tag**), her recipes, a
 
 | Record | Fields |
 | --- | --- |
-| `grocery_item` | name, qty, note, meat (guessed or set), status (`need`, `got`), gotAt, timesBought, lastBought, fromRecipeId |
+| `grocery_item` | name, qty, note, status (`need`, `got`), gotAt, timesBought, lastBought, fromRecipeId |
 | `grocery_store` | chain (`walmart`, `publix`, `foodcity`, `aldi`, `dollargeneral`), rule, usual, order |
 | `grocery_settings` | fewerStops |
 | `recipe` | title, ingredients[] (text, plus parsed name and qty), steps[], servings, time, tags[], notes, source (`link` with its address, `photo`, `typed`), photoFileIds[] |
 
-**New logic in `js/core/`, with tests:** `grocery.js` (the store plan: rules, best allowed deal, BOGO at half, usual store, Fewer stops, the meat guess, deal matching, the next-morning clear) and `recipes.js` (splitting "2 cups flour" into quantity and name, search, splitting read text into ingredients and steps). The prototype's `groceryPlan()` moves into `grocery.js`, and the prototype uses the real one, as it does for the other screens.
+**New logic in `js/core/`, with tests:** `grocery.js` (the store plan: rules, best allowed deal, BOGO at half, usual store, Fewer stops, deal matching, the next-morning clear) and `recipes.js` (splitting "2 cups flour" into quantity and name, search, splitting read text into ingredients and steps). The prototype's `groceryPlan()` moves into `grocery.js`, and the prototype uses the real one, as it does for the other screens.
 
 **Shared data the Worker keeps in plain form** (not household data). One new numbered migration file, `0007_groceries.js`, plus its line in `migrations/index.js`:
 
@@ -183,7 +182,7 @@ Never paste the key to Claude or into the chat. It goes straight into Cloudflare
 
 ## 8. Tests (GitHub Actions)
 
-Store plan rules (each rule, BOGO at half, usual store, Fewer stops, no deal anywhere); the meat guess; deal matching (exact, loose, never into a disallowed store); the next-morning clear; quantity and name from ingredient lines; splitting read text into ingredients and steps; recipe search; the recipe page reader against saved sample pages; Fix 21's import limits (private addresses, redirects, size, time); the AI answer check (bad prices and dates dropped); the weekly schedule, only wanted stores, and the monthly limit; behavior with the secret missing; the migration applies cleanly. The AI is replaced by a fake server in tests, so tests never spend money.
+Store plan rules (each rule, BOGO at half, usual store, Fewer stops, no deal anywhere); deal matching (exact, loose, never into a disallowed store); the next-morning clear; quantity and name from ingredient lines; splitting read text into ingredients and steps; recipe search; the recipe page reader against saved sample pages; Fix 21's import limits (private addresses, redirects, size, time); the AI answer check (bad prices and dates dropped); the weekly schedule, only wanted stores, and the monthly limit; behavior with the secret missing; the migration applies cleanly. The AI is replaced by a fake server in tests, so tests never spend money.
 
 ---
 
@@ -201,22 +200,21 @@ Each step is usable by itself, so it can merge on its own if wanted.
 
 **Done Nov 28:** her 4 stores (Walmart as usual store, Publix, Food City, Aldi), deals only from the weekly ads, "No deal this week" items going to the usual store, Fewer stops for deals saving under $1, and the note that her list isn't sent anywhere.
 
-Still to add, once section 11 is answered (everything the Food screen shows now stays):
+Still to add before building (everything the Food screen shows now stays):
 
 - quantities and notes on list items, suggestions as she types, check-off with **Got it** and **Undo**, **Buy again**;
 - **Add a store** (with Dollar General), **Remove**, and a store's rule screen with **Make this my usual store**;
-- the meat setting on an item;
 - a recipe screen (in place of today's "In the app…" message) with **Add to my list**, and the three add flows (link, photo with **Just keep the photo**, typed) in place of "coming soon";
 - **See the recipe** on a dessert.
 
 ---
 
-## 11. Open questions for Jen
+## 11. Questions for Jen (all answered Nov 28)
 
 1. ~~AI model~~ **Answered Nov 28:** not Opus. Haiku 5.5 first, Sonnet 5.5 if Haiku misses too many (section 1). The monthly limit is $5.
-2. **Usual store:** is Walmart where she buys things that aren't on sale?
-3. **Today:** should Today show "Shopping list · 6 items" when the list isn't empty? The plan leaves it off Today.
-4. **"No meat":** does that mean "don't buy meat at this store"? That's how the prototype works (it's on Aldi in the sample).
+2. ~~Usual store~~ **Answered Nov 28:** Walmart is where items with no deal go.
+3. ~~Today~~ **Answered Nov 28:** no shopping card on Today. The list lives in More → Food.
+4. ~~"No meat"~~ **Answered Nov 28:** dropped at Jen's request (it meant "I don't buy meat there"). The rules are Anything, Deals only and BOGO only.
 
 ---
 

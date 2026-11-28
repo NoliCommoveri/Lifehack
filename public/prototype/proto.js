@@ -49,8 +49,7 @@ const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
 // There are no regular prices: an item with no deal goes to her usual store.
 const STORES = [{ id: 'w', name: 'Walmart', src: 'Rollbacks, found by AI' }, { id: 'p', name: 'Publix', src: 'weekly ad, found by AI' }, { id: 'f', name: 'Food City', src: 'weekly ad, found by AI' }, { id: 'a', name: 'Aldi', src: 'weekly ad, found by AI' }];
 const USUAL = 'w';
-const RULES = ['Anything', 'Deals only', 'BOGO only', 'No meat'];
-const MEAT = new Set(['Chicken thighs']);
+const RULES = ['Anything', 'Deals only', 'BOGO only'];
 const PRICES = {
   'Chicken thighs': { f: [1.99, 'Sale', '/lb', 1.0], p: [2.29, 'Sale', '/lb', 0.7] },
   Bananas: { a: [0.44, 'Sale', '/lb', 0.1] },
@@ -125,7 +124,7 @@ const st = {
   bible: { testament: 'ot', book: null,
     marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
     log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
-  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { w: 'Anything', p: 'BOGO only', f: 'Deals only', a: 'No meat' }, gSearched: false, gFewer: false, rSearch: '',
+  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { w: 'Anything', p: 'BOGO only', f: 'Deals only', a: 'Anything' }, gSearched: false, gFewer: false, rSearch: '',
   payoff: { amt: 1000, card: 1, months: 6 },
   name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
@@ -337,7 +336,7 @@ S.food = () => {
   return shell('Food', 'cart', `<main class="screen">${toggle}${st.foodTab === 'groc' ? groceriesHtml() : recipesHtml()}</main>`, 'more');
 };
 function groceryPlan() {
-  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'No meat') return !MEAT.has(item); if (r === 'BOGO only') return tag === 'BOGO'; return true; };
+  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'BOGO only') return tag === 'BOGO'; return true; };
   const eff = (pr) => (pr[1] === 'BOGO' ? pr[0] / 2 : pr[0]);
   const chosen = {}, noDeal = [];
   for (const item of st.gList) {
