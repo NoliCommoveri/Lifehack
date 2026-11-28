@@ -45,17 +45,18 @@ const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36],
 const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
 const BOOKS = OT.concat(NT);
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
-// Groceries: a sample week of prices per store ([price, tag, unit]).
-const STORES = [{ id: 'k', name: 'Kroger', src: "Kroger's API" }, { id: 'p', name: 'Publix', src: 'AI web search' }, { id: 'w', name: 'Walmart', src: 'AI web search' }];
+// Groceries: a sample week of deals from each store's weekly ad ([price, tag, unit, saves]).
+// There are no regular prices: an item with no deal goes to her usual store.
+const STORES = [{ id: 'w', name: 'Walmart', src: 'Rollbacks, found by AI' }, { id: 'p', name: 'Publix', src: 'weekly ad, found by AI' }, { id: 'f', name: 'Food City', src: 'weekly ad, found by AI' }, { id: 'a', name: 'Aldi', src: 'weekly ad, found by AI' }];
+const USUAL = 'w';
 const RULES = ['Anything', 'Deals only', 'BOGO only', 'No meat'];
 const MEAT = new Set(['Chicken thighs']);
 const PRICES = {
-  'Chicken thighs': { k: [1.99, 'Sale', '/lb'], p: [2.29, 'Sale', '/lb'], w: [2.17, '', '/lb'] },
-  Bananas: { k: [0.49, 'Sale', '/lb'], p: [0.69, '', '/lb'], w: [0.52, '', '/lb'] },
-  Milk: { k: [2.99, '', ''], p: [3.49, '', ''], w: [2.84, '', ''] },
-  Eggs: { k: [3.49, 'Sale', ''], p: [3.99, '', ''], w: [3.62, '', ''] },
-  Cereal: { k: [3.99, '', ''], p: [4.99, 'BOGO', ''], w: [3.48, '', ''] },
-  'Pasta sauce': { k: [2.79, '', ''], p: [3.49, 'BOGO', ''], w: [2.68, '', ''] },
+  'Chicken thighs': { f: [1.99, 'Sale', '/lb', 1.0], p: [2.29, 'Sale', '/lb', 0.7] },
+  Bananas: { a: [0.44, 'Sale', '/lb', 0.1] },
+  Eggs: { f: [2.99, 'Sale', '', 0.8] },
+  Cereal: { p: [4.99, 'BOGO', '', 4.99], w: [3.48, 'Rollback', '', 0.5] },
+  'Pasta sauce': { p: [3.49, 'BOGO', '', 3.49], a: [1.89, 'Sale', '', 0.4] },
 };
 const RECIPES = [
   { name: "Grandma's pound cake", from: 'From a photo', tags: 'cake, dessert' },
@@ -124,7 +125,7 @@ const st = {
   bible: { testament: 'ot', book: null,
     marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
     log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
-  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { k: 'No meat', p: 'BOGO only', w: 'Anything' }, gSearched: false, gFewer: false, rSearch: '',
+  foodTab: 'groc', gList: ['Chicken thighs', 'Bananas', 'Milk', 'Eggs', 'Cereal', 'Pasta sauce'], gRules: { w: 'Anything', p: 'BOGO only', f: 'Deals only', a: 'No meat' }, gSearched: false, gFewer: false, rSearch: '',
   payoff: { amt: 1000, card: 1, months: 6 },
   name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
@@ -336,43 +337,44 @@ S.food = () => {
   return shell('Food', 'cart', `<main class="screen">${toggle}${st.foodTab === 'groc' ? groceriesHtml() : recipesHtml()}</main>`, 'more');
 };
 function groceryPlan() {
-  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'No meat') return !MEAT.has(item); if (r === 'BOGO only') return tag === 'BOGO'; if (r === 'Deals only') return !!tag; return true; };
+  const ok = (sid, item, tag) => { const r = st.gRules[sid]; if (r === 'No meat') return !MEAT.has(item); if (r === 'BOGO only') return tag === 'BOGO'; return true; };
   const eff = (pr) => (pr[1] === 'BOGO' ? pr[0] / 2 : pr[0]);
-  const pick = {}, skipped = [];
+  const chosen = {}, noDeal = [];
   for (const item of st.gList) {
-    const P = PRICES[item];
-    const opts = P ? STORES.filter((x) => P[x.id] && ok(x.id, item, P[x.id][1])).map((x) => ({ sid: x.id, pr: P[x.id] })).sort((a, b) => eff(a.pr) - eff(b.pr)) : [];
-    if (opts.length) pick[item] = opts; else skipped.push(item);
+    const P = PRICES[item] || {};
+    const opts = STORES.filter((x) => P[x.id] && ok(x.id, item, P[x.id][1])).map((x) => ({ sid: x.id, pr: P[x.id] })).sort((a, b) => eff(a.pr) - eff(b.pr));
+    if (opts.length) chosen[item] = opts[0]; else { chosen[item] = { sid: USUAL, pr: null }; noDeal.push(item); }
   }
-  const chosen = {};
-  for (const i of Object.keys(pick)) chosen[i] = pick[i][0];
-  if (st.gFewer) { // move a lone item to a store she's already going to, if it costs under $1 more
+  if (st.gFewer) { // a lone deal that saves under $1 is bought at a store she's already going to
     const counts = {};
     for (const c of Object.values(chosen)) counts[c.sid] = (counts[c.sid] || 0) + 1;
     for (const i of Object.keys(chosen)) {
       const c = chosen[i];
-      if (counts[c.sid] !== 1) continue;
-      const alt = pick[i].find((o) => o.sid !== c.sid && counts[o.sid] > 0 && eff(o.pr) - eff(c.pr) < 1);
-      if (alt) { counts[c.sid]--; counts[alt.sid]++; chosen[i] = alt; }
+      if (!c.pr || counts[c.sid] !== 1 || c.pr[3] >= 1) continue;
+      const to = counts[USUAL] ? USUAL : Object.keys(counts).filter((k) => k !== c.sid && counts[k] > 0).sort((x, y) => counts[y] - counts[x])[0];
+      if (!to) continue;
+      const there = PRICES[i] && PRICES[i][to];
+      counts[c.sid]--; counts[to]++; chosen[i] = { sid: to, pr: there && ok(to, i, there[1]) ? there : null };
     }
   }
-  const plan = STORES.map((x) => ({ store: x.name, rule: st.gRules[x.id], items: Object.keys(chosen).filter((i) => chosen[i].sid === x.id).map((i) => ({ name: i, pr: chosen[i].pr })) })).filter((g) => g.items.length);
-  return { plan, skipped };
+  const plan = STORES.map((x) => ({ store: x.name, items: Object.keys(chosen).filter((i) => chosen[i].sid === x.id).map((i) => ({ name: i, pr: chosen[i].pr })) })).filter((g) => g.items.length);
+  return { plan, noDeal };
 }
 function groceriesHtml() {
-  const { plan, skipped } = groceryPlan();
-  const tag = (t) => (t === 'BOGO' ? '<span class="pill due">BOGO</span>' : t ? '<span class="pill paid">Sale</span>' : '<span class="muted small">Regular</span>');
+  const { plan, noDeal } = groceryPlan();
+  const usual = STORES.find((x) => x.id === USUAL).name;
+  const tag = (t) => (t === 'BOGO' ? '<span class="pill due">BOGO</span>' : `<span class="pill paid">${esc(t)}</span>`);
   return `<section class="card stack"><p class="label">Shopping list</p>
       <div class="row" style="flex-wrap:nowrap"><input id="gItem" class="input" placeholder="Add an item" aria-label="Add an item" autocomplete="off"><button class="btn" style="flex:0" data-act="gAdd">Add</button></div>
       ${st.gList.map((g, i) => `<div class="kv"><span>${esc(g)}</span><button class="link" data-act="gRemove" data-i="${i}">Remove</button></div>`).join('')}</section>
     <section class="card"><p class="label">My stores and rules</p>
-      ${STORES.map((x) => `<button class="evrow" data-act="gRule" data-s="${x.id}"><span class="what">${esc(x.name)}<div class="muted small" style="font-weight:400">Deals from ${esc(x.src)}</div></span><span class="pill paid">${esc(st.gRules[x.id])}</span></button>`).join('')}
+      ${STORES.map((x) => `<button class="evrow" data-act="gRule" data-s="${x.id}"><span class="what">${esc(x.name)}${x.id === USUAL ? ' · usual store' : ''}<div class="muted small" style="font-weight:400">Deals from its ${esc(x.src)}</div></span><span class="pill paid">${esc(st.gRules[x.id])}</span></button>`).join('')}
       <p class="muted small">Tap a rule to change it.</p></section>
     <button class="btn main" data-act="gSearch">${st.gSearched ? 'Check deals again' : "Find this week's deals"}</button>
-    ${st.gSearched ? `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><div><strong>Fewer stops</strong><div class="muted small">Moves a lone item to a store you're already going to, if it costs under $1 more.</div></div><button class="chip" style="flex:0" data-act="gFewer" aria-pressed="${st.gFewer}">${st.gFewer ? 'On' : 'Off'}</button></div>
-      ${plan.map((g) => `<div><p class="label" style="margin:0.6rem 0 0">${esc(g.store)} · ${g.items.length} item${g.items.length > 1 ? 's' : ''}</p>${g.items.map((it) => `<div class="kv"><span>${esc(it.name)} ${tag(it.pr[1])}</span><span class="money">$${it.pr[0].toFixed(2)}${esc(it.pr[2])}</span></div>`).join('')}</div>`).join('')}
-      ${skipped.length ? `<div class="note" style="margin:0">No price found yet for: ${esc(skipped.join(', '))}. These go to your usual store.</div>` : ''}
-      <p class="muted small" style="margin:0">Checked Wed ${esc(shortDate('2026-12-02'))}. Kroger from Kroger's API; Publix and Walmart from a weekly AI web search, saved until their ads change. Check prices at the store.</p></section>` : ''}`;
+    ${st.gSearched ? `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><div><strong>Fewer stops</strong><div class="muted small">A lone deal that saves under $1 is bought at a store you're already going to.</div></div><button class="chip" style="flex:0" data-act="gFewer" aria-pressed="${st.gFewer}">${st.gFewer ? 'On' : 'Off'}</button></div>
+      ${plan.map((g) => `<div><p class="label" style="margin:0.6rem 0 0">${esc(g.store)} · ${g.items.length} item${g.items.length > 1 ? 's' : ''}</p>${g.items.map((it) => `<div class="kv"><span>${esc(it.name)} ${it.pr ? tag(it.pr[1]) : '<span class="muted small">No deal this week</span>'}</span><span class="money">${it.pr ? `$${it.pr[0].toFixed(2)}${esc(it.pr[2])}` : ''}</span></div>`).join('')}</div>`).join('')}
+      ${noDeal.length ? `<div class="note" style="margin:0">No deal this week for: ${esc(noDeal.join(', '))}. These go to your usual store, ${esc(usual)}.</div>` : ''}
+      <p class="muted small" style="margin:0">Checked ${esc(shortDate('2026-12-02'))}. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search and saved until the ads change. Your list isn't sent anywhere. Check prices at the store.</p></section>` : ''}`;
 }
 function recipesHtml() {
   const q = st.rSearch.trim().toLowerCase();
