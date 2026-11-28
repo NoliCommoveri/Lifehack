@@ -32,6 +32,12 @@ const WORDS = {
   grocery_settings: { thing: 'grocery settings', name: () => '' },
   recipe: { thing: 'recipe', name: (d) => d.title },
   desserts: { thing: 'dessert list', name: () => '' },
+  birthdays: { thing: 'birthday', name: (d) => d.name },
+  bible: { thing: 'Bible study book', name: (d) => d.book },
+  procedures: { thing: 'surgery or procedure', name: (d) => d.what },
+  labs: { thing: 'lab report', name: (d) => (d.date ? mdy(d.date) : '') },
+  expenses: { thing: 'expense', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}` : '') },
+  dessert_deliveries: { thing: 'dessert delivery', name: (d) => (d.date ? mdy(d.date) : '') },
 };
 // Records that are bookkeeping, not her information: never listed.
 const QUIET = new Set(['activity', 'problems']);
@@ -56,6 +62,22 @@ export function mergeInto(last, entry) {
   const added = /^Added/.test(last.what);
   if (/^Deleted/.test(entry.what)) return added ? { drop: true } : { ...entry };
   return { ...entry, what: added ? entry.what.replace(/^Changed/, 'Added') : entry.what };
+}
+
+// What sync set aside on one of her phones (Session 1 step 3), for the helper's Her phones
+// screen: [{ table, why: 'too_big' | 'refused' | 'wont_open' }] -> one line per kind.
+export function heldLines(list) {
+  const counts = new Map();
+  for (const h of list || []) { const k = `${h.why}|${h.why === 'wont_open' ? '' : h.table}`; counts.set(k, (counts.get(k) || 0) + 1); }
+  return [...counts].map(([k, n]) => {
+    const [why, table] = k.split('|');
+    if (why === 'wont_open') return n === 1 ? "1 change from another phone that this phone can't open yet." : `${n} changes from other phones that this phone can't open yet.`;
+    const thing = (WORDS[table] || { thing: 'record' }).thing;
+    const one = `${/^[aeiou]/.test(thing) ? 'An' : 'A'} ${thing}`;
+    const many = `${n} ${/s$/.test(thing) ? thing : thing + 's'}`;
+    if (why === 'too_big') return n === 1 ? `${one} is too big to sync.` : `${many} are too big to sync.`;
+    return n === 1 ? `${one} wasn't taken by the server.` : `${many} weren't taken by the server.`;
+  });
 }
 
 // Newest first, the last `days` days.

@@ -298,7 +298,12 @@ async function replaceRecovery(request, env) {
 }
 
 // Push changes, then pull everything after the device's cursor (Fix 5).
-// A change only replaces the stored record if its edit stamp (hlc) is newer.
+// A change only replaces the stored record if its edit stamp (hlc) is newer, and, when it
+// says which version it was changed from (base: a stamp, '' for a new record), only if that
+// is still the stored one (Session 1 step 7: the phone merges and sends it again).
+// Session 1: the answer lists the version kept for every change turned down (rejected), so the
+// phone can show it, and the ids of changes it can't take (refused: too big or malformed),
+// which the phone sets aside. One bad change no longer fails the whole request.
 async function sync(request, env) {
   const dev = await authDevice(request, env);
   const { text: sent, data: b } = await bodyText(request);
@@ -307,29 +312,42 @@ async function sync(request, env) {
   if (changes.length > MAX_CHANGES) fail(413, 'too_many_changes');
   if (dev.kind === 'helper' && changes.length && b.helperEdit !== true) fail(403, 'helper_read_only');
 
-  const hh = dev.household_id, now = Date.now(), stmts = [];
+  const hh = dev.household_id, now = Date.now(), stmts = [], taken = [], refused = [];
   for (const c of changes) {
-    if (!ID_RE.test(c.id || '') || !HLC_RE.test(c.hlc || '')) fail(400, 'bad_change');
-    const deleted = c.deleted ? 1 : 0;
-    const ct = deleted ? null : String(c.ct || '');
-    if (!deleted && (!ct || ct.length > MAX_CT)) fail(400, 'bad_change');
+    const id = c && typeof c.id === 'string' && ID_RE.test(c.id) ? c.id : null;
+    const deleted = c?.deleted ? 1 : 0;
+    const ct = deleted ? null : typeof c?.ct === 'string' ? c.ct : '';
+    const base = c?.base === undefined || c?.base === null ? null : c.base;
+    const ok = id && typeof c.hlc === 'string' && HLC_RE.test(c.hlc) && (deleted || (ct && ct.length <= MAX_CT))
+      && (base === null || base === '' || (typeof base === 'string' && HLC_RE.test(base)));
+    if (!ok) { if (typeof c?.id === 'string') refused.push(c.id.slice(0, 64)); continue; }
+    taken.push({ id, hlc: c.hlc });
     stmts.push(env.DB.prepare('UPDATE households SET seq = seq + 1 WHERE id = ?1').bind(hh));
     stmts.push(env.DB.prepare(
       `INSERT INTO records (household_id, id, seq, hlc, deleted, ct, updated_at)
        VALUES (?1, ?2, (SELECT seq FROM households WHERE id = ?1), ?3, ?4, ?5, ?6)
        ON CONFLICT (household_id, id) DO UPDATE SET seq = excluded.seq, hlc = excluded.hlc, deleted = excluded.deleted, ct = excluded.ct, updated_at = excluded.updated_at
-       WHERE excluded.hlc > records.hlc`).bind(hh, c.id, c.hlc, deleted, ct, now));
+       WHERE excluded.hlc > records.hlc AND (?7 IS NULL OR records.hlc = ?7)`).bind(hh, id, c.hlc, deleted, ct, now, base));
   }
   // The app version it runs, for the helper's screen (Fix 19).
   const version = typeof b.appVersion === 'string' && /^[\w.-]{1,20}$/.test(b.appVersion) ? b.appVersion : null;
   stmts.push(env.DB.prepare('UPDATE devices SET last_sync_at = ?1, app_version = COALESCE(?3, app_version) WHERE id = ?2').bind(now, dev.id, version));
   await env.DB.batch(stmts);
 
+  // Which changes were turned down: the stored stamp isn't the one sent. Send back what's kept.
+  const rejected = [];
+  if (taken.length) {
+    const { results: kept } = await env.DB.prepare('SELECT id, hlc, deleted, ct FROM records WHERE household_id = ?1 AND id IN (SELECT value FROM json_each(?2))')
+      .bind(hh, JSON.stringify(taken.map((t) => t.id))).all();
+    const sentHlc = new Map(taken.map((t) => [t.id, t.hlc]));
+    for (const r of kept) if (r.hlc !== sentHlc.get(r.id)) rejected.push({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct });
+  }
+
   const { results } = await env.DB.prepare('SELECT id, seq, hlc, deleted, ct FROM records WHERE household_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3')
     .bind(hh, cursor, PULL_LIMIT + 1).all();
   const more = results.length > PULL_LIMIT;
   const page = results.slice(0, PULL_LIMIT).map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct, seq: r.seq }));
-  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page });
+  const out = JSON.stringify({ cursor: page.length ? page[page.length - 1].seq : cursor, more, changes: page, rejected, refused });
   await countUsage(env, sent.length, out.length);
   return new Response(out, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
