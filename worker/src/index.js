@@ -5,7 +5,7 @@
 import { schemaReady } from './gate.js';
 import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
-import { checkStale } from './alerts.js';
+import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -167,6 +167,8 @@ const ROUTES = {
   'POST /api/push/test': pushTest,
   'GET /api/reminders': remindersStatus,
   'POST /api/reminders': remindersReplace,
+  'POST /api/help': helpAsk,
+  'GET /api/help': helpList,
 };
 
 // Invite-only: needs SETUP_SECRET. The phone has already made the household key and
@@ -465,4 +467,27 @@ async function remindersReplace(request, env) {
   stmts.push(env.DB.prepare('DELETE FROM reminder_queue WHERE sent_at IS NOT NULL AND sent_at < ?1').bind(now - 7 * 24 * HOUR));
   await env.DB.batch(stmts);
   return json({ ok: true, queued: list.length });
+}
+
+// ---------- the Help button (Phase 3) ----------
+// Her phone sends only the name of the screen she was on. Every helper phone with alerts on
+// gets a push; the row is kept for the helper's screen and /ops.
+const SCREEN_RE = /^[A-Za-z][A-Za-z ,'-]{0,39}$/;
+async function helpAsk(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'help:' + dev.id, 10, HOUR);
+  const b = await body(request, 4096);
+  const screen = typeof b.screen === 'string' && SCREEN_RE.test(b.screen) ? b.screen : 'Lifehack';
+  const out = await pushHelpers(env, dev.household_id, { title: HELP_TITLE, body: helpText(screen), tag: 'help' }, { fetchFn: env.pushFetch || fetch });
+  await env.DB.prepare('INSERT INTO help_requests (household_id, device_id, screen, at, reached) VALUES (?1, ?2, ?3, ?4, ?5)')
+    .bind(dev.household_id, dev.id, screen, Date.now(), out.reached).run();
+  return json({ ok: true, ...out });
+}
+
+// The last few times she asked, for the helper's Her phones screen.
+async function helpList(request, env) {
+  const dev = await authDevice(request, env);
+  const { results } = await env.DB.prepare('SELECT screen, at, reached FROM help_requests WHERE household_id = ?1 AND at > ?2 ORDER BY at DESC LIMIT 5')
+    .bind(dev.household_id, Date.now() - 30 * 24 * HOUR).all();
+  return json({ requests: results.map((r) => ({ screen: r.screen, at: r.at, reached: r.reached })) });
 }

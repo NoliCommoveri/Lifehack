@@ -12,10 +12,12 @@ import schema from './0001_schema.js';
 import syncUsage from './0002_sync_usage.js';
 import reminders from './0003_reminders.js';
 import helperAlerts from './0004_helper_alerts.js';
+import helpRequests from './0005_help_requests.js';
 
 export const MIGRATIONS = [
   { id: '0001', name: 'schema', sql: schema },
   { id: '0002', name: 'sync_usage', sql: syncUsage },
   { id: '0003', name: 'reminders', sql: reminders },
   { id: '0004', name: 'helper_alerts', sql: helperAlerts },
+  { id: '0005', name: 'help_requests', sql: helpRequests },
 ];

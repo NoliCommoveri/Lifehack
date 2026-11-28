@@ -109,7 +109,7 @@ const st = {
   ptoAdd: null, ptoDetail: null,
   meds: [
     { name: 'Vitamin D 2000 IU', how: '1 a day', last: '2026-10-16', qty: 60, perDay: 1 },
-    { name: 'Allergy tablet 10 mg', how: '1 at bedtime', last: '2026-11-04', qty: 55, perDay: 1 },
+    { name: 'Allergy tablet 10 mg', how: '1 at bedtime', last: '2026-11-04', qty: 34, perDay: 1, for: 'Allergies', from: 'Dr. Patel' },
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', year: '2022' }, { what: 'Gallbladder removal', who: 'General surgeon', year: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', year: '2015' }],
@@ -739,15 +739,21 @@ function sugarHtml() {
     <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
-      <p class="muted small">Sample range 80–130. In the app this comes from your doctor.</p>
-      <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>`;
+      <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
+    <button class="icard" data-act="sugarNumbers">${icon('drop', 28)}<div class="body"><div class="title">Your numbers from your doctor</div><div class="muted">Range 80–130 · alert under 70 or over 250</div></div><span class="chev">${icon('chevron')}</span></button>`;
 }
 
 function medsHtml() {
-  return st.meds.map((m, i) => `<section class="card stack"><div class="title">${esc(m.name)}</div><div class="muted">${esc(m.how)} · last filled ${esc(shortDate(m.last))}</div>
-    <div>Runs out about <strong>${esc(shortDate(runsOut(m)))}</strong></div><button class="btn2" data-act="filled" data-i="${i}">Filled today</button></section>`).join('')
-    + `<button class="btn2" data-act="print" data-what="your medication list">Print my list</button>
-    <p class="muted small">Refill reminders only. They never name the medicine on your lock screen.</p>`;
+  const rows = st.meds.map((m, i) => ({ m, i, out: runsOut(m) })).sort((a, b) => a.out.localeCompare(b.out));
+  return `<button class="btn main" data-act="medAdd">${icon('plus', 24)} Add a medicine</button>`
+    + rows.map(({ m, i, out }) => { const left = daysBetween(TODAY, out), soon = left <= 7; return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap;justify-content:space-between"><div class="title">${esc(m.name)}</div>${soon ? '<span class="pill due">Refill soon</span>' : ''}</div>
+    <div class="muted">${esc(m.how)}${m.for ? ' · for ' + esc(m.for) : ''}</div>
+    <div>Runs out about <strong>${esc(shortDate(out))}</strong> · ${left} ${left === 1 ? 'day' : 'days'} left</div>
+    <div class="muted small">Last filled ${esc(shortDate(m.last))}, ${m.qty}${m.from ? ` · From ${esc(m.from)} · Walgreens` : ''}</div>
+    <div class="row"><button class="btn2" data-act="filled" data-i="${i}">Filled today</button><button class="btn2" data-act="medAdd">Change</button></div></section>`; }).join('')
+    + `<section class="card"><div class="kv"><span>Allergies</span><strong>Penicillin</strong></div></section>
+    <button class="btn2" data-act="print" data-what="your medicine list, with your allergies, what each is for, who prescribed it and your pharmacy">Print my list</button>
+    <p class="muted small">Refill reminders only, never reminders to take a dose. They say just "A refill is coming up", so the medicine's name never shows on your lock screen.</p>`;
 }
 
 // ---------- lab results (sample numbers; ranges as printed on the report) ----------
@@ -934,6 +940,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · Ooltewah, TN</div><button class="btn2" data-act="soon" data-what="Using where you are now">Use where I am now</button></section>
   <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${[10, 15, 20, 30, 45].map((m) => `<button class="chip" aria-pressed="${m === BUFFER}" data-act="noop">${m} min</button>`).join('')}</div></section>
   <section class="card stack"><p class="label">Syncing</p><div>Syncing</div><button class="btn2" data-act="soon" data-what="Phones and tablets">Phones and tablets</button></section>
+  <button class="icard" data-go="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">Every change made from a helper's phone</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
     <p class="small muted">What this phone sent and got while syncing. Lifehack should use under 2 MB a month.</p></section>
@@ -952,18 +959,26 @@ S.reminders = () => shell('Reminders', 'bell', `<main class="screen">
   <section class="card"><div class="line"><span>Reminders waiting</span><strong>4</strong></div><div class="line"><span>Next one</span><strong>${esc(shortDate('2026-12-06'))}, 8:00 am</strong></div></section>
   <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am". Open Lifehack to see the rest.</p></main>`, 'settings');
 
+// Settings → Activity: changes made from a helper's phone (Fix 7). Sample entries.
+S.activity = () => shell('Activity', 'list', `<main class="screen">
+  <p>Every change made from a helper's phone, like Jen's, in the last 90 days. Changes you make yourself aren't listed.</p>
+  <section class="card">${[['Added the calendar item “Dr. Nguyen eye exam”', '12/01/2026, 7:12 pm'], ['Changed the medicine “Fish oil 1000 mg”', '12/01/2026, 7:05 pm'], ['Added the contact “Walgreens”', '11/29/2026, 4:40 pm']]
+    .map(([w, t]) => `<div class="kv"><span>${esc(w)}<br><span class="muted small">by Jen · ${esc(t)}</span></span></div>`).join('')}</section>
+  <p class="small muted">Looking at your information isn't listed, only changes. A helper phone opens looking only, so it doesn't change things by accident.</p></main>`, 'settings');
+
 // What the helper's phone shows (Fix 19). Sample numbers.
-S.herPhones = () => shell('Her phones', 'phone', `<main class="screen">
-  <section class="note small" style="margin:0">This is <strong>Jen's</strong> phone's view. Jen also gets an alert if her phone hasn't synced in 2 days, or a reminder didn't reach it.</section>
+S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div class="helperbar on"><span>Making changes for her. Each one shows in her Activity.</span><button class="btn2" data-act="editMode">Done</button></div>` : `<div class="helperbar"><span>Looking only</span><button class="btn2" data-act="editMode">Make changes</button></div>`}<main class="screen">
+  <section class="note small" style="margin:0">This is <strong>Jen's</strong> phone's view. Jen's phone opens looking only (the bar above); <strong>Make changes</strong> lets Jen add or change anything for her. Jen also gets an alert when she taps <strong>Help</strong>, if her phone hasn't synced in 2 days, or if a reminder didn't reach it.</section>
   <section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon('phone', 28)}<h2 style="margin:0;flex:1">Samsung Galaxy S26 FE</h2></div>
     <div class="line"><span>Last synced</span><strong>${esc(shortDate(TODAY))}, 7:42 am</strong></div>
     <div class="line"><span>Lifehack version</span><strong>0.9.0</strong></div>
     <div class="line"><span>Reminders</span><strong>On</strong></div>
     <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p><p class="muted small" style="margin:0">None.</p></div></section>
+  <section class="card"><p class="label">When she asked for help</p><div class="line"><span>${esc(shortDate(TODAY))}, 9:14 am · Medications</span><strong>Reached you</strong></div></section>
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
 </main>`, 'settings');
 
-const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
+const PARENT = { bible: 'more', food: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', tithes: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', reading: 'health' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -994,7 +1009,10 @@ root.addEventListener('click', (e) => {
   const a = st.add, d = b.dataset;
   switch (d.act) {
     case 'unlock': return go('today', { locked: false });
-    case 'help': return toast(`In the app, Jen gets a message: "Mom asked for help on ${document.querySelector('.bar h1')?.textContent || 'Today'}."`);
+    case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
+    case 'medAdd': return toast('In the app: name and strength, how you take it, how many a day, how many come in a fill, the day you last filled it, when to remind you, what it\'s for, the doctor and the pharmacy.');
+    case 'sugarNumbers': return toast('In the app you (or Jen) type the range and alert numbers your doctor gave you. Lifehack never picks them.');
+    case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'soon': return toast(`${d.what} is planned for a later version.`);
     case 'pickDay': st.sel = d.d; return render();
     case 'noop': return;
