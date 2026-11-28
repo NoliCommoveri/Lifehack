@@ -7,6 +7,10 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Encryption:** encrypt everything (Fix 4), as long as it stays fast and light on data on a low-cost phone.
 - **PIN:** stays on the phone (Fix 6).
 - **Second tithe:** rolls over to the next year, and can pay for any holy day, not just the Feast (Fix 13).
+- **Platform:** a JavaScript web app, installed from Chrome. No native Android build.
+- **Address:** `lifehack.pages.dev` for now. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
+- **Her phone:** Samsung Galaxy S26 FE. Ray's phone is also a Samsung.
+- **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
 
 ---
 
@@ -18,7 +22,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 **Replace "Recovery sheet" with:**
 
-> **Recovery sheet.** At setup the app makes a separate random 256-bit **recovery key**. It never changes. The server stores the vault key wrapped with the recovery key, alongside the per-device wraps. The printed sheet holds the recovery key and the household ID as a QR code, plus the same key as 12 groups of 4 characters in case the QR won't scan. Whenever the vault key rotates, the app re-wraps the new key for the recovery key too, so the old sheet keeps working. **Settings → Recovery → Test my sheet** scans it and confirms it still opens the vault, without changing anything. Printing a new sheet makes a new recovery key and makes the old sheet stop working; the app says so before it prints.
+> **Recovery sheet.** At setup the app makes a separate random 256-bit **recovery key**. It never changes. The server stores the vault key wrapped with the recovery key, alongside the per-device wraps. The printed sheet holds the recovery key and the household ID as a QR code, plus the same key as 13 groups of 4 characters (Crockford base32, so 0/O and 1/I/L can't be confused) in case the QR won't scan. Whenever the vault key rotates, the app re-wraps the new key for the recovery key too, so the old sheet keeps working. **Settings → Recovery → Test my sheet** scans it and confirms it still opens the vault, without changing anything. Printing a new sheet makes a new recovery key and makes the old sheet stop working; the app says so before it prints.
 
 **Data model.** `vault_keys` (Worker: householdId, wrappedFor = deviceId | "recovery", wrappedKey, keyVersion).
 

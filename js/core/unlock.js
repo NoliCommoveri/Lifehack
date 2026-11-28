@@ -1,0 +1,105 @@
+// Unlocking (fingerprint via passkey PRF, or PIN) and first-time setup.
+// The household key is never stored in the clear: only wrapped by the PIN key,
+// the passkey's PRF secret, the recovery key, and this device's key pair.
+import * as c from './crypto.js';
+import { getMeta, setMeta } from './store.js';
+
+const RP_NAME = 'Lifehack';
+const PRF_SALT = new TextEncoder().encode('lifehack-unlock-v1'); // fixed: same secret every unlock
+
+// ---------- PIN wait after wrong tries (Fix 6) ----------
+// 5 free tries; then 1 minute, doubling; after 10, only fingerprint or recovery sheet.
+export async function pinWait() {
+  const f = (await getMeta('pinFails')) || { n: 0, until: 0 };
+  if (f.n >= 10) return { blocked: true };
+  return { blocked: false, waitMs: Math.max(0, f.until - Date.now()), fails: f.n };
+}
+async function recordPinFail() {
+  const f = (await getMeta('pinFails')) || { n: 0, until: 0 };
+  f.n++;
+  f.until = f.n >= 5 ? Date.now() + 60000 * 2 ** (f.n - 5) : 0;
+  await setMeta('pinFails', f);
+}
+
+export async function unlockWithPin(pin) {
+  const w = await pinWait();
+  if (w.blocked) throw new Error('PIN_BLOCKED');
+  if (w.waitMs > 0) throw new Error('PIN_WAIT');
+  const salt = c.unb64(await getMeta('pinSalt'));
+  try {
+    const key = await c.unwrapHouseholdKey(await c.pinWrappingKey(pin, salt, await getMeta('pinRounds')), await getMeta('pinWrap'), 'pin');
+    await setMeta('pinFails', { n: 0, until: 0 });
+    return key;
+  } catch {
+    await recordPinFail();
+    throw new Error('PIN_WRONG');
+  }
+}
+
+// ---------- passkey + PRF ----------
+export async function platformPasskeyAvailable() {
+  return !!(globalThis.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.());
+}
+
+export async function createPasskey(userName) {
+  const cred = await navigator.credentials.create({ publicKey: {
+    rp: { name: RP_NAME }, // rp.id defaults to this site (lifehack.pages.dev)
+    user: { id: c.randomBytes(16), name: userName, displayName: userName },
+    challenge: c.randomBytes(32),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required', authenticatorAttachment: 'platform' },
+    extensions: { prf: { eval: { first: PRF_SALT } } },
+  } });
+  const ext = cred.getClientExtensionResults().prf || {};
+  return { credId: c.b64(cred.rawId), prfEnabled: !!ext.enabled, prfAtCreate: ext.results?.first ? new Uint8Array(ext.results.first) : null };
+}
+
+// Returns the 32-byte PRF secret, or null if this phone/browser doesn't support PRF.
+export async function passkeyPrf(credId) {
+  const a = await navigator.credentials.get({ publicKey: {
+    challenge: c.randomBytes(32),
+    allowCredentials: credId ? [{ type: 'public-key', id: c.unb64(credId) }] : [],
+    userVerification: 'required',
+    extensions: { prf: { eval: { first: PRF_SALT } } },
+  } });
+  const r = a.getClientExtensionResults().prf?.results?.first;
+  return r ? new Uint8Array(r) : null;
+}
+
+export async function unlockWithFingerprint() {
+  const prf = await passkeyPrf(await getMeta('credId'));
+  if (!prf) throw new Error('NO_PRF');
+  return c.unwrapHouseholdKey(await c.prfWrappingKey(prf), await getMeta('prfWrap'), 'prf');
+}
+
+// ---------- first-time setup (this device starts a new household) ----------
+export async function setUpNewHousehold({ pin }) {
+  const key = await c.newHouseholdKey();
+  const salt = c.randomBytes(16);
+  const rounds = c.PIN_ROUNDS;
+  const deviceKeys = await c.newDeviceKeyPair();
+  const recovery = c.newRecoveryKey();
+  await setMeta('deviceId', c.b64(c.randomBytes(9)));
+  await setMeta('pinSalt', c.b64(salt));
+  await setMeta('pinRounds', rounds);
+  await setMeta('pinWrap', await c.wrapHouseholdKey(await c.pinWrappingKey(pin, salt, rounds), key, 'pin'));
+  await setMeta('deviceKeys', deviceKeys); // CryptoKey objects store directly in IndexedDB
+  await setMeta('recoveryWrap', await c.wrapHouseholdKey(await c.recoveryWrappingKey(recovery), key, 'recovery'));
+  await setMeta('setupDone', true);
+  return { key, recoveryText: c.formatRecoveryKey(recovery) };
+}
+
+// Adds fingerprint unlock after setup. Returns false if PRF isn't supported (PIN stays the lock).
+export async function addFingerprint(key, userName) {
+  const made = await createPasskey(userName);
+  await setMeta('credId', made.credId);
+  const prf = made.prfAtCreate || (made.prfEnabled ? await passkeyPrf(made.credId) : null);
+  if (!prf) { await setMeta('prf', false); return false; }
+  await setMeta('prfWrap', await c.wrapHouseholdKey(await c.prfWrappingKey(prf), key, 'prf'));
+  await setMeta('prf', true);
+  return true;
+}
+
+export async function unlockWithRecovery(text) {
+  return c.unwrapHouseholdKey(await c.recoveryWrappingKey(c.parseRecoveryKey(text)), await getMeta('recoveryWrap'), 'recovery');
+}
