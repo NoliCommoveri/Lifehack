@@ -1,7 +1,7 @@
 // On-device database (IndexedDB through Dexie, loaded as /vendor/dexie.min.js).
 // Every record body is encrypted; only a few index fields stay plain, and those
 // never leave the phone (Fix 4: "decrypt only what's on screen").
-import { encryptRecord, decryptRecord, randomBytes, b64 } from './crypto.js';
+import { encryptRecord, decryptRecord, encryptBytes, decryptBytes, randomBytes, b64 } from './crypto.js';
 import { addUse, monthOf, HEADER_BYTES } from './datause.js';
 
 const Dexie = globalThis.Dexie;
@@ -11,6 +11,14 @@ export const db = new Dexie('lifehack');
 db.version(1).stores({
   records: 'id, [table+date], table, dirty',  // { id, table, date, hlc, deleted, enc, dirty: 0|1 }
   meta: 'k',                                  // device-only settings and wrapped keys
+});
+
+// Phase 6: photos and reports. Each file is kept here locked (encrypted), as it is in R2.
+// { id, enc: Uint8Array, pending: 0 | 1 (to send), gone: 0 | 1 (to delete there) }
+db.version(2).stores({
+  records: 'id, [table+date], table, dirty',
+  meta: 'k',
+  files: 'id, pending',
 });
 
 export const getMeta = async (k) => (await db.meta.get(k))?.v;
@@ -147,4 +155,52 @@ export async function sync(apiUrl, token, { readOnly = false, helperEdit = false
   }
   await setMeta('lastSync', Date.now());
   return { pushed, pulled };
+}
+
+// ---------- photos and reports (Phase 6) ----------
+// Locked on the phone with the household key, kept here, and sent to R2 when it can.
+export async function putFile(bytes, id = newRecordId()) {
+  const { key } = need();
+  await db.files.put({ id, enc: await encryptBytes(key, bytes, id), pending: 1, gone: 0 });
+  return id;
+}
+// Opens a file: from this phone, or fetched once from R2 and kept. null if it can't be had.
+export async function getFile(id, apiUrl, token) {
+  const { key } = need();
+  let row = await db.files.get(id);
+  if (!row || row.gone) {
+    if (!token || row?.gone) return null;
+    const res = await fetch(`${apiUrl}/api/files/${encodeURIComponent(id)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) return null;
+    const enc = new Uint8Array(await res.arrayBuffer());
+    countUse(HEADER_BYTES / 2, enc.length + HEADER_BYTES / 2);
+    row = { id, enc, pending: 0, gone: 0 };
+    await db.files.put(row);
+  }
+  return decryptBytes(key, row.enc, id);
+}
+export async function removeFile(id) {
+  if (!id) return;
+  const row = await db.files.get(id);
+  if (row && row.pending && !row.gone) return db.files.delete(id); // never sent: nothing to delete there
+  await db.files.put({ id, enc: null, pending: 1, gone: 1 });
+}
+export const filesWaiting = async () => db.files.where('pending').equals(1).count();
+// Sends files waiting on this phone. Returns how many went.
+export async function sendFiles(apiUrl, token, { helperEdit = false } = {}) {
+  if (!token) return 0;
+  let sent = 0;
+  for (const row of await db.files.where('pending').equals(1).toArray()) {
+    const headers = { Authorization: `Bearer ${token}`, ...(helperEdit ? { 'X-Helper-Edit': '1' } : {}) };
+    if (row.gone) {
+      const res = await fetch(`${apiUrl}/api/files/${encodeURIComponent(row.id)}`, { method: 'DELETE', headers });
+      if (res.ok || res.status === 404) await db.files.update(row.id, { pending: 0 });
+      continue;
+    }
+    const res = await fetch(`${apiUrl}/api/files/${encodeURIComponent(row.id)}`, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body: row.enc });
+    if (!res.ok) throw new Error(`Photo upload failed (${res.status})`);
+    countUse(row.enc.length + HEADER_BYTES / 2, HEADER_BYTES / 2);
+    await db.files.update(row.id, { pending: 0 }); sent++;
+  }
+  return sent;
 }

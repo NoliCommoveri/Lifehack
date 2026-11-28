@@ -66,3 +66,14 @@ test('the sheet gives a separate login secret that cannot open the household key
   const w = await c.wrapHouseholdKey(await c.recoveryWrappingKey(raw), k, 'recovery');
   await assert.rejects(c.unwrapHouseholdKey(await c.recoveryWrappingKey(c.unb64(auth)), w, 'recovery'));
 });
+
+test('photos and reports are locked with the household key and bound to their id', async () => {
+  const { newHouseholdKey, encryptBytes, decryptBytes } = await import('../public/js/core/crypto.js');
+  const key = await newHouseholdKey();
+  const bytes = new Uint8Array([37, 80, 68, 70, 1, 2, 3]);
+  const locked = await encryptBytes(key, bytes, 'receipt0001');
+  assert.ok(!Buffer.from(locked).includes(Buffer.from(bytes))); // not readable as sent
+  assert.deepEqual([...await decryptBytes(key, locked, 'receipt0001')], [...bytes]);
+  await assert.rejects(decryptBytes(key, locked, 'receipt0002')); // moved onto another id
+  await assert.rejects(decryptBytes(await newHouseholdKey(), locked, 'receipt0001')); // another household
+});

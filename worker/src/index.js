@@ -38,6 +38,7 @@ export default {
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
       else if (!ready) res = json({ error: 'maintenance' }, 503, { 'Retry-After': '300' });
       else if (ROUTES[route]) res = await ROUTES[route](request, env);
+      else if (url.pathname.startsWith('/api/files/')) res = await fileRoute(request, env, url.pathname.slice('/api/files/'.length));
       else res = json({ error: 'not_found' }, 404);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
       return res;
@@ -64,7 +65,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');
   const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim());
   const ok = origin && (allowed.includes(origin) || /^https:\/\/([a-z0-9-]+-)?lifehack\.[a-z0-9-]+\.workers\.dev$/.test(origin));
-  return ok ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Setup-Secret', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', Vary: 'Origin' } : { Vary: 'Origin' };
+  return ok ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Setup-Secret, X-Helper-Edit', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', Vary: 'Origin' } : { Vary: 'Origin' };
 }
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers } });
@@ -170,6 +171,43 @@ const ROUTES = {
   'POST /api/help': helpAsk,
   'GET /api/help': helpList,
 };
+
+// ---------- photos and reports (Phase 6) ----------
+// Each file is encrypted on her phone with the household key (bound to its id), so R2 only
+// ever holds locked bytes. Stored at <household>/<id>. Helpers can read; adding or removing
+// needs Make changes, like sync.
+export const MAX_FILE = 12 * 1024 * 1024;           // a PDF from the portal, or a shrunk photo
+export const HOUSEHOLD_FILES = 2 * 1024 * 1024 * 1024; // 2 GB a household
+async function fileRoute(request, env, id) {
+  if (!ID_RE.test(id)) fail(404, 'not_found');
+  if (!env.FILES) fail(503, 'files_not_set_up');
+  const dev = await authDevice(request, env);
+  const key = `${dev.household_id}/${id}`;
+  if (request.method === 'GET') {
+    const obj = await env.FILES.get(key);
+    if (!obj) fail(404, 'not_found');
+    return new Response(obj.body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' } });
+  }
+  if (dev.kind === 'helper' && request.headers.get('X-Helper-Edit') !== '1') fail(403, 'helper_read_only');
+  if (request.method === 'PUT') {
+    const len = Number(request.headers.get('Content-Length') || 0);
+    if (len > MAX_FILE) fail(413, 'too_large');
+    const bytes = await request.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > MAX_FILE) fail(bytes.byteLength ? 413 : 400, bytes.byteLength ? 'too_large' : 'empty');
+    const used = (await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM files WHERE household_id = ?1 AND id != ?2').bind(dev.household_id, id).first())?.n ?? 0;
+    if (used + bytes.byteLength > HOUSEHOLD_FILES) fail(507, 'storage_full');
+    await env.FILES.put(key, bytes);
+    await env.DB.prepare(`INSERT INTO files (household_id, id, size, created_at) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT (household_id, id) DO UPDATE SET size = excluded.size`).bind(dev.household_id, id, bytes.byteLength, Date.now()).run();
+    return json({ ok: true, size: bytes.byteLength });
+  }
+  if (request.method === 'DELETE') {
+    await env.FILES.delete(key);
+    await env.DB.prepare('DELETE FROM files WHERE household_id = ?1 AND id = ?2').bind(dev.household_id, id).run();
+    return json({ ok: true });
+  }
+  fail(405, 'method_not_allowed');
+}
 
 // Invite-only: needs SETUP_SECRET. The phone has already made the household key and
 // wrapped it for the recovery key; the server stores only that wrap, plus a hash of a

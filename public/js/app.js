@@ -9,6 +9,9 @@
 // Phase 4: Money (bills Paid or Due, until payday per account, I got paid, payoff and which card).
 // Phase 5: Tithes (second tithe balance with carry-over, the holy-day plan and Feast categories,
 // second tithe expenses), holy days on the calendar, and the holy-day evening question (Fix 11).
+// Phase 6: More as tiles, birthdays, Bible study, medical history and visits, lab results
+// (typed, read from a PDF or photo, or kept to view), expenses with receipt photos,
+// Money → Spending by event, and desserts for next door.
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
@@ -32,6 +35,13 @@ import * as sugar from './core/sugar.js';
 import * as activity from './core/activity.js';
 import * as tithes from './core/tithes.js';
 import { holyEveCheck } from './core/work.js';
+import * as birthdays from './core/birthdays.js';
+import * as bible from './core/bible.js';
+import * as visits from './core/visits.js';
+import * as labs from './core/labs.js';
+import * as expenses from './core/expenses.js';
+import * as desserts from './core/desserts.js';
+import { mdy } from './core/dates.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -131,6 +141,7 @@ async function afterUnlock(key) {
   await loadHealth();
   await loadMoney();
   await loadTithes();
+  await loadRecords();
   st.remindersOn = !!(await store.getMeta('remindersOn'));
   // A helper's phone opens looking only, and lists every change it makes (Fix 7).
   st.editing = false; lastActivity = null;
@@ -237,6 +248,10 @@ function lockNow() {
   st.meds = []; st.sugar = []; st.healthSetup = null; st.mdraft = null; st.gdraft = null; st.pad = ''; st.activity = null; st.editing = false; st.help = null;
   st.bills = []; st.cards = []; st.paychecks = {}; st.bdraft = null; st.kdraft = null; st.bpay = null; st.pc = null; st.po = null; st.moneyAhead = false;
   st.titheSetup = null; st.plans = {}; st.titheExp = []; st.texp = null; st.tstart = null; st.tamt = null; st.tcat = null;
+  st.bdays = []; st.bibleMarks = {}; st.procs = []; st.labs = []; st.expenses = []; st.dessertList = null; st.deliveries = [];
+  st.bday = null; st.proc = null; st.lab = null; st.exp = null; st.dlog = null; st.vFilter = null; st.labSel = null;
+  if (st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
+  st.fileView = null;
   store.setOnWrite(null);
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
@@ -261,9 +276,10 @@ async function syncNow() {
   }
   if (!store.isUnlocked()) return;
   // Changes from her other phones: reload what's on screen (never mid-typing).
-  if (pulled) { await loadWork(); await loadPto(); await loadEvents(); await loadContacts(); await loadHealth(); }
+  if (pulled) { await loadWork(); await loadPto(); await loadEvents(); await loadContacts(); await loadHealth(); await loadRecords(); }
   uploadReminders().catch(() => {}); // sends only when the list changed
-  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact', 'health', 'activity'].includes(st.screen) && !st.moving)) render();
+  await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
+  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact', 'health', 'activity', 'birthdays', 'bible', 'desserts', 'spending'].includes(st.screen) && !st.moving)) render();
 }
 
 // ---------- setup ----------
@@ -482,6 +498,18 @@ function screenHtml() {
     case 'titheAmt': return withMenu('Plan', 'tithe', titheAmtHtml(), st.tamt?.k === 'feastTotal' ? 'feastPlan' : 'tithePlan');
     case 'catEdit': return withMenu(st.tcat?.id ? 'Change category' : 'Add a category', 'tithe', catEditHtml(), 'feastPlan');
     case 'more': return withMenu('More', 'grid', moreHtml());
+    case 'birthdays': return withMenu('Birthdays', 'gift', birthdaysHtml(), 'more');
+    case 'bdayEdit': return withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), 'birthdays');
+    case 'bible': return withMenu('Bible study', 'book', bibleHtml(), 'more');
+    case 'desserts': return withMenu('Desserts', 'cake', dessertsHtml(), 'more');
+    case 'dessertLog': return withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts');
+    case 'spending': return withMenu('Spending by event', 'money', spendingHtml(), 'money');
+    case 'expAdd': return withMenu('Add an expense', 'money', expAddHtml(), null);
+    case 'labAdd': return withMenu('Add lab results', 'heart', labAddHtml(), st.lab?.reading ? null : 'health');
+    case 'labPrint': return withMenu('Lab results', 'heart', labPrintHtml(), 'health');
+    case 'procEdit': return withMenu(st.proc?.id ? 'Change' : 'Add a past surgery', 'heart', procEditHtml(), 'health');
+    case 'visitPrint': return withMenu(st.printMode === 'history' ? 'My medical history' : 'My visits', 'heart', visitPrintHtml(), 'health');
+    case 'fileView': return withMenu(st.fileView?.kind === 'pdf' ? 'Report' : 'Photo', 'list', fileViewHtml(), st.fileView?.back || 'today');
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
     case 'timeoff': return withMenu('Time off', 'calendar', timeoffHtml(), 'work');
@@ -614,8 +642,8 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit', 'tithes', 'titheStart', 'titheHistory', 'tithePlan', 'feastPlan', 'titheAmt', 'catEdit'];
-    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint'].includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'more' && st.screen === 'titheExp' && st.texp?.back !== 'calendar' && st.texp?.back !== 'today') || (id === 'calendar' && st.screen === 'titheExp' && st.texp?.back === 'calendar') || (id === 'today' && st.screen === 'titheExp' && st.texp?.back === 'today') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
+    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit', 'tithes', 'titheStart', 'titheHistory', 'tithePlan', 'feastPlan', 'titheAmt', 'catEdit', ...RECORD_SCREENS];
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint', ...HEALTH_SCREENS].includes(st.screen)) || (id === 'health' && st.screen === 'fileView' && st.fileView?.back === 'health') || (id === 'calendar' && ['event', 'expAdd'].includes(st.screen)) || (id === 'calendar' && st.screen === 'fileView' && st.fileView?.back === 'event') || (id === 'more' && st.screen === 'fileView' && st.fileView?.back === 'spending') || (id === 'health' && st.screen === 'contactEdit' && st.cReturn === 'health') || (id === 'more' && st.screen === 'titheExp' && st.texp?.back !== 'calendar' && st.texp?.back !== 'today') || (id === 'calendar' && st.screen === 'titheExp' && st.texp?.back === 'calendar') || (id === 'today' && st.screen === 'titheExp' && st.texp?.back === 'today') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit' && st.cReturn !== 'health');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
@@ -649,6 +677,7 @@ function todayHtml() {
       ${healthCardHtml()}
       ${titheCardHtml()}
     </div>
+    ${bibleBarHtml()}
   </main>`;
 }
 
@@ -892,24 +921,6 @@ function soonHtml(ic, title, text, when) {
   return `<main class="screen"><section class="card empty">${icon(ic, 44)}<h2>${esc(title)}</h2><p>${esc(text)}</p><span class="soon">Coming in the ${esc(when)}</span></section></main>`;
 }
 
-function moreHtml() {
-  const row = (ic, title, sub) => `<button class="icard" data-act="soon" data-what="${esc(title)}">${icon(ic, 28)}<div class="body"><div class="title">${esc(title)}</div><div class="muted">${esc(sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`;
-  return `<main class="screen">
-    <div class="tiles">
-      <button class="tile t-green" data-act="soon" data-what="Groceries">${icon('cart', 34)}Groceries</button>
-      <button class="tile t-purple" data-act="soon" data-what="Desserts">${icon('cake', 34)}Desserts for next door</button>
-      <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
-      <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
-    </div>
-    <button class="icard" data-act="go" data-to="contacts">${icon('phone', 28)}<div class="body"><div class="title">Contacts</div><div class="muted">Doctors, pharmacy and people, with Call, Text and Directions</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules and days, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="go" data-to="money">${icon('money', 28)}<div class="body"><div class="title">Money</div><div class="muted">Bills, paid or due, what’s due before payday, and which card</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="go" data-to="tithes">${icon('tithe', 28)}<div class="body"><div class="title">Tithes</div><div class="muted">Second tithe, the holy-day plan and the Feast</div></div><span class="chev">${icon('chevron')}</span></button>
-    ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
-    ${row('book', 'Bible study', 'Chapters and books studied')}
-  </main>`;
-}
-
 const shortDay = shortDate; // 'Sat 11/28/2026'
 
 // ---------- pay schedule (her setup) ----------
@@ -1017,6 +1028,8 @@ root.addEventListener('click', async (e) => {
       if (b.dataset.to === 'add') st.addDate = null;
       if (b.dataset.to === 'contacts') st.contactSearch = '';
       if (b.dataset.htab) st.htab = b.dataset.htab;
+      if (b.dataset.mode) st.printMode = b.dataset.mode;
+      if (st.screen === 'fileView' && st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
       if (['reading', 'healthSetup', 'medEdit'].includes(st.screen)) { st.mdraft = null; st.gdraft = null; st.pad = ''; }
       return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
     }
@@ -1205,6 +1218,7 @@ root.addEventListener('click', async (e) => {
     if (await healthAction(act, b)) return;
     if (await moneyAction(act, b)) return;
     if (await titheAction(act, b)) return;
+    if (await recordsAction(act, b)) return;
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
@@ -1397,6 +1411,18 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
   if (e.target.dataset.tcf && st.tcat) st.tcat[e.target.dataset.tcf] = e.target.value;
   if (e.target.id === 'poOwn' && st.po) st.po.own = e.target.value.replace(/[^\d.]/g, '');
+  const ds = e.target.dataset;
+  if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
+  if (ds.pr && st.proc) st.proc[ds.pr] = e.target.value;
+  if (ds.lf && st.lab && e.target.type !== 'date') st.lab[ds.lf] = e.target.value;
+  if (ds.lv && st.lab) st.lab.vals[ds.lv] = e.target.value;
+  if (ds.lr && st.lab) st.lab.ranges[ds.lr] = e.target.value;
+  if (ds.le && st.lab) st.lab.extra[Number(ds.i)][ds.le] = e.target.value;
+  if (ds.lread && st.lab?.read) { const x = st.lab.read[Number(ds.lread)]; x.value = e.target.value; x.check = ''; }
+  if (ds.lreadr && st.lab?.read) st.lab.read[Number(ds.lreadr)].range = e.target.value;
+  if (ds.ef && st.exp) st.exp[ds.ef] = e.target.value;
+  if (ds.df6 && st.dlog && e.target.type !== 'date') st.dlog[ds.df6] = e.target.value;
+  if (e.target.id === 'labSearch' && st.lab) { st.lab.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFoundHtml(); }
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 
@@ -1423,6 +1449,12 @@ root.addEventListener('change', async (e) => {
   }
   if (e.target.dataset.kf && st.kdraft && (e.target.tagName === 'SELECT' || e.target.type === 'date')) { st.kdraft[e.target.dataset.kf] = e.target.value; return render(); }
   if (id === 'poOwn' && st.po) return render();
+  const ds = e.target.dataset;
+  if (e.target.type === 'date' && ((ds.yf && st.bday) || (ds.lf && st.lab) || (ds.df6 && st.dlog))) {
+    const o = ds.yf ? st.bday : ds.lf ? st.lab : st.dlog;
+    o[ds.yf || ds.lf || ds.df6] = e.target.value;
+    return render();
+  }
   if (e.target.dataset.cf && st.cdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) {
     if (e.target.dataset.cf === 'specialtyPick') { st.cdraft.ownSpecialty = e.target.value === 'Other'; st.cdraft.specialty = e.target.value === 'Other' ? '' : e.target.value; }
     else setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
@@ -1508,14 +1540,14 @@ function askHtml(iso) {
 function comingUpHtml(iso) {
   const bills = billsOn(iso, addDays(iso, 6));
   const holy = [];
-  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' });
+  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) { for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' }); for (const b of bdaysOn(d)) holy.push({ bday: b, date: d, time: '' }); }
   const all = [...holy, ...expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled'),
     ...Object.entries(bills).flatMap(([date, ps]) => ps.map((p) => ({ bill: p, date, time: '' })))]
-    .sort((a, b) => a.date.localeCompare(b.date) || ((a.holy || a.bill) ? -1 : 0) || ((b.holy || b.bill) ? 1 : 0));
+    .sort((a, b) => a.date.localeCompare(b.date) || ((a.holy || a.bill || a.bday) ? -1 : 0) || ((b.holy || b.bill || b.bday) ? 1 : 0));
   const list = all.slice(0, 8), open = !!st.comingOpen;
   const count = all.length ? `${all.length} item${all.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
   return `<section class="card"><button class="foldrow" data-act="comingToggle" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
-    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => (o.holy ? holyEvRow(o.date, o.holy, true) : o.bill ? billEvRow(o.date, o.bill, true) : evRow(o, true))).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
+    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => (o.holy ? holyEvRow(o.date, o.holy, true) : o.bday ? bdayEvRow(o.date, o.bday, true) : o.bill ? billEvRow(o.date, o.bill, true) : evRow(o, true))).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${!canEdit() ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
 }
 
@@ -1540,7 +1572,7 @@ function weekHtml() {
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
         ${workLine ? `<div class="muted small">${esc(workLine)}</div>` : ''}</div>
         ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
-      ${list.length || bills[iso] || holyOn(iso).length ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+      ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calWeek" data-n="-1" aria-label="Previous week">${icon('back')}</button><h2>${esc(mdyShort(days[0]))} – ${esc(mdyShort(days[6]))}</h2><button class="btn2" data-act="calWeek" data-n="1" aria-label="Next week">${icon('chevron')}</button></div>
@@ -1559,7 +1591,7 @@ function calendarHtml() {
   for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') count[o.date] = (count[o.date] || 0) + 1;
   const bills = billsOn(first, last);
   for (const [iso, ps] of Object.entries(bills)) count[iso] = (count[iso] || 0) + ps.length;
-  for (let d = first; d <= last; d = addDays(d, 1)) { const n = holyOn(d).length; if (n) count[d] = (count[d] || 0) + n; }
+  for (let d = first; d <= last; d = addDays(d, 1)) { const n = holyOn(d).length + bdaysOn(d).length; if (n) count[d] = (count[d] || 0) + n; }
   const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
@@ -1567,12 +1599,12 @@ function calendarHtml() {
     const iso = `${m}-${String(d).padStart(2, '0')}`, n = count[iso] || 0;
     cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ''}"><span class="num">${d}</span>${n ? '<span class="dot"></span>' : '<span style="height:0.4rem"></span>'}</button>`;
   }
-  const day = expand(st.events, sel, sel), dayBills = billsOn(sel, sel)[sel] || [], dayHoly = holyOn(sel);
+  const day = expand(st.events, sel, sel), dayBills = billsOn(sel, sel)[sel] || [], dayHoly = holyOn(sel), dayBdays = bdaysOn(sel);
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
-    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
+    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length || dayBdays.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBdays.map((x) => bdayEvRow(sel, x)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
     ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
   </main>`;
 }
@@ -1581,7 +1613,9 @@ function addHtml() {
   return `<main class="screen"><h2>What are you adding?</h2>
     ${KINDS.map((k) => `<button class="icard" data-act="addKind" data-k="${k.id}">${icon(KIND_ICON[k.id], 28)}<div class="body"><div class="title">${esc(k.label)}</div><div class="muted">${esc(k.hint)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
     <p class="small muted">Adding on ${esc(longDate(st.addDate || today()))}. You can change the day next.</p>
-    <p class="small muted">Bills and cards are added in More → Money. Birthdays and more come in later updates.</p></main>`;
+    <button class="icard" data-act="addBirthday">${icon('gift', 28)}<div class="body"><div class="title">Birthday</div><div class="muted">Shows every year, with the age they turn</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="dessertLogOpen">${icon('cake', 28)}<div class="body"><div class="title">Dessert delivered</div><div class="muted">A dessert you took next door</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="small muted">Bills and cards are added in More → Money.</p></main>`;
 }
 
 function newDraft(kind, date, from = {}) {
@@ -1643,7 +1677,8 @@ function eventHtml() {
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
     ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
     ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
-  if (!canEdit()) return `<main class="screen">${head}<p class="small muted">${VIEW_ONLY}</p></main>`;
+  const costs = eventExpensesHtml(r.id, date, ev.title);
+  if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
   if (st.moving) {
     const m = st.moveDraft;
     const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === m.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
@@ -1660,7 +1695,7 @@ function eventHtml() {
   const del = ev.repeat
     ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
     : '<button class="btn2" data-act="delAll">Delete</button>';
-  return `<main class="screen">${head}${acts}<button class="btn2" data-act="editEvent">Change${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
+  return `<main class="screen">${head}${acts}${costs}<button class="btn2" data-act="editEvent">Change${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
 }
 
 // Calendar actions. Returns true when it handled the tap.
@@ -1784,7 +1819,7 @@ function remindersChanged() {
 async function uploadReminders(force = false) {
   if (!pushReady() || !store.isUnlocked()) return;
   const tz = st.settings.home.timeZone;
-  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz)].sort((a, b) => a.at - b.at).slice(0, 300);
+  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
   await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
@@ -1994,7 +2029,7 @@ async function contactAction(act, b) {
   const MUTATING = ['newContact', 'editContact', 'deleteContact', 'saveContact'];
   if (!canEdit() && MUTATING.includes(act)) { toast(VIEW_ONLY); return true; }
   switch (act) {
-    case 'openContact': st.contactId = b.dataset.id; st.contactBack = st.screen === 'event' ? 'event' : 'contacts'; set({ screen: 'contact' }); return true;
+    case 'openContact': st.contactId = b.dataset.id; st.contactBack = st.screen === 'event' ? 'event' : st.screen === 'health' ? 'health' : 'contacts'; set({ screen: 'contact' }); return true;
     case 'newContact': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
       const r = contactById(st.contactId);
@@ -2009,7 +2044,7 @@ async function contactAction(act, b) {
     }
     case 'cPortalAdd': st.cdraft.portals.push({ label: contacts.PORTAL_LABELS[0], url: '' }); render(); return true;
     case 'cPortalRemove': st.cdraft.portals.splice(Number(b.dataset.i), 1); render(); return true;
-    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'contact' ? 'contact' : 'contacts', msg: '' }); return true; }
+    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts', msg: '' }); return true; }
     case 'saveContact': {
       const { id, ownSpecialty, ...draft } = st.cdraft;
       if (ownSpecialty && !draft.specialty.trim()) draft.specialty = 'Other';
@@ -2022,6 +2057,7 @@ async function contactAction(act, b) {
       st.cdraft = null;
       toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);
       if (back === 'edit' && st.draft) { pickContact(newId); return set({ screen: 'edit', msg: '' }), true; }
+      if (back === 'health') { st.htab = 'history'; return set({ screen: 'health', msg: '' }), true; }
       st.contactId = newId; st.contactBack = 'contacts';
       set({ screen: 'contact', msg: '' }); return true;
     }
@@ -2134,7 +2170,7 @@ function herPhonesHtml() {
 
 // ---------- Phase 3: Health (blood sugar and medications) ----------
 // Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
-// so nothing is more than one tap away. Lab results and History come in Phase 6.
+// so nothing is more than one tap away. Lab results and History are Phase 6 (below).
 const HEALTH_ID = 'health-setup';
 const HTABS = [['sugar', 'drop', 'Blood sugar'], ['meds', 'shield', 'Medications'], ['labs', 'list', 'Lab results'], ['history', 'book', 'History']];
 async function loadHealth() {
@@ -2149,9 +2185,7 @@ const contactName = (id) => (id && contactById(id)?.data.name) || '';
 function healthHtml() {
   st.htab ||= 'sugar';
   const toggle = `<div class="htabs" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
-  const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml()
-    : `<section class="card empty">${icon(st.htab === 'labs' ? 'list' : 'book', 44)}<h2>${st.htab === 'labs' ? 'Lab results' : 'History'}</h2>
-      <p>${st.htab === 'labs' ? 'Lab results by date, and compare two dates or two tests, with the ranges printed on your report.' : 'Your doctors, past surgeries and procedures, and your visits, ready to print.'}</p><span class="soon">Coming in a later update</span></section>`;
+  const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml() : st.htab === 'labs' ? labsHtml() : historyHtml();
   return `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges your doctor gave you. It doesn't give medical advice.</p></main>`;
 }
@@ -2529,6 +2563,7 @@ function moneyHtml() {
     ${canEdit() ? `<button class="btn main" data-act="gotPaid">${icon('money', 24)} I got paid</button>` : ''}
     ${!ahead && later.length ? `<section class="card"><p class="label">After payday</p>${later.map((p) => { const e = money.expected(p); return billRowHtml({ p, state: 'due', date: p.nextDue, amount: e.amount, about: e.about }, { ahead: true }); }).join('')}</section>` : ''}
     ${payoffHtml()}
+    <button class="icard" data-act="go" data-to="spending">${icon('list', 28)}<div class="body"><div class="title">Spending by event</div><div class="muted">What each visit, trip and holy day cost, with receipts</div></div><span class="chev">${icon('chevron')}</span></button>
     <section class="card"><p class="label">My bills and cards</p>
       ${mine.length ? mine.map(({ r, t }) => { const d = r.data; return `<button class="evrow" data-act="${t === 'bill' ? 'billEdit' : 'cardEdit'}" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${t === 'card' && d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${t === 'bill' ? `${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}` : `Card · ${esc(money.rateText(d))} · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}${multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : ''}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
         : '<p class="muted">No bills yet. Add each one once, with when it’s due, and Lifehack keeps the next due date.</p>'}
@@ -2984,6 +3019,7 @@ function titheExpHtml() {
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="texpSave" ${amt > 0 ? '' : 'disabled'}>Save</button>
     ${x.noting ? '' : '<button class="link" data-act="texpNote">+ Add a note</button>'}
+    ${x.file ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="texpPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <button class="btn2" data-act="go" data-to="${esc(x.back || 'tithes')}">Cancel</button></main>`;
 }
 
@@ -3103,6 +3139,7 @@ async function titheAction(act, b) {
     case 'texpSave': {
       const x = st.texp, { record, error } = tithes.cleanExpense({ date: today(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, titheNow().balance);
       if (error) { set({ msg: error }); return true; }
+      if (x.file) record.file = x.file;
       const id = await store.put('tithe_expenses', record, { date: record.date });
       st.titheExp.push({ id, table: 'tithe_expenses', date: record.date, data: record });
       if (record.catId) st.lastCat = record.catId;
@@ -3179,5 +3216,723 @@ async function titheAction(act, b) {
   return false;
 }
 const plan0Pct = () => planNow().feast.mode === 'percent';
+
+// ---------- Phase 6: records and extras ----------
+// Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
+// expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
+async function loadRecords() {
+  st.bdays = await store.all('birthdays');
+  st.bibleMarks = {};
+  for (const r of await store.all('bible')) st.bibleMarks[r.data.book] = r.data;
+  st.procs = await store.all('procedures');
+  st.labs = await store.all('labs');
+  st.expenses = await store.all('expenses');
+  st.dessertList = (await store.get(DESSERTS_ID))?.data?.names || null;
+  st.deliveries = await store.all('dessert_deliveries');
+}
+const DESSERTS_ID = 'desserts-list';
+const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
+const RECORD_SCREENS = ['birthdays', 'bdayEdit', 'bible', 'desserts', 'dessertLog', 'spending'];
+const HEALTH_SCREENS = ['labAdd', 'labPrint', 'procEdit', 'visitPrint'];
+const P6_EDITS = ['bdayNew', 'bdayOpen', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'procNew', 'procOpen', 'procSave', 'procDelete', 'labAddOpen', 'labSave', 'labDelete', 'labReadKept', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'];
+
+// ---- files: a photo or a PDF, locked on the phone, sent when it can (Wi-Fi only by default) ----
+function pickFile(accept, capture) {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = accept;
+    if (capture) input.setAttribute('capture', 'environment');
+    input.addEventListener('change', () => resolve(input.files?.[0] || null), { once: true });
+    input.addEventListener('cancel', () => resolve(null), { once: true });
+    input.click();
+  });
+}
+// Photos are shrunk to about 1,600 px before locking (Fix 4), so one is a few hundred KB.
+async function shrinkPhoto(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.72));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+const MAX_PDF = 10 * 1024 * 1024;
+// Asks for a photo (camera or gallery) or a PDF, locks it, and returns { id, kind } or null.
+async function addFile(kind) {
+  const file = await pickFile(kind === 'pdf' ? 'application/pdf' : 'image/*', kind === 'camera');
+  if (!file) return null;
+  if (kind === 'pdf' || file.type === 'application/pdf') {
+    if (file.size > MAX_PDF) { toast('That PDF is too big to keep (over 10 MB).'); return null; }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return { id: await store.putFile(bytes), kind: 'pdf', bytes };
+  }
+  const bytes = await shrinkPhoto(file);
+  return { id: await store.putFile(bytes), kind: 'photo', bytes, original: file };
+}
+async function sendFilesNow(token) {
+  const wifiOnly = st.settings?.photosWifiOnly !== false;
+  if (wifiOnly && navigator.connection?.type === 'cellular') return;
+  try { await store.sendFiles(API_URL, token, { helperEdit: st.helper }); }
+  catch (e) { if (!/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Photos: ' + e.message); }
+}
+async function openFile(file, back, title = '') {
+  if (!file) return;
+  st.fileView = { ...file, back, title, url: null, pages: null, error: '' };
+  set({ screen: 'fileView' });
+  try {
+    const bytes = await store.getFile(file.id, API_URL, await store.getMeta('token'));
+    if (!bytes) { st.fileView.error = "This one hasn't reached this phone yet. Try again on Wi-Fi."; return render(); }
+    if (file.kind === 'pdf') { st.fileView.pages = await pdfPages(bytes); }
+    else st.fileView.url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+  } catch (e) { st.fileView.error = 'This one can’t be opened: ' + e.message; }
+  if (st.screen === 'fileView') render();
+}
+let pdfjsLib = null;
+async function pdfLib() {
+  if (!pdfjsLib) {
+    pdfjsLib = await import('/vendor/pdfjs/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+  }
+  return pdfjsLib;
+}
+// Each page drawn to a picture, so any phone can show it without a PDF viewer.
+async function pdfPages(bytes) {
+  const lib = await pdfLib();
+  const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+  const out = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 20); i++) {
+    const page = await doc.getPage(i), vp = page.getViewport({ scale: 2 });
+    const canvas = document.createElement('canvas');
+    canvas.width = vp.width; canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    out.push(canvas.toDataURL('image/png'));
+  }
+  return out;
+}
+// The text of a PDF, line by line (pieces on the same line joined left to right).
+async function pdfText(bytes) {
+  const lib = await pdfLib();
+  const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+  const lines = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
+    const { items } = await (await doc.getPage(i)).getTextContent();
+    const rows = new Map();
+    for (const it of items) { if (!it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); (rows.get(y) || rows.set(y, []).get(y)).push(it); }
+    for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(rows.get(y).sort((a, b) => a.transform[4] - b.transform[4]).map((x) => x.str).join(' '));
+  }
+  return lines.join('\n');
+}
+// Reads a photo's words on the phone (tesseract.js, loaded only now).
+async function photoText(blob) {
+  const mod = await import('/vendor/tesseract/tesseract.esm.min.js'), createWorker = mod.createWorker || mod.default.createWorker;
+  const worker = await createWorker('eng', 1, { workerPath: '/vendor/tesseract/worker.min.js', corePath: '/vendor/tesseract', langPath: '/vendor/tesseract', gzip: false, workerBlobURL: false, cacheMethod: 'none' });
+  try { return (await worker.recognize(blob)).data.text; } finally { await worker.terminate(); }
+}
+function fileViewHtml() {
+  const f = st.fileView;
+  const body = f.error ? `<section class="card"><p class="bad" style="margin:0">${esc(f.error)}</p></section>`
+    : f.url ? `<img class="docimg" src="${esc(f.url)}" alt="${esc(f.title || 'Photo')}">`
+    : f.pages ? f.pages.map((src, i) => `<img class="docimg" src="${src}" alt="Page ${i + 1}">`).join('')
+    : '<section class="card"><p class="muted" style="margin:0">Opening…</p></section>';
+  return `<main class="screen">${f.title ? `<p class="muted small" style="margin:0">${esc(f.title)}${f.pages ? ` · ${f.pages.length} page${f.pages.length === 1 ? '' : 's'}` : ''}. Pinch to zoom.</p>` : ''}${body}
+    ${f.url || f.pages ? '<button class="btn2 noprint" data-act="print">Print</button>' : ''}</main>`;
+}
+const fileBtn = (file, back, title, label = 'View it') => file ? `<button class="btn2 linkbtn" data-act="fileOpen" data-id="${esc(file.id)}" data-k="${esc(file.kind)}" data-back="${esc(back)}" data-title="${esc(title)}">${icon(file.kind === 'pdf' ? 'list' : 'camera', 22)}<span>${esc(label)}</span></button>` : '';
+
+// ---- More: every part of Lifehack as tiles, the most used first; Settings last ----
+function moreHtml() {
+  const tile = (to, ic, t, tint, soon) => `<button class="tile ${tint}" ${soon ? `data-act="soon" data-what="${esc(soon)}"` : `data-act="go" data-to="${to}"`}>${icon(ic, 34)}${t}</button>`;
+  return `<main class="screen">
+    <div class="tiles">
+      ${tile('work', 'briefcase', 'Work', 't-teal')}${tile('money', 'money', 'Money', 't-green')}
+      ${tile('', 'cart', 'Food', 't-yellow', 'Groceries and the recipe box')}${tile('contacts', 'phone', 'Contacts', 't-teal')}
+      ${tile('tithes', 'tithe', 'Tithes', 't-green')}${tile('bible', 'book', 'Bible study', 't-purple')}
+      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('birthdays', 'gift', 'Birthdays', 't-yellow')}
+    </div>
+    <button class="tile settingstile" data-act="go" data-to="settings">${icon('gear', 30)}Settings</button>
+  </main>`;
+}
+
+// ---- Birthdays ----
+function bdaysOn(iso) { return birthdays.birthdaysOn(st.bdays || [], iso); }
+function bdayEvRow(iso, b, showDay = false) {
+  return `<button class="evrow" data-act="bdayOpen" data-id="${esc(b.id)}"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Birthday</span>
+    <span class="what">${esc(b.name)}’s birthday<div class="muted small" style="font-weight:400">${esc(birthdays.turnsText(b.turns))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+}
+function birthdaysHtml() {
+  const list = birthdays.upcoming(st.bdays || [], today());
+  return `<main class="screen">
+    ${list.length ? `<section class="card">${list.map((r) => `<button class="evrow" data-act="bdayOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc(shortDay(r.next.date))} · turns ${r.next.turns}</div></span><span class="muted" style="white-space:nowrap">${esc(birthdays.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>`
+      : '<section class="card"><p class="muted" style="margin:0">No birthdays yet. Add each one once, with the year they were born, and Lifehack shows it every year with the age they turn.</p></section>'}
+    ${canEdit() ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>` : ''}
+    <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications${st.remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.</p></main>`;
+}
+function bdayEditHtml() {
+  const d = st.bday;
+  return `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" data-yf="name" value="${esc(d.name)}" autocomplete="off" placeholder="For example Cousin Beth"></label>
+    <label class="stack"><span class="label">Birthday, with the year they were born</span><input class="input" type="date" data-yf="date" value="${esc(d.date)}" max="${today()}">
+      <span class="muted small">Lifehack works out how old they turn each year.</span></label>
+    ${d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date <= today() ? (() => { const n = birthdays.nextBirthday({ date: d.date }, today()); return `<p style="margin:0"><strong>${esc(shortDay(n.date))}</strong> · turns ${n.turns}</p>`; })() : ''}
+    <section class="card stack"><p class="label">Remind me</p><div class="stack">${birthdays.LEADS.map((l) => `<button class="chip" data-act="bdayLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="bdaySave">Save birthday</button>
+    ${d.id ? '<button class="btn2" data-act="bdayDelete">Delete this birthday</button>' : ''}
+    <button class="btn2" data-act="go" data-to="birthdays">Cancel</button></main>`;
+}
+
+// ---- Bible study ----
+const bibleRecId = (book) => bible.bookId(book);
+const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function bibleBarHtml() {
+  const last = bible.lastStudied(st.bibleMarks || {});
+  return `<button class="icard biblebar" data-act="go" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
+    <div>${last ? `Last studied <strong>${esc(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? esc(dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+function bibleHtml() {
+  const m = st.bibleMarks || {}, n = bible.nextChapter(m), last = bible.lastStudied(m), tot = bible.totals(m);
+  const pct = (a, b) => (b ? (a / b * 100).toFixed(1) : 0);
+  let body;
+  const cur = st.bibleBook;
+  if (cur) {
+    const set = new Set(m[cur]?.chapters || []), max = bible.chaptersOf(cur);
+    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ All books</button><div style="text-align:right;flex:1"><strong>${esc(cur)}</strong><div class="muted small">${set.size} of ${max} chapters</div></div></div>
+      <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="bibleCh" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="${esc(bible.chapterName(cur, c))}">${c}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Tap a chapter to mark it studied. Tap again to unmark.</p>
+      ${canEdit() ? '<div class="row"><button class="btn2" data-act="bibleBookAll">Mark entire book</button><button class="btn2" data-act="bibleBookClear">Clear book</button></div>' : ''}</section>`;
+  } else {
+    const t = st.bibleTestament || 'ot', list = t === 'ot' ? bible.OT : bible.NT;
+    body = `<div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="bibleTestament" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
+      <section class="card">${list.map(([b, c]) => { const d = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${esc(b)}"><span class="what">${esc(b)}<div class="progress" style="margin-top:0.35rem"><span style="width:${pct(d, c)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
+  }
+  return `<main class="screen">
+    <section class="card stack"><p class="label">Log today’s study</p>
+      ${last ? `<div class="muted">Last: <strong>${esc(bible.chapterName(last.book, last.ch))}</strong>, ${esc(dayInText(last.date))}</div>` : ''}
+      ${canEdit() ? `<button class="btn main" data-act="bibleNext" data-b="${esc(n.book)}" data-c="${n.ch}">I studied ${esc(bible.chapterName(n.book, n.ch))}</button>
+      <p class="muted small" style="margin:0">Studied something else? Pick the book below and tap its chapters.</p>` : ''}</section>
+    <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commas(tot.chapters)} of ${commas(bible.TOTAL_CHAPTERS)}</strong></div>
+      <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pct(tot.ot, tot.otAll)}%"></span></div>
+      <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pct(tot.nt, tot.ntAll)}%"></span></div></section>
+    ${body}</main>`;
+}
+async function markBible(book, chs, on) {
+  const data = bible.setChapters(st.bibleMarks[book], book, chs, on, today());
+  await store.put('bible', data, { id: bibleRecId(book) });
+  st.bibleMarks[book] = data;
+}
+
+// ---- Health → History: doctors, past surgeries and procedures, visits ----
+const doctorRecords = () => (st.contacts || []).filter((r) => r.data.kind === 'doctor').sort((a, b) => (b.data.useCount || 0) - (a.data.useCount || 0) || a.data.name.localeCompare(b.data.name));
+const visitList = () => visits.visits(st.events || [], st.contacts || [], today());
+const spentOn = (eventId, date) => expenses.total(expenses.expensesOn(st.expenses || [], eventId, date));
+function shownVisits() { return visits.filterVisits(visitList(), st.vFilter || null); }
+function historyHtml() {
+  const docs = doctorRecords(), all = visitList(), f = visits.visitFilters(all), vf = st.vFilter || null;
+  const chip = (label, val, on) => `<button class="chip" data-act="vFilter" data-v="${esc(JSON.stringify(val))}" aria-pressed="${on}">${esc(label)}</button>`;
+  const filters = all.length ? `${chip('All visits', null, !vf)}
+    ${f.doctors.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${f.doctors.map(([id, name]) => chip(name, { doctor: id }, vf?.doctor === id)).join('')}</div>` : ''}
+    ${f.kinds.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips">${f.kinds.map((k) => chip(k, { kind: k }, vf?.kind === k)).join('')}</div>` : ''}` : '';
+  const shown = visits.filterVisits(all, vf);
+  const procs = visits.procedureOrder(st.procs || []);
+  return `<section class="card"><p class="label">My doctors</p>
+      ${docs.length ? docs.map((r) => `<button class="evrow" data-act="openContact" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc(contacts.subtitle(r.data) || 'Doctor')}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">No doctors yet.</p>'}
+      ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="newDoctor">+ Add a doctor</button>' : ''}</section>
+    <section class="card"><p class="label">Past surgeries and procedures</p>
+      ${procs.length ? procs.map((r) => `<button class="evrow" data-act="procOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.what)}${r.data.who ? `<div class="muted small" style="font-weight:400">${esc(r.data.who)}</div>` : ''}</span><span class="muted">${esc(procWhen(r.data.when))}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">None written down yet.</p>'}
+      ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="procNew">+ Add a past surgery or procedure</button>' : ''}</section>
+    <section class="card"><p class="label">Visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
+      ${shown.length ? shown.map((v) => { const spent = spentOn(v.id, v.date); return `<button class="evrow" data-act="openOcc" data-id="${esc(v.id)}" data-d="${v.date}"><span class="what"><span class="muted small" style="font-weight:400">${esc(shortDay(v.date))}</span><br>${esc(v.doctor)} · ${esc(v.title)}${v.notes ? `<div class="muted small" style="font-weight:400">${esc(v.notes)}</div>` : ''}${spent ? `<div class="muted small" style="font-weight:400">Spent ${esc(usd2(spent))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
+        : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
+    <div class="row"><button class="btn2" data-act="go" data-to="visitPrint" data-mode="history">Print history</button><button class="btn2" data-act="go" data-to="visitPrint" data-mode="visits" ${shown.length ? '' : 'disabled'}>Print these visits</button></div>
+    <p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>`;
+}
+const procWhen = (w) => (!w ? '' : w.length === 7 ? `${w.slice(5)}/${w.slice(0, 4)}` : w);
+function procEditHtml() {
+  const d = st.proc;
+  return `<main class="screen">
+    <label class="stack"><span class="label">What was it?</span><input class="input" data-pr="what" value="${esc(d.what)}" placeholder="For example Gallbladder removal" autocomplete="off"></label>
+    <label class="stack"><span class="label">Who did it (optional)</span><input class="input" data-pr="who" value="${esc(d.who)}" placeholder="For example Dr. Lee, or the hospital" autocomplete="off"></label>
+    <label class="stack"><span class="label">Year</span><input class="input" data-pr="when" inputmode="numeric" maxlength="4" value="${esc((d.when || '').slice(0, 4))}" placeholder="For example 2019"></label>
+    <label class="stack"><span class="label">Notes (optional)</span><textarea class="input" rows="3" data-pr="notes">${esc(d.notes)}</textarea></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="procSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="procDelete">Delete</button>' : ''}
+    <button class="btn2" data-act="go" data-to="health">Cancel</button></main>`;
+}
+// Printed: her history (allergies, surgeries, doctors, every visit) or the visits she filtered.
+function visitPrintHtml() {
+  const mode = st.printMode || 'visits', name = st.settings.name, vf = st.vFilter;
+  const which = vf?.doctor ? contactName(vf.doctor) : vf?.kind || '';
+  const list = mode === 'history' ? visitList() : shownVisits();
+  const history = mode === 'history' ? `<div><strong>Allergies:</strong> ${esc(st.healthSetup.allergies || 'None written down')}</div>
+    <h3 style="margin:0.6rem 0 0">Past surgeries and procedures</h3>
+    ${(st.procs || []).length ? `<table class="medlist"><thead><tr><th>What</th><th>Who</th><th>Year</th></tr></thead><tbody>${visits.procedureOrder(st.procs).map((r) => `<tr><td>${esc(r.data.what)}${r.data.notes ? `<br><span class="small">${esc(r.data.notes)}</span>` : ''}</td><td>${esc(r.data.who)}</td><td>${esc(procWhen(r.data.when))}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
+    <h3 style="margin:0.6rem 0 0">My doctors</h3>
+    ${doctorRecords().length ? `<table class="medlist"><tbody>${doctorRecords().map((r) => `<tr><td><strong>${esc(r.data.name)}</strong></td><td>${esc(contacts.subtitle(r.data))}</td><td>${esc(r.data.phone || '')}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
+    <h3 style="margin:0.6rem 0 0">Visits</h3>` : '';
+  return `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to send.</p></div>
+    <section class="card stack"><h2 style="margin:0">${name ? esc(name) + '’s ' : 'My '}${mode === 'history' ? 'medical history' : 'doctor visits'}</h2>
+      <div class="muted">${esc(longDate(today()))}${mode === 'visits' && which ? ' · ' + esc(which) : ''}</div>
+      ${history}${list.length ? visitTableOf(list) : '<p style="margin:0">No visits yet.</p>'}
+      <p class="small muted" style="margin:0">From Lifehack.</p></section></main>`;
+}
+const visitTableOf = (list) => `<table class="medlist"><thead><tr><th>Date</th><th>Doctor</th><th>What for</th><th>Notes</th></tr></thead><tbody>
+    ${list.map((v) => `<tr><td>${esc(mdy(v.date))}</td><td>${esc(v.doctor)}${v.specialty ? `<br><span class="small">${esc(v.specialty)}</span>` : ''}</td><td>${esc(v.title)}</td><td>${esc(v.notes)}</td></tr>`).join('')}</tbody></table>`;
+
+// ---- Health → Lab results ----
+const labDated = () => labs.withNumbers(st.labs || []).reverse(); // newest first
+const labKept = () => (st.labs || []).filter((r) => !r.data.results.length).sort((a, b) => b.data.date.localeCompare(a.data.date));
+const labById = (id) => (st.labs || []).find((r) => r.id === id);
+const flagPill = (f) => (f ? `<span class="pill due">${f}</span>` : '');
+const valHtml = (x) => (labs.isNum(x.value) ? `<strong class="money">${esc(x.value)}</strong> <span class="muted small">${esc(x.unit)}</span>` : `<span class="muted">${esc(/^n\/?a\*?$/i.test(String(x.value)) ? 'Not done' : x.value)}</span>`);
+const testLabel = (name) => { const i = labs.testInfo(name); return `<strong>${esc(name)}</strong>${i?.plain ? `<span class="muted small"> · ${esc(i.plain)}</span>` : ''}`; };
+function portalFor(contactId) {
+  const c = contactById(contactId)?.data;
+  const p = (c?.portals || []).find((x) => x.for === 'results') || (c?.portals || [])[0];
+  return p ? `<a class="btn2 linkbtn portal" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${icon('globe', 22)}<span>See the full report on ${esc(c.name)}’s portal</span></a>` : '';
+}
+function labsHtml() {
+  const dated = labDated(), kept = labKept();
+  const add = canEdit() ? `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>` : '';
+  const keptHtml = kept.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${kept.map((r) => `<div class="item"><div class="when">${esc(shortDay(r.data.date))}</div><div class="what">${esc(r.data.title || 'Lab report')}${r.data.orderedBy ? ' · ' + esc(contactName(r.data.orderedBy)) : ''}</div>
+      <div class="row" style="margin-top:0.4rem">${fileBtn(r.data.file, 'health', r.data.title || 'Lab report')}${canEdit() && r.data.file ? `<button class="btn2" data-act="labReadKept" data-id="${esc(r.id)}">Read the numbers</button>` : ''}</div>
+      ${canEdit() ? `<button class="link" data-act="labDelete" data-id="${esc(r.id)}">Delete this report</button>` : ''}</div>`).join('')}</section>` : '';
+  if (!dated.length) return `${add}<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>${keptHtml}`;
+  const mode = dated.length < 2 ? 'date' : st.labMode || 'date';
+  const sel = labById(st.labSel) && labById(st.labSel).data.results.length ? labById(st.labSel) : dated[0];
+  const chips = (key, cur) => `<div class="chips">${dated.map((r) => `<button class="chip" data-act="labPick" data-k="${key}" data-id="${esc(r.id)}" aria-pressed="${cur?.id === r.id}">${esc(shortDay(r.data.date))}</button>`).join('')}</div>`;
+  let body = '';
+  if (mode === 'date') {
+    const res = sel.data.results, out = res.filter((x) => labs.flagOf(x));
+    const panels = [...new Set(res.map((x) => x.panel))];
+    body = `${chips('labSel', sel)}
+      ${out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${esc(out.map((x) => `${x.test} ${x.value} ${labs.flagOf(x)}`).join(', '))}.</div>` : ''}
+      ${fileBtn(sel.data.file, 'health', 'Lab report, ' + shortDay(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
+      ${portalFor(sel.data.orderedBy)}
+      ${panels.map((p) => {
+        const list = res.filter((x) => x.panel === p), flagged = list.filter((x) => labs.flagOf(x)), key = sel.id + '|' + p;
+        const open = (st.labOpen || {})[key] ?? flagged.length > 0;
+        return `<section class="card"><button class="foldrow" data-act="labFold" data-k="${esc(key)}" data-auto="${flagged.length > 0}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${flagged.length ? `${flagged.length} outside the range` : 'All in range'}</strong> <span class="muted small">· ${list.length} test${list.length === 1 ? '' : 's'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+          ${open ? list.map((x) => `<div class="kv"><span>${testLabel(x.test)}<br><span class="muted small">Range ${esc(labs.hasRange(x) ? x.range + ' ' + x.unit : 'none on the report')}</span>${x.note ? `<br><span class="muted small">On the report: ${esc(x.note)}</span>` : ''}</span><span style="text-align:right">${valHtml(x)}${labs.flagOf(x) ? '<br>' + flagPill(labs.flagOf(x)) : ''}</span></div>`).join('') : ''}</section>`;
+      }).join('')}
+      <div class="row"><button class="btn2" data-act="go" data-to="labPrint">Print</button>${canEdit() ? `<button class="btn2" data-act="labDelete" data-id="${esc(sel.id)}">Delete</button>` : ''}</div>`;
+  } else if (mode === 'dates') {
+    const a = labById(st.labA) || dated[1], b = labById(st.labB) || dated[0];
+    const rows = labs.compareDates(a.data, b.data), panels = [...new Set(rows.map((x) => x.panel))];
+    const v = (x) => (x == null ? '–' : labs.isNum(x) ? esc(x) : 'Not done');
+    body = `<p class="label" style="margin:0">First date</p>${chips('labA', a)}<p class="label" style="margin:0">Second date</p>${chips('labB', b)}
+      ${panels.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(mdyShort(a.data.date))} → ${esc(mdyShort(b.data.date))}</span></div>
+        ${rows.filter((x) => x.panel === p).map((x) => `<div class="kv"><span>${esc(x.test)}</span><span class="money" style="text-align:right">${v(x.a)} → <strong>${v(x.b)}</strong>${x.change == null ? '' : ` ${x.change > 0 ? '▲' : x.change < 0 ? '▼' : '='} ${Math.abs(x.change)}`}${x.flag ? ' ' + flagPill(x.flag) : ''}</span></div>`).join('')}</section>`).join('')}`;
+  } else {
+    const done = labs.testsDone(st.labs || []), pick = (st.labTests || []).filter((n) => done.some((d) => d.test === n));
+    const two = pick.length ? pick : done.filter((d) => labs.series(st.labs, d.test).length > 1).slice(0, 2).map((d) => d.test);
+    st.labShown = two;
+    body = `<p class="muted" style="margin:0">Pick two tests to see side by side.</p>
+      <div class="grid2">${two.map((n) => labChart(n)).join('')}</div>
+      ${[...new Set(done.map((d) => d.panel))].map((p) => `<p class="label" style="margin:0.4rem 0 0">${esc(p)}</p><div class="chips">${done.filter((d) => d.panel === p).map((d) => `<button class="chip" data-act="labTest" data-t="${esc(d.test)}" aria-pressed="${two.includes(d.test)}">${esc(d.test)}</button>`).join('')}</div>`).join('')}`;
+  }
+  const modes = dated.length > 1 ? `<div class="chips">${[['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']].map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${mode === id}">${l}</button>`).join('')}</div>` : '';
+  return `${add}${modes}${body}${keptHtml}
+    <p class="muted small">Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
+}
+function labChart(name) {
+  const pts = labs.series(st.labs || [], name).filter((p) => labs.isNum(p.value));
+  if (!pts.length) return '';
+  const last = pts[pts.length - 1], g = labs.parseRange(last.range) || {};
+  const W = 160, H = 110, vals = pts.map((p) => p.value);
+  const lo = Math.min(...vals, g.lo ?? Infinity, g.hi ?? Infinity), hi = Math.max(...vals, g.hi ?? -Infinity, g.lo ?? -Infinity);
+  const pad = (hi - lo) * 0.15 || 1, min = lo - pad, max = hi + pad;
+  const x = (i) => (pts.length === 1 ? W / 2 : 14 + (i / (pts.length - 1)) * (W - 28)), y = (v) => 10 + ((max - v) / (max - min)) * (H - 30);
+  const top = g.hi != null ? y(g.hi) : 10, bottom = g.lo != null ? y(Math.max(g.lo, min)) : H - 20;
+  const band = g.lo != null || g.hi != null ? `<rect x="10" y="${top}" width="${W - 20}" height="${Math.max(0, bottom - top)}" fill="var(--tint-green)"/>` : '';
+  return `<section class="card" style="padding:0.8rem"><div class="title">${esc(name)}</div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}: ${esc(vals.join(', '))} ${esc(last.unit)}">${band}
+      <polyline points="${pts.map((p, i) => `${x(i)},${y(p.value)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+      ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.value)}" r="4" fill="${p.flag ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
+      <text x="14" y="${H - 4}">${esc(mdyShort(pts[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(mdyShort(last.date))}</text></svg>
+    <div class="small muted">${esc(vals.join(' → '))} ${esc(last.unit)}</div><div class="small muted">Range ${esc(last.range || 'none')}</div></section>`;
+}
+function labPrintHtml() {
+  const r = labById(st.labSel) && labById(st.labSel).data.results.length ? labById(st.labSel) : labDated()[0];
+  if (!r) return '<main class="screen"><p>No lab results yet.</p></main>';
+  const name = st.settings.name, res = r.data.results;
+  return `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button></div>
+    <section class="card stack"><h2 style="margin:0">${name ? esc(name) + '’s ' : 'My '}lab results</h2><div class="muted">Collected ${esc(longDate(r.data.date))}${r.data.orderedBy ? ' · ordered by ' + esc(contactName(r.data.orderedBy)) : ''}</div>
+      ${[...new Set(res.map((x) => x.panel))].map((p) => `<h3 style="margin:0.6rem 0 0">${esc(p)}</h3><table class="medlist"><thead><tr><th>Test</th><th>Result</th><th>Range on the report</th></tr></thead><tbody>
+        ${res.filter((x) => x.panel === p).map((x) => `<tr><td>${esc(x.test)}</td><td><strong>${esc(labs.isNum(x.value) ? x.value : 'Not done')}</strong> ${esc(x.unit)} ${labs.flagOf(x) ? `<strong>${labs.flagOf(x)}</strong>` : ''}</td><td>${esc(x.range)}</td></tr>`).join('')}</tbody></table>`).join('')}
+      <p class="small muted" style="margin:0">From Lifehack. High and Low come from the range printed on the lab’s report.</p></section></main>`;
+}
+
+// Adding lab results, three ways: type them in, read them from a PDF or photo, or just keep the report.
+const LAB_WAYS = [
+  ['type', 'edit', 'Type them in', 'Pick each test and type the number. The range comes from last time.'],
+  ['read', 'camera', 'Read them from a PDF or photo', 'Pick the PDF from your doctor’s portal, or take a photo of the paper. Lifehack reads the numbers on this phone, and you check each one.'],
+  ['keep', 'list', 'Just keep the report', 'Save the PDF or photo to look at later. You can read or type the numbers any time.'],
+];
+function newLabDraft(from = {}) {
+  const docs = doctorRecords();
+  return { how: null, date: today(), orderedBy: docs[0]?.id || null, title: '', vals: {}, ranges: {}, units: {}, open: {}, extra: [], added: [], search: '', file: null, read: null, reading: '', ...from };
+}
+// The tests matching what she has typed so far, filtered on every letter. Tap one to add it.
+function labFoundHtml() {
+  const x = st.lab, q = (x.search || '').trim();
+  if (!q) return '<p class="muted small" style="margin:0">Type a few letters of the test’s name as it’s printed, or a word like kidney, thyroid or iron.</p>';
+  const found = labs.searchTests(q, Object.keys(labs.lastKnown(st.labs || [])));
+  const exact = found.some((t) => t.name.toLowerCase() === q.toLowerCase());
+  return `<div class="stack" style="gap:0.4rem">${found.map((t) => { const on = x.added.includes(t.name);
+    return `<button class="evrow" data-act="labAddTest" data-t="${esc(t.name)}" ${on ? 'aria-pressed="true"' : ''}><span class="what">${esc(t.name)}<div class="muted small" style="font-weight:400">${esc([t.plain, t.panel].filter(Boolean).join(' · '))}${t.had ? ' · you’ve had this' : ''}</div></span><span class="${on ? 'ok' : 'muted'}">${on ? 'Added' : icon('plus', 22)}</span></button>`; }).join('')}
+    ${exact ? '' : `<button class="btn2" data-act="labNewTest">+ Add “${esc(q)}” as a new test</button>`}</div>`;
+}
+function labAddHtml() {
+  const x = st.lab, docs = doctorRecords();
+  const head = `<section class="card stack"><label class="stack"><span class="label">Date of the blood work</span><input class="input" type="date" data-lf="date" value="${esc(x.date)}" max="${today()}"></label>
+      ${docs.length ? `<div><span class="label">Ordered by</span><div class="chips" style="margin-top:0.3rem">${docs.map((r) => `<button class="chip" data-act="labWho" data-id="${esc(r.id)}" aria-pressed="${x.orderedBy === r.id}">${esc(r.data.name)}</button>`).join('')}</div></div>` : ''}</section>`;
+  const source = (verb) => `<div class="stack"><button class="btn main" data-act="labSrc" data-s="pdf">${icon('list', 24)} Pick the PDF from the portal</button>
+      <button class="btn2" data-act="labSrc" data-s="camera">${icon('camera', 22)} Take a photo of the paper</button>
+      <button class="btn2" data-act="labSrc" data-s="photo">Pick a photo I already took</button>
+      <p class="muted small" style="margin:0">${verb} It’s locked on this phone before it’s saved, like everything else.</p></div>
+      <section class="note small" style="margin:0">From your doctor’s portal: open the message with the report, tap <strong>Download</strong>, then come back here and tap <strong>Pick the PDF from the portal</strong>.</section>`;
+  const err = st.msg ? `<p class="bad">${esc(st.msg)}</p>` : '';
+  let body;
+  if (!x.how) {
+    body = `${head}<p class="label" style="margin:0">How do you want to add them?</p>
+      ${LAB_WAYS.map(([id, ic, t, sub]) => `<button class="icard" data-act="labHow" data-h="${id}">${icon(ic, 28)}<div class="body"><div class="title">${esc(t)}</div><div class="muted">${esc(sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}`;
+  } else if (x.how === 'type') {
+    const known = labs.lastKnown(st.labs || []);
+    const names = Object.keys(known).length ? Object.keys(known) : labs.TESTS.filter((t) => [labs.PANELS[0], labs.PANELS[1], labs.PANELS[2], labs.PANELS[3]].includes(t.panel)).map((t) => t.name);
+    const byPanel = {};
+    for (const n of names) (byPanel[known[n]?.panel || labs.panelOf(n)] ||= []).push(n);
+    const row = (n) => { const k = known[n], range = x.ranges[n] ?? k?.range ?? '', unit = x.units[n] ?? k?.unit ?? labs.testInfo(n)?.unit ?? '';
+      return `<div class="stack" style="padding:0.5rem 0;border-top:1px solid var(--line);gap:0.3rem"><div class="row" style="align-items:center;flex-wrap:nowrap"><span style="flex:1">${testLabel(n)}</span>
+        <input class="input" style="flex:0 0 6.5rem" inputmode="decimal" data-lv="${esc(n)}" aria-label="${esc(n)}" value="${esc(x.vals[n] ?? '')}"><span class="muted small" style="min-width:3.2rem">${esc(unit)}</span></div>
+        ${k && x.ranges[n] == null ? `<div class="muted small">Range ${esc(k.range || 'none')}, from last time · <button class="link" style="min-height:0;padding:0" data-act="labRangeEdit" data-t="${esc(n)}">Change</button></div>`
+          : `<input class="input" data-lr="${esc(n)}" value="${esc(range)}" placeholder="Range as printed, like 3.4 - 10.8" aria-label="Range for ${esc(n)}">`}</div>`; };
+    for (const p of Object.keys(byPanel)) byPanel[p] = byPanel[p].filter((n) => !x.added.includes(n));
+    const panels = Object.keys(byPanel).filter((p) => byPanel[p].length).sort((a, b) => labs.PANELS.indexOf(a) - labs.PANELS.indexOf(b));
+    body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p>
+      <section class="card stack"><label class="stack"><span class="label">Find a test</span><input id="labSearch" class="input" type="search" value="${esc(x.search)}" placeholder="Start typing, like A1c or kidney" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div id="labFound">${labFoundHtml()}</div></section>
+      ${x.added.length ? `<section class="card"><p class="label">Adding</p>${x.added.map(row).join('')}</section>` : ''}
+      ${x.extra.map((e, i) => `<section class="card stack"><p class="label" style="margin:0">A test that’s not here</p>
+        <label class="stack"><span class="label">Test name, as printed</span><input class="input" data-le="test" data-i="${i}" value="${esc(e.test)}" placeholder="For example CA 27.29" autocomplete="off"></label>
+        <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal" data-le="value" data-i="${i}" value="${esc(e.value)}"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" data-le="unit" data-i="${i}" value="${esc(e.unit)}" placeholder="U/mL"></label></div>
+        <label class="stack"><span class="label">Reference range, as printed</span><input class="input" data-le="range" data-i="${i}" value="${esc(e.range)}" placeholder="For example 0.0 - 38.6, or >59, or Not Estab."></label></section>`).join('')}
+      <p class="muted small" style="margin:0">Or open the parts your report has. Leave a test empty if it wasn’t done.</p>
+      ${panels.map((p) => { const open = !!x.open[p]; return `<section class="card"><button class="foldrow" data-act="labTypeFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${byPanel[p].length} tests</strong> <span class="muted small">· tap to type them</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? byPanel[p].map(row).join('') : ''}</section>`; }).join('')}
+      <button class="btn2" data-act="labExtra">+ A test that’s not here</button>
+      <p class="muted small" style="margin:0">Copy each range from the report. Lifehack never makes one up, and a test with no range is never marked High or Low.</p>
+      ${x.file ? `<p class="ok" style="margin:0">The report is kept with these results.</p>` : `<button class="btn2" data-act="labAttach">Also keep the PDF or a photo of the report</button>`}
+      ${err}<button class="btn main" data-act="labSave">Save these results</button>`;
+  } else if (x.how === 'read') {
+    if (x.reading) body = `${head}<section class="card stack"><p style="margin:0"><strong>${esc(x.reading)}</strong></p><p class="muted small" style="margin:0">This stays on this phone. A photo can take up to a minute.</p></section>`;
+    else if (!x.read) body = `${head}${source('Lifehack reads the numbers right on this phone.')}`;
+    else {
+      const panels = [...new Set(x.read.map((r) => r.panel))];
+      const row = (r, i) => `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${testLabel(r.test)}<br><span class="muted small">Range ${esc(r.range || 'none')} ${esc(r.unit)}</span>${r.check ? `<br><span class="pill due">Check this one</span> <span class="small">${esc(r.check)}</span>` : ''}${r.reportFlag ? `<br><span class="small">Report says ${r.reportFlag === 'H' ? 'High' : 'Low'}</span>` : ''}</span>
+        <input class="input" style="flex:0 0 6.5rem" data-lread="${i}" aria-label="${esc(r.test)}" value="${esc(r.value)}"></div>${!r.range || r.check ? `<input class="input" data-lreadr="${i}" value="${esc(r.range)}" placeholder="Range as printed, like 3.4 - 10.8" aria-label="Range for ${esc(r.test)}">` : ''}`;
+      body = x.read.length ? `${head}<section class="card stack"><p class="label" style="margin:0">Here’s what Lifehack read</p><p class="muted small" style="margin:0">${x.readDate ? `Collected ${esc(shortDay(x.readDate))}, as printed on the report. ` : ''}Check each number against the report before you save. Tap a number to fix it.</p>
+          ${panels.map((p) => `<p class="label" style="margin:0.5rem 0 0">${esc(p)}</p>${x.read.map((r, i) => (r.panel === p ? row(r, i) : '')).join('')}`).join('')}
+          <p class="muted small" style="margin:0">It found ${x.read.length} test${x.read.length === 1 ? '' : 's'}. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
+        ${err}<button class="btn main" data-act="labSave">Save these results</button>`
+        : `${head}<section class="card stack"><p style="margin:0"><strong>Lifehack couldn’t find numbers it knows on this report.</strong></p><p class="muted small" style="margin:0">The report is kept. You can type the numbers instead.</p><button class="btn2" data-act="labHow" data-h="type">Type them in</button></section>${err}<button class="btn main" data-act="labSaveKeep">Just keep the report</button>`;
+    }
+  } else {
+    body = !x.file ? `${head}<label class="stack card"><span class="label">What is it? (optional)</span><input class="input" data-lf="title" value="${esc(x.title)}" placeholder="For example Blood work, Eye pressure test" autocomplete="off"></label>${source('You can have Lifehack read the numbers later.')}`
+      : `${head}<section class="card stack">${icon('list', 34)}<strong>${x.file.kind === 'pdf' ? 'PDF' : 'Photo'} ready to keep.</strong><p class="muted small" style="margin:0">It shows under Lab results → Reports kept. Tap it any time to view it, or to have Lifehack read the numbers.</p></section>
+      ${err}<button class="btn main" data-act="labSaveKeep">Keep this report</button>`;
+  }
+  return `<main class="screen">${x.how && !x.reading ? `<button class="btn2" style="align-self:flex-start" data-act="labHow" data-h="">‹ Another way</button>` : ''}${body}</main>`;
+}
+async function readLabFile(file) {
+  const x = st.lab;
+  x.reading = file.kind === 'pdf' ? 'Reading the PDF…' : 'Reading the photo…'; render();
+  try {
+    const text = file.kind === 'pdf' ? await pdfText(file.bytes) : await photoText(new Blob([file.original || file.bytes], { type: file.original?.type || 'image/jpeg' }));
+    const out = labs.parseReport(text, { photo: file.kind !== 'pdf' });
+    x.read = out.results; x.readDate = out.collected;
+    if (out.collected && out.collected <= today()) x.date = out.collected;
+  } catch (e) {
+    logProblem('Reading a report: ' + e.message);
+    x.read = [];
+  }
+  x.reading = ''; render();
+}
+
+// ---- Expenses on a calendar item, with a receipt photo ----
+function eventExpensesHtml(eventId, date, title) {
+  const list = expenses.expensesOn(st.expenses || [], eventId, date);
+  return `<section class="card"><p class="label">What it cost</p>
+    ${list.length ? list.map((r) => `<div class="kv"><span>${esc(r.data.kind)}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}${r.data.file ? `<br>${fileBtn(r.data.file, 'event', `${r.data.kind}, ${title}`, 'Receipt')}` : ''}</span>
+      <span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${canEdit() ? `<br><button class="link" data-act="expDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('')
+      + (list.length > 1 ? `<div class="kv total"><span>Total</span><span class="money">${esc(usd2(expenses.total(list)))}</span></div>` : '') : '<p class="muted" style="margin:0">Nothing yet.</p>'}
+    ${canEdit() ? `<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="expNew" data-id="${esc(eventId)}" data-d="${date}">+ Add an expense</button>` : ''}</section>`;
+}
+function expAddHtml() {
+  const x = st.exp, keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  return `<main class="screen"><p class="muted" style="margin:0">${esc(x.title)} · ${esc(shortDay(x.date))}</p>
+    <div class="chips" role="group" aria-label="What for">${expenses.EXPENSE_KINDS.map((k) => `<button class="chip" data-act="expKind" data-k="${k}" aria-pressed="${x.kind === k}">${k}</button>`).join('')}</div>
+    <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="expPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${x.file ? `<p class="ok" style="margin:0">Receipt photo added.</p>` : `<button class="btn2 linkbtn" data-act="expPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" data-ef="note" value="${esc(x.note || '')}" placeholder="For example Paid at the front desk" autocomplete="off"></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="expSave" ${Number(x.pad) > 0 ? '' : 'disabled'}>Save</button>
+    <button class="btn2" data-act="expCancel">Cancel</button></main>`;
+}
+// Money → Spending by event: each item's expenses, and second tithe by holy day.
+function spendingHtml() {
+  const groups = expenses.spendingByEvent(st.expenses || [], st.titheExp || [], { holyName: (id) => `${holyName(id)} ${id.slice(0, 4)}`, groupOf: tithes.groupId });
+  if (!groups.length) return '<main class="screen"><section class="card"><p class="muted" style="margin:0">Nothing yet. Add an expense to any calendar item (open it, then + Add an expense), or a second tithe expense in Tithes.</p></section></main>';
+  return `<main class="screen">${groups.map((g) => {
+    const open = st.spendOpen === g.key;
+    return `<section class="card"><button class="foldrow" data-act="spendFold" data-k="${esc(g.key)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(g.first === g.last ? shortDay(g.last) : `${mdyShort(g.first)} – ${shortDay(g.last)}`)}</span><strong>${esc(g.title)}</strong> · <span class="money">${esc(usd2(g.total))}</span>${g.own ? `<div class="small" style="color:var(--amber)">${esc(usd2(g.own))} from my own money</div>` : ''}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${open ? g.items.map((i) => `<div class="kv"><span>${esc(shortDay(i.date))}<br><span class="muted small">${esc(i.kind)}${i.note ? ' · ' + esc(i.note) : ''}</span>${i.own ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(i.own))} from my own money</span>` : ''}${i.file ? `<br>${fileBtn(i.file, 'spending', `${g.title}, ${i.kind}`, 'Receipt')}` : ''}</span><span class="money">${esc(usd2(i.amount))}</span></div>`).join('') : ''}</section>`;
+  }).join('')}<p class="muted small">Your own record of what things cost, not financial advice.</p></main>`;
+}
+
+// ---- Desserts for next door ----
+function dessertsHtml() {
+  const names = dessertNames(), dl = [...(st.deliveries || [])].sort((a, b) => b.data.date.localeCompare(a.data.date));
+  const who = desserts.usualRecipient(st.deliveries || []);
+  const list = desserts.longestAgo(names, st.deliveries || []);
+  return `<main class="screen">
+    ${canEdit() && who ? `<button class="btn main" data-act="dessertLogOpen" data-today="1">Made one today for ${esc(who)}</button>` : ''}
+    ${canEdit() ? `<button class="${who ? 'btn2' : 'btn main'}" data-act="dessertLogOpen">+ Log a dessert delivery</button>` : ''}
+    <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.name)}</span><span class="${!x.last || daysBetween(x.last, today()) > desserts.A_WHILE ? 'bad' : 'muted'}">${x.last ? esc(shortDay(x.last)) : 'Never made'}</span></div>`).join('')}</section>
+    <section class="card"><p class="label">Delivered</p>${dl.length ? dl.slice(0, 30).map((r) => `<div class="kv"><span>${esc(r.data.dessert)}${r.data.to ? `<br><span class="muted">${esc(r.data.to)}</span>` : ''}</span><span style="text-align:right"><span class="muted">${esc(shortDay(r.data.date))}</span>${canEdit() ? `<br><button class="link" data-act="dessertDeliveryDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">None yet.</p>'}</section>
+    <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
+      ${names.map((n, i) => `<div class="kv"><span>${esc(n)}</span>${canEdit() && names.length > 1 ? `<button class="link" data-act="dessertRemove" data-i="${i}">Remove</button>` : ''}</div>`).join('')}
+      ${canEdit() ? `<div class="row" style="flex-wrap:nowrap"><input id="dNew" class="input" placeholder="New dessert" aria-label="New dessert" autocomplete="off"><button class="btn" style="flex:0 0 auto" data-act="dessertAdd">Add</button></div>` : ''}
+      ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}</section>
+  </main>`;
+}
+function dessertLogHtml() {
+  const x = st.dlog, names = dessertNames();
+  return `<main class="screen">
+    <section class="card stack"><p class="label">Which dessert?</p><div class="chips">${names.map((n) => `<button class="chip" data-act="dessertPick" data-n="${esc(n)}" aria-pressed="${x.dessert === n}">${esc(n)}</button>`).join('')}</div></section>
+    <label class="stack"><span class="label">Who for</span><input class="input" data-df6="to" value="${esc(x.to)}" placeholder="For example Joan next door" autocomplete="off"></label>
+    <section class="card stack"><p class="label">Which day?</p><div class="row">${[today(), addDays(today(), -1)].map((d) => `<button class="chip" data-act="dessertDay" data-d="${d}" aria-pressed="${x.date === d}">${esc(dayLabel(d))}</button>`).join('')}</div>
+      <input class="input" type="date" data-df6="date" value="${esc(x.date)}" max="${today()}" aria-label="Pick another day"></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="dessertSave">Save</button><button class="btn2" data-act="go" data-to="desserts">Cancel</button></main>`;
+}
+async function saveDessertNames(names) { st.dessertList = names; await store.put('desserts', { names }, { id: DESSERTS_ID }); }
+
+// ---- Phase 6 taps. Returns true when it handled the tap. ----
+async function recordsAction(act, b) {
+  const d = b.dataset;
+  if (P6_EDITS.includes(act) && !canEdit()) { toast(VIEW_ONLY); return true; }
+  switch (act) {
+    case 'fileOpen': await openFile({ id: d.id, kind: d.k }, d.back, d.title); return true;
+    // birthdays
+    case 'bdayNew': st.bday = { id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+    case 'bdayOpen': {
+      const r = (st.bdays || []).find((x) => x.id === d.id);
+      if (!r) return true;
+      if (!canEdit()) { set({ screen: 'birthdays' }); return true; }
+      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+    }
+    case 'bdayLead': st.bday.remind[d.k] = !st.bday.remind[d.k]; render(); return true;
+    case 'bdaySave': {
+      const { birthday, error } = birthdays.cleanBirthday(st.bday, today());
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('birthdays', birthday, st.bday.id ? { id: st.bday.id } : {});
+      st.bdays = [...st.bdays.filter((r) => r.id !== id), { id, table: 'birthdays', data: birthday }];
+      const n = birthdays.nextBirthday(birthday, today());
+      st.bday = null; remindersChanged();
+      set({ screen: 'birthdays', msg: '' });
+      toast(`${birthday.name}’s birthday is on your calendar every year. Next: ${shortDay(n.date)}, turns ${n.turns}.`);
+      return true;
+    }
+    case 'bdayDelete': {
+      const r = st.bdays.find((x) => x.id === st.bday.id);
+      await store.remove(r.id); st.bdays = st.bdays.filter((x) => x.id !== r.id); st.bday = null; remindersChanged();
+      set({ screen: 'birthdays' });
+      offerUndo(`Deleted ${r.data.name}’s birthday.`, async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
+      return true;
+    }
+    // Bible study
+    case 'bibleTestament': st.bibleTestament = d.t; render(); return true;
+    case 'bibleBook': st.bibleBook = d.b || null; render(); if (d.b) document.querySelector('.chgrid')?.closest('.card')?.scrollIntoView({ block: 'start' }); return true;
+    case 'bibleNext': {
+      const book = d.b, ch = Number(d.c);
+      await markBible(book, [ch], true);
+      offerUndo(`Marked ${bible.chapterName(book, ch)} studied.`, async () => { await markBible(book, [ch], false); });
+      return true;
+    }
+    case 'bibleCh': {
+      const book = st.bibleBook, ch = Number(d.c), on = !(st.bibleMarks[book]?.chapters || []).includes(ch);
+      await markBible(book, [ch], on); render(); return true;
+    }
+    case 'bibleBookAll': await markBible(st.bibleBook, Array.from({ length: bible.chaptersOf(st.bibleBook) }, (_, i) => i + 1), true); toast(`Marked all of ${st.bibleBook} studied.`); render(); return true;
+    case 'bibleBookClear': {
+      const book = st.bibleBook, before = st.bibleMarks[book];
+      await markBible(book, before?.chapters || [], false);
+      offerUndo(`Cleared ${book}.`, async () => { if (before) { await store.put('bible', before, { id: bibleRecId(book) }); st.bibleMarks[book] = before; } });
+      return true;
+    }
+    // History
+    case 'vFilter': st.vFilter = JSON.parse(d.v); render(); return true;
+    case 'newDoctor': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'health'; set({ screen: 'contactEdit', msg: '' }); return true;
+    case 'procNew': st.proc = { id: null, what: '', who: '', when: '', notes: '' }; set({ screen: 'procEdit', msg: '' }); return true;
+    case 'procOpen': { const r = st.procs.find((x) => x.id === d.id); if (!r) return true; if (!canEdit()) return true; st.proc = { id: r.id, ...r.data }; set({ screen: 'procEdit', msg: '' }); return true; }
+    case 'procSave': {
+      const { procedure, error } = visits.cleanProcedure(st.proc);
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('procedures', procedure, st.proc.id ? { id: st.proc.id } : {});
+      st.procs = [...st.procs.filter((r) => r.id !== id), { id, table: 'procedures', data: procedure }];
+      st.proc = null; st.htab = 'history'; set({ screen: 'health', msg: '' }); toast('Saved.'); return true;
+    }
+    case 'procDelete': {
+      const r = st.procs.find((x) => x.id === st.proc.id);
+      await store.remove(r.id); st.procs = st.procs.filter((x) => x.id !== r.id); st.proc = null; st.htab = 'history';
+      set({ screen: 'health' });
+      offerUndo(`Deleted ${r.data.what}.`, async () => { await store.put('procedures', r.data, { id: r.id }); st.procs.push(r); });
+      return true;
+    }
+    // Lab results
+    case 'labMode': st.labMode = d.m; render(); return true;
+    case 'labPick': st[d.k] = d.id; render(); return true;
+    case 'labFold': { st.labOpen ||= {}; st.labOpen[d.k] = !(st.labOpen[d.k] ?? d.auto === 'true'); render(); return true; }
+    case 'labTest': { const cur = (st.labShown || []).filter((n) => n !== d.t); st.labTests = [...cur.slice(-1), d.t]; render(); return true; }
+    case 'labAddOpen': st.lab = newLabDraft(); set({ screen: 'labAdd', msg: '' }); return true;
+    case 'labHow': st.lab.how = d.h || null; if (d.h !== 'type') { st.lab.read = d.h === 'read' && st.lab.file ? null : st.lab.read; } set({ msg: '' }); if (d.h === 'read' && st.lab.file?.bytes) await readLabFile(st.lab.file); return true;
+    case 'labWho': st.lab.orderedBy = d.id; render(); return true;
+    case 'labTypeFold': st.lab.open[d.p] = !st.lab.open[d.p]; render(); return true;
+    case 'labRangeEdit': st.lab.ranges[d.t] = labs.lastKnown(st.labs || [])[d.t]?.range || ''; render(); return true;
+    case 'labExtra': st.lab.extra.push({ test: '', value: '', unit: '', range: '' }); render(); return true;
+    case 'labAddTest': {
+      const x = st.lab;
+      if (!x.added.includes(d.t)) x.added.push(d.t);
+      x.search = ''; render();
+      document.querySelector(`[data-lv="${CSS.escape(d.t)}"]`)?.focus();
+      return true;
+    }
+    case 'labNewTest': {
+      const x = st.lab;
+      x.extra.push({ test: x.search.trim().slice(0, 60), value: '', unit: '', range: '' }); x.search = ''; render();
+      document.querySelector(`[data-le="value"][data-i="${x.extra.length - 1}"]`)?.focus();
+      return true;
+    }
+    case 'labSrc':
+    case 'labAttach': {
+      const f = await addFile(act === 'labAttach' ? 'photo' : d.s);
+      if (!f) return true;
+      if (st.lab.file) await store.removeFile(st.lab.file.id);
+      st.lab.file = f;
+      if (st.lab.how === 'read') await readLabFile(f); else render();
+      return true;
+    }
+    case 'labReadKept': {
+      const r = labById(d.id);
+      if (!r?.data.file) return true;
+      st.lab = newLabDraft({ how: 'read', date: r.data.date, orderedBy: r.data.orderedBy, title: r.data.title, file: r.data.file, replaces: r.id });
+      set({ screen: 'labAdd', msg: '' });
+      const bytes = await store.getFile(r.data.file.id, API_URL, await store.getMeta('token'));
+      if (!bytes) { st.lab.read = []; set({ msg: "This report hasn't reached this phone yet. Try again on Wi-Fi." }); return true; }
+      st.lab.file = { ...r.data.file, bytes };
+      await readLabFile(st.lab.file); return true;
+    }
+    case 'labSave':
+    case 'labSaveKeep': {
+      const x = st.lab;
+      let results = [];
+      if (act === 'labSave' && x.how === 'read') results = x.read || [];
+      else if (act === 'labSave') {
+        const known = labs.lastKnown(st.labs || []);
+        results = Object.entries(x.vals).filter(([, v]) => String(v).trim() !== '').map(([test, value]) => ({ test, value, panel: known[test]?.panel, unit: x.units[test] ?? known[test]?.unit, range: x.ranges[test] ?? known[test]?.range ?? '' }))
+          .concat(x.extra.filter((e) => e.test.trim() && String(e.value).trim() !== ''));
+      }
+      const { report, error } = labs.cleanReport({ date: x.date, orderedBy: x.orderedBy, title: x.title, results, file: x.file }, today());
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('labs', report, x.replaces ? { id: x.replaces, date: report.date } : { date: report.date });
+      st.labs = [...st.labs.filter((r) => r.id !== id), { id, table: 'labs', date: report.date, data: report }];
+      st.lab = null; st.htab = 'labs'; st.labSel = report.results.length ? id : st.labSel; st.labMode = 'date';
+      set({ screen: 'health', msg: '' });
+      const out = report.results.filter((r) => labs.flagOf(r)).length;
+      toast(report.results.length ? `Saved ${report.results.length} result${report.results.length === 1 ? '' : 's'}${out ? `, ${out} outside the range on the report` : ''}.` : 'Kept. Find it under Reports kept.');
+      return true;
+    }
+    case 'labDelete': {
+      const r = labById(d.id);
+      if (!r || !confirm(`Delete the lab report from ${shortDay(r.data.date)}?`)) return true;
+      await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
+      if (r.data.file) await store.removeFile(r.data.file.id);
+      toast('Deleted.'); render(); return true;
+    }
+    // Expenses
+    case 'expNew': {
+      const ev = evById(d.id)?.data;
+      const who = contactName(ev?.contactId), t = ev?.title || '';
+      st.exp = { eventId: d.id, date: d.d, title: who && !t.includes(who) ? `${who} · ${t}` : t, kind: ev?.kind === 'appointment' ? 'Copay' : 'Other', pad: '', note: '', file: null };
+      set({ screen: 'expAdd', msg: '' }); return true;
+    }
+    case 'expKind': st.exp.kind = d.k; render(); return true;
+    case 'expPad': {
+      const x = st.exp, k = d.k;
+      if (k === '⌫') x.pad = x.pad.slice(0, -1);
+      else if (k === '.') { if (!x.pad.includes('.')) x.pad = (x.pad || '0') + '.'; }
+      else if (!/\.\d\d$/.test(x.pad) && x.pad.replace('.', '').length < 7) x.pad = x.pad === '0' ? k : x.pad + k;
+      render(); return true;
+    }
+    case 'expPhoto': { const f = await addFile('camera'); if (f) { st.exp.file = { id: f.id, kind: f.kind }; render(); } return true; }
+    case 'expCancel': if (st.exp?.file) await store.removeFile(st.exp.file.id); st.exp = null; set({ screen: 'event' }); return true;
+    case 'expSave': {
+      const x = st.exp, { expense, error } = expenses.cleanExpense({ amount: x.pad, kind: x.kind, note: x.note });
+      if (error) { set({ msg: error }); return true; }
+      const data = { ...expense, eventId: x.eventId, date: x.date, title: x.title, file: x.file || null };
+      const id = await store.put('expenses', data, { date: x.date });
+      st.expenses.push({ id, table: 'expenses', date: x.date, data });
+      st.exp = null; set({ screen: 'event', msg: '' });
+      offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}.`, async () => { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); });
+      return true;
+    }
+    case 'expDelete': {
+      const r = st.expenses.find((x) => x.id === d.id);
+      if (!r) return true;
+      await store.remove(r.id); st.expenses = st.expenses.filter((x) => x.id !== r.id);
+      offerUndo(`Deleted the ${usd2(r.data.amount)} ${r.data.kind.toLowerCase()}.`, async () => { await store.put('expenses', r.data, { id: r.id, date: r.data.date }); st.expenses.push(r); });
+      return true;
+    }
+    case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; render(); return true;
+    case 'texpPhoto': { const f = await addFile('camera'); if (f) { st.texp.file = { id: f.id, kind: f.kind }; render(); } return true; }
+    // Desserts
+    case 'dessertLogOpen': st.dlog = { dessert: '', to: desserts.usualRecipient(st.deliveries), date: today() }; set({ screen: 'dessertLog', msg: '' }); return true;
+    case 'dessertPick': st.dlog.dessert = d.n; render(); return true;
+    case 'dessertDay': st.dlog.date = d.d; render(); return true;
+    case 'dessertSave': {
+      const { delivery, error } = desserts.cleanDelivery(st.dlog);
+      if (error) { set({ msg: error }); return true; }
+      if (delivery.date > today()) { set({ msg: 'Pick today or a day that has passed.' }); return true; }
+      const id = await store.put('dessert_deliveries', delivery, { date: delivery.date });
+      st.deliveries.push({ id, table: 'dessert_deliveries', date: delivery.date, data: delivery });
+      st.dlog = null; set({ screen: 'desserts', msg: '' }); toast(`Logged ${delivery.dessert.toLowerCase()}.`); return true;
+    }
+    case 'dessertDeliveryDelete': {
+      const r = st.deliveries.find((x) => x.id === d.id);
+      if (!r) return true;
+      await store.remove(r.id); st.deliveries = st.deliveries.filter((x) => x.id !== r.id);
+      offerUndo(`Deleted ${r.data.dessert.toLowerCase()} on ${shortDay(r.data.date)}.`, async () => { await store.put('dessert_deliveries', r.data, { id: r.id, date: r.data.date }); st.deliveries.push(r); });
+      return true;
+    }
+    case 'dessertAdd': {
+      const out = desserts.addName(dessertNames(), document.getElementById('dNew')?.value);
+      if (out.error) { set({ msg: out.error }); return true; }
+      await saveDessertNames(out.names); set({ msg: '' }); return true;
+    }
+    case 'dessertRemove': {
+      const names = dessertNames(), i = Number(d.i), name = names[i];
+      await saveDessertNames(names.filter((_, j) => j !== i));
+      offerUndo(`Removed ${name}.`, async () => { await saveDessertNames(names); });
+      return true;
+    }
+    case 'addBirthday': st.bday = { id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+    default: return false;
+  }
+}
 
 start();

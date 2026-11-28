@@ -55,7 +55,7 @@ test('when a migration failed by itself, /ops says so and Apply pending shows th
   const cookie = await signIn(env);
   let html = await (await go(env, '/ops', { cookie })).text();
   assert.match(html, /one still pending here failed/);
-  assert.match(html, /Apply pending \(5\)/); // 0001 failed, so the later ones wait behind it
+  assert.match(html, /Apply pending \(6\)/); // 0001 failed, so the later ones wait behind it
   html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
   assert.match(html, /Failed on <code>0001<\/code>/);
   assert.match(html, /no such column: seq/);
@@ -97,4 +97,19 @@ test('/ops shows the Help button, counts only', async () => {
   assert.match(html, /Help asked for in the last 7 days<\/td><td>1/);
   assert.match(html, /reached no helper phone<\/td><td><span class="bad">1/);
   assert.doesNotMatch(html, /Today/);
+});
+
+test('/ops shows photos and reports: connected, how many, how much space', async () => {
+  const { fakeR2 } = await import('./fake-r2.js');
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken', FILES: fakeR2() };
+  const cookie = await signIn(env);
+  await go(env, '/ops', { cookie }); // builds the tables
+  await env.DB.prepare("INSERT INTO households (id, created_at, seq) VALUES ('h1', 1, 0)").run().catch(() => {});
+  await env.DB.prepare("INSERT INTO files (household_id, id, size, created_at) VALUES ('h1', 'abcdefgh', 2097152, 1)").run();
+  const html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /Photos and reports/);
+  assert.match(html, /Photo storage \(<code>lifehack-photos<\/code>\) connected<\/td><td><span class="ok">yes/);
+  assert.match(html, /2\.00 MB/);
+  const off = await (await go({ ...env, FILES: undefined }, '/ops', { cookie })).text();
+  assert.match(off, /connected<\/td><td><span class="bad">no/);
 });

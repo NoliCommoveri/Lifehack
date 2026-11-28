@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money) and 5 (Tithes and holy days) done.** Phase 6 (records and extras) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days) and 6 (records and extras) done.** Phase 7 (groceries and recipes) is next.
 
 ## What works now
 
@@ -55,7 +55,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 
 ### Phase 3 (meds, blood sugar, Help and helper edits)
 
-- **Health** opens with four buttons at the top: **Blood sugar**, **Medications**, **Lab results** and **History** (the last two come in Phase 6).
+- **Health** opens with four buttons at the top: **Blood sugar**, **Medications**, **Lab results** and **History** (Phase 6).
 - **Blood sugar:** **Add a reading** with a big number pad and Fasting, Before a meal, After a meal, Bedtime or Other. It shows her last reading, a 14-day chart, her average and how many were in her range, plus her recent readings (Delete has Undo). **Your numbers from your doctor** holds her range and alert numbers, typed in by her or Jen; Lifehack never picks them. A reading past an alert number says so and points her to her doctor's plan.
 - **Medications:** **Add a medicine** with its strength, how she takes it, how many a day (½ to 4, or only as needed), how many come in a fill, the day she last filled it, what it's for, the doctor and the pharmacy (from Contacts). Each card shows when it runs out and how many days are left (an early refill adds to what's left), **Refill soon** inside her reminder days, **Filled today** with Undo, and **Change**. **I stopped taking this** keeps it off the list without deleting it.
 - **Refill reminders:** 3 to 14 days before one runs out (7 by default), at 9 am, saying only "A refill is coming up". No reminders to take a dose.
@@ -86,16 +86,33 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Holy days on the calendar:** each holy day, and each day of the Feast and of Unleavened Bread, on the month, the week, the day list and Coming up.
 - **Holy-day evenings** (Fix 11): up to a week ahead, if work the evening before a holy day ends after her stop time, Today and Work ask "Use your earliest schedule that day?" Yes changes only that day.
 
+### Phase 6 (records and extras)
+
+- **More** is a page of tiles: Work, Money, Food (coming in Phase 7), Contacts, Tithes, Bible study, Desserts for next door and Birthdays, with Settings last.
+- **Birthdays** (More → Birthdays, or Add → Birthday): the name and the day they were born, with the year, which is required. The age they turn is worked out, never typed ("Wed 12/09/2026 · turns 38 · In 11 days"). Each birthday shows on the calendar every year (a Feb 29 birthday on Feb 28 in other years), on the month, the week, the day list and Coming up. Reminders a week before, the day before and that morning, each one her choice, saying only "A birthday tomorrow".
+- **Bible study** (More → Bible study, and a bar at the bottom of Today): **I studied Psalm 24** marks the next chapter in one tap, with Undo. Pick a book to tap its chapters, or **Mark entire book** and **Clear book**. It shows the last chapter studied, books finished, chapters studied of 1,189, and each Testament's progress.
+- **Health → History:** her doctors (tap one for Call, Directions and the portal; **+ Add a doctor**), **past surgeries and procedures** (what, who and the year, with notes), and **visits**: every doctor appointment whose day has passed, unless she marked it cancelled, newest first, with its notes and what it cost. Filter by doctor or by kind of doctor. **Print these visits** prints what the filter shows; **Print history** prints her allergies, surgeries, doctors and every visit.
+- **Health → Lab results**, added three ways from **Add lab results** (the day of the blood work and who ordered it first):
+  - **Read them from a PDF or photo:** the PDF she downloads from her doctor's portal, or a photo of the paper. Lifehack reads the tests, numbers, units, ranges and the report's own H or L right on her phone; nothing goes to an outside service. She checks each number before saving; one that looks misread, or whose H or L doesn't match, says **Check this one**.
+  - **Type them in:** **Find a test** filters as she types (a name as printed, like A1c, or a word like kidney, thyroid or iron; tests she has had come first); tap one and its box opens under **Adding**, with the range from last time. Nothing found? **Add “…” as a new test**, with its unit and range as printed. Or open the groups the way her lab prints them (CBC with differential, Comp. metabolic panel (14), Lipid panel, Hemoglobin A1c, Iron and TIBC, Ferritin), each with its range from last time.
+  - **Just keep the report:** the PDF or photo, to view any time, and have Lifehack read it later.
+  Results show **by date**, each panel folded to "All in range" unless something is outside it; **compare 2 dates** with arrows; and **compare 2 tests** as small charts. High and Low come only from the range printed on her report; a test with no range ("Not Estab.") is never marked. **View the report** opens the kept PDF or photo in Lifehack. **Print** prints one date's results.
+- **Expenses on any calendar item:** open it, **+ Add an expense**: Copay, Prescription, Gas, Parking, Food, Lodging, Gift or Other, the amount on a number pad, a note, and a **receipt photo**. A visit shows what it cost.
+- **Receipt photos** on second tithe expenses too. Photos are shrunk and locked on her phone before they're sent, and sent on Wi-Fi.
+- **Money → Spending by event:** each item's expenses, and second tithe by holy day ("Feast of Tabernacles 2027 · $1,840.00 · $40.00 from my own money"), with the receipts.
+- **Desserts for next door** (More → Desserts, or Add → Dessert delivered): **Made one today for Joan** (whoever she took the last one to) opens the log with today and her filled in; she taps the dessert and Save. **Haven't made in a while** lists her desserts, the longest ago (or never) first, in red after 60 days. **Delivered** lists each one, with Delete and Undo. **Desserts I make** is her own list to add to or remove from.
+
 ## Still to come
 
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
-- **Receipt photos** for second tithe expenses, and **Money → Spending by event** ("Feast 2027 · $40 from my own money"), with Phase 6's event expenses.
+- **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
+- **Phase 7 (groceries and recipes):** her stores and their rules, the shopping list grouped by store, Kroger's prices and weekly deals, and the recipe box.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
 - **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/TG2urWxJq73yr78USavTKo (Claude republishes it to this same link). Claude rebuilds it when the app changes.
 
 ## Tests
 
@@ -115,9 +132,15 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - blood sugar: readings, her range and alert numbers, the 14-day average and in-range count
 - the Help button (screen name only, to helper phones only), helper edits, and the activity list's words
 - tithes: tithe years from the Last Great Day, the balance and carry-over, a Feast expense logged late, "from my own money", the plan in dollars and percent (adding up to the cent, and switching back), categories, the projection by each holy day, the Feast countdown; the holy-day evening question
+- birthdays: the age worked out, Feb 29 on Feb 28, the year required, reminders with no name
+- Bible study: the next chapter (skipping ones done, the next book, Revelation back to Genesis), books finished, the totals
+- visits: past doctor appointments, cancelled ones left out, each repeat its own visit, filters by doctor and kind of doctor; past surgeries
+- lab results: ranges as printed ("> 39", "Not Estab."), High and Low only from them, reading the portal's report and a lab's printed table (the current result, not the previous one), a misread photo asking for a look, comparing dates and tests
+- expenses and Spending by event, with second tithe from her own money; desserts
+- photos: locked with the household key and bound to their id; stored only under her household, sizes only on /ops
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, and the holy-day evening question), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, the holy-day evening question, birthdays, Bible study, doctors and visits with filters and printing, lab results read from a PDF and from a photo, typed, kept and compared, an expense with a receipt photo, Spending by event, and desserts), before pushing.
 
 ## Online
 
@@ -166,6 +189,21 @@ The two secrets:
 3. Choose a PIN, and so on.
 
 (A link with the code on the end, `https://lifehack.immotus.app/#invite=` followed by `SETUP_SECRET`, skips step 2.) Setup only finishes once the server has her household. If the server can't be reached, it says so, saves nothing, and offers **Try again**.
+
+(Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
+
+## Storage for photos (Phase 6, about 2 minutes) — done Nov 28
+
+Receipt photos and kept lab reports need a place to live. Each one is shrunk and locked on her phone before it's sent, so this storage only ever holds locked files. The free allowance (10 GB) is far more than she'll use.
+
+At dash.cloudflare.com:
+1. In the left menu, open **Storage & databases** → **R2 object storage** → **Overview**.
+2. The first time, Cloudflare may ask you to turn on R2 and add a payment method. The free allowance still applies, and this use stays inside it.
+3. Tap **Create bucket**.
+4. Name it `lifehack-photos`. Leave **Location** on **Automatic** and **Default storage class** on **Standard**.
+5. Tap **Create bucket**.
+
+Then tell Claude it's done. There's nothing to copy: Claude connects it by its name in the Phase 6 pull request. Make the bucket **before** merging that pull request, or the deploy stops with an error and the live app stays as it was.
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
