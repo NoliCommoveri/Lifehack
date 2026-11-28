@@ -9,10 +9,10 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Second tithe:** rolls over to the next year, and can pay for any holy day, not just the Feast (Fix 13).
 - **Platform:** a JavaScript web app, installed from Chrome. No native Android build.
 - **Address:** `lifehack.meta-suchon66.workers.dev` (`lifehack.pages.dev` was taken). One Cloudflare Worker serves the app and the sync API at `/api/`, so there's no separate API address or cross-site setup. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
-- **Her phone:** Samsung Galaxy S26 FE. Ray's phone is also a Samsung.
+- **Her phone:** Samsung Galaxy S26 FE. Jen's phone is also a Samsung.
 - **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
 - **Tithes come from take-home pay.** She types the take-home amount of each paycheck; Lifehack never works out take-home from gross. There's no gross-or-net setting.
-- **Pay schedule is part of setup:** she picks how often (every week, every 2 weeks, twice a month, once a month) and taps the date of her last paycheck (or picks the days of the month). Lifehack works out every payday from that. Ray enters the bills, schedules and other data himself.
+- **Pay schedule is part of setup:** she picks how often (every week, every 2 weeks, twice a month, once a month) and taps the date of her last paycheck (or picks the days of the month). Lifehack works out every payday from that. Jen enters the bills, schedules and other data himself.
 - **Health layout:** a 4-way toggle at the top of Health: Blood sugar, Medications, Lab results (by date, compare 2 dates, compare 2 tests) and History (past surgeries and procedures, visits). Nothing in Health is more than one tap from the top.
 - **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
@@ -39,7 +39,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 > 1. On the new device, tap **Add this device**. It makes its key pair and sends its public key to the Worker.
 > 2. On a paired device, tap **Approve a device**. It downloads the new public key.
 > 3. Both screens show a 6-digit code **computed from the new device's public key** (first 20 bits of SHA-256(publicKey ‖ householdId), shown as 6 digits). If a tampered server swapped the key, the codes won't match.
-> 4. The approve screen names the device ("Samsung Galaxy Tab, Chrome") and says: **"Only tap Yes if this is your own device, or Ray asked you to just now. Never for someone who called you."**
+> 4. The approve screen names the device ("Samsung Galaxy Tab, Chrome") and says: **"Only tap Yes if this is your own device, or Jen asked you to just now. Never for someone who called you."**
 > 5. On Yes, the paired device wraps the vault key for the new device.
 >
 > **Every pairing sends a push to all helpers and her other devices:** "A new device was added to Mom's account." A new **helper** device can see Calendar right away, but the vault opens for it only after 24 hours, and she can cancel during that time from Settings → Devices.
@@ -117,7 +117,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 
 **Replace the support door's "She can see it" bullet with:**
 
-> - **What she can see:** Settings → Devices shows your phone and when it last synced. Settings → Activity lists every change the helper made, marked "by Ray." Viewing can't be logged reliably once data is on your phone, so the list shows changes only.
+> - **What she can see:** Settings → Devices shows your phone and when it last synced. Settings → Activity lists every change the helper made, marked "by Jen." Viewing can't be logged reliably once data is on your phone, so the list shows changes only.
 > - **What "read-only" means:** the helper opens in view mode so you don't change things by accident. It's a safety catch, not a lock: a helper device holds the key. Only pair a helper you'd trust with her checkbook.
 > - **Removing the helper** re-keys the vault (Fix 1), so the helper can't read anything she adds afterwards.
 
@@ -368,7 +368,7 @@ Passwords, if built, is an optional add-on after Phase 3.
 
 Also:
 - **Winter Friday prompt:** offer her earliest schedule (Fix 11b), and compare the **stop time** (sunset − buffer), not sunset, with her end time, in the prototype's Desktop card as well as the code. Per the spec, it should have asked in early November for a 5:00 end.
-- **Help button:** make it work in the next prototype round, even if it only shows "Ray will get a message: Mom asked for help on Today." It's the button she most needs to trust.
+- **Help button:** make it work in the next prototype round, even if it only shows "Jen will get a message: Mom asked for help on Today." It's the button she most needs to trust.
 - **Name:** "Lifehack" everywhere: lock screen ("Lifehack is locked"), home screen icon, manifest `name` and `short_name`, page titles, print headers and push notifications.
 
 ---
@@ -378,9 +378,9 @@ Also:
 ### Fix 24 — Add to "Risks, pushback and open questions"
 
 > 8. **Too many modules for one person to build.** Phases 0–2 plus Meds and Bills are the version that changes her day. If she isn't using those every day, stop and fix them before building more.
-> 9. **Everything depends on Ray.** Write a one-page "if Ray isn't available" note: who has the Cloudflare and GitHub logins (in a shared password manager), when the domain renews, and a second helper. Once a year, the app prints an **emergency binder**: med list, history, allergies, contacts, accounts (no full numbers) and bills, readable without the app.
+> 9. **Everything depends on Jen.** Write a one-page "if Jen isn't available" note: who has the Cloudflare and GitHub logins (in a shared password manager), when the domain renews, and a second helper. Once a year, the app prints an **emergency binder**: med list, history, allergies, contacts, accounts (no full numbers) and bills, readable without the app.
 > 10. **Friends make it a health-data service.** Once anyone outside the family uses it, the FTC Health Breach Notification Rule for personal health record apps, and state laws such as Washington's My Health My Data Act, may apply. Get that checked before the first invite, alongside the Kroger API terms.
-> 11. **Scams.** Any app that holds her balances and can be paired by reading a code aloud will attract scammers. Keep the pairing warning (Fix 2) and the helper delay, and tell her plainly: Ray will never ask her for a code he didn't just tell her he needs.
+> 11. **Scams.** Any app that holds her balances and can be paired by reading a code aloud will attract scammers. Keep the pairing warning (Fix 2) and the helper delay, and tell her plainly: Jen will never ask her for a code without telling her why first.
 
 ### Additions to Open questions
 
@@ -392,16 +392,37 @@ Also:
 - [ ] Which lab tests does she get regularly? (Not sure yet; ask after her next blood work.)
 - [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)
 - [x] Feast travel: sunset is only for work, which she doesn't do that week, so sunset always uses home (Fix 11)
-- [x] Ray's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
+- [x] Jen's phone is also a Samsung Android: the Help button and helper alerts use the same Chrome Web Push as hers. Install Lifehack from Chrome on both phones and turn off battery optimization for Chrome on both.
 - [x] Tithe year: starts at the end of the Feast of Tabernacles, from the COGWA calendar (Fix 13)
 - [x] Tithe year starts the day after the Last Great Day
 - [x] COGWA holy days preloaded 5 years ahead (2027–2031), topped up yearly
-- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)?
+- [ ] Which low-cost Android phone will be the performance test phone (Fix 4)? Her Galaxy S26 FE passed with room to spare (Nov 28: Today 1 ms, PIN 66 ms, PRF works). Suggest testing a low-cost phone before Phase 8 (friends).
+- [ ] Voice (Alexa) for hearing and adding schedule items: research after Phase 1 (see Ideas to research)
+- [ ] Email through Resend for invites, device links and backup alerts: decide by Phase 3 (see Ideas to research)
 - [x] Spending past her second tithe: the extra is recorded as her own money (Fix 13)
 - [x] Encryption: encrypt everything, kept fast and light on a low-cost phone (Fix 4)
 - [x] PIN: stays on the phone (Fix 6)
 - [x] Second tithe: rolls over each year and pays for any holy day (Fix 13)
 - [x] App name: Lifehack
+
+### Ideas to research (added Nov 28)
+
+**Voice, especially Alexa: hear the schedule and add to it.**
+- *How an Alexa skill works:* Alexa sends what she says to a web address of ours (the Worker) and reads back whatever text we return. Her Amazon account is linked to her Lifehack household once, through account linking (OAuth).
+- *Adding by voice works with encryption.* ("Alexa, tell Lifehack: doctor Tuesday at 2.") The Worker can lock the item with a household public key it can't unlock itself. It sits in an inbox until her phone pulls it, decrypts it and files it on the calendar. The Worker never keeps a readable copy.
+- *Reading the schedule aloud does not.* ("Alexa, what's my day?") The Worker would need a readable copy of whatever Alexa can say. That means choosing an opt-in "voice can read this" slice: for example, calendar titles and times only, never Health, Money or Tithes. The Worker could read that slice. Amazon also keeps voice recordings unless she turns that off.
+- *Other options to compare:* Google Assistant and Gemini on her Samsung, and Android app shortcuts once Lifehack is installed. A web app gets fewer voice hooks than a native app.
+- *When:* after Phase 1, since the calendar has to exist first. Research the Alexa Skills Kit's account linking, Amazon's certification rules for health-related skills, and whether an Echo Show's screen helps her more than spoken answers.
+
+**Email with Resend (magic links and alerts).**
+- *What email can't do here:* an emailed sign-in link can't open her data. The household key exists only on her devices and the recovery sheet, so a magic link can't replace the PIN, fingerprint or sheet.
+- *Where it could help:*
+  1. Sending the first setup link (the invite) by email instead of a text.
+  2. Sending an "add a device" link to Jen's own email address, so nobody reads a code aloud (fewer scam openings, Fix 2, 24).
+  3. Backup alerts when push fails: new device added, phone hasn't synced in 48 hours (Fix 19).
+  4. Friend invites in Phase 8.
+- *Costs:* the server would hold email addresses, which is new personal data (list it in the privacy note). Resend needs an API key, kept as a Worker secret. It also needs a sending domain we own, so the custom-domain decision comes first.
+- *When:* not needed for Phase 0–1. Decide by Phase 3 (helper alerts) or Phase 8 (friends).
 
 ### Changelog entry
 

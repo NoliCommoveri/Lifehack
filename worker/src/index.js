@@ -1,35 +1,47 @@
 // Lifehack Worker. Serves the app (the public/ folder, as static assets) and the API
 // under /api/ from the same address, so the app needs no separate API URL.
-// Phase 0 API: create a household, authenticate devices, sync records.
-// Every record body is ciphertext made on the phone; this code never sees her data.
+// Phase 0 API: create a household, restore from the recovery sheet, pair devices, sync records.
+// Every record body and every wrapped key is made on the phone; this code never sees her data.
+import { schemaReady } from './gate.js';
+import { handleOps } from './ops.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
 const MAX_CT = 64 * 1024;         // one encrypted record (photos go to R2 later)
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const HLC_RE = /^\d{13}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
+const B64_RE = /^[A-Za-z0-9_-]+$/;
+const MIN = 60 * 1000, HOUR = 60 * MIN;
+const INVITE_MS = 15 * MIN;       // an "add a device" code works for 15 minutes
+const PENDING_MS = 30 * MIN;      // a claimed code must be approved within 30 minutes
+const HELPER_WAIT_MS = 24 * HOUR; // Fix 2: a helper gets the key a day after she approves
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O or U
 
 export default {
   async fetch(request, env) {
-    const url0 = new URL(request.url);
+    const url = new URL(request.url);
+    // /ops: Jen's page for database updates and health (ops.js). Its own cookie and CSP.
+    if (url.pathname === '/ops' || url.pathname.startsWith('/ops/')) return handleOps(request, env);
     // Everything outside /api/ is the app itself.
-    if (!url0.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     const cors = corsHeaders(request, env);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     try {
-      const url = new URL(request.url);
       const route = `${request.method} ${url.pathname}`;
       let res;
-      if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB });
+      // After a deploy the first request applies new migrations by itself (gate.js). The API
+      // answers 503 maintenance only while that runs or if it failed (then /ops shows why).
+      const ready = env.DB ? await schemaReady(env.DB) : false;
+      if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB && ready, maintenance: !!env.DB && !ready });
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
-      else if (route === 'POST /api/households') res = await createHousehold(request, env);
-      else if (route === 'POST /api/sync') res = await sync(request, env);
-      else if (route === 'GET /api/devices') res = await listDevices(request, env);
+      else if (!ready) res = json({ error: 'maintenance' }, 503, { 'Retry-After': '300' });
+      else if (ROUTES[route]) res = await ROUTES[route](request, env);
       else res = json({ error: 'not_found' }, 404);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
       return res;
     } catch (e) {
       const status = e.status || 500;
+      if (status === 500) console.error(e);
       return json({ error: status === 500 ? 'server_error' : e.message }, status, cors);
     }
   },
@@ -49,7 +61,7 @@ function fail(status, message) { const e = new Error(message); e.status = status
 async function body(request, max = 2 * 1024 * 1024) {
   const text = await request.text();
   if (text.length > max) fail(413, 'too_large');
-  try { return JSON.parse(text); } catch { fail(400, 'bad_json'); }
+  try { return JSON.parse(text || '{}'); } catch { fail(400, 'bad_json'); }
 }
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -59,38 +71,129 @@ function newId(bytes = 16) {
   const b = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function newCode() {
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(b, (x) => CODE_ALPHABET[x & 31]).join('');
+}
+// Same reading rules as the recovery sheet: case, spaces and dashes don't matter; O→0, I/L→1.
+export function normalizeCode(text) {
+  return String(text || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+}
 function timingSafeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let r = 0;
   for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return r === 0;
 }
+// A text field from the phone: present, not too long, and (for keys) base64url only.
+function field(v, max, b64 = false) {
+  if (typeof v !== 'string' || !v || v.length > max || (b64 && !B64_RE.test(v))) fail(400, 'missing_fields');
+  return v;
+}
+function deviceWrap(v) {
+  if (!v || typeof v !== 'object') fail(400, 'missing_fields');
+  return JSON.stringify({ epk: field(v.epk, 200, true), data: field(v.data, 512, true) });
+}
+const ip = (request) => request.headers.get('CF-Connecting-IP') || 'unknown';
 
-async function authDevice(request, env) {
+// Fix 21: count requests per key in fixed windows; refuse past the limit.
+async function limit(env, key, max, windowMs) {
+  const start = Math.floor(Date.now() / windowMs) * windowMs;
+  const row = await env.DB.prepare(
+    `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
+     ON CONFLICT (key) DO UPDATE SET count = CASE WHEN window_start = ?2 THEN count + 1 ELSE 1 END, window_start = ?2
+     RETURNING count`).bind(key, start).first();
+  if (row && row.count > max) fail(429, 'slow_down');
+}
+
+// Who is calling. By default the device must be approved and, for helpers, past the 24-hour wait.
+async function authDevice(request, env, { pending = false, owner = false } = {}) {
   const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
   if (!m) fail(401, 'no_token');
-  const dev = await env.DB.prepare('SELECT id, household_id, kind FROM devices WHERE token_hash = ?1 AND removed_at IS NULL').bind(await sha256(m[1])).first();
+  const dev = await env.DB.prepare('SELECT id, household_id, kind, approved_at, key_available_at FROM devices WHERE token_hash = ?1 AND removed_at IS NULL')
+    .bind(await sha256(m[1])).first();
   if (!dev) fail(401, 'bad_token');
+  await limit(env, 'dev:' + dev.id, 300, MIN);
+  if (!pending) {
+    if (!dev.approved_at) fail(403, 'not_approved');
+    if (dev.key_available_at > Date.now()) fail(403, 'helper_waiting');
+  }
+  if (owner && dev.kind !== 'owner') fail(403, 'owner_only');
   return dev;
 }
 
+const insertDevice = (env, d) => env.DB.prepare(
+  `INSERT INTO devices (id, household_id, token_hash, name, kind, public_key, created_at, approved_at, key_available_at, added_by)
+   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`)
+  .bind(d.id, d.householdId, d.tokenHash, d.name, d.kind, d.publicKey, d.now, d.approvedAt ?? null, d.keyAvailableAt ?? null, d.addedBy);
+
+const getRecoveryWrap = async (env, householdId) =>
+  (await env.DB.prepare("SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = 'recovery' ORDER BY key_version DESC LIMIT 1").bind(householdId).first())?.data ?? null;
+
 // ---------- routes ----------
+const ROUTES = {
+  'POST /api/households': createHousehold,
+  'POST /api/restore': restore,
+  'GET /api/recovery': getRecovery,
+  'POST /api/recovery': replaceRecovery,
+  'POST /api/sync': sync,
+  'GET /api/devices': listDevices,
+  'POST /api/devices/remove': removeDevice,
+  'POST /api/pair/invite': pairInvite,
+  'POST /api/pair/claim': pairClaim,
+  'GET /api/pair/pending': pairPending,
+  'POST /api/pair/approve': pairApprove,
+  'POST /api/pair/refuse': pairRefuse,
+  'GET /api/pair/status': pairStatus,
+};
 
 // Invite-only: needs SETUP_SECRET. The phone has already made the household key and
-// wrapped it for the recovery key; the server stores only that wrap. (Each device keeps
-// its own copy wrapped by its PIN and fingerprint; pairing adds wraps for new devices.)
+// wrapped it for the recovery key; the server stores only that wrap, plus a hash of a
+// separate secret from the sheet so the sheet can find the household again (Fix 16).
 async function createHousehold(request, env) {
   if (!env.SETUP_SECRET || !timingSafeEqual(request.headers.get('X-Setup-Secret') || '', env.SETUP_SECRET)) fail(403, 'not_invited');
   const b = await body(request, 64 * 1024);
-  if (!b.deviceName || !b.publicKey || !b.recoveryWrap) fail(400, 'missing_fields');
+  const name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
+  const recoveryWrap = field(b.recoveryWrap, 512, true), recoveryAuth = field(b.recoveryAuth, 64, true);
   const householdId = newId(), deviceId = newId(), token = newId(32), now = Date.now();
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO households (id, seq, created_at) VALUES (?1, 0, ?2)').bind(householdId, now),
-    env.DB.prepare('INSERT INTO devices (id, household_id, token_hash, name, kind, public_key, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
-      .bind(deviceId, householdId, await sha256(token), String(b.deviceName).slice(0, 80), 'owner', String(b.publicKey), now),
-    env.DB.prepare('INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, ?2, 1, ?3)').bind(householdId, 'recovery', String(b.recoveryWrap)),
+    env.DB.prepare('INSERT INTO households (id, seq, recovery_auth_hash, created_at) VALUES (?1, 0, ?2, ?3)').bind(householdId, await sha256(recoveryAuth), now),
+    insertDevice(env, { id: deviceId, householdId, tokenHash: await sha256(token), name, kind: 'owner', publicKey, now, approvedAt: now, keyAvailableAt: now, addedBy: 'setup' }),
+    env.DB.prepare('INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, ?2, 1, ?3)').bind(householdId, 'recovery', recoveryWrap),
   ]);
   return json({ householdId, deviceId, token }, 201);
+}
+
+// "My phone forgot everything": the sheet's secret finds the household, and this phone
+// joins as one of hers. It gets back the recovery wrap, which only the sheet can open.
+async function restore(request, env) {
+  await limit(env, 'restore:' + ip(request), 10, HOUR);
+  const b = await body(request, 16 * 1024);
+  const recoveryAuth = field(b.recoveryAuth, 64, true), name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
+  const hh = await env.DB.prepare('SELECT id FROM households WHERE recovery_auth_hash = ?1').bind(await sha256(recoveryAuth)).first();
+  if (!hh) fail(404, 'no_household');
+  const deviceId = newId(), token = newId(32), now = Date.now();
+  await insertDevice(env, { id: deviceId, householdId: hh.id, tokenHash: await sha256(token), name, kind: 'owner', publicKey, now, approvedAt: now, keyAvailableAt: now, addedBy: 'recovery' }).run();
+  return json({ householdId: hh.id, deviceId, token, recoveryWrap: await getRecoveryWrap(env, hh.id) }, 201);
+}
+
+// The current recovery wrap, for a device whose copy is older than the newest printed sheet.
+async function getRecovery(request, env) {
+  const dev = await authDevice(request, env);
+  return json({ recoveryWrap: await getRecoveryWrap(env, dev.household_id) });
+}
+
+// Printing a new sheet: the old sheet stops working, everywhere at once (Fix 1).
+async function replaceRecovery(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 16 * 1024);
+  const recoveryWrap = field(b.recoveryWrap, 512, true), recoveryAuth = field(b.recoveryAuth, 64, true);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE households SET recovery_auth_hash = ?1 WHERE id = ?2').bind(await sha256(recoveryAuth), dev.household_id),
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, 'recovery', 1, ?2)
+      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(dev.household_id, recoveryWrap),
+  ]);
+  return json({ ok: true });
 }
 
 // Push changes, then pull everything after the device's cursor (Fix 5).
@@ -128,7 +231,118 @@ async function sync(request, env) {
 
 async function listDevices(request, env) {
   const dev = await authDevice(request, env);
-  const { results } = await env.DB.prepare('SELECT id, name, kind, created_at, last_sync_at FROM devices WHERE household_id = ?1 AND removed_at IS NULL ORDER BY created_at')
-    .bind(dev.household_id).all();
-  return json({ devices: results.map((d) => ({ ...d, isMe: d.id === dev.id })) });
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, kind, created_at, approved_at, key_available_at, added_by, last_sync_at FROM devices
+     WHERE household_id = ?1 AND removed_at IS NULL AND approved_at IS NOT NULL ORDER BY created_at`).bind(dev.household_id).all();
+  return json({ devices: results.map((d) => ({
+    id: d.id, name: d.name, kind: d.kind, createdAt: d.created_at, approvedAt: d.approved_at,
+    keyAvailableAt: d.key_available_at, addedBy: d.added_by, lastSyncAt: d.last_sync_at, isMe: d.id === dev.id,
+  })) });
+}
+
+// Signs a device out for good: its token stops working and its copy of the key is deleted.
+// (A device that already had the key could have kept a copy; re-keying comes with Phase 3.)
+async function removeDevice(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 4096);
+  const id = field(b.deviceId, 64, true);
+  if (id === dev.id) fail(400, 'cannot_remove_self');
+  const target = await env.DB.prepare('SELECT id FROM devices WHERE id = ?1 AND household_id = ?2 AND removed_at IS NULL').bind(id, dev.household_id).first();
+  if (!target) fail(404, 'no_device');
+  await env.DB.batch([
+    env.DB.prepare('UPDATE devices SET removed_at = ?1 WHERE id = ?2').bind(Date.now(), id),
+    env.DB.prepare('DELETE FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2').bind(dev.household_id, id),
+  ]);
+  return json({ ok: true });
+}
+
+// ---------- pairing (Fix 2) ----------
+// 1. Her phone asks for a code (owner devices only). 2. The new device claims it with its
+// public key. 3. Her phone sees the new device, both show the same 6 digits computed from
+// that key, and she taps Yes. 4. Her phone wraps the household key for it.
+
+async function pairInvite(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'invite:' + dev.id, 10, HOUR);
+  const b = await body(request, 4096);
+  const kind = b.kind === 'helper' ? 'helper' : 'owner';
+  const code = newCode(), now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM pair_invites WHERE created_by = ?1 AND (used_by IS NULL OR expires_at < ?2)').bind(dev.id, now),
+    env.DB.prepare('INSERT INTO pair_invites (code_hash, household_id, kind, created_by, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)')
+      .bind(await sha256(code), dev.household_id, kind, dev.id, now + INVITE_MS),
+  ]);
+  return json({ code, kind, expiresAt: now + INVITE_MS }, 201);
+}
+
+async function pairClaim(request, env) {
+  await limit(env, 'claim:' + ip(request), 20, HOUR);
+  const b = await body(request, 16 * 1024);
+  const code = normalizeCode(b.code), name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
+  if (code.length !== 8) fail(404, 'bad_code');
+  const codeHash = await sha256(code), now = Date.now();
+  const inv = await env.DB.prepare('SELECT household_id, kind, created_by FROM pair_invites WHERE code_hash = ?1 AND used_by IS NULL AND expires_at > ?2').bind(codeHash, now).first();
+  if (!inv) fail(404, 'bad_code');
+  const deviceId = newId(), token = newId(32);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE pair_invites SET used_by = ?1 WHERE code_hash = ?2').bind(deviceId, codeHash),
+    insertDevice(env, { id: deviceId, householdId: inv.household_id, tokenHash: await sha256(token), name, kind: inv.kind, publicKey, now, addedBy: inv.created_by }),
+  ]);
+  return json({ deviceId, householdId: inv.household_id, token, kind: inv.kind }, 201);
+}
+
+// Devices waiting for her Yes, newest first.
+async function pairPending(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, kind, public_key, created_at FROM devices
+     WHERE household_id = ?1 AND approved_at IS NULL AND removed_at IS NULL AND created_at > ?2 ORDER BY created_at DESC`)
+    .bind(dev.household_id, Date.now() - PENDING_MS).all();
+  return json({ devices: results.map((d) => ({ id: d.id, name: d.name, kind: d.kind, publicKey: d.public_key, createdAt: d.created_at })) });
+}
+
+async function pendingTarget(env, dev, id) {
+  const t = await env.DB.prepare('SELECT id, kind FROM devices WHERE id = ?1 AND household_id = ?2 AND approved_at IS NULL AND removed_at IS NULL AND created_at > ?3')
+    .bind(id, dev.household_id, Date.now() - PENDING_MS).first();
+  if (!t) fail(404, 'no_device');
+  return t;
+}
+
+async function pairApprove(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 16 * 1024);
+  const target = await pendingTarget(env, dev, field(b.deviceId, 64, true));
+  const wrap = deviceWrap(b.wrap), now = Date.now();
+  const keyAt = target.kind === 'helper' ? now + HELPER_WAIT_MS : now;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE devices SET approved_at = ?1, key_available_at = ?2 WHERE id = ?3').bind(now, keyAt, target.id),
+    env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES (?1, ?2, 1, ?3)
+      ON CONFLICT (household_id, wrapped_for, key_version) DO UPDATE SET data = excluded.data`).bind(dev.household_id, target.id, wrap),
+  ]);
+  return json({ ok: true, keyAvailableAt: keyAt });
+}
+
+async function pairRefuse(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  const b = await body(request, 4096);
+  const target = await pendingTarget(env, dev, field(b.deviceId, 64, true));
+  await env.DB.prepare('UPDATE devices SET removed_at = ?1 WHERE id = ?2').bind(Date.now(), target.id).run();
+  return json({ ok: true });
+}
+
+// The new device asks how it's going. Its key arrives here once approved (and, for a
+// helper, once the 24 hours have passed). Answers even after a No, so it can say so.
+async function pairStatus(request, env) {
+  const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
+  if (!m) fail(401, 'no_token');
+  const dev = await env.DB.prepare('SELECT id, household_id, kind, approved_at, key_available_at, removed_at FROM devices WHERE token_hash = ?1')
+    .bind(await sha256(m[1])).first();
+  if (!dev) fail(401, 'bad_token');
+  await limit(env, 'dev:' + dev.id, 300, MIN);
+  const base = { deviceId: dev.id, householdId: dev.household_id, kind: dev.kind };
+  if (dev.removed_at) return json({ ...base, state: dev.approved_at ? 'removed' : 'refused' });
+  if (!dev.approved_at) return json({ ...base, state: 'waiting' });
+  if (dev.key_available_at > Date.now()) return json({ ...base, state: 'approved', keyAvailableAt: dev.key_available_at });
+  const wrap = await env.DB.prepare('SELECT data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 ORDER BY key_version DESC LIMIT 1').bind(dev.household_id, dev.id).first();
+  return json({ ...base, state: 'ready', keyAvailableAt: dev.key_available_at, wrap: wrap ? JSON.parse(wrap.data) : null, recoveryWrap: await getRecoveryWrap(env, dev.household_id) });
 }

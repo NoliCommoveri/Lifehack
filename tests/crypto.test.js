@@ -55,3 +55,14 @@ test('base64url round trip', () => {
   const b = c.randomBytes(1000);
   assert.deepEqual(c.unb64(c.b64(b)), b);
 });
+
+test('the sheet gives a separate login secret that cannot open the household key', async () => {
+  const raw = c.newRecoveryKey();
+  const auth = await c.recoveryAuth(raw);
+  assert.equal(auth, await c.recoveryAuth(c.parseRecoveryKey(c.formatRecoveryKey(raw))));
+  assert.notEqual(auth, await c.recoveryAuth(c.newRecoveryKey()));
+  // Used as if it were the sheet, it does not unwrap the key.
+  const k = await c.newHouseholdKey();
+  const w = await c.wrapHouseholdKey(await c.recoveryWrappingKey(raw), k, 'recovery');
+  await assert.rejects(c.unwrapHouseholdKey(await c.recoveryWrappingKey(c.unb64(auth)), w, 'recovery'));
+});

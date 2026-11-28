@@ -88,6 +88,16 @@ button, input { font: inherit; }
 .recovery { font-family: ui-monospace, 'Courier New', monospace; font-size: var(--text-lg); letter-spacing: 0.05em; display: grid; grid-template-columns: repeat(3, auto); gap: 0.4rem 1rem; justify-content: center; }
 .ok { color: var(--accent-deep); font-weight: 700; }
 .bad { color: var(--danger); font-weight: 700; }
+/* QR codes (recovery sheet, add a device) and the camera */
+.qr { display: block; width: 12rem; height: 12rem; margin: 0.4rem auto; border-radius: 0.4rem; }
+.bigcode { font-family: ui-monospace, 'Courier New', monospace; font-size: var(--text-xxl); font-weight: 700; letter-spacing: 0.12em; text-align: center; margin: 0.3rem 0; }
+.scanner { position: fixed; inset: 0; z-index: 10; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 1rem; }
+.scanner video { width: 100%; max-width: 28rem; max-height: 65vh; object-fit: cover; border-radius: var(--radius); }
+.scanner p { margin: 0; text-align: center; font-size: var(--text-lg); }
+.scanner .btn2 { max-width: 20rem; }
+.device { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.7rem 0; border-top: 1px solid var(--line); }
+.device:first-of-type { border-top: 0; }
+.device .body { flex: 1; }
 .toast { position: fixed; left: 1rem; right: 1rem; bottom: 5rem; background: var(--ink); color: var(--bg); padding: 0.9rem 1rem; border-radius: var(--radius-sm); max-width: 38rem; margin: 0 auto; }
 
 /* ---------- new look: header bar, icon cards, tiles, 5-button menu ---------- */
@@ -139,4 +149,5 @@ select.input { appearance: auto; }
   body { background: #fff; color: #000; font-size: 12pt; }
   .noprint, .menu, .top button { display: none !important; }
   .card { border: 1px solid #999; }
+  .qr { width: 2in; height: 2in; }
 }

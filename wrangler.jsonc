@@ -1,5 +1,5 @@
 // Lifehack: one Cloudflare Worker serves the app (public/) and the sync API (/api/).
-// Cloudflare builds this on every push to main ("npx wrangler deploy").
+// Cloudflare builds and deploys this by itself on every push to main (connected in the dashboard).
 {
   "name": "lifehack",
   "main": "worker/src/index.js",
@@ -7,16 +7,13 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/ops", "/ops/*"]
   },
   "vars": {
     "ALLOWED_ORIGIN": "https://lifehack.meta-suchon66.workers.dev"
-  }
+  },
 
-  // Sync database: leave this off until you're ready for sync. Then run
-  //   npx wrangler d1 create lifehack
-  //   npx wrangler d1 execute lifehack --remote --file=worker/schema.sql
-  //   npx wrangler secret put SETUP_SECRET
-  // and add (with the database_id that the first command prints):
-  // ,"d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "PASTE_ID_HERE" }]
+  // Sync database (D1), created by Jen in the Cloudflare dashboard. The Worker builds and
+  // updates its tables by itself (worker/src/gate.js); /ops is the fallback.
+  "d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "e31abda2-c336-41f4-946f-d66c21de773a" }]
 }

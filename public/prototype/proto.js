@@ -560,7 +560,7 @@ root.addEventListener('click', (e) => {
   const a = st.add, d = b.dataset;
   switch (d.act) {
     case 'unlock': return go('today', { locked: false });
-    case 'help': return toast(`In the app, Ray gets a message: "Mom asked for help on ${document.querySelector('.bar h1')?.textContent || 'Today'}."`);
+    case 'help': return toast(`In the app, Jen gets a message: "Mom asked for help on ${document.querySelector('.bar h1')?.textContent || 'Today'}."`);
     case 'soon': return toast(`${d.what} is planned for a later version.`);
     case 'pickDay': st.sel = d.d; return render();
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }

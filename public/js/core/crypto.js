@@ -112,6 +112,18 @@ export async function recoveryWrappingKey(bytes) {
   return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('lifehack-recovery-wrap') }, base, AES, false, ['wrapKey', 'unwrapKey']);
 }
 
+// A second, separate secret from the same sheet. The server keeps only its hash and uses it
+// to find her household when a phone is restored (Fix 16). It can't open the household key:
+// HKDF with a different label gives an unrelated value.
+export async function recoveryAuth(bytes) {
+  const base = await subtle.importKey('raw', bytes, 'HKDF', false, ['deriveBits']);
+  return b64(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('lifehack-recovery-auth') }, base, 256));
+}
+
+// What the QR code on the recovery sheet holds: the same 52 characters, with a prefix
+// so the app can tell it apart from other codes.
+export const RECOVERY_QR_PREFIX = 'LIFEHACK-RECOVERY:';
+
 // ---------- device keys and pairing (Fix 2) ----------
 const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
 

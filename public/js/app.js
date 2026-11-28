@@ -1,9 +1,10 @@
 // Lifehack views. Builds screens from core data; never touches crypto directly
-// beyond calling core. Phase 0: setup, unlock, recovery sheet, Today shell, Settings.
+// beyond calling core. Phase 0: setup, unlock, recovery sheet, restore, pairing, Today shell, Settings.
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
+import * as account from './core/account.js';
 import { createClock } from './core/hlc.js';
-import { exportPublicKey, newRecoveryKey, formatRecoveryKey, recoveryWrappingKey, wrapHouseholdKey } from './core/crypto.js';
+import { qrSvg, canScan, scanQr } from './qr.js';
 import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js';
 import { sunsetLocal } from './core/sunset.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
@@ -18,9 +19,41 @@ const st = { screen: 'loading', pin: '', pinFirst: '', msg: '', recoveryText: ''
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const set = (patch) => {
   const moved = patch.screen && patch.screen !== st.screen;
+  if (moved) stopPoll();
+  if ('msg' in patch && !('msgOk' in patch)) patch.msgOk = false; // messages are problems unless marked ok
   Object.assign(st, patch); render();
   if (moved) window.scrollTo(0, 0); // each screen starts at the top
 };
+
+// Asking the server again every few seconds while a screen waits (pairing).
+let pollTimer = null;
+function poll(fn, ms = 3000) {
+  stopPoll();
+  const tick = async () => { await fn(); if (pollTimer !== null) pollTimer = setTimeout(tick, ms); };
+  pollTimer = setTimeout(tick, ms);
+}
+function stopPoll() { clearTimeout(pollTimer); pollTimer = null; }
+
+// Runs a server step with the buttons held, so a double tap can't do it twice.
+async function busy(fn) {
+  st.busy = true; render();
+  try { return await fn(); } finally { st.busy = false; render(); }
+}
+
+// Plain words for what went wrong talking to the server.
+function serverError(e) {
+  const code = e?.code || e?.message;
+  if (code === 'offline') return "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again.";
+  if (code === 'sync_not_set_up') return "Syncing isn't turned on yet. Jen needs to finish that first.";
+  if (code === 'maintenance') return 'Lifehack is being updated. Please try again in a few minutes.';
+  if (code === 'slow_down') return 'Too many tries. Please wait an hour, then try again.';
+  if (code === 'bad_code') return "That code didn't work. Codes work once, for 15 minutes. Check it, or make a new one on the other phone.";
+  if (code === 'NO_HOUSEHOLD') return "That sheet didn't open Lifehack. Check each group of letters and numbers and try again.";
+  if (/letters and numbers|used in recovery keys/.test(e?.message || '')) return e.message;
+  return 'Something went wrong (' + (code || 'unknown') + '). Please try again.';
+}
+const when = (ms) => new Date(ms).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+const sixDigits = (code) => code.slice(0, 3) + ' ' + code.slice(3);
 function toast(text) {
   const t = document.createElement('div');
   t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
@@ -30,24 +63,25 @@ function toast(text) {
 // ---------- start ----------
 async function start() {
   try { await navigator.storage?.persist?.(); } catch { /* asked; Chrome decides */ }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(watchForUpdate).catch(() => {});
-  const done = await store.getMeta('setupDone');
-  set({ screen: done ? 'lock' : 'welcome', prf: !!(await store.getMeta('prf')) });
-}
-
-function watchForUpdate(reg) {
-  // Fix 18: never reload by itself; offer the update on Today.
-  const offer = () => { st.updateReady = reg.waiting; render(); };
-  if (reg.waiting) offer();
-  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', (e) => { if (e.target.state === 'installed' && navigator.serviceWorker.controller) offer(); }));
+  // No service worker until the end of the build. Remove any that an earlier version installed.
+  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
+  const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
+  if (pairCode) history.replaceState(null, '', location.pathname);
+  if (await store.getMeta('setupDone')) return set({ screen: 'lock', prf: !!(await store.getMeta('prf')) });
+  if (await account.pendingPair()) return showJoinWait();
+  if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
+  set({ screen: 'welcome' });
 }
 
 async function afterUnlock(key) {
-  st.synced = !!(await store.getMeta('token'));
+  st.synced = await account.isSynced();
+  st.helper = await account.isHelper();
   const deviceId = await store.getMeta('deviceId');
   store.openSession(key, createClock(deviceId));
-  let settings = await store.getSettings();
-  if (!settings) { settings = { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER }; await store.saveSettings(settings); }
+  // Defaults stay unsaved until she changes something, so a phone that hasn't pulled her
+  // settings yet can't overwrite them with defaults.
+  const settings = (await store.getSettings()) || { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER };
   st.settings = settings;
   await loadWork();
   set({ key, settings, screen: 'today', pin: '', msg: '' });
@@ -82,43 +116,97 @@ document.addEventListener('visibilitychange', () => {
   if (store.isUnlocked() && Date.now() - hiddenAt > LOCK_AFTER_MS) lockNow();
 });
 
+// While she's using it, sync once a minute too, so her other phones keep up.
+setInterval(() => { if (!document.hidden) syncNow(); }, 60 * 1000);
+
 async function syncNow() {
   const token = store.isUnlocked() && await store.getMeta('token');
   if (!token) return;
-  try { await store.sync(API_URL, token); st.syncError = ''; } catch (e) { st.syncError = e.message; }
+  try { await store.sync(API_URL, token, { readOnly: st.helper }); st.syncError = ''; } catch (e) { st.syncError = e.message; }
   if (st.screen === 'settings') render();
 }
 
 // ---------- setup ----------
+// setupMode 'new': this phone starts her household. 'join': it was paired or restored,
+// and already holds the household key in memory (st.join) while she picks a PIN.
 async function finishSetup(pin) {
+  if (st.setupMode === 'join') return finishJoin(pin);
   set({ screen: 'working', msg: 'Setting up Lifehack. This takes a few seconds.' });
-  const { key, recoveryText } = await unlock.setUpNewHousehold({ pin });
-  await registerWithServer().catch((e) => console.warn('Not registered yet:', e.message));
-  st.key = key; st.recoveryText = recoveryText;
+  const { key, recovery, recoveryText } = await unlock.setUpNewHousehold({ pin });
+  // Only when the Worker is deployed and she opened an invite link (…/#invite=SECRET).
+  const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+  if (invite) {
+    try {
+      await account.registerNewHousehold(invite, recovery);
+      history.replaceState(null, '', location.pathname); // don't leave the invite in the address bar
+    } catch (e) { toast("Couldn't turn on syncing: " + serverError(e)); }
+  }
+  st.key = key; st.recoveryText = recoveryText; st.sheetReprint = false;
   set({ screen: (await unlock.platformPasskeyAvailable()) ? 'fingerprint' : 'recovery' });
 }
 
-// Only when the Worker is deployed and she opened an invite link (…/#invite=SECRET).
-async function registerWithServer() {
-  const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-  if (!invite) return;
-  const deviceKeys = await store.getMeta('deviceKeys');
-  const publicKey = await exportPublicKey(deviceKeys.publicKey);
-  const res = await fetch(API_URL + '/api/households', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Setup-Secret': invite },
-    body: JSON.stringify({ deviceName: deviceName(), publicKey, recoveryWrap: await store.getMeta('recoveryWrap') }),
-  });
-  if (!res.ok) throw new Error('Server said ' + res.status);
-  const out = await res.json();
-  await store.setMeta('token', out.token);
-  await store.setMeta('householdId', out.householdId);
-  history.replaceState(null, '', location.pathname); // don't leave the invite in the address bar
+async function finishJoin(pin) {
+  set({ screen: 'working', msg: 'Bringing your information to this phone…' });
+  const j = st.join;
+  await unlock.setUpJoinedDevice({ key: j.key, pin, deviceKeys: j.deviceKeys, recoveryWrap: j.recoveryWrap });
+  await account.finishJoin(j.login);
+  // Pull everything before Today opens, so nothing on this phone is older than the server.
+  store.openSession(j.key, createClock(await store.getMeta('deviceId')));
+  try { await store.sync(API_URL, j.login.token, { readOnly: j.login.kind === 'helper' }); }
+  catch { toast("Couldn't bring everything over yet. Lifehack will keep trying."); }
+  st.key = j.key; st.join = null;
+  set({ screen: (await unlock.platformPasskeyAvailable()) ? 'fingerprint' : 'working' });
+  if (st.screen === 'working') await joinDone();
 }
 
-function deviceName() {
-  const ua = navigator.userAgent;
-  const m = /Android [\d.]+; ([^)]+)\)/.exec(ua);
-  return (m ? m[1].replace(/ Build.*/, '') : 'This device') + ' · Chrome';
+async function joinDone() {
+  st.setupMode = null;
+  await afterUnlock(st.key);
+  toast('This phone is ready.');
+}
+
+// The new phone waits for her Yes on the other phone.
+async function showJoinWait() {
+  set({ screen: 'joinWait', pair: null, msg: '' });
+  await checkPair();
+  if (st.screen === 'joinWait' && st.pair?.state === 'waiting') poll(checkPair);
+}
+
+async function checkPair() {
+  let p;
+  try { p = await account.pairProgress(); }
+  catch (e) { st.msg = serverError(e); if (st.screen === 'joinWait') render(); return; }
+  if (st.screen !== 'joinWait') return;
+  st.msg = '';
+  if (p.state === 'none') return set({ screen: 'welcome' });
+  st.pair = p;
+  if (p.state === 'ready') {
+    stopPoll();
+    st.join = { key: p.key, deviceKeys: p.deviceKeys, recoveryWrap: p.recoveryWrap, login: p.login };
+    return set({ screen: 'pinNew', setupMode: 'join', pin: '', msg: '' });
+  }
+  if (p.state !== 'waiting') stopPoll();
+  render();
+}
+
+// ---------- her phone: adding a device ----------
+async function openDevices() {
+  set({ screen: 'devices', devices: null, msg: '' });
+  if (!st.synced) return;
+  try { st.devices = await account.listDevices(); } catch (e) { st.msg = serverError(e); }
+  if (st.screen === 'devices') render();
+}
+
+async function makeInvite(kind) {
+  const inv = await busy(() => account.createInvite(kind));
+  set({ screen: 'invite', invite: inv, msg: '' });
+  poll(async () => {
+    if (Date.now() > st.invite.expiresAt) { stopPoll(); return render(); }
+    try {
+      const [d] = await account.waitingDevices();
+      if (d && st.screen === 'invite') set({ screen: 'approve', approving: d });
+    } catch (e) { st.msg = serverError(e); render(); }
+  });
 }
 
 // ---------- PIN pad ----------
@@ -131,9 +219,9 @@ function pinPad() {
 }
 
 async function onPinComplete(pin) {
-  if (st.screen === 'pinNew') return set({ screen: 'pinConfirm', pinFirst: pin, pin: '', msg: '' });
+  if (st.screen === 'pinNew') return set({ screen: 'pinConfirm', pinFirst: pin, pin: '', msg: '', msgOk: false });
   if (st.screen === 'pinConfirm') {
-    if (pin !== st.pinFirst) return set({ screen: 'pinNew', pin: '', pinFirst: '', msg: "Those didn't match. Let's try again." });
+    if (pin !== st.pinFirst) return set({ screen: 'pinNew', pin: '', pinFirst: '', msg: "Those didn't match. Let's try again.", msgOk: false });
     return finishSetup(pin);
   }
   if (st.screen === 'lock') {
@@ -162,17 +250,39 @@ function screenHtml() {
     case 'welcome':
       return `<main class="screen center"><h1>Welcome to Lifehack</h1>
         <p>Your day, your appointments, bills and more, in one place. Everything you add is locked so only your phones can read it.</p>
-        <button class="btn main" data-act="go" data-to="pinNew">Set up this phone</button>
-        <button class="btn2" data-act="pairSoon">I already use Lifehack on another phone</button></main>`;
+        <button class="btn main" data-act="setupNew">Set up Lifehack for the first time</button>
+        <button class="btn2" data-act="go" data-to="join">I already use Lifehack</button></main>`;
+    case 'join':
+      return `<main class="screen"><h1>Bring Lifehack to this phone</h1>
+        <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
+        <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its square.</div></div><span class="chev">${icon('chevron')}</span></button>
+        <button class="icard" data-act="go" data-to="restoreSheet">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
+        <button class="btn2" data-act="go" data-to="welcome">Back</button></main>`;
+    case 'joinCode':
+      return `<main class="screen"><h1>Type the code from your other phone</h1>
+        <p>On your other phone: <strong>More → Settings → Phones and tablets → Add a phone or tablet</strong>. It shows 8 letters and numbers.</p>
+        <input id="code" class="input" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="For example K7M2 9QXP" value="${esc(st.codeText || '')}" aria-label="Code from your other phone">
+        ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+        <button class="btn main" data-act="claim">Continue</button>
+        ${canScan() ? '<button class="btn2" data-act="scan" data-for="code">Scan the square instead</button>' : ''}
+        <button class="btn2" data-act="go" data-to="join">Back</button></main>`;
+    case 'joinWait':
+      return joinWaitHtml();
+    case 'restoreSheet':
+      return `<main class="screen"><h1>Use your recovery sheet</h1>
+        <p>Type the 13 groups of letters and numbers from your sheet. Spaces don't matter.</p>
+        ${sheetInput()}
+        <button class="btn main" data-act="restore">Bring back my information</button>
+        <button class="btn2" data-act="go" data-to="join">Back</button></main>`;
     case 'pinNew':
     case 'pinConfirm':
       return `<main class="screen center"><h1>${st.screen === 'pinNew' ? 'Choose a 6-digit PIN' : 'Enter the same PIN again'}</h1>
-        <p class="muted">You'll use this if your fingerprint doesn't work.</p>${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}${pinPad()}</main>`;
+        <p class="muted">You'll use this if your fingerprint doesn't work.</p>${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}${pinPad()}</main>`;
     case 'fingerprint':
       return `<main class="screen center"><h1>Open Lifehack with your fingerprint?</h1>
         <p>You'll use the same fingerprint or face you use to open your phone.</p>
         <button class="btn main" data-act="addFingerprint">Yes, use my fingerprint</button>
-        <button class="btn2" data-act="go" data-to="recovery">Not now, I'll use my PIN</button></main>`;
+        <button class="btn2" data-act="skipFingerprint">Not now, I'll use my PIN</button></main>`;
     case 'recovery':
       return recoveryHtml();
     case 'lock':
@@ -183,8 +293,7 @@ function screenHtml() {
     case 'recoverEnter':
       return `<main class="screen"><h1>Use your recovery sheet</h1>
         <p>Type the 13 groups of letters and numbers from your sheet. Spaces don't matter.</p>
-        <textarea id="rk" class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false"></textarea>
-        ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+        ${sheetInput()}
         <button class="btn main" data-act="recover">Unlock</button><button class="btn2" data-act="go" data-to="lock">Back</button></main>`;
     case 'today': return withMenu('Lifehack', 'home', todayHtml());
     case 'calendar': return withMenu('Calendar', 'calendar', soonHtml('calendar', 'Your calendar', 'Appointments, birthdays, holy days and your own items will show here, with a month view.', 'next update'));
@@ -195,16 +304,118 @@ function screenHtml() {
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
     case 'preset': return withMenu('Schedule ' + st.editPreset, 'briefcase', presetHtml(), 'work');
     case 'pay': return withMenu('Pay schedule', 'money', payHtml(), st.firstRun ? null : 'settings');
+    case 'devices': return withMenu('Phones and tablets', 'phone', devicesHtml(), 'settings');
+    case 'addDevice': return withMenu('Add a phone or tablet', 'phone', addDeviceHtml(), 'devices');
+    case 'invite': return withMenu('Add a phone or tablet', 'phone', inviteHtml(), 'devices');
+    case 'approve': return withMenu('Add this phone?', 'phone', approveHtml());
+    case 'approved': return withMenu('Added', 'phone', approvedHtml());
+    case 'testSheet': return withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings');
     default:
       return '';
   }
+}
+
+// The sheet's text box, with a Scan button when the phone can read QR codes.
+function sheetInput() {
+  return `<textarea id="rk" class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false" aria-label="Recovery key">${esc(st.rkText || '')}</textarea>
+    ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
+    ${canScan() ? '<button class="btn2" data-act="scan" data-for="rk">Scan the square on my sheet</button>' : ''}`;
+}
+
+function joinWaitHtml() {
+  const p = st.pair;
+  if (!p) return `<main class="screen center"><p>Checking…</p>${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}</main>`;
+  if (p.state === 'refused' || p.state === 'removed') {
+    return `<main class="screen center"><h1>The other phone said No</h1><p>This phone wasn't added. You can start again.</p>
+      <button class="btn main" data-act="pairCancel">Start again</button></main>`;
+  }
+  if (p.state === 'approved') {
+    return `<main class="screen center"><h1>Approved</h1>
+      <p>This is a helper's phone, so it can open Lifehack after <strong>${esc(when(p.keyAvailableAt))}</strong>. The wait keeps her safe if someone ever tricks her into adding a phone.</p>
+      <p class="muted">Open Lifehack again after then. It finishes setting up by itself.</p>
+      ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+      <button class="btn2" data-act="pairCheck">Check again</button></main>`;
+  }
+  return `<main class="screen center"><h1>Almost done</h1>
+    <p>Your other phone should show this number:</p><div class="bigcode">${esc(sixDigits(p.match))}</div>
+    <p>If it matches, tap <strong>Yes</strong> on the other phone. This screen moves on by itself.</p>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn2" data-act="pairCancel">Cancel</button></main>`;
+}
+
+function devicesHtml() {
+  if (!st.synced) return `<main class="screen"><section class="card"><p>Syncing isn't turned on yet. Once it is, your other phones and your helpers' phones are added here.</p></section></main>`;
+  const list = st.devices ? st.devices.map((d) => {
+    const waiting = d.keyAvailableAt > Date.now();
+    const status = d.isMe ? 'This phone' : waiting ? `Can open Lifehack after ${when(d.keyAvailableAt)}` : d.lastSyncAt ? `Last synced ${when(d.lastSyncAt)}` : 'Not synced yet';
+    return `<div class="device">${icon('phone', 28)}<div class="body"><div class="title">${esc(d.name)}</div>
+      <div class="muted">${d.kind === 'helper' ? 'Helper' : 'Yours'} · ${esc(status)}</div></div>
+      ${!d.isMe && !st.helper ? `<button class="btn2" data-act="removeDevice" data-id="${esc(d.id)}" data-name="${esc(d.name)}">${waiting ? 'Cancel' : 'Remove'}</button>` : ''}</div>`;
+  }).join('') : '<p class="muted">Loading…</p>';
+  return `<main class="screen">
+    <section class="card">${list}</section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    ${st.helper ? '' : '<button class="btn main" data-act="go" data-to="addDevice">Add a phone or tablet</button>'}
+  </main>`;
+}
+
+function addDeviceHtml() {
+  return `<main class="screen"><h2>Whose is it?</h2>
+    <button class="icard" data-act="invite" data-kind="owner">${icon('phone', 28)}<div class="body"><div class="title">Mine</div><div class="muted">Another phone or a tablet of yours</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can open your information 24 hours after you say Yes. You can cancel before then.</div></div><span class="chev">${icon('chevron')}</span></button>
+  </main>`;
+}
+
+function inviteHtml() {
+  const inv = st.invite;
+  if (Date.now() > inv.expiresAt) {
+    return `<main class="screen"><section class="card"><p>That code ran out. Codes work for 15 minutes.</p></section>
+      <button class="btn main" data-act="invite" data-kind="${inv.kind}">Make a new code</button></main>`;
+  }
+  const link = location.origin + location.pathname + '#pair=' + inv.code;
+  return `<main class="screen">
+    <section class="card stack"><p class="label">On the other phone</p>
+      <p>Point its camera at this square and tap the link. Or open Chrome, go to <strong>${esc(location.host)}</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
+      ${qrSvg(link, 'Code for adding a phone')}
+      <div class="bigcode">${esc(inv.code.slice(0, 4) + ' ' + inv.code.slice(4))}</div>
+      <p class="small muted">Works once, for 15 minutes. Waiting for the other phone…</p></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn2" data-act="go" data-to="devices">Cancel</button></main>`;
+}
+
+function approveHtml() {
+  const d = st.approving;
+  return `<main class="screen">
+    <section class="card stack"><h2 style="margin:0">${esc(d.name)}</h2><div class="muted">${d.kind === 'helper' ? "A helper's phone" : 'One of your phones or tablets'}</div>
+      <p>The other phone should show this number:</p><div class="bigcode">${esc(sixDigits(d.match))}</div></section>
+    <section class="note stack"><strong>Only tap Yes if this is your own phone, or Jen asked you to just now.</strong>
+      <span>Never for someone who called you. Jen will never ask you for a code without telling you why first.</span></section>
+    <button class="btn main" data-act="approveYes">Yes, add it</button>
+    <button class="btn2" data-act="approveNo">No</button></main>`;
+}
+
+function approvedHtml() {
+  const a = st.approvedInfo;
+  return `<main class="screen"><section class="card stack">
+    ${a.helper ? `<p><strong>${esc(a.name)}</strong> can open your information after <strong>${esc(when(a.keyAvailableAt))}</strong>.</p>
+      <p>If you didn't mean to add it, go to <strong>Phones and tablets</strong> and tap <strong>Cancel</strong> before then.</p>`
+    : `<p><strong>${esc(a.name)}</strong> is added. It's finishing setting up now.</p>`}</section>
+    <button class="btn main" data-act="devices">Done</button></main>`;
+}
+
+function testSheetHtml() {
+  return `<main class="screen"><p>This checks that your sheet still opens Lifehack. It doesn't change anything.</p>
+    ${sheetInput()}
+    <button class="btn main" data-act="testSheet">Test my sheet</button></main>`;
 }
 
 function recoveryHtml() {
   const groups = st.recoveryText.split(' ').map((g) => `<span>${esc(g)}</span>`).join('');
   return `<main class="screen"><h1>Your recovery sheet</h1>
     <div class="card stack"><p class="label">Lifehack recovery key</p><div class="recovery">${groups}</div>
-      <p class="small">Printed ${esc(longDate(todayIn(DEFAULT_HOME.timeZone)))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Ray a copy. Never read it to anyone on the phone.</p></div>
+      ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a square code')}
+      <p class="small center">A new phone can scan this square instead of typing the letters.</p>
+      <p class="small">Printed ${esc(longDate(todayIn(DEFAULT_HOME.timeZone)))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
     <button class="btn main noprint" data-act="print">Print this sheet</button>
     <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
 }
@@ -212,14 +423,14 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const on = st.screen === id || (id === 'more' && st.screen === 'settings');
+    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet'];
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen));
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
   };
   const lead = backTo ? `<button class="barbtn plain" data-act="go" data-to="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    ${st.updateReady ? '<div class="screen" style="flex:0;padding-bottom:0"><div class="note row" style="align-items:center"><span>A new version of Lifehack is ready.</span><button class="btn" style="flex:0" data-act="update">Update</button></div></div>' : ''}
     ${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
 }
 
@@ -397,9 +608,12 @@ function settingsHtml() {
       <p class="small muted">Lifehack asks for your location only when you tap this, and never tracks you.</p></section>
     <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${buffers}</div></section>
     <section class="card stack"><p class="label">Syncing</p>
-      <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div></section>
+      <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div>
+      ${st.helper ? '<div class="muted">This is a helper phone. It can look, but changes are made on her phone for now.</div>' : ''}
+      <button class="btn2" data-act="devices">Phones and tablets</button></section>
     <section class="card stack"><p class="label">Safety</p>
-      <button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>
+      <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
+      ${st.helper ? '' : '<button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>'}
       <a class="btn2" href="check" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
       <button class="btn" data-act="lock">Lock Lifehack now</button></section>
     <p class="small muted">Lifehack ${APP_VERSION}</p></main>`;
@@ -417,7 +631,7 @@ root.addEventListener('click', async (e) => {
   if (!b || st.busy) return;
   const act = b.dataset.act;
   try {
-    if (act === 'go') { if (b.dataset.to === 'pay') st.payDraft = null; return set({ screen: b.dataset.to, pin: '', msg: '' }); }
+    if (act === 'go') { if (b.dataset.to === 'pay') st.payDraft = null; return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false }); }
     if (act === 'key') {
       const k = b.dataset.k;
       if (k === '⌫') return set({ pin: st.pin.slice(0, -1) });
@@ -430,15 +644,70 @@ root.addEventListener('click', async (e) => {
       const ok = await unlock.addFingerprint(st.key, 'Lifehack');
       st.prf = ok;
       if (!ok) toast("This phone can't protect Lifehack with your fingerprint yet. Your PIN will open it.");
+      if (st.setupMode === 'join') return joinDone();
       return set({ screen: 'recovery' });
     }
+    if (act === 'skipFingerprint') return st.setupMode === 'join' ? joinDone() : set({ screen: 'recovery' });
     if (act === 'print') return window.print();
-    if (act === 'recoveryDone') { const key = st.key; st.recoveryText = ''; st.firstRun = true; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay' }); }
+    if (act === 'recoveryDone') {
+      st.recoveryText = '';
+      if (st.sheetReprint) { st.sheetReprint = false; return set({ screen: 'settings' }); }
+      const key = st.key; st.firstRun = true; st.setupMode = null; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay' });
+    }
     if (act === 'fingerprint') return afterUnlock(await unlock.unlockWithFingerprint());
     if (act === 'recover') {
-      try { await afterUnlock(await unlock.unlockWithRecovery(document.getElementById('rk').value)); }
-      catch (err) { set({ msg: err.message.includes('letters') || err.message.includes('used') ? err.message : "That key didn't open Lifehack. Check each group and try again." }); }
+      try { await busy(async () => afterUnlock(await account.unlockWithSheet(st.rkText))); st.rkText = ''; }
+      catch (err) { set({ msg: err.code ? serverError(err) : /letters and numbers|used in recovery/.test(err.message) ? err.message : "That key didn't open Lifehack. Check each group and try again." }); }
       return;
+    }
+    // ---- a new phone joining ----
+    if (act === 'setupNew') return set({ screen: 'pinNew', setupMode: 'new', pin: '', msg: '' });
+    if (act === 'scan') {
+      const text = await scanQr(b.dataset.for === 'rk' ? 'Point the camera at the square on your recovery sheet.' : 'Point the camera at the square on your other phone.');
+      if (!text) return;
+      if (b.dataset.for === 'code') st.codeText = /#pair=([A-Za-z0-9]+)/.exec(text)?.[1] || text;
+      else { try { st.rkText = account.readSheet(text) && text.replace(/^LIFEHACK-RECOVERY:/, '').match(/.{1,4}/g).join(' '); } catch { return set({ msg: "That square isn't a Lifehack recovery sheet." }); } }
+      return set({ msg: '' });
+    }
+    if (act === 'claim') {
+      try {
+        await busy(() => account.claimInvite(st.codeText));
+        st.codeText = '';
+        return showJoinWait();
+      } catch (err) { return set({ msg: serverError(err) }); }
+    }
+    if (act === 'pairCancel') { stopPoll(); await account.cancelPair(); return set({ screen: 'welcome', pair: null, msg: '' }); }
+    if (act === 'pairCheck') return showJoinWait();
+    if (act === 'restore') {
+      try {
+        st.join = await busy(() => account.restoreFromSheet(st.rkText));
+        st.rkText = '';
+        return set({ screen: 'pinNew', setupMode: 'join', pin: '', msg: 'Your sheet worked. Now choose a PIN for this phone.', msgOk: true });
+      } catch (err) { return set({ msg: serverError(err) }); }
+    }
+    // ---- her phone: phones and tablets ----
+    if (act === 'devices') return openDevices();
+    if (act === 'invite') {
+      try { return await makeInvite(b.dataset.kind); } catch (err) { return toast(serverError(err)); }
+    }
+    if (act === 'approveYes' || act === 'approveNo') {
+      const d = st.approving;
+      try {
+        if (act === 'approveNo') { await busy(() => account.refuseDevice(d)); toast('Not added.'); return openDevices(); }
+        const r = await busy(() => account.approveDevice(d, st.key));
+        return set({ screen: 'approved', approvedInfo: { name: d.name, helper: d.kind === 'helper', keyAvailableAt: r.keyAvailableAt } });
+      } catch (err) { toast(serverError(err)); return openDevices(); }
+    }
+    if (act === 'removeDevice') {
+      if (!confirm(`Remove ${b.dataset.name}? It stops syncing and can't open Lifehack again unless you add it back.`)) return;
+      try { await busy(() => account.removeDevice(b.dataset.id)); toast('Removed.'); } catch (err) { toast(serverError(err)); }
+      return openDevices();
+    }
+    if (act === 'testSheet') {
+      try {
+        const ok = await busy(() => account.testSheet(st.rkText, st.key));
+        return set(ok ? { msg: 'Your sheet works. Keep it somewhere safe.', msgOk: true } : { msg: "That sheet doesn't open Lifehack. If it's an older sheet, print a new one from Settings.", msgOk: false });
+      } catch (err) { return set({ msg: err.code ? serverError(err) : err.message, msgOk: false }); }
     }
     if (act === 'lock') return lockNow();
     if (act === 'buffer') { st.settings.sunsetBuffer = Number(b.dataset.m); await store.saveSettings(st.settings); return render(); }
@@ -446,12 +715,12 @@ root.addEventListener('click', async (e) => {
     if (act === 'newRecovery') {
       // Fix 1: a new sheet makes a new recovery key; the old sheet stops working.
       if (!confirm('Printing a new sheet makes your old sheet stop working. Continue?')) return;
-      const raw = newRecoveryKey();
-      await store.setMeta('recoveryWrap', await wrapHouseholdKey(await recoveryWrappingKey(raw), st.key, 'recovery'));
-      return set({ screen: 'recovery', recoveryText: formatRecoveryKey(raw) });
+      try {
+        const text = await busy(() => account.newSheet(st.key));
+        return set({ screen: 'recovery', recoveryText: text, sheetReprint: true });
+      } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
     }
-    if (act === 'update') { st.updateReady?.postMessage('skipWaiting'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); return; }
-    if (act === 'help') return toast('The Help button will send Ray a message once his phone is paired.');
+    if (act === 'help') return toast('The Help button will send Jen a message once Jen's phone is added.');
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
     if (act === 'clearPreset') { const p = st.work.presets.find((x) => x.id === st.editPreset); p.start = ''; p.end = ''; await saveWork(); return render(); }
@@ -476,12 +745,17 @@ root.addEventListener('click', async (e) => {
       return set({ screen: back });
     }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
-    if (act === 'pairSoon') return toast('Adding a second phone comes in a later update.');
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
     toast('Something went wrong: ' + err.message);
   }
+});
+
+// Typed text is kept as she types, so a message or re-render doesn't erase it.
+root.addEventListener('input', (e) => {
+  if (e.target.id === 'rk') st.rkText = e.target.value;
+  if (e.target.id === 'code') st.codeText = e.target.value;
 });
 
 // Time pickers (selects) report through 'change'.
