@@ -44,7 +44,7 @@ async function busy(fn) {
 function serverError(e) {
   const code = e?.code || e?.message;
   if (code === 'offline') return "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again.";
-  if (code === 'sync_not_set_up') return "Syncing isn't turned on yet. Ray needs to finish that first.";
+  if (code === 'sync_not_set_up') return "Syncing isn't turned on yet. Jen needs to finish that first.";
   if (code === 'maintenance') return 'Lifehack is being updated. Please try again in a few minutes.';
   if (code === 'slow_down') return 'Too many tries. Please wait an hour, then try again.';
   if (code === 'bad_code') return "That code didn't work. Codes work once, for 15 minutes. Check it, or make a new one on the other phone.";
@@ -388,8 +388,8 @@ function approveHtml() {
   return `<main class="screen">
     <section class="card stack"><h2 style="margin:0">${esc(d.name)}</h2><div class="muted">${d.kind === 'helper' ? "A helper's phone" : 'One of your phones or tablets'}</div>
       <p>The other phone should show this number:</p><div class="bigcode">${esc(sixDigits(d.match))}</div></section>
-    <section class="note stack"><strong>Only tap Yes if this is your own phone, or Ray asked you to just now.</strong>
-      <span>Never for someone who called you. Ray will never ask you for a code he didn't just tell you he needs.</span></section>
+    <section class="note stack"><strong>Only tap Yes if this is your own phone, or Jen asked you to just now.</strong>
+      <span>Never for someone who called you. Jen will never ask you for a code without telling you why first.</span></section>
     <button class="btn main" data-act="approveYes">Yes, add it</button>
     <button class="btn2" data-act="approveNo">No</button></main>`;
 }
@@ -415,7 +415,7 @@ function recoveryHtml() {
     <div class="card stack"><p class="label">Lifehack recovery key</p><div class="recovery">${groups}</div>
       ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a square code')}
       <p class="small center">A new phone can scan this square instead of typing the letters.</p>
-      <p class="small">Printed ${esc(longDate(todayIn(DEFAULT_HOME.timeZone)))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Ray a copy. Never read it to anyone on the phone.</p></div>
+      <p class="small">Printed ${esc(longDate(todayIn(DEFAULT_HOME.timeZone)))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
     <button class="btn main noprint" data-act="print">Print this sheet</button>
     <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
 }
@@ -720,7 +720,7 @@ root.addEventListener('click', async (e) => {
         return set({ screen: 'recovery', recoveryText: text, sheetReprint: true });
       } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
     }
-    if (act === 'help') return toast('The Help button will send Ray a message once his phone is paired.');
+    if (act === 'help') return toast('The Help button will send Jen a message once Jen's phone is added.');
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
     if (act === 'clearPreset') { const p = st.work.presets.find((x) => x.id === st.editPreset); p.start = ''; p.end = ''; await saveWork(); return render(); }

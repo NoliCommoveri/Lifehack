@@ -1,4 +1,4 @@
-// /ops: Ray's page for running Lifehack (the KennelOS pattern). Everything he does to
+// /ops: Jen's page for running Lifehack (the KennelOS pattern). Everything done to
 // the Worker's data happens here, in a browser, never in a terminal (CLAUDE.md rule 1).
 //
 // Access is the OPS_TOKEN Worker secret, typed in once and held in a signed,

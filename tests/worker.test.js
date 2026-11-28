@@ -7,7 +7,7 @@ import { applyPending } from '../worker/src/migrate.js';
 const ORIGIN = 'https://lifehack.meta-suchon66.workers.dev';
 function setup() {
   const env = { DB: fakeD1(), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
-  const migrated = applyPending(env.DB); // as Ray's Apply pending on /ops would
+  const migrated = applyPending(env.DB); // as Jen's Apply pending on /ops would
   const call = async (method, path, { body, token, secret, ip } = {}) => {
     const headers = { Origin: ORIGIN, 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -167,7 +167,7 @@ test('pairing: code, claim, her Yes, then the new device gets its key and syncs'
 test('a helper waits 24 hours for the key, is read-only, and can be cancelled', async (t) => {
   const { call } = setup();
   const mom = (await newHousehold(call)).data;
-  const c = (await claim(call, (await invite(call, mom.token, 'helper')).code, "Ray's phone")).data;
+  const c = (await claim(call, (await invite(call, mom.token, 'helper')).code, "Jen's phone")).data;
   assert.equal(c.kind, 'helper');
   const ok = (await call('POST', '/api/pair/approve', { token: mom.token, body: { deviceId: c.deviceId, wrap: { epk: 'e', data: 'w' } } })).data;
   assert.ok(ok.keyAvailableAt - Date.now() > 23.9 * 3600 * 1000);

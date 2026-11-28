@@ -20,7 +20,7 @@ const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L,
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // /ops: Ray's page for database updates and health (ops.js). Its own cookie and CSP.
+    // /ops: Jen's page for database updates and health (ops.js). Its own cookie and CSP.
     if (url.pathname === '/ops' || url.pathname.startsWith('/ops/')) return handleOps(request, env);
     // Everything outside /api/ is the app itself.
     if (!url.pathname.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });

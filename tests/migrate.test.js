@@ -61,7 +61,7 @@ test('a new deploy applies its pending migrations by itself on the first request
   assert.equal(await schemaIsCurrent(env.DB), true);
 });
 
-test('a drifted migration is never re-run by itself: sync waits for Ray', async () => {
+test('a drifted migration is never re-run by itself: sync waits for Jen', async () => {
   const env = { DB: fakeD1() };
   await applyPending(env.DB);
   await env.DB.prepare("UPDATE _migrations SET checksum = 'edited' WHERE id = '0001'").run();

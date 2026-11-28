@@ -4,7 +4,7 @@
 // When the code is newer than the database, the first request that asks applies every
 // pending migration, with the same all-or-nothing runner as Apply pending on /ops
 // (migrate.js applyPending), then checks again. The API answers 503 maintenance only
-// while that runs, or if it fails: then Ray is needed, and /ops shows what failed and
+// while that runs, or if it fails: then Jen is needed, and /ops shows what failed and
 // still has Apply pending. A drifted migration is never touched by this: it stays
 // "not current" until someone looks. (An orphaned one is fine, as in KennelOS: the
 // schema only adds, so an older build runs on a newer schema.)

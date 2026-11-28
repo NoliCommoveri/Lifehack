@@ -3,7 +3,7 @@
 //
 // Rules:
 // - They apply by themselves on the first request after a deploy (gate.js). /ops shows them,
-//   and its Apply pending re-runs one that failed. Ray never runs SQL (CLAUDE.md rule 1).
+//   and its Apply pending re-runs one that failed. Jen never runs SQL (CLAUDE.md rule 1).
 // - Until her real setup, 0001 may still be edited (it then reads as drifted on a
 //   database that already has it). From her real setup on, forward-only and
 //   additive, and a shipped file is never edited: its checksum is how drift is found.

@@ -127,6 +127,6 @@ document.getElementById('prf').addEventListener('click', async () => {
 
 document.getElementById('copy').addEventListener('click', async () => {
   const text = 'Lifehack phone check\n' + lines.map(([a, b]) => `${a}: ${b}`).join('\n');
-  try { await navigator.clipboard.writeText(text); alert('Copied. Paste it into a text to Ray.'); }
+  try { await navigator.clipboard.writeText(text); alert('Copied. Paste it into a text to Jen.'); }
   catch { prompt('Copy this:', text); }
 });
