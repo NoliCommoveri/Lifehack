@@ -127,6 +127,8 @@ test('activity: changes from a helper phone in plain words', () => {
   assert.equal(describe('contacts', { before: { name: 'Dr. Nguyen' }, deleted: true }), 'Deleted the contact “Dr. Nguyen”');
   assert.equal(describe('work', { data: {}, before: {} }), 'Changed the work schedules');
   assert.equal(describe('pto_used', { data: { date: '2026-12-23' } }), 'Added the time off “12/23/2026”');
+  assert.equal(describe('tithe_expenses', { data: { amount: 45.2, date: '2027-10-18' } }), 'Added the second tithe expense “$45.20 on 10/18/2027”');
+  assert.equal(describe('holy_plan', { data: { year: 2027 }, before: {} }), 'Changed the holy day plan “2026–27”');
   assert.equal(isLogged('activity'), false); assert.equal(isLogged('problems'), false); assert.equal(isLogged('events'), true);
 });
 

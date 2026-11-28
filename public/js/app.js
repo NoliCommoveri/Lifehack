@@ -7,6 +7,8 @@
 // Phase 3: Health (blood sugar and medications, refill reminders, the printed med list), the Help
 // button, and helper edits with the activity list (Fix 7).
 // Phase 4: Money (bills Paid or Due, until payday per account, I got paid, payoff and which card).
+// Phase 5: Tithes (second tithe balance with carry-over, the holy-day plan and Feast categories,
+// second tithe expenses), holy days on the calendar, and the holy-day evening question (Fix 11).
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
@@ -24,10 +26,12 @@ import { FREQUENCIES, nextPayday, describePay, depositsOf, depositFor, cleanDepo
 import * as money from './core/money.js';
 import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate, workDays, daysText, DAY_SHORT, isWorkday, almanac } from './core/work.js';
 import { METHODS, DEFAULT_SETUP, hrs, parseHours, ledger, summary as ptoSummaryOf, guessDays, planTotal, feastRange } from './core/pto.js';
-import { holyDaysBetween, holyDayById, comingFeast } from './core/holydays.js';
+import { holyDaysBetween, holyDayById, comingFeast, PUBLISHED_THROUGH } from './core/holydays.js';
 import * as meds from './core/meds.js';
 import * as sugar from './core/sugar.js';
 import * as activity from './core/activity.js';
+import * as tithes from './core/tithes.js';
+import { holyEveCheck } from './core/work.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -126,6 +130,7 @@ async function afterUnlock(key) {
   await loadContacts();
   await loadHealth();
   await loadMoney();
+  await loadTithes();
   st.remindersOn = !!(await store.getMeta('remindersOn'));
   // A helper's phone opens looking only, and lists every change it makes (Fix 7).
   st.editing = false; lastActivity = null;
@@ -231,6 +236,7 @@ function lockNow() {
   st.contacts = []; st.cdraft = null; st.her = null;
   st.meds = []; st.sugar = []; st.healthSetup = null; st.mdraft = null; st.gdraft = null; st.pad = ''; st.activity = null; st.editing = false; st.help = null;
   st.bills = []; st.cards = []; st.paychecks = {}; st.bdraft = null; st.kdraft = null; st.bpay = null; st.pc = null; st.po = null; st.moneyAhead = false;
+  st.titheSetup = null; st.plans = {}; st.titheExp = []; st.texp = null; st.tstart = null; st.tamt = null; st.tcat = null;
   store.setOnWrite(null);
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
@@ -467,6 +473,14 @@ function screenHtml() {
     case 'billPay': return withMenu('Paid', 'bill', billPayHtml(), 'money');
     case 'billEdit': return withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), 'money');
     case 'cardEdit': return withMenu(st.kdraft?.id ? 'Change card' : 'Add a card', 'money', cardEditHtml(), 'money');
+    case 'tithes': return withMenu('Tithes', 'tithe', tithesHtml(), 'more');
+    case 'titheStart': return withMenu('Start your tithes', 'tithe', titheStartHtml(), 'tithes');
+    case 'titheExp': return withMenu('Second tithe expense', 'tithe', titheExpHtml(), st.texp?.back || 'tithes');
+    case 'titheHistory': return withMenu('Second tithe', 'tithe', titheHistoryHtml(), 'tithes');
+    case 'tithePlan': return withMenu('Holy day plan', 'tithe', tithePlanHtml(), 'tithes');
+    case 'feastPlan': return withMenu('Feast plan', 'tithe', feastPlanHtml(), 'tithePlan');
+    case 'titheAmt': return withMenu('Plan', 'tithe', titheAmtHtml(), st.tamt?.k === 'feastTotal' ? 'feastPlan' : 'tithePlan');
+    case 'catEdit': return withMenu(st.tcat?.id ? 'Change category' : 'Add a category', 'tithe', catEditHtml(), 'feastPlan');
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
@@ -600,8 +614,8 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit'];
-    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint'].includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
+    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity', 'money', 'paycheck', 'billPay', 'billEdit', 'cardEdit', 'tithes', 'titheStart', 'titheHistory', 'tithePlan', 'feastPlan', 'titheAmt', 'catEdit'];
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint'].includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'more' && st.screen === 'titheExp' && st.texp?.back !== 'calendar' && st.texp?.back !== 'today') || (id === 'calendar' && st.screen === 'titheExp' && st.texp?.back === 'calendar') || (id === 'today' && st.screen === 'titheExp' && st.texp?.back === 'today') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
@@ -623,15 +637,17 @@ function todayHtml() {
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
     ${st.helper ? herSummaryHtml() : ''}
+    ${newTitheYearHtml()}
     ${askHtml(iso)}
     ${depositPromptsHtml()}
+    ${holyEveQuestion()}
     ${workCardHtml(iso)}
     ${comingUpHtml(iso)}
     <div class="grid2">
       <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Calendar</div><div class="muted">See the whole month</div></button>
       ${billsCardHtml()}
       ${healthCardHtml()}
-      <button class="icard" data-act="soon" data-what="Tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Feast countdown and second tithe</div></button>
+      ${titheCardHtml()}
     </div>
   </main>`;
 }
@@ -749,6 +765,7 @@ function workHtml() {
   const h = s.home, sunFor = (d) => sunsetLocal(d, h.lat, h.lng, h.timeZone);
   const alm = almanac(t, 8, { sunsetFor: sunFor, bufferMinutes: s.sunsetBuffer, holyEves: holyDaysBetween(t, addDays(t, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? shortDay(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(shortDay(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
   return `<main class="screen">
+    ${holyEveQuestion()}
     ${change}
     <section class="card stack"><p class="label">This week</p>${ready.length ? `${days ? `<div>${days}</div>` : ''}<p class="label" style="margin:0.4rem 0 0">Which start this week?</p><div class="stack">${weekBtns}</div>` : '<p class="muted">Set up your schedules below first.</p>'}</section>
     ${ptoLine}
@@ -887,7 +904,7 @@ function moreHtml() {
     <button class="icard" data-act="go" data-to="contacts">${icon('phone', 28)}<div class="body"><div class="title">Contacts</div><div class="muted">Doctors, pharmacy and people, with Call, Text and Directions</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules and days, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="money">${icon('money', 28)}<div class="body"><div class="title">Money</div><div class="muted">Bills, paid or due, what’s due before payday, and which card</div></div><span class="chev">${icon('chevron')}</span></button>
-    ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
+    <button class="icard" data-act="go" data-to="tithes">${icon('tithe', 28)}<div class="body"><div class="title">Tithes</div><div class="muted">Second tithe, the holy-day plan and the Feast</div></div><span class="chev">${icon('chevron')}</span></button>
     ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
     ${row('book', 'Bible study', 'Chapters and books studied')}
   </main>`;
@@ -1187,6 +1204,7 @@ root.addEventListener('click', async (e) => {
     if (await contactAction(act, b)) return;
     if (await healthAction(act, b)) return;
     if (await moneyAction(act, b)) return;
+    if (await titheAction(act, b)) return;
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
@@ -1375,6 +1393,9 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.bf && st.bdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox' && e.target.type !== 'date') st.bdraft[e.target.dataset.bf] = e.target.value;
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'date') st.kdraft[e.target.dataset.kf] = e.target.value;
   if (e.target.dataset.df && st.payDraft) st.payDraft.deposits[Number(e.target.dataset.i)][e.target.dataset.df] = e.target.value;
+  if (e.target.dataset.tsf && st.tstart) st.tstart[e.target.dataset.tsf] = e.target.value;
+  if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
+  if (e.target.dataset.tcf && st.tcat) st.tcat[e.target.dataset.tcf] = e.target.value;
   if (e.target.id === 'poOwn' && st.po) st.po.own = e.target.value.replace(/[^\d.]/g, '');
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
@@ -1486,13 +1507,15 @@ function askHtml(iso) {
 // Coming up: one collapsed row with the count; tap it to see the next 7 days.
 function comingUpHtml(iso) {
   const bills = billsOn(iso, addDays(iso, 6));
-  const all = [...expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled'),
+  const holy = [];
+  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' });
+  const all = [...holy, ...expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled'),
     ...Object.entries(bills).flatMap(([date, ps]) => ps.map((p) => ({ bill: p, date, time: '' })))]
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.bill ? -1 : 0) || (b.bill ? 1 : 0));
+    .sort((a, b) => a.date.localeCompare(b.date) || ((a.holy || a.bill) ? -1 : 0) || ((b.holy || b.bill) ? 1 : 0));
   const list = all.slice(0, 8), open = !!st.comingOpen;
   const count = all.length ? `${all.length} item${all.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
   return `<section class="card"><button class="foldrow" data-act="comingToggle" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
-    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => (o.bill ? billEvRow(o.date, o.bill, true) : evRow(o, true))).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
+    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => (o.holy ? holyEvRow(o.date, o.holy, true) : o.bill ? billEvRow(o.date, o.bill, true) : evRow(o, true))).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${!canEdit() ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
 }
 
@@ -1517,7 +1540,7 @@ function weekHtml() {
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
         ${workLine ? `<div class="muted small">${esc(workLine)}</div>` : ''}</div>
         ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
-      ${list.length || bills[iso] ? (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+      ${list.length || bills[iso] || holyOn(iso).length ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calWeek" data-n="-1" aria-label="Previous week">${icon('back')}</button><h2>${esc(mdyShort(days[0]))} – ${esc(mdyShort(days[6]))}</h2><button class="btn2" data-act="calWeek" data-n="1" aria-label="Next week">${icon('chevron')}</button></div>
@@ -1536,6 +1559,7 @@ function calendarHtml() {
   for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') count[o.date] = (count[o.date] || 0) + 1;
   const bills = billsOn(first, last);
   for (const [iso, ps] of Object.entries(bills)) count[iso] = (count[iso] || 0) + ps.length;
+  for (let d = first; d <= last; d = addDays(d, 1)) { const n = holyOn(d).length; if (n) count[d] = (count[d] || 0) + n; }
   const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
@@ -1543,12 +1567,12 @@ function calendarHtml() {
     const iso = `${m}-${String(d).padStart(2, '0')}`, n = count[iso] || 0;
     cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ''}"><span class="num">${d}</span>${n ? '<span class="dot"></span>' : '<span style="height:0.4rem"></span>'}</button>`;
   }
-  const day = expand(st.events, sel, sel), dayBills = billsOn(sel, sel)[sel] || [];
+  const day = expand(st.events, sel, sel), dayBills = billsOn(sel, sel)[sel] || [], dayHoly = holyOn(sel);
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
-    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length ? dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
+    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
     ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
   </main>`;
 }
@@ -2023,7 +2047,7 @@ async function contactAction(act, b) {
 // phone can show it under Her phones.
 const MAX_PROBLEMS = 30;
 // The screen, in words the helper knows.
-const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card' };
+const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card', tithes: 'Tithes', titheStart: 'Starting her tithes', titheExp: 'Adding a second tithe expense', titheHistory: 'Second tithe', tithePlan: 'Holy day plan', feastPlan: 'Feast plan', titheAmt: 'Holy day plan', catEdit: 'A Feast category' };
 async function logProblem(message) {
   try {
     const text = String(message || 'Unknown error').replace(/\s+/g, ' ').slice(0, 140);
@@ -2101,6 +2125,7 @@ function herPhonesHtml() {
       <div class="line"><span>Didn't arrive, last 7 days</span><strong class="${r.failedWeek ? 'bad' : ''}">${esc(r.failedWeek)}</strong></div></section>
     <section class="card"><p class="label">When she asked for help</p>
       ${(h.help || []).length ? h.help.map((x) => `<div class="line"><span>${esc(when(x.at))} · ${esc(x.screen)}</span><strong class="${x.reached ? '' : 'bad'}">${x.reached ? 'Reached you' : "Didn't reach you"}</strong></div>`).join('') : '<p class="muted small" style="margin:0">Not in the last 30 days.</p>'}</section>
+    <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${esc(PUBLISHED_THROUGH)}. Later years are worked out and marked "estimated". When COGWA publishes ${esc(PUBLISHED_THROUGH + 1)}, ask Claude to copy them in.</p></section>
     <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">Alerts on this phone</div><div class="muted">${st.remindersOn ? 'On: you hear when her phone stops syncing or misses a reminder' : 'Off. Turn them on to hear when something breaks.'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <p class="small muted">Updated ${esc(when(h.at))}.</p>
     <button class="btn2" data-act="herPhones">Check again</button>
@@ -2792,5 +2817,367 @@ function depositsFormHtml(d) {
       ${list.length > 1 ? `<button class="link" data-act="depRemove" data-i="${i}">Remove this account</button>` : ''}</div>`).join('')}
     ${list.length < MAX_DEPOSITS ? '<button class="btn2" data-act="depAdd">+ Add another account</button>' : ''}</section>`;
 }
+
+// ---------- Phase 5: Tithes and holy days (Fix 13) ----------
+// Second tithe is one running balance that never resets; it's spent only on holy days, and what's
+// left after the Last Great Day carries into the next tithe year. First tithe paid starts again
+// each tithe year. Both come from the paychecks she records in Money → I got paid.
+// Records: tithe_setup (what she had when she started), holy_plan (one per tithe year) and
+// tithe_expenses. All encrypted like everything else, so no server change is needed.
+const TITHE_SETUP_ID = 'tithe-setup';
+const planId = (year) => 'holy-plan-' + year;
+async function loadTithes() {
+  st.titheSetup = (await store.get(TITHE_SETUP_ID))?.data || null;
+  st.plans = {};
+  for (const r of await store.all('holy_plan')) st.plans[r.data.year] = r.data;
+  st.titheExp = await store.all('tithe_expenses');
+}
+const expList = () => (st.titheExp || []).map((r) => r.data);
+const pcList = () => Object.values(st.paychecks || {});
+const titheNow = () => tithes.titheSummary({ today: today(), setup: st.titheSetup, paychecks: pcList(), expenses: expList() });
+const planNow = (year = tithes.titheYearOf(today()).year) => tithes.planFor(year, st.plans);
+const recordedPaydays = () => pcList().filter((p) => p.total > 0).map((p) => p.payday);
+function projectionNow(sum = titheNow(), plan = planNow(sum.year)) {
+  return tithes.projectPlan({ today: today(), balance: sum.balance, plan, expenses: expList(), pay: st.settings.pay || null, usual: tithes.usualSecond(pcList()), recorded: recordedPaydays() });
+}
+const holyName = (id) => { const h = holyDayById(id); return h ? tithes.PLAN_NAMES[tithes.groupKey(h.key)] || h.name : 'Holy day'; };
+const catName = (plan, id) => plan.feast.cats.find((c) => c.id === id)?.name || 'Other';
+async function savePlan(plan) {
+  const p = structuredClone(plan); delete p.copied;
+  await store.put('holy_plan', p, { id: planId(p.year) });
+  st.plans[p.year] = p;
+}
+
+// Holy days on the calendar: each annual holy day, and the other days of the Feast and of
+// Unleavened Bread. Every one offers + Second tithe expense.
+function holyOn(iso) {
+  const out = [];
+  for (const h of holyDaysBetween(iso, iso)) out.push({ id: h.id, title: h.name, sub: h.key === 'passover' ? 'Passover service the evening before' : 'Holy day · begins at sunset the evening before' });
+  for (const y of [Number(iso.slice(0, 4))]) {
+    for (const g of tithes.planDays(y)) {
+      if (!['ub1', 'tabernacles'].includes(g.key) || iso <= g.date || iso >= g.end) continue;
+      const n = daysBetween(g.date, iso) + 1;
+      if (g.key === 'tabernacles' && n === 8) continue; // the Last Great Day is listed above
+      out.push({ id: g.id, title: `${g.key === 'ub1' ? 'Days of Unleavened Bread' : 'Feast of Tabernacles'}, day ${n}`, sub: g.estimated ? 'Dates estimated until COGWA publishes them' : '' });
+    }
+  }
+  return out;
+}
+function holyEvRow(iso, h, showDay = false) {
+  return `<div class="evrow holy"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Holy day</span>
+    <span class="what">${esc(h.title)}${h.sub ? `<div class="muted small" style="font-weight:400">${esc(h.sub)}</div>` : ''}
+    ${canEdit() ? `<button class="btn2 small" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(h.id)}">+ Second tithe expense</button>` : ''}</span></div>`;
+}
+
+// Today's Tithes card: days to the Feast and the balance, or what's left at the Feast.
+function titheCardHtml() {
+  if (!st.titheSetup) return `<button class="icard" data-act="go" data-to="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Start your second tithe</div></button>`;
+  const c = tithes.feastCountdown(today()), sum = titheNow();
+  if (c.at) return `<button class="icard" data-act="go" data-to="tithes">${icon('tithe', 28)}<div class="title">Feast${c.day ? `, day ${c.day}` : ''}</div><div><strong class="money">${usd(sum.balance)}</strong> left</div><div class="muted">Second tithe</div></button>`;
+  return `<button class="icard" data-act="go" data-to="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div><strong>${c.days}</strong> day${c.days === 1 ? '' : 's'} to the Feast</div><div class="muted">Second tithe <span class="money">${usd(sum.balance)}</span></div></button>`;
+}
+// The morning after the Last Great Day, for a week, until she taps OK.
+function newTitheYearHtml() {
+  const n = tithes.newYearNotice(today(), st.titheSetup);
+  if (!n || (st.settings.titheYearSeen || 0) >= n.year) return '';
+  const sum = titheNow();
+  return `<section class="card note stack" style="margin-top:0">${icon('tithe', 28)}<div><strong>A new tithe year started.</strong> Your second tithe carried over: <span class="money">${usd2(sum.carried)}</span>. First tithe paid starts again at $0.</div>
+    <div class="row"><button class="btn" data-act="titheYearOk" data-y="${n.year}">OK</button><button class="btn2" data-act="go" data-to="tithes">See Tithes</button></div></section>`;
+}
+
+// The evening before a holy day (Fix 11): if work ends after her stop time, ask to use her
+// earliest schedule that day. Asked once per evening, up to a week ahead.
+function holyEveQuestion() {
+  if (!canEdit()) return '';
+  const t = today(), s = st.settings, answered = s.holyEveAnswered || [];
+  for (const h of holyDaysBetween(addDays(t, 1), addDays(t, 8))) {
+    if (h.key === 'passover') continue; // not a holy day she stops work for
+    const eve = addDays(h.date, -1);
+    if (eve < t || answered.includes(eve) || ptoOn(eve).some((u) => u.full) || holidayOn(eve)) continue;
+    const r = holyEveCheck(eve, { shift: shiftOn(eve), templates: readyPresets(), home: s.home, bufferMinutes: s.sunsetBuffer });
+    if (!r.ask) continue;
+    const e = r.earliest;
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>${esc(h.name)} begins at sunset ${esc(dayInText(eve))}, at ${esc(t12(r.cutoff.sunset))}.</strong> Your work ends at ${esc(t12(shiftOn(eve).end))}. Use your earliest schedule (${esc(range12(e.start, e.end))}) that day?${r.tooLate ? ` <span class="small">Even that ends after your stop time (${esc(t12(r.cutoff.stopBy))}).</span>` : ''}</div>
+      <div class="row"><button class="btn" data-act="holyEve" data-d="${eve}" data-id="${esc(e.id)}">Yes, that day</button><button class="btn2" data-act="holyEve" data-d="${eve}" data-id="">Not now</button></div></section>`;
+  }
+  return '';
+}
+
+function tithesHtml() {
+  if (!st.titheSetup) {
+    const ty = tithes.titheYearOf(today());
+    return `<main class="screen"><section class="card stack">${icon('tithe', 36)}<h2 style="margin:0">Start your tithes</h2>
+      <p>Lifehack keeps your second tithe as one running number. Each paycheck you record adds 10%, and each holy day expense comes off. What's left after the Last Great Day carries into next year.</p>
+      <p class="muted" style="margin:0">First, tell it what you have now. This tithe year started ${esc(shortDay(ty.start))}.</p>
+      ${canEdit() ? '<button class="btn main" data-act="titheStart">Start</button>' : `<p class="muted">${esc(VIEW_ONLY)}</p>`}</section></main>`;
+  }
+  const sum = titheNow(), ty = sum.ty, plan = planNow(sum.year), pr = projectionNow(sum, plan), c = tithes.feastCountdown(today());
+  const f = pr.feast, { byCat } = tithes.spentBy(expList(), c.feast.year);
+  const top = c.at ? (() => {
+    const fp = planNow(c.feast.year), d = tithes.catDollars(fp.feast);
+    return `<section class="card stack"><p class="label">Feast of Tabernacles${c.day ? ` · day ${c.day}` : ''}</p>
+      <div class="muted">Second tithe left</div><div class="amount money" style="text-align:left">${usd2(sum.balance)}</div>
+      ${d.filter((x) => x.dollars || byCat[x.id]).map((x) => { const sp = byCat[x.id] || 0; return `<div class="stack" style="gap:0.3rem;padding:0.4rem 0"><div class="kv" style="border:0;padding:0"><span>${esc(x.name)}</span><span class="money">${usd(sp)} of ${usd(x.dollars)}</span></div><div class="progress"><span style="width:${x.dollars ? Math.min(100, (sp / x.dollars) * 100) : 100}%;${sp > x.dollars ? 'background:var(--amber)' : ''}"></span></div></div>`; }).join('')}</section>`;
+  })() : `<section class="card stack"><p class="label">Feast of Tabernacles</p><div class="big">${c.days} day${c.days === 1 ? '' : 's'}</div>
+      <div class="muted">${esc(shortDay(c.feast.date))} to the Last Great Day, ${esc(shortDay(c.feast.end))} · begins at sunset the evening before</div>
+      ${c.feast.estimated ? '<div class="muted small">Dates estimated until COGWA publishes them.</div>' : ''}</section>`;
+  const startLine = sum.started != null ? `<div class="kv"><span>When you started (${esc(mdyShort(sum.since))})</span><span class="money">${usd2(sum.started)}</span></div>` : `<div class="kv"><span>Carried from last year</span><span class="money">${usd2(sum.carried)}</span></div>`;
+  const planRows = pr.rows.map((r) => `<div class="kv"><span>${esc(r.name)} <span class="muted small">${esc(mdyShort(r.date))}</span>${r.spent ? `<br><span class="muted small">Spent ${esc(usd(r.spent))}</span>` : ''}</span><span class="money ${r.past ? 'muted' : ''}">${usd(r.planned)}</span></div>`).join('');
+  const usual = pr.usual ? `Counting about ${usd(pr.usual)} from each paycheck still to come (your last ${Math.min(3, recordedPaydays().length)}).` : 'Counting only what you have now. Once you record a paycheck, the ones still to come count too.';
+  const verdict = !f || f.past ? '' : c.at ? `<div class="note" ${pr.notPlanned < 0 ? 'style="color:var(--amber)"' : ''}>${esc(usd(f.left))} of your Feast plan is still to spend. ${pr.notPlanned < 0 ? `That's ${esc(usd(-pr.notPlanned))} more than you have left.` : `Not planned: <strong class="money">${esc(usd(pr.notPlanned))}</strong>.`}</div>` : pr.notPlanned < 0
+    ? `<div class="note" style="color:var(--amber)">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be.</div>`
+    : `<div class="note">About ${esc(usd(f.have))} by the Feast${f.earlier ? `, after ${esc(usd(f.earlier))} planned for the earlier holy days` : ''}. Not planned yet: <strong class="money">${esc(usd(pr.notPlanned))}</strong>.</div>`;
+  return `<main class="screen">
+    ${newTitheYearHtml()}
+    ${top}
+    ${canEdit() ? `<button class="btn main" data-act="texpOpen">${icon('plus', 24)} Second tithe expense</button>` : ''}
+    <button class="card stack" data-act="go" data-to="titheHistory" style="text-align:left;width:100%"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd2(sum.balance)}</div>
+      ${startLine}
+      <div class="kv"><span>Saved this year</span><span class="money">${usd2(sum.saved)}</span></div>
+      <div class="kv"><span>Spent this year</span><span class="money">${usd2(sum.spent)}</span></div>
+      ${sum.ahead ? `<div class="kv"><span>Spent ahead for next year</span><span class="money">${usd2(sum.ahead)}</span></div>` : ''}
+      ${sum.own ? `<div class="kv"><span>From my own money</span><span class="money">${usd2(sum.own)}</span></div>` : ''}
+      <span class="muted small">Tap to see each paycheck and expense.</span></button>
+    <section class="card"><p class="label">First tithe paid this year</p><div class="big money">${usd2(sum.firstPaid)}</div>
+      <p class="muted small">Tithe year: ${esc(shortDay(ty.start))} to the Last Great Day, ${esc(shortDay(ty.end))}.</p></section>
+    <button class="card stack" data-act="tPlanOpen" style="text-align:left;width:100%"><p class="label">Holy day plan</p>
+      ${plan.copied ? `<p class="muted small" style="margin:0">Copied from last year. Change anything.</p>` : ''}
+      ${planRows}<div class="kv total"><span>Planned</span><span class="money">${usd(tithes.holyPlanTotal(plan))}</span></div>
+      ${verdict}<span class="muted small">${esc(usual)}</span>
+      ${canEdit() ? '<span class="btn2" style="margin-top:0.4rem;display:flex;align-items:center;justify-content:center">Change the plan</span>' : ''}</button>
+    ${canEdit() ? `<button class="btn2" data-act="gotPaid">${icon('money', 24)} I got paid</button>` : ''}
+    <p class="muted small">Second tithe is for holy days only. What's left after the Last Great Day carries into next year. Lifehack counts 10% of the take-home pay you record.</p>
+  </main>`;
+}
+
+// What she had when she started: second tithe now, and first tithe paid this tithe year.
+function titheStartHtml() {
+  const d = st.tstart, ty = tithes.titheYearOf(today());
+  return `<main class="screen">
+    <section class="card stack"><label class="stack"><span class="label">How much second tithe do you have now?</span>
+      <input class="input money" data-tsf="second" inputmode="decimal" value="${esc(d.second)}" placeholder="For example 310" autocomplete="off"></label>
+      <p class="muted small" style="margin:0">Count all of it, including any paychecks you already recorded in Lifehack.</p></section>
+    <section class="card stack"><label class="stack"><span class="label">First tithe paid since ${esc(shortDay(ty.start))}</span>
+      <input class="input money" data-tsf="first" inputmode="decimal" value="${esc(d.first)}" placeholder="0" autocomplete="off"></label>
+      <p class="muted small" style="margin:0">Optional. It starts again at $0 after each Last Great Day.</p></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="titheStartSave">Save</button>
+    <button class="btn2" data-act="go" data-to="tithes">Cancel</button></main>`;
+}
+
+// Add a second tithe expense, one-handed: the holy day is already picked, then (at the Feast)
+// a category, then the amount on a big number pad, then Save. Works offline like everything.
+function titheExpHtml() {
+  const x = st.texp, h = holyDayById(x.holyDayId), feast = x.holyDayId.endsWith('-tabernacles'), year = Number(x.holyDayId.slice(0, 4));
+  const plan = planNow(year), sum = titheNow(), amt = Number(x.pad || 0), sp = tithes.splitExpense(amt, sum.balance);
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  const picker = x.picking ? `<section class="card stack"><p class="label">Which holy day?</p>${tithes.expenseChoices(today()).map((g) => `<button class="chip" data-act="texpDay" data-h="${esc(g.id)}" aria-pressed="${g.id === x.holyDayId}">${esc(g.name)} · ${esc(mdyShort(g.date))}${g.year !== tithes.titheYearOf(today()).year ? ` ${g.year}` : ''}</button>`).join('')}</section>` : '';
+  return `<main class="screen">
+    <section class="card"><button class="foldrow" data-act="texpPick" aria-expanded="${!!x.picking}"><span><span class="label" style="display:block;margin:0">For</span><strong>${esc(holyName(x.holyDayId))}</strong> <span class="muted">${esc(h ? mdyShort(h.date) + ' ' + h.year : '')}</span></span><span class="muted">Change</span></button></section>
+    ${picker}
+    ${feast ? `<div class="chips" role="group" aria-label="What for">${plan.feast.cats.map((c) => `<button class="chip" data-act="texpCat" data-c="${esc(c.id)}" aria-pressed="${x.catId === c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
+    <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(amt))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="texpPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
+      ${sp.over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${esc(usd2(sp.over))} more than your second tithe left. That ${esc(usd2(sp.over))} is saved as from your own money.</p>`
+        : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${esc(usd2(amt ? sp.leftAfter : sum.balance))}</span></p>`}</section>
+    ${x.noting ? `<label class="stack"><span class="label">Note (optional)</span><input class="input" data-tef="note" value="${esc(x.note || '')}" placeholder="For example Hotel deposit" autocomplete="off"></label>` : ''}
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="texpSave" ${amt > 0 ? '' : 'disabled'}>Save</button>
+    ${x.noting ? '' : '<button class="link" data-act="texpNote">+ Add a note</button>'}
+    <button class="btn2" data-act="go" data-to="${esc(x.back || 'tithes')}">Cancel</button></main>`;
+}
+
+// Every paycheck and expense behind the balance, this tithe year, newest first.
+function titheHistoryHtml() {
+  const sum = titheNow(), ty = sum.ty, setup = st.titheSetup;
+  const rows = [
+    ...pcList().filter((p) => p.total > 0 && p.payday >= ty.start && p.payday <= ty.end && !(setup?.counted || []).includes(p.payday)).map((p) => ({ date: p.payday, html: `<div class="kv"><span>${esc(shortDay(p.payday))}<br><span class="muted small">Paycheck ${esc(usd2(p.total))}</span></span><span class="money">+${esc(usd2(tithes.titheOf(p.total)))}</span></div>` })),
+    ...(st.titheExp || []).filter((r) => Number(r.data.holyDayId.slice(0, 4)) >= sum.year || r.data.date >= ty.start).map((r) => {
+      const e = r.data, plan = planNow(Number(e.holyDayId.slice(0, 4)));
+      const what = `${holyName(e.holyDayId)}${e.catId ? ' · ' + catName(plan, e.catId) : ''}${Number(e.holyDayId.slice(0, 4)) !== sum.year ? ' ' + e.holyDayId.slice(0, 4) : ''}`;
+      return { date: e.date, html: `<div class="kv"><span>${esc(shortDay(e.date))}<br><span class="muted small">${esc(what)}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.over ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(e.over))} from my own money</span>` : ''}</span>
+        <span style="text-align:right"><span class="money">−${esc(usd2(e.amount - (e.over || 0)))}</span>${canEdit() ? `<br><button class="link" data-act="texpDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>` };
+    }),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const start = sum.started != null ? `<div class="kv"><span>${esc(shortDay(sum.since))}<br><span class="muted small">What you had when you started</span></span><span class="money">${esc(usd2(sum.started))}</span></div>`
+    : `<div class="kv"><span>${esc(shortDay(ty.start))}<br><span class="muted small">Carried from last year</span></span><span class="money">${esc(usd2(sum.carried))}</span></div>`;
+  return `<main class="screen"><section class="card"><p class="label">Second tithe · ${esc(tithes.titheYearName(sum.year))} tithe year</p>
+      <div class="kv total"><span>Now</span><span class="money">${esc(usd2(sum.balance))}</span></div>${rows.map((r) => r.html).join('')}${start}</section>
+    ${canEdit() ? '<button class="btn2" data-act="titheStart">Change what I started with</button>' : ''}</main>`;
+}
+
+// Plan the year's holy days. The Feast has its own screen with categories.
+function tithePlanHtml() {
+  const sum = titheNow(), plan = planNow(sum.year), pr = projectionNow(sum, plan);
+  const rows = pr.rows.map((r) => `<button class="evrow" data-act="${r.key === 'tabernacles' ? 'tFeastOpen' : 'tAmtOpen'}" data-k="${r.key}"><span class="what">${esc(r.name)}<div class="muted small" style="font-weight:400">${esc(shortDay(r.date))}${r.spent ? ` · spent ${esc(usd(r.spent))}` : ''}${!r.past && r.have != null && r.key !== 'tabernacles' ? ` · about ${esc(usd(r.have))} by then` : ''}${r.short ? ` · <span style="color:var(--amber)">${esc(usd(r.short))} short</span>` : ''}</div></span><span class="money">${esc(usd(r.planned))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const f = pr.feast;
+  return `<main class="screen"><p class="muted" style="margin:0">${esc(tithes.titheYearName(sum.year))} tithe year. Tap one to change what you plan to spend.</p>
+    ${plan.copied ? '<p class="note" style="margin:0">Copied from last year. Change anything.</p>' : ''}
+    <section class="card">${rows}<div class="kv total"><span>Planned</span><span class="money">${esc(usd(tithes.holyPlanTotal(plan)))}</span></div>
+      ${f && !f.past ? `<div class="kv"><span>About by the Feast</span><span class="money">${esc(usd(f.have + f.earlier))}</span></div>
+      <div class="kv total" style="${pr.notPlanned < 0 ? 'color:var(--amber)' : ''}"><span>${pr.notPlanned < 0 ? 'More than you’ll have' : 'Not planned yet'}</span><span class="money">${esc(usd(Math.abs(pr.notPlanned)))}</span></div>` : ''}</section>
+    ${f && !f.past && pr.notPlanned < 0 ? `<p class="note" style="color:var(--amber);margin:0">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be. You can still keep it.</p>` : ''}
+    <p class="muted small">${esc(pr.usual ? `“By then” counts about ${usd(pr.usual)} from each paycheck still to come, and what’s planned for the holy days before it.` : 'Once you record a paycheck, the ones still to come count too.')}</p></main>`;
+}
+
+function feastPlanHtml() {
+  const sum = titheNow(), plan = planNow(sum.year), f = plan.feast, d = tithes.catDollars(f), { byCat } = tithes.spentBy(expList(), sum.year);
+  const pct = f.mode === 'percent', left = tithes.percentLeft(f);
+  const rows = d.map((c) => `<button class="evrow" data-act="tCatOpen" data-c="${esc(c.id)}"><span class="what">${esc(c.name)}<div class="muted small" style="font-weight:400">${byCat[c.id] ? `Spent ${esc(usd(byCat[c.id]))}` : 'Nothing spent yet'}</div></span><span class="money" style="text-align:right">${pct ? `${esc(tithes.pctText(c.percent))}<br><span class="muted small">${esc(usd(c.dollars))}</span>` : esc(usd(c.dollars))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  return `<main class="screen">
+    <div class="row seg" role="group" aria-label="Plan it"><button class="chip" data-act="tMode" data-v="dollars" aria-pressed="${!pct}">By dollars</button><button class="chip" data-act="tMode" data-v="percent" aria-pressed="${pct}">By percent</button></div>
+    ${pct ? `<button class="card kv" data-act="tAmtOpen" data-k="feastTotal" style="width:100%"><span><span class="label" style="display:block;margin:0">Feast total</span>Tap to change</span><span class="big money">${esc(usd(f.total))}</span></button>` : ''}
+    <section class="card">${rows}
+      <div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(tithes.feastPlanned(f)))}</span></div>
+      ${pct && Math.abs(left) > 1e-9 ? `<p class="note" style="margin:0.4rem 0 0;${left < 0 ? 'color:var(--amber)' : ''}">${left > 0 ? `${esc(String(Math.round(left * 10) / 10))}% not given to a category yet.` : `That's ${esc(String(Math.round(-left * 10) / 10))}% more than 100%.`}</p>` : ''}</section>
+    ${f.cats.length < tithes.MAX_CATS && canEdit() ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`;
+}
+
+// The number pad for one amount: a holy day, the Feast total, or a category.
+function titheAmtHtml() {
+  const a = st.tamt, keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  const label = a.k === 'feastTotal' ? 'Feast total' : tithes.PLAN_NAMES[a.k];
+  return `<main class="screen"><section class="card stack"><p class="label">${esc(label)}: how much do you plan to spend?</p>
+      <div class="amount money" aria-live="polite">${esc(usd2(Number(a.pad || 0)))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="tAmtPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    <button class="btn main" data-act="tAmtSave">Save</button><button class="btn2" data-act="go" data-to="${a.k === 'feastTotal' ? 'feastPlan' : 'tithePlan'}">Cancel</button></main>`;
+}
+
+function catEditHtml() {
+  const x = st.tcat, plan = planNow(titheNow().year), pct = plan.feast.mode === 'percent', keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  const val = Number(x.pad || 0);
+  return `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" data-tcf="name" value="${esc(x.name)}" placeholder="For example Offering" autocomplete="off" maxlength="30"></label>
+    <section class="card stack"><p class="label">${pct ? 'Share of the Feast total' : 'How much you plan to spend'}</p>
+      <div class="amount money" aria-live="polite">${pct ? `${esc(String(val))}%` : esc(usd2(val))}</div>
+      ${pct ? `<p class="muted small" style="margin:0;text-align:center">${esc(usd(Math.round(plan.feast.total * val) / 100))} of ${esc(usd(plan.feast.total))}</p>` : ''}
+      <div class="numpad">${keys.map((k) => `<button data-act="tCatPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="tCatSave">Save</button>
+    ${x.id && x.id !== tithes.OTHER ? '<button class="btn2" data-act="tCatRemove">Remove this category</button>' : ''}
+    <button class="btn2" data-act="go" data-to="feastPlan">Cancel</button></main>`;
+}
+
+function openExpense(holyDayId, back) {
+  if (!st.titheSetup) { st.tstart = { second: '', first: '' }; set({ screen: 'titheStart', msg: 'First, tell Lifehack what you have now.' }); return; }
+  const id = tithes.groupId(holyDayId || tithes.defaultHolyDay(today()));
+  st.texp = { holyDayId: id, catId: id.endsWith('-tabernacles') ? (st.lastCat || 'food') : '', pad: '', note: '', picking: false, back: back || 'tithes' };
+  const plan = planNow(Number(id.slice(0, 4)));
+  if (st.texp.catId && !plan.feast.cats.some((c) => c.id === st.texp.catId)) st.texp.catId = plan.feast.cats[0].id;
+  set({ screen: 'titheExp', msg: '' });
+}
+
+async function titheAction(act, b) {
+  const d = b.dataset;
+  const EDITS = ['titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'];
+  if (EDITS.includes(act) && !canEdit()) { toast(VIEW_ONLY); return true; }
+  switch (act) {
+    case 'titheStart': { const s = st.titheSetup; st.tstart = { second: s ? String(s.secondNow) : '', first: s?.firstPaid ? String(s.firstPaid) : '' }; set({ screen: 'titheStart', msg: '' }); return true; }
+    case 'titheStartSave': {
+      const n = (v) => { const t = String(v || '').replace(/[$,\s]/g, ''); return t === '' ? 0 : Number(t); };
+      const second = n(st.tstart.second), first = n(st.tstart.first);
+      if (!Number.isFinite(second) || second < 0 || second > 1e6) { set({ msg: 'Type how much second tithe you have now, like 310.' }); return true; }
+      if (!Number.isFinite(first) || first < 0 || first > 1e6) { set({ msg: 'Type the first tithe you paid, or leave it empty.' }); return true; }
+      const was = st.titheSetup;
+      // Paychecks already recorded are in what she has now, so they aren't added again.
+      const rec = { since: was?.since || today(), secondNow: Math.round(second * 100) / 100, firstPaid: Math.round(first * 100) / 100, counted: was ? was.counted : recordedPaydays() };
+      if (was && was.since < tithes.titheYearOf(today()).start) rec.since = today(), rec.counted = recordedPaydays(); // a new start this year
+      await store.put('tithe_setup', rec, { id: TITHE_SETUP_ID });
+      st.titheSetup = rec; st.tstart = null;
+      toast(`Saved. Your second tithe: ${usd2(titheNow().balance)}.`);
+      set({ screen: 'tithes', msg: '' }); return true;
+    }
+    case 'titheYearOk': st.settings.titheYearSeen = Number(d.y); await store.saveSettings(st.settings); render(); return true;
+    case 'texpOpen': openExpense(d.h || '', st.screen === 'calendar' || st.screen === 'today' ? st.screen : 'tithes'); return true;
+    case 'texpPick': st.texp.picking = !st.texp.picking; render(); return true;
+    case 'texpDay': {
+      const x = st.texp; x.holyDayId = d.h; x.picking = false;
+      const plan = planNow(Number(d.h.slice(0, 4)));
+      x.catId = d.h.endsWith('-tabernacles') ? (plan.feast.cats.some((c) => c.id === (x.catId || st.lastCat)) ? x.catId || st.lastCat : plan.feast.cats[0].id) : '';
+      render(); return true;
+    }
+    case 'texpCat': st.texp.catId = d.c; render(); return true;
+    case 'texpNote': st.texp.noting = true; render(); document.querySelector('[data-tef="note"]')?.focus(); return true;
+    case 'texpPad': st.texp.pad = money.padPress(st.texp.pad, d.k); render(); return true;
+    case 'texpSave': {
+      const x = st.texp, { record, error } = tithes.cleanExpense({ date: today(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, titheNow().balance);
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('tithe_expenses', record, { date: record.date });
+      st.titheExp.push({ id, table: 'tithe_expenses', date: record.date, data: record });
+      if (record.catId) st.lastCat = record.catId;
+      const plan = planNow(Number(record.holyDayId.slice(0, 4)));
+      st.texp = null;
+      set({ screen: x.back || 'tithes', msg: '' });
+      offerUndo(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + catName(plan, record.catId) : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(titheNow().balance)}.`}`, async () => { await store.remove(id); st.titheExp = st.titheExp.filter((r) => r.id !== id); });
+      return true;
+    }
+    case 'texpDelete': {
+      const r = st.titheExp.find((x) => x.id === d.id);
+      if (!r) return true;
+      await store.remove(r.id); st.titheExp = st.titheExp.filter((x) => x.id !== r.id);
+      offerUndo(`Deleted the ${usd2(r.data.amount)} expense.`, async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp.push(r); });
+      return true;
+    }
+    case 'tPlanOpen': set({ screen: 'tithePlan' }); return true;
+    case 'tFeastOpen': set({ screen: 'feastPlan', msg: '' }); return true;
+    case 'tAmtOpen': {
+      if (!canEdit()) { toast(VIEW_ONLY); return true; }
+      const plan = planNow(), v = d.k === 'feastTotal' ? plan.feast.total : plan.amounts[d.k];
+      st.tamt = { k: d.k, pad: v ? String(v) : '' }; set({ screen: 'titheAmt', msg: '' }); return true;
+    }
+    case 'tAmtPad': st.tamt.pad = money.padPress(st.tamt.pad, d.k); render(); return true;
+    case 'tAmtSave': {
+      const plan = structuredClone(planNow()), v = Math.round(Number(st.tamt.pad || 0) * 100) / 100, k = st.tamt.k;
+      if (k === 'feastTotal') plan.feast.total = v; else plan.amounts[k] = v;
+      await savePlan(plan); st.tamt = null;
+      set({ screen: k === 'feastTotal' ? 'feastPlan' : 'tithePlan', msg: '' }); return true;
+    }
+    case 'tMode': await savePlan(tithes.setMode(planNow(), d.v).plan); render(); return true;
+    case 'tCatOpen': {
+      if (!canEdit()) { toast(VIEW_ONLY); return true; }
+      const plan = planNow(), c = plan.feast.cats.find((x) => x.id === d.c), v = c ? (plan.feast.mode === "percent" ? Math.round(c.percent * 10) / 10 : c.amount) : 0;
+      st.tcat = { id: c?.id || null, name: c?.name || '', pad: v ? String(v) : '' }; set({ screen: 'catEdit', msg: '' }); return true;
+    }
+    case 'tCatPad': st.tcat.pad = money.padPress(st.tcat.pad, d.k, plan0Pct() ? 3 : 7); render(); return true;
+    case 'tCatSave': {
+      const x = st.tcat;
+      let plan = planNow(), id = x.id;
+      if (plan0Pct() && Number(x.pad || 0) > 100) { set({ msg: 'A share can be 100% at most.' }); return true; }
+      const r = id ? tithes.renameCat(plan, id, x.name) : tithes.addCat(plan, x.name);
+      if (r.error) { set({ msg: r.error }); return true; }
+      plan = r.plan; id = id || r.id;
+      plan = tithes.setCat(plan, id, Number(x.pad || 0)).plan;
+      await savePlan(plan); st.tcat = null;
+      set({ screen: 'feastPlan', msg: '' }); return true;
+    }
+    case 'tCatRemove': {
+      const x = st.tcat, before = planNow(), year = before.year, name = catName(before, x.id);
+      const moved = st.titheExp.filter((r) => r.data.catId === x.id && Number(r.data.holyDayId.slice(0, 4)) === year);
+      const spent = moved.reduce((s, r) => s + r.data.amount - (r.data.over || 0), 0);
+      if (!confirm(spent ? `Remove ${name}? The ${usd2(spent)} you spent on it moves to Other.` : `Remove ${name}?`)) return true;
+      const r = tithes.removeCat(before, x.id);
+      if (r.error) { set({ msg: r.error }); return true; }
+      await savePlan(r.plan);
+      for (const e of moved) { e.data = { ...e.data, catId: tithes.OTHER }; await store.put('tithe_expenses', e.data, { id: e.id, date: e.data.date }); }
+      st.tcat = null;
+      set({ screen: 'feastPlan', msg: '' });
+      offerUndo(`Removed ${name}.`, async () => {
+        await savePlan(before);
+        for (const e of moved) { e.data = { ...e.data, catId: x.id }; await store.put('tithe_expenses', e.data, { id: e.id, date: e.data.date }); }
+      });
+      return true;
+    }
+    case 'holyEve': {
+      const s = st.settings;
+      s.holyEveAnswered = [...(s.holyEveAnswered || []).filter((x) => x >= addDays(today(), -30)), d.d];
+      await store.saveSettings(s);
+      if (d.id) { await changeDay(d.d, d.id); offerUndo(`${shortDay(d.d)} uses your earliest schedule.`, () => changeDay(d.d, null)); }
+      render(); return true;
+    }
+  }
+  return false;
+}
+const plan0Pct = () => planNow().feast.mode === 'percent';
 
 start();
