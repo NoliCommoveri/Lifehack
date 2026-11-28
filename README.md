@@ -119,8 +119,8 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 
 ## Still to come
 
-- **Review fixes, before Friends** (`docs/REVIEW-FIX-ORDER.md`): changes made on one phone never undone by another, sync that can't get stuck, a new recovery sheet that can't be lost, then tidy-ups, the screens file split up, and clearer Today, Money, Health, Food and Calendar screens (Coming up stays one row).
-- **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
+- **Review fixes, before Friends** (`docs/REVIEW-FIX-ORDER.md`): changes made on one phone never undone by another, sync that can't get stuck, a new recovery sheet that can't be lost, then removing a phone re-keys her information (Phase 3's open item), tidy-ups, the screens file split up, and clearer Today, Money, Health, Food and Calendar screens (Coming up stays one row).
+- **Removing a helper's phone re-keys her information** (Fix 7, Session 2 of the review fixes), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
 - **Phase 8 (Friends):** invites, a friend's own household without Jen, export and delete, the privacy note (with the groceries line), the compliance check.

@@ -1,10 +1,10 @@
 # Code review: the order to fix things (Nov 28, 2026)
 
-From the code review of Nov 28 (version 0.14.0, after Phase 7). Four short sessions, done in order, **before Phase 8 (Friends)**. Each one ends in a pull request that Jen merges on github.com. Nothing here needs a command, a dashboard step or a database change from Jen.
+From the code review of Nov 28 (version 0.14.0, after Phase 7). Five short sessions, done in order, **before Phase 8 (Friends)**. Each one ends in a pull request that Jen merges on github.com. Nothing here needs a command, a dashboard step or a database change from Jen.
 
-Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 22) still need her OK.
+Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 27) still need her OK.
 
-Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides step 15.
+Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20.
 
 Every finding from the review is listed at the end with the step that covers it.
 
@@ -31,37 +31,68 @@ She sees no difference, except step 4. Each step gets a test that fails before t
 
    *Why:* each bill, the settings and the work setup are each saved as one whole record, so the later save replaces the earlier one in full.
 
-## Session 2: tidy-ups
+## Session 2: removing a phone locks it out (the open Phase 3 item)
 
-8. **Photos are cleaned up.** Each of these photos is removed from storage once its Undo is gone:
+Phase 3's one open item is Fix 7: **removing a phone re-keys her information**, so a removed phone can't read anything she adds afterwards. Until it's built, the README says to remove only phones that never got the key.
+
+**Why it goes here:**
+- **It needs Session 1 first.** Right after a re-key, her other phones meet records locked with a key they don't have yet. Session 1 step 3 makes them set those aside instead of stopping sync, and open them once the key arrives.
+- **It touches the same code as Session 1:** the recovery sheet (step 4) and the sync code (steps 2 and 3).
+- **It doesn't need the screens file split up.** The work is in the encryption, sync and server code, plus one confirmation on the Remove button.
+- **It must be in place before Phase 8,** when other people's phones and helpers join.
+- **Session 3 depends on it.** Its comment fixes and its "left as they are" list assume re-keying exists.
+
+She sees almost no difference: Remove gets clearer words, and then her information is quietly locked with a new key.
+
+8. **Each record says which key locked it.** Saved records carry the key's number. Records saved before this open as key 1. Each of her phones keeps every key it has had, on the phone only, so old records still open.
+9. **Her recovery sheet keeps working after a re-key, without her scanning it.** The phone keeps a "lock-only" copy of the sheet's key. It can lock a new key for the sheet but can't open anything. It's saved:
+   - at setup;
+   - when she prints a new sheet (Session 1 step 4);
+   - when she taps **Test my recovery sheet**.
+
+   **If her real setup hasn't happened yet** (Jen's answer), every phone has this from the start. If it has, she taps **Test my recovery sheet** once, or Remove asks her to scan the sheet the first time.
+10. **Remove re-keys.** Her phone:
+    - makes a new key;
+    - locks it for each phone that stays, including a helper still in the 24-hour wait, and for the recovery sheet;
+    - sends it all to the server, which switches over in one step.
+
+    If another phone re-keyed at the same moment, the server refuses the second one, and that phone picks up the newer key and tries again. From then on every save, including photos, uses the new key. Records saved earlier stay on the old key; the removed phone had already seen them.
+11. **Her other phones pick up the new key by themselves.** The server tells each phone the current key number when it syncs. The phone fetches its own copy, locked to its own device key, and opens anything it had set aside.
+12. **Remove says what it does.** "Remove Jen's phone? It stops syncing, and anything you add from now on is locked with a new key it doesn't have." While it works: "Locking your information with a new key…". Then: "Removed. Your recovery sheet still works." These words go into the prototype first.
+    - **Tests:** a removed phone's key can't open anything saved afterwards. Her other phones, a helper in the 24-hour wait and the recovery sheet open everything. Two phones removing at once end with one key.
+    - **Then:** Fix 7 is marked done in the roadmap, and the README's "until then" warning goes.
+
+## Session 3: tidy-ups
+
+13. **Photos are cleaned up.** Each of these photos is removed from storage once its Undo is gone:
    - a deleted expense's or recipe's photos;
    - an expense saved and then undone;
    - a recipe photo replaced by a new one;
    - a photo deleted while it was still uploading.
 
    Deleting a lab report uses **Undo** like every other screen, instead of "Are you sure?".
-9. **Photos opened on a phone don't fill it up.** Every photo or report opened on a phone is kept there forever today. The phone keeps the most recent ones up to a set size, and fetches older ones again when opened; they stay safe on the server.
-10. **No reminder twice.** The 5-minute sender claims each reminder before it sends it, so two runs can't both send it.
-11. **Locking forgets everything.** Locking clears all of her information from the phone's memory, including the grocery list, recipes and work schedule.
-12. **Server housekeeping**, without changing any shipped migration:
+14. **Photos opened on a phone don't fill it up.** Every photo or report opened on a phone is kept there forever today. The phone keeps the most recent ones up to a set size, and fetches older ones again when opened; they stay safe on the server.
+15. **No reminder twice.** The 5-minute sender claims each reminder before it sends it, so two runs can't both send it.
+16. **Locking forgets everything.** Locking clears all of her information from the phone's memory, including the grocery list, recipes and work schedule.
+17. **Server housekeeping**, without changing any shipped migration:
     - The 5-minute run clears old rate-limit rows, which today pile up forever, and also used or expired pairing codes and Help rows older than 90 days.
     - The household's change counter only goes up for changes that are actually saved.
     - The Worker's copied helpers (time units, base64, the push sender's name, written out in 2–3 files) move into one shared file.
-13. **Comments that are no longer true are corrected:**
+18. **Comments that are no longer true are corrected:**
     - Tombstones are kept on purpose, so the "for purging old tombstones" note goes.
-    - Re-keying is still to come (one comment says Phase 3).
+    - Re-keying is built in Session 2 (one comment says it comes with Phase 3).
     - The helper-alerts table also holds one "deals" row per household; that is explained where it's written.
-14. **A restore that was never finished doesn't leave a phone behind.** The server adds the phone as soon as the sheet is read, before she picks a PIN. A phone added from the sheet that never syncs is removed after a day, so it doesn't sit in Phones and tablets.
-15. **Outdated notes**, depending on Jen's answer about her real setup:
+19. **A restore that was never finished doesn't leave a phone behind.** The server adds the phone as soon as the sheet is read, before she picks a PIN. A phone added from the sheet that never syncs is removed after a day, so it doesn't sit in Phones and tablets.
+20. **Outdated notes**, depending on Jen's answer about her real setup:
     - the README line "Don't do her real setup until sync… are built" (sync is built);
     - the migrations note that file 0001 "may still be edited".
 
 **Left as they are, on purpose (noted so they aren't "fixed" by mistake):**
-- Every encryption key is version 1 for now. The version number is there for re-keying (Fix 7, in Still to come).
+- Records saved before a re-key stay on the old key. Session 2 locks only new saves with the new key; the removed phone had already seen the old ones, so re-locking them all would add nothing.
 - The migrations table keeps its times as text while every other table uses milliseconds. Changing it would mean editing a shipped migration.
 - Deleted records are never purged. That keeps a phone that was off for months from bringing them back.
 
-## Session 3: split up the screens file
+## Session 4: split up the screens file
 
 She sees no difference. `public/js/app.js` is 4,400 lines, with one shared state object of 176 fields, 284 actions, and hand-kept lists like `P6_EDITS`. No test reaches it today. It moves into one file per section under `public/js/screens/` (Today, Calendar, Work, Money, Health, Tithes, Records, Food, Settings, Setup). Each file has:
 - how it loads its information;
@@ -71,33 +102,33 @@ She sees no difference. `public/js/app.js` is 4,400 lines, with one shared state
 
 A small router ties them together, and locking throws the whole state away. Tests then check that every section reloads after a sync, so Session 1's first problem can't come back. A full browser run-through of every screen comes before the pull request.
 
-## Session 4: screens (prototype first)
+## Session 5: screens (prototype first)
 
 Each change goes into the prototype first and the "Lifehack Prototype" page is republished. Jen looks on her phone, then the app is changed to match.
 
-16. **Today:**
+21. **Today:**
     - drop the "Calendar · See the whole month" card (the bottom bar already goes there);
     - show sunset once;
     - fix **Cancelled** spilling out of its button;
     - name the past-due bill ("Phone, $65, was due 11/26") instead of "1 past due".
     - **Coming up stays as one row.**
-17. **Money:**
+22. **Money:**
     - each bill shows its due date once;
     - Due / Paid / Still due becomes one "$0 of $317 paid" bar;
     - **My bills and cards** folds away instead of repeating the list above it.
-18. **Health:**
+23. **Health:**
     - the four buttons become one row of tabs that fits;
     - blood sugar readings take one line each, grouped by day and coloured in or out of her range;
     - Delete moves inside a reading.
-19. **Food:**
+24. **Food:**
     - **Find this week's deals** moves above the stores;
     - the stores fold into one line ("Walmart (usual), Publix, Food City, Aldi");
     - the repeated "found by AI" lines go.
-20. **Calendar:**
+25. **Calendar:**
     - the dots are coloured by kind (appointment, bill, birthday, holy day);
     - the chosen day's list shows above the bottom bar, not under it.
-21. **Setup:** "When was your last paycheck?" becomes a two-week calendar instead of 15 full-width buttons.
-22. **Setup (needs Jen's OK):**
+26. **Setup:** "When was your last paycheck?" becomes a two-week calendar instead of 15 full-width buttons.
+27. **Setup (needs Jen's OK):**
     - the bottom bar is hidden until setup is finished, so she can't tap away halfway;
     - the time zone question is asked again if she closed Lifehack before answering it.
 
@@ -120,23 +151,24 @@ Phase 8 (Friends), as planned.
 | Kept lab report's file deleted before Save | 5 |
 | Settings redraw wipes a half-typed name | 6 |
 | Whole-record saves (bills with payments, settings, work setup): the later of two edits wins | 7 |
-| Photos of deleted expenses and recipes, undone expenses and replaced recipe photos never removed; one deleted mid-upload stays | 8 |
-| Lab delete asks "Are you sure?" instead of Undo | 8 |
-| Opened photos kept on the phone forever | 9 |
-| A slow reminder run could send a reminder twice | 10 |
-| Locking leaves the grocery list, recipes and work schedule in memory | 11 |
-| Rate-limit rows, used pairing codes and old Help rows never cleared | 12 |
-| Change counter goes up for turned-down edits | 12 |
-| Copied helper code in 2–3 Worker files | 12 |
-| Untrue comments (tombstone purging, re-keying "with Phase 3"), helper-alerts table holding "deals" rows | 13 |
-| An unfinished restore leaves a phone in the list | 14 |
-| README "don't do her real setup yet", migrations "0001 may still be edited" | 15 |
-| Encryption key version always 1; text times in the migrations table; tombstones kept | Left as is (Session 2 note) |
-| `app.js`: 4,400 lines, 176 state fields, 284 actions, hand-kept lists, no tests | Session 3 |
-| Today: Calendar card, sunset twice, Cancelled overflow, past-due bill not named | 16 |
-| Money: due date twice, three-row tally, list repeated | 17 |
-| Health: buttons wrap and spill, readings 3–4 lines each, Delete on every row | 18 |
-| Food: deals button below the stores, wordy store rows | 19 |
-| Calendar: same dot for everything, day list under the bottom bar | 20 |
-| Setup: 15 date buttons for the last paycheck | 21 |
-| Setup: bottom bar shown during setup; time zone question lost if closed | 22 |
+| Photos of deleted expenses and recipes, undone expenses and replaced recipe photos never removed; one deleted mid-upload stays | 13 |
+| Lab delete asks "Are you sure?" instead of Undo | 13 |
+| Opened photos kept on the phone forever | 14 |
+| A slow reminder run could send a reminder twice | 15 |
+| Locking leaves the grocery list, recipes and work schedule in memory | 16 |
+| Rate-limit rows, used pairing codes and old Help rows never cleared | 17 |
+| Change counter goes up for turned-down edits | 17 |
+| Copied helper code in 2–3 Worker files | 17 |
+| Untrue comments (tombstone purging, re-keying "with Phase 3"), helper-alerts table holding "deals" rows | 18 |
+| An unfinished restore leaves a phone in the list | 19 |
+| README "don't do her real setup yet", migrations "0001 may still be edited" | 20 |
+| Open Phase 3 item (Fix 7): removing a phone doesn't re-key | 8–12 |
+| Text times in the migrations table; tombstones kept | Left as is (Session 3 note) |
+| `app.js`: 4,400 lines, 176 state fields, 284 actions, hand-kept lists, no tests | Session 4 |
+| Today: Calendar card, sunset twice, Cancelled overflow, past-due bill not named | 21 |
+| Money: due date twice, three-row tally, list repeated | 22 |
+| Health: buttons wrap and spill, readings 3–4 lines each, Delete on every row | 23 |
+| Food: deals button below the stores, wordy store rows | 24 |
+| Calendar: same dot for everything, day list under the bottom bar | 25 |
+| Setup: 15 date buttons for the last paycheck | 26 |
+| Setup: bottom bar shown during setup; time zone question lost if closed | 27 |
