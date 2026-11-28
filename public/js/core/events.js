@@ -9,10 +9,11 @@
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
 //   exceptions: [{ date, kind: 'skip' | 'override', overrideRecordId? }],
 //   marks: { 'YYYY-MM-DD': 'done' | 'cancelled' },
+//   contactId?,             // who it's with (a contacts record), for Call, Text and Directions
 //   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
 // }
 import { occurrences, describe } from './recurrence.js';
-import { addDays } from './dates.js';
+import { addDays, weekday } from './dates.js';
 
 export const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
@@ -78,7 +79,7 @@ export function move(ev, date, newDate, newTime, newId) {
     return { updated: { ...ev, date: newDate, time: newTime, marks, movedFrom: ev.movedFrom || date }, created: null };
   }
   const exceptions = [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'override', overrideRecordId: newId }];
-  const created = { kind: ev.kind, title: ev.title, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
+  const created = { kind: ev.kind, title: ev.title, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
   return { updated: { ...ev, exceptions }, created };
 }
 
@@ -102,4 +103,22 @@ export function recentTitles(events, kind, max = 6) {
     n.set(ev.title, (n.get(ev.title) || 0) + 1 + (ev.repeat ? 1 : 0));
   }
   return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([t]) => t);
+}
+
+// The contact last used with a title, so picking "Dr. Patel checkup" from recent titles
+// also picks Dr. Patel. Only contacts that still exist count.
+export function contactForTitle(events, title, contactIds) {
+  let best = null;
+  for (const r of events) {
+    const ev = r.data;
+    if (ev?.title !== title || !ev.contactId || (contactIds && !contactIds.has(ev.contactId))) continue;
+    if (!best || ev.date > best.date) best = ev;
+  }
+  return best?.contactId ?? null;
+}
+
+// The week view (Sunday to Saturday, like the month grid) around a day.
+export function weekOf(iso) {
+  const sun = addDays(iso, -weekday(iso));
+  return Array.from({ length: 7 }, (_, i) => addDays(sun, i));
 }

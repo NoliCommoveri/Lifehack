@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phase 0 (foundations) done. Phase 1 (Today and Calendar) started.**
+- Status: **Phase 0 (foundations) and Phase 1 (Today and Calendar) done.** Phase 2 (Work) is next.
 
 ## What works now
 
@@ -27,15 +27,19 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it.
 
-### Phase 1 (Today and Calendar), so far
+### Phase 1 (Today and Calendar)
 
-- **Calendar:** a month view with a dot on days that have something, and the chosen day's list. Tap **Add for today** (or another day) to add on that day.
-- **Add:** Appointment, Event or Something to do. Recent titles are one tap. Pick the day, the time (or all day), whether it repeats (every week up to every year), a reminder and notes.
+- **Calendar:** **Month** or **Week** at the top. The month has a dot on days that have something, and the chosen day's list. The week shows Sunday to Saturday, each day's items and work hours, with a **+** on each day. Tap **Add for today** (or another day) to add on that day.
+- **Add:** Appointment, Event or Something to do. Recent titles are one tap. **Who with?** picks a contact in one tap (most used first; an empty title takes the name), or **Someone new** adds one without leaving the form. Pick the day, the time (or all day), whether it repeats (every week up to every year), a reminder and notes. A repeat doctor visit is 5 taps: **Add → Appointment → Dr. Patel → Every 6 months → Save**.
+- **Contacts** (Fix 11c): **More → Contacts**. Doctors (with the kind of doctor from a list, or her own words), pharmacy, people and businesses, with office, phone, "takes texts", email, address and up to 3 website links (https only, each button shows the site's address). Each contact, and every item with one, shows **Call**, **Text**, **Email**, **Directions** (Google Maps) and the portal buttons. Delete has **Undo**.
 - **Done, Moved it, Cancelled** on each item, with **Undo**. Moving one of a repeating series moves only that one. Delete just this one, or every one.
 - **Today:** Coming up (the next 7 days). The morning after an appointment it asks "Did this appointment happen?" (Yes · Moved it · Cancelled), and offers to put the next one on the calendar.
 - **Reminder pushes** (Fix 3): More → Settings → Reminders → **Turn on reminders**, then **Send me a test reminder**. Her phone sends the next 30 days of reminders to the Worker as generic text only ("Appointment today at 10:30 am"), and the Worker sends each one when it's due (it checks every 5 minutes).
 
-Still to come in Phase 1: contacts (doctors with Call, Text, Email, Directions and portal links), the week view, and helper alerts when her phone stops syncing (Fix 19).
+- **Helper's phone** (Fix 19): **More → Settings → Her phones** (and a card on Today) shows each of her phones with last sync, Lifehack version, reminders on or off, the last reminder that didn't arrive, and the problems log; plus her reminders waiting, sent and failed in the last 7 days. **More → Settings → Alerts → Turn on alerts** makes the helper's phone get a push when one of her phones hasn't synced in 2 days, or a reminder didn't reach it (once per problem). Her reminders go to her phones only.
+- **Problems log** (Fix 19): errors on her phone are kept as the screen and the error only, never her data, and synced encrypted, so the helper sees them under Her phones.
+
+Helper phones are still view-only: they can look at contacts and the calendar, and changes are made on her phone until Phase 3.
 
 ## Prototype to show her
 
@@ -51,9 +55,11 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - calendar repeats, done / moved / cancelled, and reminder times across daylight saving
 - push encryption and signing (checked by decrypting the way the phone does) and the 5-minute sender
 - work schedules and their days
+- contacts: phone numbers, Call/Text/Email/Directions links, https-only portal links, the Who with? order, the week view
+- helper alerts: her reminders reach only her phones, a failed reminder or a phone quiet for 48 hours alerts the helper once, app versions
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, adding and moving calendar items, reminders), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, adding and moving calendar items, contacts, the week view, reminders, and a helper's phone with Her phones and Alerts), before pushing.
 
 ## Online
 
@@ -105,6 +111,10 @@ The two secrets:
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
+## Helper alerts: turn on once on your phone
+
+Once your phone is added as a helper (her phone: **Settings → Phones and tablets → Add → A helper's phone**, then the 24-hour wait), on your phone open Lifehack, then **More → Settings → Alerts → Turn on alerts**, tap **Allow**, then **Send me a test alert**. Set your phone's **Settings → Apps → Chrome → Battery** to **Unrestricted** too. /ops shows how many helper phones get alerts.
+
 ## Reminders: check once after the first deploy
 
 Reminders are sent by a schedule built into the Worker (every 5 minutes, from `wrangler.jsonc`). Cloudflare sets it up by itself when it deploys. After the first deploy with reminders:
@@ -127,6 +137,7 @@ https://lifehack.immotus.app/ops is your control page. It's the same setup as Ke
   - **devices that haven't synced in 48 hours**
   - when any device last synced
   - **Reminders:** devices signed up, reminders waiting, sent and failed in the last 24 hours, and when the 5-minute sender last ran (red if more than 20 minutes ago)
+  - **Helper alerts:** helper phones signed up (red if none), alerts sent in the last 24 hours, and when the last one went out
   - **Data use:** sync totals by month, for all devices together
 
 It shows counts only. It can't read her records, because they're encrypted on her phone.

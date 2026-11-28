@@ -84,10 +84,13 @@ export function allowedEndpoint(url) {
   } catch { return false; }
 }
 
+import { pushFailed } from './alerts.js';
+
 // ---------- the 5-minute sender ----------
 // Sends every reminder that's due (up to 6 hours late, if the cron was down), to every
-// subscribed phone of that household, then marks it sent. A phone whose subscription is
-// gone (404/410) is dropped. Returns counts for /ops.
+// subscribed phone of hers (not the helpers': they get alerts instead, alerts.js), then marks
+// it sent. A phone whose subscription is gone (404/410) is dropped. Either way, a failure tells
+// the helpers (Fix 19). Returns counts for /ops.
 export async function sendDue(env, { now = Date.now(), fetchFn = fetch } = {}) {
   const db = env.DB;
   const { results: due } = await db.prepare('SELECT id, household_id, text, tag FROM reminder_queue WHERE sent_at IS NULL AND fire_at <= ?1 AND fire_at > ?2 ORDER BY fire_at LIMIT 200')
@@ -102,7 +105,7 @@ export async function sendDue(env, { now = Date.now(), fetchFn = fetch } = {}) {
       if (!subsBy.has(r.household_id)) {
         subsBy.set(r.household_id, (await db.prepare(
           `SELECT s.device_id, s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN devices d ON d.id = s.device_id
-           WHERE s.household_id = ?1 AND d.removed_at IS NULL`).bind(r.household_id).all()).results);
+           WHERE s.household_id = ?1 AND d.removed_at IS NULL AND d.kind = 'owner'`).bind(r.household_id).all()).results);
       }
       let ok = 0;
       for (const s of subsBy.get(r.household_id)) {
@@ -112,6 +115,7 @@ export async function sendDue(env, { now = Date.now(), fetchFn = fetch } = {}) {
         failed++;
         if (status === 404 || status === 410) await db.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(s.device_id).run();
         else await db.prepare('UPDATE push_subscriptions SET last_error_at = ?1, last_error = ?2 WHERE device_id = ?3').bind(now, String(status), s.device_id).run();
+        try { await pushFailed(env, { householdId: r.household_id, deviceId: s.device_id, now, fetchFn }); } catch (e) { console.error('alert:', e?.message ?? e); }
       }
       if (ok) sent++;
       await db.prepare('UPDATE reminder_queue SET sent_at = ?1, failed = ?2 WHERE id = ?3').bind(now, ok ? 0 : 1, r.id).run();

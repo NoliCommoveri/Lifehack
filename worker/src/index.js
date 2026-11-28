@@ -5,6 +5,7 @@
 import { schemaReady } from './gate.js';
 import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
+import { checkStale } from './alerts.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -46,11 +47,14 @@ export default {
       return json({ error: status === 500 ? 'server_error' : e.message }, status, cors);
     }
   },
-  // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3).
+  // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3), then
+  // tell the helpers about any phone of hers that stopped syncing (Fix 19).
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     ctx.waitUntil((async () => {
-      if (await schemaReady(env.DB)) await sendDue(env);
+      if (!(await schemaReady(env.DB))) return;
+      await sendDue(env);
+      await checkStale(env);
     })().catch((e) => console.error('reminders:', e?.message ?? e)));
   },
 };
@@ -249,7 +253,9 @@ async function sync(request, env) {
        ON CONFLICT (household_id, id) DO UPDATE SET seq = excluded.seq, hlc = excluded.hlc, deleted = excluded.deleted, ct = excluded.ct, updated_at = excluded.updated_at
        WHERE excluded.hlc > records.hlc`).bind(hh, c.id, c.hlc, deleted, ct, now));
   }
-  stmts.push(env.DB.prepare('UPDATE devices SET last_sync_at = ?1 WHERE id = ?2').bind(now, dev.id));
+  // The app version it runs, for the helper's screen (Fix 19).
+  const version = typeof b.appVersion === 'string' && /^[\w.-]{1,20}$/.test(b.appVersion) ? b.appVersion : null;
+  stmts.push(env.DB.prepare('UPDATE devices SET last_sync_at = ?1, app_version = COALESCE(?3, app_version) WHERE id = ?2').bind(now, dev.id, version));
   await env.DB.batch(stmts);
 
   const { results } = await env.DB.prepare('SELECT id, seq, hlc, deleted, ct FROM records WHERE household_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3')
@@ -271,11 +277,14 @@ async function countUsage(env, bytesIn, bytesOut) {
 async function listDevices(request, env) {
   const dev = await authDevice(request, env);
   const { results } = await env.DB.prepare(
-    `SELECT id, name, kind, created_at, approved_at, key_available_at, added_by, last_sync_at FROM devices
-     WHERE household_id = ?1 AND removed_at IS NULL AND approved_at IS NOT NULL ORDER BY created_at`).bind(dev.household_id).all();
+    `SELECT d.id, d.name, d.kind, d.created_at, d.approved_at, d.key_available_at, d.added_by, d.last_sync_at, d.app_version,
+            s.device_id AS push_on, s.last_error_at AS push_error_at
+     FROM devices d LEFT JOIN push_subscriptions s ON s.device_id = d.id
+     WHERE d.household_id = ?1 AND d.removed_at IS NULL AND d.approved_at IS NOT NULL ORDER BY d.created_at`).bind(dev.household_id).all();
   return json({ devices: results.map((d) => ({
     id: d.id, name: d.name, kind: d.kind, createdAt: d.created_at, approvedAt: d.approved_at,
     keyAvailableAt: d.key_available_at, addedBy: d.added_by, lastSyncAt: d.last_sync_at, isMe: d.id === dev.id,
+    appVersion: d.app_version ?? null, pushOn: !!d.push_on, pushErrorAt: d.push_error_at ?? null,
   })) });
 }
 
@@ -429,7 +438,12 @@ async function remindersStatus(request, env) {
   const dev = await authDevice(request, env);
   const q = await env.DB.prepare('SELECT COUNT(*) AS n, MIN(fire_at) AS next FROM reminder_queue WHERE household_id = ?1 AND sent_at IS NULL').bind(dev.household_id).first();
   const sub = await env.DB.prepare('SELECT last_error_at FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).first();
-  return json({ queued: q?.n ?? 0, nextAt: q?.next ?? null, subscribed: !!sub, lastErrorAt: sub?.last_error_at ?? null });
+  // The last 7 days, for the helper's screen (Fix 19).
+  const w = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN failed = 0 THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN failed = 1 THEN 1 ELSE 0 END) AS failed, MAX(CASE WHEN failed = 0 THEN sent_at END) AS lastSent
+     FROM reminder_queue WHERE household_id = ?1 AND sent_at > ?2`).bind(dev.household_id, Date.now() - 7 * 24 * HOUR).first();
+  return json({ queued: q?.n ?? 0, nextAt: q?.next ?? null, subscribed: !!sub, lastErrorAt: sub?.last_error_at ?? null,
+    sentWeek: w?.sent ?? 0, failedWeek: w?.failed ?? 0, lastSentAt: w?.lastSent ?? null });
 }
 
 // Her phone's whole list for the next 30 days, replacing the last one (Fix 3).

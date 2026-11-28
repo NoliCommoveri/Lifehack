@@ -95,7 +95,7 @@ export async function countedFetch(url, opts = {}) {
 // ---------- sync (Fix 5) ----------
 // Push dirty records, pull everything after the cursor, keep the newer edit.
 // A helper's phone is view-only for now (Phase 3 adds helper edits), so it only pulls.
-export async function sync(apiUrl, token, { readOnly = false } = {}) {
+export async function sync(apiUrl, token, { readOnly = false, appVersion } = {}) {
   const { key, clock } = need();
   if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
@@ -105,7 +105,7 @@ export async function sync(apiUrl, token, { readOnly = false } = {}) {
     const { res, text } = await countedFetch(apiUrl + '/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ cursor, changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
+      body: JSON.stringify({ cursor, appVersion, changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
     });
     if (!res.ok) throw new Error(`Sync failed (${res.status})`);
     const out = JSON.parse(text);
