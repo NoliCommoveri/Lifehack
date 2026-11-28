@@ -100,15 +100,43 @@ async function afterUnlock(key) {
 
 // ---------- work data (encrypted records like everything else) ----------
 const WORK_ID = 'work-setup';
-const PRESET_IDS = ['A', 'B', 'C', 'D'];
+// New users start with Schedule A and add more, up to 10 (A to J).
+const PRESET_IDS = 'ABCDEFGHIJ'.split('');
+const MAX_PRESETS = PRESET_IDS.length;
+const newPreset = (id) => ({ id, name: 'Schedule ' + id, start: '', end: '' });
 async function loadWork() {
   const w = (await store.get(WORK_ID))?.data;
-  st.work = w || { presets: PRESET_IDS.map((id) => ({ id, name: 'Schedule ' + id, start: '', end: '' })), blocks: DEFAULT_BLOCKS };
+  st.work = w || { presets: [newPreset('A')], blocks: DEFAULT_BLOCKS };
+  // Earlier versions always kept 4 slots, some never filled in. Show only the ones she set
+  // (at least one). Nothing is saved until she changes something.
+  const used = st.work.presets.filter((p) => p.start || p.end);
+  st.work.presets = used.length ? used : [st.work.presets[0] || newPreset('A')];
   const wk = weekStart(today());
   st.weeks = {};
   for (const r of await store.range('work_weeks', addDays(wk, -7), addDays(wk, 14))) st.weeks[r.date] = r.data;
 }
 const saveWork = () => store.put('work', st.work, { id: WORK_ID });
+async function addPreset() {
+  const id = PRESET_IDS.find((x) => !st.work.presets.some((p) => p.id === x));
+  if (!id) return toast(`You can have up to ${MAX_PRESETS} schedules.`);
+  st.work.presets.push(newPreset(id));
+  await saveWork();
+  set({ screen: 'preset', editPreset: id });
+}
+// Deleting a schedule: any week that used it asks again which schedule it uses.
+async function deletePreset(id) {
+  if (st.work.presets.length <= 1) return clearPreset(id);
+  st.work.presets = st.work.presets.filter((p) => p.id !== id);
+  await saveWork();
+  for (const [wk, w] of Object.entries(st.weeks)) {
+    if (w?.templateId === id) { delete st.weeks[wk]; await store.remove('week-' + wk); }
+  }
+  set({ screen: 'work' });
+}
+async function clearPreset(id) {
+  const p = st.work.presets.find((x) => x.id === id); p.start = ''; p.end = '';
+  await saveWork(); render();
+}
 const readyPresets = () => st.work.presets.filter((p) => p.start && p.end && p.end > p.start);
 async function chooseWeek(templateId, wk = weekStart(today())) {
   st.weeks[wk] = { templateId };
@@ -332,7 +360,7 @@ function screenHtml() {
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
-    case 'preset': return withMenu('Schedule ' + st.editPreset, 'briefcase', presetHtml(), 'work');
+    case 'preset': return withMenu(st.work.presets.find((p) => p.id === st.editPreset)?.name || 'Schedule', 'briefcase', presetHtml(), 'work');
     case 'pay': return withMenu('Pay schedule', 'money', payHtml(), st.firstRun ? null : 'settings');
     case 'devices': return withMenu('Phones and tablets', 'phone', devicesHtml(), 'settings');
     case 'addDevice': return withMenu('Add a phone or tablet', 'phone', addDeviceHtml(), 'devices');
@@ -495,7 +523,9 @@ function workCardHtml(iso) {
   if (!presets.length) {
     return `<button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div><div class="muted">Set up your work schedules once, and your hours, breaks and lunch show here.</div></div><span class="chev">${icon('chevron')}</span></button>`;
   }
-  const wk = weekStart(iso), week = st.weeks[wk];
+  const wk = weekStart(iso), set_ = st.weeks[wk];
+  // A week whose schedule was deleted or cleared asks again.
+  const week = set_ && presets.some((p) => p.id === set_.templateId) ? set_ : null;
   const ask = winterQuestion(iso);
   if (!week && wd >= 1 && wd <= 5) {
     const btns = presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
@@ -553,7 +583,8 @@ function workHtml() {
   const early = earliestTemplate(ready);
   return `<main class="screen">
     <section class="card stack"><p class="label">This week</p>${ready.length ? `<div class="stack">${weekBtns}</div>` : '<p class="muted">Set up your schedules below first.</p>'}</section>
-    <p class="label" style="margin:0.4rem 0 0">Your 4 schedules</p>${rows}
+    <p class="label" style="margin:0.4rem 0 0">Your schedules</p>${rows}
+    ${presets.length < MAX_PRESETS ? `<button class="btn2" data-act="addPreset">${icon('plus', 24)} Add a schedule</button>` : `<p class="small muted">That's ${MAX_PRESETS} schedules, the most Lifehack keeps.</p>`}
     <section class="card stack"><p class="label">Winter Fridays</p>
       <p>${s.winterFridays ? `On. Fridays use your earliest schedule${early ? ` (${esc(range12(early.start, early.end))})` : ''}.` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
       <button class="btn2" data-act="winter" data-v="${s.winterFridays ? 'spring' : 'yes'}">${s.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
@@ -569,7 +600,7 @@ function presetHtml() {
     <label class="stack"><span class="label">Ends at</span><select class="input" data-act="presetTime" data-field="end">${opts(p.end)}</select></label>
     ${p.start && p.end && p.end <= p.start ? '<p class="bad">The end time needs to be after the start time.</p>' : ''}
     <button class="btn main" data-act="go" data-to="work">Done</button>
-    ${p.start || p.end ? '<button class="btn2" data-act="clearPreset">Clear this schedule</button>' : ''}
+    ${st.work.presets.length > 1 ? '<button class="btn2" data-act="deletePreset">Delete this schedule</button>' : p.start || p.end ? '<button class="btn2" data-act="clearPreset">Clear this schedule</button>' : ''}
   </main>`;
 }
 
@@ -586,7 +617,7 @@ function moreHtml() {
       <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
       <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
     </div>
-    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your 4 schedules, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
     ${row('money', 'Money', 'Bills, paid or due, and what’s due before payday')}
     ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
     ${row('gift', 'Birthdays', 'Who’s next, with reminders')}
@@ -764,7 +795,13 @@ root.addEventListener('click', async (e) => {
     if (act === 'help') return toast("The Help button will send Jen a message once Jen's phone is added.");
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
-    if (act === 'clearPreset') { const p = st.work.presets.find((x) => x.id === st.editPreset); p.start = ''; p.end = ''; await saveWork(); return render(); }
+    if (act === 'clearPreset') return clearPreset(st.editPreset);
+    if (act === 'addPreset') return addPreset();
+    if (act === 'deletePreset') {
+      const p = st.work.presets.find((x) => x.id === st.editPreset);
+      if (!confirm(`Delete ${p.name}? A week that uses it will ask again which schedule it uses.`)) return;
+      return deletePreset(p.id);
+    }
     if (act === 'blockMove' || act === 'blockLen') {
       const blk = st.work.blocks[Number(b.dataset.i)];
       if (act === 'blockMove') blk.after = Math.max(0, blk.after + Number(b.dataset.d)); else blk.len = Number(b.dataset.m);

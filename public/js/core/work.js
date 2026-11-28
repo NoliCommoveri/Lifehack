@@ -1,4 +1,4 @@
-// Work schedule rules. Her 4 preset schedules (templates) are her own; on winter
+// Work schedule rules. Her preset schedules (templates, 1 to 10) are her own; on winter
 // Fridays Lifehack uses the earliest of them, rather than telling her to stop early.
 // templates: [{ id, name, start: 'HH:MM', end: 'HH:MM' }]
 import { weekday, addDays, hhmmToMinutes, minutesToHHMM } from './dates.js';
@@ -16,9 +16,13 @@ export function shiftFor(iso, { templates, week, overrides = {}, winterFridays =
   if (wd === 0 || wd === 6) return null;
   const byId = (id) => templates.find((t) => t.id === id) ?? null;
   const o = overrides[iso];
-  if (o) return typeof o === 'string' ? { ...byId(o), why: 'changed' } : { ...o, why: 'changed' };
-  if (wd === 5 && winterFridays) return { ...earliestTemplate(templates), why: 'winter' };
-  return week?.templateId ? { ...byId(week.templateId), why: 'week' } : null;
+  if (o) {
+    const t = typeof o === 'string' ? byId(o) : o;
+    if (t) return { ...t, why: 'changed' };
+  }
+  if (wd === 5 && winterFridays && templates.length) return { ...earliestTemplate(templates), why: 'winter' };
+  const t = week?.templateId ? byId(week.templateId) : null;
+  return t ? { ...t, why: 'week' } : null;
 }
 
 // Should Lifehack ask about winter Fridays this week? Nothing changes until she taps Yes.

@@ -76,3 +76,13 @@ test('work week starts Monday; time choices every 15 minutes', () => {
   const t = timeChoices();
   assert.equal(t[0], '05:00'); assert.equal(t[1], '05:15'); assert.equal(t.at(-1), '23:45');
 });
+
+test('any number of schedules from 1 to 10; a deleted one is never used', () => {
+  const ten = 'ABCDEFGHIJ'.split('').map((id, i) => ({ id, start: `0${5 + (i % 5)}:00`.slice(-5), end: `${13 + i}:00` }));
+  assert.equal(earliestTemplate(ten).id, 'A');
+  assert.equal(shiftFor('2026-12-07', { templates: ten, week: { templateId: 'J' } }).end, '22:00');
+  const one = [{ id: 'A', start: '08:00', end: '16:30' }];
+  assert.equal(shiftFor('2026-12-11', { templates: one, week: { templateId: 'A' }, winterFridays: true }).id, 'A');
+  assert.equal(shiftFor('2026-12-07', { templates: one, week: { templateId: 'C' } }), null);
+  assert.equal(shiftFor('2026-12-07', { templates: one, week: { templateId: 'A' }, overrides: { '2026-12-07': 'C' } }).why, 'week');
+});
