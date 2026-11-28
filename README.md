@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar) and 2 (Work and time off) done.** Phase 3 (meds, health and helper edits) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off) and 3 (meds, blood sugar, Help and helper edits) done.** Phase 4 (Money) is next.
 
 ## What works now
 
@@ -19,13 +19,13 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - **Data use** (Fix 4): More → Settings shows what this phone used syncing this month (and last month). /ops shows the monthly total for all devices.
 - **Work schedules:** she starts with Schedule A and taps **Add a schedule** for more, up to 10. Each schedule has its own hours and its own days ("8:00 am – 4:45 pm · Mon–Fri"), set on the same screen.
 - **Restore a phone** (Fix 1, 16): on a new or wiped phone, **I already use Lifehack → Use my recovery sheet**, type or scan the sheet, choose a PIN, and everything comes back from the server. A separate secret from the sheet finds her household; the server keeps only its hash.
-- **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (like Jen's) gets the key 24 hours later, and she can cancel before then. Helper phones are view-only for now.
+- **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (like Jen's) gets the key 24 hours later, and she can cancel before then.
 - **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Jen.
 - No offline copy for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only shows reminder pushes, and only on a phone where reminders are turned on. It caches nothing.
 - Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Sync is on (the `lifehack` database is connected).
 
-Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it.
+Removing a device doesn't change the household key yet (see Still to come), so remove only devices that never got the key, or ones you trust deleted it.
 
 ### Phase 1 (Today and Calendar)
 
@@ -39,7 +39,6 @@ Removing a device doesn't change the household key yet (that re-key comes with P
 - **Helper's phone** (Fix 19): **More → Settings → Her phones** (and a card on Today) shows each of her phones with last sync, Lifehack version, reminders on or off, the last reminder that didn't arrive, and the problems log; plus her reminders waiting, sent and failed in the last 7 days. **More → Settings → Alerts → Turn on alerts** makes the helper's phone get a push when one of her phones hasn't synced in 2 days, or a reminder didn't reach it (once per problem). Her reminders go to her phones only.
 - **Problems log** (Fix 19): errors on her phone are kept as the screen and the error only, never her data, and synced encrypted, so the helper sees them under Her phones.
 
-Helper phones are still view-only: they can look at contacts and the calendar, and changes are made on her phone until Phase 3.
 
 ### Phase 2 (Work and time off)
 
@@ -54,9 +53,22 @@ Helper phones are still view-only: they can look at contacts and the calendar, a
   - **Today** says **Time off today** on a full day off, **2 hours off today** under her hours on a partial one, and names a company holiday. The calendar's week view shows them too.
 - **Holy days** come from COGWA's published festival calendar (2026 to 2028). Later years are worked out from the Hebrew calendar and marked "estimated" until COGWA publishes them; the tests check that this gives COGWA's dates for every published year.
 
+### Phase 3 (meds, blood sugar, Help and helper edits)
+
+- **Health** opens with four buttons at the top: **Blood sugar**, **Medications**, **Lab results** and **History** (the last two come in Phase 6).
+- **Blood sugar:** **Add a reading** with a big number pad and Fasting, Before a meal, After a meal, Bedtime or Other. It shows her last reading, a 14-day chart, her average and how many were in her range, plus her recent readings (Delete has Undo). **Your numbers from your doctor** holds her range and alert numbers, typed in by her or Jen; Lifehack never picks them. A reading past an alert number says so and points her to her doctor's plan.
+- **Medications:** **Add a medicine** with its strength, how she takes it, how many a day (½ to 4, or only as needed), how many come in a fill, the day she last filled it, what it's for, the doctor and the pharmacy (from Contacts). Each card shows when it runs out and how many days are left (an early refill adds to what's left), **Refill soon** inside her reminder days, **Filled today** with Undo, and **Change**. **I stopped taking this** keeps it off the list without deleting it.
+- **Refill reminders:** 3 to 14 days before one runs out (7 by default), at 9 am, saying only "A refill is coming up". No reminders to take a dose.
+- **Print my list:** her medicines with how she takes each, what it's for, who prescribed it, her allergies and pharmacy, on one page (or saved as a PDF).
+- **Today's Health card** shows her last reading, and a medicine that needs a refill.
+- **Help button** (top right on every screen): on her phone it sends every helper phone with alerts on "She asked for help on Medications. Give her a call when you can." If no helper phone gets it, she's told to call Jen instead. The helper's **Her phones** screen lists when she asked, and /ops counts them.
+- **Helper edits** (Fix 7): a helper's phone opens **Looking only**. **Make changes** at the top lets the helper add or change anything for her (calendar, contacts, medicines, readings, work and time off) until **Done** or the phone locks. Her reminders update when her phone syncs.
+- **Activity** (More → Settings → Activity): every change made from a helper's phone in the last 90 days, like "Added the medicine “Vitamin D” · by Jen". Looking isn't listed, only changes. The helper sets the name it shows in their own Settings.
+
 ## Still to come
 
-- **Phase 3:** meds, fills and refill reminders, a printable med list; blood sugar with alerts; helper edits from Jen's phone, the Help button and the activity log.
+- **Phase 4 (Money):** accounts, bills marked Paid or Due with the next due date, what's due before her next paycheck, payoff and which card to use.
+- **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **With the holy days (Fix 11):** when the evening before a holy day is a workday that ends after her stop time, Lifehack asks to use her earliest schedule that day.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
 
@@ -78,9 +90,12 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - holy days: COGWA's published dates, and the Hebrew-calendar estimate matching them
 - contacts: phone numbers, Call/Text/Email/Directions links, https-only portal links, the Who with? order, the week view
 - helper alerts: her reminders reach only her phones, a failed reminder or a phone quiet for 48 hours alerts the helper once, app versions
+- medicines: run-out days (early refills, half tablets, month ends, leap years), refill reminders with generic words, the list order
+- blood sugar: readings, her range and alert numbers, the 14-day average and in-range count
+- the Help button (screen name only, to helper phones only), helper edits, and the activity list's words
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, and a helper's phone with Her phones and Alerts), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, and a helper's phone making changes that show in her Activity), before pushing.
 
 ## Online
 

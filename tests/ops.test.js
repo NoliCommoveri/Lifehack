@@ -55,7 +55,7 @@ test('when a migration failed by itself, /ops says so and Apply pending shows th
   const cookie = await signIn(env);
   let html = await (await go(env, '/ops', { cookie })).text();
   assert.match(html, /one still pending here failed/);
-  assert.match(html, /Apply pending \(4\)/); // 0001 failed, so the later ones wait behind it
+  assert.match(html, /Apply pending \(5\)/); // 0001 failed, so the later ones wait behind it
   html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
   assert.match(html, /Failed on <code>0001<\/code>/);
   assert.match(html, /no such column: seq/);
@@ -85,4 +85,16 @@ test('/ops shows reminder health, counts only', async () => {
   assert.match(html, /<h2>Reminders<\/h2>/);
   assert.match(html, /Reminders waiting to send<\/td><td>0/);
   assert.match(html, /Reminder sender last ran<\/td><td><span class="muted">not yet/);
+});
+
+test('/ops shows the Help button, counts only', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  const cookie = await signIn(env);
+  await go(env, '/ops', { cookie });
+  await env.DB.prepare("INSERT INTO households (id, seq, recovery_auth_hash, created_at) VALUES ('h1', 0, 'x', 1)").run();
+  await env.DB.prepare("INSERT INTO help_requests (household_id, device_id, screen, at, reached) VALUES ('h1', 'd1', 'Today', ?1, 0)").bind(Date.now()).run();
+  const html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /Help asked for in the last 7 days<\/td><td>1/);
+  assert.match(html, /reached no helper phone<\/td><td><span class="bad">1/);
+  assert.doesNotMatch(html, /Today/);
 });

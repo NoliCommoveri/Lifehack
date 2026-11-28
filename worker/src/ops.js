@@ -15,7 +15,7 @@ import { schemaReady } from './gate.js';
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * 60 * 60;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET'];
-const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts'];
+const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests'];
 const enc = new TextEncoder();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,7 @@ export async function healthCheck(env) {
   const out = {
     d1: { bound: Boolean(env.DB), reachable: false, error: null },
     secrets: Object.fromEntries(SECRETS.map((s) => [s, Boolean(env[s])])),
-    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null,
+    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null, help: null,
   };
   if (!env.DB) return out;
   try {
@@ -97,6 +97,12 @@ export async function healthCheck(env) {
            (SELECT COUNT(*) FROM helper_alerts WHERE kind = 'stale' AND sent_at > ?1) AS staleDay,
            (SELECT COUNT(*) FROM helper_alerts WHERE kind = 'push' AND sent_at > ?1) AS pushDay,
            (SELECT MAX(sent_at) FROM helper_alerts) AS lastAlert`).bind(day).first();
+    }
+    if (present.has('help_requests')) {
+      const week = Date.now() - 7 * 24 * 3600 * 1000;
+      out.help = await env.DB.prepare(
+        `SELECT COUNT(*) AS week, SUM(CASE WHEN reached = 0 THEN 1 ELSE 0 END) AS missed,
+           (SELECT MAX(at) FROM help_requests) AS last FROM help_requests WHERE at > ?1`).bind(week).first();
     }
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
@@ -192,6 +198,10 @@ async function dashboard(env, flash) {
   const alertRows = a ? `<tr><td>Helper phones getting alerts</td><td>${a.helpers ? esc(a.helpers) : '<span class="bad">0</span>'}</td></tr>
     <tr><td>Alerts in the last 24 hours: no sync in 2 days / a reminder didn't arrive</td><td>${esc(a.staleDay)} / ${esc(a.pushDay)}</td></tr>
     <tr><td>Last alert sent</td><td>${esc(ago(a.lastAlert))}</td></tr>` : '';
+  const hp = h.help;
+  const helpRows = hp ? `<tr><td>Help asked for in the last 7 days</td><td>${esc(hp.week ?? 0)}</td></tr>
+    <tr><td>Of those, reached no helper phone</td><td>${hp.missed ? `<span class="bad">${esc(hp.missed)}</span>` : '<span class="ok">0</span>'}</td></tr>
+    <tr><td>Last time she asked</td><td>${esc(ago(hp.last))}</td></tr>` : '';
   const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');
 
@@ -219,6 +229,8 @@ ${reminderRows ? `<h2>Reminders</h2><table>${reminderRows}</table>
 <p class="muted">The sender runs every 5 minutes. If it hasn't run in 20 minutes it shows in red: check <strong>Workers &amp; Pages → lifehack → Settings → Trigger Events</strong> in the Cloudflare dashboard for the 5-minute schedule.</p>` : ''}
 ${alertRows ? `<h2>Helper alerts</h2><table>${alertRows}</table>
 <p class="muted">A helper phone turns these on in Lifehack: <strong>More → Settings → Alerts → Turn on alerts</strong>. Zero helper phones means nobody hears when her phone stops syncing.</p>` : ''}
+${helpRows ? `<h2>Help button</h2><table>${helpRows}</table>
+<p class="muted">Each time she taps Help, every helper phone with alerts on gets a push naming the screen she was on. One that reached no helper phone shows in red: turn alerts on on the helper phone.</p>` : ''}
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>
 <p class="muted">All devices together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);

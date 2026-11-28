@@ -24,11 +24,21 @@ export function closeSession() { session = null; }
 export const isUnlocked = () => !!session;
 function need() { if (!session) throw new Error('LOCKED'); return session; }
 
+// Told about every save and delete, so a helper's phone can list its changes in the
+// activity list (Fix 7). Set by app.js; null on her own phones.
+let onWrite = null;
+export function setOnWrite(fn) { onWrite = fn; }
+async function told(change) {
+  try { await onWrite?.(change); } catch { /* the activity list never stops a save */ }
+}
+
 // Save a record. `date` is the plain local index (YYYY-MM-DD) for day lookups.
 export async function put(table, data, { id = newRecordId(), date = '' } = {}) {
   const { key, clock } = need();
+  const before = onWrite ? (await get(id))?.data ?? null : null;
   const body = { table, date, data };
   await db.records.put({ id, table, date, hlc: clock.now(), deleted: 0, enc: await encryptRecord(key, body, id), dirty: 1 });
+  if (onWrite) await told({ table, id, date, data, before, deleted: false });
   return id;
 }
 
@@ -58,7 +68,9 @@ export async function remove(id) {
   const { clock } = need();
   const r = await db.records.get(id);
   if (!r) return;
+  const before = onWrite && !r.deleted ? await get(id) : null;
   await db.records.put({ ...r, deleted: 1, enc: null, hlc: clock.now(), dirty: 1 });
+  if (before) await told({ table: r.table, id, date: r.date, data: null, before: before.data, deleted: true });
 }
 
 // Settings live in one encrypted record.
@@ -94,8 +106,9 @@ export async function countedFetch(url, opts = {}) {
 
 // ---------- sync (Fix 5) ----------
 // Push dirty records, pull everything after the cursor, keep the newer edit.
-// A helper's phone is view-only for now (Phase 3 adds helper edits), so it only pulls.
-export async function sync(apiUrl, token, { readOnly = false, appVersion } = {}) {
+// A helper's phone sends its changes too (Phase 3), marked helperEdit so the Worker knows
+// it means to; readOnly only pulls.
+export async function sync(apiUrl, token, { readOnly = false, helperEdit = false, appVersion } = {}) {
   const { key, clock } = need();
   if (!token) return { skipped: true }; // apiUrl '' means this same site
   let cursor = (await getMeta('cursor')) || 0, pushed = 0, pulled = 0, more = true;
@@ -105,7 +118,7 @@ export async function sync(apiUrl, token, { readOnly = false, appVersion } = {})
     const { res, text } = await countedFetch(apiUrl + '/api/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ cursor, appVersion, changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
+      body: JSON.stringify({ cursor, appVersion, ...(helperEdit ? { helperEdit: true } : {}), changes: batch.map((r) => ({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.enc })) }),
     });
     if (!res.ok) throw new Error(`Sync failed (${res.status})`);
     const out = JSON.parse(text);

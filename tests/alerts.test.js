@@ -107,3 +107,33 @@ test('alert words are generic: no names, no titles', () => {
     assert.ok(t.length < 120);
   }
 });
+
+test('the Help button pushes every helper phone with the screen name only, and is kept for her helper', async () => {
+  const { env, call, token, helperToken, subscribe } = await setup();
+  // No helper phone has alerts on yet: nothing reached, and she's told so.
+  let r = await call('POST', '/api/help', { token, body: { screen: 'Today' } });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.data.reached, r.data.helpers], [0, 0]);
+  await subscribe(token, 'https://fcm.googleapis.com/fcm/send/mom');
+  await subscribe(helperToken, 'https://fcm.googleapis.com/fcm/send/jen');
+  const ps = pushService(201);
+  env.pushFetch = ps.fetchFn;
+  r = await call('POST', '/api/help', { token, body: { screen: 'Medications' } });
+  assert.deepEqual([r.data.reached, r.data.helpers], [1, 1]);
+  assert.deepEqual(ps.sent, ['https://fcm.googleapis.com/fcm/send/jen'], 'never to her own phones');
+  // A strange screen name is replaced, so nothing else rides along.
+  await call('POST', '/api/help', { token, body: { screen: 'Dr. Patel <b>' } });
+  const list = (await call('GET', '/api/help', { token: helperToken })).data.requests;
+  assert.deepEqual(list.map((x) => [x.screen, x.reached]), [['Lifehack', 1], ['Medications', 1], ['Today', 0]]);
+  // Only her own phones ask for help.
+  assert.equal((await call('POST', '/api/help', { token: helperToken, body: { screen: 'Today' } })).status, 403);
+});
+
+test('a helper phone can save changes once it says so', async () => {
+  const { call, helperToken } = await setup();
+  const change = { id: 'rec-helper-0001', hlc: '1764600000000-00000-jen', deleted: false, ct: 'Y2lwaGVy' };
+  assert.equal((await call('POST', '/api/sync', { token: helperToken, body: { cursor: 0, changes: [change] } })).status, 403);
+  const ok = await call('POST', '/api/sync', { token: helperToken, body: { cursor: 0, helperEdit: true, changes: [change] } });
+  assert.equal(ok.status, 200);
+  assert.ok(ok.data.changes.some((c) => c.id === 'rec-helper-0001'));
+});

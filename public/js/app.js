@@ -4,6 +4,8 @@
 // contacts with Call, Text, Email, Directions and portal links, and helper alerts (Fix 19).
 // Phase 2: Work (weeks Sunday to Saturday, a day changed by hand, breaks on a bar she can drag,
 // the sunset almanac) and time off with her balance now and by the Feast (Fix 25).
+// Phase 3: Health (blood sugar and medications, refill reminders, the printed med list), the Help
+// button, and helper edits with the activity list (Fix 7).
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
@@ -21,6 +23,9 @@ import { FREQUENCIES, nextPayday, describePay } from './core/pay.js';
 import { shiftFor, winterCheck, dayBlocks, barPosition, weekStart, timeChoices, DEFAULT_BLOCKS, earliestTemplate, workDays, daysText, DAY_SHORT, isWorkday, almanac } from './core/work.js';
 import { METHODS, DEFAULT_SETUP, hrs, parseHours, ledger, summary as ptoSummaryOf, guessDays, planTotal, feastRange } from './core/pto.js';
 import { holyDaysBetween, holyDayById, comingFeast } from './core/holydays.js';
+import * as meds from './core/meds.js';
+import * as sugar from './core/sugar.js';
+import * as activity from './core/activity.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -117,7 +122,12 @@ async function afterUnlock(key) {
   await loadPto();
   await loadEvents();
   await loadContacts();
+  await loadHealth();
   st.remindersOn = !!(await store.getMeta('remindersOn'));
+  // A helper's phone opens looking only, and lists every change it makes (Fix 7).
+  st.editing = false; lastActivity = null;
+  st.helperName = st.helper ? (await store.getMeta('helperName')) || 'Jen' : '';
+  store.setOnWrite(st.helper ? logActivity : null);
   set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
   flushProblems();
@@ -216,6 +226,8 @@ function lockNow() {
   store.closeSession();
   st.undo = null; st.draft = null; st.pto = null; st.ptoAdd = null; st.ptoDraft = null; st.moveDraft = null; st.moving = false; st.events = []; st.offerNext = null;
   st.contacts = []; st.cdraft = null; st.her = null;
+  st.meds = []; st.sugar = []; st.healthSetup = null; st.mdraft = null; st.gdraft = null; st.pad = ''; st.activity = null; st.editing = false; st.help = null;
+  store.setOnWrite(null);
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
 
@@ -232,16 +244,16 @@ async function syncNow() {
   const token = store.isUnlocked() && await store.getMeta('token');
   if (!token) return;
   let pulled = 0;
-  try { pulled = (await store.sync(API_URL, token, { readOnly: st.helper, appVersion: APP_VERSION })).pulled; st.syncError = ''; }
+  try { pulled = (await store.sync(API_URL, token, { helperEdit: st.helper, appVersion: APP_VERSION })).pulled; st.syncError = ''; }
   catch (e) {
     st.syncError = e.message;
     if (e.code !== 'offline' && !/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Sync: ' + e.message);
   }
   if (!store.isUnlocked()) return;
   // Changes from her other phones: reload what's on screen (never mid-typing).
-  if (pulled) { await loadWork(); await loadPto(); await loadEvents(); await loadContacts(); }
+  if (pulled) { await loadWork(); await loadPto(); await loadEvents(); await loadContacts(); await loadHealth(); }
   uploadReminders().catch(() => {}); // sends only when the list changed
-  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact'].includes(st.screen) && !st.moving)) render();
+  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact', 'health', 'activity'].includes(st.screen) && !st.moving)) render();
 }
 
 // ---------- setup ----------
@@ -440,7 +452,12 @@ function screenHtml() {
     case 'add': return withMenu('Add', 'plus', addHtml());
     case 'edit': return withMenu(st.draft.id ? 'Change' : 'Add ' + kindOf(st.draft.kind).label.toLowerCase(), 'plus', editHtml(), st.draft.id ? 'event' : 'add');
     case 'event': return withMenu(kindOf(evById(st.occ?.id)?.data.kind).label, 'calendar', eventHtml(), st.moving ? null : st.eventBack || 'calendar');
-    case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications, lab results and your history of surgeries, procedures and visits, each one tap away at the top. Health always asks for your fingerprint or PIN.', 'a later update'));
+    case 'health': return withMenu('Health', 'heart', healthHtml());
+    case 'reading': return withMenu('Add a reading', 'drop', readingHtml(), 'health');
+    case 'healthSetup': return withMenu('Your numbers', 'drop', healthSetupHtml(), 'health');
+    case 'medEdit': return withMenu(st.mdraft?.id ? 'Change medicine' : 'Add a medicine', 'shield', medEditHtml(), 'health');
+    case 'medPrint': return withMenu('My medicine list', 'shield', medPrintHtml(), 'health');
+    case 'activity': return withMenu('Activity', 'list', activityHtml(), 'settings');
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
     case 'work': return withMenu('Work', 'briefcase', workHtml(), 'more');
@@ -574,15 +591,15 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones'];
-    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
+    const under = ['settings', 'work', 'timeoff', 'ptoSetup', 'ptoAdd', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones', 'activity'];
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'health' && ['reading', 'healthSetup', 'medEdit', 'medPrint'].includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
   };
   const lead = backTo ? `<button class="barbtn plain" data-act="go" data-to="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    ${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
+    ${helperBarHtml()}${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
 }
 
 function greeting() {
@@ -603,10 +620,19 @@ function todayHtml() {
     <div class="grid2">
       <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Calendar</div><div class="muted">See the whole month</div></button>
       <button class="icard" data-act="soon" data-what="Bills">${icon('bill', 28)}<div class="title">Bills</div><div class="muted">Due before payday will show here</div></button>
-      <button class="icard" data-act="go" data-to="health">${icon('drop', 28)}<div class="title">Health</div><div class="muted">Your last reading will show here</div></button>
+      ${healthCardHtml()}
       <button class="icard" data-act="soon" data-what="Tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Feast countdown and second tithe</div></button>
     </div>
   </main>`;
+}
+
+// Today's Health card: her last reading, and a refill coming up.
+function healthCardHtml() {
+  const last = sugar.latest(st.sugar || []);
+  const due = meds.medOrder(st.meds || [], today()).map((r) => ({ r, s: meds.refillStatus(r.data, today()) })).find((x) => x.s.state === 'soon' || x.s.state === 'out');
+  const line = last ? `<div><strong>${esc(last.value)}</strong> mg/dL</div><div class="muted">${esc(readingWhen(last).replace(/^./, (c) => c.toUpperCase()))}</div>` : '<div class="muted">Blood sugar and medicines</div>';
+  const refill = due ? `<div class="${due.s.state === 'out' ? 'bad' : ''}">${due.s.state === 'out' ? 'Out: ' : 'Refill soon: '}${esc(due.r.data.name)}</div>` : '';
+  return `<button class="icard ${due ? 'warn' : ''}" data-act="go" data-to="health" ${due ? 'data-htab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div>${line}${refill}</button>`;
 }
 
 const t12 = (hhmm) => formatTime(hhmm);
@@ -684,7 +710,7 @@ function workHtml() {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
     const pills = hol || full ? '' : `${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(ptoHours(off)))} off</span>` : ''}`;
-    return `<div class="weekrow ${d === t ? 'now' : ''}"><span class="d">${esc(DAY_SHORT[weekday(d)])}</span><span class="h">${hours}${pills}</span>${st.helper ? '' : `<button class="btn2" data-act="changeDay" data-d="${d}" aria-label="Change ${esc(longDate(d))}">Change</button>`}</div>`;
+    return `<div class="weekrow ${d === t ? 'now' : ''}"><span class="d">${esc(DAY_SHORT[weekday(d)])}</span><span class="h">${hours}${pills}</span>${!canEdit() ? '' : `<button class="btn2" data-act="changeDay" data-d="${d}" aria-label="Change ${esc(longDate(d))}">Change</button>`}</div>`;
   }).join('') : '';
   const cd = st.changeDay, cdSet = cd && st.overrides[cd];
   const change = cd ? `<section class="card stack" id="changeday"><h2>${esc(longDate(cd))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
@@ -708,7 +734,7 @@ function workHtml() {
   // Time off: one line here; Work → Time off has the rest.
   const sm = st.pto.setup ? ptoNow() : null, f = sm?.feast;
   const ptoLine = sm ? `<button class="icard" data-act="go" data-to="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">${f ? `By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ' · ' + esc(hrs(f.short)) + ' short' : ''}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>`
-    : `<button class="icard" data-act="${st.helper ? 'soon' : 'ptoSetupOpen'}" data-what="Setting up time off">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">Set up how your time off builds up once, and see your hours now and by the Feast.</div></div><span class="chev">${icon('chevron')}</span></button>`;
+    : `<button class="icard" data-act="${!canEdit() ? 'viewOnly' : 'ptoSetupOpen'}" data-what="Setting up time off">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">Set up how your time off builds up once, and see your hours now and by the Feast.</div></div><span class="chev">${icon('chevron')}</span></button>`;
   // Sunset almanac: the next 8 Fridays and any holy-day evenings among them.
   const h = s.home, sunFor = (d) => sunsetLocal(d, h.lat, h.lng, h.timeZone);
   const alm = almanac(t, 8, { sunsetFor: sunFor, bufferMinutes: s.sunsetBuffer, holyEves: holyDaysBetween(t, addDays(t, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? shortDay(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(shortDay(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
@@ -755,7 +781,7 @@ function timeoffHtml() {
     const first = l[0].date, last = l[l.length - 1].date, taken = last <= t, hd = l[0].holyDayId && holyDayById(l[0].holyDayId);
     const what = `${hd ? esc(hd.name) + ' · ' : ''}${l.length} work day${l.length === 1 ? '' : 's'} · ${esc(hrs(ptoHours(l)))}${l.length === 1 && !l[0].full ? ' (some hours)' : ''}`;
     return `<div class="billrow"><div class="body"><div class="title">${taken ? '✓ ' : ''}${esc(first === last ? shortDay(first) : `${shortDay(first)} – ${shortDay(last).slice(4)}`)}</div><div class="muted">${what}</div><div><span class="pill ${taken ? 'paid' : 'due'}">${taken ? 'Taken' : 'Planned'}</span></div></div>
-      ${st.helper ? '' : `<div class="stack" style="gap:0.4rem">${taken ? '' : `<button class="btn2" data-act="ptoChange" data-g="${esc(l[0].groupId)}">Change</button>`}<button class="btn2" data-act="ptoDelete" data-g="${esc(l[0].groupId)}">Delete</button></div>`}</div>`;
+      ${!canEdit() ? '' : `<div class="stack" style="gap:0.4rem">${taken ? '' : `<button class="btn2" data-act="ptoChange" data-g="${esc(l[0].groupId)}">Change</button>`}<button class="btn2" data-act="ptoDelete" data-g="${esc(l[0].groupId)}">Delete</button></div>`}</div>`;
   };
   const words = { start: 'What you had', accrual: s.method === 'paycheck' ? 'Paycheck' : 'Built up', yearEnd: s.yearEnd === 'carry' ? 'Dec 31: more than you can carry over' : 'Dec 31: unused time off goes away', used: 'Time off' };
   const detail = st.ptoDetail && (st.ptoDetail !== 'feast' || f) ? `<section class="card"><p class="label">${st.ptoDetail === 'feast' ? 'Up to the Feast' : 'Up to today'}</p>
@@ -771,13 +797,13 @@ function timeoffHtml() {
       ${feast}
       ${sm.needsPay ? '<div class="note" style="margin:0">Set your pay schedule in Settings, so Lifehack knows your paydays.</div>' : ''}</section>
     ${detail}
-    ${st.helper ? '' : `<button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>`}
+    ${!canEdit() ? '' : `<button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>`}
     <section class="card"><p class="label">Planned</p>${upcoming.length ? upcoming.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${past.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${past.length} time${past.length === 1 ? '' : 's'} · ${esc(hrs(ptoHours(past.flat())))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? past.map(groupRow).join('') : ''}</section>` : ''}
     <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(method)}${s.method === 'monthly' ? `, on ${s.monthDay === -1 ? 'the last day' : 'day ' + s.monthDay}` : ''}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
       <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${s.yearEnd === 'reset' ? 'Unused time off goes away Dec 31.' : `Unused time off carries over${s.carryMax != null ? `, up to ${esc(hrs(s.carryMax))}` : ''}.`}</div>
       <div class="muted">${p.holidays.length ? `${p.holidays.length} company holiday${p.holidays.length === 1 ? '' : 's'}` : 'No company holidays yet'}</div>
-      ${st.helper ? '' : '<button class="btn2" data-act="ptoSetupOpen">Change</button>'}</section>
+      ${!canEdit() ? '' : '<button class="btn2" data-act="ptoSetupOpen">Change</button>'}</section>
   </main>`;
 }
 
@@ -920,7 +946,8 @@ function settingsHtml() {
   return `<main class="screen">
     <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(zoneName(h.timeZone))}${h.timeZone !== phoneTimeZone() ? ` · this phone is set to ${esc(zoneName(phoneTimeZone()))}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
-    <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(s.name || '')}" autocomplete="given-name" placeholder="For Happy Sabbath on Saturdays"></label>
+    ${st.helper ? `<label class="stack card"><span class="label">Your first name, on this helper phone</span><input id="helpername" class="input" value="${esc(st.helperName)}" autocomplete="given-name"><span class="small muted">Her Activity list says who made each change, like "by ${esc(st.helperName || 'Jen')}".</span></label>`
+      : `<label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(s.name || '')}" autocomplete="given-name" placeholder="For Happy Sabbath on Saturdays"></label>`}
     <section class="card stack"><p class="label">Home, for sunset</p>
       <div>Zip ${esc(h.zip || '')} · ${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}</div>
       <button class="btn2" data-act="locate">Use where I am now</button>
@@ -928,9 +955,10 @@ function settingsHtml() {
     <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${buffers}</div></section>
     <section class="card stack"><p class="label">Syncing</p>
       <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div>
-      ${st.helper ? '<div class="muted">This is a helper phone. It can look, but changes are made on her phone for now.</div>' : ''}
+      ${st.helper ? '<div class="muted">This is a helper phone. It opens looking only; tap <strong>Make changes</strong> at the top to change something for her.</div>' : ''}
       <button class="btn2" data-act="devices">Phones and tablets</button></section>
     ${st.helper ? `<button class="icard" data-act="herPhones">${icon('phone', 28)}<div class="body"><div class="title">Her phones</div><div class="muted">Last sync, app version, reminders and problems</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
+    <button class="icard" data-act="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">${st.helper ? 'Changes this phone made for her' : 'Every change made from a helper’s phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">${st.helper ? 'Alerts' : 'Reminders'}</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
@@ -959,6 +987,8 @@ root.addEventListener('click', async (e) => {
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
       if (b.dataset.to === 'add') st.addDate = null;
       if (b.dataset.to === 'contacts') st.contactSearch = '';
+      if (b.dataset.htab) st.htab = b.dataset.htab;
+      if (['reading', 'healthSetup', 'medEdit'].includes(st.screen)) { st.mdraft = null; st.gdraft = null; st.pad = ''; }
       return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
     }
     if (act === 'key') {
@@ -1080,7 +1110,12 @@ root.addEventListener('click', async (e) => {
         return set({ screen: 'recovery', recoveryText: text, sheetReprint: true });
       } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
     }
-    if (act === 'help') return toast("The Help button will send Jen a message once Jen's phone is added.");
+    if (act === 'help') return askForHelp();
+    if (act === 'editingOn') { st.editing = true; return render(); }
+    if (act === 'editingOff') { st.editing = false; syncNow(); toast('Done. Your changes are on her phone once it syncs.'); return render(); }
+    if (act === 'activity') return openActivity();
+    if (act === 'noop') return;
+    if (!canEdit() && ['pickWeek', 'editPreset', 'clearPreset', 'addPreset', 'presetDay', 'deletePreset', 'blockMove', 'blockLen', 'winter', 'buffer', 'locate', 'setTz', 'paySave'].includes(act)) return toast(VIEW_ONLY);
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (await workAction(act, b)) return;
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
@@ -1124,6 +1159,7 @@ root.addEventListener('click', async (e) => {
     if (act === 'herPhones') { if (st.screen !== 'herPhones') st.herBack = st.screen === 'today' ? 'today' : 'settings'; set({ screen: 'herPhones' }); return loadHerPhones(); }
     if (await calendarAction(act, b)) return;
     if (await contactAction(act, b)) return;
+    if (await healthAction(act, b)) return;
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
@@ -1141,7 +1177,9 @@ function ptoDaysStep(a) {
 }
 const freshDraft = (s) => ({ ...(s || DEFAULT_SETUP), text: s ? { each: String(s.hoursEach / 100), now: String((ptoNow().now + ptoHours(ptoOn(today()))) / 100), full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100) } : { each: '', now: '', full: '8', max: '' } });
 
+const WORK_EDITS = ['changeDay', 'dayTo', 'ptoSetupOpen', 'ptoSave', 'holAdd', 'holRemove', 'ptoStart', 'ptoAddSave', 'ptoChange', 'ptoDelete'];
 async function workAction(act, b) {
+  if (act === 'viewOnly' || (!canEdit() && WORK_EDITS.includes(act))) { toast(VIEW_ONLY); return true; }
   const d = b.dataset, t = today();
   switch (act) {
     case 'changeDay':
@@ -1268,7 +1306,7 @@ async function workAction(act, b) {
 // Breaks and lunch on the Work bar: tap one to pick it, or drag it (5-minute steps).
 let drag = null;
 root.addEventListener('pointerdown', (e) => {
-  const b = e.target.closest('[data-drag]'); if (!b || st.helper) return;
+  const b = e.target.closest('[data-drag]'); if (!b || !canEdit()) return;
   const bar = b.parentElement, i = Number(b.dataset.drag);
   drag = { b, i, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: st.work.blocks[i].after, moved: false, now: null };
   b.setPointerCapture?.(e.pointerId);
@@ -1302,6 +1340,11 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.pf && st.ptoDraft) st.ptoDraft.text[e.target.dataset.pf] = e.target.value;
   if (e.target.dataset.hf) (st.holDraft ||= {})[e.target.dataset.hf] = e.target.value;
   if (e.target.dataset.af && st.ptoAdd) st.ptoAdd[e.target.dataset.af] = e.target.value;
+  if (e.target.dataset.mf && st.mdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') {
+    st.mdraft[e.target.dataset.mf] = e.target.value;
+    if (e.target.dataset.mf === 'how' && e.target.value.trim()) st.mdraft.how = e.target.value;
+  }
+  if (e.target.dataset.gf && st.gdraft) st.gdraft[e.target.dataset.gf] = e.target.value;
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 
@@ -1317,6 +1360,11 @@ root.addEventListener('change', async (e) => {
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }
   if (st.draft && id === 'evcontact') { pickContact(e.target.value); return render(); }
+  if (id === 'helpername' && st.helper) { st.helperName = e.target.value.trim().slice(0, 30) || 'Jen'; await store.setMeta('helperName', st.helperName); return toast('Saved.'); }
+  if (e.target.dataset.mf && st.mdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox' || e.target.type === 'date')) {
+    st.mdraft[e.target.dataset.mf] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    return render();
+  }
   if (e.target.dataset.cf && st.cdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) {
     if (e.target.dataset.cf === 'specialtyPick') { st.cdraft.ownSpecialty = e.target.value === 'Other'; st.cdraft.specialty = e.target.value === 'Other' ? '' : e.target.value; }
     else setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
@@ -1397,7 +1445,7 @@ function comingUpHtml(iso) {
   const count = all.length ? `${all.length} item${all.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
   return `<section class="card"><button class="foldrow" data-act="comingToggle" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? `<div style="margin-top:0.4rem">${list.map((o) => evRow(o, true)).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
-    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
+    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${!canEdit() ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
 }
 
 const monthTitle = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -1420,7 +1468,7 @@ function weekHtml() {
     return `<section class="card weekday ${iso === t ? 'today' : ''}" aria-label="${esc(longDate(iso))}">
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
         ${workLine ? `<div class="muted small">${esc(workLine)}</div>` : ''}</div>
-        ${st.helper ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
+        ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
       ${list.length ? list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return `<main class="screen">${viewToggle()}
@@ -1451,7 +1499,7 @@ function calendarHtml() {
       <div class="month">${cells}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
     <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length ? day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
-    ${st.helper ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
+    ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
   </main>`;
 }
 
@@ -1521,7 +1569,7 @@ function eventHtml() {
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
     ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
     ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
-  if (st.helper) return `<main class="screen">${head}<p class="small muted">This is a helper phone. Changes are made on her phone for now.</p></main>`;
+  if (!canEdit()) return `<main class="screen">${head}<p class="small muted">${VIEW_ONLY}</p></main>`;
   if (st.moving) {
     const m = st.moveDraft;
     const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === m.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
@@ -1544,7 +1592,7 @@ function eventHtml() {
 // Calendar actions. Returns true when it handled the tap.
 async function calendarAction(act, b) {
   const MUTATING = ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'];
-  if (st.helper && MUTATING.includes(act)) { toast('This is a helper phone. Changes are made on her phone for now.'); return true; }
+  if (!canEdit() && MUTATING.includes(act)) { toast(VIEW_ONLY); return true; }
   switch (act) {
     case 'calDay': st.calDay = b.dataset.d; render(); return true;
     case 'calView': st.calView = b.dataset.v; render(); return true;
@@ -1661,7 +1709,8 @@ function remindersChanged() {
 }
 async function uploadReminders(force = false) {
   if (!pushReady() || !store.isUnlocked()) return;
-  const list = buildReminders(st.events, today(), st.settings.home.timeZone);
+  const tz = st.settings.home.timeZone;
+  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
   await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
@@ -1719,7 +1768,7 @@ function remindersHtml() {
   if (st.helper) return `<main class="screen">
     <section class="card stack"><p class="label">This phone</p>
       <div class="big" style="font-size:var(--text-lg)">${on ? 'Alerts are on' : 'Alerts are off'}</div>
-      <p class="muted">${on ? 'This phone gets an alert' : 'Turn them on to get an alert'} when one of her phones hasn't synced in 2 days, or a reminder didn't reach it. Her own reminders go to her phones only.</p>
+      <p class="muted">${on ? 'This phone gets an alert' : 'Turn them on to get an alert'} when she taps <strong>Help</strong>, when one of her phones hasn't synced in 2 days, or when a reminder didn't reach it. Her own reminders go to her phones only.</p>
       ${blocked ? `<p class="bad">${esc(BLOCKED)}</p>` : ''}
       ${on ? '<button class="btn main" data-act="remindTest">Send me a test alert</button><button class="btn2" data-act="remindOff">Turn off on this phone</button>'
         : '<button class="btn main" data-act="remindOn">Turn on alerts</button>'}</section>
@@ -1738,7 +1787,7 @@ function remindersHtml() {
       ${r.nextAt ? `<div class="line"><span>Next one</span><strong>${esc(when(r.nextAt))}</strong></div>` : ''}</section>` : ''}
     ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
     <section class="note small">For reminders to arrive on time, turn off battery saving for Chrome: phone <strong>Settings → Apps → Chrome → Battery → Unrestricted</strong>.</section>
-    <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am", because they pass through Lifehack's server. Open Lifehack to see the rest.</p>
+    <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am" or "A refill is coming up", because they pass through Lifehack's server. Open Lifehack to see the rest.</p>
   </main>`;
 }
 
@@ -1805,7 +1854,7 @@ function contactsHtml() {
   return `<main class="screen">
     ${st.contacts.length > 6 ? `<input id="csearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${esc(st.contactSearch || '')}" autocomplete="off">` : ''}
     <div class="stack" id="clist">${contactListHtml()}</div>
-    ${st.helper ? '<p class="small muted">This is a helper phone. Contacts are added on her phone for now.</p>' : `<button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button>`}
+    ${!canEdit() ? `<p class="small muted">${VIEW_ONLY}</p>` : `<button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button>`}
   </main>`;
 }
 
@@ -1819,7 +1868,7 @@ function contactHtml() {
     ${contactCardHtml(r)}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${esc(c.notes)}</div></section>` : ''}
     ${next.length ? `<section class="card"><p class="label">Coming up</p>${next.map((o) => evRow(o, true)).join('')}</section>` : ''}
-    ${st.helper ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
+    ${!canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
   </main>`;
 }
 
@@ -1869,7 +1918,7 @@ function setDraftField(path, value) {
 
 async function contactAction(act, b) {
   const MUTATING = ['newContact', 'editContact', 'deleteContact', 'saveContact'];
-  if (st.helper && MUTATING.includes(act)) { toast('This is a helper phone. Changes are made on her phone for now.'); return true; }
+  if (!canEdit() && MUTATING.includes(act)) { toast(VIEW_ONLY); return true; }
   switch (act) {
     case 'openContact': st.contactId = b.dataset.id; st.contactBack = st.screen === 'event' ? 'event' : 'contacts'; set({ screen: 'contact' }); return true;
     case 'newContact': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
@@ -1924,7 +1973,7 @@ async function contactAction(act, b) {
 // phone can show it under Her phones.
 const MAX_PROBLEMS = 30;
 // The screen, in words the helper knows.
-const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet' };
+const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones' };
 async function logProblem(message) {
   try {
     const text = String(message || 'Unknown error').replace(/\s+/g, ' ').slice(0, 140);
@@ -1955,10 +2004,11 @@ window.addEventListener('unhandledrejection', (e) => logProblem(e.reason?.messag
 async function loadHerPhones() {
   try {
     const token = await store.getMeta('token');
-    const [{ devices }, status, problems] = await Promise.all([
+    const [{ devices }, status, problems, help] = await Promise.all([
       account.api('/api/devices', { token }), account.api('/api/reminders', { token }), store.all('problems'),
+      account.api('/api/help', { token }).catch(() => ({ requests: [] })),
     ]);
-    st.her = { devices: devices.filter((d) => d.kind === 'owner'), status, problems: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.entries || []])), at: Date.now(), error: '' };
+    st.her = { devices: devices.filter((d) => d.kind === 'owner'), status, help: help.requests || [], problems: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.entries || []])), at: Date.now(), error: '' };
   } catch (e) { st.her = { ...(st.her || {}), error: serverError(e) }; }
   if (['herPhones', 'today'].includes(st.screen)) render();
 }
@@ -1999,10 +2049,329 @@ function herPhonesHtml() {
       ${r.nextAt ? `<div class="line"><span>Next one</span><strong>${esc(when(r.nextAt))}</strong></div>` : ''}
       <div class="line"><span>Sent in the last 7 days</span><strong>${esc(r.sentWeek)}</strong></div>
       <div class="line"><span>Didn't arrive, last 7 days</span><strong class="${r.failedWeek ? 'bad' : ''}">${esc(r.failedWeek)}</strong></div></section>
+    <section class="card"><p class="label">When she asked for help</p>
+      ${(h.help || []).length ? h.help.map((x) => `<div class="line"><span>${esc(when(x.at))} · ${esc(x.screen)}</span><strong class="${x.reached ? '' : 'bad'}">${x.reached ? 'Reached you' : "Didn't reach you"}</strong></div>`).join('') : '<p class="muted small" style="margin:0">Not in the last 30 days.</p>'}</section>
     <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">Alerts on this phone</div><div class="muted">${st.remindersOn ? 'On: you hear when her phone stops syncing or misses a reminder' : 'Off. Turn them on to hear when something breaks.'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <p class="small muted">Updated ${esc(when(h.at))}.</p>
     <button class="btn2" data-act="herPhones">Check again</button>
   </main>`;
+}
+
+// ---------- Phase 3: Health (blood sugar and medications) ----------
+// Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
+// so nothing is more than one tap away. Lab results and History come in Phase 6.
+const HEALTH_ID = 'health-setup';
+const HTABS = [['sugar', 'drop', 'Blood sugar'], ['meds', 'shield', 'Medications'], ['labs', 'list', 'Lab results'], ['history', 'book', 'History']];
+async function loadHealth() {
+  st.meds = await store.all('meds');
+  st.sugar = (await store.range('sugar', addDays(today(), -120), addDays(today(), 1))).map((r) => ({ id: r.id, ...r.data }));
+  st.healthSetup = (await store.get(HEALTH_ID))?.data || { range: null, alert: null, allergies: '' };
+}
+const saveHealthSetup = () => store.put('health', st.healthSetup, { id: HEALTH_ID });
+const medById = (id) => st.meds.find((m) => m.id === id);
+const contactName = (id) => (id && contactById(id)?.data.name) || '';
+
+function healthHtml() {
+  st.htab ||= 'sugar';
+  const toggle = `<div class="htabs" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+  const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml()
+    : `<section class="card empty">${icon(st.htab === 'labs' ? 'list' : 'book', 44)}<h2>${st.htab === 'labs' ? 'Lab results' : 'History'}</h2>
+      <p>${st.htab === 'labs' ? 'Lab results by date, and compare two dates or two tests, with the ranges printed on your report.' : 'Your doctors, past surgeries and procedures, and your visits, ready to print.'}</p><span class="soon">Coming in a later update</span></section>`;
+  return `<main class="screen">${toggle}${body}
+    <p class="muted small">Lifehack shows your numbers and the ranges your doctor gave you. It doesn't give medical advice.</p></main>`;
+}
+
+// ---- blood sugar ----
+function sugarChart(list, range) {
+  if (list.length < 2) return '';
+  const W = 340, H = 170, vals = list.map((r) => r.value);
+  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
+  const x = (i) => 36 + (i / (list.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
+  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${esc(shortDate(list[0].date))} to ${esc(shortDate(list[list.length - 1].date))}">${band}
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
+    <polyline points="${list.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    ${list.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === list.length - 1 ? 5.5 : 4}" fill="${sugar.against(p.value, range) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
+    <text x="36" y="${H - 4}">${esc(mdyShort(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(mdyShort(list[list.length - 1].date))}</text></svg>`;
+}
+function readingWhen(r) {
+  const t = today();
+  return r.date === t ? `today, ${t12(r.time)}` : r.date === addDays(t, -1) ? `yesterday, ${t12(r.time)}` : `${shortDate(r.date)}, ${t12(r.time)}`;
+}
+
+function sugarHtml() {
+  const hs = st.healthSetup, last = sugar.latest(st.sugar);
+  st.sugarTag ??= 'Fasting';
+  const list = sugar.recent(st.sugar, today(), { tag: st.sugarTag });
+  const s = sugar.stats(list, hs.range);
+  const tags = [['Fasting', 'Fasting'], ['', 'All']].concat(sugar.TAGS.filter((t) => t !== 'Fasting' && st.sugar.some((r) => r.tag === t)).map((t) => [t, t]));
+  const recentRows = [...st.sugar].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 8).map((r) => {
+    const a = sugar.against(r.value, hs.range);
+    return `<div class="kv"><span><strong>${esc(r.value)}</strong> <span class="muted small">mg/dL</span>${a ? ` <span class="pill due">${a === 'high' ? 'High' : 'Low'}</span>` : ''}<br><span class="muted small">${esc(r.tag)} · ${esc(readingWhen(r))}</span></span>
+      ${canEdit() ? `<button class="link" data-act="sugarDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</div>`;
+  }).join('');
+  return `${canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : ''}
+    ${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(readingWhen(last))}</div></div>
+      <div class="chips" role="group" aria-label="Which readings">${tags.map(([id, l]) => `<button class="chip" data-act="sugarTag" data-t="${esc(id)}" aria-pressed="${st.sugarTag === id}">${esc(l)}</button>`).join('')}</div>
+      ${list.length ? `${sugarChart(list, hs.range)}
+      <div class="kv"><span>Average, 14 days</span><strong>${esc(s.avg)}</strong></div>
+      ${s.inRange != null ? `<div class="kv"><span>In your range (${esc(hs.range.lo)}–${esc(hs.range.hi)})</span><strong>${esc(s.inRange)} of ${esc(s.count)}</strong></div>` : ''}` : `<p class="muted">No ${st.sugarTag ? esc(st.sugarTag.toLowerCase()) + ' ' : ''}readings in the last 14 days.</p>`}
+    </section>
+    <section class="card"><p class="label">Recent readings</p>${recentRows}</section>`
+    : '<section class="card"><p>No readings yet. Tap <strong>Add a reading</strong> after you check your blood sugar.</p></section>'}
+    <button class="icard" data-act="${canEdit() ? 'healthSetupOpen' : 'noop'}">${icon('drop', 28)}<div class="body"><div class="title">Your numbers from your doctor</div>
+      <div class="muted">${hs.range ? `Range ${esc(hs.range.lo)}–${esc(hs.range.hi)}` : 'No range set yet'}${hs.alert ? ` · alert under ${esc(hs.alert.lo)} or over ${esc(hs.alert.hi)}` : ''}</div></div>${canEdit() ? `<span class="chev">${icon('chevron')}</span>` : ''}</button>`;
+}
+
+// Add a reading: a big number pad, then which kind. Saved with the time now.
+function readingHtml() {
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+  st.readTag ||= sugar.TAGS[0];
+  return `<main class="screen">
+    <div class="amount" aria-live="polite">${esc(st.pad || '–')} <span class="muted" style="font-size:var(--text)">mg/dL</span></div>
+    <div class="numpad">${keys.map((k) => (k ? `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<span></span>')).join('')}</div>
+    <div class="grid2" role="group" aria-label="When">${sugar.TAGS.map((t) => `<button class="chip" data-act="readTag" data-t="${esc(t)}" aria-pressed="${st.readTag === t}">${esc(t)}</button>`).join('')}</div>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="readingSave" ${st.pad ? '' : 'disabled'}>Save</button>
+    <p class="small muted">Saved for ${esc(longDate(today()))} at ${esc(t12(nowHHMM()))}.</p></main>`;
+}
+const nowHHMM = () => new Intl.DateTimeFormat('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+
+function healthSetupHtml() {
+  const d = st.gdraft;
+  const num = (k, label) => `<label class="stack" style="flex:1"><span class="label">${label}</span><input class="input" data-gf="${k}" value="${esc(d[k])}" inputmode="numeric" maxlength="3" autocomplete="off"></label>`;
+  return `<main class="screen">
+    <p>Type the numbers your doctor gave you. Lifehack uses them to mark readings, and never picks them for you.</p>
+    <section class="card stack"><p class="label">Your range</p><p class="small muted" style="margin:0">Readings inside it count as "in your range."</p>
+      <div class="row" style="flex-wrap:nowrap">${num('lo', 'From')}${num('hi', 'To')}</div></section>
+    <section class="card stack"><p class="label">Alert numbers</p><p class="small muted" style="margin:0">A reading past these shows a note to follow your doctor's plan.</p>
+      <div class="row" style="flex-wrap:nowrap">${num('alo', 'Under')}${num('ahi', 'Over')}</div></section>
+    <label class="stack card"><span class="label">Allergies, for your printed medicine list</span><input class="input" data-gf="allergies" value="${esc(d.allergies)}" placeholder="For example Penicillin" autocomplete="off"></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="healthSetupSave">Save</button>
+    <button class="btn2" data-act="go" data-to="health">Cancel</button></main>`;
+}
+
+// ---- medications ----
+function medCardHtml(r) {
+  const m = r.data, s = meds.refillStatus(m, today()), lf = meds.lastFill(m);
+  const sub = [m.how, m.forWhat ? 'for ' + m.forWhat : ''].filter(Boolean).join(' · ');
+  const when = s.state === 'none' ? (m.stopped ? 'Stopped' : m.asNeeded ? 'Taken as needed' : 'Not filled yet')
+    : s.state === 'out' ? `<strong class="bad">Ran out ${s.daysLeft === 0 ? 'today' : esc(shortDate(s.out))}</strong>`
+    : `Runs out about <strong>${esc(shortDate(s.out))}</strong> · ${esc(s.daysLeft)} ${s.daysLeft === 1 ? 'day' : 'days'} left`;
+  const who = [contactName(m.prescriberId) && 'From ' + contactName(m.prescriberId), contactName(m.pharmacyId)].filter(Boolean).join(' · ');
+  return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap;justify-content:space-between">
+      <div class="title">${esc(m.name)}</div>${s.state === 'soon' ? '<span class="pill due">Refill soon</span>' : s.state === 'out' ? '<span class="pill late">Out</span>' : ''}</div>
+    ${sub ? `<div class="muted">${esc(sub)}</div>` : ''}
+    <div>${when}</div>
+    ${lf ? `<div class="muted small">Last filled ${esc(shortDate(lf.date))}, ${esc(lf.qty)}</div>` : ''}
+    ${who ? `<div class="muted small">${esc(who)}</div>` : ''}
+    ${canEdit() ? `<div class="row">${m.stopped ? '' : `<button class="btn2" data-act="medFilled" data-id="${esc(r.id)}">Filled today</button>`}<button class="btn2" data-act="medEdit" data-id="${esc(r.id)}">Change</button></div>` : ''}</section>`;
+}
+
+function medsHtml() {
+  const list = meds.medOrder(st.meds, today());
+  const allergies = st.healthSetup.allergies;
+  return `${canEdit() ? `<button class="btn main" data-act="medNew">${icon('plus', 24)} Add a medicine</button>` : ''}
+    ${list.length ? list.map(medCardHtml).join('') : '<section class="card"><p>No medicines yet. Add each one once, with how many come in a fill, and Lifehack works out when it runs out.</p></section>'}
+    <section class="card"><div class="kv"><span>Allergies</span><strong>${allergies ? esc(allergies) : '<span class="muted">None written down</span>'}</strong></div></section>
+    ${list.length ? '<button class="btn2" data-act="go" data-to="medPrint">Print my list</button>' : ''}
+    <p class="muted small">Refill reminders only, never reminders to take a dose. They say just "A refill is coming up", so the medicine's name never shows on your lock screen.</p>`;
+}
+
+function medEditHtml() {
+  const d = st.mdraft;
+  const field = (k, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-mf="${k}" value="${esc(d[k])}" autocomplete="off" ${attrs}></label>`;
+  const chip = (act, v, label, on) => `<button class="chip" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
+  const pick = (k, kind, label) => {
+    const opts = st.contacts.filter((c) => c.data.kind === kind).sort((a, b) => a.data.name.localeCompare(b.data.name));
+    return `<label class="stack"><span class="label">${label}</span><select class="input" data-mf="${k}"><option value="">${opts.length ? 'None' : 'Add them in Contacts first'}</option>${opts.map((c) => `<option value="${esc(c.id)}" ${c.id === d[k] ? 'selected' : ''}>${esc(c.data.name)}</option>`).join('')}</select></label>`;
+  };
+  return `<main class="screen">
+    ${field('name', 'Name and strength', 'placeholder="For example Allergy tablet 10 mg"')}
+    <section class="card stack"><p class="label">How you take it</p><div class="chips">${meds.HOW_CHOICES.map((h) => chip('medHow', h, h, d.how === h)).join('')}</div>
+      ${field('how', 'Or in your own words', 'placeholder="For example 1 every other day"')}</section>
+    ${d.asNeeded ? '' : `<section class="card stack"><p class="label">How many a day</p><div class="chips">${meds.PER_DAY_CHOICES.map((n) => chip('medPerDay', n, meds.perDayText(n), Number(d.perDay) === n)).join('')}</div></section>`}
+    <section class="card stack"><p class="label">How many come in a fill</p><div class="chips">${meds.SUPPLY_CHOICES.map((n) => chip('medSupply', n, n, Number(d.supply) === n)).join('')}</div>
+      ${field('supply', 'Or type it', 'inputmode="numeric" maxlength="4"')}</section>
+    <section class="card stack"><p class="label">Last filled</p>
+      <input type="date" class="input" data-mf="lastDate" value="${esc(d.lastDate)}" max="${today()}" aria-label="Last filled">
+      <p class="small muted" style="margin:0">With ${esc(d.supply || '…')} in it. After this, tap <strong>Filled today</strong> each time you pick it up.</p></section>
+    ${d.asNeeded ? '' : `<section class="card stack"><p class="label">Remind me before it runs out</p><div class="chips">${meds.REMIND_CHOICES.map((n) => chip('medRemind', n, `${n} days`, d.remindDays === n)).join('')}${chip('medRemind', '', 'No reminder', d.remindDays == null)}</div></section>`}
+    ${field('forWhat', 'What it’s for (optional)', 'placeholder="For example Allergies"')}
+    ${pick('prescriberId', 'doctor', 'Prescribed by')}
+    ${pick('pharmacyId', 'pharmacy', 'Pharmacy')}
+    <label class="stack"><span class="label">Notes</span><textarea class="input" data-mf="notes" rows="2">${esc(d.notes)}</textarea></label>
+    <label class="row check"><input type="checkbox" data-mf="asNeeded" ${d.asNeeded ? 'checked' : ''}> <span>Only as needed (no run-out date)</span></label>
+    ${d.id ? `<label class="row check"><input type="checkbox" data-mf="stopped" ${d.stopped ? 'checked' : ''}> <span>I stopped taking this</span></label>` : ''}
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="medSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="medDelete">Delete</button>' : ''}
+    <button class="btn2" data-act="go" data-to="health">Cancel</button></main>`;
+}
+
+// The printed list: for the doctor's office, or the emergency binder. Medicines she still takes.
+function medPrintHtml() {
+  const list = meds.medOrder(st.meds, today()).filter((r) => !r.data.stopped);
+  const name = st.settings.name;
+  return `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to send.</p></div>
+    <section class="card stack"><h2 style="margin:0">${name ? esc(name) + '’s medicines' : 'My medicines'}</h2><div class="muted">${esc(longDate(today()))}</div>
+      <div><strong>Allergies:</strong> ${esc(st.healthSetup.allergies || 'None written down')}</div>
+      <table class="medlist"><thead><tr><th>Medicine</th><th>How I take it</th><th>For</th><th>Prescribed by</th></tr></thead><tbody>
+      ${list.map((r) => `<tr><td><strong>${esc(r.data.name)}</strong></td><td>${esc(r.data.how || (r.data.asNeeded ? 'As needed' : ''))}</td><td>${esc(r.data.forWhat)}</td><td>${esc(contactName(r.data.prescriberId))}</td></tr>`).join('')}
+      </tbody></table>
+      ${(() => { const ph = [...new Set(list.map((r) => r.data.pharmacyId).filter(Boolean))].map((id) => contactById(id)?.data).filter(Boolean); return ph.length ? `<div><strong>Pharmacy:</strong> ${ph.map((p) => esc(p.name) + (p.phone ? ' · ' + esc(p.phone) : '')).join('; ')}</div>` : ''; })()}
+      <p class="small muted" style="margin:0">From Lifehack.</p></section></main>`;
+}
+
+function medDraftOf(r) {
+  const m = r ? r.data : meds.emptyMed(), lf = meds.lastFill(m);
+  return { ...m, id: r?.id || null, lastDate: lf?.date || today(), lastQty: lf?.qty ?? null };
+}
+
+async function healthAction(act, b) {
+  const d = b.dataset;
+  const EDITS = ['readingStart', 'readingSave', 'sugarDelete', 'healthSetupOpen', 'healthSetupSave', 'medNew', 'medEdit', 'medSave', 'medDelete', 'medFilled'];
+  if (EDITS.includes(act) && !canEdit()) { toast(VIEW_ONLY); return true; }
+  switch (act) {
+    case 'htab': st.htab = d.t; render(); return true;
+    case 'sugarTag': st.sugarTag = d.t; render(); return true;
+    case 'readingStart': st.pad = ''; set({ screen: 'reading', msg: '' }); return true;
+    case 'pad': {
+      if (d.k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 3 && !(st.pad === '' && d.k === '0')) st.pad += d.k;
+      st.msg = ''; render(); return true;
+    }
+    case 'readTag': st.readTag = d.t; render(); return true;
+    case 'readingSave': {
+      const { reading, error } = sugar.cleanReading({ value: st.pad, date: today(), time: nowHHMM(), tag: st.readTag });
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('sugar', reading, { date: reading.date });
+      st.sugar.push({ id, ...reading });
+      st.pad = ''; st.htab = 'sugar';
+      const note = sugar.alertText(reading.value, st.healthSetup.alert);
+      set({ screen: 'health', msg: '' });
+      offerUndo(note || `Saved ${reading.value} mg/dL.`, async () => { await store.remove(id); st.sugar = st.sugar.filter((x) => x.id !== id); });
+      if (note) alert(note);
+      return true;
+    }
+    case 'sugarDelete': {
+      const r = st.sugar.find((x) => x.id === d.id);
+      if (!r) return true;
+      await store.remove(r.id); st.sugar = st.sugar.filter((x) => x.id !== r.id);
+      offerUndo(`Deleted ${r.value}.`, async () => { const { id, ...data } = r; await store.put('sugar', data, { id, date: data.date }); st.sugar.push(r); });
+      render(); return true;
+    }
+    case 'healthSetupOpen': {
+      const h = st.healthSetup;
+      st.gdraft = { lo: h.range?.lo ?? '', hi: h.range?.hi ?? '', alo: h.alert?.lo ?? '', ahi: h.alert?.hi ?? '', allergies: h.allergies || '' };
+      set({ screen: 'healthSetup', msg: '' }); return true;
+    }
+    case 'healthSetupSave': {
+      const g = st.gdraft, r = sugar.cleanRange(g.lo, g.hi), a = sugar.cleanRange(g.alo, g.ahi);
+      if (r.error || a.error) { set({ msg: r.error ? 'Your range: ' + r.error : 'Alert numbers: ' + a.error }); return true; }
+      st.healthSetup = { ...st.healthSetup, range: r.range, alert: a.range, allergies: String(g.allergies || '').trim().slice(0, 200) };
+      await saveHealthSetup(); toast('Saved.');
+      set({ screen: 'health', msg: '' }); return true;
+    }
+    case 'medNew': st.mdraft = medDraftOf(null); set({ screen: 'medEdit', msg: '' }); return true;
+    case 'medEdit': st.mdraft = medDraftOf(medById(d.id)); set({ screen: 'medEdit', msg: '' }); return true;
+    case 'medHow': st.mdraft.how = d.v; if (d.v === 'As needed') st.mdraft.asNeeded = true; else { const n = { '2 a day': 2, '1 with each meal': 3 }[d.v] || 1; st.mdraft.perDay = n; st.mdraft.asNeeded = false; } render(); return true;
+    case 'medPerDay': st.mdraft.perDay = Number(d.v); render(); return true;
+    case 'medSupply': st.mdraft.supply = Number(d.v); render(); return true;
+    case 'medRemind': st.mdraft.remindDays = d.v === '' ? null : Number(d.v); render(); return true;
+    case 'medSave': {
+      const m = st.mdraft, prev = m.id ? medById(m.id)?.data : null;
+      let fills = prev ? [...prev.fills] : [];
+      // "Last filled" is the newest fill: a later day adds one, the same or an earlier day corrects it.
+      if (m.lastDate) {
+        const last = fills[fills.length - 1], fill = { date: m.lastDate, qty: Number(m.supply) };
+        if (!last || m.lastDate > last.date) fills.push(fill); else fills[fills.length - 1] = fill;
+      }
+      const { med, error } = meds.cleanMed({ ...m, fills });
+      if (error) { set({ msg: error }); return true; }
+      const id = await store.put('meds', med, m.id ? { id: m.id } : {});
+      const i = st.meds.findIndex((x) => x.id === id);
+      if (i >= 0) st.meds[i] = { ...st.meds[i], data: med }; else st.meds.push({ id, table: 'meds', data: med });
+      st.mdraft = null; remindersChanged(); toast(`${med.name} saved.`);
+      set({ screen: 'health', htab: 'meds', msg: '' }); return true;
+    }
+    case 'medDelete': {
+      const r = medById(st.mdraft.id);
+      if (!r || !confirm(`Delete ${r.data.name} and its fills? If you only stopped taking it, tick "I stopped taking this" instead.`)) return true;
+      await store.remove(r.id); st.meds = st.meds.filter((x) => x.id !== r.id); st.mdraft = null; remindersChanged();
+      offerUndo(`Deleted ${r.data.name}.`, async () => { await store.put('meds', r.data, { id: r.id }); st.meds.push(r); remindersChanged(); });
+      set({ screen: 'health', htab: 'meds', msg: '' }); return true;
+    }
+    case 'medFilled': {
+      const r = medById(d.id);
+      if (!r) return true;
+      const before = r.data, after = meds.addFill(before, today());
+      await store.put('meds', after, { id: r.id }); r.data = after; remindersChanged();
+      const out = meds.runsOut(after);
+      offerUndo(`Filled today.${out ? ` Runs out about ${shortDate(out)}.` : ''}`, async () => { await store.put('meds', before, { id: r.id }); r.data = before; remindersChanged(); });
+      render(); return true;
+    }
+  }
+  return false;
+}
+
+// ---------- Phase 3: the Help button ----------
+// On her phone, Help sends every helper phone with alerts on: "She asked for help on Today."
+async function askForHelp() {
+  if (st.helper) return toast('This is a helper phone. On her phone, Help sends this phone a message.');
+  const where = helpScreen();
+  if (!st.synced) return toast("Help can't send a message until syncing is set up. Call Jen instead.");
+  try {
+    const r = await busy(async () => account.api('/api/help', { method: 'POST', token: await store.getMeta('token'), body: { screen: where } }));
+    if (r.reached > 0) return alert(`Sent. Jen will get a message: you asked for help on ${where}.`);
+    return alert(r.helpers ? "The message didn't reach Jen's phone. Please call Jen instead." : "Jen's phone isn't set up to get messages yet. Please call Jen instead.");
+  } catch (e) {
+    return alert((e.code === 'offline' ? "Lifehack can't reach the internet right now." : e.code === 'slow_down' ? 'You already asked several times this hour.' : "The message didn't go through.") + ' Please call Jen instead.');
+  }
+}
+function helpScreen() {
+  if (st.screen === 'health') return { sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' }[st.htab] || 'Health';
+  return SCREEN_WORDS[st.screen] || 'Lifehack';
+}
+
+// ---------- Phase 3: helper edits and the activity list (Fix 7) ----------
+// A helper's phone opens looking only, so nothing changes by accident. "Make changes" turns
+// editing on until it locks. Every change it saves is listed on her phone in Settings → Activity.
+// That's a safety catch, not a lock: a helper phone holds the key (Fix 7).
+const VIEW_ONLY = 'This phone is looking only. Tap Make changes at the top first.';
+const canEdit = () => !st.helper || !!st.editing;
+function helperBarHtml() {
+  if (!st.helper || !store.isUnlocked()) return '';
+  return st.editing
+    ? `<div class="helperbar on noprint" role="status"><span>Making changes for her. Each one shows in her Activity.</span><button class="btn2" data-act="editingOff">Done</button></div>`
+    : `<div class="helperbar noprint"><span>Looking only</span><button class="btn2" data-act="editingOn">Make changes</button></div>`;
+}
+
+let lastActivity = null; // { id, entry } of this phone's newest entry, to fold repeats into it
+async function logActivity(change) {
+  if (!st.helper || !activity.isLogged(change.table)) return;
+  const entry = { at: Date.now(), by: st.helperName || 'Jen', table: change.table, recordId: change.id,
+    what: activity.describe(change.table, { data: change.data && { ...change.data, date: change.data.date || change.date }, before: change.before && { ...change.before, date: change.before.date || change.date }, deleted: change.deleted }) };
+  const merged = lastActivity && activity.mergeInto(lastActivity.entry, entry);
+  if (merged?.drop) { await store.remove(lastActivity.id); lastActivity = null; return; }
+  if (merged) { await store.put('activity', merged, { id: lastActivity.id, date: today() }); lastActivity.entry = merged; return; }
+  const id = await store.put('activity', entry, { date: today() });
+  lastActivity = { id, entry };
+}
+
+async function openActivity() {
+  st.activity = activity.recentActivity(await store.range('activity', addDays(today(), -90), addDays(today(), 1)));
+  set({ screen: 'activity' });
+}
+function activityHtml() {
+  const list = st.activity || [];
+  return `<main class="screen">
+    <p>${st.helper ? 'Every change this phone made for her. She sees the same list on her phone.' : 'Every change made from a helper’s phone, like Jen’s, in the last 90 days. Changes you make yourself aren’t listed.'}</p>
+    ${list.length ? `<section class="card">${list.map((e) => `<div class="kv"><span>${esc(e.what)}<br><span class="muted small">by ${esc(e.by)} · ${esc(when(e.at))}</span></span></div>`).join('')}</section>`
+      : '<section class="card"><p class="muted" style="margin:0">No changes from a helper’s phone yet.</p></section>'}
+    <p class="small muted">Looking at your information isn't listed, only changes. A helper phone opens looking only, so it doesn't change things by accident.</p></main>`;
 }
 
 function locate() {
