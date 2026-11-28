@@ -144,6 +144,42 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--text-sm); }
 .blocktimes { margin-top: 0.4rem; }
 select.input { appearance: auto; }
+textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text); line-height: 1.4; }
+
+/* Calendar (Phase 1): month grid, item rows, status pills, undo bar */
+.chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.chips .chip { flex: 0 0 auto; }
+.pill { display: inline-block; font-size: var(--text-sm); font-weight: 700; border-radius: 999px; padding: 0.1rem 0.6rem; white-space: nowrap; }
+.pill.due { background: var(--tint-sun); color: var(--warn-ink); }
+.pill.paid { background: var(--tint-green); color: var(--accent-deep); }
+.pill.late { background: var(--warn-bg); color: var(--danger); }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; text-align: center; }
+.month .dow { font-size: var(--text-sm); color: var(--muted); font-weight: 700; padding: 0.2rem 0; }
+.month button { min-height: 3.1rem; border-radius: 0.7rem; border: 2px solid transparent; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; padding: 0; }
+.month button.today { border-color: var(--accent); }
+.month button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.month .dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--amber); }
+.month button[aria-pressed="true"] .dot { background: var(--accent-ink); }
+.month .blank { visibility: hidden; }
+.item { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.item:first-of-type { border-top: 0; }
+.item .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+.item .what { font-weight: 700; }
+.acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.acts .btn2 { padding: 0 0.4rem; display: flex; align-items: center; justify-content: center; gap: 0.3rem; }
+.undo { position: fixed; left: 1rem; right: 1rem; bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); max-width: 38rem; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: var(--radius-sm); padding: 0.5rem 0.5rem 0.5rem 1rem; display: flex; align-items: center; gap: 0.6rem; z-index: 5; }
+.undo span { flex: 1; }
+.undo button { min-height: var(--tap); background: none; border: 0; color: var(--tint-yellow); font: inherit; font-weight: 700; cursor: pointer; padding: 0 0.8rem; }
+.month .num { font-size: var(--text); }
+.evrow { display: flex; gap: 0.75rem; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 0.7rem 0; min-height: var(--tap); color: var(--ink); font: inherit; cursor: pointer; }
+.evrow:first-of-type { border-top: 0; }
+.evrow .when { width: 5.6rem; flex: none; color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+.evrow .what { flex: 1; min-width: 0; font-weight: 700; }
+.evrow.done .what, .evrow.cancelled .what { color: var(--muted); text-decoration: line-through; font-weight: 400; }
+.monthnav { display: flex; align-items: center; gap: 0.5rem; }
+.monthnav h2 { flex: 1; text-align: center; margin: 0; }
+.monthnav .btn2 { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }
+
 
 @media print {
   body { background: #fff; color: #000; font-size: 12pt; }

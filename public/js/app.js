@@ -1,11 +1,13 @@
 // Lifehack views. Builds screens from core data; never touches crypto directly
-// beyond calling core. Phase 0: setup, unlock, recovery sheet, restore, pairing, Today shell, Settings.
+// beyond calling core. Phase 0: setup, unlock, recovery sheet, restore, pairing, Settings.
+// Phase 1: Today, Calendar, adding items, repeats, done / moved / cancelled.
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
 import { createClock } from './core/hlc.js';
 import { qrSvg, canScan, scanQr } from './qr.js';
-import { todayIn, addDays, weekday, longDate, formatTime } from './core/dates.js';
+import { todayIn, addDays, weekday, longDate, formatTime, daysInMonth } from './core/dates.js';
+import { KINDS, REPEATS, REMINDS, expand, mark, move, skip, toAsk, recentTitles, repeatId, repeatLabel } from './core/events.js';
 import { sunsetLocal } from './core/sunset.js';
 import { bytesText } from './core/datause.js';
 import { API_URL, DEFAULT_HOME, DEFAULT_SUNSET_BUFFER, APP_VERSION } from './config.js';
@@ -95,6 +97,7 @@ async function afterUnlock(key) {
   const settings = (await store.getSettings()) || { home: DEFAULT_HOME, sunsetBuffer: DEFAULT_SUNSET_BUFFER };
   st.settings = settings;
   await loadWork();
+  await loadEvents();
   set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
 }
@@ -146,6 +149,7 @@ async function chooseWeek(templateId, wk = weekStart(today())) {
 
 function lockNow() {
   store.closeSession();
+  st.undo = null; st.draft = null; st.moveDraft = null; st.moving = false; st.events = []; st.offerNext = null;
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
 
@@ -161,8 +165,12 @@ setInterval(() => { if (!document.hidden) syncNow(); }, 60 * 1000);
 async function syncNow() {
   const token = store.isUnlocked() && await store.getMeta('token');
   if (!token) return;
-  try { await store.sync(API_URL, token, { readOnly: st.helper }); st.syncError = ''; } catch (e) { st.syncError = e.message; }
-  if (st.screen === 'settings') render();
+  let pulled = 0;
+  try { pulled = (await store.sync(API_URL, token, { readOnly: st.helper })).pulled; st.syncError = ''; } catch (e) { st.syncError = e.message; }
+  if (!store.isUnlocked()) return;
+  // Changes from her other phones: reload what's on screen (never mid-typing).
+  if (pulled) { await loadWork(); await loadEvents(); remindersChanged(); }
+  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work'].includes(st.screen) && !st.moving)) render();
 }
 
 // ---------- setup ----------
@@ -355,8 +363,10 @@ function screenHtml() {
         ${sheetInput()}
         <button class="btn main" data-act="recover">Unlock</button><button class="btn2" data-act="go" data-to="lock">Back</button></main>`;
     case 'today': return withMenu('Lifehack', 'home', todayHtml());
-    case 'calendar': return withMenu('Calendar', 'calendar', soonHtml('calendar', 'Your calendar', 'Appointments, birthdays, holy days and your own items will show here, with a month view.', 'next update'));
-    case 'add': return withMenu('Add', 'plus', soonHtml('plus', 'Add something', "You'll pick what kind of thing it is, then who and when, mostly with taps.", 'next update'));
+    case 'calendar': return withMenu('Calendar', 'calendar', calendarHtml());
+    case 'add': return withMenu('Add', 'plus', addHtml());
+    case 'edit': return withMenu(st.draft.id ? 'Change' : 'Add ' + kindOf(st.draft.kind).label.toLowerCase(), 'plus', editHtml(), st.draft.id ? 'event' : 'add');
+    case 'event': return withMenu(kindOf(evById(st.occ?.id)?.data.kind).label, 'calendar', eventHtml(), st.moving ? null : st.eventBack || 'calendar');
     case 'health': return withMenu('Health', 'heart', soonHtml('heart', 'Health', 'Blood sugar, medications, lab results and your history of surgeries, procedures and visits, each one tap away at the top. Health always asks for your fingerprint or PIN.', 'a later update'));
     case 'more': return withMenu('More', 'grid', moreHtml());
     case 'settings': return withMenu('Settings', 'gear', settingsHtml(), 'more');
@@ -483,7 +493,7 @@ function recoveryHtml() {
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
     const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet'];
-    const on = st.screen === id || (id === 'more' && under.includes(st.screen));
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && st.screen === 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
@@ -504,9 +514,11 @@ function todayHtml() {
   return `<main class="screen">
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
+    ${askHtml(iso)}
     ${workCardHtml(iso)}
+    ${comingUpHtml(iso)}
     <div class="grid2">
-      <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Next up</div><div class="muted">Nothing added yet</div></button>
+      <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Calendar</div><div class="muted">See the whole month</div></button>
       <button class="icard" data-act="soon" data-what="Bills">${icon('bill', 28)}<div class="title">Bills</div><div class="muted">Due before payday will show here</div></button>
       <button class="icard" data-act="go" data-to="health">${icon('drop', 28)}<div class="title">Health</div><div class="muted">Your last reading will show here</div></button>
       <button class="icard" data-act="soon" data-what="Tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div class="muted">Feast countdown and second tithe</div></button>
@@ -697,6 +709,7 @@ function settingsHtml() {
 function render() {
   const focusAct = document.activeElement?.dataset?.act;
   root.innerHTML = screenHtml();
+  if (st.undo && store.isUnlocked()) root.insertAdjacentHTML('beforeend', `<div class="undo" role="status"><span>${esc(st.undo.text)}</span><button data-act="undo">Undo</button></div>`);
   if (focusAct) root.querySelector(`[data-act="${focusAct}"]`)?.focus();
 }
 
@@ -709,6 +722,7 @@ root.addEventListener('click', async (e) => {
     if (act === 'go') {
       if (b.dataset.to === 'pay') st.payDraft = null;
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
+      if (b.dataset.to === 'add') st.addDate = null;
       return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
     }
     if (act === 'key') {
@@ -841,6 +855,7 @@ root.addEventListener('click', async (e) => {
       return set({ screen: back });
     }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
+    if (await calendarAction(act, b)) return;
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
@@ -852,10 +867,23 @@ root.addEventListener('click', async (e) => {
 root.addEventListener('input', (e) => {
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'code') st.codeText = e.target.value;
+  if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
+  if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
 });
 
 // Time pickers (selects) report through 'change'.
 root.addEventListener('change', async (e) => {
+  const id = e.target.id;
+  if (st.draft && (id === 'evdate' || id === 'evtime' || id === 'evremind')) {
+    if (id === 'evdate') st.draft.date = e.target.value;
+    if (id === 'evtime') st.draft.time = e.target.value;
+    if (id === 'evremind') st.draft.remind = e.target.value === '' ? null : Number(e.target.value);
+    return render();
+  }
+  if (st.moveDraft && (id === 'movedate' || id === 'movetime')) {
+    st.moveDraft[id === 'movedate' ? 'date' : 'time'] = e.target.value;
+    return render();
+  }
   const pd = e.target.closest('[data-act="payDay"]');
   if (pd) { const v = Number(pd.value); if (pd.dataset.i === 'm') st.payDraft.day = v; else st.payDraft.days[Number(pd.dataset.i)] = v; return render(); }
   const el = e.target.closest('[data-act="presetTime"]');
@@ -864,6 +892,272 @@ root.addEventListener('change', async (e) => {
   p[el.dataset.field] = el.value;
   await saveWork(); render();
 });
+
+// ---------- calendar (Phase 1): Today, the month, adding, done, moved, cancelled ----------
+const KIND_ICON = { appointment: 'heart', event: 'calendar', item: 'list' };
+const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[1];
+async function loadEvents() { st.events = await store.all('events'); }
+const evById = (id) => st.events.find((r) => r.id === id);
+
+async function putEvent(id, data) {
+  const newId = await store.put('events', data, id ? { id, date: data.date } : { date: data.date });
+  const i = st.events.findIndex((r) => r.id === newId);
+  if (i >= 0) st.events[i] = { ...st.events[i], data }; else st.events.push({ id: newId, table: 'events', date: data.date, data });
+  return newId;
+}
+async function deleteEvent(id) {
+  await store.remove(id);
+  st.events = st.events.filter((r) => r.id !== id);
+}
+
+// A short "Undo" bar after done, cancelled, moved and deleted, instead of "Are you sure?"
+function offerUndo(text, fn) {
+  clearTimeout(st.undoT);
+  st.undo = { text, fn };
+  st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000);
+  render();
+}
+
+function dayLabel(iso) {
+  const t = today();
+  if (iso === t) return 'Today';
+  if (iso === addDays(t, 1)) return 'Tomorrow';
+  if (iso === addDays(t, -1)) return 'Yesterday';
+  return shortDay(iso);
+}
+// The same, inside a sentence: "today", "tomorrow", or "Wed, Dec 9".
+const dayInText = (iso) => { const l = dayLabel(iso); return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l; };
+const whenText = (o) => (o.time ? t12(o.time) : 'All day');
+
+function evRow(o, showDay = false) {
+  const pill = o.status === 'done' ? '<span class="pill paid">Done</span>' : o.status === 'cancelled' ? '<span class="pill due">Cancelled</span>' : '';
+  return `<button class="evrow ${o.status}" data-act="openOcc" data-id="${esc(o.id)}" data-d="${o.date}">
+    <span class="when">${showDay ? esc(dayLabel(o.date)) + '<br>' : ''}${esc(whenText(o))}</span>
+    <span class="what">${esc(o.title)}${o.repeats ? '<div class="muted small" style="font-weight:400">Repeats</div>' : ''}</span>${pill}<span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// Today: past appointments she hasn't answered (Fix 9), then the next 7 days.
+function askHtml(iso) {
+  const qs = toAsk(st.events, iso).slice(0, 3);
+  const cards = qs.map((o) => `<section class="card note stack" style="margin-top:0">
+      <div><strong>Did this appointment happen?</strong><div>${esc(o.title)}</div><div class="small">${esc(shortDay(o.date))}${o.time ? ' · ' + esc(t12(o.time)) : ''}</div></div>
+      <div class="acts"><button class="btn" data-act="occDone" data-id="${esc(o.id)}" data-d="${o.date}">Yes</button><button class="btn2" data-act="askMoved" data-id="${esc(o.id)}" data-d="${o.date}">Moved it</button><button class="btn2" data-act="occCancel" data-id="${esc(o.id)}" data-d="${o.date}">Cancelled</button></div></section>`).join('');
+  const n = st.offerNext;
+  const next = n ? `<section class="card stack"><div><strong>Put the next ${esc(n.title)} on your calendar?</strong></div>
+      <div class="row"><button class="btn" data-act="offerNextYes">Pick a day</button><button class="btn2" data-act="offerNextNo">No, thanks</button></div></section>` : '';
+  return cards + next;
+}
+
+function comingUpHtml(iso) {
+  const list = expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled').slice(0, 8);
+  return `<section class="card"><p class="label">Coming up</p>
+    ${list.length ? list.map((o) => evRow(o, true)).join('') : '<p class="muted">Nothing on your calendar this week.</p>'}
+    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div></section>`;
+}
+
+const monthTitle = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+
+function calendarHtml() {
+  const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
+  const y = +m.slice(0, 4), mo = +m.slice(5), dim = daysInMonth(y, mo);
+  const first = `${m}-01`, last = `${m}-${String(dim).padStart(2, '0')}`;
+  const count = {};
+  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') count[o.date] = (count[o.date] || 0) + 1;
+  const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
+  let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
+  cells += '<span class="blank"></span>'.repeat(weekday(first));
+  for (let d = 1; d <= dim; d++) {
+    const iso = `${m}-${String(d).padStart(2, '0')}`, n = count[iso] || 0;
+    cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ''}"><span class="num">${d}</span>${n ? '<span class="dot"></span>' : '<span style="height:0.4rem"></span>'}</button>`;
+  }
+  const day = expand(st.events, sel, sel);
+  return `<main class="screen">
+    <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
+      <div class="month">${cells}</div>
+      ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
+    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length ? day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
+    ${st.helper ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
+  </main>`;
+}
+
+function addHtml() {
+  return `<main class="screen"><h2>What are you adding?</h2>
+    ${KINDS.map((k) => `<button class="icard" data-act="addKind" data-k="${k.id}">${icon(KIND_ICON[k.id], 28)}<div class="body"><div class="title">${esc(k.label)}</div><div class="muted">${esc(k.hint)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+    <p class="small muted">Adding on ${esc(longDate(st.addDate || today()))}. You can change the day next.</p>
+    <p class="small muted">Bills, birthdays, readings and more come in later updates.</p></main>`;
+}
+
+function newDraft(kind, date, from = {}) {
+  return { id: null, kind, title: '', date, time: '', repeat: 'none', remind: kind === 'appointment' ? 120 : null, notes: '', ...from };
+}
+const PLACEHOLDER = { appointment: 'For example Dr. Patel checkup', event: 'For example Church supper', item: 'For example Take out the trash' };
+
+function editHtml() {
+  const d = st.draft, t = today();
+  const recent = recentTitles(st.events, d.kind).filter((x) => x !== d.title);
+  const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === d.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
+  const days = [t, addDays(t, 1)].map((x) => `<button class="chip" data-act="pickDate" data-d="${x}" aria-pressed="${d.date === x}">${dayLabel(x)}</button>`).join('');
+  const reps = REPEATS.map((r) => `<button class="chip" data-act="pickRepeat" data-r="${r.id}" aria-pressed="${d.repeat === r.id}">${esc(r.label)}</button>`).join('');
+  const reminds = REMINDS.map((r) => `<option value="${r.v ?? ''}" ${(r.v ?? null) === (d.remind ?? null) ? 'selected' : ''}>${esc(r.v === 1440 ? (d.time ? 'The day before, same time' : 'The day before, at 6 pm') : r.label)}</option>`).join('');
+  const series = d.id && evById(d.id)?.data.repeat;
+  return `<main class="screen">
+    <label class="stack"><span class="label">What is it?</span><input id="title" class="input" value="${esc(d.title)}" autocomplete="off" placeholder="${esc(PLACEHOLDER[d.kind])}"></label>
+    ${recent.length ? `<div class="chips">${recent.map((x) => `<button class="chip" data-act="pickTitle" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+    <section class="card stack"><p class="label">${series ? 'First day' : 'Which day?'}</p><div class="row">${days}</div>
+      <input id="evdate" type="date" class="input" value="${esc(d.date)}" aria-label="Pick another day">
+      ${d.date ? `<div><strong>${esc(longDate(d.date))}</strong></div>` : ''}</section>
+    <label class="stack"><span class="label">What time?</span><select id="evtime" class="input">${times}</select></label>
+    <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
+    ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>` : ''}
+    <label class="stack"><span class="label">Notes</span><textarea id="notes" class="input" rows="3">${esc(d.notes)}</textarea></label>
+    ${series ? '<p class="small muted">Changes here apply to every time it repeats.</p>' : ''}
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="saveEvent">Save</button>
+    <button class="btn2" data-act="cancelEdit">Cancel</button></main>`;
+}
+
+async function saveDraft() {
+  const d = st.draft;
+  d.title = (d.title || '').trim();
+  if (!d.title) return set({ msg: 'Type what it is first.' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
+  const old = d.id ? evById(d.id)?.data : null;
+  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null };
+  const id = await putEvent(d.id, data);
+  st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
+  toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
+  remindersChanged();
+  if (old) { st.occ = { id, date: st.occ?.id === id ? st.occ.date : d.date }; return set({ screen: 'event', moving: false, msg: '' }); }
+  set({ screen: 'calendar', msg: '' });
+}
+
+function eventHtml() {
+  const r = evById(st.occ?.id);
+  if (!r) return `<main class="screen"><section class="card"><p>This item isn't on your calendar any more.</p></section><button class="btn2" data-act="go" data-to="calendar">Back to the calendar</button></main>`;
+  const ev = r.data, date = st.occ.date, status = ev.marks?.[date] || 'planned', id = esc(r.id);
+  const head = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon(KIND_ICON[ev.kind] || 'calendar', 28)}<h2 style="margin:0;flex:1">${esc(ev.title)}</h2></div>
+    <div class="line"><span>Day</span><strong>${esc(longDate(date))}</strong></div>
+    <div class="line"><span>Time</span><strong>${esc(ev.time ? t12(ev.time) : 'All day')}</strong></div>
+    <div class="line"><span>Repeats</span><strong>${esc(repeatLabel(ev.repeat))}</strong></div>
+    ${pushReady() && ev.remind != null ? `<div class="line"><span>Reminder</span><strong>${esc(REMINDS.find((x) => x.v === ev.remind)?.label || '')}</strong></div>` : ''}
+    ${ev.movedFrom ? `<div class="line"><span>Moved from</span><strong>${esc(shortDay(ev.movedFrom))}</strong></div>` : ''}
+    ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
+    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
+  if (st.helper) return `<main class="screen">${head}<p class="small muted">This is a helper phone. Changes are made on her phone for now.</p></main>`;
+  if (st.moving) {
+    const m = st.moveDraft;
+    const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === m.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
+    return `<main class="screen">${head}<section class="card stack"><p class="label">Move it to</p>
+      <input id="movedate" type="date" class="input" value="${esc(m.date)}" aria-label="New day"><div><strong>${esc(longDate(m.date))}</strong></div>
+      <select id="movetime" class="input" aria-label="New time">${times}</select>
+      ${ev.repeat ? '<p class="small muted">Only this one moves. The rest stay as they are.</p>' : ''}</section>
+      <button class="btn main" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></main>`;
+  }
+  const acts = status === 'planned'
+    ? `<button class="btn main" data-act="occDone" data-id="${id}" data-d="${date}">Done</button>
+       <div class="row"><button class="btn2" data-act="occMove">Moved it</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancelled</button></div>`
+    : `<button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button>`;
+  const del = ev.repeat
+    ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
+    : '<button class="btn2" data-act="delAll">Delete</button>';
+  return `<main class="screen">${head}${acts}<button class="btn2" data-act="editEvent">Change${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
+}
+
+// Calendar actions. Returns true when it handled the tap.
+async function calendarAction(act, b) {
+  const MUTATING = ['addOn', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'];
+  if (st.helper && MUTATING.includes(act)) { toast('This is a helper phone. Changes are made on her phone for now.'); return true; }
+  switch (act) {
+    case 'calDay': st.calDay = b.dataset.d; render(); return true;
+    case 'calToday': st.calDay = today(); st.calMonth = today().slice(0, 7); render(); return true;
+    case 'calMonth': {
+      const m = st.calMonth || today().slice(0, 7);
+      const n = addMonths(m, Number(b.dataset.n));
+      st.calMonth = n; st.calDay = n === today().slice(0, 7) ? today() : n + '-01';
+      render(); return true;
+    }
+    case 'addOn': st.addDate = b.dataset.d; set({ screen: 'add' }); return true;
+    case 'addKind': st.draft = newDraft(b.dataset.k, st.addDate || today()); set({ screen: 'edit', msg: '' }); return true;
+    case 'pickTitle': st.draft.title = b.dataset.t; render(); return true;
+    case 'pickDate': st.draft.date = b.dataset.d; render(); return true;
+    case 'pickRepeat': st.draft.repeat = b.dataset.r; render(); return true;
+    case 'saveEvent': await saveDraft(); return true;
+    case 'cancelEdit': { const back = st.draft?.id ? 'event' : 'calendar'; st.draft = null; set({ screen: back, msg: '' }); return true; }
+    case 'openOcc': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
+    case 'occDone': case 'occCancel': case 'occPlanned': {
+      const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
+      const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
+      await putEvent(r.id, mark(before, date, status));
+      if (status === 'done' && before.kind === 'appointment' && !before.repeat && st.screen === 'today') st.offerNext = { kind: before.kind, title: before.title, time: before.time, remind: before.remind ?? null, notes: before.notes || '' };
+      remindersChanged();
+      if (status === 'planned') return render(), true;
+      offerUndo(status === 'done' ? `${before.title}: done.` : `${before.title}: cancelled.`, async () => { await putEvent(r.id, before); st.offerNext = null; remindersChanged(); });
+      return true;
+    }
+    case 'askMoved': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = 'today'; startMove(); return true;
+    case 'occMove': startMove(); return true;
+    case 'moveCancel': set({ moving: false }); return true;
+    case 'moveSave': {
+      const r = evById(st.occ.id), m = st.moveDraft, before = r.data;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date || '')) return toast('Pick the new day first.'), true;
+      const newId = store.newRecordId();
+      const { updated, created } = move(before, st.occ.date, m.date, m.time, newId);
+      await putEvent(r.id, updated);
+      if (created) await putEvent(newId, created);
+      remindersChanged();
+      st.occ = { id: created ? newId : r.id, date: m.date };
+      set({ moving: false });
+      offerUndo(`Moved to ${dayInText(m.date)}.`, async () => {
+        await putEvent(r.id, before);
+        if (created) await deleteEvent(newId);
+        st.occ = { id: r.id, date: before.repeat ? m.from : before.date };
+        remindersChanged();
+      });
+      return true;
+    }
+    case 'editEvent': {
+      const r = evById(st.occ.id), ev = r.data;
+      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '' };
+      set({ screen: 'edit', msg: '' }); return true;
+    }
+    case 'delOne': {
+      const r = evById(st.occ.id), before = r.data;
+      await putEvent(r.id, skip(before, st.occ.date));
+      remindersChanged();
+      set({ screen: st.eventBack || 'calendar' });
+      offerUndo(`Deleted ${before.title} for ${dayInText(st.occ.date)}.`, async () => { await putEvent(r.id, before); remindersChanged(); });
+      return true;
+    }
+    case 'delAll': {
+      const r = evById(st.occ.id), before = r.data;
+      await deleteEvent(r.id);
+      remindersChanged();
+      set({ screen: st.eventBack || 'calendar' });
+      offerUndo(`Deleted ${before.title}.`, async () => { await putEvent(r.id, before); remindersChanged(); });
+      return true;
+    }
+    case 'offerNextYes': { const n = st.offerNext; st.offerNext = null; st.draft = newDraft(n.kind, '', n); set({ screen: 'edit', msg: '' }); return true; }
+    case 'offerNextNo': st.offerNext = null; render(); return true;
+    case 'undo': { const u = st.undo; st.undo = null; clearTimeout(st.undoT); if (u) await u.fn(); render(); return true; }
+  }
+  return false;
+}
+
+function startMove() {
+  const ev = evById(st.occ.id).data;
+  st.moveDraft = { date: st.occ.date, time: ev.time || '', from: st.occ.date };
+  set({ screen: 'event', moving: true });
+}
+
+function addMonths(m, n) {
+  const y = +m.slice(0, 4), mo = +m.slice(5) - 1 + n;
+  const yy = y + Math.floor(mo / 12), mm = ((mo % 12) + 12) % 12 + 1;
+  return `${yy}-${String(mm).padStart(2, '0')}`;
+}
+
+// Reminder pushes come next (Phase 1, Fix 3). Until then the Remind me choice stays hidden.
+function pushReady() { return false; }
+function remindersChanged() {}
 
 function locate() {
   if (!navigator.geolocation) return toast("This phone can't share its location.");

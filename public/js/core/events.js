@@ -1,0 +1,105 @@
+// Calendar items (Phase 1): appointments, events and her own items, one-time or repeating.
+// No page code here. Repeats use the one recurrence model (Fix 10); each occurrence can be
+// done, cancelled or moved (Fix 9).
+//
+// event = {
+//   kind: 'appointment' | 'event' | 'item',
+//   title, date: 'YYYY-MM-DD' (first one), time: 'HH:MM' | '' (all day),
+//   repeat: null | { freq, interval?, byMonthDay? },   // anchor is always `date`
+//   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
+//   exceptions: [{ date, kind: 'skip' | 'override', overrideRecordId? }],
+//   marks: { 'YYYY-MM-DD': 'done' | 'cancelled' },
+//   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
+// }
+import { occurrences, describe } from './recurrence.js';
+import { addDays } from './dates.js';
+
+export const KINDS = [
+  { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
+  { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
+  { id: 'item', label: 'Something to do', hint: 'Take out the trash, call someone' },
+];
+
+// The repeat choices on the Add screen.
+export const REPEATS = [
+  { id: 'none', label: "Doesn't repeat", rule: null },
+  { id: 'w1', label: 'Every week', rule: { freq: 'weekly', interval: 1 } },
+  { id: 'w2', label: 'Every 2 weeks', rule: { freq: 'weekly', interval: 2 } },
+  { id: 'm1', label: 'Every month', rule: { freq: 'monthly', interval: 1 } },
+  { id: 'm3', label: 'Every 3 months', rule: { freq: 'monthly', interval: 3 } },
+  { id: 'm6', label: 'Every 6 months', rule: { freq: 'monthly', interval: 6 } },
+  { id: 'y1', label: 'Every year', rule: { freq: 'yearly', interval: 1 } },
+];
+export function repeatId(rule) {
+  if (!rule) return 'none';
+  return REPEATS.find((r) => r.rule && r.rule.freq === rule.freq && (r.rule.interval || 1) === (rule.interval || 1))?.id ?? 'none';
+}
+export const repeatLabel = (rule) => (rule ? REPEATS.find((r) => r.id === repeatId(rule))?.label ?? describe({ ...rule, anchor: '' }) : "Doesn't repeat");
+
+export const REMINDS = [
+  { v: null, label: 'No reminder' },
+  { v: 0, label: 'At the time' },
+  { v: 30, label: '30 minutes before' },
+  { v: 60, label: '1 hour before' },
+  { v: 120, label: '2 hours before' },
+  { v: 1440, label: 'The day before' },
+];
+
+const ruleOf = (ev) => (ev.repeat ? { ...ev.repeat, anchor: ev.date } : { freq: 'once', anchor: ev.date });
+
+// Every occurrence from `from` to `to` (inclusive), in order: all-day items first each day,
+// then by time. `events` are records as the store returns them: { id, data }.
+export function expand(events, from, to) {
+  const out = [];
+  for (const r of events) {
+    const ev = r.data;
+    if (!ev?.date) continue;
+    for (const date of occurrences(ruleOf(ev), from, to, ev.exceptions || [])) {
+      out.push({ id: r.id, date, time: ev.time || '', title: ev.title, kind: ev.kind, status: ev.marks?.[date] || 'planned', repeats: !!ev.repeat, ev });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title));
+}
+
+export const isRepeat = (ev) => !!ev.repeat;
+
+// Done or cancelled, for one occurrence. 'planned' clears it (undo).
+export function mark(ev, date, status) {
+  const marks = { ...(ev.marks || {}) };
+  if (status === 'planned') delete marks[date]; else marks[date] = status;
+  return { ...ev, marks };
+}
+
+// "Moved it": a one-time item just changes its day and time. One occurrence of a repeating
+// item becomes its own one-time item (newId), and the series skips that day.
+export function move(ev, date, newDate, newTime, newId) {
+  if (!ev.repeat) {
+    const marks = { ...(ev.marks || {}) }; delete marks[date];
+    return { updated: { ...ev, date: newDate, time: newTime, marks, movedFrom: ev.movedFrom || date }, created: null };
+  }
+  const exceptions = [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'override', overrideRecordId: newId }];
+  const created = { kind: ev.kind, title: ev.title, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
+  return { updated: { ...ev, exceptions }, created };
+}
+
+// "Delete just this one" on a repeating item.
+export function skip(ev, date) {
+  return { ...ev, exceptions: [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'skip' }] };
+}
+
+// Past appointments she hasn't answered, asked once on Today the next morning (Fix 9).
+// Looks back two weeks, so a missed morning still asks.
+export function toAsk(events, today, days = 14) {
+  return expand(events, addDays(today, -days), addDays(today, -1)).filter((o) => o.kind === 'appointment' && o.status === 'planned');
+}
+
+// Recent titles of one kind, most used first, for one-tap choices on the Add screen.
+export function recentTitles(events, kind, max = 6) {
+  const n = new Map();
+  for (const r of events) {
+    const ev = r.data;
+    if (ev?.kind !== kind || !ev.title) continue;
+    n.set(ev.title, (n.get(ev.title) || 0) + 1 + (ev.repeat ? 1 : 0));
+  }
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([t]) => t);
+}
