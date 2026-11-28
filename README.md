@@ -95,7 +95,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/TG2urWxJq73yr78USavTKo (Claude republishes it to this same link). Claude rebuilds it when the app changes.
 
 ## Tests
 
