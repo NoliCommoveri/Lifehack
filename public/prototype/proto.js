@@ -14,10 +14,10 @@ const dayName = (iso) => { const { y, m, d } = parseISO(iso); return new Date(Da
 
 // ---------- sample data ----------
 const PRESETS = [
-  { id: 'A', name: 'Schedule A', start: '07:00', end: '15:30' },
-  { id: 'B', name: 'Schedule B', start: '08:00', end: '16:30' },
-  { id: 'C', name: 'Schedule C', start: '09:00', end: '17:30' },
-  { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00' },
+  { id: 'A', name: 'Schedule A', start: '07:00', end: '15:30', days: [1, 2, 3, 4, 5] },
+  { id: 'B', name: 'Schedule B', start: '08:00', end: '16:30', days: [1, 2, 3, 4, 5] },
+  { id: 'C', name: 'Schedule C', start: '09:00', end: '17:30', days: [1, 2, 3, 4, 5] },
+  { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00', days: [1, 2, 3, 4, 5] },
 ];
 const CONTACTS = {
   'Dr. Patel': { kind: 'Doctor', sub: 'Family medicine', office: 'Ooltewah Family Practice', address: '4410 Sample Pkwy, Suite 200, Ooltewah, TN 37363', portal: { label: 'Patient portal', url: 'https://portal.example.com/ooltewah-family', for: 'Schedule, messages and lab results' }, phone: '(423) 555-0142', email: 'frontdesk@example.com', uses: 9, last: { reason: 'Checkup', time: '10:30', len: 30 } },
@@ -292,7 +292,7 @@ S.add = () => {
 S.work = () => {
   const wk = weekStart(TODAY);
   const days = [0, 1, 2, 3, 4].map((i) => addDays(wk, i)).map((d) => { const sh = shiftOn(d); return `<div class="weekrow"><span class="d">${esc(dayName(d).split(',')[0])}</span><span class="h">${sh ? esc(range12(sh.start, sh.end)) : 'Off'}${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`; }).join('');
-  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))}</button>`).join('');
+  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
   const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
     <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
   const blockRows = st.blocks.map((b, i) => `<div class="stack" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>

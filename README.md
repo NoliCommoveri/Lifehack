@@ -4,23 +4,37 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phase 0 (foundations) in progress**
+- Status: **Phase 0 (foundations) done. Phase 1 (Today and Calendar) started.**
 
-## What works now (Phase 0)
+## What works now
+
+### Phase 0 (foundations)
 
 - Setup on her phone: a 6-digit PIN, then fingerprint unlock (passkey + PRF), then a printable recovery sheet (13 groups of 4 characters, plus a QR code of the same key).
 - Lock screen: fingerprint, PIN (with the wait after 5 wrong tries), or the recovery sheet. Locks after 5 minutes in the background.
 - Everything saved on the phone is encrypted (AES-GCM, WebCrypto). Only a date index stays plain, and it never leaves the phone.
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
-- More → Settings: pay schedule, home location, sunset buffer, phones and tablets, test my recovery sheet, print a new recovery sheet, phone check, lock now.
+- More → Settings: pay schedule, home location, sunset buffer, phones and tablets, reminders, data use, test my recovery sheet, print a new recovery sheet, phone check, lock now.
+- **Data use** (Fix 4): More → Settings shows what this phone used syncing this month (and last month). /ops shows the monthly total for all devices.
+- **Work schedules:** she starts with Schedule A and taps **Add a schedule** for more, up to 10. Each schedule has its own hours and its own days ("8:00 am – 4:45 pm · Mon–Fri"), set on the same screen.
 - **Restore a phone** (Fix 1, 16): on a new or wiped phone, **I already use Lifehack → Use my recovery sheet**, type or scan the sheet, choose a PIN, and everything comes back from the server. A separate secret from the sheet finds her household; the server keeps only its hash.
 - **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (like Jen's) gets the key 24 hours later, and she can cancel before then. Helper phones are view-only for now.
 - **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Jen.
-- No service worker for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only removes the service worker phones picked up earlier.
+- No offline copy for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only shows reminder pushes, and only on a phone where reminders are turned on. It caches nothing.
 - Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Sync is on (the `lifehack` database is connected).
 
-Not yet in Phase 0: the data-use counter (Fix 4). Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it. The reminder queue and push are Phase 1.
+Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it.
+
+### Phase 1 (Today and Calendar), so far
+
+- **Calendar:** a month view with a dot on days that have something, and the chosen day's list. Tap **Add for today** (or another day) to add on that day.
+- **Add:** Appointment, Event or Something to do. Recent titles are one tap. Pick the day, the time (or all day), whether it repeats (every week up to every year), a reminder and notes.
+- **Done, Moved it, Cancelled** on each item, with **Undo**. Moving one of a repeating series moves only that one. Delete just this one, or every one.
+- **Today:** Coming up (the next 7 days). The morning after an appointment it asks "Did this appointment happen?" (Yes · Moved it · Cancelled), and offers to put the next one on the calendar.
+- **Reminder pushes** (Fix 3): More → Settings → Reminders → **Turn on reminders**, then **Send me a test reminder**. Her phone sends the next 30 days of reminders to the Worker as generic text only ("Appointment today at 10:30 am"), and the Worker sends each one when it's due (it checks every 5 minutes).
+
+Still to come in Phase 1: contacts (doctors with Call, Text, Email, Directions and portal links), the week view, and helper alerts when her phone stops syncing (Fix 19).
 
 ## Prototype to show her
 
@@ -33,9 +47,12 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - repeats (month ends, leap years)
 - the sync clock, encryption, pairing codes and the recovery key
 - bill math
+- calendar repeats, done / moved / cancelled, and reminder times across daylight saving
+- push encryption and signing (checked by decrypting the way the phone does) and the 5-minute sender
+- work schedules and their days
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through of setup, pairing and restore in a browser, before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, adding and moving calendar items, reminders), before pushing.
 
 ## Online
 
@@ -87,6 +104,15 @@ The two secrets:
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
+## Reminders: check once after the first deploy
+
+Reminders are sent by a schedule built into the Worker (every 5 minutes, from `wrangler.jsonc`). Cloudflare sets it up by itself when it deploys. After the first deploy with reminders:
+1. Wait 10 minutes, then open https://lifehack.immotus.app/ops.
+2. Under **Reminders**, **Reminder sender last ran** should say a few minutes ago.
+3. If it says **not yet** after 10 minutes, open **Workers & Pages** → **lifehack** → **Settings** → **Trigger Events** in the Cloudflare dashboard. It should list a cron trigger, `*/5 * * * *`. If it doesn't, tell Claude what the page shows.
+
+On her phone: **More → Settings → Reminders → Turn on reminders**, tap **Allow**, then **Send me a test reminder**. For reminders to arrive on time, set her phone's **Settings → Apps → Chrome → Battery** to **Unrestricted**.
+
 ## Ops page (/ops)
 
 https://lifehack.immotus.app/ops is your control page. It's the same setup as KennelOS. You sign in with `OPS_TOKEN`, and it runs no scripts.
@@ -99,6 +125,8 @@ https://lifehack.immotus.app/ops is your control page. It's the same setup as Ke
   - devices waiting for her Yes, and helpers in their 24-hour wait
   - **devices that haven't synced in 48 hours**
   - when any device last synced
+  - **Reminders:** devices signed up, reminders waiting, sent and failed in the last 24 hours, and when the 5-minute sender last ran (red if more than 20 minutes ago)
+  - **Data use:** sync totals by month, for all devices together
 
 It shows counts only. It can't read her records, because they're encrypted on her phone.
 
