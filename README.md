@@ -71,6 +71,7 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
 - **With the holy days (Fix 11):** when the evening before a holy day is a workday that ends after her stop time, Lifehack asks to use her earliest schedule that day.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
+- **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
 ## Prototype to show her
 
