@@ -11,6 +11,8 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **Address:** `lifehack.pages.dev` for now. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
 - **Her phone:** Samsung Galaxy S26 FE. Ray's phone is also a Samsung.
 - **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
+- **Tithes come from take-home pay.** She types the take-home amount of each paycheck; Lifehack never works out take-home from gross. There's no gross-or-net setting.
+- **Pay schedule is part of setup:** she picks how often (every week, every 2 weeks, twice a month, once a month) and taps the date of her last paycheck (or picks the days of the month). Lifehack works out every payday from that. Ray enters the bills, schedules and other data himself.
 - **Health layout:** a 4-way toggle at the top of Health: Blood sugar, Medications, Lab results (by date, compare 2 dates, compare 2 tests) and History (past surgeries and procedures, visits). Nothing in Health is more than one tap from the top.
 - **Look:** the ChatGPT mockups set the visual style (teal header bar with Help, line icons, card grid on Today, colored tiles on More, 5-button menu with a round Add). Their content isn't the spec: names, data, Money and Tithes screens, and the Add flow follow this document. Sizes stay at the plan's minimums: 16 px text anywhere, 56 px tap targets.
 
@@ -148,9 +150,9 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 >
 > The window runs from today to the day before her next payday (from `pay_schedule`). Bills that are past due and still unpaid are always included, at the top. Tapping **Next pay period** shows the period after that, so she can look ahead.
 >
-> **What's spoken for, when she gets paid.** In the tithe calculator, after **I got paid** → amount, the screen shows the whole paycheck before she records it:
+> **What's spoken for, when she gets paid.** In the tithe calculator, after **I got paid** → her take-home amount, the screen shows the whole paycheck before she records it:
 >
-> > **Paycheck $1,200**
+> > **Take-home pay $1,200**
 > > First tithe (10%) · $120
 > > Second tithe (10%) · $120
 > > Bills due before your next payday (Jan 1) · $273
@@ -167,7 +169,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 | --- | --- |
 | bills | name, payeeContactId (optional), amount, amountVaries, dueRule (recurrence, Fix 10), nextDue, active. Card payments are generated from `accounts` (dueDay, minPayment, plannedPayment) instead of being typed twice. |
 | bill_payments | billId or accountId, dueDate (the cycle it paid), paidOn, amount |
-| pay_schedule | frequency (weekly, biweekly, semimonthly), next payday, usual paycheck (prefills the tithe calculator) |
+| pay_schedule | frequency (weekly, biweekly, semimonthly, monthly), lastPaid (weekly and every 2 weeks: sets the weekday and rhythm), days (twice a month, e.g. 15th and last day), day (monthly), weekend rule (Friday before, Monday after, same day). Paydays are computed (`js/core/pay.js`), never typed. The paycheck screen prefills the last take-home amount she entered. |
 
 Status is worked out, not stored: **Paid** when a `bill_payments` row exists for the current due date, otherwise **Due**. Marking paid adds the row and moves `nextDue` forward. Undo removes the row and moves it back.
 
@@ -279,7 +281,7 @@ Status is worked out, not stored: **Paid** when a `bill_payments` row exists for
 > - **Countdown tile:** "323 days to the Feast · $2,880 second tithe."
 
 **Data model.**
-- `tithe_entries` unchanged (date, paycheck, basis, first amount, second amount).
+- `tithe_entries`: date, take-home amount, first amount, second amount (no basis field: it's always take-home).
 - `feast_budget` → `holy_day_plan` (year, holyDayId, category (Feast only, optional), amount or percent).
 - `feast_expenses` → `second_tithe_expenses` (date, holyDayId, category, amount, overAmount, note, receipt photo key).
 - **Second tithe balance** is computed, never stored: all second tithe entries − all second tithe expenses (minus overAmount), across every year. Carry-over is the balance on the last day of the previous tithe year.
@@ -384,6 +386,8 @@ Also:
 
 - [x] No reminders to take doses
 - [x] Bills: all marked paid by hand, no autopay, no bill reminders; next due date and Paid/Due status; bills against time to her next paycheck, shown with each paycheck (Fix 8)
+- [x] Tithe on take-home pay, as she enters it
+- [x] Pay schedule: picked in setup (how often, plus last paycheck date or days of the month)
 - [x] Doctors: specialty, office, address and portal links on every doctor record (Fix 11c)
 - [ ] Which lab tests does she get regularly? (Not sure yet; ask after her next blood work.)
 - [x] Winter Fridays: use the earliest of her 4 preset schedules, so there are no separate Winter Friday hours (Fix 11b)

@@ -914,9 +914,9 @@ S.paycheck = () => {
   const v = paycheckView(amt, bills.total);
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   return shell('I got paid', 'money', `<main class="screen">
-    <section class="card stack"><p class="label">Paycheck</p><div class="amount money">${usd(amt)}</div>
+    <section class="card stack"><p class="label">Take-home pay</p><div class="amount money">${usd(amt)}</div>
       <div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      <p class="muted small">Filled in with your usual paycheck. Change it if this one was different.</p></section>
+      <p class="muted small">Type what you took home. It starts with your last paycheck's amount.</p></section>
     <section class="card"><div class="kv"><span>First tithe (10%)</span><span class="money">${usd(v.first)}</span></div>
       <div class="kv"><span>Second tithe (10%)</span><span class="money">${usd(v.second)}</span></div>
       <div class="kv"><span>Bills due before your next payday (${esc(shortDate(next2))})</span><span class="money">${usd(v.bills)}</span></div>
