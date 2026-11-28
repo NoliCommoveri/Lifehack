@@ -2,6 +2,7 @@
 
 One app on her Samsung that answers "what's my day?" the moment it opens. A static web app (no build step) on Cloudflare Pages, a small Worker for sync, and her data encrypted on her own devices.
 
+- Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
 - Status: **Phase 0 (foundations) in progress**
 
@@ -13,7 +14,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
 - More → Settings: pay schedule, home location, sunset buffer, phones and tablets, test my recovery sheet, print a new recovery sheet, phone check, lock now.
 - **Restore a phone** (Fix 1, 16): on a new or wiped phone, **I already use Lifehack → Use my recovery sheet**, type or scan the sheet, choose a PIN, and everything comes back from the server. A separate secret from the sheet finds her household; the server keeps only its hash.
-- **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (Ray's) gets the key 24 hours later, and she can cancel before then. Helper phones are view-only for now.
+- **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (like Jen's) gets the key 24 hours later, and she can cancel before then. Helper phones are view-only for now.
 - **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Ray.
 - No service worker for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only removes the service worker phones picked up earlier.
@@ -21,25 +22,20 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 Not yet in Phase 0: the data-use counter (Fix 4). Removing a device doesn't change the household key yet (that re-key comes with Phase 3), so remove only devices that never got the key, or ones you trust deleted it. The reminder queue and push are Phase 1.
 
-## Try it on your computer
-
-```
-npm run dev
-```
-
-Opens Lifehack at http://localhost:8787 with the real Worker and a throwaway database. Start a household at http://localhost:8787/#invite=dev, then open a second browser profile (or a private window) to pair or restore. Fingerprint unlock and QR scanning need a phone.
-
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. After changing it, run `node public/prototype/build.mjs`. It's online at `/prototype/`.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. Claude rebuilds it when the app changes.
 
-## Run the tests
+## Tests
 
-```
-npm test
-```
+GitHub runs the tests on every push (the **Actions** tab on github.com shows a green check or a red X). They cover:
+- sunset times for Ooltewah, checked against an independent library
+- repeats (month ends, leap years)
+- the sync clock, encryption, pairing codes and the recovery key
+- bill math
+- the Worker's database code, restore and pairing
 
-No installs needed (Node 22+). Tests cover sunset times for Ooltewah against an independent library, repeats (month ends, leap years), the sync clock, encryption, pairing codes, the recovery key, bill math, the Worker's SQL, and that every app file works offline.
+Claude also runs them, plus a full run-through of setup, pairing and restore in a browser, before pushing.
 
 ## Online
 
@@ -50,22 +46,33 @@ One Cloudflare Worker, **lifehack**, serves the app and the sync API from the sa
 - Prototype: https://lifehack.meta-suchon66.workers.dev/prototype/
 - API: `/api/health` answers `{"ok":true,"sync":false}` until the sync database is added.
 
-The Worker is connected to this GitHub repo, so every push to `main` deploys it (`npx wrangler deploy`, configured by `wrangler.jsonc`). Other branches get preview addresses like `<branch>-lifehack.meta-suchon66.workers.dev`.
+The Worker is connected to this GitHub repo, so merging a pull request into `main` on github.com deploys it. Cloudflare builds it from `wrangler.jsonc`. Other branches get preview addresses like `<branch>-lifehack.meta-suchon66.workers.dev`.
 
 Her fingerprint login is tied to the address. Moving to a custom domain later means setting fingerprint unlock up again on each device, so decide before her real setup.
 
 Her phone check (Galaxy S26 FE, Chrome 158) passed: fingerprint protection (PRF) works, PIN unlock 66 ms, Today 1 ms. Don't do her real setup until sync, pairing and restore are built; until then her data would live only in that phone's Chrome.
 
-## Turn on sync (when you're ready)
+## Turn on sync (when you're ready, about 5 minutes, all in the browser)
 
-```
-npx wrangler login
-npx wrangler d1 create lifehack            # copy the database_id it prints
-npx wrangler d1 execute lifehack --remote --file=worker/schema.sql
-npx wrangler secret put SETUP_SECRET       # a long random string; this is the invite code
-```
+No commands. The Worker builds its own database tables the first time it runs.
 
-Then add the `d1_databases` block shown in `wrangler.jsonc` with that id (or paste the id to Claude), push, and send her the setup link as `https://lifehack.meta-suchon66.workers.dev/#invite=<SETUP_SECRET>`.
+**1. Create the database.** At dash.cloudflare.com:
+1. In the left menu, open **Storage & databases** → **D1 SQL database**.
+2. Tap **Create Database**.
+3. Name it `lifehack` and tap **Create**.
+4. On the database's page, copy the **Database ID** (a long string of letters, numbers and dashes) and send it to Claude.
+
+**2. Make the invite secret.**
+1. In the left menu, open **Workers & Pages** and tap **lifehack**.
+2. Tap **Settings** → **Variables and Secrets** → **Add**.
+3. Set **Type** to **Secret**, **Variable name** to `SETUP_SECRET`, and **Value** to a long random password (30+ letters and numbers; your password manager's "generate" works). Save it in your password manager too, because it's her invite code.
+4. Tap **Deploy**.
+
+**3. Claude does the rest.** Claude adds the database ID to `wrangler.jsonc` and opens a pull request. Merge it on github.com. Then https://lifehack.meta-suchon66.workers.dev/api/health should say `"sync":true`.
+
+**4. Her setup link** is `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by the secret. Open it on her phone, in Chrome, when you sit down with her.
+
+(Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
 ## Layout
 
@@ -77,8 +84,8 @@ public/js/check.js                  phone check page
 public/js/core/                     data, sync, encryption, calculations; never touches the page
 public/vendor/                      Dexie, qrcode-generator and the Atkinson Hyperlegible font (no CDN at runtime)
 public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
-public/prototype/                   clickable prototype (rebuild: node public/prototype/build.mjs)
-worker/                             API code and the D1 schema
-tests/                              node --test
-tools/dev-server.mjs                local server: app + Worker + in-memory database (npm run dev)
+public/prototype/                   clickable prototype (Claude rebuilds it with public/prototype/build.mjs)
+worker/                             API code; the database builds itself from worker/src/migrations.js
+tests/                              run by GitHub on every push
+tools/dev-server.mjs                Claude's local test server: app + Worker + in-memory database
 ```

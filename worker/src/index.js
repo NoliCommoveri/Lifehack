@@ -2,6 +2,7 @@
 // under /api/ from the same address, so the app needs no separate API URL.
 // Phase 0 API: create a household, restore from the recovery sheet, pair devices, sync records.
 // Every record body and every wrapped key is made on the phone; this code never sees her data.
+import { migrate } from './migrations.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -25,6 +26,7 @@ export default {
     try {
       const route = `${request.method} ${url.pathname}`;
       let res;
+      if (env.DB) await migrate(env.DB); // builds or updates the tables after a deploy
       if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB });
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
       else if (ROUTES[route]) res = await ROUTES[route](request, env);

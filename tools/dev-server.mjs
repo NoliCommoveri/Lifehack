@@ -10,7 +10,7 @@ import { fakeD1 } from '../tests/fake-d1.js';
 
 const PORT = Number(process.env.PORT || 8787);
 const root = new URL('../public/', import.meta.url).pathname;
-const env = { DB: fakeD1(new URL('../worker/schema.sql', import.meta.url)), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
+const env = { DB: fakeD1(), SETUP_SECRET: process.env.SETUP_SECRET || 'dev', ALLOWED_ORIGIN: `http://localhost:${PORT}` };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 
 // The "/*" block of public/_headers applies to every response.

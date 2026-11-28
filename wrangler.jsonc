@@ -1,5 +1,5 @@
 // Lifehack: one Cloudflare Worker serves the app (public/) and the sync API (/api/).
-// Cloudflare builds this on every push to main ("npx wrangler deploy").
+// Cloudflare builds and deploys this by itself on every push to main (connected in the dashboard).
 {
   "name": "lifehack",
   "main": "worker/src/index.js",
@@ -13,10 +13,8 @@
     "ALLOWED_ORIGIN": "https://lifehack.meta-suchon66.workers.dev"
   }
 
-  // Sync database: leave this off until you're ready for sync. Then run
-  //   npx wrangler d1 create lifehack
-  //   npx wrangler d1 execute lifehack --remote --file=worker/schema.sql
-  //   npx wrangler secret put SETUP_SECRET
-  // and add (with the database_id that the first command prints):
+  // Sync database: Ray creates it in the Cloudflare dashboard (README, "Turn on sync")
+  // and sends Claude its Database ID. Claude adds this line with that id. The Worker
+  // builds its own tables (worker/src/migrations.js); nobody runs SQL or commands.
   // ,"d1_databases": [{ "binding": "DB", "database_name": "lifehack", "database_id": "PASTE_ID_HERE" }]
 }

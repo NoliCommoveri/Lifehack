@@ -5,7 +5,7 @@ import { fakeD1 } from './fake-d1.js';
 
 const ORIGIN = 'https://lifehack.meta-suchon66.workers.dev';
 function setup() {
-  const env = { DB: fakeD1(new URL('../worker/schema.sql', import.meta.url)), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
+  const env = { DB: fakeD1(), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
   const call = async (method, path, { body, token, secret, ip } = {}) => {
     const headers = { Origin: ORIGIN, 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -220,4 +220,15 @@ test('claiming codes is limited per address', async () => {
   const { call } = setup();
   for (let i = 0; i < 20; i++) await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } });
   assert.equal((await call('POST', '/api/pair/claim', { ip: '9.9.9.9', body: { code: 'AAAAAAAA', deviceName: 'x', publicKey: 'pk' } })).status, 429);
+});
+
+test('the Worker builds its own tables on a new, empty database, once', async () => {
+  const { call, env } = setup();
+  assert.equal((await call('GET', '/api/health')).data.sync, true);
+  const v = await env.DB.prepare('SELECT MAX(version) AS v FROM schema_migrations').first();
+  const { MIGRATIONS } = await import('../worker/src/migrations.js');
+  assert.equal(v.v, MIGRATIONS.at(-1).version);
+  assert.equal((await newHousehold(call)).status, 201);
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM schema_migrations').first();
+  assert.equal(n.n, MIGRATIONS.length);
 });
