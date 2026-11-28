@@ -1,13 +1,15 @@
 // Lifehack views. Builds screens from core data; never touches crypto directly
 // beyond calling core. Phase 0: setup, unlock, recovery sheet, restore, pairing, Settings.
-// Phase 1: Today, Calendar, adding items, repeats, done / moved / cancelled.
+// Phase 1: Today, Calendar (month and week), adding items, repeats, done / moved / cancelled,
+// contacts with Call, Text, Email, Directions and portal links, and helper alerts (Fix 19).
 import * as store from './core/store.js';
 import * as unlock from './core/unlock.js';
 import * as account from './core/account.js';
 import { createClock } from './core/hlc.js';
 import { qrSvg, canScan, scanQr } from './qr.js';
 import { todayIn, addDays, weekday, longDate, shortDate, formatTime, daysInMonth } from './core/dates.js';
-import { KINDS, REPEATS, REMINDS, expand, mark, move, skip, toAsk, recentTitles, repeatId, repeatLabel } from './core/events.js';
+import { KINDS, REPEATS, REMINDS, expand, mark, move, skip, toAsk, recentTitles, repeatId, repeatLabel, contactForTitle, weekOf } from './core/events.js';
+import * as contacts from './core/contacts.js';
 import { sunsetLocal } from './core/sunset.js';
 import { bytesText } from './core/datause.js';
 import { buildReminders } from './core/reminders.js';
@@ -109,9 +111,12 @@ async function afterUnlock(key) {
   store.setMeta('homeTz', settings.home.timeZone); // for the lock screen and data use
   await loadWork();
   await loadEvents();
+  await loadContacts();
   st.remindersOn = !!(await store.getMeta('remindersOn'));
   set({ key, settings, screen: 'today', pin: '', msg: '' });
   syncNow();
+  flushProblems();
+  if (st.helper) loadHerPhones(); // the helper's Today shows how her phones are doing
 }
 
 // ---------- work data (encrypted records like everything else) ----------
@@ -164,6 +169,7 @@ async function chooseWeek(templateId, wk = weekStart(today())) {
 function lockNow() {
   store.closeSession();
   st.undo = null; st.draft = null; st.moveDraft = null; st.moving = false; st.events = []; st.offerNext = null;
+  st.contacts = []; st.cdraft = null; st.her = null;
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
 
@@ -180,12 +186,16 @@ async function syncNow() {
   const token = store.isUnlocked() && await store.getMeta('token');
   if (!token) return;
   let pulled = 0;
-  try { pulled = (await store.sync(API_URL, token, { readOnly: st.helper })).pulled; st.syncError = ''; } catch (e) { st.syncError = e.message; }
+  try { pulled = (await store.sync(API_URL, token, { readOnly: st.helper, appVersion: APP_VERSION })).pulled; st.syncError = ''; }
+  catch (e) {
+    st.syncError = e.message;
+    if (e.code !== 'offline' && !/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Sync: ' + e.message);
+  }
   if (!store.isUnlocked()) return;
   // Changes from her other phones: reload what's on screen (never mid-typing).
-  if (pulled) { await loadWork(); await loadEvents(); }
+  if (pulled) { await loadWork(); await loadEvents(); await loadContacts(); }
   uploadReminders().catch(() => {}); // sends only when the list changed
-  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work'].includes(st.screen) && !st.moving)) render();
+  if (st.screen === 'settings' || (pulled && ['today', 'calendar', 'event', 'work', 'contacts', 'contact'].includes(st.screen) && !st.moving)) render();
 }
 
 // ---------- setup ----------
@@ -396,8 +406,12 @@ function screenHtml() {
     case 'approve': return withMenu('Add this phone?', 'phone', approveHtml());
     case 'approved': return withMenu('Added', 'phone', approvedHtml());
     case 'testSheet': return withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings');
-    case 'reminders': return withMenu('Reminders', 'bell', remindersHtml(), 'settings');
+    case 'reminders': return withMenu(st.helper ? 'Alerts' : 'Reminders', 'bell', remindersHtml(), st.remindBack || 'settings');
     case 'tz': return withMenu('Time zone', 'gear', tzHtml(), st.firstRun ? null : 'settings');
+    case 'contacts': return withMenu('Contacts', 'phone', contactsHtml(), 'more');
+    case 'contact': return withMenu(contactById(st.contactId)?.data.name || 'Contact', 'phone', contactHtml(), st.contactBack || 'contacts');
+    case 'contactEdit': return withMenu(st.cdraft?.id ? 'Change contact' : 'Add a contact', 'phone', contactEditHtml(), null);
+    case 'herPhones': return withMenu('Her phones', 'phone', herPhonesHtml(), st.herBack || 'settings');
     default:
       return '';
   }
@@ -511,8 +525,8 @@ function recoveryHtml() {
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
 function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
-    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz'];
-    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && st.screen === 'edit');
+    const under = ['settings', 'work', 'preset', 'pay', 'devices', 'addDevice', 'invite', 'approve', 'approved', 'testSheet', 'reminders', 'tz', 'contacts', 'contact', 'herPhones'];
+    const on = st.screen === id || (id === 'more' && under.includes(st.screen)) || (id === 'calendar' && st.screen === 'event') || (id === 'add' && (st.screen === 'edit' || (st.screen === 'contactEdit' && st.cReturn === 'edit'))) || (id === 'more' && st.screen === 'contactEdit' && st.cReturn !== 'edit');
     return id === 'add'
       ? `<button class="addbtn" data-act="go" data-to="add" ${on ? 'aria-current="page"' : ''}><span class="disc">${icon('plus', 26)}</span>${label}</button>`
       : `<button data-act="go" data-to="${id}" ${on ? 'aria-current="page"' : ''}><span class="slot">${icon(name, 26)}</span>${label}</button>`;
@@ -533,6 +547,7 @@ function todayHtml() {
   return `<main class="screen">
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
+    ${st.helper ? herSummaryHtml() : ''}
     ${askHtml(iso)}
     ${workCardHtml(iso)}
     ${comingUpHtml(iso)}
@@ -551,6 +566,11 @@ const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 // The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
 function workCardHtml(iso) {
   const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
+  // Saturday: no work card, a Sabbath greeting instead.
+  if (wd === 6) {
+    const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+    return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${s.name ? ', ' + esc(s.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sun))}.</div></div></section>`;
+  }
   const head = (title, body) => `<section class="card workcard"><div class="icard" style="cursor:default">${icon('briefcase', 28)}<div class="body"><div class="title">${title}</div>${body}</div></div></section>`;
   if (!presets.length) {
     return `<button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div><div class="muted">Set up your work schedules once, and your hours, breaks and lunch show here.</div></div><span class="chev">${icon('chevron')}</span></button>`;
@@ -654,6 +674,7 @@ function moreHtml() {
       <button class="tile t-yellow" data-act="soon" data-what="Recipe box">${icon('book', 34)}Recipe box</button>
       <button class="tile t-teal" data-act="go" data-to="settings">${icon('gear', 34)}Settings</button>
     </div>
+    <button class="icard" data-act="go" data-to="contacts">${icon('phone', 28)}<div class="body"><div class="title">Contacts</div><div class="muted">Doctors, pharmacy and people, with Call, Text and Directions</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work</div><div class="muted">Your schedules and days, breaks and winter Fridays</div></div><span class="chev">${icon('chevron')}</span></button>
     ${row('money', 'Money', 'Bills, paid or due, and what’s due before payday')}
     ${row('tithe', 'Tithes', 'First and second tithe, holy days and the Feast')}
@@ -725,6 +746,7 @@ function settingsHtml() {
   return `<main class="screen">
     <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(zoneName(h.timeZone))}${h.timeZone !== phoneTimeZone() ? ` · this phone is set to ${esc(zoneName(phoneTimeZone()))}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(s.name || '')}" autocomplete="given-name" placeholder="For Happy Sabbath on Saturdays"></label>
     <section class="card stack"><p class="label">Home, for sunset</p>
       <div>Zip ${esc(h.zip || '')} · ${h.lat.toFixed(3)}, ${h.lng.toFixed(3)}</div>
       <button class="btn2" data-act="locate">Use where I am now</button>
@@ -734,7 +756,8 @@ function settingsHtml() {
       <div>${st.synced ? (st.syncError ? `<span class="bad">Not syncing: ${esc(st.syncError)}</span>` : 'Syncing') : 'Not syncing yet. Everything is saved on this phone.'}</div>
       ${st.helper ? '<div class="muted">This is a helper phone. It can look, but changes are made on her phone for now.</div>' : ''}
       <button class="btn2" data-act="devices">Phones and tablets</button></section>
-    <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
+    ${st.helper ? `<button class="icard" data-act="herPhones">${icon('phone', 28)}<div class="body"><div class="title">Her phones</div><div class="muted">Last sync, app version, reminders and problems</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
+    <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">${st.helper ? 'Alerts' : 'Reminders'}</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
@@ -761,6 +784,7 @@ root.addEventListener('click', async (e) => {
       if (b.dataset.to === 'pay') st.payDraft = null;
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
       if (b.dataset.to === 'add') st.addDate = null;
+      if (b.dataset.to === 'contacts') st.contactSearch = '';
       return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
     }
     if (act === 'key') {
@@ -852,7 +876,7 @@ root.addEventListener('click', async (e) => {
       } catch (err) { return set({ msg: err.code ? serverError(err) : err.message, msgOk: false }); }
     }
     if (act === 'lock') return lockNow();
-    if (act === 'reminders') return openReminders();
+    if (act === 'reminders') { st.remindBack = st.screen === 'herPhones' ? 'herPhones' : 'settings'; return openReminders(); }
     if (act === 'setTz') {
       const tz = b.dataset.tz;
       st.settings.home = { ...st.settings.home, timeZone: tz };
@@ -870,7 +894,7 @@ root.addEventListener('click', async (e) => {
       try {
         const r = await busy(async () => account.api('/api/push/test', { method: 'POST', token: await store.getMeta('token') }));
         return set(r.ok ? { msg: 'Sent. It should show in a few seconds.', msgOk: true } : { msg: "The test didn't go through. Tap Turn off, then Turn on again.", msgOk: false });
-      } catch (err) { return set({ msg: err.code === 'not_subscribed' ? 'This phone isn\'t signed up for reminders. Tap Turn off, then Turn on again.' : serverError(err) }); }
+      } catch (err) { return set({ msg: err.code === 'not_subscribed' ? `This phone isn't signed up for ${st.helper ? 'alerts' : 'reminders'}. Tap Turn off, then Turn on again.` : serverError(err) }); }
     }
     if (act === 'buffer') { st.settings.sunsetBuffer = Number(b.dataset.m); await store.saveSettings(st.settings); return render(); }
     if (act === 'locate') return locate();
@@ -920,11 +944,15 @@ root.addEventListener('click', async (e) => {
       if (st.firstRun) return set({ screen: 'tz' }); // then her time zone
       return set({ screen: 'settings' });
     }
+    if (act === 'comingToggle') { st.comingOpen = !st.comingOpen; return render(); }
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
+    if (act === 'herPhones') { if (st.screen !== 'herPhones') st.herBack = st.screen === 'today' ? 'today' : 'settings'; set({ screen: 'herPhones' }); return loadHerPhones(); }
     if (await calendarAction(act, b)) return;
+    if (await contactAction(act, b)) return;
   } catch (err) {
     console.error(err);
     if (err.name === 'NotAllowedError') return toast('Fingerprint was cancelled. You can use your PIN.');
+    logProblem(err.message);
     toast('Something went wrong: ' + err.message);
   }
 });
@@ -935,6 +963,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'code') st.codeText = e.target.value;
   if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
   if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
+  if (e.target.dataset.cf && st.cdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+  if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 
 // Time pickers (selects) report through 'change'.
@@ -944,6 +974,13 @@ root.addEventListener('change', async (e) => {
     if (id === 'evdate') st.draft.date = e.target.value;
     if (id === 'evtime') st.draft.time = e.target.value;
     if (id === 'evremind') st.draft.remind = e.target.value === '' ? null : Number(e.target.value);
+    return render();
+  }
+  if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }
+  if (st.draft && id === 'evcontact') { pickContact(e.target.value); return render(); }
+  if (e.target.dataset.cf && st.cdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) {
+    if (e.target.dataset.cf === 'specialtyPick') { st.cdraft.ownSpecialty = e.target.value === 'Other'; st.cdraft.specialty = e.target.value === 'Other' ? '' : e.target.value; }
+    else setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
     return render();
   }
   if (st.moveDraft && (id === 'movedate' || id === 'movetime')) {
@@ -1014,16 +1051,49 @@ function askHtml(iso) {
   return cards + next;
 }
 
+// Coming up: one collapsed row with the count; tap it to see the next 7 days.
 function comingUpHtml(iso) {
-  const list = expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled').slice(0, 8);
-  return `<section class="card"><p class="label">Coming up</p>
-    ${list.length ? list.map((o) => evRow(o, true)).join('') : '<p class="muted">Nothing on your calendar this week.</p>'}
-    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div></section>`;
+  const all = expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled');
+  const list = all.slice(0, 8), open = !!st.comingOpen;
+  const count = all.length ? `${all.length} item${all.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
+  return `<section class="card"><button class="foldrow" data-act="comingToggle" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${open ? `<div style="margin-top:0.4rem">${list.map((o) => evRow(o, true)).join('')}${all.length > list.length ? `<p class="muted small">And ${all.length - list.length} more on the calendar.</p>` : ''}</div>
+    <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="go" data-to="calendar">See the month</button>${st.helper ? '' : `<button class="btn2" data-act="addOn" data-d="${iso}">Add</button>`}</div>` : ''}</section>`;
 }
 
 const monthTitle = (m) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
+// Month or week, her choice; the week runs Sunday to Saturday like the month grid.
+function viewToggle() {
+  const v = st.calView || 'month';
+  return `<div class="row seg" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${v === id}">${l}</button>`).join('')}</div>`;
+}
+
+function weekHtml() {
+  const t = today(), sel = st.calDay || t, days = weekOf(sel);
+  const items = expand(st.events, days[0], days[6]);
+  const presets = readyPresets(), s = st.settings;
+  const rows = days.map((iso) => {
+    const list = items.filter((o) => o.date === iso);
+    const wk = st.weeks[weekStart(iso)];
+    const week = wk && presets.some((p) => p.id === wk.templateId) ? wk : null;
+    const shift = week ? shiftFor(iso, { templates: presets, week, winterFridays: !!s.winterFridays }) : null;
+    return `<section class="card weekday ${iso === t ? 'today' : ''}" aria-label="${esc(longDate(iso))}">
+      <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
+        ${shift ? `<div class="muted small">Work ${esc(range12(shift.start, shift.end))}</div>` : ''}</div>
+        ${st.helper ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
+      ${list.length ? list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+  }).join('');
+  return `<main class="screen">${viewToggle()}
+    <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calWeek" data-n="-1" aria-label="Previous week">${icon('back')}</button><h2>${esc(mdyShort(days[0]))} – ${esc(mdyShort(days[6]))}</h2><button class="btn2" data-act="calWeek" data-n="1" aria-label="Next week">${icon('chevron')}</button></div>
+      ${days.includes(t) ? '' : '<button class="btn2" data-act="calToday">Back to this week</button>'}</section>
+    ${rows}</main>`;
+}
+// '11/29' in a heading; the year is in each day below.
+const mdyShort = (iso) => shortDay(iso).slice(4, 9);
+
 function calendarHtml() {
+  if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
   const y = +m.slice(0, 4), mo = +m.slice(5), dim = daysInMonth(y, mo);
   const first = `${m}-01`, last = `${m}-${String(dim).padStart(2, '0')}`;
@@ -1037,7 +1107,7 @@ function calendarHtml() {
     cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ''}"><span class="num">${d}</span>${n ? '<span class="dot"></span>' : '<span style="height:0.4rem"></span>'}</button>`;
   }
   const day = expand(st.events, sel, sel);
-  return `<main class="screen">
+  return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
@@ -1054,7 +1124,7 @@ function addHtml() {
 }
 
 function newDraft(kind, date, from = {}) {
-  return { id: null, kind, title: '', date, time: '', repeat: 'none', remind: kind === 'appointment' ? 120 : null, notes: '', ...from };
+  return { id: null, kind, title: '', date, time: '', repeat: 'none', remind: kind === 'appointment' ? 120 : null, notes: '', contactId: null, ...from };
 }
 const PLACEHOLDER = { appointment: 'For example Dr. Patel checkup', event: 'For example Church supper', item: 'For example Take out the trash' };
 
@@ -1072,6 +1142,7 @@ function editHtml() {
     <section class="card stack"><p class="label">${series ? 'First day' : 'Which day?'}</p><div class="row">${days}</div>
       <input id="evdate" type="date" class="input" value="${esc(d.date)}" aria-label="Pick another day">
       ${d.date ? `<div><strong>${esc(longDate(d.date))}</strong></div>` : ''}</section>
+    ${whoWithHtml(d)}
     <label class="stack"><span class="label">What time?</span><select id="evtime" class="input">${times}</select></label>
     <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
     ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>
@@ -1089,7 +1160,7 @@ async function saveDraft() {
   if (!d.title) return set({ msg: 'Type what it is first.' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
   const old = d.id ? evById(d.id)?.data : null;
-  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null };
+  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null };
   const id = await putEvent(d.id, data);
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
   toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
@@ -1109,7 +1180,8 @@ function eventHtml() {
     ${pushReady() && ev.remind != null ? `<div class="line"><span>Reminder</span><strong>${esc(REMINDS.find((x) => x.v === ev.remind)?.label || '')}</strong></div>` : ''}
     ${ev.movedFrom ? `<div class="line"><span>Moved from</span><strong>${esc(shortDay(ev.movedFrom))}</strong></div>` : ''}
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
-    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
+    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
+    ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
   if (st.helper) return `<main class="screen">${head}<p class="small muted">This is a helper phone. Changes are made on her phone for now.</p></main>`;
   if (st.moving) {
     const m = st.moveDraft;
@@ -1132,11 +1204,17 @@ function eventHtml() {
 
 // Calendar actions. Returns true when it handled the tap.
 async function calendarAction(act, b) {
-  const MUTATING = ['addOn', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'];
+  const MUTATING = ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'];
   if (st.helper && MUTATING.includes(act)) { toast('This is a helper phone. Changes are made on her phone for now.'); return true; }
   switch (act) {
     case 'calDay': st.calDay = b.dataset.d; render(); return true;
+    case 'calView': st.calView = b.dataset.v; render(); return true;
+    case 'calWeek': {
+      const d = addDays(st.calDay || today(), 7 * Number(b.dataset.n));
+      st.calDay = d; st.calMonth = d.slice(0, 7); render(); return true;
+    }
     case 'calToday': st.calDay = today(); st.calMonth = today().slice(0, 7); render(); return true;
+    case 'calDayAdd': st.calDay = b.dataset.d; st.addDate = b.dataset.d; set({ screen: 'add' }); return true;
     case 'calMonth': {
       const m = st.calMonth || today().slice(0, 7);
       const n = addMonths(m, Number(b.dataset.n));
@@ -1145,7 +1223,17 @@ async function calendarAction(act, b) {
     }
     case 'addOn': st.addDate = b.dataset.d; set({ screen: 'add' }); return true;
     case 'addKind': st.draft = newDraft(b.dataset.k, st.addDate || today()); set({ screen: 'edit', msg: '' }); return true;
-    case 'pickTitle': st.draft.title = b.dataset.t; render(); return true;
+    case 'pickTitle': {
+      st.draft.title = b.dataset.t;
+      // The doctor last used with this title comes with it, unless she already picked one.
+      if (!st.draft.contactId) st.draft.contactId = contactForTitle(st.events, b.dataset.t, new Set(st.contacts.map((c) => c.id)));
+      render(); return true;
+    }
+    case 'pickContact': pickContact(b.dataset.id); render(); return true;
+    case 'newContactForEvent': {
+      st.cdraft = { ...contacts.emptyContact(st.draft.kind === 'appointment' ? 'doctor' : 'person'), id: null };
+      st.cReturn = 'edit'; set({ screen: 'contactEdit', msg: '' }); return true;
+    }
     case 'pickDate': st.draft.date = b.dataset.d; render(); return true;
     case 'pickRepeat': st.draft.repeat = b.dataset.r; render(); return true;
     case 'saveEvent': await saveDraft(); return true;
@@ -1155,7 +1243,7 @@ async function calendarAction(act, b) {
       const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
       const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
       await putEvent(r.id, mark(before, date, status));
-      if (status === 'done' && before.kind === 'appointment' && !before.repeat && st.screen === 'today') st.offerNext = { kind: before.kind, title: before.title, time: before.time, remind: before.remind ?? null, notes: before.notes || '' };
+      if (status === 'done' && before.kind === 'appointment' && !before.repeat && st.screen === 'today') st.offerNext = { kind: before.kind, title: before.title, time: before.time, remind: before.remind ?? null, notes: before.notes || '', contactId: before.contactId || null };
       remindersChanged();
       if (status === 'planned') return render(), true;
       offerUndo(status === 'done' ? `${before.title}: done.` : `${before.title}: cancelled.`, async () => { await putEvent(r.id, before); st.offerNext = null; remindersChanged(); });
@@ -1184,7 +1272,7 @@ async function calendarAction(act, b) {
     }
     case 'editEvent': {
       const r = evById(st.occ.id), ev = r.data;
-      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '' };
+      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null };
       set({ screen: 'edit', msg: '' }); return true;
     }
     case 'delOne': {
@@ -1268,7 +1356,7 @@ async function turnOnReminders() {
   await store.setMeta('remindersOn', true);
   st.remindersOn = true;
   await uploadReminders(true);
-  toast('Reminders are on for this phone.');
+  toast(st.helper ? 'Alerts are on for this phone.' : 'Reminders are on for this phone.');
   return openReminders();
 }
 
@@ -1279,16 +1367,27 @@ async function turnOffReminders() {
   await store.setMeta('remindersOn', false);
   st.remindersOn = false;
   navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
-  toast('Reminders are off for this phone.');
+  toast(st.helper ? 'Alerts are off for this phone.' : 'Reminders are off for this phone.');
   return openReminders();
 }
 const BLOCKED = 'Chrome is blocking notifications for Lifehack. In Chrome, tap the icon left of the address, then Permissions → Notifications → Allow. Then tap Turn on again.';
 
 function remindersHtml() {
   if (!st.synced) return `<main class="screen"><section class="card"><p>Reminders need syncing, which isn't turned on yet.</p></section></main>`;
-  if (st.helper) return `<main class="screen"><section class="card"><p>Reminders go to her phones. Helper alerts come later.</p></section></main>`;
   const r = st.remindStatus, on = st.remindersOn && r?.subscribed;
   const blocked = canPush() && Notification.permission === 'denied';
+  // A helper's phone gets alerts about her phones instead of her reminders (Fix 19).
+  if (st.helper) return `<main class="screen">
+    <section class="card stack"><p class="label">This phone</p>
+      <div class="big" style="font-size:var(--text-lg)">${on ? 'Alerts are on' : 'Alerts are off'}</div>
+      <p class="muted">${on ? 'This phone gets an alert' : 'Turn them on to get an alert'} when one of her phones hasn't synced in 2 days, or a reminder didn't reach it. Her own reminders go to her phones only.</p>
+      ${blocked ? `<p class="bad">${esc(BLOCKED)}</p>` : ''}
+      ${on ? '<button class="btn main" data-act="remindTest">Send me a test alert</button><button class="btn2" data-act="remindOff">Turn off on this phone</button>'
+        : '<button class="btn main" data-act="remindOn">Turn on alerts</button>'}</section>
+    ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
+    <section class="note small">For alerts to arrive on time, turn off battery saving for Chrome: phone <strong>Settings → Apps → Chrome → Battery → Unrestricted</strong>.</section>
+    <p class="small muted">Alerts say only that something needs a look, because they pass through Google. Open Lifehack, then <strong>Her phones</strong>, to see which phone and why.</p>
+  </main>`;
   return `<main class="screen">
     <section class="card stack"><p class="label">This phone</p>
       <div class="big" style="font-size:var(--text-lg)">${on ? 'Reminders are on' : 'Reminders are off'}</div>
@@ -1301,6 +1400,269 @@ function remindersHtml() {
     ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
     <section class="note small">For reminders to arrive on time, turn off battery saving for Chrome: phone <strong>Settings → Apps → Chrome → Battery → Unrestricted</strong>.</section>
     <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am", because they pass through Lifehack's server. Open Lifehack to see the rest.</p>
+  </main>`;
+}
+
+// ---------- contacts (Phase 1, Fix 11c) ----------
+// Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
+// Encrypted records like everything else. Helper phones can look; changes are made on her phone.
+async function loadContacts() { st.contacts = await store.all('contacts'); }
+const contactById = (id) => (id ? st.contacts?.find((r) => r.id === id) : null);
+
+function pickContact(id) {
+  const c = contactById(id);
+  st.draft.contactId = c ? c.id : null;
+  // An empty title takes the name, so a doctor visit is one tap: "Dr. Patel".
+  if (c && !st.draft.title.trim()) st.draft.title = c.data.name;
+}
+
+// "Who with?" on the Add screen: the most used first, as one-tap chips.
+function whoWithHtml(d) {
+  const list = contacts.pickerOrder(st.contacts, st.events, d.kind);
+  const top = list.slice(0, 6);
+  const picked = contactById(d.contactId);
+  if (picked && !top.some((c) => c.id === picked.id)) top.unshift(picked);
+  const chips = top.map((c) => `<button class="chip" data-act="pickContact" data-id="${esc(c.id)}" aria-pressed="${d.contactId === c.id}">${esc(c.data.name)}</button>`).join('');
+  const more = list.length > top.length
+    ? `<select id="evcontact" class="input" aria-label="Someone else"><option value="">Someone else…</option>${list.filter((c) => !top.includes(c)).map((c) => `<option value="${esc(c.id)}">${esc(c.data.name)}</option>`).join('')}</select>` : '';
+  return `<section class="card stack"><p class="label">Who with?${d.kind === 'appointment' ? '' : ' (if anyone)'}</p>
+    ${list.length ? `<div class="chips">${chips}${d.contactId ? '<button class="chip" data-act="pickContact" data-id="">No one</button>' : ''}</div>${more}` : '<p class="muted small" style="margin:0">Add a doctor once, and Call, Text and Directions show on every visit.</p>'}
+    <button class="btn2" data-act="newContactForEvent">${icon('plus', 22)} Someone new</button></section>`;
+}
+
+// The card on an appointment and on a contact's own screen. Buttons are real links, so the
+// phone opens its dialer, Messages, email, Google Maps or Chrome.
+function contactCardHtml(r, { open = false } = {}) {
+  const c = r.data, sub = contacts.subtitle(c), addr = contacts.addressText(c.address);
+  const link = (href, ic, label, extra = '') => href ? `<a class="btn2 linkbtn" href="${esc(href)}"${extra}>${icon(ic, 22)}<span>${esc(label)}</span></a>` : '';
+  const ext = ' target="_blank" rel="noopener noreferrer"';
+  const btns = [
+    link(contacts.telLink(c), 'phone', 'Call'),
+    link(contacts.smsLink(c), 'chat', 'Text'),
+    link(contacts.mailLink(c), 'mail', 'Email'),
+    link(contacts.mapsLink(c), 'pin', 'Directions', ext),
+  ].filter(Boolean).join('');
+  const portals = (c.portals || []).map((p) => `<a class="btn2 linkbtn portal" href="${esc(p.url)}"${ext}>${icon('globe', 22)}<span>${esc(p.label)}<span class="host">${esc(contacts.portalHost(p.url))}</span></span></a>`).join('');
+  return `<section class="card stack">
+    ${open ? `<button class="icard plainbtn" data-act="openContact" data-id="${esc(r.id)}">${icon(c.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(c.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`
+      : sub ? `<div class="muted">${esc(sub)}</div>` : ''}
+    ${c.phone ? `<div class="line"><span>Phone</span><strong>${esc(c.phone)}</strong></div>` : ''}
+    ${addr ? `<div class="line"><span>Address</span><strong style="text-align:right">${esc(addr)}</strong></div>` : ''}
+    ${btns ? `<div class="linkgrid">${btns}</div>` : ''}
+    ${portals ? `<div class="stack">${portals}</div><p class="small muted" style="margin:0">Your portal password stays in Chrome's password manager, never in Lifehack.</p>` : ''}
+  </section>`;
+}
+
+function contactListHtml() {
+  const list = contacts.search(st.contacts, st.contactSearch || '');
+  if (!list.length) return `<p class="muted">${st.contacts.length ? 'No one by that name.' : 'No contacts yet.'}</p>`;
+  return list.map((r) => {
+    const sub = contacts.subtitle(r.data);
+    return `<button class="icard" data-act="openContact" data-id="${esc(r.id)}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(r.data.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`;
+  }).join('');
+}
+
+function contactsHtml() {
+  return `<main class="screen">
+    ${st.contacts.length > 6 ? `<input id="csearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${esc(st.contactSearch || '')}" autocomplete="off">` : ''}
+    <div class="stack" id="clist">${contactListHtml()}</div>
+    ${st.helper ? '<p class="small muted">This is a helper phone. Contacts are added on her phone for now.</p>' : `<button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button>`}
+  </main>`;
+}
+
+function contactHtml() {
+  const r = contactById(st.contactId);
+  if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
+  const c = r.data;
+  const t = today();
+  const next = expand(st.events.filter((e) => e.data.contactId === r.id), t, addDays(t, 365)).filter((o) => o.status === 'planned').slice(0, 3);
+  return `<main class="screen">
+    ${contactCardHtml(r)}
+    ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${esc(c.notes)}</div></section>` : ''}
+    ${next.length ? `<section class="card"><p class="label">Coming up</p>${next.map((o) => evRow(o, true)).join('')}</section>` : ''}
+    ${st.helper ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
+  </main>`;
+}
+
+function contactEditHtml() {
+  const c = st.cdraft;
+  const kinds = contacts.CONTACT_KINDS.map((k) => `<button class="chip" data-act="cKind" data-k="${k.id}" aria-pressed="${c.kind === k.id}">${esc(k.label)}</button>`).join('');
+  const inList = contacts.SPECIALTIES.includes(c.specialty);
+  const own = c.ownSpecialty || (c.specialty && !inList);
+  const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const field = (f, label, v, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-cf="${f}" value="${esc(v)}" autocomplete="off" ${attrs}></label>`;
+  const portals = c.portals.length ? c.portals : [];
+  const portalRows = portals.map((p, i) => `<div class="stack portalrow">
+      <select class="input" data-cf="portals.${i}.label" aria-label="What the link is for">${[...new Set([...contacts.PORTAL_LABELS, p.label].filter(Boolean))].map((l) => `<option ${l === p.label ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <input class="input" data-cf="portals.${i}.url" value="${esc(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
+      <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
+  return `<main class="screen">
+    ${c.id ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
+    ${field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
+    ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
+      ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
+    ${c.kind !== 'person' ? field('office', 'Office or business name', c.office) : ''}
+    ${field('phone', 'Phone', c.phone, 'type="tel" inputmode="tel"')}
+    <label class="row check"><input type="checkbox" data-cf="canText" ${c.canText ? 'checked' : ''}> <span>This number takes text messages</span></label>
+    ${field('email', 'Email', c.email, 'type="email" inputmode="email" autocapitalize="off" spellcheck="false"')}
+    <section class="card stack"><p class="label">Address, for Directions</p>
+      ${field('address.street', 'Street', c.address.street)}
+      ${field('address.city', 'City', c.address.city)}
+      <div class="row">${field('address.state', 'State', c.address.state, 'maxlength="20"')}${field('address.zip', 'Zip', c.address.zip, 'inputmode="numeric" maxlength="10"')}</div></section>
+    ${c.kind !== 'person' ? `<section class="card stack"><p class="label">Website links</p>
+      <p class="small muted" style="margin:0">From the office's card, paper or email: a patient portal, online scheduling or bill pay. Only secure (https) links.</p>
+      ${portalRows}
+      ${portals.length < 3 ? `<button class="btn2" data-act="cPortalAdd">${icon('plus', 22)} Add a link</button>` : ''}</section>` : ''}
+    <label class="stack"><span class="label">Notes</span><textarea class="input" data-cf="notes" rows="3">${esc(c.notes)}</textarea></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="saveContact">Save</button>
+    <button class="btn2" data-act="cancelContact">Cancel</button>
+  </main>`;
+}
+
+// Typing into the contact form: "address.city", "portals.0.url" and so on.
+function setDraftField(path, value) {
+  const keys = path.split('.');
+  let o = st.cdraft;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys[keys.length - 1]] = value;
+}
+
+async function contactAction(act, b) {
+  const MUTATING = ['newContact', 'editContact', 'deleteContact', 'saveContact'];
+  if (st.helper && MUTATING.includes(act)) { toast('This is a helper phone. Changes are made on her phone for now.'); return true; }
+  switch (act) {
+    case 'openContact': st.contactId = b.dataset.id; st.contactBack = st.screen === 'event' ? 'event' : 'contacts'; set({ screen: 'contact' }); return true;
+    case 'newContact': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
+    case 'editContact': {
+      const r = contactById(st.contactId);
+      st.cdraft = { ...contacts.emptyContact(r.data.kind), ...structuredClone(r.data), id: r.id };
+      st.cReturn = 'contact'; set({ screen: 'contactEdit', msg: '' }); return true;
+    }
+    case 'cKind': {
+      const k = b.dataset.k;
+      st.cdraft.kind = k;
+      if (k !== 'doctor') { st.cdraft.specialty = ''; st.cdraft.ownSpecialty = false; }
+      render(); return true;
+    }
+    case 'cPortalAdd': st.cdraft.portals.push({ label: contacts.PORTAL_LABELS[0], url: '' }); render(); return true;
+    case 'cPortalRemove': st.cdraft.portals.splice(Number(b.dataset.i), 1); render(); return true;
+    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'contact' ? 'contact' : 'contacts', msg: '' }); return true; }
+    case 'saveContact': {
+      const { id, ownSpecialty, ...draft } = st.cdraft;
+      if (ownSpecialty && !draft.specialty.trim()) draft.specialty = 'Other';
+      const { contact, problems } = contacts.tidy(draft);
+      if (problems.length) return set({ msg: problems[0] }), true;
+      const newId = await store.put('contacts', contact, id ? { id } : {});
+      const i = st.contacts.findIndex((r) => r.id === newId);
+      if (i >= 0) st.contacts[i] = { ...st.contacts[i], data: contact }; else st.contacts.push({ id: newId, table: 'contacts', data: contact });
+      const back = st.cReturn;
+      st.cdraft = null;
+      toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);
+      if (back === 'edit' && st.draft) { pickContact(newId); return set({ screen: 'edit', msg: '' }), true; }
+      st.contactId = newId; st.contactBack = 'contacts';
+      set({ screen: 'contact', msg: '' }); return true;
+    }
+    case 'deleteContact': {
+      const r = contactById(st.contactId), before = r.data;
+      await store.remove(r.id);
+      st.contacts = st.contacts.filter((x) => x.id !== r.id);
+      set({ screen: 'contacts' });
+      // Her calendar items keep their titles; they just stop showing the card.
+      offerUndo(`Deleted ${before.name}.`, async () => {
+        await store.put('contacts', before, { id: r.id });
+        st.contacts.push({ id: r.id, table: 'contacts', data: before });
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+// ---------- know when something breaks (Fix 19) ----------
+// Problems on her phone go into a short log: the screen and the error, never her data.
+// It's kept on this phone, and her phones also save it as an encrypted record so the helper's
+// phone can show it under Her phones.
+const MAX_PROBLEMS = 30;
+// The screen, in words the helper knows.
+const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet' };
+async function logProblem(message) {
+  try {
+    const text = String(message || 'Unknown error').replace(/\s+/g, ' ').slice(0, 140);
+    const list = (await store.getMeta('problems')) || [];
+    const last = list[list.length - 1];
+    if (last && last.error === text && last.screen === (SCREEN_WORDS[st.screen] || st.screen)) { last.n = (last.n || 1) + 1; last.at = Date.now(); }
+    else list.push({ at: Date.now(), screen: SCREEN_WORDS[st.screen] || st.screen, error: text, n: 1 });
+    await store.setMeta('problems', list.slice(-MAX_PROBLEMS));
+    await store.setMeta('problemsDirty', true);
+    clearTimeout(problemTimer);
+    problemTimer = setTimeout(() => flushProblems(), 5000);
+  } catch { /* never let the log cause a problem */ }
+}
+let problemTimer = null;
+async function flushProblems() {
+  try {
+    if (!store.isUnlocked() || st.helper || !(await store.getMeta('problemsDirty'))) return;
+    const id = await store.getMeta('serverDeviceId');
+    if (!id) return;
+    await store.put('problems', { deviceId: id, version: APP_VERSION, entries: (await store.getMeta('problems')) || [] }, { id: 'problems-' + id });
+    await store.setMeta('problemsDirty', false);
+  } catch { /* tried again at the next unlock */ }
+}
+window.addEventListener('error', (e) => logProblem(e.message));
+window.addEventListener('unhandledrejection', (e) => logProblem(e.reason?.message || String(e.reason)));
+
+// The helper's screen: each of her phones with last sync, app version, reminders and problems.
+async function loadHerPhones() {
+  try {
+    const token = await store.getMeta('token');
+    const [{ devices }, status, problems] = await Promise.all([
+      account.api('/api/devices', { token }), account.api('/api/reminders', { token }), store.all('problems'),
+    ]);
+    st.her = { devices: devices.filter((d) => d.kind === 'owner'), status, problems: Object.fromEntries(problems.map((p) => [p.data.deviceId, p.data.entries || []])), at: Date.now(), error: '' };
+  } catch (e) { st.her = { ...(st.her || {}), error: serverError(e) }; }
+  if (['herPhones', 'today'].includes(st.screen)) render();
+}
+const STALE = 48 * 3600 * 1000;
+const herTrouble = (h) => (h?.devices || []).filter((d) => !d.lastSyncAt || Date.now() - d.lastSyncAt > STALE || (d.pushErrorAt && Date.now() - d.pushErrorAt < 7 * 24 * 3600 * 1000));
+
+function herSummaryHtml() {
+  const h = st.her;
+  if (!h?.devices) return '';
+  const bad = herTrouble(h);
+  return `<button class="icard ${bad.length ? 'warn' : ''}" data-act="herPhones">${icon('phone', 28)}<div class="body"><div class="title">${bad.length ? 'Check on her phone' : 'Her phones are fine'}</div>
+    <div class="muted">${bad.length ? `${bad.length === 1 ? 'One of her phones needs' : bad.length + ' of her phones need'} a look.` : `All ${h.devices.length === 1 ? 'synced' : h.devices.length + ' synced'} in the last 2 days.`}</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+function herPhonesHtml() {
+  const h = st.her;
+  if (!h) return '<main class="screen"><p class="muted">Loading…</p></main>';
+  if (!h.devices) return `<main class="screen"><p class="bad">${esc(h.error)}</p><button class="btn2" data-act="herPhones">Try again</button></main>`;
+  const cards = h.devices.map((d) => {
+    const stale = !d.lastSyncAt || Date.now() - d.lastSyncAt > STALE;
+    const probs = (h.problems[d.id] || []).slice(-5).reverse();
+    return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon('phone', 28)}<h2 style="margin:0;flex:1">${esc(d.name)}</h2></div>
+      <div class="line"><span>Last synced</span><strong class="${stale ? 'bad' : ''}">${d.lastSyncAt ? esc(when(d.lastSyncAt)) : 'Never'}</strong></div>
+      <div class="line"><span>Lifehack version</span><strong>${esc(d.appVersion || 'Not known yet')}${d.appVersion && d.appVersion !== APP_VERSION ? ` <span class="muted small">(this phone has ${esc(APP_VERSION)})</span>` : ''}</strong></div>
+      <div class="line"><span>Reminders</span><strong class="${d.pushOn ? '' : 'bad'}">${d.pushOn ? 'On' : 'Off'}</strong></div>
+      ${d.pushErrorAt ? `<div class="line"><span>Last reminder that didn't arrive</span><strong class="bad">${esc(when(d.pushErrorAt))}</strong></div>` : ''}
+      ${stale ? `<p class="note small" style="margin:0">Not synced in 2 days. Is the phone on, with Wi-Fi or data? Ask her to open Lifehack.</p>` : ''}
+      ${!d.pushOn ? `<p class="note small" style="margin:0">Reminders are off on this phone. On it: <strong>More → Settings → Reminders → Turn on reminders</strong>.</p>` : ''}
+      <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p>
+        ${probs.length ? probs.map((p) => `<div class="line small"><span>${esc(when(p.at))} · ${esc(p.screen)}${p.n > 1 ? ` · ${esc(p.n)} times` : ''}</span><strong style="text-align:right">${esc(p.error)}</strong></div>`).join('') : '<p class="muted small" style="margin:0">None.</p>'}</div>
+    </section>`;
+  }).join('');
+  const r = h.status;
+  return `<main class="screen">
+    ${cards || '<p class="muted">No phones of hers yet.</p>'}
+    <section class="card"><p class="label">Her reminders</p>
+      <div class="line"><span>Waiting to send</span><strong>${esc(r.queued)}</strong></div>
+      ${r.nextAt ? `<div class="line"><span>Next one</span><strong>${esc(when(r.nextAt))}</strong></div>` : ''}
+      <div class="line"><span>Sent in the last 7 days</span><strong>${esc(r.sentWeek)}</strong></div>
+      <div class="line"><span>Didn't arrive, last 7 days</span><strong class="${r.failedWeek ? 'bad' : ''}">${esc(r.failedWeek)}</strong></div></section>
+    <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">Alerts on this phone</div><div class="muted">${st.remindersOn ? 'On: you hear when her phone stops syncing or misses a reminder' : 'Off. Turn them on to hear when something breaks.'}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="small muted">Updated ${esc(when(h.at))}.</p>
+    <button class="btn2" data-act="herPhones">Check again</button>
   </main>`;
 }
 

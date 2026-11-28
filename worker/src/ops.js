@@ -15,7 +15,7 @@ import { schemaReady } from './gate.js';
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * 60 * 60;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET'];
-const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue'];
+const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts'];
 const enc = new TextEncoder();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +55,7 @@ export async function healthCheck(env) {
   const out = {
     d1: { bound: Boolean(env.DB), reachable: false, error: null },
     secrets: Object.fromEntries(SECRETS.map((s) => [s, Boolean(env[s])])),
-    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null,
+    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null,
   };
   if (!env.DB) return out;
   try {
@@ -81,13 +81,22 @@ export async function healthCheck(env) {
       const now = Date.now(), day = now - 24 * 3600 * 1000;
       out.reminders = await env.DB.prepare(
         `SELECT
-           (SELECT COUNT(*) FROM push_subscriptions) AS phones,
+           (SELECT COUNT(*) FROM push_subscriptions s JOIN devices d ON d.id = s.device_id WHERE d.kind = 'owner') AS phones,
            (SELECT COUNT(*) FROM push_subscriptions WHERE last_error_at > ?1) AS phonesFailing,
            (SELECT COUNT(*) FROM reminder_queue WHERE sent_at IS NULL) AS queued,
            (SELECT COUNT(*) FROM reminder_queue WHERE sent_at > ?1 AND failed = 0) AS sentDay,
            (SELECT COUNT(*) FROM reminder_queue WHERE sent_at > ?1 AND failed = 1) AS failedDay`).bind(day).first();
       const last = await env.DB.prepare("SELECT v FROM push_config WHERE k = 'lastRun'").first();
       out.reminders.lastRun = last ? JSON.parse(last.v).at : null;
+    }
+    if (present.has('helper_alerts')) {
+      const day = Date.now() - 24 * 3600 * 1000;
+      out.alerts = await env.DB.prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM push_subscriptions s JOIN devices d ON d.id = s.device_id WHERE d.kind = 'helper' AND d.removed_at IS NULL) AS helpers,
+           (SELECT COUNT(*) FROM helper_alerts WHERE kind = 'stale' AND sent_at > ?1) AS staleDay,
+           (SELECT COUNT(*) FROM helper_alerts WHERE kind = 'push' AND sent_at > ?1) AS pushDay,
+           (SELECT MAX(sent_at) FROM helper_alerts) AS lastAlert`).bind(day).first();
     }
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
@@ -179,6 +188,10 @@ async function dashboard(env, flash) {
     <tr><td>Reminders waiting to send</td><td>${esc(r.queued)}</td></tr>
     <tr><td>Sent / failed in the last 24 hours</td><td>${esc(r.sentDay)} / ${r.failedDay ? `<span class="bad">${esc(r.failedDay)}</span>` : '0'}</td></tr>
     <tr><td>Reminder sender last ran</td><td>${r.lastRun ? (cronLate ? `<span class="bad">${esc(ago(r.lastRun))}</span>` : esc(ago(r.lastRun))) : '<span class="muted">not yet</span>'}</td></tr>` : '';
+  const a = h.alerts;
+  const alertRows = a ? `<tr><td>Helper phones getting alerts</td><td>${a.helpers ? esc(a.helpers) : '<span class="bad">0</span>'}</td></tr>
+    <tr><td>Alerts in the last 24 hours: no sync in 2 days / a reminder didn't arrive</td><td>${esc(a.staleDay)} / ${esc(a.pushDay)}</td></tr>
+    <tr><td>Last alert sent</td><td>${esc(ago(a.lastAlert))}</td></tr>` : '';
   const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');
 
@@ -204,6 +217,8 @@ ${migrations.some((m) => m.state === 'orphaned') ? '<p class="bad">A migration i
 ${syncRows && !behind ? `<h2>Sync</h2><table>${syncRows}</table>` : ''}
 ${reminderRows ? `<h2>Reminders</h2><table>${reminderRows}</table>
 <p class="muted">The sender runs every 5 minutes. If it hasn't run in 20 minutes it shows in red: check <strong>Workers &amp; Pages → lifehack → Settings → Trigger Events</strong> in the Cloudflare dashboard for the 5-minute schedule.</p>` : ''}
+${alertRows ? `<h2>Helper alerts</h2><table>${alertRows}</table>
+<p class="muted">A helper phone turns these on in Lifehack: <strong>More → Settings → Alerts → Turn on alerts</strong>. Zero helper phones means nobody hears when her phone stops syncing.</p>` : ''}
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>
 <p class="muted">All devices together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);

@@ -14,3 +14,21 @@ Jen (the owner, who runs Lifehack and is Mom's only helper) has no terminal, CLI
 - **Health is on `/ops` too.** It shows counts and times only, never her records, device names or keys. New things worth watching go there, not in a log Jen would need a terminal to read.
 - **Cloudflare settings Jen must make** (creating the database, adding a secret) are written as dashboard click paths, with the exact names of menus and buttons, in the README. If Jen needs to send Claude a value (like a database ID), say exactly where on the page to find it. Claude then puts it in `wrangler.jsonc` and pushes.
 - **Before writing any instructions for Jen, check them for commands.** If a step seems to need one, find the dashboard or GitHub way, or have the Worker or a GitHub Action do it.
+
+## 2. End every session with a recap for Jen.
+
+The last message of each session has two short parts, in plain words, no code or file names:
+
+- **What she can do now.** Only things Mom can actually do in the app today: merged to `main` and deployed at lifehack.immotus.app. Say each as something she does ("Add a doctor visit that repeats every 3 months"), grouped by screen. Leave out anything not merged yet, built but hidden, planned, or behind the scenes (tests, sync code, `/ops`, migrations). If this session's work is waiting on a pull request, say so separately: "Once you merge it, she'll also be able to …".
+- **Next session.** What the next planned session should deliver, taken from the roadmap in `docs/PROPOSED-FIXES.md` (Fix 14) and README's "Still to come", again as things she'll be able to do, plus anything Jen has to do first (a merge, a dashboard step).
+
+Check the recap against the code on `main`, not against memory or the plan. Keep README's "What works now" in step with it.
+
+## 3. The prototype is the plan. Check it every session.
+
+The clickable prototype (`public/prototype/`, online at `/prototype/` and on claude.ai as "Lifehack Prototype") shows what Lifehack should look like and do.
+
+- **Before building anything, open the prototype** and build the app to match its screens, words and flow. If the app and the prototype disagree, ask Jen which is right before changing either.
+- **Every new request goes into the prototype too.** A change Jen asks for (a screen, a button, wording, a layout) is made in `public/prototype/proto.js` as well as, or before, the app, so the prototype always shows the full plan, built or not.
+- Rebuild it with `public/prototype/build.mjs` after changing it, click through it in a browser, and republish the claude.ai "Lifehack Prototype" page so Jen sees the same version on her phone.
+- Nothing in the prototype may be dropped by accident. When rebuilding a screen, keep everything it already shows unless Jen asked for it to go.
