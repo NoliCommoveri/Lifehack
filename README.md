@@ -41,14 +41,14 @@ Claude also runs them, plus a full run-through of setup, pairing and restore in 
 
 One Cloudflare Worker, **lifehack**, serves the app and the sync API from the same address:
 
-- App: https://lifehack.meta-suchon66.workers.dev
-- Phone check: https://lifehack.meta-suchon66.workers.dev/check
-- Prototype: https://lifehack.meta-suchon66.workers.dev/prototype/
+- App: https://lifehack.immotus.app
+- Phone check: https://lifehack.immotus.app/check
+- Prototype: https://lifehack.immotus.app/prototype/
 - API: `/api/health` answers `{"ok":true,"sync":true}` when sync is working.
 
-The Worker is connected to this GitHub repo, so merging a pull request into `main` on github.com deploys it. Cloudflare builds it from `wrangler.jsonc`. Other branches get preview addresses like `<branch>-lifehack.meta-suchon66.workers.dev`.
+The Worker is connected to this GitHub repo, so merging a pull request into `main` on github.com deploys it. Cloudflare builds it from `wrangler.jsonc`. Other branches get preview addresses on the account's `workers.dev` address (`<branch>-lifehack.….workers.dev`).
 
-Her fingerprint login is tied to the address. Moving to a custom domain later means setting fingerprint unlock up again on each device, so decide before her real setup.
+Her fingerprint login is tied to `lifehack.immotus.app`. Keep that address for good: changing it means setting fingerprint unlock up again on every device. (It moved there from `lifehack.meta-suchon66.workers.dev` on Nov 28, before her real setup, with its own database in the same Cloudflare account as `immotus.app`.)
 
 Her phone check (Galaxy S26 FE, Chrome 158) passed: fingerprint protection (PRF) works, PIN unlock 66 ms, Today 1 ms. Don't do her real setup until sync, pairing and restore are built; until then her data would live only in that phone's Chrome.
 
@@ -75,21 +75,21 @@ The two secrets:
 **3. Claude connects the database.** Claude adds the ID to `wrangler.jsonc` and opens a pull request. Merge it on github.com.
 
 **4. Check it.** Once it has deployed (a minute or two):
-1. Open https://lifehack.meta-suchon66.workers.dev/ops and sign in with `OPS_TOKEN`.
+1. Open https://lifehack.immotus.app/ops and sign in with `OPS_TOKEN`.
 2. The database tables are built by themselves the first time anything asks, and opening /ops counts. The page should say **Database is up to date. Sync is working.**
 
 **5. Setting up a phone for the first time** needs `SETUP_SECRET`, the setup code. On the phone, in Chrome:
-1. Open https://lifehack.meta-suchon66.workers.dev and tap **Set up Lifehack for the first time**.
+1. Open https://lifehack.immotus.app and tap **Set up Lifehack for the first time**.
 2. Type or paste `SETUP_SECRET` into **Enter the setup code** and tap **Continue**. A wrong code stops here, before anything is saved.
 3. Choose a PIN, and so on.
 
-(A link with the code on the end, `https://lifehack.meta-suchon66.workers.dev/#invite=` followed by `SETUP_SECRET`, skips step 2.) Setup only finishes once the server has her household. If the server can't be reached, it says so, saves nothing, and offers **Try again**.
+(A link with the code on the end, `https://lifehack.immotus.app/#invite=` followed by `SETUP_SECRET`, skips step 2.) Setup only finishes once the server has her household. If the server can't be reached, it says so, saves nothing, and offers **Try again**.
 
 (Cloudflare sometimes renames menus. If a name above doesn't match, look for the closest one, or tell Claude what you see.)
 
 ## Ops page (/ops)
 
-https://lifehack.meta-suchon66.workers.dev/ops is your control page. It's the same setup as KennelOS. You sign in with `OPS_TOKEN`, and it runs no scripts.
+https://lifehack.immotus.app/ops is your control page. It's the same setup as KennelOS. You sign in with `OPS_TOKEN`, and it runs no scripts.
 - **Database updates:** when a new version deploys, its database updates apply by themselves on the first request (all or nothing). /ops lists each one as applied, pending, drifted or orphaned. If one is still **pending**, it failed. Syncing pauses (the app says "being updated") and nothing is lost. Tap **Apply pending** to run it again and see the error, then tell Claude.
 - **Health:**
   - whether the database is connected

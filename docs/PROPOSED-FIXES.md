@@ -8,7 +8,7 @@ Each fix gives the problem, the proposed replacement text or spec, the data mode
 - **PIN:** stays on the phone (Fix 6).
 - **Second tithe:** rolls over to the next year, and can pay for any holy day, not just the Feast (Fix 13).
 - **Platform:** a JavaScript web app, installed from Chrome. No native Android build.
-- **Address:** `lifehack.meta-suchon66.workers.dev` (`lifehack.pages.dev` was taken). One Cloudflare Worker serves the app and the sync API at `/api/`, so there's no separate API address or cross-site setup. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
+- **Address:** `lifehack.immotus.app` (moved Nov 28 from `lifehack.meta-suchon66.workers.dev`, before her real setup). One Cloudflare Worker serves the app and the sync API at `/api/`, so there's no separate API address or cross-site setup. Her passkey is tied to this address, so moving to a custom domain later means setting up fingerprint unlock again on each device.
 - **Her phone:** Samsung Galaxy S26 FE. Jen's phone is also a Samsung.
 - **Home:** zip 37363 (Ooltewah, TN), time zone America/New_York.
 - **Tithes come from take-home pay.** She types the take-home amount of each paycheck; Lifehack never works out take-home from gross. There's no gross-or-net setting.

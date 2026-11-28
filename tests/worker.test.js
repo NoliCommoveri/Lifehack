@@ -4,7 +4,7 @@ import worker from '../worker/src/index.js';
 import { fakeD1 } from './fake-d1.js';
 import { applyPending } from '../worker/src/migrate.js';
 
-const ORIGIN = 'https://lifehack.meta-suchon66.workers.dev';
+const ORIGIN = 'https://lifehack.immotus.app';
 function setup() {
   const env = { DB: fakeD1(), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: ORIGIN };
   const migrated = applyPending(env.DB); // as Jen's Apply pending on /ops would

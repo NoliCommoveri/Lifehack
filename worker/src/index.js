@@ -51,7 +51,7 @@ export default {
 function corsHeaders(request, env) {
   const origin = request.headers.get('Origin');
   const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim());
-  const ok = origin && (allowed.includes(origin) || /^https:\/\/([a-z0-9-]+-)?lifehack\.meta-suchon66\.workers\.dev$/.test(origin));
+  const ok = origin && (allowed.includes(origin) || /^https:\/\/([a-z0-9-]+-)?lifehack\.[a-z0-9-]+\.workers\.dev$/.test(origin));
   return ok ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Setup-Secret', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', Vary: 'Origin' } : { Vary: 'Origin' };
 }
 function json(body, status = 200, headers = {}) {
