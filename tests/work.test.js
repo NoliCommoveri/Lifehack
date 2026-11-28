@@ -105,3 +105,15 @@ test('each schedule has its own workdays (older ones mean Mon–Fri)', async () 
   assert.equal(daysText([0, 1, 2, 3, 4]), 'Sun–Thu');
   assert.equal(daysText([4, 5]), 'Thu, Fri');
 });
+
+import { holyEveCheck } from '../public/js/core/work.js';
+test('holy-day evening: asks to use her earliest schedule when work ends after the stop time', () => {
+  // Wed 10/04/2028, the evening before the Feast of Tabernacles: sunset about 7:20 pm.
+  const late = { id: 'L', start: '11:00', end: '20:00', why: 'week' };
+  const r = holyEveCheck('2028-10-04', { shift: late, templates: [...T, late], home: HOME, bufferMinutes: 20 });
+  assert.equal(r.ask, true); assert.equal(r.earliest.id, 'A'); assert.equal(r.tooLate, false);
+  assert.equal(holyEveCheck('2028-10-04', { shift: { ...T[0], why: 'week' }, templates: T, home: HOME, bufferMinutes: 20 }).ask, false); // ends in time
+  assert.equal(holyEveCheck('2028-10-04', { shift: { ...late, why: 'changed' }, templates: [...T, late], home: HOME, bufferMinutes: 20 }).ask, false);
+  assert.equal(holyEveCheck('2028-10-04', { shift: null, templates: T, home: HOME, bufferMinutes: 20 }).ask, false);
+  assert.equal(holyEveCheck('2027-10-15', { shift: late, templates: [...T, late], home: HOME, bufferMinutes: 20 }).ask, false); // Fridays: winter Fridays
+});

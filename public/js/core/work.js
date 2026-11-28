@@ -59,6 +59,17 @@ export function winterCheck(fridayISO, { templates, week, winterFridays, home, b
   return { ask: null, cutoff: c };
 }
 
+// The evening before a holy day (Fix 11): if that day's work ends after her stop time (sunset
+// minus buffer), ask to use her earliest schedule that day. Fridays are left to winter Fridays,
+// and a day she already changed by hand is never asked about.
+export function holyEveCheck(eveISO, { shift, templates, home, bufferMinutes }) {
+  if (!shift || shift.why === 'changed' || weekday(eveISO) === 5 || weekday(eveISO) === 6) return { ask: false };
+  const c = cutoff(eveISO, { ...home, bufferMinutes }), earliest = earliestTemplate(templates);
+  if (!c || !earliest || shift.end <= c.stopBy) return { ask: false, cutoff: c };
+  if (earliest.end >= shift.end) return { ask: false, tooLate: true, cutoff: c };
+  return { ask: true, cutoff: c, earliest, tooLate: earliest.end > c.stopBy };
+}
+
 // ---------- breaks and lunch ----------
 // Starting point until she sets her own (Work → Breaks and lunch). Minutes after start.
 export const DEFAULT_BLOCKS = [

@@ -4,7 +4,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off) and 3 (meds, blood sugar, Help and helper edits) and 4 (Money) done.** Phase 5 (Tithes and holy days) is next.
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money) and 5 (Tithes and holy days) done.** Phase 6 (records and extras) is next.
 
 ## What works now
 
@@ -74,10 +74,22 @@ Removing a device doesn't change the household key yet (see Still to come), so r
 - **Payoff calculator:** how much ($500, $1,000, $2,500 or her own amount), which card and how many months (3 to 24) gives the monthly payment, the payoff date and the interest, worked month by month so a special rate that ends partway is counted right, with a note on how much would be left when it ends. **Best card for this** names the card with the least interest and why.
 - **Today's Bills card** shows what's still due before payday and how many are past due. Bills also show on the calendar on the day they're due, and in Coming up.
 
+### Phase 5 (Tithes and holy days)
+
+- **Tithes** (More → Tithes, and a card on Today): the first time, she types the second tithe she has now and the first tithe paid so far this tithe year. After that, every paycheck she records in **I got paid** adds 10% to each.
+- **Second tithe** is one running number that never resets: what she started with (or carried from last year), saved this year, spent this year and anything from her own money. Tap it for every paycheck and expense behind it; an expense can be deleted, with Undo.
+- **First tithe paid this year** starts again at $0 each tithe year (the day after the Last Great Day to the next one, from COGWA's dates). The morning after the Last Great Day, Today says "A new tithe year started. Your second tithe carried over: $…".
+- **Holy day plan:** Passover, Unleavened Bread, Pentecost, Trumpets, Atonement and the Feast (with the Last Great Day), each with what she plans to spend, about how much she'll have by then (counting 10% of her last 3 paychecks for each payday still to come), and **Not planned yet**, amber if the plan is more than she'll have. A new tithe year's plan starts as a copy of last year's.
+- **Feast plan:** by dollars or by percent of a Feast total (switching keeps her numbers). Lodging, Food, Travel, Entertainment, Gifts and Other, plus her own; rename or remove any but Other. Removing one moves what she spent on it to Other, with Undo.
+- **Second tithe expense:** from Tithes, or **+ Second tithe expense** on any holy day on the calendar. The holy day is already picked (the one going on, or this year's Feast), then a Feast category, the amount on a big number pad, and Save, with an optional note. If it's more than she has left, it says so, and the extra is saved as from her own money. It's never blocked.
+- **At the Feast** (from 2 days before through the Last Great Day), Tithes shows **Second tithe left** with each category's spent of planned, and Today says "Feast, day 3 · $612 left".
+- **Holy days on the calendar:** each holy day, and each day of the Feast and of Unleavened Bread, on the month, the week, the day list and Coming up.
+- **Holy-day evenings** (Fix 11): up to a week ahead, if work the evening before a holy day ends after her stop time, Today and Work ask "Use your earliest schedule that day?" Yes changes only that day.
+
 ## Still to come
 
 - **Removing a helper's phone re-keys her information** (Fix 7), so a removed phone can't read anything she adds afterwards. Until then, remove only devices that never got the key, or ones you trust deleted it.
-- **With the holy days (Fix 11):** when the evening before a holy day is a workday that ends after her stop time, Lifehack asks to use her earliest schedule that day.
+- **Receipt photos** for second tithe expenses, and **Money → Spending by event** ("Feast 2027 · $40 from my own money"), with Phase 6's event expenses.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
 - **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
@@ -102,9 +114,10 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - medicines: run-out days (early refills, half tablets, month ends, leap years), refill reminders with generic words, the list order
 - blood sugar: readings, her range and alert numbers, the 14-day average and in-range count
 - the Help button (screen name only, to helper phones only), helper edits, and the activity list's words
+- tithes: tithe years from the Last Great Day, the balance and carry-over, a Feast expense logged late, "from my own money", the plan in dollars and percent (adding up to the cent, and switching back), categories, the projection by each holy day, the Feast countdown; the holy-day evening question
 - the Worker's database code, restore and pairing
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, and a helper's phone making changes that show in her Activity), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, and the holy-day evening question), before pushing.
 
 ## Online
 
