@@ -18,6 +18,10 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 Not yet: pairing a second device and the helper phone, restoring on a wiped phone from the server, the reminder queue and push, QR on the recovery sheet. These are the rest of Phase 0.
 
+## Prototype to show her
+
+`prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. After changing it, run `node prototype/build.mjs`. Once Pages is set up it's at `lifehack.pages.dev/prototype/`.
+
 ## Run the tests
 
 ```
