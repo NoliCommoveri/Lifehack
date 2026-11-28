@@ -720,7 +720,7 @@ root.addEventListener('click', async (e) => {
         return set({ screen: 'recovery', recoveryText: text, sheetReprint: true });
       } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
     }
-    if (act === 'help') return toast('The Help button will send Jen a message once Jen's phone is added.');
+    if (act === 'help') return toast("The Help button will send Jen a message once Jen's phone is added.");
     if (act === 'pickWeek') { await chooseWeek(b.dataset.id); return render(); }
     if (act === 'editPreset') return set({ screen: 'preset', editPreset: b.dataset.id });
     if (act === 'clearPreset') { const p = st.work.presets.find((x) => x.id === st.editPreset); p.start = ''; p.end = ''; await saveWork(); return render(); }

@@ -15,3 +15,18 @@ test('the service worker only removes itself until the end of the build', () => 
   assert.match(sw, /unregister\(\)/);
   assert.doesNotMatch(sw, /addEventListener\('fetch'/);
 });
+
+// Every app script must parse, or the app sticks on "Opening…" (a stray apostrophe did once).
+test('every app script parses', async () => {
+  const { readdirSync, statSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const walk = (dir) => readdirSync(dir).flatMap((n) => {
+    const p = dir + '/' + n;
+    if (n === 'vendor') return [];
+    return statSync(p).isDirectory() ? walk(p) : /\.(m?js)$/.test(n) ? [p] : [];
+  });
+  const files = [...walk(fileURLToPath(root)), ...walk(fileURLToPath(new URL('../worker/', import.meta.url)))];
+  assert.ok(files.length > 10);
+  for (const f of files) execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
+});
