@@ -197,9 +197,9 @@ export function eventHtml() {
     ${pushReady() && ev.remind != null ? `<div class="line"><span>Reminder</span><strong>${esc(REMINDS.find((x) => x.v === ev.remind)?.label || '')}</strong></div>` : ''}
     ${ev.movedFrom ? `<div class="line"><span>Moved from</span><strong>${esc(shortDay(ev.movedFrom))}</strong></div>` : ''}
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
-    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
-    ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
-  // A Reminder is something at home (Jen, Nov 29): no expenses, and no Cancelled.
+    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
+  const who = contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : '';
+  // A Reminder is something at home (Jen, Nov 29): no expenses.
   const home = ev.kind === 'item';
   const costs = home ? '' : eventExpensesHtml(r.id, date, ev.title);
   if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
@@ -212,14 +212,18 @@ export function eventHtml() {
       ${ev.repeat ? '<p class="small muted">Only this one moves. The rest stay as they are.</p>' : ''}</section>
       <button class="btn main" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></main>`;
   }
+  // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens
+  // Reschedule and Cancel it.
   const acts = status === 'planned'
-    ? `<button class="btn main" data-act="occDone" data-id="${id}" data-d="${date}">Done</button>
-       <div class="row"><button class="btn2" data-act="occMove">Moved it</button>${home ? '' : `<button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancelled</button>`}</div>`
-    : `<button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button>`;
+    ? `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${date}">Done</button><button class="btn2" data-act="occChange" aria-expanded="${!!st.occChanging}">Change</button><button class="btn2" data-act="occNote" aria-expanded="${!!st.occNoting}">Note</button></div>
+       ${st.occChanging ? `<div class="row"><button class="btn2" data-act="occMove">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancel it</button></div>` : ''}`
+    : `<div class="row"><button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button><button class="btn2" data-act="occNote" style="flex:0 0 auto">Note</button></div>`;
+  const noteBox = st.occNoting ? `<section class="card stack"><label class="stack"><span class="label">Note${ev.repeat ? ' (for every one)' : ''}</span><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list">${esc(ev.notes || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="occNoteSave">Save</button><button class="btn2" data-act="occNote">Cancel</button></div></section>` : '';
   const del = ev.repeat
     ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
     : '<button class="btn2" data-act="delAll">Delete</button>';
-  return `<main class="screen">${head}${acts}${costs}<button class="btn2" data-act="editEvent">Change${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
+  return `<main class="screen">${head}${acts}${noteBox}${who}${costs}<button class="btn2" data-act="editEvent">Edit details${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
 }
 // Calendar actions. Returns true when it handled the tap.
 export async function calendarAction(act, b) {
@@ -256,7 +260,14 @@ export async function calendarAction(act, b) {
     case 'pickRepeat': st.draft.repeat = b.dataset.r; render(); return true;
     case 'saveEvent': await saveDraft(); return true;
     case 'cancelEdit': { const back = st.draft?.id ? 'event' : 'calendar'; st.draft = null; set({ screen: back, msg: '' }); return true; }
-    case 'openOcc': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
+    case 'occChange': st.occChanging = !st.occChanging; render(); return true;
+    case 'occNote': st.occNoting = !st.occNoting; render(); return true;
+    case 'occNoteSave': {
+      const r = evById(st.occ.id), notes = String(document.getElementById('evNote')?.value || '').trim().slice(0, 2000);
+      await putEvent(r.id, { ...r.data, notes }); st.occNoting = false;
+      toast(notes ? 'Note saved.' : 'Note taken off.'); render(); return true;
+    }
+    case 'openOcc': st.occChanging = false; st.occNoting = false; st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
     case 'occDone': case 'occCancel': case 'occPlanned': {
       const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
       const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
@@ -338,5 +349,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: calendarAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
+  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
 };

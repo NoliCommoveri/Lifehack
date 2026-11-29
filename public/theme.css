@@ -123,6 +123,9 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
 .tile { min-height: 6.2rem; border-radius: var(--radius); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; padding: 0.6rem; text-align: center; }
 .tile .ic { color: var(--accent-deep); }
+/* A calendar item: Done, Change and Note side by side (Jen, Nov 29). */
+.acts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.acts3 > button { padding: 0 0.4rem; white-space: nowrap; }
 /* Work: the week's start as one slim bar, and the tiles under today's work. */
 .weekbar { padding: 0.3rem var(--pad); }
 .worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
