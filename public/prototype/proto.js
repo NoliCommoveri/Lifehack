@@ -173,14 +173,14 @@ const turns = (b, iso) => Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4));
 function itemsOn(iso) {
   const out = [];
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
-  if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
-  else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
-  else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
+  if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work', iso });
+  else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work', iso });
+  else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work', iso });
   for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.who, sub: e.reason, ev: e, kind: 'event', status: st.marks[e.id] || 'planned' });
-  for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
+  for (const o of st.own) if (occurrences(o.rule, iso, iso).length && !(o.swaps || []).includes(iso)) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own', own: o, iso, status: (o.skips || []).includes(iso) ? 'skipped' : '' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
-  for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
-  for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert' });
+  for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
+  for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
@@ -552,9 +552,40 @@ function itemHtml(it) {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
   }
+  if (it.kind === 'work') return workItemHtml(it);
+  if (it.kind === 'own') return ownItemHtml(it);
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div><button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button></div>`;
-  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button></div>` : '';
+  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button></div>`
+    : it.bill ? `<div class="acts"><button class="btn2" data-act="billEdit" data-id="${it.bill.id}">Change</button></div>`
+    : it.kind === 'bday' ? `<div class="acts"><button class="btn2" data-go="birthdays">Change</button></div>`
+    : it.del ? `<div class="acts"><button class="btn2" data-act="delRemove" data-i="${st.deliveries.indexOf(it.del)}">Remove</button></div>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
+}
+
+// Work on the calendar: tap it for Take time off or Edit schedule, both on the Work screen.
+function workItemHtml(it) {
+  const open = st.workTap === it.iso;
+  const acts = open ? `<div class="acts">${it.sub === 'Company holiday' ? '' : it.title === 'Time off' ? `<button class="btn" data-go="timeoff">Change time off</button>` : `<button class="btn" data-act="ptoStart" data-d="${it.iso}">Take time off</button>`}<button class="btn2" data-act="workEdit" data-d="${it.iso}">Edit schedule</button><button class="btn2" data-act="workTap" data-d="">Close</button></div>` : '';
+  return `<div class="item"><button class="tapline" data-act="workTap" data-d="${open ? '' : it.iso}" aria-expanded="${open}"><span><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}</span><span class="muted">${esc(it.sub)}</span></span><span class="chev">${icon('chevron')}</span></button>${acts}</div>`;
+}
+
+// Something she added herself (Trash day). One time: Change or Delete. Repeating: Skip this one,
+// Change (this one only, or this and later) and Stop repeating. Skipped days stay, crossed out, with Undo.
+const OFTEN = [['One time', { freq: 'once' }], ['Every week', { freq: 'weekly' }], ['Every 2 weeks', { freq: 'weekly', interval: 2 }], ['Every month', { freq: 'monthly' }]];
+const oftenOf = (rule) => (OFTEN.find(([, r]) => r.freq === rule.freq && (r.interval || 1) === (rule.interval || 1)) || OFTEN[0])[0];
+function ownItemHtml(it) {
+  const o = it.own, repeats = o.rule.freq !== 'once', skipped = it.status === 'skipped';
+  const ed = st.ownEdit && st.ownEdit.id === o.id && st.ownEdit.iso === it.iso ? st.ownEdit : null;
+  let acts;
+  if (skipped) acts = `<div><span class="pill due">Skipped</span> <button class="link" data-act="ownUnskip" data-id="${o.id}" data-d="${it.iso}">Undo</button></div>`;
+  else if (ed) acts = `<section class="card stack" style="padding:0.8rem">
+      <label class="stack"><span class="label">What is it?</span><input id="oeTitle" class="input" value="${esc(ed.title)}"></label>
+      <label class="stack"><span class="label">What time?</span><input id="oeTime" type="time" class="input" value="${esc(ed.time)}"></label>
+      <span class="label">How often?</span><div class="chips">${OFTEN.map(([l]) => `<button class="chip" data-act="oeOften" data-r="${l}" aria-pressed="${ed.often === l}">${l}</button>`).join('')}</div>
+      ${repeats ? `<button class="btn" data-act="ownSave" data-scope="later">Save for this day and after</button><button class="btn2" data-act="ownSave" data-scope="one">Save for ${esc(dayName(it.iso))} only</button>` : `<button class="btn" data-act="ownSave" data-scope="all">Save</button>`}
+      <button class="btn2" data-act="ownEdit" data-id="">Cancel</button></section>`;
+  else acts = `<div class="acts">${repeats ? `<button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Skip this one</button>` : ''}<button class="btn2" data-act="ownEdit" data-id="${o.id}" data-d="${it.iso}">Change</button><button class="btn2" data-act="ownStop" data-id="${o.id}" data-d="${it.iso}">${repeats ? 'Stop repeating' : 'Delete'}</button></div>`;
+  return `<div class="item"><div class="when">${esc(it.time ? t12(it.time) : 'All day')}</div><div class="what" style="${skipped ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${acts}</div>`;
 }
 
 // The week, Sunday to Saturday like the month grid, with work hours on each day.
@@ -563,7 +594,7 @@ function weekHtml() {
   const rows = days.map((iso) => {
     const items = itemsOn(iso), work = items.find((x) => x.kind === 'work'), rest = items.filter((x) => x.kind !== 'work');
     return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(iso === TODAY ? 'Today · ' + dayName(iso) : dayName(iso))}</strong>
-        ${work ? `<div class="muted small">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</div>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
+        ${work ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</button>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
       ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
@@ -1912,6 +1943,31 @@ root.addEventListener('click', (e) => {
     case 'calView': st.calView = d.v; return render();
     case 'weekNav': st.sel = addDays(st.sel, Number(d.d)); st.calMonth = st.sel.slice(0, 7); return render();
     case 'weekOpen': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; return render();
+    case 'weekWork': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; st.workTap = d.d; render(); document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return;
+    case 'workTap': st.workTap = d.d || null; return render();
+    case 'workEdit': st.workTap = null; return go('work', { changeDay: d.d });
+    case 'ownSkip': { const o = st.own.find((x) => x.id === d.id); o.skips = [...(o.skips || []), d.d]; undoBar(`Skipped ${o.title} on ${dayName(d.d)}.`, () => { o.skips = o.skips.filter((x) => x !== d.d); }); return render(); }
+    case 'ownUnskip': { const o = st.own.find((x) => x.id === d.id); o.skips = (o.skips || []).filter((x) => x !== d.d); return render(); }
+    case 'ownStop': {
+      const o = st.own.find((x) => x.id === d.id), before = st.own.slice(), rule = { ...o.rule };
+      if (d.d <= o.rule.anchor) st.own = st.own.filter((x) => x !== o); else o.rule = { ...o.rule, until: addDays(d.d, -1) };
+      undoBar(o.rule.freq === 'once' ? `Deleted ${o.title}.` : `${o.title} stopped. Days before ${dayName(d.d)} stay.`, () => { st.own = before; o.rule = rule; });
+      return render();
+    }
+    case 'ownEdit': { const o = st.own.find((x) => x.id === d.id); st.ownEdit = o ? { id: o.id, iso: d.d, title: o.title, time: o.time, often: oftenOf(o.rule) } : null; return render(); }
+    case 'oeOften': st.ownEdit.title = document.getElementById('oeTitle')?.value || st.ownEdit.title; st.ownEdit.time = document.getElementById('oeTime')?.value || st.ownEdit.time; st.ownEdit.often = d.r; return render();
+    case 'ownSave': {
+      const ed = st.ownEdit, o = st.own.find((x) => x.id === ed.id), before = st.own.map((x) => ({ ...x }));
+      const title = document.getElementById('oeTitle')?.value.trim() || o.title, time = document.getElementById('oeTime')?.value || o.time;
+      const often = OFTEN.find(([l]) => l === ed.often)[1];
+      if (d.scope === 'one') { o.swaps = [...(o.swaps || []), ed.iso]; st.own.push({ id: 'o' + Date.now(), title, time, rule: { freq: 'once', anchor: ed.iso } }); }
+      else if (d.scope === 'all' || ed.iso <= o.rule.anchor) Object.assign(o, { title, time, rule: { ...often, anchor: ed.iso } });
+      else { o.rule = { ...o.rule, until: addDays(ed.iso, -1) }; st.own.push({ id: 'o' + Date.now(), title, time, rule: { ...often, anchor: ed.iso } }); }
+      st.ownEdit = null;
+      undoBar(`${title} changed.`, () => { st.own = before; });
+      return render();
+    }
+    case 'delRemove': { const before = st.deliveries.slice(), x = st.deliveries[Number(d.i)]; st.deliveries.splice(Number(d.i), 1); undoBar(`Removed ${x.d} for ${x.to}.`, () => { st.deliveries = before; }); return render(); }
     case 'mark': {
       const ev = st.events.find((x) => x.id === d.id), before = st.marks[d.id];
       if (d.s === 'planned') delete st.marks[d.id]; else st.marks[d.id] = d.s;
