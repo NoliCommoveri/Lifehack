@@ -13,7 +13,8 @@ import { newHouseholdKey } from '../public/js/core/crypto.js';
 import { createClock } from '../public/js/core/hlc.js';
 import { filesOf, droppedFiles, filesToForget } from '../public/js/core/photos.js';
 
-const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+// The screens: the router and every section file (Session 4 split them up).
+const app = [new URL('../public/js/app.js', import.meta.url), ...readdirSync(new URL('../public/js/screens/', import.meta.url)).map((f) => new URL('../public/js/screens/' + f, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
 const DAY = 24 * 3600 * 1000;
 const body = (fn) => { const i = app.indexOf(fn); return app.slice(i, app.indexOf('\n}\n', i)); };
 const caseOf = (name) => { const i = app.indexOf(`case '${name}':`); return app.slice(i, app.indexOf('\n    case ', i + 10)); };
@@ -92,7 +93,7 @@ test('lab report delete: asks whether the records go too, in the app and the pro
   assert.match(caseOf('labDeleteAll'), /await deleteLab\(r\)/);
   assert.match(body('async function deleteLab'), /and its records\./);
   // Only someone who may change things sees or uses it.
-  for (const a of ['labDeleteAll', 'labDeleteFile']) assert.match(app, new RegExp(`P6_EDITS = \\[[^\\]]*'${a}'`));
+  for (const a of ['labDeleteAll', 'labDeleteFile']) assert.match(app, new RegExp(`edits: \\[[^\\]]*'${a}'`));
   // The prototype asks the same, in the same words, and never says "numbers" in the question.
   const proto = readFileSync(new URL('../public/prototype/proto.js', import.meta.url), 'utf8');
   assert.ok(proto.includes(ASK));
@@ -201,7 +202,7 @@ test('step 16: locking clears every field of her information, the grocery list, 
   assert.match(lock, /for \(const k of Object\.keys\(st\)\) if \(!KEEP_ON_LOCK\.has\(k\)\) delete st\[k\]/);
   assert.match(lock, /store\.closeSession\(\)/);
   assert.match(lock, /Object\.assign\(st, ST_START\)/, 'back as the app opens');
-  assert.match(app, /const st = \{[^}]+\};\nconst ST_START = \{ \.\.\.st \};/, 'ST_START is taken before anything of hers is loaded');
+  assert.match(app, /export const st = \{[^}]+\};\nexport const ST_START = \{ \.\.\.st \};/, 'ST_START is taken before anything of hers is loaded');
   const keep = /const KEEP_ON_LOCK = new Set\(\[([^\]]+)\]\)/.exec(app)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
   for (const k of ['gItems', 'gStores', 'gDeals', 'recipes', 'rDraft', 'work', 'weeks', 'overrides', 'settings', 'bills', 'labs', 'contacts']) assert.ok(!keep.includes(k), `${k} goes`);
   assert.deepEqual(keep.sort(), ['homeTz', 'prf'], 'only what the lock screen needs');
