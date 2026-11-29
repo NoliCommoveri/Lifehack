@@ -216,9 +216,39 @@ export function depositHints(snap, links, toMark, { tz, today, lastAmount = () =
       if (last) return Math.abs(t.amount - last) <= last * 0.25;
       return cleanDescription(t.desc) === 'Direct deposit';
     });
-    if (hit) { used.add(hit.a.id + hit.t.id); out[x.payday + '|' + x.deposit.id] = { amount: hit.t.amount, day: hit.day, pending: !!hit.t.pending }; }
+    if (hit) { used.add(hit.a.id + hit.t.id); out[x.payday + '|' + x.deposit.id] = { amount: hit.t.amount, day: hit.day, pending: !!hit.t.pending, desc: cleanDescription(hit.t.desc), bank: bankLabel(hit.a) }; }
   }
   return out;
+}
+
+// The Tithes calculator (Jen, Nov 29): money that came into each account her paycheck goes into,
+// within 2 days of the day it's expected. expected: [{ id, name, day }] (one per paycheck account).
+// Returns [{ depId, depName, bank, desc, day, amount, pending, key }] oldest first.
+export function paydayEvents(snap, links, expected, { tz, today } = {}) {
+  if (!snap) return [];
+  const out = [];
+  for (const x of expected) {
+    const accts = Object.entries(links || {}).filter(([, l]) => l.to === 'dep:' + x.id && !l.hidden).map(([id]) => id);
+    for (const a of snap.accounts.filter((y) => accts.includes(y.id))) {
+      for (const t of a.tx) {
+        const day = txDay(t, tz);
+        if (t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2)) continue;
+        out.push({ depId: x.id, depName: x.name, bank: bankLabel(a), desc: cleanDescription(t.desc), day, amount: r2(t.amount), pending: !!t.pending, key: a.id + '|' + t.id });
+      }
+    }
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+// Money into her second tithe account for a payday: the one already matched (`key`, from a
+// move), else the first one from 3 days before payday on that isn't used for another paycheck.
+export function titheEvent(snap, links, payday, { tz, today, key = null, used = [] } = {}) {
+  if (!snap) return null;
+  const acct = Object.entries(links || {}).find(([, l]) => l.to === 'tithe' && !l.hidden)?.[0];
+  const a = snap.accounts.find((x) => x.id === acct);
+  if (!a) return null;
+  const all = a.tx.filter((t) => t.amount > 0).map((t) => ({ t, day: txDay(t, tz), key: a.id + '|' + t.id }));
+  const hit = (key && all.find((x) => x.key === key)) || all.filter((x) => !used.includes(x.key) && x.day >= addDays(payday, -3) && x.day <= today).sort((x, y) => x.day.localeCompare(y.day))[0];
+  return hit ? { bank: bankLabel(a), desc: cleanDescription(hit.t.desc), day: hit.day, amount: r2(hit.t.amount), pending: !!hit.t.pending, key: hit.key } : null;
 }
 
 // "Paid it" for second tithe (Jen, Nov 29): money coming into her second tithe account that

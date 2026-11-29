@@ -144,7 +144,7 @@ export function paycheckHtml() {
     ${waiting.length ? `<p>Still waiting on ${esc(waiting.map((d) => d.name).join(' and '))}. Your tithes are saved once it's in.</p>` : ''}
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="pcSave" ${typing && !(Number(pc.pad) > 0) ? 'disabled' : ''}>${waiting.length ? `Save ${esc(typing?.name || '')}` : 'Save this paycheck'}</button>
-    <button class="btn2" data-act="go" data-to="money">Cancel</button>
+    <button class="btn2" data-act="go" data-to="${st.pcBack || 'money'}">Cancel</button>
     <p class="muted small">Estimates to help you plan. The bills stay Due until you mark each one Paid.</p></main>`;
 }
 // Mark paid for a bill that varies, or a card: how much, starting from last time or the minimum.
@@ -231,7 +231,7 @@ export function cardEditHtml() {
     ${d.id ? '<button class="btn2" data-act="cardDelete">Delete</button>' : ''}
     <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
 }
-async function savePaycheck(payday, depId, amount) {
+export async function savePaycheck(payday, depId, amount) {
   const pc = st.paychecks[payday] || { payday, deposits: {} };
   const before = st.paychecks[payday] ? structuredClone(st.paychecks[payday]) : null;
   const next = { ...pc, deposits: { ...pc.deposits, [depId]: { amount: Math.round(amount * 100) / 100, on: today() } } };
@@ -241,7 +241,7 @@ async function savePaycheck(payday, depId, amount) {
   st.paychecks[payday] = next;
   return { before, tot };
 }
-async function undoPaycheck(payday, before) {
+export async function undoPaycheck(payday, before) {
   if (before) { await store.put('paychecks', before, { id: paycheckId(payday), date: payday }); st.paychecks[payday] = before; }
   else { await store.remove(paycheckId(payday)); delete st.paychecks[payday]; }
 }
@@ -250,7 +250,9 @@ function lastDeposit(depId) {
   const list = Object.values(st.paychecks).filter((p) => p.deposits?.[depId]).sort((a, b) => b.payday.localeCompare(a.payday));
   return list[0]?.deposits[depId].amount ?? null;
 }
-function openPaycheck(payday, depId, seen = null) {
+// back: where Cancel, Save and the arrow go (Tithes when she came from its calculator).
+function openPaycheck(payday, depId, seen = null, back = st.screen === 'tithes' ? 'tithes' : 'money') {
+  st.pcBack = back;
   const d = depositsOf(st.settings.pay).find((x) => x.id === depId);
   const last = d?.fixed ?? seen ?? lastDeposit(depId);
   st.pc = { payday, depId, pad: last ? String(last) : '' };
@@ -301,7 +303,7 @@ export async function moneyAction(act, b) {
       const { before, tot } = await savePaycheck(pc.payday, pc.depId, amount);
       const v = money.paycheckView(tot.total, 0);
       st.pc = null;
-      set({ screen: 'money', msg: '' });
+      set({ screen: st.pcBack || 'money', msg: '' });
       offerUndo(tot.complete ? `Saved. ${usd2(v.second)} second tithe${titheAccount() ? ` to move to ${titheAccount().label || 'your second tithe account'}` : ' counted'}, and ${usd2(v.first)} first tithe to pay.` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
       return true;
     }
@@ -362,7 +364,7 @@ export const section = {
   load: loadMoney,
   screens: {
     money: { tab: 'more', draw: () => withMenu('Money', 'money', moneyHtml(), 'more') },
-    paycheck: { tab: 'more', draw: () => withMenu('I got paid', 'money', paycheckHtml(), 'money') },
+    paycheck: { tab: 'more', draw: () => withMenu('I got paid', 'money', paycheckHtml(), st.pcBack || 'money') },
     billPay: { tab: 'more', draw: () => withMenu('Paid', 'bill', billPayHtml(), 'money') },
     billEdit: { tab: 'more', draw: () => withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), 'money') },
     cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : 'Add a card', 'money', cardEditHtml(), 'money') },

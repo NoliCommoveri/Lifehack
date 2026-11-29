@@ -8,13 +8,15 @@ import { icon } from '../icons.js';
 import { holyEveCheck } from '../core/work.js';
 import * as money from '../core/money.js';
 import * as photos from '../core/photos.js';
-import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today } from './ui.js';
-import { usd, usd2 } from './money.js';
+import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today, zone } from './ui.js';
+import { savePaycheck, usd, usd2 } from './money.js';
+import * as bank from '../core/bank.js';
+import { depositsOf, depositDay, latestPayday } from '../core/pay.js';
 import { changeDay, holidayOn, ptoOn, readyPresets, shiftOn } from './work.js';
 import { range12, t12 } from './today.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
-import { afterSnapshot, titheAccount, titheMoveHintsFor } from './balances.js';
+import { afterSnapshot, bankHere, fetchBank, titheAccount, titheMoveHintsFor } from './balances.js';
 // ---------- Phase 5: Tithes and holy days (Fix 13) ----------
 // Second tithe is one running balance that never resets; it's spent only on holy days, and what's
 // left after the Last Great Day carries into the next tithe year. First tithe paid starts again
@@ -56,16 +58,17 @@ export async function autoMarkMoves() {
   render();
 }
 afterSnapshot.push(autoMarkMoves);
-function moveCardHtml() {
+function moveCardHtml(skip = '') {
   const acct = titheAccount();
   if (!acct) return '';
   queueMicrotask(() => autoMarkMoves().catch(() => {}));
-  const owed = owedNow(acct), name = acct.label || 'your second tithe account';
+  const owed = owedNow(acct).filter((p) => p.payday !== skip), name = acct.label || 'your second tithe account';
   const total = owed.reduce((t, p) => t + p.amount, 0);
   const recent = Object.values(st.titheMoves || {}).filter((m) => !m.undone && m.on >= addDays(today(), -14)).sort((a, b) => b.payday.localeCompare(a.payday)).slice(0, 3);
   const bal = acct.balance != null ? `<p class="muted small" style="margin:0">${esc(name)} has <span class="money">${esc(usd2(acct.balance))}</span> now.</p>` : '';
   const done = recent.map((m) => `<div class="kv small"><span>Paid ${esc(usd2(m.amount))} from your ${esc(shortDay(m.payday))} paycheck<br><span class="muted">${m.auto ? `Your bank showed it come in ${esc(dayInText(m.on))}` : `You marked it ${esc(dayInText(m.on))}`}</span></span>
     ${m.auto && canEdit() ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${esc(m.payday)}">Not this one</button>` : ''}</div>`).join('');
+  if (!owed.length && skip) return '';
   if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(name)}. Nothing to move right now.</p>${done}${bal}</section>`;
   return `<section class="card stack"><p class="label">Move to ${esc(name)}</p><div class="amount money" style="text-align:left">${usd2(total)}</div>
     ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDay(p.payday))} paycheck</span><span style="text-align:right"><span class="money">${esc(usd2(p.amount))}</span>${canEdit() ? `<br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${esc(p.payday)}">Paid it</button>` : ''}</span></div>`).join('')}
@@ -139,6 +142,88 @@ export function holyEveQuestion() {
   }
   return '';
 }
+// ---- the calculator, at the very top of Tithes (Jen, Nov 29) ----
+// "For 12/4 payday, your direct deposit events appeared": what came into each account her
+// paycheck goes into, within 2 days of when it's expected, each with its 10%. Then the tithe due,
+// a box she can change. Then First tithe (Sent) and Second tithe side by side: Second shows the
+// money that came into her second tithe account, with a warning if it isn't the tithe due, or Sent.
+const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const money2 = (v) => Math.round(Number(String(v ?? '').replace(/[$,\s]/g, '')) * 100) / 100;
+function calcNow() {
+  const s = st.settings?.pay, t = today(), p = s ? latestPayday(s, t) : null;
+  if (!p) return null;
+  const expected = depositsOf(s).map((d) => ({ id: d.id, name: d.name, day: depositDay(p, d) }));
+  const events = bank.paydayEvents(st.bankSnap, st.bankLinks || {}, expected, { tz: zone(), today: t });
+  const pc = (st.paychecks || {})[p];
+  const fromEvents = Math.round(events.reduce((a, e) => a + tithes.titheOf(e.amount), 0) * 100) / 100;
+  const typed = st.tcalc?.[p];
+  const due = typed != null && typed !== '' ? money2(typed) : pc?.total > 0 ? tithes.titheOf(pc.total) : fromEvents;
+  const move = st.titheMoves?.[p] && !st.titheMoves[p].undone ? st.titheMoves[p] : null;
+  const used = tithes.usedDeposits(st.titheMoves).filter((k) => k !== move?.tx);
+  const second = titheAccount() ? bank.titheEvent(st.bankSnap, st.bankLinks || {}, p, { tz: zone(), today: t, key: move?.tx || null, used }) : null;
+  const firstSent = (st.titheFirst || []).find((r) => r.data.payday === p) || null;
+  return { p, events, pc, due: due > 0 ? due : 0, typed, fromEvents, move, second, firstSent };
+}
+function titheCalcHtml() {
+  if (!st.settings?.pay) return '';
+  if (bankHere()) fetchBank();
+  const c = calcNow();
+  if (!c) return '';
+  const head = c.events.length ? `For ${md(c.p)} payday, your direct deposit events appeared.`
+    : st.bankSnap ? `For ${md(c.p)} payday, no direct deposit has appeared yet.` : `For ${md(c.p)} payday`;
+  const rows = c.events.map((e) => `<div class="kv"><span>${esc(e.desc)}${e.pending ? ' (pending)' : ''}<br><span class="muted small">${esc(shortDay(e.day))} · ${esc(e.bank)}</span></span>
+      <span style="text-align:right"><span class="money">+${esc(usd2(e.amount))}</span><br><span class="muted small money">10%: ${esc(usd2(tithes.titheOf(e.amount)))}</span></span></div>`).join('');
+  const saved = !c.events.length && c.pc?.total > 0 ? `<div class="kv"><span>Take-home you saved</span><span style="text-align:right"><span class="money">${esc(usd2(c.pc.total))}</span><br><span class="muted small money">10%: ${esc(usd2(tithes.titheOf(c.pc.total)))}</span></span></div>` : '';
+  const none = !c.events.length && !saved ? `<p class="muted small" style="margin:0">${st.bankSnap ? 'Once your bank shows it, it lists here.' : 'Type the tithe due below, or tap I got paid.'}</p>` : '';
+  const value = c.typed != null ? c.typed : c.due ? c.due.toFixed(2) : '';
+  const box = `<label class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Tithe due (10% each)</span>
+      <input class="input money" id="tcDue" data-p="${c.p}" inputmode="decimal" autocomplete="off" placeholder="For example 120" value="${esc(value)}" ${canEdit() ? '' : 'disabled'}></label>
+    ${c.typed != null && c.fromEvents && Math.abs(c.due - c.fromEvents) >= 0.01 ? `<button class="link" style="align-self:flex-start;min-height:0" data-act="tcReset" data-p="${c.p}">Use ${esc(usd2(c.fromEvents))} from your bank</button>` : ''}`;
+  // First tithe: she sends it herself.
+  const first = c.firstSent
+    ? `<div class="big money">${esc(usd2(c.firstSent.data.amount))}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDay(c.firstSent.data.date))}</span>${canEdit() ? `<button class="link" style="min-height:0;align-self:flex-start" data-act="tfDelete" data-id="${esc(c.firstSent.id)}">Undo</button>` : ''}`
+    : `<div class="big money">${esc(usd2(c.due))}</div>${canEdit() ? `<button class="btn" style="margin-top:auto" data-act="tcFirstSent" data-p="${c.p}" ${c.due > 0 ? '' : 'disabled'}>Sent</button>` : ''}`;
+  // Second tithe: the money that came into her second tithe account, if it has.
+  const off = c.second ? Math.round((c.second.amount - c.due) * 100) / 100 : 0;
+  const second = c.second
+    ? `<div class="big money">${esc(usd2(c.second.amount))}</div><span class="small">Came into ${esc(c.second.bank)} ${esc(shortDay(c.second.day))}${c.second.pending ? ' (pending)' : ''}</span>
+       ${c.due > 0 && Math.abs(off) >= 0.01 ? `<div class="note" style="margin:0;color:var(--amber)">That's ${esc(usd2(Math.abs(off)))} ${off > 0 ? 'more' : 'less'} than the tithe due, ${esc(usd2(c.due))}.</div>` : '<span class="pill paid" style="align-self:flex-start">Matches</span>'}`
+    : c.move
+      ? `<div class="big money">${esc(usd2(c.move.amount))}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDay(c.move.on))}</span>${canEdit() && !c.move.auto ? `<button class="link" style="min-height:0;align-self:flex-start" data-act="tcSecondUndo" data-p="${c.p}">Undo</button>` : ''}`
+      : `<div class="big money">${esc(usd2(c.due))}</div>${titheAccount() ? `<span class="small muted">To ${esc(titheAccount().label || 'your second tithe account')}</span>` : ''}${canEdit() ? `<button class="btn" style="margin-top:auto" data-act="tcSecondSent" data-p="${c.p}" ${c.due > 0 ? '' : 'disabled'}>Sent</button>` : ''}`;
+  if (c.second && !c.move && canEdit()) queueMicrotask(() => markSecond(c.p, c.second).catch(() => {}));
+  return `<section class="card stack" id="tithecalc"><p style="margin:0"><strong>${esc(head)}</strong></p>${rows}${saved}${none}${box}</section>
+    <div class="grid2 tithepair">
+      <section class="card stack"><p class="label" style="margin:0">First tithe</p>${first}</section>
+      <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${second}</section>
+    </div>`;
+}
+// Saves the paycheck once she sends a tithe, so her second tithe and what's due count it. Its
+// take-home is the tithe due × 10, so her edits carry through.
+async function saveCalcPaycheck(c) {
+  const total = Math.round(c.due * 10 * 100) / 100, pc = (st.paychecks || {})[c.p];
+  if (pc?.total > 0 && Math.abs(tithes.titheOf(pc.total) - c.due) < 0.01) return null;
+  const before = pc ? structuredClone(pc) : null;
+  const deposits = { ...(pc?.deposits || {}) };
+  const byDep = {};
+  for (const e of c.events) byDep[e.depId] = Math.round(((byDep[e.depId] || 0) + e.amount) * 100) / 100;
+  for (const [id, amount] of Object.entries(byDep)) if (!deposits[id]) deposits[id] = { amount, on: today(), fromBank: true };
+  const next = { ...(pc || {}), payday: c.p, deposits, total, recordedOn: today(), fromCalc: true };
+  await store.put('paychecks', next, { id: 'paycheck-' + c.p, date: c.p });
+  (st.paychecks ||= {})[c.p] = next;
+  return { before };
+}
+async function undoCalcPaycheck(p, saved) {
+  if (!saved) return;
+  if (saved.before) { await store.put('paychecks', saved.before, { id: 'paycheck-' + p, date: p }); st.paychecks[p] = saved.before; }
+  else { await store.remove('paycheck-' + p); delete st.paychecks[p]; }
+}
+// Money came into her second tithe account: it counts as sent, matched to that deposit.
+async function markSecond(p, ev) {
+  if (st.titheMoves?.[p] && !st.titheMoves[p].undone) return;
+  await saveMove(p, { payday: p, amount: ev.amount, on: ev.day, auto: true, tx: ev.key });
+  render();
+}
 export function tithesHtml() {
   if (!st.titheSetup) {
     const ty = tithes.titheYearOf(today());
@@ -166,18 +251,21 @@ export function tithesHtml() {
   // Tiles, like Work (Jen, Nov 29): second tithe, first tithe, the holy day plan, and I got paid.
   const tile = (attrs, ic, title, big, sub, cls = 't-green', wide = false) => `<button class="tile ${cls}" ${attrs} ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 28)}<span>${title}</span><span class="big money" style="font-size:var(--text-lg)">${big}</span><span class="small">${sub}</span></button>`;
   const planSub = !f || f.past ? 'Tap to change it' : pr.notPlanned < 0 ? `${esc(usd(-pr.notPlanned))} more than you’ll have` : `${esc(usd(pr.notPlanned))} not planned yet`;
+  const calcP = st.settings?.pay ? latestPayday(st.settings.pay, today()) : '';
   return `<main class="screen">
+    ${titheCalcHtml()}
     ${newTitheYearHtml()}
-    ${moveCardHtml()}
-    ${top}
-    ${canEdit() ? `<button class="btn main" data-act="texpOpen">${icon('plus', 24)} Second tithe expense</button>` : ''}
+    ${c.at ? top : ''}
     <div class="tiles worktiles">
       ${tile('data-act="go" data-to="titheHistory"', 'tithe', 'Second tithe', usd2(sum.balance), `Saved ${esc(usd2(sum.saved))} · spent ${esc(usd2(sum.spent))} this year`, 't-teal', true)}
       ${tile('data-act="go" data-to="titheFirst"', 'list', 'First tithe', usd2(sum.firstPaid), sum.firstLeft ? `paid · ${esc(usd2(sum.firstLeft))} to pay` : 'paid this year')}
       ${tile('data-act="tPlanOpen"', 'calendar', 'Holy day plan', usd(tithes.holyPlanTotal(plan)), planSub)}
+      ${c.at ? '' : tile('data-act="tFeastOpen"', 'sunset', 'Feast of Tabernacles', `${c.days} day${c.days === 1 ? '' : 's'}`, `${esc(mdyShort(c.feast.date))} to ${esc(mdyShort(c.feast.end))}${c.feast.estimated ? ' (estimated)' : ''}`)}
+      ${canEdit() ? `<button class="tile t-yellow" data-act="texpOpen">${icon('plus', 28)}<span>Second tithe expense</span><span class="small">For a holy day</span></button>` : ''}
+      ${canEdit() ? `<button class="tile t-yellow" data-act="gotPaid">${icon('money', 28)}<span>I got paid</span><span class="small">Another paycheck</span></button>` : ''}
     </div>
-    ${canEdit() ? `<button class="btn2" data-act="gotPaid">${icon('money', 24)} I got paid</button>` : ''}
-    <p class="muted small">Tithe year: ${esc(shortDay(ty.start))} to the Last Great Day, ${esc(shortDay(ty.end))}. Each paycheck you record adds 10% to your second tithe, for holy days only; what's left after the Last Great Day carries into next year. First tithe counts when you record paying it.</p>
+    ${moveCardHtml(calcP)}
+    <p class="muted small">Tithe year: ${esc(shortDay(ty.start))} to the Last Great Day, ${esc(shortDay(ty.end))}. Each paycheck adds 10% to your second tithe, for holy days only; what's left after the Last Great Day carries into next year. First tithe counts when you send it.</p>
   </main>`;
 }
 // First tithe (Jen, Nov 29): she pays it herself, so it counts only when she records it.
@@ -379,6 +467,29 @@ export async function titheAction(act, b) {
       return true;
     }
     case 'tPlanOpen': set({ screen: 'tithePlan' }); return true;
+    case 'tcReset': if (st.tcalc) delete st.tcalc[d.p]; render(); return true;
+    case 'tcFirstSent': {
+      const c = calcNow(); if (!c || c.p !== d.p || !(c.due > 0)) return true;
+      const saved = await saveCalcPaycheck(c);
+      const data = { date: today(), amount: c.due, note: `For your ${shortDay(c.p)} paycheck`, payday: c.p };
+      const id = await store.put('tithe_first', data, { date: data.date });
+      st.titheFirst = [...(st.titheFirst || []), { id, data }];
+      offerUndo(`First tithe: ${usd2(c.due)} sent.`, async () => { await store.remove(id); st.titheFirst = st.titheFirst.filter((r) => r.id !== id); await undoCalcPaycheck(c.p, saved); });
+      render(); return true;
+    }
+    case 'tcSecondSent': {
+      const c = calcNow(); if (!c || c.p !== d.p || !(c.due > 0)) return true;
+      const saved = await saveCalcPaycheck(c), before = st.titheMoves?.[c.p] || null;
+      await saveMove(c.p, { payday: c.p, amount: c.due, on: today(), auto: false });
+      offerUndo(`Second tithe: ${usd2(c.due)} sent.`, async () => { if (before) await saveMove(c.p, before); else { await store.remove(moveId(c.p)); delete st.titheMoves[c.p]; } await undoCalcPaycheck(c.p, saved); });
+      render(); return true;
+    }
+    case 'tcSecondUndo': {
+      const m = st.titheMoves?.[d.p]; if (!m) return true;
+      await store.remove(moveId(d.p)); delete st.titheMoves[d.p];
+      offerUndo('Second tithe: back to not sent.', async () => saveMove(d.p, m));
+      render(); return true;
+    }
     case 'tfOpen': st.tfirst = b.dataset.off ? null : { amount: '', date: today(), note: '' }; set({ msg: '' }); return true;
     case 'tfSave': {
       const v = (id) => document.getElementById(id)?.value || '';
@@ -475,5 +586,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: titheAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['tfOpen', 'tfSave', 'tfDelete', 'tMovePaid', 'tMoveNot', 'titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
+  edits: ['tcFirstSent', 'tcSecondSent', 'tcSecondUndo', 'tfOpen', 'tfSave', 'tfDelete', 'tMovePaid', 'tMoveNot', 'titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
 };

@@ -361,6 +361,9 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .tapline > span:first-child { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
 .tapline .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
 .tapline .what { font-weight: 700; }
+/* Tithes: First and Second tithe side by side under the calculator (Jen, Nov 29). */
+.tithepair > .card { min-width: 0; }
+.tithepair .btn { width: 100%; min-height: var(--tap-main); font-size: var(--text-lg); }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
@@ -945,6 +948,13 @@ function paycheckTotal(s, pc) {
   const deps = depositsOf(s), got = pc?.deposits || {};
   const total = Math.round(deps.reduce((t, d) => t + (got[d.id]?.amount || 0), 0) * 100) / 100;
   return { total, complete: deps.every((d) => got[d.id]), waiting: deps.filter((d) => !got[d.id]) };
+}
+
+// The paycheck the Tithes calculator shows (Jen, Nov 29): the latest payday whose first money
+// is in by today (an account paid 2 days early counts from that day). Null before any.
+function latestPayday(s, today) {
+  const first = (p) => depositsOf(s).reduce((m, d) => { const x = depositDay(p, d); return x < m ? x : m; }, p);
+  return paydays(s, addDays(today, -40), addDays(today, 6)).filter((p) => first(p) <= today).pop() || null;
 }
 
 // "2 days before payday"

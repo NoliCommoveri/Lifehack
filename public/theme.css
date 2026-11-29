@@ -351,3 +351,6 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .tapline > span:first-child { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
 .tapline .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
 .tapline .what { font-weight: 700; }
+/* Tithes: First and Second tithe side by side under the calculator (Jen, Nov 29). */
+.tithepair > .card { min-width: 0; }
+.tithepair .btn { width: 100%; min-height: var(--tap-main); font-size: var(--text-lg); }

@@ -112,6 +112,7 @@ root.addEventListener('pointercancel', dragEnd);
 // Typed text is kept as she types, so a message or re-render doesn't erase it.
 root.addEventListener('input', (e) => {
   if (e.target.id === 'rk') st.rkText = e.target.value;
+  if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due
   if (e.target.id === 'code') st.codeText = e.target.value;
   if (e.target.id === 'bankToken') st.bankToken = e.target.value;
   if (e.target.id === 'bankGroupName') st.bankGroupText = e.target.value;
@@ -181,6 +182,7 @@ root.addEventListener('change', async (e) => {
   }
   if (e.target.dataset.kf && st.kdraft && (e.target.tagName === 'SELECT' || e.target.type === 'date')) { st.kdraft[e.target.dataset.kf] = e.target.value; return render(); }
   if (id === 'poOwn' && st.po) return render();
+  if (id === 'tcDue') return render(); // the First and Second cards follow her number
   // Breaks and lunch: a typed start time (5-minute steps) or a length, for that day only.
   if ((e.target.dataset.bt != null || e.target.dataset.bl != null) && canEdit()) {
     const ds0 = e.target.dataset, day = ds0.day, bl = breaksOn(day);

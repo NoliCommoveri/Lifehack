@@ -141,5 +141,12 @@ export function paycheckTotal(s, pc) {
   return { total, complete: deps.every((d) => got[d.id]), waiting: deps.filter((d) => !got[d.id]) };
 }
 
+// The paycheck the Tithes calculator shows (Jen, Nov 29): the latest payday whose first money
+// is in by today (an account paid 2 days early counts from that day). Null before any.
+export function latestPayday(s, today) {
+  const first = (p) => depositsOf(s).reduce((m, d) => { const x = depositDay(p, d); return x < m ? x : m; }, p);
+  return paydays(s, addDays(today, -40), addDays(today, 6)).filter((p) => first(p) <= today).pop() || null;
+}
+
 // "2 days before payday"
 export const daysBeforeText = (n) => (n ? `${n} day${n === 1 ? '' : 's'} before payday` : 'On payday');

@@ -160,6 +160,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
+- **First, next session: the Tithes calculator in the prototype.** The app has it (top of Tithes: "For 11/27 payday, your direct deposit events appeared", each deposit within 2 days with its 10%, the editable **Tithe due**, then **First tithe** with **Sent** and **Second tithe** showing what came into her tithe account, with a warning if it differs, or **Sent**; tiles below). The prototype still shows the older Tithes tiles; build it there to match before anything else.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
 - **The one card that didn't connect** in SimpleFIN's test (Nov 29): Plaid, or that card's alert emails (`docs/BANK-BALANCES-PLAN.md`, sections 9 and 10). Jen to say which card it is.
