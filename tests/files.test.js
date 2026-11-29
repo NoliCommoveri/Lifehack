@@ -37,7 +37,7 @@ test('every app script parses', async () => {
 // phone's local clock fields. (Plain calendar dates are formatted as UTC on purpose.)
 test('every date and time on screen uses a named time zone', async () => {
   const { readdirSync } = await import('node:fs');
-  const files = ['js/app.js', ...readdirSync(new URL('js/core/', root)).map((f) => 'js/core/' + f)];
+  const files = ['js/app.js', ...readdirSync(new URL('js/screens/', root)).map((f) => 'js/screens/' + f), ...readdirSync(new URL('js/core/', root)).map((f) => 'js/core/' + f)];
   for (const f of files) {
     const src = readFileSync(new URL(f, root), 'utf8');
     src.split('\n').forEach((line, i) => {

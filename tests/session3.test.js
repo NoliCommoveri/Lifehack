@@ -13,7 +13,8 @@ import { newHouseholdKey } from '../public/js/core/crypto.js';
 import { createClock } from '../public/js/core/hlc.js';
 import { filesOf, droppedFiles, filesToForget } from '../public/js/core/photos.js';
 
-const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+// The screens: the router and every section file (Session 4 split them up).
+const app = [new URL('../public/js/app.js', import.meta.url), ...readdirSync(new URL('../public/js/screens/', import.meta.url)).map((f) => new URL('../public/js/screens/' + f, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
 const DAY = 24 * 3600 * 1000;
 const body = (fn) => { const i = app.indexOf(fn); return app.slice(i, app.indexOf('\n}\n', i)); };
 const caseOf = (name) => { const i = app.indexOf(`case '${name}':`); return app.slice(i, app.indexOf('\n    case ', i + 10)); };
@@ -51,9 +52,10 @@ test('step 13: which photos a record uses, and which an edit dropped', () => {
 });
 
 test('step 13: every delete of something with photos keeps them until its Undo is gone', () => {
-  for (const name of ['expDelete', 'texpDelete', 'rDelete', 'labDelete']) {
+  for (const name of ['expDelete', 'texpDelete', 'rDelete', 'labDeleteFile']) {
     assert.match(caseOf(name), /offerUndo\([\s\S]*\{ files: photos\.filesOf\(/, `${name} hands its photos to the Undo`);
   }
+  assert.match(body('async function deleteLab'), /offerUndo\([\s\S]*\{ files: photos\.filesOf\(/, 'a deleted lab report hands its file to the Undo');
   // Saved, then undone: the photo goes with it.
   for (const name of ['expSave', 'texpSave']) assert.match(caseOf(name), /offerUndo\([\s\S]*await store\.remove\(id\)[\s\S]*store\.removeFile\(f\)/, name);
   // A replaced recipe photo is removed when the recipe is saved.
@@ -68,9 +70,35 @@ test('step 13: every delete of something with photos keeps them until its Undo i
 
 test('step 13: deleting a lab report uses Undo, not "Are you sure?"', () => {
   assert.doesNotMatch(caseOf('labDelete'), /confirm\(/);
-  assert.match(caseOf('labDelete'), /offerUndo\(`Deleted the lab report from/);
+  assert.match(caseOf('labDelete'), /await deleteLab\(r\)/);
+  assert.match(body('async function deleteLab'), /offerUndo\(text,/);
+  assert.match(body('async function deleteLab'), /`Deleted the lab report from \$\{day\}\.`/);
   const proto = readFileSync(new URL('../public/prototype/proto.js', import.meta.url), 'utf8');
-  assert.match(proto, /case 'labDocDelete'[\s\S]{0,400}undoBar\(`Deleted the lab report from/, 'the prototype shows it too');
+  assert.match(proto, /case 'labDocDelete'[\s\S]{0,800}undoBar\(`Deleted the lab report from/, 'the prototype shows it too');
+});
+
+// Deleting a report that has its PDF or photo and saved results asks whether the results go too.
+test('lab report delete: asks whether the records go too, in the app and the prototype', () => {
+  const ASK = 'Delete the records stored in the app’s memory as well?';
+  assert.match(caseOf('labDelete'), /if \(r\.data\.file && r\.data\.results\.length\) \{ st\.labAsk = r\.id;/, 'asks only when there is both a file and results');
+  assert.ok(body('const labAskHtml').includes(ASK));
+  assert.match(body('const labAskHtml'), /data-act="labDeleteAll"[\s\S]*Yes, delete them too[\s\S]*data-act="labDeleteFile"[\s\S]*No, keep them[\s\S]*data-act="labAskNo">Cancel/);
+  // No: the file goes, the results stay, and Undo puts the file back on the same record.
+  const no = caseOf('labDeleteFile');
+  assert.match(no, /const data = \{ \.\.\.r\.data, file: null \};/);
+  assert.match(no, /store\.put\('labs', data, \{ id: r\.id/);
+  assert.doesNotMatch(no, /store\.remove\(/, 'the results are not removed');
+  assert.match(no, /offerUndo\([\s\S]*store\.put\('labs', r\.data, \{ id: r\.id/);
+  // Yes: everything goes, with Undo.
+  assert.match(caseOf('labDeleteAll'), /await deleteLab\(r\)/);
+  assert.match(body('async function deleteLab'), /and its records\./);
+  // Only someone who may change things sees or uses it.
+  for (const a of ['labDeleteAll', 'labDeleteFile']) assert.match(app, new RegExp(`edits: \\[[^\\]]*'${a}'`));
+  // The prototype asks the same, in the same words, and never says "numbers" in the question.
+  const proto = readFileSync(new URL('../public/prototype/proto.js', import.meta.url), 'utf8');
+  assert.ok(proto.includes(ASK));
+  for (const a of ['labDeleteAll', 'labDeleteFile', 'labAskNo']) assert.match(proto, new RegExp(`case '${a}'`));
+  assert.doesNotMatch(ASK, /number/i);
 });
 
 test('step 13: photos held for an Undo are removed when it goes, kept when she taps Undo', async () => {
@@ -174,7 +202,7 @@ test('step 16: locking clears every field of her information, the grocery list, 
   assert.match(lock, /for \(const k of Object\.keys\(st\)\) if \(!KEEP_ON_LOCK\.has\(k\)\) delete st\[k\]/);
   assert.match(lock, /store\.closeSession\(\)/);
   assert.match(lock, /Object\.assign\(st, ST_START\)/, 'back as the app opens');
-  assert.match(app, /const st = \{[^}]+\};\nconst ST_START = \{ \.\.\.st \};/, 'ST_START is taken before anything of hers is loaded');
+  assert.match(app, /export const st = \{[^}]+\};\nexport const ST_START = \{ \.\.\.st \};/, 'ST_START is taken before anything of hers is loaded');
   const keep = /const KEEP_ON_LOCK = new Set\(\[([^\]]+)\]\)/.exec(app)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
   for (const k of ['gItems', 'gStores', 'gDeals', 'recipes', 'rDraft', 'work', 'weeks', 'overrides', 'settings', 'bills', 'labs', 'contacts']) assert.ok(!keep.includes(k), `${k} goes`);
   assert.deepEqual(keep.sort(), ['homeTz', 'prf'], 'only what the lock screen needs');

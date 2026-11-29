@@ -1,7 +1,7 @@
 // Session 1 (changes never get lost): steps 1, 4, 5 and 6. Steps 2, 3 and 7 are in sync.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { FakeDexie } from './fake-dexie.js';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from './fake-d1.js';
@@ -11,21 +11,12 @@ import { shouldRedraw } from '../public/js/core/redraw.js';
 import { fileToRemoveOnSwap, fileToRemoveOnSave } from '../public/js/core/labs.js';
 import { heldLines } from '../public/js/core/activity.js';
 
-const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 
-test('step 1: every section is in one list, loaded at unlock and again after a sync brings changes', () => {
-  const list = /const SECTIONS = \[([^\]]+)\]/.exec(app);
-  assert.ok(list, 'app.js has one list of sections');
-  const sections = list[1].split(',').map((x) => x.trim());
-  // Every loader of her information (all but the helper's Her phones, which asks the server).
-  const loaders = [...app.matchAll(/^async function (load[A-Z]\w*)\(\)/gm)].map((m) => m[1]).filter((n) => n !== 'loadHerPhones' && n !== 'loadAll');
-  for (const name of loaders) assert.ok(sections.includes(name), `${name} is reloaded after a sync`);
-  for (const name of ['loadSettings', 'loadMoney', 'loadTithes', 'loadFood']) assert.ok(sections.includes(name), name);
-  const body = (fn) => app.slice(app.indexOf(`async function ${fn}(`), app.indexOf('\n}\n', app.indexOf(`async function ${fn}(`)));
-  assert.match(body('afterUnlock'), /await loadAll\(\)/);
-  assert.match(body('syncOnce'), /if \(pulled\) await loadAll\(\)/);
-  assert.doesNotMatch(body('syncOnce'), /loadWork\(\)/, 'no hand-kept list of some sections');
-});
+// The screens: the router and every section file.
+const app = [new URL('../public/js/app.js', import.meta.url), ...readdirSync(new URL('../public/js/screens/', import.meta.url)).map((f) => new URL('../public/js/screens/' + f, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
+
+// Step 1 (every section reloaded after a sync) is checked in screens.test.js, against the
+// section files themselves (Session 4).
 
 test('step 6: a sync never redraws the screen while she is typing in it', () => {
   assert.equal(shouldRedraw({ screen: 'settings', pulled: 0, typing: true }), false);
@@ -98,5 +89,5 @@ test('step 4: the sheet from first setup also shows again, then setup goes on', 
   await account.keepSheet(key, 'CCCC DDDD', 'setup-wrap', { setup: true });
   assert.deepEqual(await account.sheetToShow(key), { text: 'CCCC DDDD', setup: true });
   assert.match(app, /await account\.keepSheet\(key, recoveryText, recoveryWrap, \{ setup: true \}\)/, 'first setup keeps its sheet');
-  assert.match(app, /if \(act === 'recoveryDone'\) \{\s+await account\.sheetPrinted\(\);/, 'tapping the button forgets it');
+  assert.match(app, /recoveryDone: async \(b, act\) => \{\s+await account\.sheetPrinted\(\);/, 'tapping the button forgets it');
 });
