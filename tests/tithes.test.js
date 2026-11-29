@@ -87,7 +87,12 @@ test('balance: what she had, plus each paycheck, minus what she spent', () => {
   assert.equal(s.saved, 245.06); // 11/27 was already counted; 120 + 125.06
   assert.equal(s.spent, 30);
   assert.equal(s.balance, 525.06);
-  assert.equal(s.firstPaid, 725.06);
+  // First tithe counts only what she records (Jen, Nov 29); paychecks make it due, not paid.
+  assert.equal(s.firstPaid, 480);
+  assert.equal(s.firstDue, 245.06); assert.equal(s.firstLeft, 245.06);
+  const paid = titheSummary({ today: '2027-01-02', setup: SETUP, paychecks, expenses, firstPayments: [{ date: '2026-12-13', amount: 120 }, { date: '2026-09-30', amount: 99 }] });
+  assert.equal(paid.firstPaid, 600); // last tithe year's $99 doesn't count
+  assert.equal(paid.firstLeft, 125.06);
 });
 
 test('carry-over: the balance on the Last Great Day; first tithe starts again', () => {
@@ -101,7 +106,7 @@ test('carry-over: the balance on the Last Great Day; first tithe starts again', 
   assert.equal(s.year, 2028);
   assert.equal(s.carried, 310 + 200 - 330); // late Feast expense counts in 2027
   assert.equal(s.saved, 100); assert.equal(s.spent, 25); assert.equal(s.own, 0);
-  assert.equal(s.firstPaid, 100);
+  assert.equal(s.firstPaid, 0); assert.equal(s.firstLeft, 100); // starts again; nothing recorded yet
   assert.equal(s.balance, 180 + 100 - 25);
   const y27 = titheSummary({ today: '2027-10-23', setup: { since: '2026-11-28', secondNow: 310, firstPaid: 0, counted: [] }, paychecks, expenses });
   assert.equal(y27.own, 20);

@@ -136,14 +136,14 @@ export function paycheckHtml() {
     <section class="card"><p class="label">Your ${esc(shortDay(pc.payday))} paycheck</p>
       ${deps.length > 1 ? deps.map((d) => { const a = amountOf(d); return `<div class="kv"><span>${esc(d.name)}${a == null ? ` <span class="muted small">· comes ${esc(shortDay(depositDay(pc.payday, d)))}</span>` : ''}</span><span class="money">${a == null ? '<span class="muted">waiting</span>' : usd2(a)}</span></div>`; }).join('') : ''}
       <div class="kv total"><span>Take-home pay</span><span class="money">${usd2(total)}</span></div>
-      <div class="kv"><span>First tithe (10%)</span><span class="money">${usd2(v.first)}</span></div>
-      <div class="kv"><span>Second tithe (10%)</span><span class="money">${usd2(v.second)}</span></div>
+      <div class="kv"><span>Second tithe (10%)<br><span class="muted small">Counted by itself${titheAccount() ? ', to move to your tithe account' : ''}</span></span><span class="money">${usd2(v.second)}</span></div>
+      <div class="kv"><span>First tithe (10%)<br><span class="muted small">To pay. Record it in Tithes when you do.</span></span><span class="money">${usd2(v.first)}</span></div>
       <button class="foldrow kv" data-act="pcBills" aria-expanded="${!!st.pcOpen}" style="min-height:0"><span>Bills due before your next payday${next ? ` (${esc(mdyShort(next))})` : ''}</span><span class="money">${usd2(v.bills)}</span></button>
       ${billRows}
       <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? `${usd2(v.short)} more than this paycheck` : 'Left after tithes and bills'}</span><span class="money">${v.short ? '' : usd2(v.left)}</span></div></section>
     ${waiting.length ? `<p>Still waiting on ${esc(waiting.map((d) => d.name).join(' and '))}. Your tithes are saved once it's in.</p>` : ''}
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="pcSave" ${typing && !(Number(pc.pad) > 0) ? 'disabled' : ''}>${waiting.length ? `Save ${esc(typing?.name || '')}` : 'Record both tithes'}</button>
+    <button class="btn main" data-act="pcSave" ${typing && !(Number(pc.pad) > 0) ? 'disabled' : ''}>${waiting.length ? `Save ${esc(typing?.name || '')}` : 'Save this paycheck'}</button>
     <button class="btn2" data-act="go" data-to="money">Cancel</button>
     <p class="muted small">Estimates to help you plan. The bills stay Due until you mark each one Paid.</p></main>`;
 }
@@ -302,7 +302,7 @@ export async function moneyAction(act, b) {
       const v = money.paycheckView(tot.total, 0);
       st.pc = null;
       set({ screen: 'money', msg: '' });
-      offerUndo(tot.complete ? `Recorded ${usd2(v.first)} first tithe and ${usd2(v.second)} second tithe.${titheAccount() ? ` Move ${usd2(v.second)} to ${titheAccount().label || 'your second tithe account'}.` : ''}` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
+      offerUndo(tot.complete ? `Saved. ${usd2(v.second)} second tithe${titheAccount() ? ` to move to ${titheAccount().label || 'your second tithe account'}` : ' counted'}, and ${usd2(v.first)} first tithe to pay.` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
       return true;
     }
     case 'billNew': st.bdraft = { ...money.emptyBill(today()), id: null, accountId: '' }; set({ screen: 'billEdit', msg: '' }); return true;

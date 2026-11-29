@@ -28,6 +28,7 @@ export async function loadTithes() {
   st.plans = {};
   for (const r of await store.all('holy_plan')) st.plans[r.data.year] = r.data;
   st.titheExp = await store.all('tithe_expenses');
+  st.titheFirst = await store.all('tithe_first'); // first tithe she paid, recorded by hand
   st.titheMoves = {};
   for (const r of await store.all('tithe_moves')) if (r.data?.payday) st.titheMoves[r.data.payday] = r.data;
 }
@@ -73,7 +74,7 @@ function moveCardHtml() {
 }
 const expList = () => (st.titheExp || []).map((r) => r.data);
 const pcList = () => Object.values(st.paychecks || {});
-const titheNow = () => tithes.titheSummary({ today: today(), setup: st.titheSetup, paychecks: pcList(), expenses: expList() });
+const titheNow = () => tithes.titheSummary({ today: today(), setup: st.titheSetup, paychecks: pcList(), expenses: expList(), firstPayments: (st.titheFirst || []).map((r) => r.data) });
 const planNow = (year = tithes.titheYearOf(today()).year) => tithes.planFor(year, st.plans);
 const recordedPaydays = () => pcList().filter((p) => p.total > 0).map((p) => p.payday);
 function projectionNow(sum = titheNow(), plan = planNow(sum.year)) {
@@ -162,28 +163,43 @@ export function tithesHtml() {
   const verdict = !f || f.past ? '' : c.at ? `<div class="note" ${pr.notPlanned < 0 ? 'style="color:var(--amber)"' : ''}>${esc(usd(f.left))} of your Feast plan is still to spend. ${pr.notPlanned < 0 ? `That's ${esc(usd(-pr.notPlanned))} more than you have left.` : `Not planned: <strong class="money">${esc(usd(pr.notPlanned))}</strong>.`}</div>` : pr.notPlanned < 0
     ? `<div class="note" style="color:var(--amber)">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be.</div>`
     : `<div class="note">About ${esc(usd(f.have))} by the Feast${f.earlier ? `, after ${esc(usd(f.earlier))} planned for the earlier holy days` : ''}. Not planned yet: <strong class="money">${esc(usd(pr.notPlanned))}</strong>.</div>`;
+  // Tiles, like Work (Jen, Nov 29): second tithe, first tithe, the holy day plan, and I got paid.
+  const tile = (attrs, ic, title, big, sub, cls = 't-green', wide = false) => `<button class="tile ${cls}" ${attrs} ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 28)}<span>${title}</span><span class="big money" style="font-size:var(--text-lg)">${big}</span><span class="small">${sub}</span></button>`;
+  const planSub = !f || f.past ? 'Tap to change it' : pr.notPlanned < 0 ? `${esc(usd(-pr.notPlanned))} more than you’ll have` : `${esc(usd(pr.notPlanned))} not planned yet`;
   return `<main class="screen">
     ${newTitheYearHtml()}
     ${moveCardHtml()}
     ${top}
     ${canEdit() ? `<button class="btn main" data-act="texpOpen">${icon('plus', 24)} Second tithe expense</button>` : ''}
-    <button class="card stack" data-act="go" data-to="titheHistory" style="text-align:left;width:100%"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd2(sum.balance)}</div>
-      ${startLine}
-      <div class="kv"><span>Saved this year</span><span class="money">${usd2(sum.saved)}</span></div>
-      <div class="kv"><span>Spent this year</span><span class="money">${usd2(sum.spent)}</span></div>
-      ${sum.ahead ? `<div class="kv"><span>Spent ahead for next year</span><span class="money">${usd2(sum.ahead)}</span></div>` : ''}
-      ${sum.own ? `<div class="kv"><span>From my own money</span><span class="money">${usd2(sum.own)}</span></div>` : ''}
-      <span class="muted small">Tap to see each paycheck and expense.</span></button>
-    <section class="card"><p class="label">First tithe paid this year</p><div class="big money">${usd2(sum.firstPaid)}</div>
-      <p class="muted small">Tithe year: ${esc(shortDay(ty.start))} to the Last Great Day, ${esc(shortDay(ty.end))}.</p></section>
-    <button class="card stack" data-act="tPlanOpen" style="text-align:left;width:100%"><p class="label">Holy day plan</p>
-      ${plan.copied ? `<p class="muted small" style="margin:0">Copied from last year. Change anything.</p>` : ''}
-      ${planRows}<div class="kv total"><span>Planned</span><span class="money">${usd(tithes.holyPlanTotal(plan))}</span></div>
-      ${verdict}<span class="muted small">${esc(usual)}</span>
-      ${canEdit() ? '<span class="btn2" style="margin-top:0.4rem;display:flex;align-items:center;justify-content:center">Change the plan</span>' : ''}</button>
+    <div class="tiles worktiles">
+      ${tile('data-act="go" data-to="titheHistory"', 'tithe', 'Second tithe', usd2(sum.balance), `Saved ${esc(usd2(sum.saved))} · spent ${esc(usd2(sum.spent))} this year`, 't-teal', true)}
+      ${tile('data-act="go" data-to="titheFirst"', 'list', 'First tithe', usd2(sum.firstPaid), sum.firstLeft ? `paid · ${esc(usd2(sum.firstLeft))} to pay` : 'paid this year')}
+      ${tile('data-act="tPlanOpen"', 'calendar', 'Holy day plan', usd(tithes.holyPlanTotal(plan)), planSub)}
+    </div>
     ${canEdit() ? `<button class="btn2" data-act="gotPaid">${icon('money', 24)} I got paid</button>` : ''}
-    <p class="muted small">Second tithe is for holy days only. What's left after the Last Great Day carries into next year. Lifehack counts 10% of the take-home pay you record.</p>
+    <p class="muted small">Tithe year: ${esc(shortDay(ty.start))} to the Last Great Day, ${esc(shortDay(ty.end))}. Each paycheck you record adds 10% to your second tithe, for holy days only; what's left after the Last Great Day carries into next year. First tithe counts when you record paying it.</p>
   </main>`;
+}
+// First tithe (Jen, Nov 29): she pays it herself, so it counts only when she records it.
+// What's due is 10% of this tithe year's paychecks.
+export function titheFirstHtml() {
+  const sum = titheNow(), ty = sum.ty, d = st.tfirst;
+  const list = (st.titheFirst || []).filter((r) => r.data.date >= ty.start && r.data.date <= ty.end).sort((a, b) => b.data.date.localeCompare(a.data.date));
+  const form = d ? `<section class="card stack" id="tfirstform"><p class="label">I paid first tithe</p>
+      <label class="stack"><span class="small">How much</span><input class="input money" id="tfAmt" inputmode="decimal" autocomplete="off" placeholder="For example ${esc(usd2(sum.firstLeft || 120).replace('$', ''))}" value="${esc(d.amount || '')}"></label>
+      <label class="stack"><span class="small">When</span><input class="input" id="tfDate" type="date" max="${today()}" value="${esc(d.date)}"></label>
+      <label class="stack"><span class="small">Note (optional)</span><input class="input" id="tfNote" maxlength="60" autocomplete="off" placeholder="For example Mailed to the church" value="${esc(d.note || '')}"></label>
+      ${st.msg ? `<p class="bad" role="alert" style="margin:0">${esc(st.msg)}</p>` : ''}
+      <div class="row"><button class="btn" data-act="tfSave">Save</button><button class="btn2" data-act="tfOpen" data-off="1">Cancel</button></div></section>` : '';
+  return `<main class="screen">
+    <section class="card"><p class="label">First tithe · ${esc(tithes.titheYearName(sum.year))} tithe year</p>
+      <div class="kv"><span>10% of this year's paychecks</span><span class="money">${esc(usd2(sum.firstDue))}</span></div>
+      <div class="kv"><span>Paid this year</span><span class="money">${esc(usd2(sum.firstPaid))}</span></div>
+      <div class="kv total"><span>Still to pay</span><span class="money">${esc(usd2(sum.firstLeft))}</span></div></section>
+    ${form || (canEdit() ? `<button class="btn main" data-act="tfOpen">${icon('plus', 24)} I paid first tithe</button>` : '')}
+    <section class="card"><p class="label">Paid</p>${list.length ? list.map((r) => `<div class="kv"><span>${esc(shortDay(r.data.date))}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}</span><span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${canEdit() ? `<br><button class="link" data-act="tfDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">Nothing recorded yet this tithe year.</p>'}
+      ${sum.started != null && st.titheSetup?.firstPaid ? `<div class="kv"><span>${esc(shortDay(sum.since))}<br><span class="muted small">Paid before you started</span></span><span class="money">${esc(usd2(st.titheSetup.firstPaid))}</span></div>` : ''}</section>
+    <p class="muted small">It starts again at $0 after each Last Great Day.</p></main>`;
 }
 // What she had when she started: second tithe now, and first tithe paid this tithe year.
 export function titheStartHtml() {
@@ -363,6 +379,25 @@ export async function titheAction(act, b) {
       return true;
     }
     case 'tPlanOpen': set({ screen: 'tithePlan' }); return true;
+    case 'tfOpen': st.tfirst = b.dataset.off ? null : { amount: '', date: today(), note: '' }; set({ msg: '' }); return true;
+    case 'tfSave': {
+      const v = (id) => document.getElementById(id)?.value || '';
+      st.tfirst = { amount: v('tfAmt'), date: v('tfDate') || today(), note: v('tfNote').trim().slice(0, 60) };
+      const c = tithes.cleanFirstPayment(st.tfirst.amount);
+      if (c.error) { set({ msg: c.error }); return true; }
+      if (!/^\d{4}-\d\d-\d\d$/.test(st.tfirst.date) || st.tfirst.date > today()) { set({ msg: 'Pick the day you paid it.' }); return true; }
+      const data = { date: st.tfirst.date, amount: c.amount, note: st.tfirst.note };
+      const id = await store.put('tithe_first', data, { date: data.date });
+      st.titheFirst = [...(st.titheFirst || []), { id, data }]; st.tfirst = null;
+      offerUndo(`Recorded ${usd2(c.amount)} first tithe.`, async () => { await store.remove(id); st.titheFirst = st.titheFirst.filter((r) => r.id !== id); });
+      set({ msg: '' }); return true;
+    }
+    case 'tfDelete': {
+      const r = (st.titheFirst || []).find((x) => x.id === b.dataset.id); if (!r) return true;
+      await store.remove(r.id); st.titheFirst = st.titheFirst.filter((x) => x !== r);
+      offerUndo(`Deleted ${usd2(r.data.amount)} first tithe.`, async () => { await store.put('tithe_first', r.data, { id: r.id, date: r.data.date }); st.titheFirst = [...st.titheFirst, r]; });
+      render(); return true;
+    }
     case 'tFeastOpen': set({ screen: 'feastPlan', msg: '' }); return true;
     case 'tAmtOpen': {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
@@ -430,6 +465,7 @@ export const section = {
     tithes: { tab: 'more', draw: () => withMenu('Tithes', 'tithe', tithesHtml(), 'more') },
     titheStart: { tab: 'more', draw: () => withMenu('Start your tithes', 'tithe', titheStartHtml(), 'tithes') },
     titheExp: { tab: () => (st.texp?.back === 'calendar' ? 'calendar' : st.texp?.back === 'today' ? 'today' : 'more'), draw: () => withMenu('Second tithe expense', 'tithe', titheExpHtml(), st.texp?.back || 'tithes') },
+    titheFirst: { tab: 'more', draw: () => withMenu('First tithe', 'tithe', titheFirstHtml(), 'tithes') },
     titheHistory: { tab: 'more', draw: () => withMenu('Second tithe', 'tithe', titheHistoryHtml(), 'tithes') },
     tithePlan: { tab: 'more', draw: () => withMenu('Holy day plan', 'tithe', tithePlanHtml(), 'tithes') },
     feastPlan: { tab: 'more', draw: () => withMenu('Feast plan', 'tithe', feastPlanHtml(), 'tithePlan') },
@@ -439,5 +475,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: titheAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['tMovePaid', 'tMoveNot', 'titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
+  edits: ['tfOpen', 'tfSave', 'tfDelete', 'tMovePaid', 'tMoveNot', 'titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
 };

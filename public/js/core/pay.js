@@ -90,14 +90,14 @@ export function cleanDeposits(list) {
   if (!list?.length) return { deposits: [] };
   const out = [];
   for (const [i, d] of list.slice(0, MAX_DEPOSITS).entries()) {
-    const name = String(d.name || '').trim().slice(0, 30) || `Account ${i + 1}`;
+    const name = String(d.name || '').trim().slice(0, 40) || `Account ${i + 1}`; // a bank's own name can be long
     const daysBefore = Math.max(0, Math.min(5, Math.round(Number(d.daysBefore) || 0)));
     let fixed = null;
     if (d.fixed != null) {
       fixed = Math.round(Number(String(d.fixed).replace(/[$,\s]/g, '')) * 100) / 100;
       if (!(fixed > 0 && fixed < 100000)) return { error: `Type how much goes to ${name} each paycheck.` };
     }
-    out.push({ id: d.id || `acct${i + 1}`, name, daysBefore, fixed });
+    out.push({ id: d.id || `acct${i + 1}`, name, daysBefore, fixed, ...(d.acct ? { acct: d.acct } : {}) });
   }
   if (new Set(out.map((d) => d.name.toLowerCase())).size !== out.length) return { error: 'Give each account its own name.' };
   const rest = out.filter((d) => d.fixed == null).length;

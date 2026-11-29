@@ -59,12 +59,23 @@ export function kindOf(acct, link) {
 }
 const last4Of = (name) => /(\d{4})\)?\s*$/.exec(String(name || ''))?.[1] || '';
 // The name she sees: her own account's name if she matched it, else the bank's.
-export function labelOf(acct, link, { deposits = [], cards = [] } = {}) {
+// The bank's own name for an account: "Regions Checking ••1234".
+export function bankLabel(acct) {
   const l4 = last4Of(acct.name);
-  if (link?.to?.startsWith('dep:')) { const d = deposits.find((x) => 'dep:' + x.id === link.to); if (d) return d.name; }
-  if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return c.data.name + (c.data.last4 ? ` ••${c.data.last4}` : l4 ? ` ••${l4}` : ''); }
   const org = acct.org && !String(acct.name).toUpperCase().includes(String(acct.org).toUpperCase()) ? acct.org + ' ' : '';
   return (org + acct.name.replace(/\s*\(?(?:x+|\.+|•+|\*+)?\d{4}\)?\s*$/i, '')).trim() + (l4 ? ` ••${l4}` : '');
+}
+// A bank account her paycheck goes into shows the bank's own name, not the one she typed
+// ("Account 1", "My account") (Jen, Nov 29); Balances says "Paycheck goes here" under it.
+export function labelOf(acct, link, { cards = [] } = {}) {
+  const l4 = last4Of(acct.name);
+  if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return c.data.name + (c.data.last4 ? ` ••${c.data.last4}` : l4 ? ` ••${l4}` : ''); }
+  return bankLabel(acct);
+}
+// The bank account matched to one of her paycheck accounts, if any.
+export function accountForDeposit(snap, links, depId) {
+  const e = Object.entries(links || {}).find(([, l]) => l.to === 'dep:' + depId && !l.hidden);
+  return e && snap ? snap.accounts.find((a) => a.id === e[0]) || null : null;
 }
 // What she can count on now (Jen, Nov 29: her bank app said $719.98, Lifehack $843.28).
 // SimpleFIN's "balance" is the posted balance; pending charges aren't in it. A bank's
