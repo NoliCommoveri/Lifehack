@@ -1,6 +1,13 @@
 # Plan: bank and card balances (Phase 9)
 
-**Status:** planned, not built. Researched Nov 28, 2026. Comes after Phase 8 (Friends) and before the install (Last). See the roadmap in `PROPOSED-FIXES.md`, Fix 14.
+**Status:** built Nov 29, 2026 (version 0.15.0), waiting on its pull request. Researched Nov 28, 2026. **Moved before Phase 8 (Friends)** at Jen's request (Nov 29); still before the install (Last). See the roadmap in `PROPOSED-FIXES.md`, Fix 14.
+
+**Decided Nov 29 (Jen):**
+- **Step 0 passed:** all but one card connected in SimpleFIN, 13 logins. The one that didn't is a store card ("commodity card"; Comenity is the likely name, to be confirmed by Jen). It waits for Plaid or card alert emails (sections 9 and 10).
+- **Balances stay behind the fingerprint**, in Money only (open question 2).
+- **Helpers don't see balances** (open question 3). This changed the locking in section 4: no household inbox key; each check is locked separately for each of her own phones, with that phone's own key. A helper's phone gets no copy and the Worker turns it away.
+- **"Looks paid" and "Looks like it came" are wanted** (open question 4), by amount or by the name on the bank statement. Still only her tap marks anything paid (Fix 8).
+- **Show every account, with Hide it** (open question 5).
 
 **Goal:** one screen in Money that shows every bank account and credit card she has, with its balance and its last charge, updated by itself a few times a day. She never types a balance.
 
@@ -77,7 +84,7 @@ Claude will confirm the exact button names on SimpleFIN's site when this phase i
 
 ## 4. How it works (for Claude)
 
-**Connecting (one time).** On her phone, or a helper phone in Make changes, **Money → Balances → Connect my banks** asks for the **setup token** from SimpleFIN (the box accepts a paste). The phone sends it to `POST /api/bank/connect`. The Worker claims it (one POST to the claim address inside the token), which returns the **access address**. The Worker stores that address in D1 for this household, encrypted with the `BANK_KEY` secret (AES-GCM), and never sends it back to any phone. A setup token works only once.
+**Connecting (one time).** On her phone (built Nov 29: her phones only, since a helper's phone can't see what it would connect), **Money → Connect my banks** asks for the **setup token** from SimpleFIN (the box accepts a paste). The phone sends it to `POST /api/bank/connect`. The Worker claims it (one POST to the claim address inside the token), which returns the **access address**. The Worker stores that address in D1 for this household, encrypted with the `BANK_KEY` secret (AES-GCM), and never sends it back to any phone. A setup token works only once.
 
 **Checking.** The existing 5-minute cron (`wrangler.jsonc`) gets one more job. For each household with a bank connection, it fetches at about **6 am, 11 am, 4 pm and 9 pm her time**, plus any **Check now** taps (at most one per 15 minutes):
 
@@ -87,20 +94,24 @@ That's at most about 10 requests a day, under SimpleFIN's limit of 24. Going ove
 
 **What's kept, and how it's locked.** The Worker reads the answer for an instant only. From each account it keeps the name, the last 4 digits if the name has them, balance, available balance, balance date, and the last 10 transactions (date, amount, description, pending). It adds any `errlist` messages, then **encrypts the whole snapshot to the household's inbox public key** and stores only that ciphertext, replacing the previous snapshot. Nothing readable is written to D1, logs or `/ops`.
 
-- **Household inbox key:** an ECDH P-256 key pair made on her phone the first time she connects. The public half goes to the Worker. The private half is a normal encrypted vault record, so every paired phone (hers and the helper's) can open snapshots. The Worker can lock snapshots but can't unlock them. This is the same "inbox" pattern planned for Alexa in "Ideas to research".
-- **Encrypting a snapshot:** make a fresh ECDH key pair for each snapshot, derive an AES-GCM key with HKDF from the shared secret, and store `{ephemeralPublicKey, iv, ciphertext}`. The phone reverses it. Snapshots aren't synced as records; the phone asks for the latest one when Balances opens, and when the app unlocks if it's more than an hour old.
+- **Built Nov 29: locked for each of her phones, not a household inbox key.** Jen decided helpers don't see balances, and an inbox key kept as a vault record would reach the helper's phone. Each of her phones already has its own ECDH P-256 key pair (made at setup, the private half never leaves the phone; `devices.public_key`). The Worker locks one copy of each check for each of her own phones (kind `owner`, approved, not removed): a fresh ECDH key pair, HKDF (`lifehack-bank-snapshot:<household>`), AES-GCM with the household id as extra data, stored as `{ epk, iv, ct }` in `bank_snapshots`, one row per phone (`worker/src/bank.js`, `sealFor`; the phone's `openBankSnapshot` in `js/core/crypto.js`). A phone added later gets its copy at the next check. A removed phone's copy is deleted by the 5-minute housekeeping.
+- **Kept in memory only.** The phone asks for its copy when Money or Balances opens, at most once an hour (or on Check now), and forgets it when Lifehack locks. Nothing about balances is saved on the phone.
 - **Size:** about 13 logins × 10 transactions is a few KB per snapshot. That doesn't change Fix 4's data estimate.
 
-**Matching and descriptions** happen on the phone: a `bank_links` vault record maps each SimpleFIN account id to one of her paycheck accounts (`deposits`, Fix 8a) or one of her cards. Cleaning up descriptions ("KROGER #123" → "Kroger") is a small list of rules in `js/core/`, with tests.
+**Matching and descriptions** happen on the phone: a `bankLinks` record for each SimpleFIN account (`{ acct, to: 'dep:<id>' | 'card:<id>' | 'bank' | 'card', hidden }`) says which of her paycheck accounts (`deposits`, Fix 8a) or cards it is, or neither, and whether she hid it. They sync like any record, so the helper's phone has them, but they hold no names or amounts. Cleaning up descriptions ("KROGER #123" → "Kroger") is a small list of rules in `js/core/bank.js`, with tests.
+
+**"Looks paid" and "Looks like it came"** (Jen, Nov 29) also happen on her phone (`billHints`, `depositHints`). A bill or card due within the week looks paid when, from 10 days before it was due and after it was last paid, her bank shows money going out with its **Name on your bank statement** (a new optional field on bills and cards, `statementName`), or a fixed bill's exact amount; a matched card also counts its own payment. A paycheck deposit looks like it came when the bank account matched to it shows money in from 3 days before it was due: the fixed amount within $1, or within a quarter of last time's. Each charge is used once. The hint fills in the amount; her tap still does the rest.
 
 **New database pieces** (one new numbered migration file, plus its line in `migrations/index.js`; shipped files are never edited):
 
 | Table | Columns | Readable by the Worker? |
 | --- | --- | --- |
-| `bank_connections` | householdId, provider (`simplefin`, later `plaid`), accessCiphertext (locked with `BANK_KEY`), inboxPublicKey, createdAt, lastFetchAt, lastOkAt, fetchesToday, fetchDay, status (`ok`, `warning`, `disabled`) | Only the access address, using `BANK_KEY` |
-| `bank_snapshots` | householdId, fetchedAt, ciphertext (locked to the inbox key) | No |
+| `bank_connections` | household_id, provider, access_ct (locked with `BANK_KEY`), time_zone, minute (a random minute for the 4 daily checks), created_at, next_check_at, last_check_at, last_ok_at, check_day, checks_today, fails_today, status (`new`, `ok`, `warning`, `failed`, `renew`, `disabled`, `nokey`), alerted_at | Only the access address, using `BANK_KEY` |
+| `bank_snapshots` | household_id, device_id (one of her phones), fetched_at, data (locked to that phone's key) | No |
 
-**API:** `POST /api/bank/connect` (setup token), `GET /api/bank/snapshot` (latest ciphertext), `POST /api/bank/refresh` (Check now, rate limited), `POST /api/bank/disconnect` (deletes the access address and snapshots). All are device-authenticated and household-scoped, like sync.
+Built as migration `0008_bank.js`.
+
+**API:** `POST /api/bank/connect` (setup token and her time zone), `GET /api/bank` (status, times and this phone's own locked copy), `POST /api/bank/refresh` (Check now, rate limited), `POST /api/bank/disconnect` (deletes the access address and every copy). All are device-authenticated, household-scoped and **her phones only** (`owner_only` for a helper).
 
 **Disconnect:** **Money → Balances → Stop checking my banks** deletes both rows. The page also tells her how to cancel the SimpleFIN subscription on its site, because Lifehack can't do that.
 
@@ -112,7 +123,7 @@ That's at most about 10 requests a day, under SimpleFIN's limit of 24. Going ove
 2. **Add the `BANK_KEY` secret** once Claude says the code is ready. `/ops` gets a **Bank sync** section that shows a long random value to copy. In the Cloudflare dashboard: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add** → Type **Secret**, Variable name `BANK_KEY`, paste the value, **Deploy**. Until it's there, `/ops` says "Bank sync is off: add the BANK_KEY secret" and Balances says "Not set up yet."
 3. **Merge the pull request** on github.com.
 4. **On bridge.simplefin.org**, use the button that makes a **setup token** for a new app (it's for Lifehack) and copy it.
-5. **On her phone**, or Jen's in Make changes: **Money → Balances → Connect my banks**, paste the token, **Connect**. Balances fill in within a minute, and she answers "Which of your accounts is this?" for each one.
+5. **On her phone** (not a helper's): **Money → Connect my banks**, paste the token, **Connect**. Balances fill in within a minute, and she answers "Which of your accounts is this?" for each one.
 6. **Renew SimpleFIN** yearly ($15), or monthly. If it lapses, Balances goes amber with "Your bank connection service needs renewing."
 
 If `BANK_KEY` is ever changed, the stored access address can't be read anymore. `/ops` says so, and steps 4–5 connect again with a new token.
@@ -176,10 +187,12 @@ For a card neither one can reach. This gives the last charge only, not the balan
 ## 11. Open questions for Jen
 
 1. **"Trust"** in the request was taken to mean **Truist**. Is that right?
-2. **Today screen:** should Today show one line, such as "Checking $1,385"? Or should balances stay in Money only, behind the fingerprint? The plan assumes Money only.
-3. **Helper phones** can open Balances, since they hold the household key. Is that wanted?
-4. **"Looks paid" hint:** when a charge matches a Due bill ("Electric, $118"), should Money show "Looks paid. Mark paid?" It would still take her tap (Fix 8). The plan leaves it out.
-5. **Savings and other accounts:** show every account SimpleFIN finds, or only ones she picks? The plan shows all and lets her hide one.
+2. **Today screen:** should Today show one line, such as "Checking $1,385"? Or should balances stay in Money only, behind the fingerprint? The plan assumes Money only. **Money only (Jen, Nov 29).**
+3. **Helper phones** can open Balances, since they hold the household key. Is that wanted? **No (Jen, Nov 29):** built so they can't.
+4. **"Looks paid" hint:** when a charge matches a Due bill ("Electric, $118"), should Money show "Looks paid. Mark paid?" It would still take her tap (Fix 8). The plan leaves it out. **Yes, for bills and paychecks, by amount or the statement name (Jen, Nov 29).** Built.
+5. **Savings and other accounts:** show every account SimpleFIN finds, or only ones she picks? The plan shows all and lets her hide one. **Show all, hide any in the app (Jen, Nov 29).** Built.
+6. **Which card didn't connect?** Jen said a "commodity card"; probably a Comenity (Bread Financial) store card. Which store is it on? That decides Plaid or the card's alert emails.
+7. **Card balances' sign:** SimpleFIN usually reports a card's balance as negative (owed). The app shows "owed" for that and "credit" for a positive one. Check on her first connect that each card shows the amount she owes, not "credit".
 
 ---
 

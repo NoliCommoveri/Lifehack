@@ -1,0 +1,219 @@
+// Balances (Phase 9, docs/BANK-BALANCES-PLAN.md): every bank balance and what she owes on each
+// card, with the last charge, checked by the Worker about 4 times a day through SimpleFIN.
+// Part of the screens (public/js/app.js is the router).
+//
+// Her own phones only (Jen, Nov 29): a helper's phone has no Balances, the Worker turns it away,
+// and each copy of her balances is locked to one of her phones' keys. Balances are kept in
+// memory only, while Lifehack is unlocked; locking forgets them.
+import * as bank from '../core/bank.js';
+import * as store from '../core/store.js';
+import * as account from '../core/account.js';
+import { openBankSnapshot } from '../core/crypto.js';
+import { depositsOf } from '../core/pay.js';
+import { usd, usd2 } from '../core/money.js';
+import { icon } from '../icons.js';
+import { busy, dayInText, esc, render, set, st, toast, today, when, withMenu, zone } from './ui.js';
+
+const FRESH_MS = 60 * 60 * 1000;   // asks the Worker again when what it has is over an hour old
+export const SIMPLEFIN = 'https://bridge.simplefin.org/';
+export const bankHere = () => !st.helper && !!st.synced;
+
+export async function loadLinks() {
+  st.bankLinks = {};
+  for (const r of await store.all('bankLinks')) if (r.data?.acct) st.bankLinks[r.data.acct] = { ...r.data, rid: r.id };
+}
+async function takeState(state) {
+  st.bankState = state;
+  st.bankAt = Date.now();
+  if (!state.connected) { st.bankSnap = null; return; }
+  if (!state.snapshot) return; // a phone added since the last check: it gets its own copy at the next one
+  try {
+    const keys = await store.getMeta('deviceKeys');
+    st.bankSnap = await openBankSnapshot(state.snapshot, keys.privateKey, (await store.getMeta('householdId')) || '');
+  } catch { st.bankSnap = null; st.bankBroken = true; }
+}
+let asking = null;
+// What the Worker has for this phone. Money and Balances call it as they draw; it asks at most
+// once an hour unless `force`.
+export function fetchBank({ force = false } = {}) {
+  if (!bankHere() || asking) return asking;
+  if (!force && st.bankAt && Date.now() - st.bankAt < FRESH_MS) return null;
+  asking = (async () => {
+    try { await takeState(await account.api('/api/bank', { token: await store.getMeta('token') })); st.bankErr = ''; }
+    catch (e) { st.bankErr = e.code || 'offline'; st.bankAt = Date.now() - FRESH_MS + 5 * 60 * 1000; } // try again in 5 minutes
+    finally { asking = null; render(); }
+  })();
+  return asking;
+}
+const view = () => bank.viewOf(st.bankSnap, st.bankLinks || {}, { deposits: depositsOf(st.settings?.pay), cards: st.cards || [] });
+
+// ---------- for Money ----------
+// The card at the top of Money: the two totals, or "Connect my banks".
+export function moneyCardHtml() {
+  if (!bankHere()) return '';
+  fetchBank();
+  const s = st.bankState;
+  if (!s) return '';
+  if (!s.connected) return `<button class="icard" data-act="go" data-to="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">See every bank balance and what you owe on each card, updated by itself</div></div><span class="chev">${icon('chevron')}</span></button>`;
+  const v = view();
+  return `<button class="card stack" data-act="go" data-to="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances${st.bankSnap ? ` · checked ${esc(when(st.bankSnap.fetchedAt))}` : ''}</p>
+    ${v ? `<div class="kv"><span>In the bank</span><strong class="money">${usd(v.inBank)}</strong></div>
+    <div class="kv"><span>Owed on cards</span><strong class="money">${usd(v.owed)}</strong></div>` : '<span>Your balances come at the next check.</span>'}
+    ${statusNote(s) ? `<div class="note" style="margin:0">${esc(statusNote(s))}</div>` : v?.problems ? `<div class="note" style="margin:0">${v.problems} account${v.problems === 1 ? ' needs' : 's need'} a look.</div>` : ''}
+    ${v?.unmatched.length ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
+    <span class="muted small">Tap to see each account and its last charge.</span></button>`;
+}
+// "Looks paid" for each bill or card, and "Looks like it came" for each paycheck deposit.
+export function billHintsFor(payables) {
+  if (!bankHere() || !st.bankSnap) return {};
+  return bank.billHints(st.bankSnap, st.bankLinks || {}, payables, { today: today(), tz: zone() });
+}
+export function depositHintsFor(toMark, lastAmount) {
+  if (!bankHere() || !st.bankSnap) return {};
+  return bank.depositHints(st.bankSnap, st.bankLinks || {}, toMark, { today: today(), tz: zone(), lastAmount });
+}
+
+// ---------- the Balances screen ----------
+function statusNote(s) {
+  if (s.status === 'renew') return 'Your bank connection service needs renewing. Renew SimpleFIN at bridge.simplefin.org.';
+  if (s.status === 'disabled') return 'SimpleFIN turned off Lifehack’s access. Connect again with a new setup token.';
+  if (s.status === 'nokey') return 'Lifehack needs to be connected to your banks again, with a new setup token.';
+  if (s.status === 'failed') return `Couldn't check your banks.${s.lastOkAt ? ` Showing ${when(s.lastOkAt)}.` : ''}`;
+  return '';
+}
+const reconnect = (s) => ['disabled', 'nokey'].includes(s.status);
+function txHtml(t, kind) {
+  const x = bank.txText(t, kind);
+  return `${x.plus ? '+' : ''}${esc(usd2(x.amount))} ${esc(x.desc)}${x.pending ? ' (pending)' : ''}, ${esc(dayInText(bank.txDay(t, zone())))}`;
+}
+function rowHtml(x) {
+  const open = st.bankOpen === x.a.id, p = x.problem;
+  return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${esc(x.a.id)}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
+    <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
+    <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div></button>
+    ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'This bank needs a look.')}
+      <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Fix it</button></div>` : ''}
+    ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+      <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${esc(x.a.id)}">Which account is this?</button><button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button></div></div>` : ''}</div>`;
+}
+// "Which of your accounts is this?": her paycheck accounts or her cards, or neither.
+function askHtml(x) {
+  const deps = depositsOf(st.settings?.pay), cards = st.cards || [];
+  const bankChips = [...deps.map((d) => ['dep:' + d.id, d.name]), ['bank', 'Another bank account']];
+  const cardChips = [...cards.map((c) => ['card:' + c.id, c.data.name + (c.data.last4 ? ` ··· ${c.data.last4}` : '')]), ['card', 'Another card']];
+  const chips = x.kind === 'card' ? [...cardChips, ['bank', "It's a bank account"]] : [...bankChips, ['card', "It's a card"]];
+  return `<section class="card note stack"><strong>Which of your accounts is this? ${esc(x.label)}</strong>
+    <span class="small">Pick it once. Then its balance shows with that account, and Money can tell when a bill looks paid.</span>
+    <div class="chips">${chips.map(([v, l]) => `<button class="chip" data-act="bankMatch" data-id="${esc(x.a.id)}" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div></section>`;
+}
+function connectHtml(s) {
+  if (s && !s.ready) return `<main class="screen"><p>Bank balances aren't set up yet. Jen needs to add the bank key first.</p><button class="btn2" data-act="go" data-to="money">Back</button></main>`;
+  return `<main class="screen">
+    <p>Lifehack can show every bank balance and what you owe on each card, with the last charge, and check them by itself about 4 times a day.</p>
+    <section class="card stack"><p class="label">1. On SimpleFIN</p><p style="margin:0">Sign in at <strong>bridge.simplefin.org</strong>, make a <strong>setup token</strong> for a new app (for Lifehack), and copy it.</p>
+      <button class="btn2" data-act="bankSite">Open SimpleFIN</button></section>
+    <section class="card stack"><p class="label">2. Here</p><label class="stack"><span>Paste the setup token</span><textarea class="input" id="bankToken" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A long line of letters and numbers">${esc(st.bankToken || '')}</textarea></label>
+      ${st.msg ? `<p class="bad" style="margin:0">${esc(st.msg)}</p>` : ''}
+      <button class="btn main" data-act="bankConnect" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Connecting…' : 'Connect'}</button></section>
+    <p class="muted small">Only your own phones can open your balances. Helpers' phones don't see them. Lifehack can only look; it can't move money.</p>
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+export function balancesHtml() {
+  if (!bankHere()) return `<main class="screen"><p>${st.helper ? 'Only her own phones show her bank balances.' : "Syncing isn't turned on yet. Jen needs to finish that first."}</p><button class="btn2" data-act="go" data-to="money">Back</button></main>`;
+  fetchBank();
+  const s = st.bankState;
+  if (!s) return `<main class="screen"><p>${st.bankErr ? "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again." : 'Getting your balances…'}</p>${st.bankErr ? '<button class="btn main" data-act="bankReload">Try again</button>' : ''}</main>`;
+  if (!s.connected || (st.bankReconnect && reconnect(s))) return connectHtml(s);
+  const v = view(), note = statusNote(s);
+  const ask = v?.unmatched[0];
+  return `<main class="screen">
+    ${note ? `<section class="card note stack"><span>${esc(note)}</span>${reconnect(s) ? '<button class="btn" data-act="bankAgain">Connect again</button>' : s.status === 'renew' ? '<button class="btn2" data-act="bankSite">Open SimpleFIN</button>' : ''}</section>` : ''}
+    ${ask ? askHtml(ask) : ''}
+    ${st.bankSnap ? `<p class="muted" style="margin:0">Checked ${esc(when(st.bankSnap.fetchedAt))}</p>` : `<p>Your balances come at the next check${s.nextCheckAt ? `, about ${esc(when(s.nextCheckAt))}` : ''}. Or tap Check now.</p>`}
+    ${st.bankBroken ? '<p class="bad">This phone couldn’t open your balances. Tap Check now to get a new copy.</p>' : ''}
+    ${v ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${v.banks.map(rowHtml).join('') || '<p class="muted">No bank accounts.</p>'}</section>
+    <section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.cards.map(rowHtml).join('') || '<p class="muted">No cards.</p>'}</section>
+    ${v.general.map((m) => `<p class="note">${esc(m)}</p>`).join('')}
+    ${v.hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}` : ''}
+    <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change which account it is.</p>
+    <button class="btn main" data-act="bankCheck" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Checking…' : 'Check now'}</button>
+    <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing here marks a bill paid; you still tap Mark paid. Only your own phones see your balances.</p>
+    <button class="btn2" data-act="bankStop">Stop checking my banks</button>
+  </main>`;
+}
+
+// ---------- taps ----------
+const BANK_ERRORS = {
+  bad_token: "That isn't a setup token. Copy the whole token from SimpleFIN and paste it again.",
+  token_used: 'That setup token was already used. Make a new one on SimpleFIN and paste it here.',
+  simplefin_unreachable: "Couldn't reach SimpleFIN. Please try again in a few minutes.",
+  bank_off: "Bank balances aren't set up yet. Jen needs to add the bank key first.",
+  offline: "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again.",
+  maintenance: 'Lifehack is being updated. Please try again in a few minutes.',
+  slow_down: 'Too many tries. Please wait an hour, then try again.',
+};
+const bankError = (e) => BANK_ERRORS[e?.code] || `Something went wrong (${e?.code || 'unknown'}). Please try again.`;
+async function saveLink(acct, patch) {
+  const was = st.bankLinks[acct] || { acct, to: '', hidden: false };
+  const data = { acct, to: patch.to ?? was.to, hidden: patch.hidden ?? !!was.hidden };
+  const rid = await store.put('bankLinks', data, { id: was.rid || await bank.linkId(acct) });
+  st.bankLinks[acct] = { ...data, rid };
+}
+export async function balancesAction(act, b) {
+  const d = b.dataset, token = () => store.getMeta('token');
+  switch (act) {
+    case 'bankReload': st.bankErr = ''; st.bankAt = 0; fetchBank({ force: true }); render(); return true;
+    // SimpleFIN's own site, in a new tab: where she signs in to a bank again, renews, or makes a token.
+    case 'bankSite': window.open(SIMPLEFIN, '_blank', 'noopener'); return true;
+    case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; render(); return true;
+    case 'bankAgain': st.bankReconnect = true; st.bankToken = ''; set({ msg: '' }); return true;
+    case 'bankConnect': {
+      const t = String(st.bankToken || '').trim();
+      if (!t) { set({ msg: 'Paste the setup token from SimpleFIN first.' }); return true; }
+      try {
+        const state = await busy(async () => account.api('/api/bank/connect', { method: 'POST', token: await token(), body: { token: t, tz: zone() } }));
+        st.bankBroken = false;
+        await takeState(state);
+        st.bankToken = ''; st.bankReconnect = false;
+        toast(st.bankSnap ? 'Connected. Your balances are in.' : 'Connected. Your balances come at the next check.');
+        set({ msg: '' });
+      } catch (e) { set({ msg: bankError(e) }); }
+      return true;
+    }
+    case 'bankCheck': {
+      try {
+        const state = await busy(async () => account.api('/api/bank/refresh', { method: 'POST', token: await token() }));
+        st.bankBroken = false; await takeState(state); toast(st.bankBroken ? 'Checked, but this phone couldn’t open your balances. Tell Jen.' : 'Checked your banks.'); render();
+      } catch (e) {
+        if (e.code === 'too_soon') toast(`Checked a few minutes ago. You can check again in ${Math.max(1, Math.ceil(((st.bankState?.canCheckAt || Date.now()) - Date.now()) / 60000))} minutes.`);
+        else if (e.code === 'too_many_today') toast('Lifehack has checked as often as it can today. It checks again in the morning.');
+        else toast(bankError(e));
+      }
+      return true;
+    }
+    case 'bankMatch': await saveLink(d.id, { to: d.v }); toast('Saved.'); render(); return true;
+    case 'bankRelink': { const was = st.bankLinks[d.id]; if (was) await saveLink(d.id, { to: '' }); st.bankOpen = null; render(); return true; }
+    case 'bankHide': await saveLink(d.id, { hidden: true }); st.bankOpen = null; toast("Hidden. It's at the bottom if you want it back."); render(); return true;
+    case 'bankShow': await saveLink(d.id, { hidden: false }); render(); return true;
+    case 'bankStop': {
+      if (!confirm('Stop checking your banks? Lifehack forgets the connection and your balances. Your SimpleFIN subscription stays until you cancel it on their site.')) return true;
+      try {
+        await busy(async () => account.api('/api/bank/disconnect', { method: 'POST', token: await token() }));
+        st.bankState = { connected: false, ready: true }; st.bankSnap = null;
+        toast('Stopped. To stop paying SimpleFIN too, cancel it at bridge.simplefin.org, under your account.');
+        set({ screen: 'money', msg: '' });
+      } catch (e) { toast(bankError(e)); }
+      return true;
+    }
+  }
+  return false;
+}
+
+export const section = {
+  load: loadLinks,
+  screens: {
+    balances: { tab: 'more', draw: () => withMenu(st.bankState && !st.bankState.connected ? 'Connect my banks' : 'Balances', 'money', balancesHtml(), 'money') },
+  },
+  act: balancesAction,
+  edits: ['bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain'],
+};

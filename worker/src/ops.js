@@ -12,11 +12,12 @@
 import { applyPending, migrationStatus } from './migrate.js';
 import { schemaReady } from './gate.js';
 import { groceryHealth } from './grocery.js';
+import { bankHealth, newBankKey } from './bank.js';
 import { MIN, HOUR, DAY, timingSafeEqual } from './lib/util.js';
 
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * HOUR / 1000;
-const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET', 'ANTHROPIC_API_KEY'];
+const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET', 'ANTHROPIC_API_KEY', 'BANK_KEY'];
 const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests', 'files', 'deals_cache', 'deals_wanted', 'grocery_usage'];
 const enc = new TextEncoder();
 
@@ -117,6 +118,7 @@ export async function healthCheck(env) {
       out.files = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes, MAX(created_at) AS last FROM files').first();
     }
     if (present.has('deals_cache')) out.grocery = await groceryHealth(env);
+    if (present.has('bank_connections')) out.bank = await bankHealth(env);
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
     }
@@ -238,6 +240,18 @@ ${g.costCents >= g.limitCents ? `<p class="bad">This month's AI limit (${esc(mon
 </table>
 ${g.stores.length ? `<table><tr><th>Store</th><th>Last weekly search</th><th>Status</th><th>Deals</th></tr>${g.stores.map((x) => `<tr><td>${esc(x.store)}</td><td>${esc(ago(x.fetchedAt))}</td><td class="${x.status === 'ok' ? 'ok' : x.status === 'failed' ? 'bad' : ''}">${esc(x.status)}</td><td>${esc(x.deals)}</td></tr>`).join('')}</table>` : '<p class="muted">No phone has asked for deals yet.</p>'}
 <p class="muted">Each store is searched once a week (Wednesday, when most ads start), with one retry if it fails. Store names and counts only; shopping lists never reach the server.</p>` : '';
+  const bk = h.bank;
+  const bankHtml = bk ? `<h2>Bank sync</h2>
+${bk.keySet ? '' : `<p class="bad">Bank sync is off: add the BANK_KEY secret. In Cloudflare: Workers &amp; Pages → lifehack → Settings → Variables and Secrets → Add. Type: Secret. Variable name: <code>BANK_KEY</code>. Value: copy this whole line (it's new each time this page opens; any one of them works):</p>
+<pre style="white-space:pre-wrap;word-break:break-all;user-select:all">${esc(newBankKey())}</pre><p class="muted">Then tap Deploy. Once it's saved, never change it: her bank connection is locked with it, and she'd have to connect again.</p>`}
+${bk.nokey ? '<p class="bad">A bank connection can\'t be opened with this BANK_KEY (it was changed). She connects again on her phone, in Money, Balances, with a new setup token from SimpleFIN.</p>' : ''}
+<table>
+  <tr><td>Households connected</td><td>${esc(bk.connected)}</td></tr>
+  <tr><td>Last successful check</td><td>${esc(ago(bk.lastOk))}</td></tr>
+  <tr><td>Checks today (UTC) / failed</td><td>${esc(bk.checksToday)} / ${bk.failsToday ? `<span class="bad">${esc(bk.failsToday)}</span>` : '<span class="ok">0</span>'}</td></tr>
+  <tr><td>Connections that need attention</td><td>${bk.attention ? `<span class="bad">${esc(bk.attention)}</span>` : '<span class="ok">0</span>'}</td></tr>
+</table>
+<p class="muted">Counts and times only. Balances are locked on the server for her own phones; this page can't read them.</p>` : '';
   const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');
 
@@ -268,6 +282,7 @@ ${alertRows ? `<h2>Helper alerts</h2><table>${alertRows}</table>
 ${helpRows ? `<h2>Help button</h2><table>${helpRows}</table>
 <p class="muted">Each time she taps Help, every helper phone with alerts on gets a push naming the screen she was on. One that reached no helper phone shows in red: turn alerts on on the helper phone.</p>` : ''}
 <h2>Photos and reports</h2><table>${fileRows}</table>
+${bankHtml}
 <p class="muted">Receipt photos and kept lab reports, locked on her phone before they're sent. Sizes and counts only. If storage shows <strong>no</strong>, the <code>lifehack-photos</code> bucket is missing from the Cloudflare dashboard (README, Storage for photos).</p>
 ${groceryHtml}
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>

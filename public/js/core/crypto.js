@@ -289,3 +289,15 @@ export async function pairingCode(publicB64, householdId) {
 export async function sha256b64(text) {
   return b64(await subtle.digest('SHA-256', enc.encode(text)));
 }
+
+// ---------- bank balances (Phase 9) ----------
+// The Worker locks each copy of her balances for one of her phones, with that phone's public
+// key (worker/src/bank.js, sealFor). Only this phone's private key opens it; helpers get none.
+export async function openBankSnapshot(sealed, devicePrivateKey, householdId) {
+  const pub = await subtle.importKey('raw', unb64(sealed.epk), ECDH, false, []);
+  const bits = await subtle.deriveBits({ name: 'ECDH', public: pub }, devicePrivateKey, 256);
+  const base = await subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+  const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('lifehack-bank-snapshot:' + householdId) }, base, AES, false, ['decrypt']);
+  const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv), additionalData: enc.encode('bank:' + householdId) }, key, unb64(sealed.ct));
+  return JSON.parse(dec.decode(pt));
+}
