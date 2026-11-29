@@ -191,7 +191,7 @@ export function timeoffHtml() {
   const method = METHODS.find((m) => m.id === s.method)?.label || '';
   return `<main class="screen">
     ${!canEdit() ? '' : `<button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>`}
-    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Time off</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
+    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Available hours</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
       ${sm.planned.length ? `<div class="kv"><span>After your planned days</span><strong>${esc(hrs(sm.afterPlanned))}</strong></div>` : ''}
       ${feast}
       ${sm.needsPay ? '<div class="note" style="margin:0">Set your pay schedule in Settings, so Lifehack knows your paydays.</div>' : ''}</section>

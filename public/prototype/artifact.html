@@ -3133,7 +3133,7 @@ S.timeoff = () => {
     <button class="btn2" data-act="ptoDetail" data-k="">Close</button></section>` : '';
   return shell('Time off', 'calendar', `<main class="screen">
     <button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>
-    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Time off</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
+    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Available hours</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
       <div class="kv"><span>After your planned days</span><strong>${esc(hrs(sm.afterPlanned))}</strong></div>
       <button class="foldrow" data-act="ptoDetail" data-k="feast" style="border-top:1px solid var(--line)"><span><strong>By the Feast (${esc(dayName(f.firstDay))}): ${esc(hrs(f.before))}</strong>
         <div class="muted">${f.planned ? `Feast time off: ${f.workDays} work days · ${esc(hrs(f.uses))}. Left after: ${esc(hrs(f.left))}.` : `The Feast has ${f.workDays} work days (${esc(hrs(f.uses))}).`}</div>
