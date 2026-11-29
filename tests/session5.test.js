@@ -68,12 +68,11 @@ test('step 22: each bill shows its due date once, and each period one paid bar',
   assert.doesNotMatch(html, /<span>Still due<\/span>/);
 });
 
-test('step 22: My bills and cards is folded until she opens it', () => {
+test('step 22: My bills and cards has its own page (Money screen plan, Nov 29)', () => {
   reset({ bills: [bill('b1', 'Phone', 65, addDays(T, 5))] });
-  assert.match(money.moneyHtml(), /data-act="billsFold" aria-expanded="false"/);
+  assert.match(money.moneyHtml(), /data-to="bills"[\s\S]*Bills and cards[\s\S]*1 bill · 0 cards/);
   assert.doesNotMatch(money.moneyHtml(), /data-act="billEdit"/);
-  st.billsOpen = true;
-  assert.match(money.moneyHtml(), /data-act="billEdit"/);
+  assert.match(money.billsHtml(), /data-act="billEdit"/);
 });
 
 test('step 23: four Health tabs in one row; readings one line each, by day, Delete inside', () => {

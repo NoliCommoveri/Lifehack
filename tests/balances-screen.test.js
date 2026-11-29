@@ -73,7 +73,7 @@ test('Tithes: the calculator on top, then First and Second tithe; older paycheck
 });
 
 test('Checks not taken out yet: to spend on the account, after checks on the total, the register, a helper sees the list', async () => {
-  const { helperChecksHtml, moneyCardHtml } = await import('../public/js/screens/balances.js');
+  const { helperChecksTileHtml, herChecksHtml, moneyCardHtml } = await import('../public/js/screens/balances.js');
   const ck = (id, data) => ({ id, table: 'checks', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: '2026-11-25', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null, ...data } });
   st.checks = [ck('k1', {}), ck('k2', { status: 'cleared', clearedOn: new Date().toISOString().slice(0, 10), auto: true, tx: { key: 'chk|zz', day: '2026-11-26', pending: true }, checkNo: '1041' })];
   st.bankTab = 'bank'; st.bankOpen = null;
@@ -86,10 +86,12 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   h = balancesHtml();
   assert.match(h, /Not taken out yet[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Taken out[\s\S]*Check 1041 · Church[\s\S]*pending at the bank/);
   assert.match(moneyCardHtml(), /After checks/);
-  assert.equal(helperChecksHtml(), ''); // her phone: it's on Balances
+  assert.equal(helperChecksTileHtml(), ''); // her phone: it's on Balances
   st.helper = true;
-  assert.match(helperChecksHtml(), /Checks not taken out yet[\s\S]*Check 1042 · Church[\s\S]*\$150\.00/);
-  assert.doesNotMatch(helperChecksHtml(), /1041/);
+  // A helper's phone: a Her checks tile on Money that opens the list (Money screen plan, Nov 29).
+  assert.match(helperChecksTileHtml(), /Her checks[\s\S]*1 not taken out yet/);
+  assert.match(herChecksHtml(), /Check 1042 · Church[\s\S]*\$150\.00/);
+  assert.doesNotMatch(herChecksHtml(), /1041/);
   st.helper = false; st.checks = []; st.bankOpen = null;
 });
 
