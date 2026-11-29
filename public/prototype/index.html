@@ -2844,14 +2844,14 @@ function workCard(iso) {
   const blocks = dayBlocks(sh, st.blocks);
   const sun = sunset(iso), sunAt = barPosition(sh, sun);
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
-  return `<button class="card workcard" data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
-    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : 'Work today'}</div>
-    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div><span class="chev">${icon('chevron')}</span></div>
+  return `<section class="card workcard">
+    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : sh.why === 'changed' ? 'Work today (changed)' : 'Work today'}</div>
+    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div></div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
     <div class="blocktimes">${times}</div>
     ${sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : ''}
-    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</button>`;
+    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</section>`;
 }
 
 const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${st.calView === id}">${l}</button>`).join('')}</div>`;
@@ -2968,40 +2968,65 @@ S.add = () => {
 };
 
 S.work = () => {
+  // Matches the app's Work screen (screens/work.js), Nov 29.
   const wk = weekStart(TODAY);
   const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
-    const pills = `${!hol && !full && sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${!hol && !full && sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${!hol && !full && off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
-    return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${hours}${pills}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`;
+    const pills = hol || full ? '' : `${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
+    return `<div class="weekrow ${d === TODAY ? 'now' : ''}"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${hours}${pills}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`;
   }).join('');
-  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
+  const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
+  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('');
+  const rows = PRESETS.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div>
+      <div class="muted">${esc(presetText(p))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('');
   const changed = st.changeDay && (st.overrides || {})[st.changeDay];
   const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
     <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${changed === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
     ${changed ? `<button class="btn2" data-act="overrideClear">Use the week’s schedule</button>` : ''}
     <button class="btn2" data-act="ptoStart" data-d="${st.changeDay}">Take time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
-  // Breaks and lunch on a bar she can tap or drag, with buttons as well.
+  // Breaks and lunch on a bar she can tap or drag; the buttons move them too.
   const tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
   const bl = dayBlocks(tpl, st.blocks), span = hhmmToMinutes(tpl.end) - hhmmToMinutes(tpl.start);
   const dragbar = `<div class="dragbar" data-span="${span}">${bl.map((b) => { const i = st.blocks.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''} ${st.blockSel === i ? 'sel' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(tpl.start))}</span><span>${esc(t12(tpl.end))}</span></div>`;
-  const blockRows = st.blocks.map((b, i) => { const at = bl.find((x) => x.kind === b.kind); return `<div class="stack ${st.blockSel === i ? 'blocksel' : ''}" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${at ? esc(at.len >= 30 ? range12(at.start, at.end) : t12(at.start)) : 'doesn’t fit'} · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>
-    <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div></div>`; }).join('');
+  const blockRows = st.blocks.map((b, i) => {
+    const lens = [10, 15, 30, 45, 60].map((m) => `<button class="chip" data-act="blockLen" data-i="${i}" data-m="${m}" aria-pressed="${b.len === m}">${m} min</button>`).join('');
+    const at = bl.find((x) => x.kind === b.kind);
+    return `<div class="stack ${st.blockSel === i ? 'blocksel' : ''}" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${at ? esc(at.len >= 30 ? range12(at.start, at.end) : t12(at.start)) : 'doesn’t fit'} · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start</div>
+      <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div>
+      <div class="row">${lens}</div></div>`;
+  }).join('');
+  const early = earliestTemplate(PRESETS);
   const sm = ptoSummary(), f = sm.feast;
   const alm = almanac(TODAY, 8, { sunsetFor: sunset, bufferMinutes: BUFFER, holyEves: holyDaysBetween(TODAY, addDays(TODAY, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? dayName(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(dayName(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
   return shell('Work', 'briefcase', `<main class="screen">
-    ${workCard(TODAY).replace('data-go="work"', '')}
     ${change}
-    <section class="card"><p class="label">This week</p>${days}</section>
-    <section class="card stack"><p class="label">Which start this week?</p><div class="stack">${weekBtns}</div></section>
-    <button class="icard" data-go="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ` · <span style="color:var(--amber)">${esc(hrs(f.short))} short</span>` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
-    <section class="card stack"><p class="label">Winter Fridays</p><p>${st.winterFridays ? 'On. Fridays use your earliest schedule, 7:00 am – 3:30 pm.' : 'Off. Fridays use the week’s schedule.'} Lifehack asks you when sunset gets early, and again in spring. Nothing changes until you say yes.</p>
-      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off' : 'Turn on'}</button></section>
-    <section class="card"><p class="label">Sunset almanac</p><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}
-      <p class="muted small">A week before a holy day, if that evening's work ends after your stop time, Today and Work ask: “Use your earliest schedule that day?”</p></section>
-    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small" style="margin-top:0">Tap one, or drag it along the bar. The buttons move it too.</p>${dragbar}${blockRows}</section>
+    <section class="card stack"><p class="label">This week</p><div>${days}</div><p class="label" style="margin:0.4rem 0 0">Which start this week?</p><div class="stack">${weekBtns}</div></section>
+    <button class="icard" data-go="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ` · ${esc(hrs(f.short))} short` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="label" style="margin:0.4rem 0 0">Your schedules</p>${rows}
+    <button class="btn2" data-act="addPreset">${icon('plus', 24)} Add a schedule</button>
+    <section class="card stack"><p class="label">Winter Fridays</p>
+      <p>${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
+      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+    <section class="card"><p class="label">Sunset almanac</p><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
+    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small">The same for every schedule. Tap one, or drag it along the bar. The buttons move it too.</p>${dragbar}${blockRows}</section>
   </main>`, 'more');
+};
+
+// One work schedule (the app's preset screen): start, end and days.
+S.preset = () => {
+  const p = PRESETS.find((x) => x.id === st.editPreset) || PRESETS[0];
+  const opts = (sel) => '<option value="">Choose a time</option>' + timeChoices().map((t) => `<option value="${t}" ${t === sel ? 'selected' : ''}>${esc(t12(t))}</option>`).join('');
+  return shell(p.name, 'briefcase', `<main class="screen">
+    <label class="stack"><span class="label">Starts at</span><select class="input">${opts(p.start)}</select></label>
+    <label class="stack"><span class="label">Ends at</span><select class="input">${opts(p.end)}</select></label>
+    <section class="card stack"><p class="label">Which days?</p>
+      <div class="days7">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>`).join('')}</div>
+      <div><strong>${esc(daysText(workDays(p)))}</strong></div></section>
+    <button class="btn main" data-go="work">Done</button>
+    <button class="btn2" data-act="deletePreset">Delete this schedule</button>
+  </main>`, 'work');
 };
 
 // ---------- Work → Time off (Fix 25) ----------
@@ -4144,7 +4169,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -4392,6 +4417,11 @@ root.addEventListener('click', (e) => {
     case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
     case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
     case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
+    case 'editPreset': st.editPreset = d.id; return go('preset');
+    case 'addPreset': return toast('This adds Schedule E. (Sample only.)');
+    case 'presetDay': { const p = PRESETS.find((x) => x.id === st.editPreset); const set = new Set(workDays(p)); const n = Number(d.d); if (set.has(n)) set.delete(n); else set.add(n); p.days = [...set].sort(); return render(); }
+    case 'deletePreset': return toast('Deleted. A week that used it asks again. (Sample only.)');
+    case 'blockLen': st.blocks[Number(d.i)].len = Number(d.m); return render();
     case 'blockMove': { const blk = st.blocks[Number(d.i)]; blk.after = Math.max(0, blk.after + Number(d.d)); return render(); }
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); if (bill.varies || bill.card) { st.bpay = bill.id; st.pad = d.amt || ''; return go('billPay'); } bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
     case 'bpSave': { const bill = st.bills.find((x) => x.id === st.bpay); const before = bill.amt; bill.paid = TODAY; bill.amt = Number(st.pad || bill.amt); st.pad = ''; st.undo = { text: `${bill.name} paid.`, fn: () => { bill.paid = null; bill.amt = before; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return go('money'); }
