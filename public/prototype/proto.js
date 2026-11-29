@@ -648,9 +648,9 @@ S.add = () => {
       <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" min="${TODAY}" value="${esc(a.day || '')}"></label>
       <button class="btn main" data-act="addDayPick">Next</button>`;
   } else if (a.step === 4) {
-    const times = ['07:00', '09:00', '09:30', '10:30', '11:00', '13:00', '14:30', '16:00', '18:00'];
     body = `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${["Doesn't repeat", 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="addRepeat" data-r="${r}" aria-pressed="${(a.series || "Doesn't repeat") === r}">${r}</button>`).join('')}</div>
-      <p class="label" style="margin:0.4rem 0 0">Tap a time to save</p><div class="chips">${times.map((t) => `<button class="chip" data-act="addTime" data-t="${t}" aria-pressed="${a.time === t}">${esc(t12(t))}</button>`).join('')}</div>`;
+      <label class="stack" style="margin-top:0.4rem"><span class="label">What time?</span><input class="input" type="time" step="300" id="addTimeIn" value="${esc(a.time || CONTACTS[a.who]?.last?.time || '09:00')}"></label>
+      <button class="btn main" data-act="addTimeSave">Save</button>`;
   } else {
     body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
       <p class="muted">${a.series && a.series !== "Doesn't repeat" ? esc(a.series) + '. ' : ''}Reminder: the day before.</p>
@@ -2100,7 +2100,7 @@ root.addEventListener('click', (e) => {
     case 'remindToggle': st.remindersOn = !st.remindersOn; toast(st.remindersOn ? 'Reminders are on for this phone.' : 'Reminders are off for this phone.'); return render();
     case 'remindTest': return toast('In the app, a test reminder shows on this phone in a few seconds.');
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }
-    case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who} with "Hi, I have an appointment with you on ${longDate(st.sel)}."` : `In the app, this opens your email to ${c.email}.`); }
+    case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
     case 'directions': { const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
     case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
@@ -2122,6 +2122,7 @@ root.addEventListener('click', (e) => {
     case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same) return saveAdd(); a.step = 4; return render(); }
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
+    case 'addTimeSave': { const v = document.getElementById('addTimeIn')?.value; if (!v) return toast('Pick a time first.'); addTap(); a.time = minutesToHHMM(Math.round(hhmmToMinutes(v) / 5) * 5); return saveAdd(); }
     case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
