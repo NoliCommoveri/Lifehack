@@ -139,13 +139,16 @@ A small router ties them together, and locking throws the whole state away. Test
 
 Each change goes into the prototype first and the "Lifehack Prototype" page is republished. Jen looks on her phone, then the app is changed to match.
 
+**Built Nov 29 (version 0.14.7), prototype first.** Tests: `tests/session5.test.js` (each step drawn with the real section files; every one fails on the code before this session). A browser run-through of the real app against the dev server at phone width (360 px): setup, closing before the time zone question and opening again, Today, Money, Health (Delete inside a reading, then Undo), Calendar and Food.
+
 **Prototype done Nov 29 (steps 21–27).** Jen OK'd step 27 and the short Health tab names (Sugar, Meds, Labs, History) the same day. Notes for the app:
-- The prototype never had Today's "Calendar · See the whole month" card, so step 21's first item is app-only.
+- The prototype never had Today's "Calendar · See the whole month" card; its place in the app is now the prototype's **Next up** card (the next thing on her calendar).
 - Sunset shows only in the chip at the top of Today. The work card keeps the orange mark on its bar, with "The orange line is sunset."
-- Three choices in a row (Yes or Done, Moved it, Cancelled): the first gets its own full-width row. The prototype's CSS for this, the coloured dots, the readings list and the paid bar is in `proto.css` under "Session 5"; it moves to `theme.css` with the app change.
+- Three choices in a row (Yes or Done, Moved it, Cancelled): the first gets its own full-width row. The CSS for this, the coloured dots, the readings list and the paid bar is in `theme.css` under "Session 5", shared by the app and the prototype.
 - Tapping a calendar day scrolls its list into view above the bottom bar.
 - The last-paycheck calendar shows this week and last week, Sunday to Saturday, with an Earlier arrow; days after today can't be picked.
-- The prototype now has the end of first-time setup (pay schedule, then time zone, from the lock screen or Settings), with the bottom bar hidden and the time zone question coming back after a close.
+- The prototype now has the end of first-time setup (pay schedule, then time zone, from the lock screen or Settings), with the bottom bar hidden and the time zone question coming back after a close. In the app, the phone keeps which question she's on (`setupLeft`, this phone only, never synced) until she answers the time zone, and the next unlock opens it.
+- Today's Friday question no longer gives sunset's time: "Your schedule ends at 8:00 pm on Friday, too close to sunset." In spring: "Your regular Friday hours end before sunset again. Go back to them?"
 
 21. **Today:**
     - drop the "Calendar · See the whole month" card (the bottom bar already goes there);

@@ -138,11 +138,18 @@ function groceriesHtml() {
       ${list.length ? [...list].sort((a, b) => a.data.name.localeCompare(b.data.name)).map((r) => `<button class="evrow" data-act="gItemOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}${r.data.status === 'got' ? ' <span class="pill paid">Got it</span>' : ''}${qtyNote(r.data) ? `<div class="muted small" style="font-weight:400">${esc(qtyNote(r.data))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">Nothing on the list.</p>'}
       ${list.length && canEdit() ? '<p class="muted small" style="margin:0">Tap an item to add a quantity ("2 lb") or a note ("the store brand").</p>' : ''}</section>
     ${again.length ? `<section class="card"><p class="label">Buy again</p>${again.slice(0, 12).map((r) => `<div class="kv"><span>${esc(r.data.name)}<br><span class="muted small">Bought ${r.data.timesBought} times</span></span><button class="btn2" style="flex:0 0 auto;min-width:5rem" data-act="gAgain" data-id="${esc(r.id)}">Add</button></div>`).join('')}</section>` : ''}
-    <section class="card"><p class="label">My stores and rules</p>
-      ${grocery.sortStores(st.gStores).map((x) => `<button class="evrow" data-act="gStoreOpen" data-c="${x.chain}"><span class="what">${esc(grocery.chainName(x.chain))}${usual?.chain === x.chain ? ' · usual store' : ''}<div class="muted small" style="font-weight:400">${esc(storeStatus(x.chain) || `Deals from its ${(grocery.CHAINS.find((c) => c.id === x.chain) || {}).src || 'weekly ad'}, found by AI`)}</div></span><span class="pill paid">${esc(grocery.ruleLabel(x.rule))}</span><span class="chev">${icon('chevron')}</span></button>`).join('') || '<p class="muted" style="margin:0">No stores yet.</p>'}
-      ${canEdit() ? '<button class="btn2" data-act="gAddStoreOpen">+ Add a store</button>' : ''}</section>
     <button class="btn main" data-act="gSearch" ${st.busy ? 'disabled' : ''}>${st.gDeals && st.gDeals.weekStart === weekOfDeals() ? 'Check deals again' : "Find this week's deals"}</button>
-    ${lists}`;
+    ${lists}
+    ${storesHtml(usual)}`;
+}
+// My stores and rules: folded into one line ("Walmart (usual), Publix, Food City, Aldi"); tap to
+// change a store's rule or add one. A store's line says only what's worth knowing this week (Session 5 step 24).
+function storesHtml(usual) {
+  const stores = grocery.sortStores(st.gStores), open = !!st.gStoresOpen;
+  const names = stores.map((x) => grocery.chainName(x.chain) + (usual?.chain === x.chain ? ' (usual)' : '')).join(', ');
+  return `<section class="card"><button class="foldrow" data-act="gStoresFold" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">My stores and rules</span><strong>${esc(names || 'No stores yet')}</strong></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${open ? `${stores.map((x) => { const status = storeStatus(x.chain); return `<button class="evrow" data-act="gStoreOpen" data-c="${x.chain}"><span class="what">${esc(grocery.chainName(x.chain))}${usual?.chain === x.chain ? ' · usual store' : ''}${status ? `<div class="muted small" style="font-weight:400">${esc(status)}</div>` : ''}</span><span class="pill paid">${esc(grocery.ruleLabel(x.rule))}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}
+    ${canEdit() ? '<button class="btn2" data-act="gAddStoreOpen">+ Add a store</button>' : ''}` : ''}</section>`;
 }
 export function gItemHtml() {
   const r = (st.gItems || []).find((x) => x.id === st.gItemId);
@@ -338,6 +345,7 @@ export async function foodAction(act, b) {
       return true;
     }
     case 'gStoreOpen': st.gStoreId = d.c; set({ screen: 'gStore', msg: '' }); return true;
+    case 'gStoresFold': st.gStoresOpen = !st.gStoresOpen; render(); return true;
     case 'gRule': await saveStores(grocery.setRule(st.gStores, st.gStoreId, d.r)); set({ msg: '' }); return true;
     case 'gUsual': {
       const out = grocery.makeUsual(st.gStores, st.gStoreId);

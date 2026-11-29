@@ -52,7 +52,11 @@ export async function afterUnlock(key) {
   // A new recovery sheet she hasn't said she printed shows again (Session 1 step 4).
   const sheet = st.helper ? null : await account.sheetToShow(key).catch(() => null);
   if (sheet) set({ key, settings, screen: 'recovery', recoveryText: sheet.text, sheetReprint: !sheet.setup, sheetBack: 'today', pin: '', msg: '' });
-  else set({ key, settings, screen: 'today', pin: '', msg: '' });
+  else {
+    // Setup she closed before finishing: back to the question she left (Session 5 step 27).
+    const left = st.helper ? null : await store.getMeta('setupLeft');
+    set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
+  }
   // Photos of something deleted while an Undo showed, if the phone closed before it went.
   store.removeHeldFiles().catch(() => {});
   syncNow();

@@ -10,7 +10,7 @@ import * as expenses from '../core/expenses.js';
 import * as contacts from '../core/contacts.js';
 import * as labs from '../core/labs.js';
 import * as photos from '../core/photos.js';
-import { canEdit, esc, offerUndo, render, set, shortDay, st, toast, today, zone } from './ui.js';
+import { canEdit, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today, zone } from './ui.js';
 import { contactById } from './contacts.js';
 import { mdyShort } from './calendar.js';
 import { t12 } from './today.js';
@@ -24,7 +24,8 @@ import { withMenu } from './ui.js';
 // Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
 // so nothing is more than one tap away. Lab results and History are Phase 6 (below).
 const HEALTH_ID = 'health-setup';
-const HTABS = [['sugar', 'drop', 'Blood sugar'], ['meds', 'shield', 'Medications'], ['labs', 'list', 'Lab results'], ['history', 'book', 'History']];
+// One row of four tabs that fits a phone: a short word under each icon (Session 5 step 23).
+const HTABS = [['sugar', 'drop', 'Sugar'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
 export async function loadHealth() {
   st.meds = await store.all('meds');
   st.sugar = (await store.range('sugar', addDays(today(), -120), addDays(today(), 1))).map((r) => ({ id: r.id, ...r.data }));
@@ -37,7 +38,7 @@ const medById = (id) => st.meds.find((m) => m.id === id);
 export const contactName = (id) => (id && contactById(id)?.data.name) || '';
 export function healthHtml() {
   st.htab ||= 'sugar';
-  const toggle = `<div class="htabs" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+  const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
   const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml() : st.htab === 'labs' ? labsHtml() : historyHtml();
   return `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges your doctor gave you. It doesn't give medical advice.</p></main>`;
@@ -66,11 +67,15 @@ function sugarHtml() {
   const list = sugar.recent(st.sugar, today(), { tag: st.sugarTag });
   const s = sugar.stats(list, hs.range);
   const tags = [['Fasting', 'Fasting'], ['', 'All']].concat(sugar.TAGS.filter((t) => t !== 'Fasting' && st.sugar.some((r) => r.tag === t)).map((t) => [t, t]));
-  const recentRows = [...st.sugar].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 8).map((r) => {
-    const a = sugar.against(r.value, hs.range);
-    return `<div class="kv"><span><strong>${esc(r.value)}</strong> <span class="muted small">mg/dL</span>${a ? ` <span class="pill due">${a === 'high' ? 'High' : 'Low'}</span>` : ''}<br><span class="muted small">${esc(r.tag)} · ${esc(readingWhen(r))}</span></span>
-      ${canEdit() ? `<button class="link" data-act="sugarDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</div>`;
-  }).join('');
+  // Recent readings: one line each, grouped by day, coloured in or out of her range; tap one for Delete.
+  const recent = [...st.sugar].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 8);
+  const line = (r) => {
+    const a = sugar.against(r.value, hs.range), word = a === 'high' ? 'High' : a === 'low' ? 'Low' : '', open = st.rdgOpen === r.id;
+    return `<button class="rdg" data-act="rdgOpen" data-id="${esc(r.id)}" aria-expanded="${open}"><span>${esc(t12(r.time))}</span><span class="muted">${esc(r.tag)}</span><span class="rval ${!hs.range ? '' : word ? 'out' : 'in'}">${esc(r.value)}${word ? ` ${word}` : ''}</span></button>
+      ${open ? `<div class="rdgopen"><span>${esc(r.value)} mg/dL${hs.range ? `, ${word ? `${word === 'High' ? 'above' : 'below'} your range` : 'in your range'} (${esc(hs.range.lo)}–${esc(hs.range.hi)})` : ''}</span>${canEdit() ? `<button class="btn2" data-act="sugarDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</div>` : ''}`;
+  };
+  const recentRows = [...new Set(recent.map((r) => r.date))].map((d) => `<p class="rday">${esc(dayLabel(d))}</p>${recent.filter((r) => r.date === d).map(line).join('')}`).join('')
+    + `<p class="muted small" style="margin:0.5rem 0 0">${hs.range ? 'Green is in your range, orange is outside it. ' : ''}Tap a reading to ${canEdit() ? 'delete it' : 'see it'}.</p>`;
   return `${canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : ''}
     ${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(readingWhen(last))}</div></div>
       <div class="chips" role="group" aria-label="Which readings">${tags.map(([id, l]) => `<button class="chip" data-act="sugarTag" data-t="${esc(id)}" aria-pressed="${st.sugarTag === id}">${esc(l)}</button>`).join('')}</div>
@@ -206,10 +211,11 @@ export async function healthAction(act, b) {
       if (note) alert(note);
       return true;
     }
+    case 'rdgOpen': st.rdgOpen = st.rdgOpen === d.id ? null : d.id; render(); return true;
     case 'sugarDelete': {
       const r = st.sugar.find((x) => x.id === d.id);
       if (!r) return true;
-      await store.remove(r.id); st.sugar = st.sugar.filter((x) => x.id !== r.id);
+      await store.remove(r.id); st.sugar = st.sugar.filter((x) => x.id !== r.id); st.rdgOpen = null;
       offerUndo(`Deleted ${r.value}.`, async () => { const { id, ...data } = r; await store.put('sugar', data, { id, date: data.date }); st.sugar.push(r); });
       render(); return true;
     }

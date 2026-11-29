@@ -270,7 +270,10 @@ const taps = {
     await account.sheetPrinted();
     st.recoveryText = '';
     if (st.sheetReprint) { st.sheetReprint = false; const back = st.sheetBack || 'settings'; st.sheetBack = null; return set({ screen: back }); }
-    const key = st.key; st.firstRun = true; st.setupMode = null; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay' });
+    // The end of setup: pay schedule, then time zone. Kept on the phone until she answers the
+    // time zone question, so closing Lifehack halfway brings her back to it (Session 5 step 27).
+    await store.setMeta('setupLeft', 'pay');
+    const key = st.key; st.setupMode = null; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay', firstRun: true });
   },
   fingerprint: async (b, act) => afterUnlock(await unlock.unlockWithFingerprint()),
   recover: async (b, act) => {

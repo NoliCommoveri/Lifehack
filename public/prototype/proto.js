@@ -288,7 +288,7 @@ function askCard() {
 // Fix 11b: asks before switching Fridays to her earliest schedule.
 function winterAsk() {
   if (st.winterFridays || st.winterAsked || weekday(TODAY) !== 5) return '';
-  return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))}, after sunset.</strong> Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
+  return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))} on Friday, too close to sunset.</strong> Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
     <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes, switch</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
 }
 
@@ -919,7 +919,7 @@ function lastPayHtml() {
   return `<section class="card stack"><p class="label">When was your last paycheck?</p>
     <div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="payBack" data-d="1" aria-label="Earlier">${icon('back')}</button><h2 style="text-align:center;margin:0;flex:1;font-size:var(--text)">${esc(title)}</h2><button class="btn2" style="flex:0" data-act="payBack" data-d="-1" aria-label="Later" ${back ? '' : 'disabled'}>${icon('chevron')}</button></div>
     <div class="month paymonth">${cells.join('')}</div>
-    ${pick ? `<p style="margin:0">Last paycheck: <strong>${esc(longDate(pick))}</strong></p>` : ''}</section>`;
+    ${pick ? `<p style="margin:0">Last paycheck: <strong>${esc(longDate(pick))}</strong></p>` : '<p class="muted small" style="margin:0">Paid before these days? Tap the left arrow for earlier weeks.</p>'}</section>`;
 }
 function nextPayFrom(last) { let n = addDays(last, 14); while (n <= TODAY) n = addDays(n, 14); return n; }
 
@@ -939,7 +939,7 @@ S.setupTz = () => {
   const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
   return shell('Time zone', 'gear', `<main class="screen">
   <p style="margin:0">Last thing: which time zone do you live in? Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
-  <div class="stack">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setupTz" data-l="${esc(l)}" aria-pressed="${z === HOME.timeZone}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+  <div class="stack tzlist">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setupTz" data-l="${esc(l)}" aria-pressed="${z === HOME.timeZone}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
   <button class="btn main" data-act="setupTz" data-l="Eastern">Keep Eastern</button>
   <p class="muted small">The menu at the bottom shows once you answer. If you close Lifehack first, this question shows again the next time you open it.</p>
   <button class="link" data-act="setupClose">Prototype: close Lifehack before answering</button></main>`);
