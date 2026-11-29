@@ -3459,14 +3459,18 @@ const valText = (t, v) => (isNum(v) ? `<strong class="money">${fmtV(v)}</strong>
 
 function labsHtml() {
   st.labMode = st.labMode || 'date';
-  st.labDate = st.labDate ?? 2; st.labA = st.labA ?? 1; st.labB = st.labB ?? 2;
+  const lastI = LAB_DATES.length - 1;
+  st.labDate = Math.min(st.labDate ?? lastI, lastI); st.labA = Math.min(st.labA ?? lastI - 1, lastI); st.labB = Math.min(st.labB ?? lastI, lastI);
+  if (LAB_DATES.length < 2) st.labMode = 'date'; // comparing needs two dates
   st.labTests = st.labTests || ['Hemoglobin A1c', 'Glucose'];
   st.labOpen = st.labOpen || {};
   const modes = [['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']]
     .map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${st.labMode === id}">${l}</button>`).join('');
   const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}</button>`).join('');
   let body = '';
-  if (st.labMode === 'date') {
+  if (!LAB_DATES.length) {
+    body = '<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>';
+  } else if (st.labMode === 'date') {
     const i = st.labDate;
     const out = LABS.filter((t) => flag(t, t.v[i]));
     const alert = out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${out.map((t) => `${esc(t.test)} ${fmtV(t.v[i])} ${flag(t, t.v[i])}`).join(', ')}.</div>` : '';
@@ -3480,7 +3484,8 @@ function labsHtml() {
     }).join('');
     body = `<div class="chips">${dateChips('labDate')}</div>${alert}
       ${LAB_DOCS[i] ? `<button class="btn2 linkbtn" data-act="labView" data-i="${i}">${icon('list', 22)}<span>View the report (${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'})</span></button>` : ''}
-      <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>${panels}`;
+      <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>${panels}
+      ${st.labAsk === i ? labAskHtml(i) : `<div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button><button class="btn2" data-act="labDocDelete" data-i="${i}">Delete</button></div>`}`;
   } else if (st.labMode === 'dates') {
     const a = st.labA, b = st.labB;
     const rows = (p) => LABS.filter((t) => t.panel === p).map((t) => { const x = t.v[a], y = t.v[b];
@@ -3497,9 +3502,26 @@ function labsHtml() {
   const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
       <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
   return `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>
-    <div class="chips">${modes}</div>${body}${kept}
-    <div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>
+    ${LAB_DATES.length >= 2 ? `<div class="chips">${modes}</div>` : ''}${body}${kept}
+    ${st.labMode !== 'date' ? '<div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>' : ''}
     <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
+}
+
+// Deleting a report that has its PDF or photo and saved results: she says whether the results go too.
+const labAskHtml = (i) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
+    <p class="muted small" style="margin:0">The ${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'} of the report from ${esc(shortDate(LAB_DATES[i]))} will be deleted. Its ${LABS.filter((t) => t.v[i] != null).length} results stay in Lifehack unless you tap Yes.</p>
+    <div class="row"><button class="btn2" data-act="labDeleteAll" data-i="${i}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-i="${i}">No, keep them</button></div>
+    <button class="link" data-act="labAskNo">Cancel</button></section>`;
+
+// One date's results go (and its report). Gives back a function that puts it all back, for Undo.
+function labDropDate(i) {
+  const snap = { dates: [...LAB_DATES], vs: LABS.map((t) => [...t.v]), docs: { ...LAB_DOCS }, sel: [st.labDate, st.labA, st.labB] };
+  const docs = {};
+  for (const [k, x] of Object.entries(LAB_DOCS)) { const n = Number(k); if (n !== i) docs[n > i ? n - 1 : n] = x; }
+  const setDocs = (o) => { for (const k of Object.keys(LAB_DOCS)) delete LAB_DOCS[k]; Object.assign(LAB_DOCS, o); };
+  LAB_DATES.splice(i, 1); LABS.forEach((t) => t.v.splice(i, 1)); setDocs(docs);
+  const last = LAB_DATES.length - 1; st.labDate = last; st.labA = last - 1; st.labB = last;
+  return () => { LAB_DATES.splice(0, LAB_DATES.length, ...snap.dates); LABS.forEach((t, j) => { t.v = snap.vs[j]; }); setDocs(snap.docs); [st.labDate, st.labA, st.labB] = snap.sel; };
 }
 
 function miniChart(t) {
@@ -4118,13 +4140,22 @@ root.addEventListener('click', (e) => {
     case 'labView': return go('labDoc', { labDoc: d.k != null ? { k: Number(d.k) } : { i: Number(d.i) } });
     case 'labReadKept': return go('labAdd', { labAdd: { how: 'read', got: 'photo', date: LAB_KEPT[Number(d.k)].date, who: LAB_KEPT[Number(d.k)].who } });
     // Delete has Undo, like every other screen (review fixes, Session 3), instead of "Are you sure?".
+    // A report with its PDF or photo and saved results asks first whether the results go too (labAskHtml).
     case 'labDocDelete': {
-      const v = st.labDoc; st.htab = 'labs';
+      const v = d.i != null ? { i: Number(d.i) } : st.labDoc; st.htab = 'labs';
       if (v.k != null) { const k = LAB_KEPT.splice(v.k, 1)[0]; undoBar(`Deleted the lab report from ${shortDate(k.date)}.`, () => LAB_KEPT.splice(v.k, 0, k)); }
-      else { const doc = LAB_DOCS[v.i]; delete LAB_DOCS[v.i]; undoBar(`Deleted the lab report from ${shortDate(LAB_DATES[v.i])}.`, () => { LAB_DOCS[v.i] = doc; }); }
+      else if (LAB_DOCS[v.i]) return go('health', { labAsk: v.i, labDate: v.i, labMode: 'date' });
+      else { const day = shortDate(LAB_DATES[v.i]); undoBar(`Deleted the lab results from ${day}.`, labDropDate(v.i)); }
       return go('health');
     }
-    case 'labPick': st[d.k] = Number(d.i); return render();
+    case 'labDeleteAll': { const i = Number(d.i), day = shortDate(LAB_DATES[i]); st.labAsk = null; undoBar(`Deleted the lab report from ${day} and its records.`, labDropDate(i)); return render(); }
+    case 'labDeleteFile': {
+      const i = Number(d.i), doc = LAB_DOCS[i]; st.labAsk = null; delete LAB_DOCS[i];
+      undoBar(`Deleted the ${doc.kind === 'PDF' ? 'PDF' : 'photo'} of the lab report from ${shortDate(LAB_DATES[i])}. Its results are kept.`, () => { LAB_DOCS[i] = doc; });
+      return render();
+    }
+    case 'labAskNo': st.labAsk = null; return render();
+    case 'labPick': st[d.k] = Number(d.i); st.labAsk = null; return render();
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();
     case 'print': return toast(`In the app, this prints ${d.what} on one page, or saves it as a PDF.`);

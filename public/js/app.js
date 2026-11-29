@@ -3365,7 +3365,7 @@ const DESSERTS_ID = 'desserts-list';
 const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
 const RECORD_SCREENS = ['birthdays', 'bdayEdit', 'bible', 'desserts', 'dessertLog', 'spending'];
 const HEALTH_SCREENS = ['labAdd', 'labPrint', 'procEdit', 'visitPrint'];
-const P6_EDITS = ['dessertLinkOpen', 'bdayNew', 'bdayOpen', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'procNew', 'procOpen', 'procSave', 'procDelete', 'labAddOpen', 'labSave', 'labDelete', 'labReadKept', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'];
+const P6_EDITS = ['dessertLinkOpen', 'bdayNew', 'bdayOpen', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'procNew', 'procOpen', 'procSave', 'procDelete', 'labAddOpen', 'labSave', 'labDelete', 'labDeleteAll', 'labDeleteFile', 'labReadKept', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'];
 
 // ---- files: a photo or a PDF, locked on the phone, sent when it can (Wi-Fi only by default) ----
 function pickFile(accept, capture) {
@@ -3625,6 +3625,12 @@ function portalFor(contactId) {
   const p = (c?.portals || []).find((x) => x.for === 'results') || (c?.portals || [])[0];
   return p ? `<a class="btn2 linkbtn portal" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${icon('globe', 22)}<span>See the full report on ${esc(c.name)}’s portal</span></a>` : '';
 }
+// Deleting a report that has both its PDF or photo and saved results: she says whether the
+// results go too. "No" deletes only the file; the results stay, as if she had typed them in.
+const labAskHtml = (r) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
+      <p class="muted small" style="margin:0">The ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the report from ${esc(shortDay(r.data.date))} will be deleted. Its ${r.data.results.length} result${r.data.results.length === 1 ? '' : 's'} stay in Lifehack unless you tap Yes.</p>
+      <div class="row"><button class="btn2" data-act="labDeleteAll" data-id="${esc(r.id)}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-id="${esc(r.id)}">No, keep them</button></div>
+      <button class="link" data-act="labAskNo">Cancel</button></section>`;
 function labsHtml() {
   const dated = labDated(), kept = labKept();
   const add = canEdit() ? `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>` : '';
@@ -3649,7 +3655,7 @@ function labsHtml() {
         return `<section class="card"><button class="foldrow" data-act="labFold" data-k="${esc(key)}" data-auto="${flagged.length > 0}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${flagged.length ? `${flagged.length} outside the range` : 'All in range'}</strong> <span class="muted small">· ${list.length} test${list.length === 1 ? '' : 's'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
           ${open ? list.map((x) => `<div class="kv"><span>${testLabel(x.test)}<br><span class="muted small">Range ${esc(labs.hasRange(x) ? x.range + ' ' + x.unit : 'none on the report')}</span>${x.note ? `<br><span class="muted small">On the report: ${esc(x.note)}</span>` : ''}</span><span style="text-align:right">${valHtml(x)}${labs.flagOf(x) ? '<br>' + flagPill(labs.flagOf(x)) : ''}</span></div>`).join('') : ''}</section>`;
       }).join('')}
-      <div class="row"><button class="btn2" data-act="go" data-to="labPrint">Print</button>${canEdit() ? `<button class="btn2" data-act="labDelete" data-id="${esc(sel.id)}">Delete</button>` : ''}</div>`;
+      ${st.labAsk === sel.id && canEdit() ? labAskHtml(sel) : `<div class="row"><button class="btn2" data-act="go" data-to="labPrint">Print</button>${canEdit() ? `<button class="btn2" data-act="labDelete" data-id="${esc(sel.id)}">Delete</button>` : ''}</div>`}`;
   } else if (mode === 'dates') {
     const a = labById(st.labA) || dated[1], b = labById(st.labB) || dated[0];
     const rows = labs.compareDates(a.data, b.data), panels = [...new Set(rows.map((x) => x.panel))];
@@ -3856,6 +3862,14 @@ async function saveDessertNames(names) { st.dessertList = names; await store.put
 async function saveDessertLinks(links) { st.dessertLinks = links; await store.put('desserts', { names: dessertNames(), links }, { id: DESSERTS_ID }); }
 
 // ---- Phase 6 taps. Returns true when it handled the tap. ----
+// The whole lab report goes, its results and its PDF or photo, with Undo.
+async function deleteLab(r) {
+  await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
+  if (st.labSel === r.id) st.labSel = null;
+  const day = shortDay(r.data.date);
+  const text = !r.data.results.length ? `Deleted the lab report from ${day}.` : r.data.file ? `Deleted the lab report from ${day} and its records.` : `Deleted the lab results from ${day}.`;
+  offerUndo(text, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs.push(r); }, { files: photos.filesOf('labs', r.data) });
+}
 async function recordsAction(act, b) {
   const d = b.dataset;
   if (P6_EDITS.includes(act) && !canEdit()) { toast(VIEW_ONLY); return true; }
@@ -3929,7 +3943,7 @@ async function recordsAction(act, b) {
     }
     // Lab results
     case 'labMode': st.labMode = d.m; render(); return true;
-    case 'labPick': st[d.k] = d.id; render(); return true;
+    case 'labPick': st[d.k] = d.id; st.labAsk = null; render(); return true;
     case 'labFold': { st.labOpen ||= {}; st.labOpen[d.k] = !(st.labOpen[d.k] ?? d.auto === 'true'); render(); return true; }
     case 'labTest': { const cur = (st.labShown || []).filter((n) => n !== d.t); st.labTests = [...cur.slice(-1), d.t]; render(); return true; }
     case 'labAddOpen': {
@@ -4000,11 +4014,21 @@ async function recordsAction(act, b) {
     case 'labDelete': {
       const r = labById(d.id);
       if (!r) return true;
-      await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
-      if (st.labSel === r.id) st.labSel = null;
-      offerUndo(`Deleted the lab report from ${shortDay(r.data.date)}.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs.push(r); }, { files: photos.filesOf('labs', r.data) });
+      if (r.data.file && r.data.results.length) { st.labAsk = r.id; render(); return true; } // asks first: labAskHtml
+      await deleteLab(r); return true;
+    }
+    case 'labDeleteAll': { const r = labById(d.id); st.labAsk = null; if (r) await deleteLab(r); else render(); return true; }
+    case 'labDeleteFile': {
+      const r = labById(d.id);
+      st.labAsk = null;
+      if (!r?.data.file) { render(); return true; }
+      const data = { ...r.data, file: null };
+      await store.put('labs', data, { id: r.id, date: data.date });
+      st.labs = st.labs.map((x) => (x.id === r.id ? { ...x, data } : x));
+      offerUndo(`Deleted the ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the lab report from ${shortDay(r.data.date)}. Its results are kept.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs = st.labs.map((x) => (x.id === r.id ? r : x)); }, { files: photos.filesOf('labs', r.data) });
       return true;
     }
+    case 'labAskNo': st.labAsk = null; render(); return true;
     // Expenses
     case 'expNew': {
       const ev = evById(d.id)?.data;
