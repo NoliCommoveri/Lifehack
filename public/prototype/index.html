@@ -373,7 +373,8 @@ body { overflow-wrap: break-word; }
 .tile > span { max-width: 100%; overflow-wrap: anywhere; }
 .menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .menu button { min-width: 0; overflow: hidden; font-size: min(0.9rem, 3.9vw); }
-.bar h1 { min-width: 0; overflow-wrap: anywhere; }
+/* The title breaks only between words ("Mone y" with big text, Nov 29), a little smaller on a narrow screen. */
+.bar h1 { min-width: 0; overflow-wrap: break-word; font-size: min(var(--text-lg), 6vw); }
 .bar .barbtn { flex: none; }
 /* A label-and-value row: when both fit, they share the line; when the value is long text
    ("paid off about Fri 06/04/2027"), it moves under the label, on the right, instead of

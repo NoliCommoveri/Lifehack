@@ -52,9 +52,8 @@ A helper's phone gets a **Her checks** tile ("2 not taken out yet") in place of 
 Seen with big text (150%) on a phone-sized screen:
 
 - **Bill rows:** the bill's name breaks mid-word ("Intern et", "Electri c") next to the pill and **Mark paid**. Fix: with big text, **Mark paid** goes under the bill, full width.
-- **The title bar:** "Money" breaks into "Mone y", and "Tithes" into "Tithe s". Fix: titles break only between words, and shrink a little when they're long.
-- **Every screen, not only Money:** a pass through each screen of the prototype and the app at 150% text, at 360 pixels wide (her Samsung's size), fixing anything that breaks mid-word or runs off the side. Today's check found the title bar, and buttons in two-across rows ("See a new tithe year" on four lines).
-- Already fixed Nov 29 (version 0.20.0): First and Second tithe's amounts broke into "$120.0 0" even at normal text on a 360-pixel phone, and Sent broke into "S en t" with big text.
+- **Every screen, not only Money:** a pass through each screen of the prototype and the app at 150% text, at 360 pixels wide (her Samsung's size), fixing anything that breaks mid-word or runs off the side. Today's check found buttons in two-across rows ("See a new tithe year" on four lines).
+- Already fixed Nov 29 (version 0.20.0), in the app and the prototype: the title bar ("Mone y", "Tithe s") breaks only between words; First and Second tithe's amounts broke into "$120.0 0" even at normal text on a 360-pixel phone, and Sent broke into "S en t" with big text.
 
 ## How it's built (for Claude)
 
