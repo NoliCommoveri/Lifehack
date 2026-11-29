@@ -199,7 +199,7 @@ export function timeoffHtml() {
     <section class="card"><p class="label">Planned</p>${upcoming.length ? upcoming.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${past.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${past.length} time${past.length === 1 ? '' : 's'} · ${esc(hrs(ptoHours(past.flat())))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? past.map(groupRow).join('') : ''}</section>` : ''}
     <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(method)}${s.method === 'monthly' ? `, on ${s.monthDay === -1 ? 'the last day' : 'day ' + s.monthDay}` : ''}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
-      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${s.yearEnd === 'reset' ? 'Unused time off goes away Dec 31.' : `Unused time off carries over${s.carryMax != null ? `, up to ${esc(hrs(s.carryMax))}` : ''}.`}</div>
+      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${esc(yearEndText(s))}</div>
       <div class="muted">${p.holidays.length ? `${p.holidays.length} company holiday${p.holidays.length === 1 ? '' : 's'}` : 'No company holidays yet'}</div>
       ${!canEdit() ? '' : '<button class="btn2" data-act="ptoSetupOpen">Change</button>'}</section>
   </main>`;
@@ -217,8 +217,9 @@ export function ptoSetupHtml() {
     <section class="card stack">${field('each', 'Hours each time', 'For example 80 once a year, 6.67 a month, or 3.08 a paycheck.')}
       ${field('now', 'Hours I have now', 'From your pay stub or HR. Everything after today counts from this.')}
       ${field('full', 'A full day off is (hours)')}</section>
-    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p><div class="stack">${chip('yearEnd', 'reset', 'Unused time off goes away')}${chip('yearEnd', 'carry', 'Unused time off carries over')}</div>
-      ${d.yearEnd === 'carry' ? field('max', 'Most it can carry over (hours)', 'Leave it empty if there’s no limit.') : ''}</section>
+    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p>
+      <div class="stack">${[['reset', 'Resets (lose unused)'], ['cap', 'Carry over some hours'], ['all', 'Roll over all unused']].map(([v, l]) => chip('carry', v, l)).join('')}</div>
+      ${d.carry === 'cap' ? field('max', 'Carry over up to (hours)') : ''}</section>
     <section class="card stack"><p class="label">Company holidays</p><p class="muted small" style="margin:0">Days off that never use time off, from your employer's holiday calendar.</p>
       ${p.holidays.map((h) => `<div class="kv"><span>${esc(h.name)}<br><span class="muted small">${esc(shortDay(h.date))}</span></span><button class="btn2" data-act="holRemove" data-id="${esc(h.id)}">Remove</button></div>`).join('')}
       <input class="input" data-hf="name" placeholder="Name, like Labor Day" value="${esc(st.holDraft?.name || '')}" aria-label="Holiday name">
@@ -263,7 +264,10 @@ function ptoDaysStep(a) {
   if (a.keep) for (const d of days) d.work = a.keep.has(d.date);
   return { ...a, keep: null, step: 'days', days, someHours: a.someHours || 200 };
 }
-const freshDraft = (s) => ({ ...(s || DEFAULT_SETUP), text: s ? { each: String(s.hoursEach / 100), now: String((ptoNow().now + ptoHours(ptoOn(today()))) / 100), full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100) } : { each: '', now: '', full: '8', max: '' } });
+// Dec 31 (Jen, Nov 29): resets, carries over up to some hours, or rolls over all of it.
+const yearEndText = (s) => ({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' })[yearEndOf(s)];
+const yearEndOf = (s) => (s.yearEnd !== 'carry' ? 'reset' : s.carryMax != null ? 'cap' : 'all');
+const freshDraft = (s) => ({ ...(s || DEFAULT_SETUP), carry: yearEndOf(s || DEFAULT_SETUP), text: s ? { each: String(s.hoursEach / 100), now: String((ptoNow().now + ptoHours(ptoOn(today()))) / 100), full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100) } : { each: '', now: '', full: '8', max: '' } });
 export async function workAction(act, b) {
   if (act === 'viewOnly') { toast(VIEW_ONLY); return true; }
   const d = b.dataset, t = today();
@@ -282,9 +286,10 @@ export async function workAction(act, b) {
     case 'ptoSet': st.ptoDraft[d.k] = d.v; render(); return true;
     case 'ptoSave': {
       const dr = st.ptoDraft, tx = dr.text;
-      const each = parseHours(tx.each), now = parseHours(tx.now), full = parseHours(tx.full), max = tx.max ? parseHours(tx.max) : null;
-      if (each == null || now == null || !full || (tx.max && max == null)) return set({ msg: 'Type each number of hours as a number, like 6.67.' }), true;
-      const setup = { method: dr.method, hoursEach: each, monthDay: dr.monthDay ?? 1, startHours: now, startDate: t, fullDayHours: full, yearEnd: dr.yearEnd, carryMax: dr.yearEnd === 'carry' ? max : null };
+      const cap = dr.carry === 'cap', each = parseHours(tx.each), now = parseHours(tx.now), full = parseHours(tx.full), max = cap ? parseHours(tx.max) : null;
+      if (each == null || now == null || !full) return set({ msg: 'Type each number of hours as a number, like 6.67.' }), true;
+      if (cap && !(max > 0)) return set({ msg: 'Type how many hours can carry over, like 40.' }), true;
+      const setup = { method: dr.method, hoursEach: each, monthDay: dr.monthDay ?? 1, startHours: now, startDate: t, fullDayHours: full, yearEnd: dr.carry === 'reset' ? 'reset' : 'carry', carryMax: cap ? max : null };
       await store.put('pto', setup, { id: PTO_ID });
       st.pto.setup = setup; st.ptoDraft = null;
       toast('Saved. Your hours count from today.');

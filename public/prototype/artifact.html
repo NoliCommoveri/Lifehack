@@ -3142,11 +3142,13 @@ S.timeoff = () => {
     <section class="card"><p class="label">Planned</p>${planned.length ? planned.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${taken.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${taken.length} time${taken.length === 1 ? '' : 's'} · ${esc(hrs(taken.flat().reduce((a, u) => a + u.hours, 0)))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? taken.map(groupRow).join('') : ''}</section>` : ''}
     <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(METHODS.find((m) => m.id === s.method).label)}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
-      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${s.yearEnd === 'reset' ? 'Unused time off goes away Dec 31.' : `Unused time off carries over${s.carryMax != null ? `, up to ${hrs(s.carryMax)}` : ''}.`}</div>
+      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${esc({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' }[yearEndOf(s)])}</div>
       <div class="muted">${st.pto.holidays.length} company holidays</div><button class="btn2" data-go="ptoSetup">Change</button></section>
   </main>`, 'work');
 };
 
+// Dec 31: resets, carries over up to some hours, or rolls over all of it (Jen, Nov 29).
+const yearEndOf = (s) => (s.yearEnd !== 'carry' ? 'reset' : s.carryMax != null ? 'cap' : 'all');
 S.ptoSetup = () => {
   const s = st.pto.setup;
   const chip = (k, v, l) => `<button class="chip" data-act="ptoSet" data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`;
@@ -3157,8 +3159,9 @@ S.ptoSetup = () => {
     <section class="card stack"><label class="stack"><span class="label">Hours each time</span><input class="input" id="ptoEach" inputmode="decimal" value="${s.hoursEach / 100}"></label>
       <label class="stack"><span class="label">Hours I have now</span><input class="input" id="ptoNow" inputmode="decimal" value="${(ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0)) / 100}"><span class="muted small">From your pay stub or HR. Everything after today counts from this.</span></label>
       <label class="stack"><span class="label">A full day off is</span><input class="input" id="ptoFull" inputmode="decimal" value="${s.fullDayHours / 100}"><span class="muted small">hours</span></label></section>
-    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p><div class="stack">${chip('yearEnd', 'reset', 'Unused time off goes away')}${chip('yearEnd', 'carry', 'Unused time off carries over')}</div>
-      ${s.yearEnd === 'carry' ? `<label class="stack"><span>Most it can carry over (hours, leave empty for no limit)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax == null ? '' : s.carryMax / 100}"></label>` : ''}</section>
+    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p>
+      <div class="stack">${[['reset', 'Resets (lose unused)'], ['cap', 'Carry over some hours'], ['all', 'Roll over all unused']].map(([v, l]) => `<button class="chip" data-act="ptoYearEnd" data-v="${v}" aria-pressed="${yearEndOf(s) === v}">${l}</button>`).join('')}</div>
+      ${yearEndOf(s) === 'cap' ? `<label class="stack"><span>Carry over up to (hours)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax / 100}"></label>` : ''}</section>
     <section class="card stack"><p class="label">Company holidays</p><p class="muted small" style="margin:0">Days off that never use time off, from your employer's holiday calendar.</p>
       ${st.pto.holidays.map((h, i) => `<div class="kv"><span>${esc(h.name)}<br><span class="muted small">${esc(dayName(h.date))}</span></span><button class="btn2" data-act="holRemove" data-i="${i}">Remove</button></div>`).join('')}
       <input class="input" id="holName" placeholder="Name, like Labor Day"><input class="input" id="holDate" type="date"><button class="btn2" data-act="holAdd">${icon('plus', 22)} Add a holiday</button></section>
@@ -4490,6 +4493,7 @@ root.addEventListener('click', (e) => {
       st.ptoAdd = null; return go('timeoff');
     }
     case 'ptoDelete': { const before = st.pto.used; st.pto.used = before.filter((u) => u.groupId !== d.g); undoBar('Deleted that time off.', () => { st.pto.used = before; }); return render(); }
+    case 'ptoYearEnd': { const p = st.pto.setup; p.yearEnd = d.v === 'reset' ? 'reset' : 'carry'; p.carryMax = d.v === 'cap' ? p.carryMax ?? 4000 : null; return render(); }
     case 'ptoSet': { const v = d.v; st.pto.setup[d.k] = v; return render(); }
     case 'ptoSave': {
       const s0 = st.pto.setup, val = (id) => document.getElementById(id)?.value;
@@ -4497,7 +4501,7 @@ root.addEventListener('click', (e) => {
       if (each == null || now == null || !full) return toast('Type the hours as a number, like 6.67.');
       Object.assign(s0, { hoursEach: each, startHours: now, startDate: TODAY, fullDayHours: full }); // today's time off still comes off
       if (s0.method === 'monthly') s0.monthDay = Number(val('ptoDay'));
-      if (s0.yearEnd === 'carry') s0.carryMax = val('ptoMax') ? parseHours(val('ptoMax')) : null;
+      if (yearEndOf(s0) === 'cap') { const m = parseHours(val('ptoMax') || ''); if (!(m > 0)) return toast('Type how many hours can carry over, like 40.'); s0.carryMax = m; }
       toast('Saved. Your hours count from today.'); return go('timeoff');
     }
     case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
