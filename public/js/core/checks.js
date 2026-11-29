@@ -6,7 +6,10 @@
 //   { acct: SimpleFIN account id, amount, to, checkNo, written: 'YYYY-MM-DD', note,
 //     status: 'pending' | 'cleared' | 'cancelled', clearedOn, auto: true if the bank's charge
 //     marked it, tx: { key: 'account|charge', day, pending } | null, notTx: [keys she said
-//     "Not this one" to], from: null }
+//     "Not this one" to], from: { bill | card | firstTithe: record id } | null }
+// A check from Mark paid or First tithe Sent (session 3a) remembers what it paid (`from`). It may
+// have no account yet (`acct: ''`) when it was saved on a helper's phone, or before her banks are
+// connected; Balances then shows it under "Checks with no account" with Pick the account.
 //
 // The bank's balance already takes pending charges off. So a check is taken out as soon as the
 // bank shows its charge, pending or posted; otherwise it would come off twice.
@@ -21,14 +24,15 @@ export const KEEP_CLEARED_DAYS = 30;
 export const OLD_CHECK_DAYS = 60;
 
 // What she typed: { data } or { error } in her words.
-export function cleanCheck({ acct, amount, to, checkNo, written, note }, today) {
-  if (!acct) return { error: 'Pick the account it comes out of.' };
+export function cleanCheck({ acct, amount, to, checkNo, written, note, from }, today, { noAcct = false } = {}) {
+  if (!acct && !noAcct) return { error: 'Pick the account it comes out of.' };
   const a = chkR2(chkNum(amount));
   if (!(a > 0 && a < 1e6)) return { error: 'Type how much the check is for.' };
   const no = String(checkNo ?? '').replace(/\D/g, '').slice(0, 8);
   const w = /^\d{4}-\d\d-\d\d$/.test(String(written || '')) ? written : today;
   if (w > today) return { error: "Pick the day you wrote it. It can't be after today." };
-  return { data: { acct, amount: a, to: String(to || '').trim().replace(/\s+/g, ' ').slice(0, 40), checkNo: no, written: w, note: String(note || '').trim().replace(/\s+/g, ' ').slice(0, 60), status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } };
+  const f = from && ['bill', 'card', 'firstTithe'].map((k) => (from[k] ? { [k]: String(from[k]) } : null)).find(Boolean);
+  return { data: { acct: acct || '', amount: a, to: String(to || '').trim().replace(/\s+/g, ' ').slice(0, 40), checkNo: no, written: w, note: String(note || '').trim().replace(/\s+/g, ' ').slice(0, 60), status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: f || null } };
 }
 
 // The check number in a bank's description ("CHECK 1042", "CHK #1042", "Check No. 1042").
