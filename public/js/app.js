@@ -23,7 +23,8 @@ import { router, st, root, set, toast, canEdit, VIEW_ONLY, LOCK_AFTER_MS, render
 import * as store from './core/store.js';
 import { logProblem } from './screens/settings.js';
 import { syncNow, lockNow, start } from './screens/session.js';
-import { saveWork } from './screens/work.js';
+import { breaksOn, saveWork, setBreak, shiftOn } from './screens/work.js';
+import { afterAt } from './core/work.js';
 import { setDraftField, contactListHtml, pickContact } from './screens/contacts.js';
 import { labFoundHtml } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
@@ -83,12 +84,13 @@ document.addEventListener('visibilitychange', () => {
 });
 // While she's using it, sync once a minute too, so her other phones keep up.
 setInterval(() => { if (!document.hidden) syncNow(); }, 60 * 1000);
-// Breaks and lunch on the Work bar: tap one to pick it, or drag it (5-minute steps).
+// Breaks and lunch (Work → Breaks and lunch): drag one along the bar (5-minute steps). Only that
+// day changes; a day she hasn't changed uses the day before's.
 let drag = null;
 root.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-drag]'); if (!b || !canEdit()) return;
-  const bar = b.parentElement, i = Number(b.dataset.drag);
-  drag = { b, i, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: st.work.blocks[i].after, moved: false, now: null };
+  const bar = b.parentElement, i = Number(b.dataset.drag), bl = breaksOn(bar.dataset.day);
+  drag = { b, i, day: bar.dataset.day, len: bl[i].len, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: bl[i].after, moved: false, now: null };
   b.setPointerCapture?.(e.pointerId);
 });
 root.addEventListener('pointermove', (e) => {
@@ -96,15 +98,13 @@ root.addEventListener('pointermove', (e) => {
   const dx = e.clientX - drag.x;
   if (Math.abs(dx) > 6) drag.moved = true;
   if (!drag.moved) return;
-  const blk = st.work.blocks[drag.i];
-  drag.now = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
-  drag.b.style.left = `${((drag.now + blk.len / 2) / drag.span) * 100}%`;
+  drag.now = Math.max(0, Math.min(drag.span - drag.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
+  drag.b.style.left = `${((drag.now + drag.len / 2) / drag.span) * 100}%`;
 });
 const dragEnd = async () => {
   if (!drag) return;
   const d0 = drag; drag = null;
-  st.blockSel = d0.i;
-  if (d0.moved && d0.now != null && d0.now !== d0.after) { st.work.blocks[d0.i].after = d0.now; await saveWork(); }
+  if (d0.moved && d0.now != null && d0.now !== d0.after) await setBreak(d0.day, d0.i, { after: d0.now });
   render();
 };
 root.addEventListener('pointerup', dragEnd);
@@ -112,6 +112,7 @@ root.addEventListener('pointercancel', dragEnd);
 // Typed text is kept as she types, so a message or re-render doesn't erase it.
 root.addEventListener('input', (e) => {
   if (e.target.id === 'rk') st.rkText = e.target.value;
+  if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due
   if (e.target.id === 'code') st.codeText = e.target.value;
   if (e.target.id === 'bankToken') st.bankToken = e.target.value;
   if (e.target.id === 'bankGroupName') st.bankGroupText = e.target.value;
@@ -181,6 +182,17 @@ root.addEventListener('change', async (e) => {
   }
   if (e.target.dataset.kf && st.kdraft && (e.target.tagName === 'SELECT' || e.target.type === 'date')) { st.kdraft[e.target.dataset.kf] = e.target.value; return render(); }
   if (id === 'poOwn' && st.po) return render();
+  if (id === 'tcDue') return render(); // the First and Second cards follow her number
+  // Breaks and lunch: a typed start time (5-minute steps) or a length, for that day only.
+  if ((e.target.dataset.bt != null || e.target.dataset.bl != null) && canEdit()) {
+    const ds0 = e.target.dataset, day = ds0.day, bl = breaksOn(day);
+    if (ds0.bt != null) {
+      const after = afterAt(shiftOn(day), e.target.value, bl[Number(ds0.bt)].len);
+      if (after == null) { toast('That time is outside work that day.'); return render(); }
+      await setBreak(day, Number(ds0.bt), { after }); return render();
+    }
+    await setBreak(day, Number(ds0.bl), { len: Number(e.target.value) }); return render();
+  }
   const ds = e.target.dataset;
   if (e.target.type === 'date' && ((ds.yf && st.bday) || (ds.lf && st.lab) || (ds.df6 && st.dlog))) {
     const o = ds.yf ? st.bday : ds.lf ? st.lab : st.dlog;

@@ -63,3 +63,16 @@ test('repeat choices round-trip to plain words', () => {
   assert.equal(repeatLabel({ freq: 'monthly', interval: 6 }), 'Every 6 months');
   assert.equal(repeatLabel(null), "Doesn't repeat");
 });
+
+test('Stop repeating: none from that day on, the days before stay', async () => {
+  const { stopRepeat, expand } = await import('../public/js/core/events.js');
+  const ev = { title: 'Trash day', date: '2026-11-02', time: '07:00', repeat: { freq: 'weekly', interval: 1 }, exceptions: [{ date: '2026-12-21', kind: 'skip' }], marks: {} };
+  const after = stopRepeat(ev, '2026-12-14');
+  assert.equal(after.repeat.until, '2026-12-13');
+  assert.deepEqual(after.exceptions, []);
+  const dates = expand([{ id: 'a', data: after }], '2026-11-30', '2027-01-31').map((o) => o.date);
+  assert.deepEqual(dates, ['2026-11-30', '2026-12-07']);
+  // On its first day there's nothing left, so it's deleted.
+  assert.equal(stopRepeat(ev, '2026-11-02'), null);
+  assert.equal(stopRepeat({ ...ev, repeat: null }, '2026-12-14'), null);
+});

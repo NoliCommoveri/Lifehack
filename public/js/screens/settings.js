@@ -20,13 +20,15 @@ import { lockNow, syncNow } from './session.js';
 import { cleanDeposits } from '../core/pay.js';
 import { withMenu } from './ui.js'; // 'Sat 11/28/2026'
 import { installSettingsHtml } from './install.js';
+import { bankChoices, bankForDeposit, bankHere, fetchBank, matchDeposit } from './balances.js';
 import { ptoSettingsLine } from './work.js';
 
 // ---------- pay schedule (her setup) ----------
 // She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
 export function payHtml() {
   const base = st.settings.pay || { frequency: 'biweekly', weekend: 'before', days: [1, 15], day: 1 };
-  const d = st.payDraft || (st.payDraft = { ...base, days: [...(base.days || [1, 15])], day: base.day ?? 1, weekend: base.weekend || 'before', deposits: (base.deposits || []).map((x) => ({ ...x })) });
+  const d = st.payDraft || (st.payDraft = { ...base, days: [...(base.days || [1, 15])], day: base.day ?? 1, weekend: base.weekend || 'before', deposits: (base.deposits || []).map((x) => ({ ...x, acct: bankForDeposit(x.id) || x.acct || '' })) });
+  if (bankHere()) fetchBank(); // her bank accounts, for Which bank account?
   const freq = FREQUENCIES.map((f) => `<button class="chip" data-act="payFreq" data-f="${f.id}" aria-pressed="${d.frequency === f.id}">${f.label}</button>`).join('');
   let detail = '';
   if (d.frequency === 'weekly' || d.frequency === 'biweekly') {
@@ -46,7 +48,7 @@ export function payHtml() {
     <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${freq}</div></section>
     <section class="card stack">${detail}</section>
     ${depositsFormHtml(d)}
-    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    ${st.msg && !st.depErr ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     ${next ? `<section class="card"><div class="title">${esc(describePay(d))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(next))}</div></section>` : ''}
     <button class="btn main" data-act="paySave" ${ready ? '' : 'disabled'}>Save</button>
     ${st.firstRun ? '<button class="btn2" data-act="payLater">Set this up later</button>' : ''}
@@ -367,15 +369,18 @@ function depositsFormHtml(d) {
   const list = d.deposits || [];
   if (!list.length) return `<section class="card stack"><p class="label">Where it goes</p><div>All in one account, on payday.</div>
     <button class="btn2" data-act="depSplit">It goes to more than one account</button></section>`;
+  const banks = bankChoices();
   const when = (i, v) => [0, 1, 2, 3].map((n) => `<button class="chip" data-act="depWhen" data-i="${i}" data-v="${n}" aria-pressed="${Number(v) === n}">${esc(daysBeforeText(n))}</button>`).join('');
   return `<section class="card stack"><p class="label">Where it goes</p><p class="small muted" style="margin:0">Each account's money, and the day it's there. Payday stays ${d.lastPaid || d.frequency === 'semimonthly' || d.frequency === 'monthly' ? 'the day you picked above' : 'your payday'}.</p>
     ${list.map((x, i) => `<div class="stack" style="border-top:1px solid var(--line);padding-top:0.6rem">
-      <label class="stack"><span class="label">Account name</span><input class="input" data-df="name" data-i="${i}" value="${esc(x.name)}" placeholder="For example Bills account" autocomplete="off"></label>
+      ${banks.length ? `<div><strong>Which bank account?</strong><div class="chips" style="margin-top:0.4rem">${banks.map((a) => `<button class="chip" data-act="depBank" data-i="${i}" data-v="${esc(a.id)}" aria-pressed="${x.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></div>` : ''}
+      ${x.acct && banks.some((a) => a.id === x.acct) ? '' : `<label class="stack"><span class="label">Account name</span><input class="input" data-df="name" data-i="${i}" value="${esc(x.name)}" placeholder="For example Bills account" autocomplete="off"></label>`}
       <div><strong>Money is there</strong><div class="chips" style="margin-top:0.4rem">${when(i, x.daysBefore)}</div></div>
       <div><strong>How much</strong><div class="chips" style="margin-top:0.4rem"><button class="chip" data-act="depKind" data-i="${i}" data-v="fixed" aria-pressed="${x.fixed != null}">The same each time</button><button class="chip" data-act="depKind" data-i="${i}" data-v="rest" aria-pressed="${x.fixed == null}">What's left</button></div>
         ${x.fixed != null ? `<input class="input" data-df="fixed" data-i="${i}" inputmode="decimal" value="${esc(x.fixed)}" placeholder="For example 400" style="margin-top:0.4rem" aria-label="Amount each paycheck">` : ''}</div>
       ${list.length > 1 ? `<button class="link" data-act="depRemove" data-i="${i}">Remove this account</button>` : ''}</div>`).join('')}
-    ${list.length < MAX_DEPOSITS ? '<button class="btn2" data-act="depAdd">+ Add another account</button>' : ''}</section>`;
+    ${list.length < MAX_DEPOSITS ? '<button class="btn2" data-act="depAdd">+ Add another account</button>' : ''}
+    ${st.msg && st.depErr ? `<p class="bad" id="deperr" role="alert">${esc(st.msg)}</p>` : ''}</section>`;
 }
 // ---- More: every part of Lifehack as tiles, the most used first; Settings last ----
 export function moreHtml() {
@@ -409,8 +414,13 @@ async function depositRow(b, act) {
     if (act === 'depAdd') { const n = Math.max(0, ...list.map((x) => Number(/\d+$/.exec(x.id)?.[0] || 0))) + 1; list.splice(list.length - 1, 0, { id: 'acct' + n, name: 'Account ' + n, daysBefore: 0, fixed: '' }); }
     if (act === 'depRemove') { list.splice(i, 1); if (list.length === 1) { list[0].fixed = null; if (!list[0].daysBefore) list.length = 0; } }
     if (act === 'depWhen') list[i].daysBefore = Number(b.dataset.v);
+    // Picking her bank account names it as the bank does (tap again to type a name instead).
+    if (act === 'depBank') {
+      const a = bankChoices().find((x) => x.id === b.dataset.v);
+      if (list[i].acct === b.dataset.v) list[i].acct = ''; else if (a) { list.forEach((x) => { if (x.acct === a.id) x.acct = ''; }); list[i].acct = a.id; list[i].name = a.label.slice(0, 40); }
+    }
     if (act === 'depKind') { if (b.dataset.v === 'rest') list.forEach((x, j) => { if (j === i) x.fixed = null; else if (x.fixed == null) x.fixed = ''; }); else list[i].fixed = list[i].fixed ?? ''; }
-    return set({ msg: '' });
+    return set({ msg: '', depErr: false });
 }
 
 // Taps handled by name. The router looks a tap up here before asking `act`.
@@ -449,9 +459,12 @@ const taps = {
   paySave: async (b, act) => {
     if (act === 'paySave') {
       const { frequency, lastPaid, days, day, weekend } = st.payDraft, dep = cleanDeposits(st.payDraft.deposits);
-      if (dep.error) return set({ msg: dep.error });
+      // Save's problem shows in Where it goes, where she's looking, and the page scrolls to it.
+      if (dep.error) { set({ msg: dep.error, depErr: true }); toast(dep.error); document.getElementById('deperr')?.scrollIntoView({ block: 'center' }); return; }
       const was = st.settings.pay, same = was && JSON.stringify(was.deposits || []) === JSON.stringify(dep.deposits) && was.frequency === frequency && was.lastPaid === lastPaid;
       st.settings.pay = { frequency, lastPaid, days, day, weekend, deposits: dep.deposits, since: same ? was.since || today() : today() }; await store.saveSettings(st.settings); toast('Pay schedule saved.');
+      if (bankHere()) for (const x of dep.deposits) if (x.acct) await matchDeposit(x.acct, x.id);
+      st.depErr = false;
     }
     st.payDraft = null; st.payBack = 0;
     if (st.firstRun) { await store.setMeta('setupLeft', 'tz'); return set({ screen: 'tz' }); } // then her time zone
@@ -464,6 +477,7 @@ const taps = {
   depAdd: (b, act) => depositRow(b, act),
   depRemove: (b, act) => depositRow(b, act),
   depWhen: (b, act) => depositRow(b, act),
+  depBank: (b, act) => depositRow(b, act),
   depKind: (b, act) => depositRow(b, act),
 };
 

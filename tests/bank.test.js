@@ -35,7 +35,8 @@ const SNAP = {
 test('cards show what she owes; hidden accounts leave the totals; new ones are asked about once', () => {
   const links = { 'A-wf': { acct: 'A-wf', to: 'dep:b' }, 'A-sav': { acct: 'A-sav', to: 'bank', hidden: true } };
   const v = bank.viewOf(SNAP, links, { deposits: [{ id: 'b', name: 'Checking' }], now: at('2026-12-04', 8) });
-  assert.deepEqual(v.banks.map((x) => x.label), ['Checking', 'Chime Checking']);
+  // The account her paycheck goes into shows the bank's own name, not the one she typed (Jen, Nov 29).
+  assert.deepEqual(v.banks.map((x) => x.label), ['Wells Fargo Everyday Checking ••1234', 'Chime Checking']);
   assert.deepEqual(v.cards.map((x) => [x.label, x.balance]), [['Discover it Card ••4417', 1210.4]]);
   assert.equal(v.inBank, 1530.3);
   assert.equal(v.owed, 1210.4);
@@ -92,8 +93,10 @@ test('Looks like it came: money in at the account she matched to that paycheck a
     { payday: '2026-12-04', day: '2026-12-03', deposit: { id: 'b', name: 'Checking', fixed: null } },
   ];
   const h = bank.depositHints(SNAP, links, toMark, { tz: TZ, today: '2026-12-04', lastAmount: (id) => (id === 'b' ? 1180 : null) });
-  assert.deepEqual(h['2026-12-04|a'], { amount: 400, day: '2026-12-02', pending: true });
-  assert.deepEqual(h['2026-12-04|b'], { amount: 1203.4, day: '2026-12-01', pending: false });
+  const pick = ({ amount, day, pending }) => ({ amount, day, pending });
+  assert.deepEqual(pick(h['2026-12-04|a']), { amount: 400, day: '2026-12-02', pending: true });
+  assert.deepEqual(pick(h['2026-12-04|b']), { amount: 1203.4, day: '2026-12-01', pending: false });
+  assert.equal(h['2026-12-04|b'].desc, 'Direct deposit'); // what the bank called it, for the screens
   // A very different amount isn't taken for her paycheck.
   const h2 = bank.depositHints(SNAP, links, toMark.slice(1), { tz: TZ, today: '2026-12-04', lastAmount: () => 400 });
   assert.deepEqual(h2, {});
@@ -105,4 +108,18 @@ test("a bank account's record id fits the Worker's rules", async () => {
   const id = await bank.linkId('ACT-1234:weird/chars');
   assert.match(id, /^[A-Za-z0-9_-]{8,64}$/);
   assert.equal(id, await bank.linkId('ACT-1234:weird/chars'));
+});
+
+test('Tithes calculator: money in within 2 days of when each paycheck account expects it', () => {
+  const snap = { accounts: [
+    { id: 'p1', name: 'Checking 1234', org: 'Regions', tx: [T('a', '2026-12-04', 800, 'ACME PAYROLL'), T('b', '2026-12-01', 20, 'ZELLE'), T('c', '2026-12-07', 30, 'REFUND'), T('d', '2026-12-05', -40, 'KROGER')] },
+    { id: 't1', name: 'Savings', org: 'Ally', tx: [T('m', '2026-12-05', 80, 'TRANSFER'), T('n', '2026-11-20', 80, 'TRANSFER')] },
+  ] };
+  const links = { p1: { to: 'dep:b' }, t1: { to: 'tithe' } };
+  const ev = bank.paydayEvents(snap, links, [{ id: 'b', name: 'Checking', day: '2026-12-04' }], { tz: TZ, today: '2026-12-08' });
+  assert.deepEqual(ev.map((e) => [e.day, e.amount, e.bank]), [['2026-12-04', 800, 'Regions Checking ••1234']]); // 12/1 and 12/7 are 3 days off; a charge isn't money in
+  const t = bank.titheEvent(snap, links, '2026-12-04', { tz: TZ, today: '2026-12-08' });
+  assert.equal(t.amount, 80); assert.equal(t.day, '2026-12-05'); // not the 11/20 one, from before
+  assert.equal(bank.titheEvent(snap, links, '2026-12-04', { tz: TZ, today: '2026-12-08', used: [t.key] }), null);
+  assert.equal(bank.titheEvent(snap, {}, '2026-12-04', { tz: TZ, today: '2026-12-08' }), null);
 });

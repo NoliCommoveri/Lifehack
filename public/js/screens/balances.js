@@ -216,8 +216,29 @@ async function saveLink(acct, patch) {
   const rid = await store.put('bankLinks', data, { id: was.rid || await bank.linkId(acct) });
   st.bankLinks[acct] = { ...data, rid };
 }
+// Her bank accounts (not cards, not hidden), for "Which bank account?" on the pay schedule.
+export function bankChoices() {
+  if (!st.bankSnap) return [];
+  return st.bankSnap.accounts.filter((a) => !st.bankLinks?.[a.id]?.hidden && bank.kindOf(a, st.bankLinks?.[a.id]) === 'bank').map((a) => ({ id: a.id, label: bank.bankLabel(a) }));
+}
+export const bankForDeposit = (depId) => Object.entries(st.bankLinks || {}).find(([, l]) => l.to === 'dep:' + depId && !l.hidden)?.[0] || '';
+// One bank account per paycheck account: matching one moves the match off any other.
+export async function matchDeposit(acct, depId) {
+  for (const [id, l] of Object.entries(st.bankLinks)) if (id !== acct && l.to === 'dep:' + depId) await saveLink(id, { to: 'bank' });
+  await saveLink(acct, { to: 'dep:' + depId, group: null });
+}
+// A paycheck account takes its bank's own name once they're matched (Jen, Nov 29), so Money,
+// bills and the "It came" questions say "Regions Checking ••1234", not "Account 1".
+async function nameDeposit(acct, depId) {
+  const a = st.bankSnap?.accounts.find((x) => x.id === acct), deps = st.settings?.pay?.deposits;
+  const d = deps?.find((x) => x.id === depId);
+  if (!a || !d) return;
+  d.name = bank.bankLabel(a).slice(0, 40); d.acct = acct;
+  await store.saveSettings(st.settings);
+}
 // She said what a bank account is. Only one account is her second tithe account.
 async function matchAs(acct, to, group) {
+  if (to.startsWith('dep:')) { await matchDeposit(acct, to.slice(4)); await nameDeposit(acct, to.slice(4)); st.bankAsk = null; toast('Saved.'); return render(); }
   if (to === 'tithe') {
     for (const [id, l] of Object.entries(st.bankLinks)) if (id !== acct && l.to === 'tithe') await saveLink(id, { to: 'bank' });
   }

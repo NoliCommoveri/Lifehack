@@ -2,6 +2,10 @@
 //
 // Rules (from her):
 // - Both tithes are 10% of take-home pay, from each paycheck she records (Money → I got paid).
+// - Second tithe goes into her second tithe account, so each paycheck adds 10% by itself.
+// - First tithe she pays herself, so it counts only when she records it (Jen, Nov 29: "the
+//   first tithe needs to be recorded manually"). Tithes shows what she paid and what's still to
+//   pay: 10% of this tithe year's paychecks, less what she recorded.
 // - Second tithe is spent only on holy days. It's one running balance that never resets:
 //   whatever's left after the Last Great Day carries into the next tithe year.
 // - First tithe paid starts again at zero each tithe year.
@@ -19,6 +23,7 @@
 //   holy_plan 'holy-plan-YYYY': { year, amounts: { passover, ub1, pentecost, trumpets, atonement },
 //     feast: { mode: 'dollars' | 'percent', total, cats: [{ id, name, amount, percent }] } }
 //   tithe_expenses: { date, holyDayId, catId, amount, over, note }
+//   tithe_first: { date, amount, note } — first tithe she paid, recorded by hand.
 //   tithe_moves 'tithe-move-<payday>': { payday, amount, on, auto, tx, undone }
 //     Moving a paycheck's second tithe into her second tithe account (Jen, Nov 29): Paid it,
 //     by her tap or (auto) when her bank shows the money come in. `tx` is the bank deposit it
@@ -199,7 +204,7 @@ const fromTithe = (e) => r2(e.amount - (e.over || 0));
 
 // Everything Tithes shows for the tithe year `today` is in.
 // paychecks: [{ payday, total }], expenses: [{ holyDayId, catId, amount, over }], setup or null
-export function titheSummary({ today, setup, paychecks, expenses }) {
+export function titheSummary({ today, setup, paychecks, expenses, firstPayments = [] }) {
   const ty = titheYearOf(today), Y = ty.year;
   const pcs = paychecks.filter((p) => counts(p, setup));
   const inYear = (p) => p.payday >= ty.start && p.payday <= ty.end;
@@ -218,8 +223,20 @@ export function titheSummary({ today, setup, paychecks, expenses }) {
   // Started this year: last year's Feast expenses she logs after starting still come off.
   const late = startedThisYear ? r2(expenses.filter((e) => expYear(e) < Y && e.date >= setup.since).reduce((s, e) => s + fromTithe(e), 0)) : 0;
   const balance = r2((startedThisYear ? start - late : carried) + saved - spent - ahead);
-  const firstPaid = r2((startedThisYear ? setup.firstPaid || 0 : 0) + yearPcs.reduce((s, p) => s + titheOf(p.total), 0));
-  return { year: Y, ty, balance, carried, started: startedThisYear ? start : null, since: setup?.since ?? null, saved, spent, own, ahead, firstPaid };
+  // First tithe: what she recorded paying this tithe year (plus what she'd paid when she started),
+  // and what's still to pay from this year's paychecks.
+  const recorded = r2(firstPayments.filter((x) => x.date >= ty.start && x.date <= ty.end).reduce((s, x) => s + (x.amount || 0), 0));
+  const firstPaid = r2((startedThisYear ? setup.firstPaid || 0 : 0) + recorded);
+  const firstDue = saved;
+  const firstLeft = r2(Math.max(0, firstDue - recorded));
+  return { year: Y, ty, balance, carried, started: startedThisYear ? start : null, since: setup?.since ?? null, saved, spent, own, ahead, firstPaid, firstDue, firstLeft };
+}
+
+// A first tithe payment she typed: { amount } or { error }.
+export function cleanFirstPayment(amount) {
+  const a = Math.round(Number(String(amount ?? '').replace(/[$,\s]/g, '')) * 100) / 100;
+  if (!(a > 0 && a < 100000)) return { error: 'Type how much first tithe you paid.' };
+  return { amount: a };
 }
 
 // The part of an expense that's more than what's left (from her own money), and what's left after.

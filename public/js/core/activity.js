@@ -25,6 +25,7 @@ const WORDS = {
   paychecks: { thing: 'paycheck', name: (d) => (d.payday ? mdy(d.payday) : '') },
   tithe_setup: { thing: 'tithe starting amounts', name: () => '' },
   holy_plan: { thing: 'holy day plan', name: (d) => (d.year ? `${d.year - 1}–${String(d.year).slice(2)}` : '') },
+  tithe_first: { thing: 'first tithe paid', name: (d) => (d.amount ? '$' + Number(d.amount).toFixed(2) : '') },
   tithe_moves: { thing: 'second tithe move', name: (d) => (d.payday ? 'from the ' + mdy(d.payday) + ' paycheck' : '') },
   tithe_expenses: { thing: 'second tithe expense', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}${d.date ? ' on ' + mdy(d.date) : ''}` : '') },
   settings: { thing: 'settings', name: () => '' },

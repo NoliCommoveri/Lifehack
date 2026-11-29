@@ -37,11 +37,37 @@ test('Balances: paycheck and tithe accounts on top, labels and no-balance cards 
   st.bankTab = 'bank';
 });
 
-test('Tithes: how much to move to her second tithe account', () => {
+test('Tithes: the calculator on top, then First and Second tithe; older paychecks still to move', () => {
   st.titheSetup = { since: '2026-10-10', secondNow: 310, firstPaid: 0, counted: [] };
-  st.paychecks = { '2026-11-27': { payday: '2026-11-27', total: 1200 } }; st.titheMoves = {}; st.titheExp = []; st.plans = {};
+  st.paychecks = { '2026-11-13': { payday: '2026-11-13', total: 1000 } }; st.titheMoves = {}; st.titheExp = []; st.plans = {}; st.titheFirst = []; st.tcalc = {};
+  st.settings.pay.lastPaid = '2026-11-13';
+  st.settings.pay.deposits = [{ id: 'b', name: 'Checking', daysBefore: 0, fixed: null }];
+  const at = (d) => Date.parse(d + 'T17:00:00Z');
+  const chk = st.bankSnap.accounts.find((a) => a.id === 'chk'), t2 = st.bankSnap.accounts.find((a) => a.id === 't2');
+  chk.tx = [{ id: 'd1', amount: 800, desc: 'ACME PAYROLL DIR DEP', at: at('2026-11-27') }, { id: 'old', amount: 50, desc: 'ZELLE', at: at('2026-11-20') }];
+  t2.tx = [];
   assert.equal(titheAccount().label, 'Bank Tithe savings');
   const h = tithesHtml();
-  assert.match(h, /Move to Bank Tithe savings/);
-  assert.match(h, /data-act="tMovePaid" data-p="2026-11-27"/);
+  // Only paydays up to today show; this runs on whatever day it is, so pick the payday shown.
+  const p = /data-p="(\d{4}-\d\d-\d\d)"/.exec(h)?.[1];
+  assert.ok(p, 'a payday shows');
+  if (p === '2026-11-27') {
+    assert.match(h, /For 11\/27 payday, your direct deposit events appeared\./);
+    assert.match(h, /Direct deposit[\s\S]*\+\$800\.00[\s\S]*10%: \$80\.00/);
+    assert.doesNotMatch(h, /Zelle/i); // a week early: not this paycheck
+    assert.match(h, /id="tcDue"[^>]*value="80\.00"/);
+    assert.match(h, /data-act="tcFirstSent"/);
+    assert.match(h, /data-act="tcSecondSent"/);
+    // Money came into the second tithe account, $5 short of her number: it shows, with a warning.
+    t2.tx = [{ id: 'm1', amount: 75, desc: 'TRANSFER FROM CHECKING', at: at('2026-11-28') }];
+    st.tcalc = {};
+    const h2 = tithesHtml();
+    assert.match(h2, /Came into Bank Tithe savings/);
+    assert.match(h2, /That's \$5\.00 less than the tithe due, \$80\.00\./);
+    st.tcalc = { [p]: '75' };
+    assert.match(tithesHtml(), /Matches/);
+  }
+  // The 11/13 paycheck's second tithe is still owed: it shows below, to move.
+  st.tcalc = {}; t2.tx = [];
+  assert.match(tithesHtml(), /Move to Bank Tithe savings[\s\S]*data-act="tMovePaid" data-p="2026-11-13"/);
 });
