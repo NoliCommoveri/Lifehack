@@ -17,7 +17,7 @@ import { range12, t12 } from './today.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { afterSnapshot, bankHere, fetchBank, titheAccount, titheAccounts, titheMoveHintsFor } from './balances.js';
-import { titheEnvelopes } from './cash.js';
+import { addMove, envAmount, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import * as cash from '../core/cash.js';
 // ---------- Phase 5: Tithes and holy days (Fix 13) ----------
 // Second tithe is one running balance that never resets; it's spent only on holy days, and what's
@@ -344,12 +344,9 @@ export function titheExpHtml() {
     ${x.file ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="texpPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <button class="btn2" data-act="go" data-to="${esc(x.back || 'tithes')}">Cancel</button></main>`;
 }
-// Saves how much is in a cash envelope.
-async function putEnvelope(r, amount) {
-  const data = { ...r.data, amount };
-  await store.put('cash', data, { id: r.id });
-  st.cash = (st.cash || []).map((x) => (x.id === r.id ? { ...x, data } : x));
-}
+// A second tithe expense paid with an envelope is a "take out" line in its history, with an id
+// made from the expense's, so deleting the expense finds it (docs/MONEY-PROFILE-PLAN.md part 2).
+const expMoveId = (expId) => 'texp-' + expId;
 // Every paycheck and expense behind the balance, this tithe year, newest first.
 export function titheHistoryHtml() {
   const sum = titheNow(), ty = sum.ty, setup = st.titheSetup;
@@ -484,26 +481,34 @@ export async function titheAction(act, b) {
       const x = st.texp, { record, error } = tithes.cleanExpense({ date: today(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, titheNow().balance);
       if (error) { set({ msg: error }); return true; }
       if (x.file) record.file = x.file;
-      // Paid with second tithe cash: that envelope has less in it now.
+      // Paid with second tithe cash: a line comes out of that envelope (never below $0).
       const envRec = x.env ? (st.cash || []).find((r) => r.id === x.env) : null;
-      if (envRec) { record.env = envRec.id; await putEnvelope(envRec, cash.spendFrom(envRec.data, record.amount).amount); }
+      if (envRec) record.env = envRec.id;
       const id = await store.put('tithe_expenses', record, { date: record.date });
+      if (envRec) {
+        const used = cash.spendFrom({ amount: envAmount(envRec) }, record.amount).used;
+        if (used) await addMove(envRec, { env: envRec.id, date: record.date, at: Date.now(), amount: -used, note: `${holyName(record.holyDayId)}${record.catId ? ' · ' + catName(planNow(Number(record.holyDayId.slice(0, 4))), record.catId) : ''}`.slice(0, 60), from: { titheExpense: id } }, { id: expMoveId(id) });
+      }
       st.titheExp.push({ id, table: 'tithe_expenses', date: record.date, data: record });
       if (record.catId) st.lastCat = record.catId;
       const plan = planNow(Number(record.holyDayId.slice(0, 4)));
       st.texp = null;
       set({ screen: x.back || 'tithes', msg: '' });
-      offerUndo(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + catName(plan, record.catId) : ''}${envRec ? ` from ${envRec.data.name}` : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(titheNow().balance)}.`}`, async () => { await store.remove(id); st.titheExp = st.titheExp.filter((r) => r.id !== id); if (envRec) await putEnvelope(envRec, envRec.data.amount); for (const f of photos.filesOf('tithe_expenses', record)) await store.removeFile(f); });
+      offerUndo(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + catName(plan, record.catId) : ''}${envRec ? ` from ${envRec.data.name}` : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(titheNow().balance)}.`}`, async () => { await store.remove(id); st.titheExp = st.titheExp.filter((r) => r.id !== id); await removeMove(expMoveId(id)); for (const f of photos.filesOf('tithe_expenses', record)) await store.removeFile(f); });
       return true;
     }
     case 'texpDelete': {
       const r = st.titheExp.find((x) => x.id === d.id);
       if (!r) return true;
       await store.remove(r.id); st.titheExp = st.titheExp.filter((x) => x.id !== r.id);
-      // Paid with second tithe cash: the cash goes back in its envelope.
+      // Paid with second tithe cash: its line comes off the envelope, so the cash is back in it.
+      // An expense saved before envelope history has no line: the cash goes back in as one.
       const env = r.data.env ? (st.cash || []).find((x) => x.id === r.data.env) : null;
-      if (env) await putEnvelope(env, Math.round((env.data.amount + r.data.amount) * 100) / 100);
-      offerUndo(`Deleted the ${usd2(r.data.amount)} expense.${env ? ` ${usd2(r.data.amount)} went back in ${env.data.name}.` : ''}`, async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp.push(r); if (env) await putEnvelope(env, env.data.amount); }, { files: photos.filesOf('tithe_expenses', r.data) });
+      const line = await removeMove(expMoveId(r.id));
+      let back = null;
+      if (env && !line) back = await addMove(env, { env: env.id, date: today(), at: Date.now(), amount: r.data.amount, note: 'Second tithe expense deleted' });
+      const amt = line ? Math.abs(line.data.amount) : back ? r.data.amount : 0;
+      offerUndo(`Deleted the ${usd2(r.data.amount)} expense.${env && amt ? ` ${usd2(amt)} went back in ${env.data.name}.` : ''}`, async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp.push(r); if (line) await restoreMove(line); if (back) await removeMove(back); }, { files: photos.filesOf('tithe_expenses', r.data) });
       return true;
     }
     case 'tPlanOpen': set({ screen: 'tithePlan' }); return true;

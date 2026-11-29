@@ -2118,6 +2118,199 @@ function bestText(ranked, today) {
   return `${b.card.name}: the lowest rate, so the least interest.`;
 }
 
+// ---- js/core/cash.js ----
+// Cash envelopes (Jen, Nov 29): cash she keeps at home for different things, like an emergency
+// fund or gifts, each with how much is in it. One can be for second tithe; then it counts in
+// her second tithe with her second tithe account. Plain math, no screen code.
+//
+// Records (table 'cash', encrypted and synced like everything else):
+//   { name, amount, tithe: true | false }
+// Envelope history (Nov 29, docs/MONEY-PROFILE-PLAN.md part 2): every put-in and take-out is its
+// own record in table 'cash_moves', so two phones adding at once never overwrite each other:
+//   { env: envelope id, date, at: ms, amount: + in / − out, note, counted?: true,
+//     from?: { titheExpense: id }, start?: true }
+// An envelope's cash is the sum of its moves. An older envelope with no moves yet counts its
+// `amount` as its "Starting amount"; the first new move writes that as a move with the fixed id
+// startId(envelope id), so two phones doing it at once write the same record, never two.
+// The envelope's `amount` is kept up to date too, for a phone still on an older version.
+const MAX_ENVELOPES = 12;
+const cashR2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const cashNum = (v) => Number(String(v ?? '').replace(/[$,\s]/g, ''));
+
+// What she typed for one envelope: { data } or { error } in her words.
+// others: the other envelopes' records, so two don't share a name.
+function cleanEnvelope({ name, amount, tithe }, others = []) {
+  const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  if (!n) return { error: 'Type a name for it first, like Emergency fund.' };
+  if (others.some((o) => String(o.name).toLowerCase() === n.toLowerCase())) return { error: `You already have ${n}.` };
+  const t = String(amount ?? '').trim();
+  const a = t === '' ? 0 : cashNum(t);
+  if (!Number.isFinite(a) || a < 0 || a >= 1e6) return { error: 'Type how much cash is in it, like 200.' };
+  return { data: { name: n, amount: cashR2(a), tithe: !!tithe } };
+}
+
+const cashTotal = (list) => cashR2(list.reduce((t, e) => t + (Number(e.amount) || 0), 0));
+const titheCash = (list) => list.filter((e) => e.tithe);
+
+// An envelope after spending some of it (never below $0): { amount, used }.
+function spendFrom(env, amount) {
+  const have = cashR2(env.amount), want = cashR2(amount);
+  const used = Math.min(have, Math.max(0, want));
+  return { amount: cashR2(have - used), used };
+}
+
+// Envelopes in her order: second tithe first, then by name.
+const sortEnvelopes = (list) => [...list].sort((a, b) => (b.data.tithe ? 1 : 0) - (a.data.tithe ? 1 : 0) || a.data.name.localeCompare(b.data.name));
+
+// ---- envelope history ----
+const startId = (envId) => 'start-' + envId;
+// The moves of one envelope, newest first.
+function movesOf(envId, moves = []) {
+  return moves.filter((m) => m.data.env === envId).sort((a, b) => (b.data.date || '').localeCompare(a.data.date || '') || (b.data.at || 0) - (a.data.at || 0));
+}
+// How much is in an envelope: its moves, or (none yet) the amount it was saved with.
+function amountOf(env, moves = []) {
+  const mine = moves.filter((m) => m.data.env === env.id);
+  if (!mine.length) return cashR2(env.data.amount);
+  return cashR2(mine.reduce((t, m) => t + (Number(m.data.amount) || 0), 0));
+}
+// The starting move an envelope needs before its first new move, or null. `day`: today.
+function startMove(env, moves = [], day) {
+  if (moves.some((m) => m.data.env === env.id)) return null;
+  return { id: startId(env.id), data: { env: env.id, date: day, at: 0, amount: cashR2(env.data.amount), note: 'Starting amount', start: true } };
+}
+// A put-in or take-out she typed: { data } or { error }. dir: 'in' | 'out'.
+function cleanMove({ env, dir, amount, date, note }, have = Infinity) {
+  const a = cashR2(cashNum(amount));
+  if (!(a > 0 && a < 1e6)) return { error: dir === 'in' ? 'Type how much you put in.' : 'Type how much you took out.' };
+  if (!/^\d{4}-\d\d-\d\d$/.test(String(date || ''))) return { error: 'Pick the day.' };
+  if (dir === 'out' && a > cashR2(have) + 0.004) return { error: `There's only ${'$' + cashR2(have).toFixed(2)} in it. Type ${'$' + cashR2(have).toFixed(2)} or less, or tap I counted it if there's more.` };
+  return { data: { env, date, at: Date.now(), amount: dir === 'in' ? a : -a, note: String(note || '').trim().replace(/\s+/g, ' ').slice(0, 60) } };
+}
+// "I counted it": the line that makes the history add up to what's really there, or null if
+// it already does. { data } or { error } when what she typed isn't an amount.
+function countedMove({ env, counted, date }, have) {
+  const t = String(counted ?? '').trim();
+  const c = cashNum(t);
+  if (t === '' || !Number.isFinite(c) || c < 0 || c >= 1e6) return { error: 'Type how much is really in it, like 180.' };
+  const diff = cashR2(cashR2(c) - cashR2(have));
+  if (Math.abs(diff) < 0.005) return { same: true };
+  return { data: { env, date, at: Date.now(), amount: diff, note: 'Counted', counted: true } };
+}
+// Each envelope with what's in it now: [{ id, name, tithe, amount }], for Tithes and totals.
+const withAmounts = (envs = [], moves = []) => envs.map((r) => ({ id: r.id, name: r.data.name, tithe: !!r.data.tithe, amount: amountOf(r, moves) }));
+
+// ---- js/core/checks.js ----
+// Checks and charges not taken out yet (Nov 29, docs/MONEY-PROFILE-PLAN.md part 1): a register
+// for each bank account, taken off that account's money so she sees what she can really spend.
+// Plain math, no screen code.
+//
+// Records (table 'checks', encrypted and synced like everything else):
+//   { acct: SimpleFIN account id, amount, to, checkNo, written: 'YYYY-MM-DD', note,
+//     status: 'pending' | 'cleared' | 'cancelled', clearedOn, auto: true if the bank's charge
+//     marked it, tx: { key: 'account|charge', day, pending } | null, notTx: [keys she said
+//     "Not this one" to], from: null }
+//
+// The bank's balance already takes pending charges off. So a check is taken out as soon as the
+// bank shows its charge, pending or posted; otherwise it would come off twice.
+// Charges come in as accounts: [{ id, tx: [{ id, amount, desc, pending, day }] }], money out
+// negative (SimpleFIN's signs), `day` in her time zone.
+
+
+const chkR2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+const chkNum = (v) => Number(String(v ?? '').replace(/[$,\s]/g, ''));
+const KEEP_CLEARED_DAYS = 30;
+const OLD_CHECK_DAYS = 60;
+
+// What she typed: { data } or { error } in her words.
+function cleanCheck({ acct, amount, to, checkNo, written, note }, today) {
+  if (!acct) return { error: 'Pick the account it comes out of.' };
+  const a = chkR2(chkNum(amount));
+  if (!(a > 0 && a < 1e6)) return { error: 'Type how much the check is for.' };
+  const no = String(checkNo ?? '').replace(/\D/g, '').slice(0, 8);
+  const w = /^\d{4}-\d\d-\d\d$/.test(String(written || '')) ? written : today;
+  if (w > today) return { error: "Pick the day you wrote it. It can't be after today." };
+  return { data: { acct, amount: a, to: String(to || '').trim().replace(/\s+/g, ' ').slice(0, 40), checkNo: no, written: w, note: String(note || '').trim().replace(/\s+/g, ' ').slice(0, 60), status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } };
+}
+
+// The check number in a bank's description ("CHECK 1042", "CHK #1042", "Check No. 1042").
+function checkNoIn(desc) {
+  return /\b(?:CHECK|CHK|CHEQUE)\s*(?:NO\.?|NUMBER|#)?\s*#?\s*0*(\d{2,8})\b/i.exec(String(desc || ''))?.[1] || '';
+}
+
+// The charges cleared checks hold, as 'account|charge'. A check matched to a pending charge keeps
+// the charge it becomes when it posts: the bank may give it a new id, so the same amount in the
+// same account, on or after that day, not held by anything else, counts as the same charge.
+function heldCharges(checks, accounts) {
+  const held = new Set();
+  const out = (checks || []).filter((c) => c.data.status === 'cleared' && c.data.tx);
+  const later = [];
+  for (const c of out) {
+    const a = accounts.find((x) => x.id === c.data.acct);
+    if (a?.tx.some((t) => a.id + '|' + t.id === c.data.tx.key)) held.add(c.data.tx.key);
+    else if (a) later.push([c, a]);
+  }
+  for (const [c, a] of later) {
+    const t = a.tx.find((x) => x.amount < 0 && !held.has(a.id + '|' + x.id) && Math.abs(-x.amount - c.data.amount) < 0.01 && x.day >= (c.data.tx.day || c.data.written));
+    if (t) held.add(a.id + '|' + t.id);
+  }
+  return held;
+}
+
+// Checks the bank shows taken out: { [check id]: { key, day, pending, desc } }. Oldest written
+// first. A check number in the bank's description wins over the amount; a charge with a
+// different check number never matches. Each charge is used once (`taken` holds ones already
+// used, as 'account|charge').
+function matchChecks(checks, accounts, taken = new Set()) {
+  const used = new Set(taken), out = {};
+  const open = (checks || []).filter((c) => c.data.status === 'pending').sort((x, y) => x.data.written.localeCompare(y.data.written) || (x.data.checkNo || '').localeCompare(y.data.checkNo || ''));
+  const fits = (c, a, t) => t.amount < 0 && t.day >= c.data.written && !used.has(a.id + '|' + t.id) && !(c.data.notTx || []).includes(a.id + '|' + t.id);
+  const take = (c, a, t) => { used.add(a.id + '|' + t.id); out[c.id] = { key: a.id + '|' + t.id, day: t.day, pending: !!t.pending, desc: t.desc }; };
+  // First: by check number.
+  for (const c of open) {
+    if (!c.data.checkNo) continue;
+    const a = accounts.find((x) => x.id === c.data.acct);
+    const t = a?.tx.find((x) => fits(c, a, x) && checkNoIn(x.desc) === c.data.checkNo);
+    if (t) take(c, a, t);
+  }
+  // Then: by amount, within a cent.
+  for (const c of open) {
+    if (out[c.id]) continue;
+    const a = accounts.find((x) => x.id === c.data.acct);
+    const t = a?.tx.filter((x) => fits(c, a, x) && Math.abs(-x.amount - c.data.amount) < 0.01)
+      .filter((x) => { const n = checkNoIn(x.desc); return !n || !c.data.checkNo || n === c.data.checkNo; })
+      .sort((x, y) => x.day.localeCompare(y.day))[0];
+    if (t) take(c, a, t);
+  }
+  return out;
+}
+
+// Still to come out of one account (or every account, with no `acct`).
+const pendingTotal = (checks, acct) => chkR2((checks || []).filter((c) => c.data.status === 'pending' && (!acct || c.data.acct === acct)).reduce((t, c) => t + c.data.amount, 0));
+const toSpend = (balance, pending) => chkR2(balance - pending);
+
+// The register she sees: checks not taken out (newest written first), then ones taken out in
+// the last 30 days. Cancelled ones aren't shown.
+function registerOf(checks, today, acct) {
+  const mine = (checks || []).filter((c) => !acct || c.data.acct === acct);
+  const byWritten = (x, y) => y.data.written.localeCompare(x.data.written) || (y.data.checkNo || '').localeCompare(x.data.checkNo || '');
+  return {
+    open: mine.filter((c) => c.data.status === 'pending').sort(byWritten),
+    cleared: mine.filter((c) => c.data.status === 'cleared' && c.data.clearedOn && daysBetween(c.data.clearedOn, today) <= KEEP_CLEARED_DAYS).sort(byWritten),
+  };
+}
+
+// "Check 1042 to Church still hasn't been taken out (written 9/30)": open over 60 days.
+const oldChecks = (checks, today) => (checks || []).filter((c) => c.data.status === 'pending' && daysBetween(c.data.written, today) > OLD_CHECK_DAYS);
+
+// How a check reads in a list: "Check 1042 · Church".
+function checkTitle(d) {
+  const what = d.checkNo ? `Check ${d.checkNo}` : 'Check or charge';
+  return d.to ? `${what} · ${d.to}` : what;
+}
+// The checks on accounts this phone doesn't know (a reconnected bank gave it a new id).
+const lostChecks = (checks, acctIds) => (checks || []).filter((c) => c.data.status === 'pending' && !acctIds.includes(c.data.acct));
+
 // ---- js/core/grocery.js ----
 // Groceries (Phase 7): her shopping list, her stores and their rules, and the store plan that
 // splits the list into one short list per store using this week's deals.
@@ -2621,6 +2814,23 @@ const st = {
   texpList: [], texp: null, tamt: null, tcat: null, feastDemo: false, yearNotice: false,
   // Cash envelopes (Jen, Nov 29): cash she keeps for different things. One for second tithe counts in it.
   cash: [{ id: 'c1', name: 'Feast cash', amount: 200, tithe: true }, { id: 'c2', name: 'Emergency fund', amount: 500, tithe: false }, { id: 'c3', name: 'Gifts', amount: 60, tithe: false }],
+  // Envelope history (Nov 29): every put-in and take-out, with the date and her note.
+  cashMoves: [
+    { id: 'start-c1', data: { env: 'c1', date: '2026-11-01', at: 0, amount: 150, note: 'Starting amount', start: true } },
+    { id: 'm1', data: { env: 'c1', date: '2026-11-27', at: 1, amount: 50, note: 'From payday' } },
+    { id: 'start-c2', data: { env: 'c2', date: '2026-11-01', at: 0, amount: 500, note: 'Starting amount', start: true } },
+    { id: 'start-c3', data: { env: 'c3', date: '2026-11-01', at: 0, amount: 100, note: 'Starting amount', start: true } },
+    { id: 'm2', data: { env: 'c3', date: '2026-11-22', at: 1, amount: -15, note: 'Birthday card' } },
+    { id: 'm3', data: { env: 'c3', date: '2026-12-01', at: 1, amount: -25, note: 'Book for Kid A' } },
+  ],
+  envId: null, envMv: null, envLineId: null,
+  // Checks and charges not taken out yet (Nov 29), on Wells Fargo checking.
+  checks: [
+    { id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
+    { id: 'k2', data: { acct: 'wf', amount: 30, to: 'Joan next door', checkNo: '1043', written: '2026-12-02', note: 'Half the yard man', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
+    { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|3', day: '2026-12-02', pending: false }, notTx: [] } },
+  ],
+  ckDraft: null, ckId: null,
   envDraft: null, cashBack: 'money', tstart: null,
   // Tithes calculator: the tithe due she typed, and First tithe sent for this payday.
   tcDue: null, tcFirst: null,
@@ -3437,6 +3647,7 @@ S.money = () => {
     ${depositPrompts()}
     ${st.bankOn ? `<button class="card stack" data-go="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances · checked today ${BANK_TIME}</p>
       <div class="kv"><span>In the bank</span><strong class="money">${usd0(bk.bank)}</strong></div>
+      ${afterChecksP() != null ? `<div class="kv"><span>After checks</span><strong class="money">${usd0(afterChecksP())}</strong></div>` : ''}
       <div class="kv"><span>Owed on cards</span><strong class="money">${usd0(bk.owed)}</strong></div>
       ${bk.stale ? `<div class="note" style="margin:0">${bk.stale} account needs a look.</div>` : ''}
       ${BANKS.some((a) => !linkTo(a) && !st.bankHidden[a.id]) ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
@@ -3500,7 +3711,7 @@ S.cardEdit = () => {
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[6, 0.21, 'Interest']] },
@@ -3516,6 +3727,15 @@ const BANKS = [
   { id: 'tg', name: 'Target ••5531', kind: 'card', bal: 0, tx: [] },
 ];
 const bankShown = () => BANKS.filter((a) => !st.bankHidden[a.id]);
+// Checks not taken out yet (Nov 29): taken off that account's money, so she sees what she can spend.
+const ckOn = (id) => pendingTotal(st.checks, id);
+const afterChecksP = () => { const p = pendingTotal(st.checks.filter((c) => bankShown().some((a) => a.id === c.data.acct && a.kind === 'bank'))); return p >= 0.01 ? toSpend(bankTotals().bank, p) : null; };
+const ckRow = (c) => { const x = c.data, done = x.status === 'cleared';
+  return `<button class="evrow" data-act="ckPage" data-id="${c.id}"><span class="what">${esc(checkTitle(x))}<div class="muted small" style="font-weight:400">${done ? `Taken out ${esc(agoDay(daysBetween(x.clearedOn, TODAY)))}${x.tx?.pending ? ' (pending at the bank)' : ''}` : `Written ${esc(lineDay(x.written))}${x.note ? ' · ' + esc(x.note) : ''}`}</div></span><span class="money">${usd2(x.amount)}</span></button>`; };
+const ckRegister = (a) => { const r = registerOf(st.checks, TODAY, a.id);
+  return `<p class="label" style="margin:0.6rem 0 0.3rem">Not taken out yet</p>${r.open.length ? r.open.map(ckRow).join('') : '<div class="muted small">No checks or charges waiting.</div>'}
+    <button class="btn2" data-act="ckAdd" data-acct="${a.id}" style="margin-top:0.4rem">${icon('plus', 20)} I wrote a check</button>
+    ${r.cleared.length ? `<p class="label" style="margin:0.6rem 0 0.3rem">Taken out</p>${r.cleared.map(ckRow).join('')}` : ''}`; };
 function bankTotals() {
   const sum = (k) => bankShown().filter((a) => a.kind === k).reduce((t, a) => t + a.bal, 0);
   return { bank: sum('bank'), owed: sum('card'), stale: bankShown().filter((a) => a.stale).length };
@@ -3534,7 +3754,7 @@ const titheOwed = () => (titheAcct() ? st.paychecks.filter((p) => p.payday >= '2
 function billHint(b) {
   if (!st.bankOn || b.paid) return null;
   for (const a of BANKS.filter((x) => x.kind === 'bank')) for (const t of a.tx) {
-    if (t[1] >= 0 || t[0] > 10) continue;
+    if (t[1] >= 0 || t[0] > 10 || st.checks.some((c) => c.data.status === 'cleared' && c.data.tx?.key === `${a.id}|${a.tx.indexOf(t)}`)) continue; // a charge that took out a check isn't offered for a bill
     if ((b.stmt && t[2].toLowerCase().includes(b.stmt.toLowerCase())) || (!b.varies && !b.card && -t[1] === b.amt)) return { amt: -t[1], desc: t[2], ago: t[0] };
   }
   return null;
@@ -3575,11 +3795,12 @@ S.balances = () => {
   const row = (a) => {
     const open = st.bankOpen === a.id, lim = st.bankLink[a.id]?.limit;
     return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${a.id}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
-      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}</strong></div>
+      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `${usd2(toSpend(a.bal, ckOn(a.id)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}`}</strong></div>
+      ${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(a.bal)} at the bank · ${usd2(ckOn(a.id))} in checks not taken out yet</div>` : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Fix it</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
         ${a.kind === 'card' ? `<label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
           <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (lim ? String(lim) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${a.id}">Save</button></div>
           <span class="muted small">Your bank doesn't send it, so type it from your statement. Leave it empty to take it off.</span></label>` : ''}
@@ -3609,7 +3830,7 @@ S.balances = () => {
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
     <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
-    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${topBanks.map(row).join('')}${groupRows}</section>`
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After checks not taken out yet</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}
     <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>
@@ -3617,6 +3838,37 @@ S.balances = () => {
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing here marks a bill paid; you still tap Mark paid. Only your own phones see your balances.</p>
     <button class="btn2" data-act="bankStop">Stop checking my banks</button>
   </main>`, 'money');
+};
+
+// Write down a check (Nov 29): how much, which account, to, number, when, a note.
+S.ckAdd = () => {
+  const x = st.ckDraft, accts = bankShown().filter((a) => a.kind === 'bank' && !st.bankLink[a.id]?.group);
+  const names = [...new Set([...st.bills.map((b) => b.name), ...st.checks.map((c) => c.data.to).filter(Boolean)])].sort();
+  return shell('I wrote a check', 'money', `<main class="screen">
+    <section class="card stack"><p class="label" style="margin:0">How much</p><div class="amount money" aria-live="polite">${usd2(Number(x.pad || 0))}</div>${tPad('ckPad')}</section>
+    <section class="card stack"><p class="label" style="margin:0">Comes out of</p><div class="chips">${accts.map((a) => `<button class="chip" data-act="ckAcct" data-acct="${a.id}" aria-pressed="${x.acct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></section>
+    <label class="stack"><span class="label">To (optional)</span><input class="input" id="ckTo" list="ckNames" maxlength="40" placeholder="For example Church" value="${esc(x.to)}"><datalist id="ckNames">${names.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></label>
+    <label class="stack"><span class="label">Check number (optional)</span><input class="input" id="ckNo" inputmode="numeric" maxlength="8" placeholder="For example 1042" value="${esc(x.checkNo)}"></label>
+    <label class="stack"><span class="label">Written</span><input class="input" type="date" id="ckWritten" value="${esc(x.written)}" max="${TODAY}"></label>
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" id="ckNote" maxlength="60" value="${esc(x.note)}"></label>
+    <p class="muted small" style="margin:0">Anything else that will come out but hasn't yet, like a bill you paid by mail, goes here too. When your bank shows it come out, Lifehack marks it taken out by itself.</p>
+    ${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}
+    <button class="btn main" data-act="ckSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
+    <button class="btn2" data-go="balances">Cancel</button></main>`, 'balances');
+};
+S.ckPage = () => {
+  const c = st.checks.find((x) => x.id === st.ckId);
+  if (!c) return shell('Check', 'money', '<main class="screen"><p>This check was removed.</p></main>', 'balances');
+  const x = c.data, a = BANKS.find((y) => y.id === x.acct);
+  const kv = (k, v) => (v ? `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>` : '');
+  return shell('Check', 'money', `<main class="screen">
+    <section class="card"><div class="kv total"><span>${esc(checkTitle(x))}</span><span class="money">${usd2(x.amount)}</span></div>
+      ${kv('Written', shortDate(x.written))}${kv('Comes out of', a ? bankLabel(a) : '')}${kv('Note', x.note)}
+      ${x.status === 'cleared' ? `${kv('Taken out', shortDate(x.clearedOn))}${x.auto ? `<p class="muted small" style="margin:0.4rem 0 0">Your bank shows it${x.tx?.pending ? ' (pending)' : ''}, so Lifehack marked it.</p>` : ''}` : ''}</section>
+    ${x.status === 'pending' ? '<button class="btn main" data-act="ckClear">It\'s taken out</button><button class="btn2" data-act="ckCancel">Cancel this check</button><p class="muted small" style="margin:0">Cancel it if you tore it up, or it was never cashed.</p>'
+      : x.auto ? '<button class="btn2" data-act="ckNot">Not this one</button><p class="muted small" style="margin:0">If that charge at your bank wasn\'t this check, tap Not this one. It goes back to Not taken out yet.</p>'
+      : '<button class="btn2" data-act="ckNot">It\'s not taken out yet</button>'}
+    <button class="btn2" data-go="balances">Back</button></main>`, 'balances');
 };
 
 // Payoff calculator and which card (sample cards), with the app's month-by-month math.
@@ -3729,7 +3981,7 @@ const tExp = () => st.texpList;
 // second tithe cash envelopes. That's her second tithe; the running number is only for a phone
 // that can't see her balances (a helper's).
 const titheAccts = () => BANKS.filter((a) => linkTo(a) === 'tithe' && !st.bankHidden[a.id]);
-const tHeld = () => heldFor({ accounts: st.bankOn ? titheAccts().map((a) => ({ label: a.name, balance: a.bal })) : [], cash: st.cash.filter((e) => e.tithe) });
+const tHeld = () => heldFor({ accounts: st.bankOn ? titheAccts().map((a) => ({ label: a.name, balance: a.bal })) : [], cash: st.cash.filter((e) => e.tithe).map((e) => ({ ...e, amount: envAmt(e) })) });
 const tSum = () => titheSummary({ today: tToday(), setup: st.titheSetup, paychecks: st.paychecks, expenses: tExp(), firstPayments: st.titheFirst, held: tHeld() });
 const tHeldText = (h) => {
   const c = h.cash.length ? usd2(h.cash.reduce((t, e) => t + e.amount, 0)) : '';
@@ -3821,29 +4073,85 @@ S.tithes = () => {
 
 // Cash envelopes (Jen, Nov 29): cash she keeps at home for different things, each with how much
 // is in it. One marked For second tithe counts in her second tithe.
-const cashTotalP = () => st.cash.reduce((t, e) => t + e.amount, 0);
+const envRec = (e) => ({ id: e.id, data: e });
+const envAmt = (e) => amountOf(envRec(e), st.cashMoves);
+const cashTotalP = () => st.cash.reduce((t, e) => t + envAmt(e), 0);
+// Adds a line to an envelope; its first line also writes its "Starting amount".
+function addLine(e, data, id = 'm' + Date.now() + Math.random().toString(36).slice(2, 6)) {
+  const s0 = startMove(envRec(e), st.cashMoves, TODAY);
+  if (s0) st.cashMoves.push(s0);
+  st.cashMoves.push({ id, data }); return id;
+}
+const dropLine = (id) => { const m = st.cashMoves.find((x) => x.id === id); st.cashMoves = st.cashMoves.filter((x) => x.id !== id); return m; };
+const lineDay = (iso) => shortDate(iso).slice(0, 9);
 const cashCard = () => `<button class="icard" data-act="cashOpen" data-back="money">${icon('money', 28)}<div class="body"><div class="title">Cash</div>
   <div class="muted">${st.cash.length ? `<span class="money">${usd2(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Cash you keep in envelopes, like an emergency fund or gifts'}</div></div><span class="chev">${icon('chevron')}</span></button>`;
 S.cash = () => {
   const list = [...st.cash].sort((a, b) => (b.tithe ? 1 : 0) - (a.tithe ? 1 : 0) || a.name.localeCompare(b.name));
-  const rows = list.map((e) => `<button class="evrow" data-act="envOpen" data-id="${e.id}"><span class="what">${esc(e.name)}${e.tithe ? '<div class="muted small" style="font-weight:400">For second tithe</div>' : ''}</span><span class="money">${usd2(e.amount)}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const rows = list.map((e) => `<button class="evrow" data-act="envPage" data-id="${e.id}"><span class="what">${esc(e.name)}${e.tithe ? '<div class="muted small" style="font-weight:400">For second tithe</div>' : ''}</span><span class="money">${usd2(envAmt(e))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return shell('Cash', 'money', `<main class="screen">
     <section class="card">${rows ? `${rows}<div class="kv total"><span>Cash</span><span class="money">${usd2(cashTotalP())}</span></div>` : '<p class="muted" style="margin:0">No envelopes yet.</p>'}</section>
     ${st.cash.length < 12 ? `<button class="btn main" data-act="envOpen">${icon('plus', 24)} Add an envelope</button>` : ''}
-    <p class="muted small">Cash you keep at home, in envelopes for different things. Tap one to change how much is in it. Mark one For second tithe, and it counts in your second tithe with your second tithe account.</p></main>`, st.cashBack);
+    <p class="muted small">Cash you keep at home, in envelopes for different things. Tap one to put money in, take it out, or see its history. Mark one For second tithe, and it counts in your second tithe with your second tithe account.</p></main>`, st.cashBack);
 };
 S.envEdit = () => {
   const d = st.envDraft;
   return shell(d.id ? 'Change envelope' : 'Add an envelope', 'money', `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" id="envName" maxlength="30" placeholder="For example Emergency fund" value="${esc(d.name)}"></label>
-    <label class="stack"><span class="label">How much cash is in it</span><input class="input money" id="envAmt" inputmode="decimal" placeholder="For example 200" value="${esc(d.amount)}"></label>
+    ${d.id ? '' : `<label class="stack"><span class="label">How much cash is in it now</span><input class="input money" id="envAmt" inputmode="decimal" placeholder="For example 200" value="${esc(d.amount)}"></label>`}
     <section class="card stack"><p class="label" style="margin:0">Is it for second tithe?</p>
       <div class="row seg"><button class="chip" data-act="envTithe" data-v="1" aria-pressed="${!!d.tithe}">Yes, second tithe</button><button class="chip" data-act="envTithe" data-v="" aria-pressed="${!d.tithe}">No</button></div>
       <p class="muted small" style="margin:0">Second tithe cash counts in your second tithe, with your second tithe account.</p></section>
     ${d.msg ? `<p class="bad">${esc(d.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
-    <button class="btn2" data-go="cash">Cancel</button></main>`, 'cash');
+    <button class="btn2" ${d.id ? `data-act="envPage" data-id="${d.id}"` : 'data-go="cash"'}>Cancel</button></main>`, d.id ? 'envPage' : 'cash');
+};
+// One envelope (Nov 29): how much is in it, Put money in, Take money out, and its history.
+S.envPage = () => {
+  const e = st.cash.find((x) => x.id === st.envId);
+  if (!e) return shell('Cash', 'money', '<main class="screen"><p>This envelope was removed.</p></main>', 'cash');
+  const lines = movesOf(e.id, st.cashMoves).filter((m) => !(m.data.start && !m.data.amount));
+  const row = (m) => `<button class="evrow" data-act="envLine" data-id="${m.id}"><span class="what">${esc(lineDay(m.data.date))}<div class="muted small" style="font-weight:400">${esc(m.data.note || (m.data.amount > 0 ? 'Put in' : 'Took out'))}</div></span><span class="money">${m.data.amount > 0 ? '+' : '−'}${usd2(Math.abs(m.data.amount))}</span></button>`;
+  return shell(e.name, 'money', `<main class="screen">
+    <section class="card stack" style="text-align:center"><p class="label" style="margin:0">${e.tithe ? 'For second tithe' : 'In it now'}</p><div class="amount money">${usd2(envAmt(e))}</div></section>
+    <div class="row"><button class="btn main" style="flex:1" data-act="envMove" data-dir="in">${icon('plus', 22)} Put money in</button><button class="btn main" style="flex:1" data-act="envMove" data-dir="out">Take money out</button></div>
+    <section class="card"><p class="label">History</p>${lines.length ? lines.map(row).join('') : '<p class="muted" style="margin:0">Nothing put in or taken out yet.</p>'}</section>
+    <button class="btn2" data-act="envCount">I counted it</button>
+    <button class="btn2" data-act="envOpen" data-id="${e.id}">Change name or second tithe</button>
+    <button class="btn2" data-go="cash">Back</button></main>`, 'cash');
+};
+S.envMove = () => {
+  const x = st.envMv, e = st.cash.find((y) => y.id === x.env);
+  return shell(x.dir === 'in' ? 'Put money in' : 'Take money out', 'money', `<main class="screen">
+    <section class="card stack"><div class="amount money" aria-live="polite">${usd2(Number(x.pad || 0))}</div>${tPad('envPad')}
+      <p class="muted small" style="margin:0">${esc(e.name)}: ${usd2(envAmt(e))} now.</p></section>
+    <label class="stack"><span class="label">When</span><input class="input" type="date" id="mvDate" value="${esc(x.date)}" max="${TODAY}"></label>
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" id="mvNote" maxlength="60" placeholder="${x.dir === 'in' ? 'For example From payday' : 'For example Birthday card'}" value="${esc(x.note)}"></label>
+    ${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}
+    <button class="btn main" data-act="envMoveSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
+    <button class="btn2" data-act="envPage" data-id="${x.env}">Cancel</button></main>`, 'envPage');
+};
+S.envCount = () => {
+  const x = st.envMv, e = st.cash.find((y) => y.id === x.env);
+  return shell('I counted it', 'money', `<main class="screen">
+    <p>Count the cash in ${esc(e.name)} and type what's really there. Lifehack adds the difference to the history, so it always adds up.</p>
+    <section class="card stack"><div class="amount money" aria-live="polite">${usd2(Number(x.pad || 0))}</div>${tPad('envPad')}
+      <p class="muted small" style="margin:0">Lifehack has ${usd2(envAmt(e))}.</p></section>
+    ${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}
+    <button class="btn main" data-act="envCountSave">Save</button>
+    <button class="btn2" data-act="envPage" data-id="${x.env}">Cancel</button></main>`, 'envPage');
+};
+S.envLine = () => {
+  const m = st.cashMoves.find((x) => x.id === st.envLineId), e = m && st.cash.find((y) => y.id === m.data.env);
+  if (!m) return shell('Cash', 'money', '<main class="screen"><p>This line was deleted.</p></main>', 'cash');
+  return shell(e?.name || 'Envelope', 'money', `<main class="screen">
+    <section class="card"><div class="kv"><span>${esc(lineDay(m.data.date))}</span><strong class="money">${m.data.amount > 0 ? '+' : '−'}${usd2(Math.abs(m.data.amount))}</strong></div></section>
+    ${m.data.start ? '<p class="muted">This is how much was in it when its history started. If it was wrong, tap I counted it on the envelope.</p>'
+    : `<label class="stack"><span class="label">Note</span><input class="input" id="mvNote" maxlength="60" value="${esc(m.data.note)}"></label>
+    <button class="btn main" data-act="envLineSave">Save</button>
+    ${m.data.from ? '<p class="muted small">This came from a second tithe expense. To put the cash back, delete that expense on Tithes.</p>' : '<button class="btn2" data-act="envLineDelete">Delete this line</button>'}`}
+    <button class="btn2" data-act="envPage" data-id="${m.data.env}">Back</button></main>`, 'envPage');
 };
 
 // Tithes as tiles, like Work (Jen, Nov 29).
@@ -3879,7 +4187,7 @@ S.titheExp = () => {
     ${picker}
     ${feast ? `<div class="chips">${plan.feast.cats.map((c) => `<button class="chip" data-act="texpCat" data-c="${esc(c.id)}" aria-pressed="${x.catId === c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
     ${envs.length ? `<section class="card stack"><p class="label" style="margin:0">Paid with</p><div class="chips"><button class="chip" data-act="texpEnv" data-e="" aria-pressed="${!x.env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="texpEnv" data-e="${e.id}" aria-pressed="${x.env === e.id}">${esc(e.name)}</button>`).join('')}</div>
-      ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${esc(usd2(env.amount))} now.${amt > env.amount ? ` That's ${esc(usd2(amt - env.amount))} more than is in it.` : ''}</p>` : ''}</section>` : ''}
+      ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${esc(usd2(envAmt(env)))} now.${amt > envAmt(env) ? ` That's ${esc(usd2(amt - envAmt(env)))} more than is in it.` : ''}</p>` : ''}</section>` : ''}
     <section class="card stack"><div class="amount money">${esc(usd2(amt))}</div>${tPad('texpPad')}
       ${sp.over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${esc(usd2(sp.over))} more than your second tithe left. That ${esc(usd2(sp.over))} is saved as from your own money.</p>`
         : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${esc(usd2(amt ? sp.leftAfter : sum.balance))}</span></p>`}</section>
@@ -3992,7 +4300,53 @@ function titheAct(act, d) {
       toast(`Saved. Your second tithe: ${usd2(tSum().balance)}.`); go('titheHistory'); return true;
     }
     case 'cashOpen': st.cashBack = d.back || 'money'; go('cash'); return true;
-    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(e.amount), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false }; go('envEdit'); return true; }
+    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false }; go('envEdit'); return true; }
+    // Checks not taken out yet (Nov 29).
+    case 'ckAdd': st.ckDraft = { acct: d.acct, pad: '', to: '', checkNo: '', written: TODAY, note: '' }; go('ckAdd'); return true;
+    case 'ckPad': case 'ckAcct': { const x = st.ckDraft, v = (id, k) => { x[k] = document.getElementById(id)?.value ?? x[k]; };
+      v('ckTo', 'to'); v('ckNo', 'checkNo'); v('ckWritten', 'written'); v('ckNote', 'note');
+      if (act === 'ckPad') x.pad = padPress(x.pad || '', d.k); else x.acct = d.acct; render(); return true; }
+    case 'ckSave': {
+      const x = st.ckDraft, v = (id) => document.getElementById(id)?.value;
+      const { data, error } = cleanCheck({ acct: x.acct, amount: x.pad, to: v('ckTo'), checkNo: v('ckNo'), written: v('ckWritten'), note: v('ckNote') }, TODAY);
+      if (error) { x.msg = error; render(); return true; }
+      const rec = { id: 'k' + Date.now(), data }; st.checks.push(rec); st.ckDraft = null; st.bankOpen = data.acct;
+      undoBar(`Saved ${checkTitle(data)}: ${usd2(data.amount)}.`, () => { st.checks = st.checks.filter((c) => c !== rec); });
+      go('balances'); return true;
+    }
+    case 'ckPage': st.ckId = d.id; go('ckPage'); return true;
+    case 'ckClear': case 'ckCancel': case 'ckNot': {
+      const c = st.checks.find((x) => x.id === st.ckId), was = c.data;
+      c.data = act === 'ckClear' ? { ...was, status: 'cleared', clearedOn: TODAY, auto: false, tx: null } : act === 'ckCancel' ? { ...was, status: 'cancelled' } : { ...was, status: 'pending', clearedOn: '', auto: false, tx: null, notTx: was.tx ? [...was.notTx, was.tx.key] : was.notTx };
+      st.bankOpen = was.acct;
+      undoBar(`${checkTitle(was)}: ${{ ckClear: 'Marked taken out.', ckCancel: 'Cancelled.', ckNot: 'Back to Not taken out yet.' }[act]}`, () => { c.data = was; });
+      go('balances'); return true;
+    }
+    // Envelope history (Nov 29).
+    case 'envPage': st.envId = d.id; st.envMv = null; go('envPage'); return true;
+    case 'envMove': st.envMv = { env: st.envId, dir: d.dir, pad: '', date: TODAY, note: '' }; go('envMove'); return true;
+    case 'envCount': st.envMv = { env: st.envId, pad: '' }; go('envCount'); return true;
+    case 'envPad': { const x = st.envMv; x.note = document.getElementById('mvNote')?.value ?? x.note; x.date = document.getElementById('mvDate')?.value || x.date; x.pad = padPress(x.pad || '', d.k); render(); return true; }
+    case 'envMoveSave': {
+      const x = st.envMv, e = st.cash.find((y) => y.id === x.env);
+      const { data, error } = cleanMove({ env: e.id, dir: x.dir, amount: x.pad, date: document.getElementById('mvDate')?.value || x.date, note: document.getElementById('mvNote')?.value ?? x.note }, envAmt(e));
+      if (error) { x.msg = error; render(); return true; }
+      const id = addLine(e, data); st.envMv = null;
+      undoBar(`${data.amount > 0 ? 'Put' : 'Took'} ${usd2(Math.abs(data.amount))} ${data.amount > 0 ? 'in' : 'out of'} ${e.name}. ${usd2(envAmt(e))} in it now.`, () => dropLine(id));
+      go('envPage'); return true;
+    }
+    case 'envCountSave': {
+      const x = st.envMv, e = st.cash.find((y) => y.id === x.env), c = countedMove({ env: e.id, counted: x.pad, date: TODAY }, envAmt(e));
+      if (c.error) { x.msg = c.error; render(); return true; }
+      st.envMv = null;
+      if (c.same) { toast(`That's right: ${usd2(envAmt(e))}.`); go('envPage'); return true; }
+      const id = addLine(e, c.data);
+      undoBar(`Counted: ${c.data.amount > 0 ? '+' : '−'}${usd2(Math.abs(c.data.amount))}. ${usd2(envAmt(e))} in it now.`, () => dropLine(id));
+      go('envPage'); return true;
+    }
+    case 'envLine': st.envLineId = d.id; go('envLine'); return true;
+    case 'envLineSave': { const m = st.cashMoves.find((x) => x.id === st.envLineId); m.data = { ...m.data, note: (document.getElementById('mvNote')?.value || '').trim().slice(0, 60) }; st.envId = m.data.env; toast('Saved.'); go('envPage'); return true; }
+    case 'envLineDelete': { const m = dropLine(st.envLineId); st.envId = m.data.env; undoBar(`Deleted the ${usd2(Math.abs(m.data.amount))} line.`, () => st.cashMoves.push(m)); go('envPage'); return true; }
     case 'envTithe': keepEnv(); st.envDraft.tithe = !!d.v; render(); return true;
     case 'envSave': {
       keepEnv(); const x = st.envDraft, others = st.cash.filter((e) => e.id !== x.id);
@@ -4000,29 +4354,31 @@ function titheAct(act, d) {
       if (!name) { x.msg = 'Type a name for it first, like Emergency fund.'; render(); return true; }
       if (others.some((e) => e.name.toLowerCase() === name.toLowerCase())) { x.msg = `You already have ${name}.`; render(); return true; }
       if (!Number.isFinite(amount) || amount < 0) { x.msg = 'Type how much cash is in it, like 200.'; render(); return true; }
-      const was = st.cash.find((e) => e.id === x.id), rec = { id: x.id || 'c' + Date.now(), name, amount: Math.round(amount * 100) / 100, tithe: !!x.tithe };
+      const was = st.cash.find((e) => e.id === x.id), rec = { id: x.id || 'c' + Date.now(), name, amount: was ? envAmt(was) : Math.round(amount * 100) / 100, tithe: !!x.tithe };
       st.cash = [...others, rec]; st.envDraft = null;
-      undoBar(`Saved ${name}: ${usd2(rec.amount)}.`, () => { st.cash = was ? st.cash.map((e) => (e.id === rec.id ? was : e)) : st.cash.filter((e) => e !== rec); });
-      go('cash'); return true;
+      if (!was && rec.amount) st.cashMoves.push(startMove(envRec(rec), st.cashMoves, TODAY)); // a new envelope's history starts with what she typed
+      undoBar(`Saved ${name}${was ? '' : `: ${usd2(rec.amount)}`}.`, () => { st.cash = was ? st.cash.map((e) => (e.id === rec.id ? was : e)) : st.cash.filter((e) => e !== rec); });
+      if (was) { st.envId = rec.id; go('envPage'); } else go('cash'); return true;
     }
-    case 'envRemove': { const e = st.cash.find((x) => x.id === st.envDraft.id); st.cash = st.cash.filter((x) => x !== e); st.envDraft = null; undoBar(`Removed ${e.name}.`, () => st.cash.push(e)); go('cash'); return true; }
+    case 'envRemove': { const e = st.cash.find((x) => x.id === st.envDraft.id), gone = st.cashMoves.filter((m) => m.data.env === e.id); st.cash = st.cash.filter((x) => x !== e); st.cashMoves = st.cashMoves.filter((m) => m.data.env !== e.id); st.envDraft = null; undoBar(`Removed ${e.name}.`, () => { st.cash.push(e); st.cashMoves.push(...gone); }); go('cash'); return true; }
     case 'texpNote': st.texp.noting = true; render(); return true;
     case 'texpReceipt': st.texp.receipt = true; toast('In the app, the camera opens. The photo is shrunk and locked on her phone, then sent on Wi-Fi.'); render(); return true;
     case 'texpPad': st.texp.pad = padPress(st.texp.pad, d.k); render(); return true;
     case 'texpSave': {
       const x = st.texp, { record } = cleanExpense({ date: tToday(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, tSum().balance);
-      // Paid with second tithe cash: that envelope has less in it now.
-      const env = x.env ? st.cash.find((e) => e.id === x.env) : null, envWas = env?.amount;
-      if (env) { record.env = env.id; env.amount = Math.max(0, Math.round((env.amount - record.amount) * 100) / 100); }
-      st.texpList.push(record); const back = x.back; st.texp = null;
+      // Paid with second tithe cash: a line comes out of that envelope (never below $0).
+      const env = x.env ? st.cash.find((e) => e.id === x.env) : null;
       const plan = tPlan(Number(record.holyDayId.slice(0, 4)));
-      undoBar(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + tCatName(plan, record.catId) : ''}${env ? ` from ${env.name}` : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(tSum().balance)}.`}`, () => { st.texpList = st.texpList.filter((e) => e !== record); if (env) env.amount = envWas; });
+      record.id = 'tx' + Date.now();
+      if (env) { record.env = env.id; const used = spendFrom({ amount: envAmt(env) }, record.amount).used; if (used) addLine(env, { env: env.id, date: record.date, at: Date.now(), amount: -used, note: `${tHolyName(record.holyDayId)}${record.catId ? ' · ' + tCatName(plan, record.catId) : ''}`, from: { titheExpense: record.id } }, 'texp-' + record.id); }
+      st.texpList.push(record); const back = x.back; st.texp = null;
+      undoBar(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + tCatName(plan, record.catId) : ''}${env ? ` from ${env.name}` : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(tSum().balance)}.`}`, () => { st.texpList = st.texpList.filter((e) => e !== record); dropLine('texp-' + record.id); });
       go(back); return true;
     }
     case 'texpDelete': {
       const e = st.texpList.splice(Number(d.i), 1)[0], env = e.env ? st.cash.find((x) => x.id === e.env) : null;
-      if (env) env.amount = Math.round((env.amount + e.amount) * 100) / 100; // the cash goes back in its envelope
-      undoBar(`Deleted the ${usd2(e.amount)} expense.${env ? ` ${usd2(e.amount)} went back in ${env.name}.` : ''}`, () => { st.texpList.push(e); if (env) env.amount = Math.round((env.amount - e.amount) * 100) / 100; }); render(); return true;
+      const line = dropLine('texp-' + e.id); // its line comes off the envelope, so the cash is back in it
+      undoBar(`Deleted the ${usd2(e.amount)} expense.${env && line ? ` ${usd2(Math.abs(line.data.amount))} went back in ${env.name}.` : ''}`, () => { st.texpList.push(e); if (line) st.cashMoves.push(line); }); render(); return true;
     }
     case 'tAmtOpen': { const p = tPlan(); st.tamt = { k: d.k, pad: String((d.k === 'feastTotal' ? p.feast.total : p.amounts[d.k]) || '') }; go('titheAmt'); return true; }
     case 'tAmtPad': st.tamt.pad = padPress(st.tamt.pad, d.k); render(); return true;
@@ -4588,12 +4944,14 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
     <div class="line"><span>Lifehack version</span><strong>0.9.0</strong></div>
     <div class="line"><span>Reminders</span><strong>On</strong></div>
     <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p><p class="muted small" style="margin:0">None.</p></div></section>
+  <section class="card"><p class="label">Her checks not taken out yet</p>${registerOf(st.checks, TODAY).open.map((c) => `<div class="kv"><span>${esc(checkTitle(c.data))}<div class="muted small">Written ${esc(lineDay(c.data.written))}</div></span><span class="money">${usd2(c.data.amount)}</span></div>`).join('') || '<p class="muted small" style="margin:0">None.</p>'}
+    <p class="muted small" style="margin:0">On Jen's phone this is on Money. Jen's phone never sees her balances, so it shows the list only; her own phones take these off what she can spend.</p></section>
   <section class="card"><p class="label">When she asked for help</p><div class="line"><span>${esc(shortDate(TODAY))}, 9:14 am · Medications</span><strong>Reached you</strong></div></section>
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;

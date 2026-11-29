@@ -134,6 +134,8 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'date') st.kdraft[e.target.dataset.kf] = e.target.value;
   if (e.target.dataset.df && st.payDraft) st.payDraft.deposits[Number(e.target.dataset.i)][e.target.dataset.df] = e.target.value;
   if (e.target.dataset.envf && st.envDraft) st.envDraft[e.target.dataset.envf] = e.target.value;
+  if (e.target.dataset.mvf && st.envMv) st.envMv[e.target.dataset.mvf] = e.target.value; // an envelope line: when, note
+  if (e.target.dataset.ckf && st.ckDraft) st.ckDraft[e.target.dataset.ckf] = e.target.value; // a check: to, number, when, note
   if (e.target.dataset.tsf && st.tstart) st.tstart[e.target.dataset.tsf] = e.target.value;
   if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
   if (e.target.dataset.tcf && st.tcat) st.tcat[e.target.dataset.tcf] = e.target.value;

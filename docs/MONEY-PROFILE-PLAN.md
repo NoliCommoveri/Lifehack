@@ -44,12 +44,12 @@ Jen OK'd it Nov 29 ("fix them all, then start the first one"). Each session goes
 
 ### Records
 
-New table `pending` (encrypted and synced like bills):
-`{ acct: bank account id, amount, to, checkNo, written: date, note, status: 'pending' | 'cleared' | 'cancelled', clearedOn, tx (the bank charge it matched), from: { bill | card | firstTithe: id } }`
+Table `checks` (encrypted and synced like bills; built Nov 29, version 0.20.0, `core/checks.js`):
+`{ acct: bank account id, amount, to, checkNo, written: date, note, status: 'pending' | 'cleared' | 'cancelled', clearedOn, auto, tx: { key, day, pending } (the bank charge it matched), notTx: [charges she said Not this one to], from: { bill | card | firstTithe: id } | null }`
 
-- The register syncs to all her phones. **A helper's phone shows the list (like bills), with no "to spend" number and no bank account names**, since it never sees bank balances. With **Make changes** on, a helper can add a check for her. Only her phones clear checks (they're the ones that see the bank); a helper's phone shows them as cleared once hers syncs. (Jen can say if she'd rather a helper's phone not see checks.)
+- The register syncs to all her phones. **A helper's phone shows the list (like bills), with no "to spend" number and no bank account names**, since it never sees bank balances. Adding a check needs her bank accounts, so for now only her phones add them; a helper adding one (saved with no account until her phone picks one) comes with session 2's "by check". Only her phones clear checks (they're the ones that see the bank); a helper's phone shows them as cleared once hers syncs. (Jen can say if she'd rather a helper's phone not see checks.)
 - The account a check is on is the SimpleFIN account id. If she reconnects SimpleFIN and an account gets a new id, the check shows under "Checks with no account" on Balances, with **Pick the account**.
-- The math goes in `core/bank.js` (`pendingFor(acct)`, `toSpend(balance, pending)`, `clearHints(snap, pending)`), with tests like the second tithe matching.
+- The math is in `core/checks.js` (`cleanCheck`, `matchChecks`, `heldCharges`, `pendingTotal`, `toSpend`, `registerOf`, `oldChecks`), with tests in `tests/checks.test.js`.
 
 ---
 
@@ -185,7 +185,7 @@ One list for both plans, so each session is a size that fits and nothing waits o
 
 | Session | Builds | She can then |
 |---|---|---|
-| 1 (Nov 29) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
+| 1 (Nov 29, version 0.20.0, built) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
 | 2 | Mark paid and First tithe Sent "by check" (part 1's last section). My money places (A). "About $412 to spend until Thursday" (B), with no bill counted twice. Payoff from the real card balance (D) | Mark a bill paid by check without typing it twice; see all her accounts, cards and envelopes in one list; see what she can spend until her next payday |
 | 3 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 4 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |

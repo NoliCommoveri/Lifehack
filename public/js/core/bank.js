@@ -100,6 +100,8 @@ export function balanceParts(acct, kind) {
 // A card's balance is shown as what she owes (positive); a bank's as it is.
 export const shownBalance = (acct, kind) => { const n = balanceParts(acct, kind).now; return kind === 'card' ? Math.round(-n * 100) / 100 : n; };
 // A charge's day in her time zone (a pending one may have only the time it happened).
+// Her accounts' charges, each with its day in her time zone, for core/checks.js.
+export const chargesOf = (snap, tz) => (snap?.accounts || []).map((a) => ({ id: a.id, tx: a.tx.map((t) => ({ id: t.id, amount: t.amount, desc: t.desc, pending: !!t.pending, day: txDay(t, tz) })) }));
 export const txDay = (t, tz) => todayIn(tz, new Date(t.at || t.posted || Date.now()));
 // For a card, a charge raises what she owes: money in (a payment) shows with +.
 export function txText(t, kind) {
@@ -184,8 +186,9 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
 // bank shows money going out that has the bill's statement name, or the bill's exact amount
 // (a bill whose amount changes needs the statement name). A card looks paid when the card's
 // own account shows a payment, or her bank shows money going out with the card's statement
-// name. Each charge is used for one bill at most.
-export function billHints(snap, links, payables, { today, tz, cards = [] } = {}) {
+// name. Each charge is used for one bill at most, and a charge that took out a check (`skip`,
+// as 'account|charge') isn't offered for a bill.
+export function billHints(snap, links, payables, { today, tz, cards = [], skip = new Set() } = {}) {
   if (!snap) return {};
   const used = new Set(), out = {};
   const kinds = new Map(snap.accounts.map((a) => [a.id, kindOf(a, links[a.id])]));
@@ -198,7 +201,7 @@ export function billHints(snap, links, payables, { today, tz, cards = [] } = {})
     const cardAcct = p.card ? Object.entries(links).find(([, l]) => l.to === 'card:' + p.id)?.[0] : null;
     const order = cardAcct ? [...tx.filter((x) => x.a.id === cardAcct), ...tx.filter((x) => x.a.id !== cardAcct)] : tx;
     const hit = order.find(({ t, a, kind, day }) => {
-      if (used.has(a.id + t.id) || day < from || day > today) return false;
+      if (used.has(a.id + t.id) || skip.has(a.id + '|' + t.id) || day < from || day > today) return false;
       if (p.card && cardAcct && a.id === cardAcct) return t.amount > 0;
       if (kind !== 'bank' || t.amount >= 0) return false;
       if (name.length >= 3 && squash(t.desc).includes(name)) return true;
