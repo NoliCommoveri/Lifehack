@@ -170,11 +170,12 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **Money as one picture, a tidier Money screen, and My Collection, in 8 sessions** (Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
+- **Money as one picture, a tidier Money screen, and My Collection, in 9 sessions** (Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
   1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29, version 0.20.0).
   2. The Money screen tidied: tiles two across above the bills due and Mark paid, big-text fixes (version 0.21.0).
   3a. Mark a bill or first tithe paid by check; cards matched to her bank by their last 4 numbers, one page per card; payoff from the real card balance (version 0.22.0).
-  3b. What she can spend until payday; second tithe matched as it leaves one bank and arrives at the other; all her accounts, cards and envelopes in one list.
+  3b. What she can spend in each account until its next money; second tithe matched as it leaves one bank and arrives at the other.
+  3c. All her accounts, cards and envelopes in one list (its screens for Jen to OK first).
   4. My Collection: items with photos, buckets, tags, search in the store.
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
