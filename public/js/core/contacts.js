@@ -75,6 +75,9 @@ export const mapsLink = (c) => {
   return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
 };
 
+// Directions to a place she typed ("Cracker Barrel, Ooltewah").
+export const placeMapsLink = (place) => (String(place || '').trim() ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(place).trim()) : '');
+
 // ---------- portal links (Fix 11c safety rules) ----------
 // Only https:// links are kept. Typing "portal.example.com" adds the https:// for her.
 // Returns the cleaned link, or '' if it isn't a safe web address.

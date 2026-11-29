@@ -118,6 +118,7 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'bankLimit') st.bankLimitText = e.target.value;
   if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
   if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
+  if (e.target.id === 'evplace' && st.draft) st.draft.place = e.target.value;
   if (e.target.dataset.cf && st.cdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
   if (e.target.dataset.pf && st.ptoDraft) st.ptoDraft.text[e.target.dataset.pf] = e.target.value;
   if (e.target.dataset.hf) (st.holDraft ||= {})[e.target.dataset.hf] = e.target.value;

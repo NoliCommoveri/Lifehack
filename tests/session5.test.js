@@ -161,3 +161,16 @@ test('calendar items show in full on the day: Done, Change, Note; Change opens R
   assert.match(html, /id="movetime" type="time" step="300"/);
   assert.match(html, /<div class="dow" aria-label="Sunday">Su<\/div>/);
 });
+
+test('an Event asks Where?: at my house is like a Reminder; somewhere else gets Directions there', () => {
+  const m = T.slice(0, 7), d = `${m}-11`;
+  const ev = (id, title, where, place = '') => ({ id, table: 'events', data: { kind: 'event', title, date: d, time: '17:00', repeat: null, exceptions: [], marks: {}, where, place } });
+  reset({ calMonth: m, calDay: d, events: [ev('h', 'Dinner with Beth', 'home'), ev('o', 'Lunch with Carol', 'other', 'Cracker Barrel, Ooltewah')] });
+  const html = calendar.calendarHtml();
+  assert.match(html, /Dinner with Beth<\/div><div class="muted">Reminder · At my house/);
+  assert.match(html, /At Cracker Barrel, Ooltewah/);
+  assert.match(html, /maps\/search\/\?api=1&amp;query=Cracker%20Barrel%2C%20Ooltewah/);
+  const homeBlock = html.slice(html.indexOf('Dinner with Beth'), html.indexOf('Lunch with Carol'));
+  assert.doesNotMatch(homeBlock, /Add an expense/);
+  assert.match(html, /dot rem/);
+});

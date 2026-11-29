@@ -1511,15 +1511,28 @@ function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
 //   exceptions: [{ date, kind: 'skip' | 'override', overrideRecordId? }],
 //   marks: { 'YYYY-MM-DD': 'done' | 'cancelled' },
+//   where?: 'home' | 'theirs' | 'other', place? // an Event (a visit, a dinner): at her house (then
+//                           // it's like a Reminder), at their place, or somewhere she typed (Jen, Nov 29)
 //   contactId?,             // who it's with (a contacts record), for Call, Text and Directions
 //   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
 // }
 
 const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
-  { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
+  { id: 'event', label: 'Event', hint: 'Church, a visit, dinner, a trip' },
   { id: 'item', label: 'Reminder', hint: 'Things at home: trash day, call someone' },
 ];
+
+// Where an Event is (Jen, Nov 29).
+const WHERE = [['home', 'At my house'], ['theirs', 'At their place'], ['other', 'Somewhere else']];
+// At her house: no driving, no costs, shown like a Reminder.
+const atHome = (ev) => ev.kind === 'item' || (ev.kind === 'event' && ev.where === 'home');
+function whereText(ev, who = '') {
+  if (ev.kind !== 'event' || !ev.where) return '';
+  if (ev.where === 'home') return 'At my house';
+  if (ev.where === 'theirs') return who ? `At ${who.split(' ')[0]}'s` : 'At their place';
+  return ev.place ? `At ${ev.place}` : '';
+}
 
 // The repeat choices on the Add screen.
 const REPEATS = [
@@ -1700,6 +1713,9 @@ const mapsLink = (c) => {
   const q = addressText(c.address);
   return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
 };
+
+// Directions to a place she typed ("Cracker Barrel, Ooltewah").
+const placeMapsLink = (place) => (String(place || '').trim() ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(place).trim()) : '');
 
 // ---------- portal links (Fix 11c safety rules) ----------
 // Only https:// links are kept. Typing "portal.example.com" adds the https:// for her.
@@ -2434,6 +2450,11 @@ const CONTACTS = {
 };
 // Reasons she does at home, so they're Reminders, not appointments (Jen, Nov 29).
 const AT_HOME = ['Call'];
+// Reasons that ask "Where?" (Jen, Nov 29): at her house (a Reminder), at their place, or
+// somewhere else she types (Directions go there).
+const ASK_WHERE = ['Visit', 'Dinner'];
+// WHERE (the three answers) comes from the app's core/events.js.
+const pWhereText = (e) => (e.where === 'home' ? 'At my house' : e.where === 'theirs' ? `At ${e.who.split(' ')[0]}'s` : e.where === 'other' && e.place ? `At ${e.place}` : '');
 const TYPES = [
   { name: 'Doctor', ic: 'heart', tint: 't-teal', reasons: ['Checkup', 'Follow-up', 'Lab work', 'Eye exam', 'Shots'] },
   { name: 'Home upkeep', ic: 'home', tint: 't-yellow', reasons: ['Quarterly spray', 'Tune-up', 'Repair', 'Estimate'] },
@@ -2595,7 +2616,7 @@ function itemsOn(iso) {
   if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
   else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
-  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: e.home ? 'Reminder' : e.reason, ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
+  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e)].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
@@ -2958,7 +2979,7 @@ function itemHtml(it) {
   const who2 = it.ev?.who || it.who;
   const when = it.time ? t12(it.time) : 'All day';
   const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(who2)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
+  const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${it.ev?.where === 'home' ? '' : it.ev?.where === 'other' && it.ev.place ? `<button class="btn2 linkbtn" data-act="directions" data-place="${esc(it.ev.place)}">${icon('pin', 22)}<span>Directions</span></button>` : c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
     ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(who2)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}` : '';
   const note = it.ev?.note ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(it.ev.note)}</div>` : '';
   const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>${it.ev.exp.some((x) => x.receipt) ? `<button class="link" data-act="receiptView" data-what="${esc(it.title)}">See the receipt</button>` : ''}` : '';
@@ -3047,7 +3068,9 @@ S.add = () => {
     const c = CONTACTS[a.who];
     const reasons = a.type === 'Dessert delivered' ? DESSERTS : TYPES.find((t) => t.name === a.type).reasons;
     body = `${c?.last && a.type !== 'Dessert delivered' ? `<button class="btn main" data-act="same">Same as last time: ${esc(c.last.reason)}, ${esc(t12(c.last.time))}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
-      <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
+      <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}" aria-pressed="${a.reason === r}">${esc(r)}</button>`).join('')}</div>
+      ${a.askWhere ? `<p class="label" style="margin:0.4rem 0 0">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="addWhere" data-v="${v}" aria-pressed="${a.where === v}">${l}</button>`).join('')}</div>
+        ${a.where === 'other' ? `<label class="stack"><span class="label">Where are you meeting?</span><input class="input" id="addPlace" value="${esc(a.place || '')}" placeholder="For example Cracker Barrel, Ooltewah"></label><button class="btn main" data-act="addPlaceNext">Next</button>` : ''}` : ''}`;
   } else if (a.step === 3) {
     // A date picker (Jen, Nov 29), with Today and Tomorrow one tap away.
     body = `<div class="chips">${[[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']].map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
@@ -4509,7 +4532,7 @@ root.addEventListener('click', (e) => {
     case 'remindTest': return toast('In the app, a test reminder shows on this phone in a few seconds.');
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }
     case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
-    case 'directions': { const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
+    case 'directions': { if (d.place) return toast(`In the app, this opens Google Maps to ${d.place}.`); const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
     case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
     case 'editDetails': return toast('In the app, this opens its title, day, time, repeat and reminder, with Delete.');
@@ -4528,7 +4551,9 @@ root.addEventListener('click', (e) => {
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
     case 'same': { addTap(); const l = CONTACTS[a.who].last; a.reason = l.reason; a.time = l.time; a.step = 3; a.same = true; return render(); }
-    case 'addReason': addTap(); a.reason = d.r; a.step = 3; return render();
+    case 'addReason': addTap(); a.reason = d.r; a.where = null; a.place = ''; if (ASK_WHERE.includes(d.r)) { a.askWhere = true; return render(); } a.askWhere = false; a.step = 3; return render();
+    case 'addWhere': addTap(); a.where = d.v; if (d.v === 'other') return render(); a.step = 3; return render();
+    case 'addPlaceNext': { const v = (document.getElementById('addPlace')?.value || '').trim(); if (!v) return toast('Type where you are meeting first.'); a.place = v.slice(0, 80); a.step = 3; return render(); }
     case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same) return saveAdd(); a.step = 4; return render(); }
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
@@ -4755,8 +4780,8 @@ function saveAdd() {
     st.deliveries.unshift({ date: a.day, d: a.reason, to: a.who });
     a.summary = `${a.reason} for ${a.who}`;
   } else {
-    const home = AT_HOME.includes(a.reason);
-    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home });
+    const home = AT_HOME.includes(a.reason) || a.where === 'home';
+    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home, where: a.where || null, place: a.place || '' });
     a.summary = home ? `Reminder: ${a.reason} ${a.who}` : `${a.who} · ${a.reason}`;
   }
   a.when = `${longDate(a.day)}${a.time ? ' at ' + t12(a.time) : ''}`;

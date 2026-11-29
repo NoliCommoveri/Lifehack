@@ -35,14 +35,15 @@ export function whoWithHtml(d) {
 // The card on an appointment and on a contact's own screen. Buttons are real links, so the
 // phone opens its dialer, Messages, email, Google Maps or Chrome.
 // Call, Text, Email and Directions (icons), and her portals. Also on each calendar item.
-export function contactLinksHtml(c) {
+// where: 'home' leaves out Directions; place: Directions go there instead.
+export function contactLinksHtml(c, { where = '', place = '' } = {}) {
   const link = (href, ic, label, extra = '') => href ? `<a class="btn2 linkbtn" href="${esc(href)}"${extra}>${icon(ic, 22)}<span>${esc(label)}</span></a>` : '';
   const ext = ' target="_blank" rel="noopener noreferrer"';
   const btns = [
     link(contacts.telLink(c), 'phone', 'Call'),
     link(contacts.smsLink(c), 'chat', 'Text'),
     link(contacts.mailLink(c), 'mail', 'Email'),
-    link(contacts.mapsLink(c), 'pin', 'Directions', ext),
+    where === 'home' ? '' : link(where === 'other' && place ? contacts.placeMapsLink(place) : contacts.mapsLink(c), 'pin', 'Directions', ext),
   ].filter(Boolean).join('');
   const portals = (c.portals || []).map((p) => `<a class="btn2 linkbtn portal" href="${esc(p.url)}"${ext}>${icon('globe', 22)}<span>${esc(p.label)}<span class="host">${esc(contacts.portalHost(p.url))}</span></span></a>`).join('');
   return { btns, portals };

@@ -1,6 +1,6 @@
 // Calendar: the month and week, adding, done, moved and cancelled items.
 // Part of the screens (public/js/app.js is the router).
-import { KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip } from '../core/events.js';
+import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip } from '../core/events.js';
 import * as store from '../core/store.js';
 import { icon } from '../icons.js';
 import * as money from '../core/money.js';
@@ -47,8 +47,8 @@ export function evRow(o, showDay = false) {
 // Cancel it and Edit details; then Call, Text, Email and Directions.
 const occKey = (o) => o.id + '|' + o.date;
 function itemBlockHtml(o) {
-  const ev = o.ev, k = occKey(o), id = esc(o.id), c = contactById(ev.contactId)?.data || null, home = ev.kind === 'item';
-  const sub = [o.repeats ? repeatLabel(ev.repeat) : '', home ? 'Reminder' : ''].filter(Boolean).join(' · ');
+  const ev = o.ev, k = occKey(o), id = esc(o.id), c = contactById(ev.contactId)?.data || null, home = atHome(ev);
+  const sub = [o.repeats ? repeatLabel(ev.repeat) : '', home ? 'Reminder' : '', whereText(ev, c?.name)].filter(Boolean).join(' · ');
   const remind = pushReady() && ev.remind != null ? `<div class="muted small">${icon('bell', 18)} Reminder ${esc((REMINDS.find((x) => x.v === ev.remind)?.label || '').toLowerCase())}</div>` : '';
   const note = st.noteFor === k ? `<div class="stack"><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list" aria-label="Note${ev.repeat ? ' (for every one)' : ''}">${esc(ev.notes || '')}</textarea>
       <div class="row"><button class="btn" data-act="occNoteSave" data-id="${id}" data-d="${o.date}">Save</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Cancel</button></div></div>`
@@ -68,7 +68,7 @@ function itemBlockHtml(o) {
   } else {
     status = `<div><span class="pill paid">Done</span>${canEdit() ? ` <button class="link" data-act="occPlanned" data-id="${id}" data-d="${o.date}">Undo</button>` : ''}</div>`;
   }
-  const links = c ? contactLinksHtml(c) : null;
+  const links = c ? contactLinksHtml(c, { where: ev.where || '', place: ev.place || '' }) : ev.where === 'other' && ev.place ? { btns: `<a class="btn2 linkbtn" href="${esc(contacts.placeMapsLink(ev.place))}" target="_blank" rel="noopener noreferrer">${icon('pin', 22)}<span>Directions</span></a>`, portals: '' } : null;
   return `<div class="item"><div class="when">${esc(whenText(o))}</div><div class="what">${esc(o.title)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}${c && contacts.subtitle(c) ? `<div class="muted">${esc(c.name)} · ${esc(contacts.subtitle(c))}</div>` : ''}
     ${remind}${note}${spent}${status}${links?.btns ? `<div class="linkgrid">${links.btns}</div>` : ''}${links?.portals || ''}
     ${!home && canEdit() ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expNew" data-id="${id}" data-d="${o.date}">+ Add an expense</button>` : ''}</div>`;
@@ -159,7 +159,7 @@ export function calendarHtml() {
   // Each day's items by kind, for its coloured dots (Session 5 step 25).
   const count = {}, kinds = {};
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
-  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, o.kind === 'item' ? 'rem' : 'appt');
+  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, atHome(o.ev) ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
   for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['Su', 'Sunday'], ['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday']];
@@ -213,6 +213,8 @@ export function editHtml() {
       <input id="evdate" type="date" class="input" value="${esc(d.date)}" aria-label="Pick another day">
       ${d.date ? `<div><strong>${esc(longDate(d.date))}</strong></div>` : ''}</section>
     ${whoWithHtml(d)}
+    ${d.kind === 'event' ? `<section class="card stack"><p class="label">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="pickWhere" data-v="${v}" aria-pressed="${d.where === v}">${l}</button>`).join('')}</div>
+      ${d.where === 'other' ? `<input id="evplace" class="input" value="${esc(d.place || '')}" placeholder="For example Cracker Barrel, Ooltewah" aria-label="Where are you meeting?">` : ''}</section>` : ''}
     <section class="card stack"><p class="label">What time?</p><div class="row" style="flex-wrap:nowrap;align-items:center"><input id="evtime" type="time" step="300" class="input" value="${esc(d.time)}" aria-label="What time"><button class="chip" style="flex:0 0 auto" data-act="pickAllDay" aria-pressed="${!d.time}">All day</button></div></section>
     <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
     ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>
@@ -230,7 +232,8 @@ async function saveDraft() {
   if (!d.title) return set({ msg: 'Type what it is first.' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
   const old = d.id ? evById(d.id)?.data : null;
-  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null };
+  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
+    where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '' };
   const id = await putEvent(d.id, data);
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
   toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
@@ -252,7 +255,7 @@ export function eventHtml() {
     ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
   const who = contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : '';
   // A Reminder is something at home (Jen, Nov 29): no expenses.
-  const home = ev.kind === 'item';
+  const home = atHome(ev);
   const costs = home ? '' : eventExpensesHtml(r.id, date, ev.title);
   if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
   if (st.moving) {
@@ -320,6 +323,7 @@ export async function calendarAction(act, b) {
       toast(notes ? 'Note saved.' : 'Note taken off.'); render(); return true;
     }
     case 'pickAllDay': st.draft.time = ''; render(); return true;
+    case 'pickWhere': st.draft.where = st.draft.where === b.dataset.v ? null : b.dataset.v; render(); return true;
     // Today's rows and the week open that day on the calendar, where the item shows in full.
     case 'openOcc': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); st.changeKey = null; st.noteFor = null; set({ screen: 'calendar' });
       document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return true;
@@ -360,7 +364,7 @@ export async function calendarAction(act, b) {
       if (b.dataset.id) st.occ = { id: b.dataset.id, date: b.dataset.d };
       st.changeKey = null;
       const r = evById(st.occ.id), ev = r.data;
-      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null };
+      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null, where: ev.where || null, place: ev.place || '' };
       set({ screen: 'edit', msg: '' }); return true;
     }
     case 'delOne': {
@@ -409,5 +413,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: calendarAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
+  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
 };
