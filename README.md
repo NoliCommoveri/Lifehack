@@ -9,9 +9,9 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 
 ## What works now
 
-### The install (home screen and offline, version 0.16.0)
+### The install (home screen and offline, version 0.16.0; Jen's icon 0.16.1)
 
-Jen moved this ahead of Phase 8 (Nov 29), with the icon already in `public/icons/` (the teal square with a calendar and a check mark).
+Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral calendar with "Lifehack", a coffee mug, a plant and her Bible); the original is `docs/icon-original.png`, and the sizes in `public/icons/` are made from it.
 
 - **Add to home screen:** when Chrome offers it, Today shows **Put Lifehack on your home screen** once, with **Add to home screen** and **Not now**. **More → Settings → Home screen** always has it: the button, or, when Chrome hasn't offered it, "In Chrome, tap the three dots at the top right, then Add to home screen", or "Lifehack is on your home screen" once it's there. It opens on its own, without Chrome's address bar, with the Lifehack icon.
 - **Works with no signal:** the whole app is kept on her phone, so it opens and unlocks with no signal, and everything she adds is saved on the phone and syncs when the signal comes back. The photo and PDF readers for lab results are kept after the first time she uses them. Sync, pairing and bank balances always go to the server.
