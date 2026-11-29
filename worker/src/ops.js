@@ -77,6 +77,17 @@ export async function healthCheck(env) {
            SUM(CASE WHEN approved_at IS NOT NULL AND key_available_at <= ?1 AND (last_sync_at IS NULL OR last_sync_at < ?2) THEN 1 ELSE 0 END) AS stale,
            MAX(last_sync_at) AS lastSync
          FROM devices WHERE removed_at IS NULL`).bind(now, now - 48 * 3600 * 1000).first();
+      // Session 2: devices removed with a new key, and any device left without the newest key
+      // (should always be 0: the switch refuses to happen without a copy for every phone; a
+      // phone restored from the sheet opens the newest key with the sheet, so isn't counted).
+      if (present.has('key_wraps')) {
+        Object.assign(out.sync, await env.DB.prepare(
+          `SELECT (SELECT COUNT(*) FROM key_wraps WHERE wrapped_for = 'prev') AS rekeys,
+             (SELECT COUNT(*) FROM devices d WHERE d.removed_at IS NULL AND d.approved_at IS NOT NULL AND d.added_by != 'recovery'
+                AND (SELECT MAX(key_version) FROM key_wraps k WHERE k.household_id = d.household_id AND k.wrapped_for = 'recovery') > 1
+                AND NOT EXISTS (SELECT 1 FROM key_wraps k WHERE k.household_id = d.household_id AND k.wrapped_for = d.id
+                  AND k.key_version = (SELECT MAX(key_version) FROM key_wraps r WHERE r.household_id = d.household_id AND r.wrapped_for = 'recovery'))) AS missingKey`).first());
+      }
     }
     if (present.has('reminder_queue') && present.has('push_config')) {
       const now = Date.now(), day = now - 24 * 3600 * 1000;
@@ -190,7 +201,9 @@ async function dashboard(env, flash) {
     <tr><td>Waiting for her Yes</td><td>${esc(s.waiting ?? 0)}</td></tr>
     <tr><td>Helpers in their 24-hour wait</td><td>${esc(s.helpersInWait ?? 0)}</td></tr>
     <tr><td>Not synced in 48 hours</td><td>${s.stale ? `<span class="bad">${esc(s.stale)}</span>` : '<span class="ok">0</span>'}</td></tr>
-    <tr><td>Last sync from any device</td><td>${esc(ago(s.lastSync))}</td></tr>` : '';
+    <tr><td>Last sync from any device</td><td>${esc(ago(s.lastSync))}</td></tr>
+    <tr><td>Devices removed with a new key</td><td>${esc(s.rekeys ?? 0)}</td></tr>
+    <tr><td>Devices without the newest key</td><td>${s.missingKey ? `<span class="bad">${esc(s.missingKey)}</span>` : '<span class="ok">0</span>'}</td></tr>` : '';
 
   const r = h.reminders;
   const cronLate = r && r.lastRun && Date.now() - r.lastRun > 20 * 60 * 1000;

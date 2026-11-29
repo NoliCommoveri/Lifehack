@@ -16,7 +16,7 @@ export const canScan = () => 'BarcodeDetector' in globalThis && !!navigator.medi
 
 // Opens the back camera full screen until a QR code is seen. Resolves with its text,
 // or null if she taps Cancel.
-export async function scanQr(prompt = 'Point the camera at the square code.') {
+export async function scanQr(prompt = 'Point the camera at the QR code.') {
   const detector = new globalThis.BarcodeDetector({ formats: ['qr_code'] });
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
   const box = document.createElement('div');
