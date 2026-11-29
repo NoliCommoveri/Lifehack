@@ -2,8 +2,8 @@
 // Part of the screens (public/js/app.js is the router).
 import { daysText, workDays, DEFAULT_BLOCKS, weekStart, shiftFor, isWorkday, DAY_SHORT, dayBlocks, earliestTemplate, almanac, timeChoices } from '../core/work.js';
 import * as store from '../core/store.js';
-import { addDays, weekday, longDate, hhmmToMinutes, daysBetween } from '../core/dates.js';
-import { summary as ptoSummaryOf, hrs, ledger, METHODS, planTotal, guessDays, DEFAULT_SETUP, parseHours, feastRange } from '../core/pto.js';
+import { addDays, weekday, longDate, hhmmToMinutes, daysBetween, mdy } from '../core/dates.js';
+import { summary as ptoSummaryOf, hrs, ledger, METHODS, planTotal, guessDays, DEFAULT_SETUP, parseHours, feastRange, ratesOf, rateOn, saveSetup } from '../core/pto.js';
 import { icon } from '../icons.js';
 import { sunsetLocal } from '../core/sunset.js';
 import { holyDaysBetween, holyDayById, comingFeast } from '../core/holydays.js';
@@ -188,7 +188,6 @@ export function timeoffHtml() {
   const feast = f ? `<button class="foldrow" data-act="ptoDetail" data-k="feast" style="border-top:1px solid var(--line)"><span><strong>By the Feast (${esc(shortDay(f.firstDay))}): ${esc(hrs(f.before))}</strong>
       <div class="muted">${f.planned ? `Feast time off: ${f.workDays} work day${f.workDays === 1 ? '' : 's'} · ${esc(hrs(f.uses))}. Left after: ${esc(hrs(f.left))}.` : `The Feast has ${f.workDays} work day${f.workDays === 1 ? '' : 's'} (${esc(hrs(f.uses))}).`}</div>
       ${f.short ? `<div class="note" style="margin:0.4rem 0 0">${esc(hrs(f.short))} short.</div>` : ''}${f.estimated ? '<div class="muted small">Feast dates are estimated until COGWA publishes them.</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>` : '';
-  const method = METHODS.find((m) => m.id === s.method)?.label || '';
   return `<main class="screen">
     ${!canEdit() ? '' : `<button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>`}
     <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Available hours</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
@@ -198,7 +197,7 @@ export function timeoffHtml() {
     ${detail}
     <section class="card"><p class="label">Planned</p>${upcoming.length ? upcoming.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${past.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${past.length} time${past.length === 1 ? '' : 's'} · ${esc(hrs(ptoHours(past.flat())))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? past.map(groupRow).join('') : ''}</section>` : ''}
-    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(method)}${s.method === 'monthly' ? `, on ${s.monthDay === -1 ? 'the last day' : 'day ' + s.monthDay}` : ''}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
+    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(ptoRateText(rateOn(s, today())))}</strong>${ratesOf(s).length > 1 ? `<span class="muted"> since ${esc(mdy(rateOn(s, today()).from))}</span>` : ''}</div>
       <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${esc(yearEndText(s))}</div>
       <div class="muted">${p.holidays.length ? `${p.holidays.length} company holiday${p.holidays.length === 1 ? '' : 's'}` : 'No company holidays yet'}</div>
       ${!canEdit() ? '' : '<button class="btn2" data-act="ptoSetupOpen">Change</button>'}</section>
@@ -215,7 +214,9 @@ export function ptoSetupHtml() {
       ${d.method === 'monthly' ? `<label class="stack"><span>On day</span><select class="input" id="ptoDay">${days.map(([v, l]) => `<option value="${v}" ${d.monthDay === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${d.method === 'paycheck' ? `<p class="muted small" style="margin:0">${st.settings.pay ? `Uses your pay schedule (${esc(describePay(st.settings.pay).toLowerCase())}), so you never type paydays.` : 'Uses your pay schedule. Set it in Settings → Pay schedule first.'}</p>` : ''}</section>
     <section class="card stack">${field('each', 'Hours each time', 'For example 80 once a year, 6.67 a month, or 3.08 a paycheck.')}
-      ${field('now', 'Hours I have now', 'From your pay stub or HR. Everything after today counts from this.')}
+      ${st.pto.setup ? `<label class="stack"><span class="label">This rate starts</span><input class="input" type="date" data-pf="from" value="${esc(t.from || '')}" min="${esc(st.pto.setup.startDate)}"><span class="muted small">Today, unless it changed on another day, like a work anniversary. Hours before it keep their old rate.</span></label>
+      ${ratesOf(st.pto.setup).length > 1 ? `<div class="stack" style="gap:0.2rem"><span class="label" style="margin:0">Your rates</span>${ratesOf(st.pto.setup).map((r) => `<span class="small">${esc(ptoRateText(r))}, from ${esc(mdy(r.from))}</span>`).join('')}</div>` : ''}` : ''}
+      ${field('now', 'Hours I have now', st.pto.setup ? 'Change this only to match your pay stub. Then Lifehack counts from today, from your number.' : 'From your pay stub or HR. Everything after today counts from this.')}
       ${field('full', 'A full day off is (hours)')}</section>
     <section class="card stack"><p class="label">At the end of the year (Dec 31)</p>
       <div class="stack">${[['reset', 'Resets (lose unused)'], ['cap', 'Carry over some hours'], ['all', 'Roll over all unused']].map(([v, l]) => chip('carry', v, l)).join('')}</div>
@@ -269,11 +270,18 @@ function ptoDaysStep(a) {
 export function ptoSettingsLine() {
   const s = st.pto?.setup;
   if (!s) return 'Not set yet';
-  return `${METHODS.find((m) => m.id === s.method)?.label || ''} · ${hrs(s.hoursEach)} each time · ${yearEndText(s)}`;
+  return `${ptoRateText(rateOn(s, today()))} · ${yearEndText(s)}`;
 }
 const yearEndText = (s) => ({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' })[yearEndOf(s)];
 const yearEndOf = (s) => (s.yearEnd !== 'carry' ? 'reset' : s.carryMax != null ? 'cap' : 'all');
-const freshDraft = (s) => ({ ...(s || DEFAULT_SETUP), carry: yearEndOf(s || DEFAULT_SETUP), text: s ? { each: String(s.hoursEach / 100), now: String((ptoNow().now + ptoHours(ptoOn(today()))) / 100), full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100) } : { each: '', now: '', full: '8', max: '' } });
+// "3.08 hrs each paycheck", "6.67 hrs on day 15 of each month", "80 hrs each Jan 1"
+const ptoRateText = (r) => `${hrs(r.hoursEach)} ${r.method === 'paycheck' ? 'each paycheck' : r.method === 'monthly' ? (r.monthDay === -1 ? 'on the last day of each month' : `on day ${r.monthDay || 1} of each month`) : 'each Jan 1'}`;
+const freshDraft = (s) => {
+  if (!s) return { ...DEFAULT_SETUP, carry: yearEndOf(DEFAULT_SETUP), text: { each: '', now: '', full: '8', max: '', from: today() } };
+  const r = rateOn(s, today()), now = String((ptoNow().now + ptoHours(ptoOn(today()))) / 100);
+  return { ...s, method: r.method, monthDay: r.monthDay, hoursEach: r.hoursEach, carry: yearEndOf(s), nowWas: now,
+    text: { each: String(r.hoursEach / 100), now, full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100), from: today() } };
+};
 export async function workAction(act, b) {
   if (act === 'viewOnly') { toast(VIEW_ONLY); return true; }
   const d = b.dataset, t = today();
@@ -295,10 +303,11 @@ export async function workAction(act, b) {
       const cap = dr.carry === 'cap', each = parseHours(tx.each), now = parseHours(tx.now), full = parseHours(tx.full), max = cap ? parseHours(tx.max) : null;
       if (each == null || now == null || !full) return set({ msg: 'Type each number of hours as a number, like 6.67.' }), true;
       if (cap && !(max > 0)) return set({ msg: 'Type how many hours can carry over, like 40.' }), true;
-      const setup = { method: dr.method, hoursEach: each, monthDay: dr.monthDay ?? 1, startHours: now, startDate: t, fullDayHours: full, yearEnd: dr.carry === 'reset' ? 'reset' : 'carry', carryMax: cap ? max : null };
-      await store.put('pto', setup, { id: PTO_ID });
-      st.pto.setup = setup; st.ptoDraft = null;
-      toast('Saved. Your hours count from today.');
+      const r = saveSetup(st.pto.setup, { method: dr.method, monthDay: dr.monthDay ?? 1, hoursEach: each, from: tx.from, nowHours: now, nowWas: dr.nowWas == null ? null : parseHours(dr.nowWas), fullDayHours: full, yearEnd: dr.carry === 'reset' ? 'reset' : 'carry', carryMax: cap ? max : null }, t);
+      if (r.error) return set({ msg: r.error }), true;
+      await store.put('pto', r.setup, { id: PTO_ID });
+      st.pto.setup = r.setup; st.ptoDraft = null;
+      toast(r.restart ? 'Saved. Your hours count from today.' : 'Saved.');
       set({ screen: st.ptoBack === 'settings' ? 'settings' : 'timeoff', msg: '' }); return true;
     }
     case 'holAdd': {
