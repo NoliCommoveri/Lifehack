@@ -71,3 +71,40 @@ test('Tithes: the calculator on top, then First and Second tithe; older paycheck
   st.tcalc = {}; t2.tx = [];
   assert.match(tithesHtml(), /Move to Bank Tithe savings[\s\S]*data-act="tMovePaid" data-p="2026-11-13"/);
 });
+
+test('Checks not taken out yet: to spend on the account, after checks on the total, the register, a helper sees the list', async () => {
+  const { helperChecksHtml, moneyCardHtml } = await import('../public/js/screens/balances.js');
+  const ck = (id, data) => ({ id, table: 'checks', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: '2026-11-25', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null, ...data } });
+  st.checks = [ck('k1', {}), ck('k2', { status: 'cleared', clearedOn: new Date().toISOString().slice(0, 10), auto: true, tx: { key: 'chk|zz', day: '2026-11-26', pending: true }, checkNo: '1041' })];
+  st.bankTab = 'bank'; st.bankOpen = null;
+  const chk = st.bankSnap.accounts.find((a) => a.id === 'chk'); chk.balance = 900; chk.available = undefined; chk.tx = [];
+  let h = balancesHtml();
+  assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
+  assert.match(h, /\$900\.00 at the bank · \$150\.00 in checks not taken out yet/);
+  assert.match(h, /<span>After checks<\/span>/);
+  st.bankOpen = 'chk';
+  h = balancesHtml();
+  assert.match(h, /Not taken out yet[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Taken out[\s\S]*Check 1041 · Church[\s\S]*pending at the bank/);
+  assert.match(moneyCardHtml(), /After checks/);
+  assert.equal(helperChecksHtml(), ''); // her phone: it's on Balances
+  st.helper = true;
+  assert.match(helperChecksHtml(), /Checks not taken out yet[\s\S]*Check 1042 · Church[\s\S]*\$150\.00/);
+  assert.doesNotMatch(helperChecksHtml(), /1041/);
+  st.helper = false; st.checks = []; st.bankOpen = null;
+});
+
+test('An envelope page: what is in it, its history newest first, a starting amount for an old one', async () => {
+  const { envPageHtml, cashHtml } = await import('../public/js/screens/cash.js');
+  st.cash = [{ id: 'g1', table: 'cash', data: { name: 'Gifts', amount: 60, tithe: false } }];
+  st.cashMoves = []; st.envId = 'g1';
+  assert.match(envPageHtml(), /\$60\.00[\s\S]*Put money in[\s\S]*Take money out[\s\S]*Starting amount/);
+  st.cashMoves = [
+    { id: 'start-g1', data: { env: 'g1', date: '2026-11-29', at: 0, amount: 60, note: 'Starting amount', start: true } },
+    { id: 'm1', data: { env: 'g1', date: '2026-12-01', at: 5, amount: -25, note: 'Birthday card' } },
+  ];
+  const h = envPageHtml();
+  assert.match(h, /\$35\.00/);
+  assert.match(h, /Tue 12\/01[\s\S]*Birthday card[\s\S]*−\$25\.00[\s\S]*Sun 11\/29[\s\S]*Starting amount[\s\S]*\+\$60\.00/);
+  assert.match(cashHtml(), /Gifts[\s\S]*\$35\.00/);
+  st.cash = []; st.cashMoves = [];
+});

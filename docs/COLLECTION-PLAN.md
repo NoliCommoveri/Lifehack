@@ -14,7 +14,9 @@ Three uses so far:
 
 Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones. The same thing can have several tags, so a noisemaker dinosaur is in both "Dinosaurs" and "Electronic".
 
-Nothing here changes until Jen OKs it. Then it goes into the prototype first, then the app (CLAUDE.md rule 3).
+Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **in the same pull request** (CLAUDE.md rule 3). There is no prototype-only session: Jen reads this plan to OK it, and the prototype and the app are built together.
+
+**Fixed Nov 29 after a review:** photos that might not be on the phone in the store; merging tags while another phone adds an item; what makes something a kit; Given; book covers that redirect; "close enough" names; phones that can't scan; export.
 
 ---
 
@@ -62,7 +64,8 @@ Nothing here changes until Jen OKs it. Then it goes into the prototype first, th
   - chips for her tags, tap to add;
   - **+ New tag** types a new one inline;
   - opening Add from inside a bucket starts with that bucket's tags.
-- For kits: **Done?** with the day she finished.
+- For kits: **Done?** with the day she finished. **An item is a kit when it has the Kit tag** (or a tag she has marked "these are kits" under Tags), so Done shows only there.
+- **Given** (for gifts): **Given to** (a person) and the day. A given item stays in her collection, marked **Given to Kid A 12/25**, so she never buys it again; buckets can hide given ones.
 - Optional, under **More**:
   - **For** (a person: their name tag)
   - **Where** (store)
@@ -75,7 +78,7 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
 
 ### Scan: books and anything with a barcode
 
-1. **Scan** opens the camera, the same as scanning a recovery sheet's QR code. It reads the ISBN barcode on a book's back (the one starting 978 or 979) and the UPC on a toy's box. If the phone can't scan, she can **type the ISBN** instead.
+1. **Scan** opens the camera, the same as scanning a recovery sheet's QR code. It reads the ISBN barcode on a book's back (the one starting 978 or 979) and the UPC on a toy's box. If the phone can't scan, she can **type the ISBN** instead. (Chrome on her Samsung can scan. Safari on an iPhone can't, so on an iPhone the Scan button opens the typing box.)
 2. **Already have it** (same ISBN or barcode, or for a book the same title and author): a big answer, **"It's in your collection"**, with its photo, when she bought it and its buckets.
 3. **A book she doesn't have:** Lifehack looks the ISBN up and shows:
    - the cover,
@@ -95,6 +98,7 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
   - rename (renaming changes it everywhere),
   - merge two ("Dino" into "Dinosaur"),
   - delete (it comes off every item; a bucket left with no tags asks for one).
+  - **Merging keeps the old tag as a pointer** (`mergedInto: <tag id>`) instead of deleting it. Another phone may add an item with the old tag before it syncs; everywhere tags are read, a merged tag counts as the one it was merged into, so nothing is lost.
 - Starting tags she can keep or delete: Book, Kit, Toy, Electronic, Plushy, Dinosaur, Minecraft, Gift. **The kids' names come from Birthdays.** Jen tells Claude which birthdays to start with; Claude never guesses names.
 
 ## How it's built (for Claude)
@@ -103,17 +107,18 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
 
 All encrypted and synced, like everything else:
 
-- `collection`: `{ name, tags: [tagId], bought: date, done: date | null, photos: { finished: file | null, box: file | null }, isbn, barcode, author, year, pages, forWho: tagId | null, store, price, note }`
-- `collection_tags`: `{ name, kind: 'person' | 'plain', birthdayId? }`
+- `collection`: `{ name, tags: [tagId], bought: date, done: date | null, given: { to: tagId, on: date } | null, photos: { finished: file | null, box: file | null }, preview: small picture | null, isbn, barcode, author, year, pages, forWho: tagId | null, store, price, note }`
+- `collection_tags`: `{ name, kind: 'person' | 'plain', kits: true?, birthdayId?, mergedInto?: tagId }`
 - `collection_buckets`: `{ name, tags: [tagId], notDoneOnly, color, order }`
 
 How they connect:
 
 - Collection items point at tags. Buckets are saved searches of tags. That's what lets one thing show in many tiles. The rest of the app's way of syncing works as is: one record per thing.
-- Photos use the photo path that receipts and lab reports already use: shrunk on the phone, locked, stored in R2 and sent on Wi-Fi. They're kept on the phone up to the same 60 MB limit and fetched again when opened. Thumbnails are a small extra copy, so a list of 100 items doesn't download 100 full photos.
+- Photos use the photo path that receipts and lab reports already use: shrunk on the phone, locked, stored in R2 and sent on Wi-Fi. They're kept on the phone up to the same 60 MB limit and fetched again when opened. `photos.filesOf` learns the new table, so Undo and Delete keep and remove the right files.
+- **Small previews are kept in the item itself**, not as a file: about 160 pixels wide, around 8 KB (a record can be up to 64 KB). They sync with the item, so the list and "It's in your collection" always show a picture, offline in the store, even for a photo Jen added on her phone that hasn't gone up over Wi-Fi yet. "See photos" opens the full photos, which need a signal if they aren't on the phone. This preview is new work; nothing else in the app has one yet.
 - The math lives in `core/collection.js`:
   - search (accents and case ignored, matching word starts first),
-  - "already have it" (same barcode → same ISBN → same title + author → name close enough),
+  - "already have it" (same barcode → same ISBN → same title + author → name close enough). **"Close enough"** means: after dropping case, accents, punctuation and the words "the", "a", "an", the names are the same, or one is the other with one letter changed, added or left out (for names of 5 letters or more). Tests list names that must and mustn't match.
   - bucket contents,
   - tag merge.
 
@@ -123,25 +128,33 @@ How they connect:
 
 - The phone can't reach other sites (the app's security rules allow its own server only), so the lookup goes through the Worker, as recipe import does: `POST /api/book/lookup { isbn }`.
   - The Worker asks **Open Library** (free, no key) for the title, author, year, pages and cover, and **Google Books** if Open Library has nothing. It returns those, plus the cover as an image.
+  - It uses the same guard as recipe links (Fix 21: size, time, no private addresses), with one difference: cover images redirect from `covers.openlibrary.org` to `archive.org`, so redirects are followed only between those named sites (and `books.google.com` / `books.googleusercontent.com`), at most 3.
   - Only the ISBN leaves the phone, never her list. A limit of 60 lookups an hour keeps a stuck phone from hammering it. Answers are cached for 30 days by ISBN (books don't change), in the database, with no record of who asked.
 - `/ops` shows lookups this month and how many found nothing (counts only).
 - Scanning uses the phone's own barcode reader (the one already used for QR codes) with the formats ean_13, ean_8, upc_a and upc_e. A 978/979 code is a book (ISBN-13). ISBN-10 is turned into 13 so both match.
+
+### Export (Phase 8)
+
+When friends' households can save and delete their information (Phase 8), the export includes My Collection's records and photos like the rest.
 
 ### Database changes
 
 No Worker table for her things (they're records like the rest). One new Worker table, the ISBN cache, is added the usual way: a new numbered migration that applies itself on the first request after the merge.
 
-## Order to build (after Jen OKs it)
+## Order to build
+
+Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 | Session | Builds | She can then |
 |---|---|---|
-| 1 | Prototype of all the screens above; Jen clicks through | (Jen sees it on her phone first) |
-| 2 | My Collection, buckets, tags, photos, search, Add and Change | Put in her kits with photos, make buckets, search in the store and see the photos |
-| 3 | Scan and book lookup, "It's in your collection", the Gifts line on Birthdays | Scan a book's barcode and know if she has it, or add it with the title already in |
+| 4 | Prototype and app together: My Collection, buckets, tags, photos with small previews, search, Add and Change, "already in your collection" | Put in her kits with photos, make buckets, search in the store and see the photos, even with no signal |
+| 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
+
+Questions 1 and 2 below need answers before session 4 (the words on the screens and which name tags to start with).
 
 ## Questions for Jen
 
 1. Her kits ("book books"): what are they called, so the words fit? Is "Finished photo" and "In the box photo" right?
 2. Which kids get a name tag, and which birthdays are theirs?
 3. Should a gift's **price** come out of a Gifts cash envelope (`MONEY-PROFILE-PLAN.md`), or stay a note?
-4. When she gives a gift away, should it leave the list ("Given to Kid A, 12/25") or stay so she remembers she gave it? The plan suggests: it stays, marked **Given**, so she never buys it again.
+4. When she gives a gift away, should it leave the list or stay? **Planned: it stays, marked Given** (see Add or change an item). Jen can say otherwise.

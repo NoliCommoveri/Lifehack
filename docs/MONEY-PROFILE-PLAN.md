@@ -6,7 +6,9 @@ Jen's asks (Nov 29), planned here, not built yet:
 2. **Envelope history:** each cash envelope keeps every put-in and take-out, with the date, the amount and her note.
 3. **A review of everything that touches money** (banks, tithes, bills, cash, paychecks, expenses), looking for places that should be one connected picture instead of separate islands.
 
-Nothing here changes until Jen OKs it. Then it goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3).
+Jen OK'd it Nov 29 ("fix them all, then start the first one"). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3).
+
+**Fixed Nov 29 after a review** (each is written into the part it belongs to below): a check counted twice while the bank shows it pending; one bank charge claimed by two things; a bill counted twice in "to spend"; old envelopes doubled when two phones move them over; checks needing a bank account for a bill; what `/ops` can and can't count; two checks for the same amount; what a helper's phone shows.
 
 ---
 
@@ -26,23 +28,28 @@ Nothing here changes until Jen OKs it. Then it goes into the prototype first, th
 
 ### Clearing
 
-- When her bank shows money going out of that account for the same amount (within a cent), on or after the day she wrote it, the check is marked **Taken out** by itself. If the bank's description has a check number ("CHECK 1042"), that wins over the amount. It works like second tithe's "Paid it": a "Not this one" link undoes a wrong match. Each bank charge is used once.
+- When her bank shows money going out of that account for the same amount (within a cent), on or after the day she wrote it, the check is marked **Taken out** by itself. **A pending charge counts too.** The balance Lifehack shows already takes pending charges off (`partsOf` in `core/bank.js`), so a check still waiting for the charge to post would otherwise come off twice. A check matched to a pending charge says "Taken out (pending at the bank)" and stays matched when the charge posts (same amount, same account; the bank may give the posted charge a new id).
+- **Two checks for the same amount:** the oldest one written is matched first.
+- **One charge, one thing.** A bank charge matched to a check isn't offered to anything else, and the other way round: a charge that already marked a second tithe move paid (its `tx` is kept) can't clear a check. Bills keep their charge from session 6 (part D); until then a charge that cleared a check isn't offered as "Looks paid" for a bill, unless the check was written for that bill. If the bank's description has a check number ("CHECK 1042"), that wins over the amount. It works like second tithe's "Paid it": a "Not this one" link undoes a wrong match. Each bank charge is used once.
 - She can also tap **It's taken out** or **Cancel this check** (voided or never cashed).
 - A check still not taken out after 60 days gets a quiet note: "Check 1042 to Church still hasn't been taken out (written 9/30)."
 - Cleared checks drop off the list after 30 days. They stay in the account's history (part 3, "One history per place").
 
-### Where else it's added by itself
+### Where else it's added by itself (session 3)
 
 - **Mark paid** on a bill or card gets "How did you pay?": **Online or autopay** (as now) or **Check** (asks the number). A check adds a pending line on the account the bill is paid from, so it's never typed twice.
+  - A bill is paid from a *paycheck account*, not a bank account. The check goes on the bank account that Balances links to that paycheck account ("Paycheck goes here"). If none is linked (or on a helper's phone, which can't see bank accounts), it asks "Which account is the check from?" with her bank accounts, or saves it with no account until one is picked on her phone.
+  - The check remembers the bill. When it clears, that bill isn't offered as "Looks paid" again.
 - **First tithe → Sent** gets the same question (her first tithe often goes by check or envelope).
 
 ### Records
 
-New table `pending` (encrypted and synced like bills):
-`{ acct: bank account id, amount, to, checkNo, written: date, note, status: 'pending' | 'cleared' | 'cancelled', clearedOn, tx (the bank charge it matched), from: { bill | card | firstTithe: id } }`
+Table `checks` (encrypted and synced like bills; built Nov 29, version 0.20.0, `core/checks.js`):
+`{ acct: bank account id, amount, to, checkNo, written: date, note, status: 'pending' | 'cleared' | 'cancelled', clearedOn, auto, tx: { key, day, pending } (the bank charge it matched), notTx: [charges she said Not this one to], from: { bill | card | firstTithe: id } | null }`
 
-- The register syncs to all her phones. A helper's phone never sees bank balances, so it shows the list but no "to spend" number. Jen to decide: should a helper's phone see her checks at all? (Bills are visible there today.)
-- The math goes in `core/bank.js` (`pendingFor(acct)`, `toSpend(balance, pending)`, `clearHints(snap, pending)`), with tests like the second tithe matching.
+- The register syncs to all her phones. **A helper's phone shows the list (like bills), with no "to spend" number and no bank account names**, since it never sees bank balances. Adding a check needs her bank accounts, so for now only her phones add them; a helper adding one (saved with no account until her phone picks one) comes with session 3's "by check". Only her phones clear checks (they're the ones that see the bank); a helper's phone shows them as cleared once hers syncs. (Jen can say if she'd rather a helper's phone not see checks.)
+- The account a check is on is the SimpleFIN account id. If she reconnects SimpleFIN and an account gets a new id, the check shows under "Checks with no account" on Balances, with **Pick the account**.
+- The math is in `core/checks.js` (`cleanCheck`, `matchChecks`, `heldCharges`, `pendingTotal`, `toSpend`, `registerOf`, `oldChecks`), with tests in `tests/checks.test.js`.
 
 ---
 
@@ -56,15 +63,16 @@ New table `pending` (encrypted and synced like bills):
   - **History**, newest first: "Tue 12/01 · −$25.00 · Birthday card", "Fri 11/27 · +$100.00 · From payday". Tapping one lets her change the note or delete it (with Undo).
   - **I counted it**: she types what's really there, and the difference is added as a line ("Counted: −$3.00"), so the history always adds up.
   - **Change name or second tithe**: today's form, minus the amount.
-- A second tithe expense paid with an envelope adds a "Take out" line linked to that expense ("Feast · Food"). Deleting the expense deletes that line, instead of putting the cash back by hand as it does now.
-- Cash spent on a calendar item's expense (a copay paid in cash) can come out of an envelope the same way ("Paid with" on the expense form, like second tithe).
+- A second tithe expense paid with an envelope adds a "Take out" line linked to that expense ("Feast · Food"). Deleting the expense deletes that line (today the app already puts the cash back by itself; it now does it by removing the line, so the history stays right). Undo brings both back.
+- Cash spent on a calendar item's expense (a copay paid in cash) can come out of an envelope the same way ("Paid with" on the expense form, like second tithe). That's part F (session 7).
 
 ### Records
 
 - Each put-in or take-out is its own record, in a new table `cash_moves`: `{ env: envelope id, date, amount (+ in, − out), note, from: { titheExpense | expense: id } | null, counted: true? }`.
   - Separate records, not a list inside the envelope, so two phones adding at the same time can't overwrite each other.
 - The envelope record keeps `{ name, tithe }`, and its amount becomes **the sum of its moves**.
-- **Moving her current envelopes over:** no database step. The first time the app sees an envelope with an `amount` and no moves, it writes one move: "Starting amount", dated the envelope's first save. Tests cover an old envelope, a new one and two phones.
+- **Moving her current envelopes over:** no database step. An envelope with an `amount` counts that amount as its "Starting amount". The first time it gets a new move (or her phone opens it), that starting amount is written as a move **with a fixed record id made from the envelope's id** (`start-<envelope id>`). Two phones doing it at the same time write the same record, which sync merges into one, so the cash is never doubled. The envelope's `amount` then stays as it was and is ignored. Tests cover an old envelope, a new one and two phones.
+- **History is kept for good.** Each line is a small record; years of envelope lines are a few hundred records.
 
 ---
 
@@ -92,6 +100,8 @@ Proposal: **My money places**, one list on Money, where each place is a **bank a
 Money already works out the bills due from each paycheck account before its next money comes. Balances knows the real balance, and part 1 adds pending checks. None of them meet.
 
 Proposal: on Money, each account's card leads with **"About $412 to spend until Thursday"**. That's the bank's available balance, minus checks not taken out, minus bills still due from that account before its next deposit, minus second tithe still to move out of it. Tapping it shows the lines that make up the number.
+
+- **No bill counted twice:** a bill that "Looks paid" (the bank already shows its charge, pending or posted) isn't counted as still due, because that charge is already off the balance. Neither is a bill paid by a check that's still on the register: the check is counted instead.
 
 - For her: the one number she actually wants, on her phones. A helper's phone keeps today's bills-only view.
 
@@ -169,19 +179,28 @@ Each line taps through to its screen. This is the "connected financial profile" 
 
 ---
 
-## Order to build (after Jen OKs it)
+## Order to build (this plan and My Collection together)
+
+One list for both plans, so each session is a size that fits and nothing waits on something built later. Jen can swap the order of sessions 4–5 and 6–7.
 
 | Session | Builds | She can then |
 |---|---|---|
-| 1 | Envelope history (part 2), checks and pending (part 1) | Put money in and take it out of an envelope with notes; write down a check and see what's left to spend in that account |
-| 2 | My money places (A) and To spend per account (B), payoff from the real card balance (D) | See all her accounts, cards and envelopes in one list, and "about $412 to spend until Thursday" |
-| 3 | One paycheck from the bank (C), bills matched to the bank charge (D), transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
-| 4 | Shared Paid with (F), Money at a glance (G) | See her whole money picture at the top of Money |
+| 1 (Nov 29, version 0.20.0, built) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
+| 2 | The Money screen tidied (`MONEY-SCREEN-PLAN.md`, Jen, Nov 29): bills due and Mark paid on top, the rest as tiles two across, big-text fixes | Find everything on Money with far less scrolling, readable with big text |
+| 3 | Mark paid and First tithe Sent "by check" (part 1's last section). My money places (A). "About $412 to spend until Thursday" (B), with no bill counted twice. Payoff from the real card balance (D) | Mark a bill paid by check without typing it twice; see all her accounts, cards and envelopes in one list; see what she can spend until her next payday |
+| 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
+| 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
+| 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D), transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
+| 7 | Shared Paid with (F), Money at a glance (G), the tidy-ups (H) | Pay a copay from an envelope; see her whole money picture at the top of Money |
 
-Each session: prototype first, then the app, tests, and `/ops` counts where something new is worth watching. Any database change is done by the app itself, as the other features are.
+Each session: prototype first, then the app, in the same pull request, with tests. Any database change is done by the app itself, as the other features are.
+
+**What `/ops` can count.** Her records are locked on her phones before they reach the Worker, and the Worker doesn't know which kind a record is. So `/ops` can't count checks or envelope lines, and the money sessions add nothing there. Things the Worker itself does (My Collection's book lookups) are counted there.
 
 ## Questions for Jen
 
-1. Should a helper's phone (yours) see her checks? Bills are visible there today; bank balances are not.
-2. "To spend": should it also take out second tithe still to move, and first tithe still to pay? (The plan says second tithe yes, first tithe no.)
-3. Envelope history: is 2 years enough to keep, or keep everything?
+Answered with a default so session 1 could start; each can change:
+
+1. Should a helper's phone (yours) see her checks? **For now: yes, the list only**, like bills; no balances, no "to spend".
+2. "To spend": should it also take out first tithe still to pay? **For now: second tithe yes, first tithe no** (session 3).
+3. How long should envelope history be kept? **For now: for good** (it's small).

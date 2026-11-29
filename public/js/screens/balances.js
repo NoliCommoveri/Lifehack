@@ -6,13 +6,14 @@
 // and each copy of her balances is locked to one of her phones' keys. Balances are kept in
 // memory only, while Lifehack is unlocked; locking forgets them.
 import * as bank from '../core/bank.js';
+import * as checks from '../core/checks.js';
 import * as store from '../core/store.js';
 import * as account from '../core/account.js';
 import { openBankSnapshot } from '../core/crypto.js';
 import { depositsOf } from '../core/pay.js';
-import { usd, usd2 } from '../core/money.js';
+import { padPress, usd, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
-import { busy, dayInText, esc, render, set, st, toast, today, when, withMenu, zone } from './ui.js';
+import { busy, canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
 
 const FRESH_MS = 60 * 60 * 1000;   // asks the Worker again when what it has is over an hour old
 export const SIMPLEFIN = 'https://bridge.simplefin.org/';
@@ -21,9 +22,31 @@ export const bankHere = () => !st.helper && !!st.synced;
 export async function loadLinks() {
   st.bankLinks = {};
   for (const r of await store.all('bankLinks')) if (r.data?.acct) st.bankLinks[r.data.acct] = { ...r.data, rid: r.id };
+  st.checks = await store.all('checks');
+}
+
+// ---------- checks and charges not taken out yet (docs/MONEY-PROFILE-PLAN.md part 1) ----------
+const charges = () => bank.chargesOf(st.bankSnap, zone());
+const held = () => (st.bankSnap ? checks.heldCharges(st.checks || [], charges()) : new Set());
+const pendingOn = (acct) => checks.pendingTotal(st.checks || [], acct);
+async function putCheck(id, data) {
+  const rid = await store.put('checks', data, { id: id || undefined, date: data.written });
+  st.checks = [...(st.checks || []).filter((c) => c.id !== rid), { id: rid, table: 'checks', date: data.written, data }];
+  return rid;
+}
+// After each new snapshot: a check the bank shows taken out (pending or posted) is marked so.
+async function autoClear() {
+  if (!st.bankSnap || !(st.checks || []).some((c) => c.data.status === 'pending')) return;
+  const found = checks.matchChecks(st.checks, charges(), held());
+  for (const [id, m] of Object.entries(found)) {
+    const c = st.checks.find((x) => x.id === id);
+    await putCheck(id, { ...c.data, status: 'cleared', clearedOn: m.day, auto: true, tx: { key: m.key, day: m.day, pending: m.pending } });
+  }
+  if (Object.keys(found).length) render();
 }
 // Run after each new snapshot opens (Tithes uses it to mark a second tithe move paid).
 export const afterSnapshot = [];
+afterSnapshot.push(() => autoClear());
 async function takeState(state) {
   st.bankState = state;
   st.bankAt = Date.now();
@@ -61,15 +84,29 @@ export function moneyCardHtml() {
   const v = view();
   return `<button class="card stack" data-act="go" data-to="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances${st.bankSnap ? ` · checked ${esc(when(st.bankSnap.fetchedAt))}` : ''}</p>
     ${v ? `<div class="kv"><span>In the bank</span><strong class="money">${usd(v.inBank)}</strong></div>
+    ${afterChecks(v) != null ? `<div class="kv"><span>After checks</span><strong class="money">${usd(afterChecks(v))}</strong></div>` : ''}
     <div class="kv"><span>Owed on cards</span><strong class="money">${usd(v.owed)}</strong></div>` : '<span>Your balances come at the next check.</span>'}
     ${statusNote(s) ? `<div class="note" style="margin:0">${esc(statusNote(s))}</div>` : v?.problems ? `<div class="note" style="margin:0">${v.problems} account${v.problems === 1 ? ' needs' : 's need'} a look.</div>` : ''}
     ${v?.unmatched.length ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
     <span class="muted small">Tap to see each account and its last charge.</span></button>`;
 }
+// In the bank after checks not taken out yet, or null when there are none.
+function afterChecks(v) {
+  const ids = v.banks.map((x) => x.a.id), p = checks.pendingTotal((st.checks || []).filter((c) => ids.includes(c.data.acct)));
+  return p >= 0.01 ? checks.toSpend(v.inBank, p) : null;
+}
+// A helper's phone can't see balances (Jen, Nov 29), so Money there lists her checks only.
+export function helperChecksHtml() {
+  if (bankHere()) return '';
+  const open = checks.registerOf(st.checks || [], today()).open;
+  if (!open.length) return '';
+  return `<section class="card"><p class="label">Checks not taken out yet</p>${open.map((c) => `<div class="kv"><span>${esc(checks.checkTitle(c.data))}<div class="muted small">Written ${esc(shortDay(c.data.written).slice(0, 9))}</div></span><span class="money">${esc(usd2(c.data.amount))}</span></div>`).join('')}
+    <p class="muted small" style="margin:0">Her own phones take these off what she can spend, and mark them when her bank shows them taken out.</p></section>`;
+}
 // "Looks paid" for each bill or card, and "Looks like it came" for each paycheck deposit.
 export function billHintsFor(payables) {
   if (!bankHere() || !st.bankSnap) return {};
-  return bank.billHints(st.bankSnap, st.bankLinks || {}, payables, { today: today(), tz: zone() });
+  return bank.billHints(st.bankSnap, st.bankLinks || {}, payables, { today: today(), tz: zone(), skip: held() });
 }
 // Second tithe: deposits into her second tithe account that match what's still to move.
 export function titheMoveHintsFor(owed, used) {
@@ -112,15 +149,27 @@ function limitBar(x) {
     <div class="muted small">${esc(usd(Math.max(0, x.balance)))} of ${esc(usd(x.limit))} · ${x.left >= 0 ? `${esc(usd(x.left))} left` : `${esc(usd(-x.left))} over`}</div></div>`;
 }
 const roleText = (x) => (x.role === 'pay' ? 'Paycheck goes here' : x.role === 'tithe' ? 'Second tithe account' : '');
+function checkRow(c) {
+  const d = c.data, done = d.status === 'cleared';
+  return `<button class="evrow" data-act="ckPage" data-id="${esc(c.id)}"><span class="what">${esc(checks.checkTitle(d))}<div class="muted small" style="font-weight:400">${done ? `Taken out ${esc(dayInText(d.clearedOn))}${d.tx?.pending ? ' (pending at the bank)' : ''}` : `Written ${esc(shortDay(d.written).slice(0, 9))}${d.note ? ' · ' + esc(d.note) : ''}`}</div></span><span class="money">${esc(usd2(d.amount))}</span></button>`;
+}
+// The checks part of an account that's open: Not taken out yet, + I wrote a check, Taken out.
+function registerHtml(x) {
+  const r = checks.registerOf(st.checks || [], today(), x.a.id);
+  return `<p class="label" style="margin:0.6rem 0 0.3rem">Not taken out yet</p>${r.open.length ? r.open.map(checkRow).join('') : '<div class="muted small">No checks or charges waiting.</div>'}
+    ${canEdit() ? `<button class="btn2" data-act="ckAdd" data-acct="${esc(x.a.id)}" style="margin-top:0.4rem">${icon('plus', 20)} I wrote a check</button>` : ''}
+    ${r.cleared.length ? `<p class="label" style="margin:0.6rem 0 0.3rem">Taken out</p>${r.cleared.map(checkRow).join('')}` : ''}`;
+}
 function rowHtml(x) {
-  const open = st.bankOpen === x.a.id, p = x.problem;
+  const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
   return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${esc(x.a.id)}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
-    <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
+    <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : owe >= 0.01 ? `${esc(usd2(checks.toSpend(x.balance, owe)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
+    ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} at the bank · ${esc(usd2(owe))} in checks not taken out yet</div>` : ''}
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div>${limitBar(x)}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'This bank needs a look.')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Fix it</button></div>` : ''}
-    ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
       ${x.kind === 'card' ? `<label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
         <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" autocomplete="off" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (x.limit ? String(x.limit) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${esc(x.a.id)}">Save</button></div>
         <span class="muted small">Your bank doesn't send it, so type it from your statement. Leave it empty to take it off.</span></label>` : ''}
@@ -157,6 +206,49 @@ function askHtml(x) {
     ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" autocomplete="off" placeholder="For example Old accounts" value="${esc(st.bankGroupText || '')}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${esc(x.a.id)}">Save</button></div>` : ''}
     <span class="small muted">Accounts under a label fold away at the bottom, so the ones you use stay on top. They still count in the total.</span></section>`;
 }
+// Checks written over 60 days ago and still not taken out, and checks on an account this phone
+// doesn't know any more (a bank connected again gives its accounts new ids).
+function checksNotes(v) {
+  const t = today(), old = checks.oldChecks(st.checks || [], t);
+  const lost = checks.lostChecks(st.checks || [], v.banks.map((x) => x.a.id));
+  return `${old.filter((c) => !lost.includes(c)).map((c) => `<button class="note" data-act="ckPage" data-id="${esc(c.id)}" style="display:block;width:100%;text-align:left;font:inherit;color:inherit">${esc(checks.checkTitle(c.data).replace(' · ', ' to '))} still hasn't been taken out (written ${esc(shortDay(c.data.written).slice(4, 9))}).</button>`).join('')}
+    ${lost.length ? `<section class="card note stack"><strong>Checks with no account</strong>${lost.map(checkRow).join('')}<span class="small">Tap one to pick the account it comes out of.</span></section>` : ''}`;
+}
+
+// ---------- a check: write one down, or see one ----------
+const bankAccts = () => (st.bankSnap ? bankChoices() : []);
+export function ckAddHtml() {
+  const x = st.ckDraft, accts = bankAccts();
+  const names = [...new Set([...(st.bills || []).map((r) => r.data.name), ...(st.checks || []).map((c) => c.data.to).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  return `<main class="screen">
+    <section class="card stack"><p class="label" style="margin:0">How much</p><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="ckPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${accts.length > 1 ? `<section class="card stack"><p class="label" style="margin:0">Comes out of</p><div class="chips">${accts.map((a) => `<button class="chip" data-act="ckAcct" data-acct="${esc(a.id)}" aria-pressed="${x.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></section>` : ''}
+    <label class="stack"><span class="label">To (optional)</span><input class="input" data-ckf="to" list="ckNames" maxlength="40" autocomplete="off" placeholder="For example Church" value="${esc(x.to)}"><datalist id="ckNames">${names.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></label>
+    <label class="stack"><span class="label">Check number (optional)</span><input class="input" data-ckf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1042" value="${esc(x.checkNo)}"></label>
+    <label class="stack"><span class="label">Written</span><input class="input" type="date" data-ckf="written" value="${esc(x.written)}" max="${esc(today())}"></label>
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" data-ckf="note" maxlength="60" autocomplete="off" value="${esc(x.note)}"></label>
+    <p class="muted small" style="margin:0">Anything else that will come out but hasn't yet, like a bill you paid by mail, goes here too.</p>
+    ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="ckSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
+    <button class="btn2" data-act="go" data-to="balances">Cancel</button></main>`;
+}
+export function ckPageHtml() {
+  const c = (st.checks || []).find((x) => x.id === st.ckId);
+  if (!c) return '<main class="screen"><p>This check was removed.</p><button class="btn2" data-act="go" data-to="balances">Back</button></main>';
+  const d = c.data, accts = bankAccts(), here = accts.find((a) => a.id === d.acct);
+  const kv = (k, v) => (v ? `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>` : '');
+  return `<main class="screen">
+    <section class="card"><div class="kv total"><span>${esc(checks.checkTitle(d))}</span><span class="money">${esc(usd2(d.amount))}</span></div>
+      ${kv('Written', shortDay(d.written))}${kv('Comes out of', here?.label || (accts.length ? 'No account' : ''))}${kv('Note', d.note)}
+      ${d.status === 'cleared' ? `${kv('Taken out', shortDay(d.clearedOn))}${d.auto ? `<p class="muted small" style="margin:0.4rem 0 0">Your bank shows it${d.tx?.pending ? ' (pending)' : ''}, so Lifehack marked it.</p>` : ''}` : ''}</section>
+    ${canEdit() && !here && accts.length && d.status === 'pending' ? `<section class="card note stack"><strong>Which account does it come out of?</strong><div class="chips">${accts.map((a) => `<button class="chip" data-act="ckMove" data-acct="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div></section>` : ''}
+    ${canEdit() ? d.status === 'pending' ? `<button class="btn main" data-act="ckClear">It's taken out</button><button class="btn2" data-act="ckCancel">Cancel this check</button><p class="muted small" style="margin:0">Cancel it if you tore it up, or it was never cashed.</p>`
+      : d.auto ? '<button class="btn2" data-act="ckNot">Not this one</button><p class="muted small" style="margin:0">If that charge at your bank wasn\'t this check, tap Not this one. It goes back to Not taken out yet.</p>'
+      : '<button class="btn2" data-act="ckNot">It\'s not taken out yet</button>' : ''}
+    <button class="btn2" data-act="go" data-to="balances">Back</button></main>`;
+}
 function connectHtml(s) {
   if (s && !s.ready) return `<main class="screen"><p>Bank balances aren't set up yet. Jen needs to add the bank key first.</p><button class="btn2" data-act="go" data-to="money">Back</button></main>`;
   return `<main class="screen">
@@ -188,7 +280,8 @@ export function balancesHtml() {
     ${ask ? askHtml(ask) : ''}
     ${st.bankSnap ? `<p class="muted" style="margin:0">Checked ${esc(when(st.bankSnap.fetchedAt))}</p>` : `<p>Your balances come at the next check${s.nextCheckAt ? `, about ${esc(when(s.nextCheckAt))}` : ''}. Or tap Check now.</p>`}
     ${st.bankBroken ? '<p class="bad">This phone couldn’t open your balances. Tap Check now to get a new copy.</p>' : ''}
-    ${v ? `${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>`
+    ${v && tab === 'bank' ? checksNotes(v) : ''}
+    ${v ? `${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${afterChecks(v) != null ? `<div class="kv"><span>After checks</span><strong class="money">${usd2(afterChecks(v))}</strong></div>` : ''}${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.owing.map(rowHtml).join('')}${v.noBalance.length ? foldHtml('zero', 'No balance', v.noBalance, 0, 'card') : ''}${v.cards.length ? '' : '<p class="muted">No cards.</p>'}</section>`}
     ${v.general.map((m) => `<p class="note">${esc(m)}</p>`).join('')}
     ${v.hidden.filter(mine).length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.filter(mine).map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}` : ''}
@@ -250,6 +343,39 @@ async function matchAs(acct, to, group) {
 export async function balancesAction(act, b) {
   const d = b.dataset, token = () => store.getMeta('token');
   switch (act) {
+    case 'ckAdd': {
+      if (!canEdit()) { toast(VIEW_ONLY); return true; }
+      st.ckDraft = { acct: d.acct || '', pad: '', to: '', checkNo: '', written: today(), note: '' };
+      set({ screen: 'ckAdd', msg: '' }); return true;
+    }
+    case 'ckPad': st.ckDraft.pad = padPress(st.ckDraft.pad || '', d.k); render(); return true;
+    case 'ckAcct': st.ckDraft.acct = d.acct; render(); return true;
+    case 'ckSave': {
+      const x = st.ckDraft, { data, error } = checks.cleanCheck({ ...x, amount: x.pad }, today());
+      if (error) { set({ msg: error }); return true; }
+      const id = await putCheck(null, data);
+      st.ckDraft = null; st.bankOpen = data.acct;
+      set({ screen: 'balances', msg: '' });
+      offerUndo(`Saved ${checks.checkTitle(data)}: ${usd2(data.amount)}.`, async () => { await store.remove(id); st.checks = st.checks.filter((c) => c.id !== id); });
+      autoClear().catch(() => {});
+      return true;
+    }
+    case 'ckPage': st.ckId = d.id; set({ screen: 'ckPage', msg: '' }); return true;
+    case 'ckClear': case 'ckCancel': case 'ckNot': case 'ckMove': {
+      const c = (st.checks || []).find((x) => x.id === st.ckId);
+      if (!c) return true;
+      const was = c.data;
+      const data = act === 'ckClear' ? { ...was, status: 'cleared', clearedOn: today(), auto: false, tx: null }
+        : act === 'ckCancel' ? { ...was, status: 'cancelled' }
+        : act === 'ckMove' ? { ...was, acct: d.acct }
+        : { ...was, status: 'pending', clearedOn: '', auto: false, tx: null, notTx: was.tx ? [...(was.notTx || []), was.tx.key] : was.notTx || [] };
+      await putCheck(c.id, data);
+      st.bankOpen = data.acct;
+      set({ screen: act === 'ckMove' ? 'ckPage' : 'balances', msg: '' });
+      const words = { ckClear: 'Marked taken out.', ckCancel: 'Cancelled.', ckNot: 'Back to Not taken out yet.', ckMove: 'Saved.' }[act];
+      offerUndo(`${checks.checkTitle(data)}: ${words}`, async () => { await putCheck(c.id, was); });
+      return true;
+    }
     case 'bankReload': st.bankErr = ''; st.bankAt = 0; fetchBank({ force: true }); render(); return true;
     // SimpleFIN's own site, in a new tab: where she signs in to a bank again, renews, or makes a token.
     case 'bankSite': window.open(SIMPLEFIN, '_blank', 'noopener'); return true;
@@ -314,7 +440,9 @@ export const section = {
   load: loadLinks,
   screens: {
     balances: { tab: 'more', draw: () => withMenu(st.bankState && !st.bankState.connected ? 'Connect my banks' : 'Balances', 'money', balancesHtml(), 'money') },
+    ckAdd: { tab: 'more', draw: () => withMenu('I wrote a check', 'money', ckAddHtml(), 'balances') },
+    ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), 'balances') },
   },
   act: balancesAction,
-  edits: ['bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain', 'bankGroupNew', 'bankGroupSave', 'bankLimit'],
+  edits: ['ckAdd', 'ckSave', 'ckClear', 'ckCancel', 'ckNot', 'ckMove', 'bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain', 'bankGroupNew', 'bankGroupSave', 'bankLimit'],
 };

@@ -1,19 +1,60 @@
 // Cash envelopes (Jen, Nov 29): cash she keeps at home for different things (an emergency fund,
 // gifts), each with how much is in it. One marked For second tithe counts in her second tithe.
+// Envelope history (Nov 29, docs/MONEY-PROFILE-PLAN.md part 2): each envelope has its own page
+// with Put money in, Take money out, I counted it, and every line with the date and her note.
 // Part of the screens (public/js/app.js is the router). The math is in core/cash.js.
 import * as store from '../core/store.js';
 import * as cash from '../core/cash.js';
-import { usd2 } from '../core/money.js';
+import { padPress, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
-import { canEdit, esc, offerUndo, set, st, toast, VIEW_ONLY, withMenu } from './ui.js';
+import { canEdit, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, withMenu } from './ui.js';
 
 export async function loadCash() {
   st.cash = await store.all('cash');
+  st.cashMoves = await store.all('cash_moves');
 }
-const list = () => (st.cash || []).map((r) => r.data);
+const moves = () => st.cashMoves || [];
+export const envAmount = (r) => cash.amountOf(r, moves());
+const list = () => cash.withAmounts(st.cash || [], moves());
 export const cashTotal = () => cash.cashTotal(list());
-// Her second tithe envelopes, for Tithes: [{ id, name, amount }]
-export const titheEnvelopes = () => (st.cash || []).filter((r) => r.data.tithe).map((r) => ({ id: r.id, ...r.data }));
+// Her second tithe envelopes, for Tithes: [{ id, name, tithe, amount }]
+export const titheEnvelopes = () => list().filter((e) => e.tithe);
+const dayText = (iso) => shortDay(iso).slice(0, 9); // "Tue 12/01"
+
+// ---- writing lines (Tithes uses these too) ----
+// Keeps the envelope record's amount in step, for a phone still on an older version.
+async function syncAmount(r) {
+  const amount = envAmount(r);
+  if (Math.abs((r.data.amount || 0) - amount) < 0.005) return;
+  const data = { ...r.data, amount };
+  await store.put('cash', data, { id: r.id });
+  st.cash = (st.cash || []).map((x) => (x.id === r.id ? { ...x, data } : x));
+}
+const keep = (rec) => { st.cashMoves = [...moves().filter((m) => m.id !== rec.id), rec]; };
+// Adds a line to an envelope. Its first line also writes the "Starting amount" it had.
+export async function addMove(r, data, { id } = {}) {
+  const start = cash.startMove(r, moves(), today());
+  if (start) { await store.put('cash_moves', start.data, { id: start.id, date: start.data.date }); keep({ ...start, table: 'cash_moves', date: start.data.date }); }
+  const mid = await store.put('cash_moves', data, { id, date: data.date });
+  keep({ id: mid, table: 'cash_moves', date: data.date, data });
+  await syncAmount(r);
+  return mid;
+}
+export async function removeMove(id) {
+  const m = moves().find((x) => x.id === id);
+  if (!m) return null;
+  await store.remove(id);
+  st.cashMoves = moves().filter((x) => x.id !== id);
+  const r = (st.cash || []).find((x) => x.id === m.data.env);
+  if (r) await syncAmount(r);
+  return m;
+}
+export async function restoreMove(m) {
+  await store.put('cash_moves', m.data, { id: m.id, date: m.data.date });
+  keep(m);
+  const r = (st.cash || []).find((x) => x.id === m.data.env);
+  if (r) await syncAmount(r);
+}
 
 // The Cash card on Money: the total, or "Add your cash".
 export function cashCardHtml() {
@@ -23,71 +64,187 @@ export function cashCardHtml() {
 }
 
 export function cashHtml() {
-  const rows = cash.sortEnvelopes(st.cash || []).map((r) => `<button class="evrow" data-act="envOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}${r.data.tithe ? '<div class="muted small" style="font-weight:400">For second tithe</div>' : ''}</span><span class="money">${esc(usd2(r.data.amount))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const rows = cash.sortEnvelopes(st.cash || []).map((r) => `<button class="evrow" data-act="envPage" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}${r.data.tithe ? '<div class="muted small" style="font-weight:400">For second tithe</div>' : ''}</span><span class="money">${esc(usd2(envAmount(r)))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return `<main class="screen">
     <section class="card">${rows ? `${rows}<div class="kv total"><span>Cash</span><span class="money">${esc(usd2(cashTotal()))}</span></div>` : '<p class="muted" style="margin:0">No envelopes yet.</p>'}</section>
     ${canEdit() && (st.cash || []).length < cash.MAX_ENVELOPES ? `<button class="btn main" data-act="envOpen">${icon('plus', 24)} Add an envelope</button>` : ''}
-    <p class="muted small">Cash you keep at home, in envelopes for different things. Tap one to change how much is in it. Mark one For second tithe, and it counts in your second tithe with your second tithe account.</p></main>`;
+    <p class="muted small">Cash you keep at home, in envelopes for different things. Tap one to put money in, take it out, or see its history. Mark one For second tithe, and it counts in your second tithe with your second tithe account.</p></main>`;
+}
+
+// One envelope: how much is in it, the two big buttons, and its history.
+export function envPageHtml() {
+  const r = (st.cash || []).find((x) => x.id === st.envId);
+  if (!r) return '<main class="screen"><p>This envelope was removed.</p><button class="btn2" data-act="go" data-to="cash">Back</button></main>';
+  const lines = cash.movesOf(r.id, moves()).filter((m) => !(m.data.start && !m.data.amount));
+  const old = !moves().some((m) => m.data.env === r.id) && r.data.amount;
+  const row = (m) => `<button class="evrow" data-act="envLine" data-id="${esc(m.id)}" ${canEdit() ? '' : 'disabled'}><span class="what">${esc(dayText(m.data.date))}<div class="muted small" style="font-weight:400">${esc(m.data.note || (m.data.amount > 0 ? 'Put in' : 'Took out'))}</div></span><span class="money">${m.data.amount > 0 ? '+' : '−'}${esc(usd2(Math.abs(m.data.amount)))}</span></button>`;
+  return `<main class="screen">
+    <section class="card stack" style="text-align:center"><p class="label" style="margin:0">${r.data.tithe ? 'For second tithe' : 'In it now'}</p><div class="amount money">${esc(usd2(envAmount(r)))}</div></section>
+    ${canEdit() ? `<div class="row"><button class="btn main" style="flex:1" data-act="envMove" data-dir="in">${icon('plus', 22)} Put money in</button><button class="btn main" style="flex:1" data-act="envMove" data-dir="out">Take money out</button></div>` : ''}
+    <section class="card"><p class="label">History</p>${lines.length ? lines.map(row).join('') : old ? `<div class="kv"><span>Starting amount</span><span class="money">${esc(usd2(r.data.amount))}</span></div>` : '<p class="muted" style="margin:0">Nothing put in or taken out yet.</p>'}</section>
+    ${canEdit() ? `<button class="btn2" data-act="envCount">I counted it</button>
+    <button class="btn2" data-act="envOpen" data-id="${esc(r.id)}">Change name or second tithe</button>` : ''}
+    <button class="btn2" data-act="go" data-to="cash">Back</button></main>`;
+}
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+const pad = (act) => `<div class="numpad">${KEYS.map((k) => `<button data-act="${act}" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>`;
+// Put money in or take money out: the number pad, when, and a note.
+export function envMoveHtml() {
+  const x = st.envMv, r = (st.cash || []).find((e) => e.id === x.env);
+  return `<main class="screen">
+    <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>${pad('envPad')}
+      <p class="muted small" style="margin:0">${esc(r?.data.name || '')}: ${esc(usd2(r ? envAmount(r) : 0))} now.</p></section>
+    <label class="stack"><span class="label">When</span><input class="input" type="date" data-mvf="date" value="${esc(x.date)}" max="${esc(today())}"></label>
+    <label class="stack"><span class="label">Note (optional)</span><input class="input" data-mvf="note" maxlength="60" autocomplete="off" placeholder="${x.dir === 'in' ? 'For example From payday' : 'For example Birthday card'}" value="${esc(x.note)}"></label>
+    ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="envMoveSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
+    <button class="btn2" data-act="envPage" data-id="${esc(x.env)}">Cancel</button></main>`;
+}
+// "I counted it": what's really there.
+export function envCountHtml() {
+  const x = st.envMv, r = (st.cash || []).find((e) => e.id === x.env);
+  return `<main class="screen">
+    <p>Count the cash in ${esc(r?.data.name || 'it')} and type what's really there. Lifehack adds the difference to the history, so it always adds up.</p>
+    <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>${pad('envPad')}
+      <p class="muted small" style="margin:0">Lifehack has ${esc(usd2(r ? envAmount(r) : 0))}.</p></section>
+    ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="envCountSave">Save</button>
+    <button class="btn2" data-act="envPage" data-id="${esc(x.env)}">Cancel</button></main>`;
+}
+// One line of the history: change its note, or delete it.
+export function envLineHtml() {
+  const m = moves().find((x) => x.id === st.envLineId);
+  if (!m) return '<main class="screen"><p>This line was deleted.</p><button class="btn2" data-act="go" data-to="cash">Back</button></main>';
+  const linked = !!m.data.from, start = !!m.data.start;
+  return `<main class="screen">
+    <section class="card"><div class="kv"><span>${esc(dayText(m.data.date))}</span><strong class="money">${m.data.amount > 0 ? '+' : '−'}${esc(usd2(Math.abs(m.data.amount)))}</strong></div></section>
+    ${start ? `<p class="muted">This is how much was in it when its history started.${canEdit() ? ' If it was wrong, tap I counted it on the envelope.' : ''}</p>`
+    : `<label class="stack"><span class="label">Note</span><input class="input" data-mvf="note" maxlength="60" autocomplete="off" value="${esc(st.envMv?.note ?? m.data.note)}"></label>
+    <button class="btn main" data-act="envLineSave">Save</button>
+    ${linked ? '<p class="muted small">This came from a second tithe expense. To put the cash back, delete that expense on Tithes.</p>' : '<button class="btn2" data-act="envLineDelete">Delete this line</button>'}`}
+    <button class="btn2" data-act="envPage" data-id="${esc(m.data.env)}">Back</button></main>`;
 }
 
 export function envEditHtml() {
   const d = st.envDraft;
   return `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" data-envf="name" maxlength="30" autocomplete="off" placeholder="For example Emergency fund" value="${esc(d.name)}"></label>
-    <label class="stack"><span class="label">How much cash is in it</span><input class="input money" data-envf="amount" inputmode="decimal" autocomplete="off" placeholder="For example 200" value="${esc(d.amount)}"></label>
+    ${d.id ? '' : `<label class="stack"><span class="label">How much cash is in it now</span><input class="input money" data-envf="amount" inputmode="decimal" autocomplete="off" placeholder="For example 200" value="${esc(d.amount)}"></label>`}
     <section class="card stack"><p class="label" style="margin:0">Is it for second tithe?</p>
       <div class="row seg" role="group" aria-label="For second tithe"><button class="chip" data-act="envTithe" data-v="1" aria-pressed="${!!d.tithe}">Yes, second tithe</button><button class="chip" data-act="envTithe" data-v="" aria-pressed="${!d.tithe}">No</button></div>
       <p class="muted small" style="margin:0">Second tithe cash counts in your second tithe, with your second tithe account.</p></section>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
-    <button class="btn2" data-act="go" data-to="cash">Cancel</button></main>`;
+    <button class="btn2" data-act="${d.id ? 'envPage' : 'go'}" data-id="${esc(d.id || '')}" data-to="cash">Cancel</button></main>`;
 }
 
 export async function cashAction(act, b) {
   const d = b.dataset;
   switch (act) {
     case 'cashOpen': st.cashBack = d.back || 'money'; set({ screen: 'cash', msg: '' }); return true;
+    case 'envPage': st.envId = d.id; st.envMv = null; set({ screen: 'envPage', msg: '' }); return true;
     case 'envOpen': {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
       const r = (st.cash || []).find((x) => x.id === d.id);
-      st.envDraft = r ? { id: r.id, name: r.data.name, amount: String(r.data.amount), tithe: !!r.data.tithe } : { id: null, name: '', amount: '', tithe: false };
+      st.envDraft = r ? { id: r.id, name: r.data.name, amount: String(envAmount(r)), tithe: !!r.data.tithe } : { id: null, name: '', amount: '', tithe: false };
       set({ screen: 'envEdit', msg: '' }); return true;
     }
     case 'envTithe': st.envDraft.tithe = !!d.v; set({}); return true;
     case 'envSave': {
       const x = st.envDraft, others = (st.cash || []).filter((r) => r.id !== x.id).map((r) => r.data);
-      const { data, error } = cash.cleanEnvelope(x, others);
-      if (error) { set({ msg: error }); return true; }
       const was = (st.cash || []).find((r) => r.id === x.id);
+      const { data, error } = cash.cleanEnvelope({ ...x, amount: was ? envAmount(was) : x.amount }, others);
+      if (error) { set({ msg: error }); return true; }
       const id = await store.put('cash', data, { id: x.id || undefined });
-      st.cash = [...(st.cash || []).filter((r) => r.id !== id), { id, table: 'cash', data }];
-      st.envDraft = null;
-      set({ screen: 'cash', msg: '' });
-      offerUndo(`Saved ${data.name}: ${usd2(data.amount)}.`, async () => {
+      const rec = { id, table: 'cash', data };
+      st.cash = [...(st.cash || []).filter((r) => r.id !== id), rec];
+      // A new envelope's history starts with the cash she typed.
+      if (!was && data.amount) { const s = cash.startMove(rec, moves(), today()); await store.put('cash_moves', s.data, { id: s.id, date: s.data.date }); keep({ ...s, table: 'cash_moves', date: s.data.date }); }
+      st.envDraft = null; st.envId = id;
+      set({ screen: was ? 'envPage' : 'cash', msg: '' });
+      offerUndo(`Saved ${data.name}${was ? '' : `: ${usd2(data.amount)}`}.`, async () => {
         if (was) { await store.put('cash', was.data, { id }); st.cash = st.cash.map((r) => (r.id === id ? was : r)); }
-        else { await store.remove(id); st.cash = st.cash.filter((r) => r.id !== id); }
+        else { await store.remove(id); st.cash = st.cash.filter((r) => r.id !== id); await removeMove(cash.startId(id)); }
       });
       return true;
     }
     case 'envRemove': {
       const r = (st.cash || []).find((x) => x.id === st.envDraft?.id);
       if (!r) return true;
+      const gone = moves().filter((m) => m.data.env === r.id);
       await store.remove(r.id); st.cash = st.cash.filter((x) => x.id !== r.id); st.envDraft = null;
+      for (const m of gone) await store.remove(m.id);
+      st.cashMoves = moves().filter((m) => m.data.env !== r.id);
       set({ screen: 'cash', msg: '' });
-      offerUndo(`Removed ${r.data.name}.`, async () => { await store.put('cash', r.data, { id: r.id }); st.cash = [...st.cash, r]; });
+      offerUndo(`Removed ${r.data.name}.`, async () => { await store.put('cash', r.data, { id: r.id }); st.cash = [...st.cash, r]; for (const m of gone) await restoreMove(m); });
+      return true;
+    }
+    // ---- history ----
+    case 'envMove': st.envMv = { env: st.envId, dir: d.dir, pad: '', date: today(), note: '' }; set({ screen: 'envMove', msg: '' }); return true;
+    case 'envCount': st.envMv = { env: st.envId, pad: '' }; set({ screen: 'envCount', msg: '' }); return true;
+    case 'envPad': st.envMv.pad = padPress(st.envMv.pad || '', d.k); render(); return true;
+    case 'envMoveSave': {
+      const x = st.envMv, r = (st.cash || []).find((e) => e.id === x.env);
+      if (!r) return true;
+      const { data, error } = cash.cleanMove({ env: r.id, dir: x.dir, amount: x.pad, date: x.date > today() ? today() : x.date, note: x.note }, envAmount(r));
+      if (error) { set({ msg: error }); return true; }
+      const id = await addMove(r, data);
+      st.envMv = null;
+      set({ screen: 'envPage', msg: '' });
+      offerUndo(`${data.amount > 0 ? 'Put' : 'Took'} ${usd2(Math.abs(data.amount))} ${data.amount > 0 ? 'in' : 'out of'} ${r.data.name}. ${usd2(envAmount(r))} in it now.`, async () => { await removeMove(id); });
+      return true;
+    }
+    case 'envCountSave': {
+      const x = st.envMv, r = (st.cash || []).find((e) => e.id === x.env);
+      if (!r) return true;
+      const c = cash.countedMove({ env: r.id, counted: x.pad, date: today() }, envAmount(r));
+      if (c.error) { set({ msg: c.error }); return true; }
+      st.envMv = null;
+      if (c.same) { set({ screen: 'envPage', msg: '' }); toast(`That's right: ${usd2(envAmount(r))}.`); return true; }
+      const id = await addMove(r, c.data);
+      set({ screen: 'envPage', msg: '' });
+      offerUndo(`Counted: ${c.data.amount > 0 ? '+' : '−'}${usd2(Math.abs(c.data.amount))}. ${usd2(envAmount(r))} in it now.`, async () => { await removeMove(id); });
+      return true;
+    }
+    case 'envLine': {
+      if (!canEdit()) { toast(VIEW_ONLY); return true; }
+      const m = moves().find((x) => x.id === d.id);
+      st.envLineId = d.id; st.envMv = { note: m?.data.note || '' };
+      set({ screen: 'envLine', msg: '' }); return true;
+    }
+    case 'envLineSave': {
+      const m = moves().find((x) => x.id === st.envLineId);
+      if (!m) return true;
+      const data = { ...m.data, note: String(st.envMv?.note || '').trim().replace(/\s+/g, ' ').slice(0, 60) };
+      await store.put('cash_moves', data, { id: m.id, date: data.date }); keep({ ...m, data });
+      st.envMv = null; st.envId = m.data.env;
+      set({ screen: 'envPage', msg: '' }); toast('Saved.'); return true;
+    }
+    case 'envLineDelete': {
+      const m = moves().find((x) => x.id === st.envLineId);
+      if (!m || m.data.from || m.data.start) return true;
+      await removeMove(m.id); st.envMv = null; st.envId = m.data.env;
+      set({ screen: 'envPage', msg: '' });
+      offerUndo(`Deleted the ${usd2(Math.abs(m.data.amount))} line.`, async () => { await restoreMove(m); });
       return true;
     }
   }
   return false;
 }
 
+const envName = () => (st.cash || []).find((x) => x.id === st.envId)?.data.name || 'Envelope';
 export const section = {
   load: loadCash,
   screens: {
     cash: { tab: 'more', draw: () => withMenu('Cash', 'money', cashHtml(), st.cashBack || 'money') },
-    envEdit: { tab: 'more', draw: () => withMenu(st.envDraft?.id ? 'Change envelope' : 'Add an envelope', 'money', envEditHtml(), 'cash') },
+    envPage: { tab: 'more', draw: () => withMenu(envName(), 'money', envPageHtml(), 'cash') },
+    envMove: { tab: 'more', draw: () => withMenu(st.envMv?.dir === 'in' ? 'Put money in' : 'Take money out', 'money', envMoveHtml(), 'envPage') },
+    envCount: { tab: 'more', draw: () => withMenu('I counted it', 'money', envCountHtml(), 'envPage') },
+    envLine: { tab: 'more', draw: () => withMenu(envName(), 'money', envLineHtml(), 'envPage') },
+    envEdit: { tab: 'more', draw: () => withMenu(st.envDraft?.id ? 'Change envelope' : 'Add an envelope', 'money', envEditHtml(), st.envDraft?.id ? 'envPage' : 'cash') },
   },
   act: cashAction,
-  edits: ['envSave', 'envRemove', 'envTithe'],
+  edits: ['envSave', 'envRemove', 'envTithe', 'envMove', 'envCount', 'envMoveSave', 'envCountSave', 'envLineSave', 'envLineDelete'],
 };
