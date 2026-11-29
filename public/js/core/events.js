@@ -3,7 +3,7 @@
 // done, cancelled or moved (Fix 9).
 //
 // event = {
-//   kind: 'appointment' | 'event' | 'item',
+//   kind: 'appointment' | 'event' | 'item' (shown as Reminder: things at home, Jen, Nov 29),
 //   title, date: 'YYYY-MM-DD' (first one), time: 'HH:MM' | '' (all day),
 //   repeat: null | { freq, interval?, byMonthDay? },   // anchor is always `date`
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
@@ -18,7 +18,7 @@ import { addDays, weekday } from './dates.js';
 export const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
   { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
-  { id: 'item', label: 'Something to do', hint: 'Take out the trash, call someone' },
+  { id: 'item', label: 'Reminder', hint: 'Things at home: trash day, call someone' },
 ];
 
 // The repeat choices on the Add screen.

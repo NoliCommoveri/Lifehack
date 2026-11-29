@@ -4,7 +4,7 @@
 import { expand } from './events.js';
 import { addDays, localToUtc, formatTime } from './dates.js';
 
-const WORD = { appointment: 'Appointment', event: 'Event', item: 'Something to do' };
+const WORD = { appointment: 'Appointment', event: 'Event', item: 'Reminder' };
 
 export function buildReminders(events, today, timeZone, now = Date.now(), days = 30) {
   const out = [];

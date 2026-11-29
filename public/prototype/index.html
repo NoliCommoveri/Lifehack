@@ -326,14 +326,15 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .rdgopen { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0 0 0.6rem; }
 .rdgopen .btn2 { flex: 0 0 auto; padding: 0 1rem; }
 /* Calendar: dots coloured by kind, and a key under the month. */
-:root { --dot-appt: var(--accent); --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
-:root[data-theme="dark"] { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
+:root { --dot-appt: var(--accent); --dot-rem: #6B7A2E; --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
+:root[data-theme="dark"] { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
 .month .dots3 { display: flex; gap: 0.15rem; justify-content: center; min-height: 0.4rem; }
 .month .dot.appt, .dotkey .dot.appt { background: var(--dot-appt); }
 .month .dot.bill, .dotkey .dot.bill { background: var(--dot-bill); }
 .month .dot.bday, .dotkey .dot.bday { background: var(--dot-bday); }
 .month .dot.holy, .dotkey .dot.holy { background: var(--dot-holy); }
+.month .dot.rem, .dotkey .dot.rem { background: var(--dot-rem); }
 .dotkey { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: var(--text-sm); color: var(--muted); }
 .dotkey > span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dotkey .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
@@ -1501,7 +1502,7 @@ function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
 // done, cancelled or moved (Fix 9).
 //
 // event = {
-//   kind: 'appointment' | 'event' | 'item',
+//   kind: 'appointment' | 'event' | 'item' (shown as Reminder: things at home, Jen, Nov 29),
 //   title, date: 'YYYY-MM-DD' (first one), time: 'HH:MM' | '' (all day),
 //   repeat: null | { freq, interval?, byMonthDay? },   // anchor is always `date`
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
@@ -1514,7 +1515,7 @@ function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
 const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
   { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
-  { id: 'item', label: 'Something to do', hint: 'Take out the trash, call someone' },
+  { id: 'item', label: 'Reminder', hint: 'Things at home: trash day, call someone' },
 ];
 
 // The repeat choices on the Add screen.
@@ -2435,7 +2436,7 @@ const TYPES = [
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
   { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
-  { name: 'Type my own', ic: 'list', tint: 't-green', reasons: null },
+  { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
 ];
 // Bible study: every book with its chapter count.
 const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
@@ -2989,8 +2990,8 @@ function weekHtml() {
 }
 
 // Month dots, coloured by kind. A day shows one dot for each kind it has.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
-const DOT_OF = { event: 'appt', own: 'appt', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_OF = { event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -3023,7 +3024,7 @@ S.add = () => {
   if (a.step === 0) {
     body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="addType" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
   } else if (a.step === 1) {
-    if (a.type === 'Type my own') {
+    if (a.type === 'Reminder') {
       body = `<label class="stack"><span class="label">What is it?</span><input id="ownTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…"></label>
         <p class="muted small">You type it once. After that it's a choice in the list.</p>
         <span class="label">How often?</span><div class="chips">${['One time', 'Every week', 'Every 2 weeks', 'Every month'].map((r) => `<button class="chip" data-act="ownRepeat" data-r="${r}" aria-pressed="${a.repeat === r}">${r}</button>`).join('')}</div>
@@ -4517,7 +4518,7 @@ root.addEventListener('click', (e) => {
     case 'addReason': addTap(); a.reason = d.r; a.step = 3; return render();
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
-    case 'addBack': a.step = a.type === 'Type my own' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
+    case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
     case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
@@ -4731,7 +4732,7 @@ function saveContact() {
 
 function saveAdd() {
   const a = st.add;
-  if (a.type === 'Type my own') {
+  if (a.type === 'Reminder') {
     const rule = { 'Every week': { freq: 'weekly' }, 'Every 2 weeks': { freq: 'weekly', interval: 2 }, 'Every month': { freq: 'monthly' } }[a.repeat] || { freq: 'once' };
     st.own.push({ id: 'o' + Date.now(), title: a.title, rule: { ...rule, anchor: a.day }, time: a.time || '09:00' });
     a.summary = `${a.title} · ${describe(rule)}`;

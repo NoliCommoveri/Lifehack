@@ -38,7 +38,7 @@ const TYPES = [
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
   { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
-  { name: 'Type my own', ic: 'list', tint: 't-green', reasons: null },
+  { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
 ];
 // Bible study: every book with its chapter count.
 const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
@@ -592,8 +592,8 @@ function weekHtml() {
 }
 
 // Month dots, coloured by kind. A day shows one dot for each kind it has.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
-const DOT_OF = { event: 'appt', own: 'appt', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_OF = { event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -626,7 +626,7 @@ S.add = () => {
   if (a.step === 0) {
     body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="addType" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
   } else if (a.step === 1) {
-    if (a.type === 'Type my own') {
+    if (a.type === 'Reminder') {
       body = `<label class="stack"><span class="label">What is it?</span><input id="ownTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…"></label>
         <p class="muted small">You type it once. After that it's a choice in the list.</p>
         <span class="label">How often?</span><div class="chips">${['One time', 'Every week', 'Every 2 weeks', 'Every month'].map((r) => `<button class="chip" data-act="ownRepeat" data-r="${r}" aria-pressed="${a.repeat === r}">${r}</button>`).join('')}</div>
@@ -2120,7 +2120,7 @@ root.addEventListener('click', (e) => {
     case 'addReason': addTap(); a.reason = d.r; a.step = 3; return render();
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
-    case 'addBack': a.step = a.type === 'Type my own' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
+    case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
     case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
@@ -2334,7 +2334,7 @@ function saveContact() {
 
 function saveAdd() {
   const a = st.add;
-  if (a.type === 'Type my own') {
+  if (a.type === 'Reminder') {
     const rule = { 'Every week': { freq: 'weekly' }, 'Every 2 weeks': { freq: 'weekly', interval: 2 }, 'Every month': { freq: 'monthly' } }[a.repeat] || { freq: 'once' };
     st.own.push({ id: 'o' + Date.now(), title: a.title, rule: { ...rule, anchor: a.day }, time: a.time || '09:00' });
     a.summary = `${a.title} · ${describe(rule)}`;

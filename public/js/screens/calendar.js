@@ -106,7 +106,7 @@ function weekHtml() {
 // '11/29' in a heading; the year is in each day below.
 export const mdyShort = (iso) => shortDay(iso).slice(4, 9);
 // The month's dots, coloured by kind, with a key under the month.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
 export function calendarHtml() {
   if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
@@ -115,7 +115,7 @@ export function calendarHtml() {
   // Each day's items by kind, for its coloured dots (Session 5 step 25).
   const count = {}, kinds = {};
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
-  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, 'appt');
+  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, o.kind === 'item' ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
   for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
