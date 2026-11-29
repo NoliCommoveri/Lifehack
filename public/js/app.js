@@ -113,6 +113,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'code') st.codeText = e.target.value;
   if (e.target.id === 'bankToken') st.bankToken = e.target.value;
+  if (e.target.id === 'bankGroupName') st.bankGroupText = e.target.value;
+  if (e.target.id === 'bankLimit') st.bankLimitText = e.target.value;
   if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
   if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
   if (e.target.dataset.cf && st.cdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
@@ -152,6 +154,7 @@ root.addEventListener('input', (e) => {
 // Enter in Add an item adds it, like tapping Add.
 root.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'gItem') { e.preventDefault(); root.querySelector('[data-act="gAdd"]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'bankGroupName') { e.preventDefault(); root.querySelector('[data-act="bankGroupSave"]')?.click(); }
 });
 // Time pickers (selects) report through 'change'.
 root.addEventListener('change', async (e) => {

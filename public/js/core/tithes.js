@@ -19,6 +19,10 @@
 //   holy_plan 'holy-plan-YYYY': { year, amounts: { passover, ub1, pentecost, trumpets, atonement },
 //     feast: { mode: 'dollars' | 'percent', total, cats: [{ id, name, amount, percent }] } }
 //   tithe_expenses: { date, holyDayId, catId, amount, over, note }
+//   tithe_moves 'tithe-move-<payday>': { payday, amount, on, auto, tx, undone }
+//     Moving a paycheck's second tithe into her second tithe account (Jen, Nov 29): Paid it,
+//     by her tap or (auto) when her bank shows the money come in. `tx` is the bank deposit it
+//     matched; `undone` means she said that deposit wasn't it, so it's owed again.
 //     holyDayId ties it to its tithe year, so a Feast expense logged after the Last Great Day
 //     still counts in that Feast's year.
 import { addDays, daysBetween } from './dates.js';
@@ -280,6 +284,20 @@ export function newYearNotice(today, setup) {
   if (today > addDays(ty.start, 6)) return null;
   return { year: ty.year };
 }
+
+// ---------- moving second tithe to its own account ----------
+// What's still to move: the second tithe from each counted paycheck since she picked her second
+// tithe account (and the 2 weeks before, so the paycheck she just got counts), not yet paid.
+// Moving it doesn't change the balance above; it's the same money in its own account.
+export const MOVE_BACK_DAYS = 14;
+export function toMove({ paychecks, moves = {}, setup, since }) {
+  if (!since) return [];
+  const from = addDays(since, -MOVE_BACK_DAYS);
+  return paychecks.filter((p) => counts(p, setup) && p.payday >= from && !(moves[p.payday] && !moves[p.payday].undone))
+    .map((p) => ({ payday: p.payday, amount: titheOf(p.total) })).sort((a, b) => a.payday.localeCompare(b.payday));
+}
+// The bank deposits already used for a Paid it (or turned down), so none is used twice.
+export const usedDeposits = (moves = {}) => Object.values(moves).map((m) => m.tx).filter(Boolean);
 
 export function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
   const a = r2(Number(amount));
