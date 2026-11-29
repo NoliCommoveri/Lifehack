@@ -70,3 +70,6 @@ button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row;
 .chips .chip { flex: 0 1 auto; max-width: 100%; white-space: normal; }
 .billrow .pill { white-space: normal; }
 .billrow .btn { flex: none; }
+/* Time zone list: the "(this phone)" note stays readable on the chosen zone, and times don't wrap. */
+.chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.85; }
+.chip > span:last-child { white-space: nowrap; }

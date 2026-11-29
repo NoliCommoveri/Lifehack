@@ -357,6 +357,9 @@ button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row;
 .chips .chip { flex: 0 1 auto; max-width: 100%; white-space: normal; }
 .billrow .pill { white-space: normal; }
 .billrow .btn { flex: none; }
+/* Time zone list: the "(this phone)" note stays readable on the chosen zone, and times don't wrap. */
+.chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.85; }
+.chip > span:last-child { white-space: nowrap; }
 
 </style>
 <div id="app" class="app"></div>
@@ -2514,7 +2517,7 @@ function shell(title, ic, inner, backTo) {
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
     <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button></div>
     ${inner}
-    <nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
+    ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
 
 // ---------- screens ----------
@@ -2527,7 +2530,8 @@ S.lock = () => `<main class="screen center" style="min-height:100dvh">
     <button class="link" data-act="pinMode" data-on="">Use my fingerprint instead</button><p class="muted small">Prototype: any 6 digits open it.</p>`
   : `<button class="btn main row" style="align-items:center;justify-content:center" data-act="unlock">${icon('fingerprint', 30)} Unlock with fingerprint</button>
   <p class="muted">In the app, this uses the fingerprint you use for your phone. Here, just tap it.</p>
-  <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}</main>`;
+  <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}
+  ${st.firstRun ? '' : '<button class="link" data-act="setupDemo">Prototype: see the end of first-time setup</button>'}</main>`;
 
 S.today = () => {
   const sun = sunset(TODAY), bv = billsView();
@@ -3200,6 +3204,28 @@ function lastPayHtml() {
 }
 function nextPayFrom(last) { let n = addDays(last, 14); while (n <= TODAY) n = addDays(n, 14); return n; }
 
+// The end of first-time setup (after her PIN and recovery sheet): pay schedule, then time zone.
+// The bottom bar stays hidden until she answers the time zone question, so she can't tap away halfway.
+// If she closes Lifehack before answering it, the question is the first thing she sees next time.
+const SETUP_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona (no daylight saving)'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']];
+S.setupPay = () => shell('Pay schedule', 'money', `<main class="screen">
+  <p style="margin:0">One more thing: when do you get paid? Lifehack uses this to show which bills are due before payday.</p>
+  <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
+  ${lastPayHtml()}
+  ${st.payPick ? `<section class="card"><div class="title">Every 2 weeks on ${esc(new Date(st.payPick + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(nextPayFrom(st.payPick)))}</div></section>` : ''}
+  <button class="btn main" data-act="setupPayNext" ${st.payPick ? '' : 'disabled'}>Save</button>
+  <button class="btn2" data-act="setupPayNext">Set this up later</button>
+  <p class="small muted">When you get paid, you'll type your take-home amount, and Lifehack works out your tithes from that.</p></main>`);
+S.setupTz = () => {
+  const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  return shell('Time zone', 'gear', `<main class="screen">
+  <p style="margin:0">Last thing: which time zone do you live in? Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
+  <div class="stack">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setupTz" data-l="${esc(l)}" aria-pressed="${z === HOME.timeZone}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+  <button class="btn main" data-act="setupTz" data-l="Eastern">Keep Eastern</button>
+  <p class="muted small">The menu at the bottom shows once you answer. If you close Lifehack first, this question shows again the next time you open it.</p>
+  <button class="link" data-act="setupClose">Prototype: close Lifehack before answering</button></main>`);
+};
+
 // Settings → Pay schedule, with where the paycheck goes.
 S.paySetup = () => shell('Pay schedule', 'money', `<main class="screen">
   <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
@@ -3854,6 +3880,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
     <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
     <button class="btn2" data-act="soon" data-what="Checking this phone">Check this phone</button>
     <button class="btn" data-go="lock">Lock Lifehack now</button></section>
+  <button class="btn2" data-act="setupDemo">Prototype: see the end of first-time setup</button>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
 
@@ -3955,7 +3982,11 @@ root.addEventListener('click', (e) => {
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
   switch (d.act) {
-    case 'unlock': return go('today', { locked: false });
+    case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'setupDemo': return go('setupPay', { locked: false, firstRun: true, setupAt: 'setupPay', payPick: null, payBack: 0 });
+    case 'setupPayNext': return go('setupTz', { setupAt: 'setupTz' });
+    case 'setupClose': toast('Closed. Unlock to open Lifehack again.'); return go('lock', { locked: true });
+    case 'setupTz': st.firstRun = false; st.setupAt = null; toast(`Time zone: ${d.l}.`); return go('today');
     case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
     case 'medAdd': return toast('In the app: name and strength, how you take it, how many a day, how many come in a fill, the day you last filled it, when to remind you, what it\'s for, the doctor and the pharmacy.');
     case 'sugarNumbers': return toast('In the app you (or Jen) type the range and alert numbers your doctor gave you. Lifehack never picks them.');
@@ -3981,7 +4012,7 @@ root.addEventListener('click', (e) => {
     case 'payBack': st.payBack = Math.max(0, (st.payBack || 0) + Number(d.d)); return render();
     case 'dayFlip': TODAY = TODAY === FRIDAY ? addDays(FRIDAY, 1) : FRIDAY; st.sel = TODAY; return render();
     case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
-    case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go('today', { locked: false }); } return render(); }
+    case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go(st.firstRun ? st.setupAt : 'today', { locked: false }); } return render(); }
     case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
     case 'testament': st.bible.testament = d.t; return render();
     case 'bookOpen': st.bible.book = d.b; window.scrollTo(0, 0); return render();

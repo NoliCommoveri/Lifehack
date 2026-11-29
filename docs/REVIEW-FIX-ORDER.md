@@ -2,7 +2,7 @@
 
 From the code review of Nov 28 (version 0.14.0, after Phase 7). Five short sessions, done in order, **before Phase 8 (Friends)**. Each one ends in a pull request that Jen merges on github.com. Nothing here needs a command, a dashboard step or a database change from Jen.
 
-Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 27) still need her OK.
+Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 27) were OK'd on Nov 29.
 
 Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20. **Answered Nov 29 (Session 3): yes, it's done.** So her household was set up before the lock-only sheet key existed: the first Remove asks her to scan the sheet once, unless she taps **Test my recovery sheet** once beforehand (step 9).
 
@@ -132,6 +132,14 @@ A small router ties them together, and locking throws the whole state away. Test
 
 Each change goes into the prototype first and the "Lifehack Prototype" page is republished. Jen looks on her phone, then the app is changed to match.
 
+**Prototype done Nov 29 (steps 21–27).** Jen OK'd step 27 and the short Health tab names (Sugar, Meds, Labs, History) the same day. Notes for the app:
+- The prototype never had Today's "Calendar · See the whole month" card, so step 21's first item is app-only.
+- Sunset shows only in the chip at the top of Today. The work card keeps the orange mark on its bar, with "The orange line is sunset."
+- Three choices in a row (Yes or Done, Moved it, Cancelled): the first gets its own full-width row. The prototype's CSS for this, the coloured dots, the readings list and the paid bar is in `proto.css` under "Session 5"; it moves to `theme.css` with the app change.
+- Tapping a calendar day scrolls its list into view above the bottom bar.
+- The last-paycheck calendar shows this week and last week, Sunday to Saturday, with an Earlier arrow; days after today can't be picked.
+- The prototype now has the end of first-time setup (pay schedule, then time zone, from the lock screen or Settings), with the bottom bar hidden and the time zone question coming back after a close.
+
 21. **Today:**
     - drop the "Calendar · See the whole month" card (the bottom bar already goes there);
     - show sunset once;
@@ -154,7 +162,7 @@ Each change goes into the prototype first and the "Lifehack Prototype" page is r
     - the dots are coloured by kind (appointment, bill, birthday, holy day);
     - the chosen day's list shows above the bottom bar, not under it.
 26. **Setup:** "When was your last paycheck?" becomes a two-week calendar instead of 15 full-width buttons.
-27. **Setup (needs Jen's OK):**
+27. **Setup (Jen OK'd, Nov 29):**
     - the bottom bar is hidden until setup is finished, so she can't tap away halfway;
     - the time zone question is asked again if she closed Lifehack before answering it.
 
