@@ -165,7 +165,7 @@ Each line taps through to its screen. This is the "connected financial profile" 
 - Amounts are cleaned and rounded in several places, each its own way ("$1,200.50", "1200.5"). One shared helper means typing "$1,200.50" works the same on every screen.
 - **Who it's paid to** (payees) is used by bills only. Checks (part 1) and expenses could suggest from the same list.
 - Second tithe now uses what's really in her accounts and envelopes (version 0.19.0). The start question then only matters on a helper's phone. With A and E built, the start number could go away for her entirely.
-- Gifts from the "Things I have" plan (`THINGS-PLAN.md`) can have a price. Jen to decide whether buying one should also come out of a Gifts envelope.
+- Gifts in My Collection (`COLLECTION-PLAN.md`) can have a price. Jen to decide whether buying one should also come out of a Gifts envelope.
 
 ---
 
