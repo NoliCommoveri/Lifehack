@@ -95,6 +95,17 @@ Proposal: **My money places**, one list on Money, where each place is a **bank a
 - For her: one place to see and name everything. "Paid from" can pick her real Chime account. An account she marks "Second tithe" in one place is second tithe everywhere.
 - Build: keep today's records. Add one small `places` index that each existing record points to, so nothing old breaks. Add one screen.
 
+### A2. Cards and SimpleFIN cards, matched better (Jen, Nov 29; session 3)
+
+Today she types each card in Money, and Balances separately asks "Which card is this?" for every card SimpleFIN finds (about 10 questions), even though both sides know the last 4 numbers.
+
+- **Matched by itself on the last 4.** A SimpleFIN card ending 4417 and her card ending 4417 are linked with no question: "Matched to Discover. Not right? Change it." It asks only when the last 4 are missing or two cards share them.
+- **Add it to my cards, in one tap,** for a SimpleFIN card she hasn't typed in. The name and last 4 are filled in once, as labels she can change; she adds only the rate, due day and minimum.
+- **One card, one page.** A card in My bills and cards shows the bank's balance, last charge and limit next to its rate, due day and minimum, with **Change which bank card this is**.
+- **Not linked stands out** on both sides: "Not connected to your bank" in Money, "Not one of your cards yet" on Balances.
+
+**No copied balances (Jen: that's how you get drift).** What the bank sends (balance, pending charges, last charge, payments seen) is never saved on the card record; it's read from the latest bank check every time. The card keeps only what the bank doesn't send: rate and 0% offer, due day, minimum, credit limit, notes. The credit limit moves from the bank link onto the card, so a card without SimpleFIN can have one too. The payoff calculator starts from the bank's balance for a linked card, and asks "How much?" otherwise (part D). A card with no SimpleFIN link, a friend's or one that won't connect, works on its typed details as it does now.
+
 ### B. "To spend" that counts everything, per account
 
 Money already works out the bills due from each paycheck account before its next money comes. Balances knows the real balance, and part 1 adds pending checks. None of them meet.
@@ -187,7 +198,7 @@ One list for both plans, so each session is a size that fits and nothing waits o
 |---|---|---|
 | 1 (Nov 29, version 0.20.0, built) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
 | 2 | The Money screen tidied (`MONEY-SCREEN-PLAN.md`, Jen, Nov 29): bills due and Mark paid on top, the rest as tiles two across, big-text fixes | Find everything on Money with far less scrolling, readable with big text |
-| 3 | Mark paid and First tithe Sent "by check" (part 1's last section). My money places (A). "About $412 to spend until Thursday" (B), with no bill counted twice. Payoff from the real card balance (D) | Mark a bill paid by check without typing it twice; see all her accounts, cards and envelopes in one list; see what she can spend until her next payday |
+| 3 | Mark paid and First tithe Sent "by check" (part 1's last section). My money places (A). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). "About $412 to spend until Thursday" (B), with no bill counted twice. Payoff from the real card balance (D) | Mark a bill paid by check without typing it twice; see all her accounts, cards and envelopes in one list; see what she can spend until her next payday |
 | 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
 | 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D), transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
