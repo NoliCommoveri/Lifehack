@@ -1,0 +1,117 @@
+// Opening, unlocking, loading every section, syncing and locking.
+// Part of the screens (public/js/app.js is the router).
+import * as store from '../core/store.js';
+import * as account from '../core/account.js';
+import { createClock } from '../core/hlc.js';
+import { API_URL, APP_VERSION } from '../config.js';
+import { shouldRedraw } from '../core/redraw.js';
+import { ST_START, dropUndo, render, root, serverError, set, st } from './ui.js';
+import { BAD_INVITE, showJoinWait } from './setup.js';
+import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
+import { sendFilesNow } from './files.js';
+import { router } from './ui.js';
+// ---------- start ----------
+export async function start() {
+  try { await navigator.storage?.persist?.(); } catch { /* asked; Chrome decides */ }
+  // The only service worker before the end of the build shows reminder pushes (sw.js), and only
+  // on a phone where she turned reminders on. Elsewhere, remove any an earlier version installed.
+  if (await store.getMeta('remindersOn')) navigator.serviceWorker?.register('/sw.js').catch(() => {});
+  else navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
+  const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
+  if (pairCode) history.replaceState(null, '', location.pathname);
+  st.homeTz = await store.getMeta('homeTz');
+  if (await store.getMeta('setupDone')) return set({ screen: 'lock', prf: !!(await store.getMeta('prf')) });
+  if (await account.pendingPair()) return showJoinWait();
+  if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
+  // A setup link: check it now, so a wrong one stops her before she picks a PIN.
+  st.invite = account.inviteFromHash();
+  if (st.invite) {
+    try { await account.checkInvite(st.invite); }
+    catch (e) {
+      if (e?.code === 'not_invited') st.invite = ''; // Set up will ask for the code instead
+      return set({ screen: 'welcome', msg: e?.code === 'not_invited' ? BAD_INVITE : serverError(e) });
+    }
+  }
+  set({ screen: 'welcome', msg: '' });
+}
+// `key`: every household key this phone has (a ring, keyring.js; Session 2).
+export async function afterUnlock(key) {
+  st.synced = await account.isSynced();
+  st.helper = await account.isHelper();
+  const deviceId = await store.getMeta('deviceId');
+  await store.openSession(key, createClock(deviceId));
+  key = store.sessionRing();
+  await loadAll();
+  const settings = st.settings;
+  st.remindersOn = !!(await store.getMeta('remindersOn'));
+  // A helper's phone opens looking only, and lists every change it makes (Fix 7).
+  st.editing = false; forgetActivity();
+  st.helperName = st.helper ? (await store.getMeta('helperName')) || 'Jen' : '';
+  store.setOnWrite(st.helper ? logActivity : null);
+  // A new recovery sheet she hasn't said she printed shows again (Session 1 step 4).
+  const sheet = st.helper ? null : await account.sheetToShow(key).catch(() => null);
+  if (sheet) set({ key, settings, screen: 'recovery', recoveryText: sheet.text, sheetReprint: !sheet.setup, sheetBack: 'today', pin: '', msg: '' });
+  else set({ key, settings, screen: 'today', pin: '', msg: '' });
+  // Photos of something deleted while an Undo showed, if the phone closed before it went.
+  store.removeHeldFiles().catch(() => {});
+  syncNow();
+  flushProblems();
+  if (st.helper) loadHerPhones(); // the helper's Today shows how her phones are doing
+}
+// Every section's information, loaded at unlock and again whenever a sync brings changes from
+// her other phones (Session 1 step 1). One list, so a new section can't be left out: a section
+// that isn't reloaded saves its old information over the newer changes the next time she
+// saves something there.
+// Every section's information, at unlock and after a sync brings changes (Session 1 step 1).
+// The list is the router's (app.js), so a section can't be left out.
+export async function loadAll() { for (const s of router.sections) if (s.load) await s.load(); }
+// Locking forgets everything of hers that this screen code holds (Session 3 step 16): every
+// field of st goes, and st is back as the app opens (ST_START), keeping only what the lock
+// screen itself reads, so a section added later can't be left in memory. Unlocking loads it
+// all again, as at a cold start.
+const KEEP_ON_LOCK = new Set(['prf', 'homeTz']);
+export function lockNow() {
+  dropUndo(); // its photos go now: the Undo is gone
+  store.closeSession();
+  if (st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
+  if (st.recipePic?.url) URL.revokeObjectURL(st.recipePic.url);
+  for (const k of Object.keys(st)) if (!KEEP_ON_LOCK.has(k)) delete st[k];
+  Object.assign(st, ST_START);
+  store.setOnWrite(null);
+  set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
+}
+// Only one runs at a time (Session 1 step 1); one asked for meanwhile runs right after it.
+let syncing = null, syncAgain = null;
+export function syncNow() {
+  if (!syncing) { syncing = syncOnce().finally(() => { syncing = null; }); return syncing; }
+  syncAgain ||= syncing.then(() => { syncAgain = null; return syncNow(); });
+  return syncAgain;
+}
+async function syncOnce() {
+  const token = store.isUnlocked() && await store.getMeta('token');
+  if (!token) return;
+  let pulled = 0;
+  try {
+    const out = await store.sync(API_URL, token, { helperEdit: st.helper, appVersion: APP_VERSION });
+    pulled = out.pulled; st.syncError = '';
+    await noteHeld(out.held || []);
+  } catch (e) {
+    st.syncError = e.message;
+    if (e.code !== 'offline' && !/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Sync: ' + e.message);
+  }
+  if (!store.isUnlocked()) return;
+  // Changes from her other phones: reload every section, so nothing on this phone is older than
+  // the server and her reminder list is built from what's current.
+  if (pulled) await loadAll();
+  if (!store.isUnlocked()) return;
+  uploadReminders().catch(() => {}); // sends only when the list changed
+  await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
+  // Redraw what's on screen, never while she's typing (Session 1 step 6).
+  if (shouldRedraw({ screen: st.screen, pulled, typing: typing(), moving: !!st.moving })) render();
+}
+// Is she typing in a box on this screen right now?
+export function typing() {
+  const a = document.activeElement;
+  return !!a && a !== document.body && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+}

@@ -1,0 +1,356 @@
+// Money: bills, cards, paychecks.
+// Part of the screens (public/js/app.js is the router).
+import * as money from '../core/money.js';
+import * as store from '../core/store.js';
+import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDay, paycheckTotal, DEFAULT_DEPOSIT } from '../core/pay.js';
+import { addDays, daysBetween } from '../core/dates.js';
+import { icon } from '../icons.js';
+import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today } from './ui.js';
+import { mdyShort } from './calendar.js';
+import { withMenu } from './ui.js';
+// ---------- Phase 4: Money (Fix 8) ----------
+// Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
+// before her money comes, "I got paid" with both tithes and what's left, the payoff calculator
+// and which card to use. Her paycheck can land in more than one account on different days
+// (Settings → Pay schedule → Where it goes): each account has its own "until" window, each
+// bill says which account pays it, and the paycheck is saved once every deposit is in.
+export const { usd, usd2 } = money;
+const paycheckId = (payday) => 'paycheck-' + payday; // one record per payday, so her phones agree
+export async function loadMoney() {
+  st.bills = await store.all('bills');
+  st.cards = (await store.all('accounts')).filter((r) => r.data.kind === 'card');
+  st.paychecks = {};
+  for (const r of await store.all('paychecks')) st.paychecks[r.data.payday] = r.data;
+}
+export const payList = () => money.payables(st.bills || [], st.cards || []);
+const payById = (id) => payList().find((p) => p.id === id);
+const multiAccounts = () => depositsOf(st.settings.pay).length > 1;
+// Each account's pay period: from today to the day before its next money (or the one after).
+function accountPeriods(ahead = false) {
+  const s = st.settings.pay, t = today(), all = payList();
+  if (!s) {
+    const end = addDays(t, 13);
+    return [{ d: null, from: t, end, arrive: null, ...money.period(all, { from: t, end, paidSince: addDays(t, -14), current: true }) }];
+  }
+  return depositsOf(s).map((d) => {
+    const a = arrivals(s, d, t);
+    if (!a.next) return null;
+    const list = all.filter((p) => depositFor(s, p.record.accountId).id === d.id);
+    if (!ahead) return { d, from: t, end: addDays(a.next.day, -1), arrive: a.next, ...money.period(list, { from: t, end: addDays(a.next.day, -1), paidSince: a.last?.day || addDays(t, -14), current: true }) };
+    const b = arrivals(s, d, a.next.day);
+    return { d, from: a.next.day, end: addDays(b.next.day, -1), arrive: b.next, ...money.period(list, { from: a.next.day, end: addDays(b.next.day, -1), current: false }) };
+  }).filter(Boolean);
+}
+const stillDue = (periods) => periods.reduce((t, x) => t + x.still, 0);
+function billRowHtml(r, { ahead = false } = {}) {
+  const p = r.p, late = r.state === 'late';
+  const amt = `${r.about ? 'about ' : ''}${usd(r.amount)}${p.card && !p.planned && r.state !== 'paid' ? ' minimum' : ''}`;
+  const pill = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(p.nextDue))}</span>`
+    : `<span class="pill ${late ? 'late' : 'due'}">Due ${esc(mdyShort(r.date))}</span>`;
+  const canPay = !ahead && r.state !== 'paid' && r.date === p.nextDue && canEdit();
+  return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}${late ? ` · <span style="color:var(--amber)">was due ${esc(shortDay(r.date))}</span>` : ''}</div><div>${pill}</div></div>
+    ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}">Mark paid</button>` : ''}</div>`;
+}
+function periodTitle(x, ahead) {
+  if (!x.d) return 'Next 2 weeks';
+  const days = daysBetween(today(), x.arrive.day), n = ahead ? '' : ` (${days} day${days === 1 ? '' : 's'})`;
+  if (multiAccounts()) return `${x.d.name} · until its money comes ${shortDay(x.arrive.day)}${n}`;
+  if (x.d.daysBefore) return `Until your money comes ${shortDay(x.arrive.day)}${n}`;
+  return `Until payday ${shortDay(x.arrive.payday)}${n}`;
+}
+export function moneyHtml() {
+  const s = st.settings.pay, ahead = !!st.moneyAhead, periods = accountPeriods(ahead), cur = ahead ? accountPeriods(false) : periods;
+  const cards = periods.map((x) => `<section class="card stack"><p class="label">${ahead ? 'Next pay period · ' : ''}${esc(periodTitle(x, ahead))}</p>
+      ${ahead ? `<div class="muted small">${esc(shortDay(x.from))} to ${esc(shortDay(x.end))}</div>` : ''}
+      <div class="kv"><span>Due</span><strong class="money">${usd(x.due)}</strong></div>
+      ${ahead ? '' : `<div class="kv"><span>Paid</span><strong class="money">${usd(x.paid)}</strong></div>`}
+      <div class="kv total"><span>Still due</span><span class="money">${usd(x.still)}</span></div>
+      ${x.rows.length ? x.rows.map((r) => billRowHtml(r, { ahead })).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}</section>`).join('');
+  const later = money.afterPeriod(payList(), cur.flatMap((x) => x.rows), cur.reduce((m, x) => (x.end > m ? x.end : m), today()));
+  const mine = [...(st.bills || []).map((r) => ({ r, t: 'bill' })), ...(st.cards || []).map((r) => ({ r, t: 'card' }))].sort((a, b) => a.r.data.name.localeCompare(b.r.data.name));
+  return `<main class="screen">
+    ${depositPromptsHtml()}
+    ${s ? '' : `<button class="icard warn" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Set your pay schedule</div><div class="muted">Then Money shows what's due before payday.</div></div><span class="chev">${icon('chevron')}</span></button>`}
+    ${cards}
+    ${s ? `<button class="btn2" data-act="moneyAhead">${ahead ? 'Back to this pay period' : 'Next pay period'}</button>` : ''}
+    ${canEdit() ? `<button class="btn main" data-act="gotPaid">${icon('money', 24)} I got paid</button>` : ''}
+    ${!ahead && later.length ? `<section class="card"><p class="label">After payday</p>${later.map((p) => { const e = money.expected(p); return billRowHtml({ p, state: 'due', date: p.nextDue, amount: e.amount, about: e.about }, { ahead: true }); }).join('')}</section>` : ''}
+    ${payoffHtml()}
+    <button class="icard" data-act="go" data-to="spending">${icon('list', 28)}<div class="body"><div class="title">Spending by event</div><div class="muted">What each visit, trip and holy day cost, with receipts</div></div><span class="chev">${icon('chevron')}</span></button>
+    <section class="card"><p class="label">My bills and cards</p>
+      ${mine.length ? mine.map(({ r, t }) => { const d = r.data; return `<button class="evrow" data-act="${t === 'bill' ? 'billEdit' : 'cardEdit'}" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${t === 'card' && d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${t === 'bill' ? `${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}` : `Card · ${esc(money.rateText(d))} · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}${multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : ''}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
+        : '<p class="muted">No bills yet. Add each one once, with when it’s due, and Lifehack keeps the next due date.</p>'}
+      ${canEdit() ? '<div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div>' : ''}</section>
+    <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing is marked paid unless you tap it, and bills never send reminders.</p>
+  </main>`;
+}
+const ordinal = (d) => d + (['th', 'st', 'nd', 'rd'][(d % 100 > 10 && d % 100 < 14) ? 0 : d % 10] || 'th');
+// Today's Bills card: still due before her money comes, and anything past due.
+export function billsCardHtml() {
+  if (!payList().length) return `<button class="icard" data-act="go" data-to="money">${icon('bill', 28)}<div class="title">Bills</div><div class="muted">Add your bills in Money</div></button>`;
+  const periods = accountPeriods(false), late = periods.flatMap((x) => x.rows).filter((r) => r.state === 'late').length;
+  const first = periods.map((x) => x.arrive).filter(Boolean).sort((a, b) => a.day.localeCompare(b.day))[0];
+  return `<button class="icard ${late ? 'warn' : ''}" data-act="go" data-to="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd(stillDue(periods))}</strong> still due</div>
+    <div class="muted">${first ? `before payday ${esc(mdyShort(first.payday))}` : 'next 2 weeks'}</div>${late ? `<div class="bad">${late} past due</div>` : ''}</button>`;
+}
+// "It came" prompts, on the day each account's money should be in (Today and Money).
+export function depositPromptsHtml() {
+  const s = st.settings.pay;
+  if (!s || !canEdit()) return '';
+  return depositsToMark(s, today(), st.paychecks).slice(0, 3).map((x) => {
+    const d = x.deposit, plain = !s.deposits?.length;
+    const q = plain ? 'Payday: how much did you take home?' : d.fixed != null ? `${d.name}: ${usd(d.fixed)} should be in ${dayInText(x.day)}.` : `${d.name}: how much came in ${dayInText(x.day)}?`;
+    return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(q)}</strong><div class="small">For your ${esc(shortDay(x.payday))} paycheck</div></div>
+      <div class="row"><button class="btn" data-act="depositCame" data-p="${x.payday}" data-d="${esc(d.id)}">${d.fixed != null ? 'It came' : 'Type it'}</button></div></section>`;
+  }).join('');
+}
+// I got paid: each deposit, the take-home, both tithes, bills before the next money, what's left.
+export function paycheckHtml() {
+  const s = st.settings.pay, pc = st.pc, deps = depositsOf(s), got = st.paychecks[pc.payday]?.deposits || {};
+  const typing = deps.find((d) => d.id === pc.depId);
+  const amountOf = (d) => (d.id === pc.depId ? Number(pc.pad || 0) : got[d.id]?.amount ?? null);
+  const total = Math.round(deps.reduce((t, d) => t + (amountOf(d) || 0), 0) * 100) / 100;
+  const waiting = deps.filter((d) => amountOf(d) == null);
+  const periods = accountPeriods(false), bills = stillDue(periods);
+  const v = money.paycheckView(total, bills);
+  const next = s ? nextPayday(s, pc.payday > today() ? pc.payday : today()) : null; // the payday after this paycheck
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  const billRows = st.pcOpen ? periods.flatMap((x) => x.rows.filter((r) => r.state !== 'paid').map((r) => `<div class="kv small"><span>${esc(r.p.name)}${multiAccounts() ? ` <span class="muted">· ${esc(x.d.name)}</span>` : ''}<br><span class="muted">${r.state === 'late' ? 'was due' : 'due'} ${esc(shortDay(r.date))}</span></span><span class="money">${r.about ? 'about ' : ''}${usd(r.amount)}</span></div>`)).join('') : '';
+  return `<main class="screen">
+    ${typing ? `<section class="card stack"><p class="label">${s?.deposits?.length ? esc(typing.name) + ': how much came in?' : 'Take-home pay'}</p><div class="amount money" aria-live="polite">${esc(usd2(Number(pc.pad || 0)))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="pcPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Type what came in. It starts with last time's amount.</p></section>` : ''}
+    <section class="card"><p class="label">Your ${esc(shortDay(pc.payday))} paycheck</p>
+      ${deps.length > 1 ? deps.map((d) => { const a = amountOf(d); return `<div class="kv"><span>${esc(d.name)}${a == null ? ` <span class="muted small">· comes ${esc(shortDay(depositDay(pc.payday, d)))}</span>` : ''}</span><span class="money">${a == null ? '<span class="muted">waiting</span>' : usd2(a)}</span></div>`; }).join('') : ''}
+      <div class="kv total"><span>Take-home pay</span><span class="money">${usd2(total)}</span></div>
+      <div class="kv"><span>First tithe (10%)</span><span class="money">${usd2(v.first)}</span></div>
+      <div class="kv"><span>Second tithe (10%)</span><span class="money">${usd2(v.second)}</span></div>
+      <button class="foldrow kv" data-act="pcBills" aria-expanded="${!!st.pcOpen}" style="min-height:0"><span>Bills due before your next payday${next ? ` (${esc(mdyShort(next))})` : ''}</span><span class="money">${usd2(v.bills)}</span></button>
+      ${billRows}
+      <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? `${usd2(v.short)} more than this paycheck` : 'Left after tithes and bills'}</span><span class="money">${v.short ? '' : usd2(v.left)}</span></div></section>
+    ${waiting.length ? `<p>Still waiting on ${esc(waiting.map((d) => d.name).join(' and '))}. Your tithes are saved once it's in.</p>` : ''}
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="pcSave" ${typing && !(Number(pc.pad) > 0) ? 'disabled' : ''}>${waiting.length ? `Save ${esc(typing?.name || '')}` : 'Record both tithes'}</button>
+    <button class="btn2" data-act="go" data-to="money">Cancel</button>
+    <p class="muted small">Estimates to help you plan. The bills stay Due until you mark each one Paid.</p></main>`;
+}
+// Mark paid for a bill that varies, or a card: how much, starting from last time or the minimum.
+export function billPayHtml() {
+  const p = payById(st.bpay.id);
+  if (!p) return '<main class="screen"><p>That bill is gone.</p></main>';
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+  return `<main class="screen"><section class="card stack"><p class="label">${esc(p.name)} · due ${esc(shortDay(p.nextDue))}</p>
+      <div class="amount money" aria-live="polite">${esc(usd2(Number(st.bpay.pad || 0)))}</div>
+      <div class="numpad">${keys.map((k) => `<button data-act="bpPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">${p.card ? `How much you paid. The minimum is ${esc(usd(p.record.minPayment))}.` : 'How much you paid. It starts with last time’s amount.'}</p></section>
+    <button class="btn main" data-act="bpSave" ${Number(st.bpay.pad) >= 0 && st.bpay.pad !== '' ? '' : 'disabled'}>Paid today</button>
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+// ---- payoff calculator and which card ----
+function payoffHtml() {
+  if (!st.cards?.length) return '';
+  const o = st.po ||= { amt: 1000, months: 6, own: '' };
+  const amt = Number(o.own) > 0 ? Number(o.own) : o.amt;
+  const ranked = money.rankCards(st.cards, amt, o.months, today());
+  const pick = ranked.find((r) => r.id === o.card) || ranked[0];
+  o.card = pick.id;
+  const p = pick.plan, c = pick.card;
+  const chips = (key, list) => list.map(([v, l]) => `<button class="chip" data-act="po" data-k="${key}" data-v="${esc(v)}" aria-pressed="${String(o[key]) === String(v) && !(key === 'amt' && Number(o.own) > 0)}">${esc(l)}</button>`).join('');
+  const promoWarn = c.promoApr != null && c.promoEnds && c.promoEnds >= today() && !pick.covered;
+  return `<section class="card stack"><p class="label">Payoff calculator</p>
+    <div><strong>How much?</strong><div class="chips" style="margin-top:0.4rem">${chips('amt', [[500, '$500'], [1000, '$1,000'], [2500, '$2,500']])}</div>
+      <input class="input" id="poOwn" inputmode="decimal" placeholder="Or type an amount" value="${esc(o.own)}" style="margin-top:0.4rem" aria-label="Amount"></div>
+    <div><strong>On which card?</strong><div class="chips" style="margin-top:0.4rem">${chips('card', st.cards.map((r) => [r.id, `${r.data.name} · ${money.rateText(r.data)}`]))}</div></div>
+    <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
+    <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
+    <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
+    ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s ${esc(c.promoApr)}% ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
+    ${ranked.length ? `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(money.bestText(ranked, today()))}</strong></div>` : ''}
+    <p class="muted small" style="margin:0">Estimates to help you decide, not financial advice. A card's real rate and rules are on its statement.</p></section>`;
+}
+// ---- adding and changing bills and cards ----
+function accountPicker(field, value) {
+  if (!multiAccounts()) return '';
+  const s = st.settings.pay, cur = depositFor(s, value).id;
+  return `<section class="card stack"><p class="label">Paid from</p><div class="chips">${depositsOf(s).map((d) => `<button class="chip" data-act="${field}" data-v="${esc(d.id)}" aria-pressed="${cur === d.id}">${esc(d.name)}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0">It counts against that account's money.</p></section>`;
+}
+export function billEditHtml() {
+  const d = st.bdraft;
+  const field = (k, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-bf="${k}" value="${esc(d[k])}" autocomplete="off" ${attrs}></label>`;
+  const payees = (st.contacts || []).filter((c) => c.data.kind !== 'person' || c.id === d.payeeId).sort((a, b) => a.data.name.localeCompare(b.data.name));
+  return `<main class="screen">
+    ${field('name', 'Name', 'placeholder="For example Electric"')}
+    ${field('amount', d.varies ? 'About how much' : 'How much', 'inputmode="decimal" placeholder="For example 118"')}
+    <label class="row check"><input type="checkbox" data-bf="varies" ${d.varies ? 'checked' : ''}> <span>The amount changes each time (like electric). Paid asks how much.</span></label>
+    <section class="card stack"><p class="label">How often</p><div class="chips">${money.EVERY_CHOICES.map(([n, l]) => `<button class="chip" data-act="bEvery" data-v="${n}" aria-pressed="${Number(d.every) === n}">${l}</button>`).join('')}</div></section>
+    <section class="card stack"><p class="label">Next due</p><input type="date" class="input" data-bf="nextDue" value="${esc(d.nextDue)}" aria-label="Next due">
+      <p class="small muted" style="margin:0">After you mark it paid, the next due date moves forward by itself.</p></section>
+    ${accountPicker('bAcct', d.accountId)}
+    <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input" data-bf="payeeId"><option value="">${payees.length ? 'None' : 'Add them in Contacts first'}</option>${payees.map((c) => `<option value="${esc(c.id)}" ${c.id === d.payeeId ? 'selected' : ''}>${esc(c.data.name)}</option>`).join('')}</select></label>
+    <label class="stack"><span class="label">Notes</span><textarea class="input" data-bf="notes" rows="2" placeholder="For example Pay online or by phone">${esc(d.notes)}</textarea></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="billSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="billDelete">Delete</button>' : ''}
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+export function cardEditHtml() {
+  const d = st.kdraft;
+  const field = (k, label, attrs = '') => `<label class="stack" style="flex:1"><span class="label">${label}</span><input class="input" data-kf="${k}" value="${esc(d[k] ?? '')}" autocomplete="off" ${attrs}></label>`;
+  const dayOpts = Array.from({ length: 28 }, (_, i) => i + 1).concat([-1]).map((n) => `<option value="${n}" ${n === Number(d.dueDay) ? 'selected' : ''}>${n === -1 ? 'Last day of the month' : 'The ' + ordinal(n)}</option>`).join('');
+  return `<main class="screen">
+    <div class="row" style="flex-wrap:nowrap">${field('name', 'Card name', 'placeholder="For example Discover"')}${field('last4', 'Last 4 numbers', 'inputmode="numeric" maxlength="4" style="max-width:8rem"')}</div>
+    <p class="small muted" style="margin:0">Only the last 4 numbers, never the whole card number.</p>
+    ${field('apr', 'Interest rate (APR %)', 'inputmode="decimal" placeholder="For example 24.99"')}
+    <section class="card stack"><p class="label">A special rate (optional)</p><p class="small muted" style="margin:0">Like 0% for 12 months. Leave it empty if there isn't one.</p>
+      <div class="row" style="flex-wrap:nowrap">${field('promoApr', 'Rate %', 'inputmode="decimal" placeholder="0"')}<label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" data-kf="promoEnds" value="${esc(d.promoEnds)}" aria-label="Special rate ends"></label></div></section>
+    <section class="card stack"><p class="label">Payment due each month on</p><select class="input" data-kf="dueDay" aria-label="Payment due day">${dayOpts}</select></section>
+    <div class="row" style="flex-wrap:nowrap">${field('minPayment', 'Minimum payment', 'inputmode="decimal"')}${field('plannedPayment', 'I plan to pay (optional)', 'inputmode="decimal"')}</div>
+    <p class="small muted" style="margin:0">Bills shows the minimum unless you type what you plan to pay.</p>
+    ${accountPicker('kAcct', d.accountId)}
+    <label class="stack"><span class="label">Notes</span><textarea class="input" data-kf="notes" rows="2">${esc(d.notes)}</textarea></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="cardSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="cardDelete">Delete</button>' : ''}
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+async function savePaycheck(payday, depId, amount) {
+  const pc = st.paychecks[payday] || { payday, deposits: {} };
+  const before = st.paychecks[payday] ? structuredClone(st.paychecks[payday]) : null;
+  const next = { ...pc, deposits: { ...pc.deposits, [depId]: { amount: Math.round(amount * 100) / 100, on: today() } } };
+  const tot = paycheckTotal(st.settings.pay, next);
+  if (tot.complete) { next.total = tot.total; next.recordedOn = today(); }
+  await store.put('paychecks', next, { id: paycheckId(payday), date: payday });
+  st.paychecks[payday] = next;
+  return { before, tot };
+}
+async function undoPaycheck(payday, before) {
+  if (before) { await store.put('paychecks', before, { id: paycheckId(payday), date: payday }); st.paychecks[payday] = before; }
+  else { await store.remove(paycheckId(payday)); delete st.paychecks[payday]; }
+}
+// Last time's amount for an account: what she typed for its last paycheck.
+function lastDeposit(depId) {
+  const list = Object.values(st.paychecks).filter((p) => p.deposits?.[depId]).sort((a, b) => b.payday.localeCompare(a.payday));
+  return list[0]?.deposits[depId].amount ?? null;
+}
+function openPaycheck(payday, depId) {
+  const d = depositsOf(st.settings.pay).find((x) => x.id === depId);
+  const last = d?.fixed ?? lastDeposit(depId);
+  st.pc = { payday, depId, pad: last ? String(last) : '' };
+  st.pcOpen = false;
+  set({ screen: 'paycheck', msg: '' });
+}
+export async function moneyAction(act, b) {
+  const d = b.dataset;
+  switch (act) {
+    case 'moneyAhead': st.moneyAhead = !st.moneyAhead; render(); return true;
+    case 'po': { const o = st.po; if (d.k === 'card') o.card = d.v; else { o[d.k] = Number(d.v); if (d.k === 'amt') o.own = ''; } render(); return true; }
+    case 'billPaid': {
+      const p = payById(d.id);
+      if (!p) return true;
+      if (p.varies || p.card) { const last = money.lastPayment(p); st.bpay = { id: p.id, pad: String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount) }; set({ screen: 'billPay', msg: '' }); return true; }
+      await payBill(p, p.amount); render(); return true;
+    }
+    case 'bpPad': st.bpay.pad = money.padPress(st.bpay.pad, d.k); render(); return true;
+    case 'bpSave': { const p = payById(st.bpay.id); if (p) await payBill(p, Number(st.bpay.pad)); st.bpay = null; set({ screen: 'money' }); return true; }
+    case 'depositCame': {
+      const s = st.settings.pay, dep = depositsOf(s).find((x) => x.id === d.d);
+      if (!dep) return true;
+      // A same-every-time amount is one tap, unless it's the last one in: then she sees the whole paycheck.
+      const others = depositsOf(s).filter((x) => x.id !== dep.id && !st.paychecks[d.p]?.deposits?.[x.id]);
+      if (dep.fixed != null && others.length) {
+        const { before } = await savePaycheck(d.p, dep.id, dep.fixed);
+        offerUndo(`${dep.name}: ${usd(dep.fixed)} came in.`, () => undoPaycheck(d.p, before));
+        render(); return true;
+      }
+      openPaycheck(d.p, dep.id); return true;
+    }
+    case 'gotPaid': {
+      const s = st.settings.pay, t = today();
+      const due = s ? depositsToMark(s, t, st.paychecks)[0] : null;
+      if (due) { openPaycheck(due.payday, due.deposit.id); return true; }
+      if (!s) { openPaycheck(t, DEFAULT_DEPOSIT.id); return true; }
+      // Off schedule (an early or extra paycheck): her next payday's money that hasn't come yet.
+      const p = nextPayday(s, addDays(t, -1)), left = depositsOf(s).find((x) => !st.paychecks[p]?.deposits?.[x.id]);
+      if (!left) { toast(`Your ${shortDay(p)} paycheck is already saved.`); return true; }
+      openPaycheck(p, left.id); return true;
+    }
+    case 'pcPad': st.pc.pad = money.padPress(st.pc.pad, d.k); render(); return true;
+    case 'pcBills': st.pcOpen = !st.pcOpen; render(); return true;
+    case 'pcSave': {
+      const pc = st.pc, amount = Number(pc.pad);
+      if (!(amount > 0)) { set({ msg: 'Type how much came in first.' }); return true; }
+      const { before, tot } = await savePaycheck(pc.payday, pc.depId, amount);
+      const v = money.paycheckView(tot.total, 0);
+      st.pc = null;
+      set({ screen: 'money', msg: '' });
+      offerUndo(tot.complete ? `Recorded ${usd2(v.first)} first tithe and ${usd2(v.second)} second tithe.` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
+      return true;
+    }
+    case 'billNew': st.bdraft = { ...money.emptyBill(today()), id: null, accountId: '' }; set({ screen: 'billEdit', msg: '' }); return true;
+    case 'billEdit': { const r = st.bills.find((x) => x.id === d.id); if (!r) return true; st.bdraft = { ...r.data, amount: String(r.data.amount), id: r.id, accountId: r.data.accountId || '' }; set({ screen: 'billEdit', msg: '' }); return true; }
+    case 'bEvery': st.bdraft.every = Number(d.v); render(); return true;
+    case 'bAcct': st.bdraft.accountId = d.v; render(); return true;
+    case 'kAcct': st.kdraft.accountId = d.v; render(); return true;
+    case 'billSave': {
+      const m = st.bdraft, { record, error } = money.cleanBill(m);
+      if (error) { set({ msg: error }); return true; }
+      const prev = m.id ? st.bills.find((x) => x.id === m.id)?.data : null;
+      // Keep the series where it was unless the next due date changed.
+      if (prev && prev.nextDue === record.nextDue && prev.every === record.every && prev.rule) record.rule = prev.rule;
+      if (multiAccounts()) record.accountId = m.accountId || '';
+      const id = await store.put('bills', record, m.id ? { id: m.id } : {});
+      const i = st.bills.findIndex((x) => x.id === id);
+      if (i >= 0) st.bills[i] = { ...st.bills[i], data: record }; else st.bills.push({ id, table: 'bills', data: record });
+      st.bdraft = null; toast(`${record.name} saved.`); set({ screen: 'money', msg: '' }); return true;
+    }
+    case 'billDelete': {
+      const r = st.bills.find((x) => x.id === st.bdraft.id);
+      if (!r || !confirm(`Delete ${r.data.name}? It comes off Money and the calendar.`)) return true;
+      await store.remove(r.id); st.bills = st.bills.filter((x) => x.id !== r.id); st.bdraft = null;
+      offerUndo(`Deleted ${r.data.name}.`, async () => { await store.put('bills', r.data, { id: r.id }); st.bills.push(r); });
+      set({ screen: 'money', msg: '' }); return true;
+    }
+    case 'cardNew': st.kdraft = { ...money.emptyCard(today()), id: null, accountId: '' }; set({ screen: 'cardEdit', msg: '' }); return true;
+    case 'cardEdit': { const r = st.cards.find((x) => x.id === d.id); if (!r) return true; const c = r.data; st.kdraft = { ...c, id: r.id, apr: String(c.apr), promoApr: c.promoApr == null ? '' : String(c.promoApr), minPayment: String(c.minPayment), plannedPayment: c.plannedPayment == null ? '' : String(c.plannedPayment), accountId: c.accountId || '' }; set({ screen: 'cardEdit', msg: '' }); return true; }
+    case 'cardSave': {
+      const m = st.kdraft, { record, error } = money.cleanCard(m, today());
+      if (error) { set({ msg: error }); return true; }
+      if (multiAccounts()) record.accountId = m.accountId || '';
+      const id = await store.put('accounts', record, m.id ? { id: m.id } : {});
+      const i = st.cards.findIndex((x) => x.id === id);
+      if (i >= 0) st.cards[i] = { ...st.cards[i], data: record }; else st.cards.push({ id, table: 'accounts', data: record });
+      st.kdraft = null; toast(`${record.name} saved. Its payment shows with your bills.`); set({ screen: 'money', msg: '' }); return true;
+    }
+    case 'cardDelete': {
+      const r = st.cards.find((x) => x.id === st.kdraft.id);
+      if (!r || !confirm(`Delete ${r.data.name}? Its payment comes off your bills.`)) return true;
+      await store.remove(r.id); st.cards = st.cards.filter((x) => x.id !== r.id); st.kdraft = null;
+      offerUndo(`Deleted ${r.data.name}.`, async () => { await store.put('accounts', r.data, { id: r.id }); st.cards.push(r); });
+      set({ screen: 'money', msg: '' }); return true;
+    }
+  }
+  return false;
+}
+async function payBill(p, amount) {
+  const list = p.card ? st.cards : st.bills, r = list.find((x) => x.id === p.id), before = r.data;
+  const after = money.markPaid(before, p.rule, today(), amount);
+  await store.put(p.table, after, { id: r.id }); r.data = after;
+  offerUndo(`${p.name} paid. Next due ${shortDay(after.nextDue)}.`, async () => { await store.put(p.table, before, { id: r.id }); r.data = before; });
+}
+
+export const section = {
+  // Her information: loaded at unlock, and again after a sync brings changes.
+  load: loadMoney,
+  screens: {
+    money: { tab: 'more', draw: () => withMenu('Money', 'money', moneyHtml(), 'more') },
+    paycheck: { tab: 'more', draw: () => withMenu('I got paid', 'money', paycheckHtml(), 'money') },
+    billPay: { tab: 'more', draw: () => withMenu('Paid', 'bill', billPayHtml(), 'money') },
+    billEdit: { tab: 'more', draw: () => withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), 'money') },
+    cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : 'Add a card', 'money', cardEditHtml(), 'money') },
+  },
+  // Its other taps: true when one was handled.
+  act: moneyAction,
+  // Taps that change her information: a helper's phone that's only looking can't use them.
+  edits: ['billPaid', 'bpSave', 'depositCame', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
+};

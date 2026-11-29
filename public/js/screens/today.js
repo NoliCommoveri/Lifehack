@@ -1,0 +1,125 @@
+// Today.
+// Part of the screens (public/js/app.js is the router).
+import { sunsetLocal } from '../core/sunset.js';
+import { longDate, formatTime, weekday, addDays } from '../core/dates.js';
+import { icon } from '../icons.js';
+import * as sugar from '../core/sugar.js';
+import * as meds from '../core/meds.js';
+import { hrs } from '../core/pto.js';
+import { workDays, daysText, dayBlocks, barPosition, weekStart, winterCheck } from '../core/work.js';
+import { esc, st, today } from './ui.js';
+import { herSummaryHtml } from './settings.js';
+import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
+import { askHtml, comingUpHtml } from './calendar.js';
+import { billsCardHtml, depositPromptsHtml } from './money.js';
+import { bibleBarHtml } from './records.js';
+import { readingWhen } from './health.js';
+import { holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
+import { render, withMenu } from './ui.js';
+function greeting() {
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: st.settings.home.timeZone, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  return h < 12 ? 'Good morning!' : h < 17 ? 'Good afternoon!' : 'Good evening!';
+}
+export function todayHtml() {
+  const s = st.settings, h = s.home, iso = today();
+  const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+  return `<main class="screen">
+    <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
+      <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
+    ${st.helper ? herSummaryHtml() : ''}
+    ${newTitheYearHtml()}
+    ${askHtml(iso)}
+    ${depositPromptsHtml()}
+    ${holyEveQuestion()}
+    ${workCardHtml(iso)}
+    ${comingUpHtml(iso)}
+    <div class="grid2">
+      <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Calendar</div><div class="muted">See the whole month</div></button>
+      ${billsCardHtml()}
+      ${healthCardHtml()}
+      ${titheCardHtml()}
+    </div>
+    ${bibleBarHtml()}
+  </main>`;
+}
+// Today's Health card: her last reading, and a refill coming up.
+function healthCardHtml() {
+  const last = sugar.latest(st.sugar || []);
+  const due = meds.medOrder(st.meds || [], today()).map((r) => ({ r, s: meds.refillStatus(r.data, today()) })).find((x) => x.s.state === 'soon' || x.s.state === 'out');
+  const line = last ? `<div><strong>${esc(last.value)}</strong> mg/dL</div><div class="muted">${esc(readingWhen(last).replace(/^./, (c) => c.toUpperCase()))}</div>` : '<div class="muted">Blood sugar and medicines</div>';
+  const refill = due ? `<div class="${due.s.state === 'out' ? 'bad' : ''}">${due.s.state === 'out' ? 'Out: ' : 'Refill soon: '}${esc(due.r.data.name)}</div>` : '';
+  return `<button class="icard ${due ? 'warn' : ''}" data-act="go" data-to="health" ${due ? 'data-htab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div>${line}${refill}</button>`;
+}
+export const t12 = (hhmm) => formatTime(hhmm);
+export const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
+// The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
+function workCardHtml(iso) {
+  const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
+  // Saturday: no work card, a Sabbath greeting instead.
+  if (wd === 6) {
+    const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+    return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${s.name ? ', ' + esc(s.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sun))}.</div></div></section>`;
+  }
+  const head = (title, body) => `<section class="card workcard"><div class="icard" style="cursor:default">${icon('briefcase', 28)}<div class="body"><div class="title">${title}</div>${body}</div></div></section>`;
+  if (!presets.length) {
+    return `<button class="icard" data-act="go" data-to="work">${icon('briefcase', 28)}<div class="body"><div class="title">Work today</div><div class="muted">Set up your work schedules once, and your hours, breaks and lunch show here.</div></div><span class="chev">${icon('chevron')}</span></button>`;
+  }
+  // A company holiday or a full day off: no hours, and no week question.
+  const off = ptoOn(iso), offH = ptoHours(off), hol = holidayOn(iso);
+  if (hol) return head('Company holiday', `<div class="big" style="font-size:var(--text-lg)">${esc(hol.name)}</div><div class="muted">No work, and it doesn't use time off.</div>`);
+  if (off.some((u) => u.full)) return head('Time off today', `<div class="big" style="font-size:var(--text-lg)">Enjoy your day!</div><div class="muted">${esc(hrs(offH))} of time off.</div>`);
+  // A week whose schedule was deleted or cleared asks again.
+  const week = weekFor(iso);
+  const ask = winterQuestion(iso);
+  if (!week && presets.some((p) => workDays(p).includes(wd))) {
+    const btns = presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${p.id}">${esc(presetText(p))}</button>`).join('');
+    return head('Which start this week?', `<div class="stack" style="margin-top:0.6rem">${btns}</div>`);
+  }
+  const shift = shiftOn(iso, week);
+  if (!shift) {
+    const sched = week && presets.find((p) => p.id === week.templateId);
+    return ask + head('Off today', `<div class="muted">${sched ? `${esc(sched.name)} works ${esc(daysText(workDays(sched)))}. Enjoy your day.` : 'No work set for today.'}</div>`);
+  }
+  const blocks = dayBlocks(shift, st.work.blocks);
+  const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
+  const sunAt = barPosition(shift, sun);
+  const bar = `<div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}
+      ${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
+    <div class="ticks" aria-hidden="true"><span>${esc(t12(shift.start))}</span><span>${esc(t12(shift.end))}</span></div>`;
+  const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
+  const title = shift.why === 'winter' ? 'Winter Friday' : shift.why === 'changed' ? 'Work today (changed)' : 'Work today';
+  const offPill = offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : '';
+  const sunNote = sunAt != null ? `<div class="line"><span>Sunset</span><strong>${esc(t12(sun))}</strong></div>` : '';
+  return ask + `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${title}</div>
+      <div class="big" style="font-size:var(--text-lg)">${esc(range12(shift.start, shift.end))}</div>${offPill}</div></div>
+    ${bar}<div class="blocktimes">${times}${sunNote}</div></section>`;
+}
+// Fix 11b: asks before switching Fridays to her earliest schedule, and back in spring.
+function winterQuestion(iso) {
+  const s = st.settings, wd = weekday(iso);
+  if (wd < 1 || wd > 5) return '';
+  const fri = addDays(iso, 5 - wd), week = st.weeks[weekStart(iso)];
+  if (!week || s.winterAnswered === fri) return '';
+  const r = winterCheck(fri, { templates: readyPresets(), week, winterFridays: !!s.winterFridays, home: s.home, bufferMinutes: s.sunsetBuffer });
+  if (r.ask === 'winter') {
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Use your earliest schedule (${esc(range12(r.earliest.start, r.earliest.end))}) on Fridays?</div>
+      <div class="row"><button class="btn" data-act="winter" data-v="yes">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
+  }
+  if (r.ask === 'spring') {
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Go back to your regular Friday hours?</div>
+      <div class="row"><button class="btn" data-act="winter" data-v="spring">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
+  }
+  return '';
+}
+
+// Taps handled by name. The router looks a tap up here before asking `act`.
+const taps = {
+  comingToggle: async (b, act) => { st.comingOpen = !st.comingOpen; return render(); },
+};
+
+export const section = {
+  screens: {
+    today: { tab: 'today', draw: () => withMenu('Lifehack', 'home', todayHtml()) },
+  },
+  taps,
+};

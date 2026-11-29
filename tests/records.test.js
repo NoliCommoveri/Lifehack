@@ -100,6 +100,15 @@ test('past surgeries and procedures', () => {
   assert.ok(visits.cleanProcedure({ what: '' }).error);
   assert.ok(visits.cleanProcedure({ what: 'Knee', when: '15' }).error);
   assert.equal(visits.cleanProcedure({ what: ' Knee scope ', when: '2015' }).procedure.what, 'Knee scope');
+  // The month is optional; a month needs a year. "Where it happened" is kept as typed.
+  assert.equal(visits.cleanProcedure({ what: 'Knee', year: '2015', month: '' }).procedure.when, '2015');
+  assert.equal(visits.cleanProcedure({ what: 'Knee', year: '2015', month: '05' }).procedure.when, '2015-05');
+  assert.equal(visits.cleanProcedure({ what: 'Knee', year: '', month: '' }).procedure.when, '');
+  assert.match(visits.cleanProcedure({ what: 'Knee', year: '', month: '05' }).error, /year too/);
+  assert.ok(visits.cleanProcedure({ what: 'Knee', year: '2015', month: '13' }).error);
+  assert.equal(visits.cleanProcedure({ what: 'Knee', when: '2015-05' }).procedure.when, '2015-05', 'an older record keeps its month');
+  const p = visits.cleanProcedure({ what: 'Knee scope', who: 'Dr. Lee', where: ' Erlanger Hospital ', year: '2015', month: '05' }).procedure;
+  assert.deepEqual(p, { what: 'Knee scope', who: 'Dr. Lee', where: 'Erlanger Hospital', when: '2015-05', notes: '' });
   const order = visits.procedureOrder([rec('a', { what: 'A', when: '2015' }), rec('b', { what: 'B', when: '' }), rec('c', { what: 'C', when: '2019' })]);
   assert.deepEqual(order.map((r) => r.id), ['c', 'a', 'b']);
 });
