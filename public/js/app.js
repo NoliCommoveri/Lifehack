@@ -18,6 +18,7 @@ import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
+import { section as install } from './screens/install.js';
 import { router, st, root, set, toast, canEdit, VIEW_ONLY, LOCK_AFTER_MS, render } from './screens/ui.js';
 import * as store from './core/store.js';
 import { logProblem } from './screens/settings.js';
@@ -30,7 +31,7 @@ import * as recipes from './core/recipes.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, tithes, records, food, files];
+const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, tithes, records, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));

@@ -10,11 +10,12 @@ test('nothing loads from another site at runtime', () => {
   }
 });
 
-test('until the end of the build, the service worker only shows pushes and caches nothing', () => {
+// The install (Fix 16, 18) replaced the reminders-only worker: it still shows pushes, and its
+// copy of the app never holds her information (tests/install.test.js has the rest).
+test('the service worker shows pushes, and keeps her information out of its copy', () => {
   const sw = readFileSync(new URL('sw.js', root), 'utf8');
   assert.match(sw, /addEventListener\('push'/);
-  assert.doesNotMatch(sw, /addEventListener\('fetch'/);
-  assert.doesNotMatch(sw, /caches\.open|cache\.put|cache\.add/);
+  assert.match(sw, /ALWAYS_ONLINE = \/\^\\\/\(api\|ops\|prototype\)/);
 });
 
 // Every app script must parse, or the app sticks on "Opening…" (a stray apostrophe did once).

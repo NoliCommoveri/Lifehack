@@ -1,14 +1,89 @@
-// Lifehack's service worker, for now, only shows reminder pushes (Fix 3). It has no fetch
-// handler and keeps no copy of the app, so a refresh always loads the latest version.
-// Offline use and the Update button come with the install, at the end of the build (Fix 16, 18).
-// It also deletes the app copies an earlier version saved.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lifehack-')).map((k) => caches.delete(k))))
-    .then(() => self.clients.claim()));
+// Lifehack's service worker: the copy of the app on her phone, so it opens from the home screen
+// with no signal (the install, Fix 16), app updates (Fix 18), and reminder pushes (Fix 3).
+//
+// - At install it copies every app file (FILES) onto the phone. Lifehack then opens from that
+//   copy, offline or not, so it never shows half of an old version and half of a new one.
+// - Any change to any file makes a new VERSION (tools/build-sw.mjs), so Chrome finds a new
+//   service worker, copies the new version in the background and keeps it waiting. Today shows
+//   "New version ready · Update"; tapping Update (her tap only) switches over and reopens
+//   Lifehack. If she closes Lifehack instead, the next time she opens it is the new version.
+// - Her information never goes through here: /api/ (sync, pairing, balances) always goes to the
+//   server, and nothing she saves is ever in this copy.
+// - The photo and PDF readers (BIG) are copied the first time she uses them and kept through
+//   updates until the file itself changes.
+// ---- made by tools/build-sw.mjs: do not edit by hand ----
+const VERSION = '0.16.0-47247a7c1c';
+const FILES = [ "/check", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/icon.svg", "/", "/js/app.js", "/js/check.js", "/js/config.js", "/js/core/account.js", "/js/core/activity.js", "/js/core/bank.js", "/js/core/bible.js", "/js/core/birthdays.js", "/js/core/contacts.js", "/js/core/crypto.js", "/js/core/datause.js", "/js/core/dates.js", "/js/core/desserts.js", "/js/core/events.js", "/js/core/expenses.js", "/js/core/grocery.js", "/js/core/hlc.js", "/js/core/holydays.js", "/js/core/invite.js", "/js/core/keyring.js", "/js/core/labs.js", "/js/core/meds.js", "/js/core/merge.js", "/js/core/money.js", "/js/core/pay.js", "/js/core/photos.js", "/js/core/pto.js", "/js/core/recipes.js", "/js/core/recurrence.js", "/js/core/redraw.js", "/js/core/reminders.js", "/js/core/store.js", "/js/core/sugar.js", "/js/core/sunset.js", "/js/core/tithes.js", "/js/core/unlock.js", "/js/core/visits.js", "/js/core/work.js", "/js/icons.js", "/js/qr.js", "/js/screens/balances.js", "/js/screens/calendar.js", "/js/screens/contacts.js", "/js/screens/files.js", "/js/screens/food.js", "/js/screens/health.js", "/js/screens/install.js", "/js/screens/money.js", "/js/screens/records.js", "/js/screens/session.js", "/js/screens/settings.js", "/js/screens/setup.js", "/js/screens/tithes.js", "/js/screens/today.js", "/js/screens/ui.js", "/js/screens/work.js", "/manifest.webmanifest", "/theme.css", "/vendor/dexie.min.js", "/vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2", "/vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2", "/vendor/qrcode.js" ];
+const BIG = { "/vendor/pdfjs/pdf.min.mjs": "27fc2a057a00", "/vendor/pdfjs/pdf.worker.min.mjs": "1baa1844c89c", "/vendor/tesseract/eng.traineddata": "5dc5d8d640a2", "/vendor/tesseract/tesseract-core-lstm.wasm.js": "8f04aa0cc81e", "/vendor/tesseract/tesseract-core-simd-lstm.wasm.js": "ce20eda9533c", "/vendor/tesseract/tesseract.esm.min.js": "2537be686335", "/vendor/tesseract/worker.min.js": "aca1229639fc" };
+// ---- end of the made part ----
+
+const APP = 'lifehack-app-' + VERSION;
+const KEEP = 'lifehack-big';
+const PAGES = { '/': '/', '/index.html': '/', '/check': '/check', '/check.html': '/check' };
+// Never from the copy: the sync API and /ops go to the server; the prototype stays a web page.
+const ALWAYS_ONLINE = /^\/(api|ops|prototype)(\/|$)/;
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    // A phone that had no copy yet (the first install, or the reminders-only worker from before
+    // the install) starts using this one right away. A phone with an older copy keeps it until
+    // she taps Update or closes Lifehack.
+    const had = (await caches.keys()).some((k) => k.startsWith('lifehack-app-') && k !== APP);
+    const c = await caches.open(APP);
+    await c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' })));
+    if (!had) await self.skipWaiting();
+  })());
 });
 
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k.startsWith('lifehack-') && k !== APP && k !== KEEP) await caches.delete(k);
+    // A reader file that changed in this version is fetched again the next time she uses it.
+    const big = await caches.open(KEEP);
+    for (const r of await big.keys()) {
+      const u = new URL(r.url);
+      if (BIG[u.pathname] !== u.searchParams.get('v')) await big.delete(r);
+    }
+    await self.clients.claim();
+  })());
+});
+
+// Update, tapped on Today.
+self.addEventListener('message', (e) => {
+  if (e.data?.type === 'update') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (e) => {
+  const r = e.request;
+  if (r.method !== 'GET') return;
+  const u = new URL(r.url);
+  if (u.origin !== self.location.origin || ALWAYS_ONLINE.test(u.pathname)) return;
+  if (r.mode === 'navigate') {
+    const page = PAGES[u.pathname];
+    if (page) e.respondWith(fromCopy(page, r));
+    return;
+  }
+  if (BIG[u.pathname]) return e.respondWith(reader(u.pathname, r, e));
+  if (FILES.includes(u.pathname)) e.respondWith(fromCopy(u.pathname, r));
+});
+
+// From the copy on the phone; from the server only if the copy is missing (Chrome cleared it).
+async function fromCopy(path, req) {
+  const hit = await (await caches.open(APP)).match(path);
+  return hit || fetch(req);
+}
+
+async function reader(path, req, e) {
+  const key = `${path}?v=${BIG[path]}`;
+  const c = await caches.open(KEEP);
+  const hit = await c.match(key);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok && res.status === 200) e.waitUntil(c.put(key, res.clone()));
+  return res;
+}
+
+// ---------- reminder pushes (Fix 3) ----------
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
