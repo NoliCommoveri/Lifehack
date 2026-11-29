@@ -2,10 +2,12 @@
 //
 // A bill (table 'bills'), Fix 8:
 //   { name, amount, varies, every (months: 1, 2, 3, 6 or 12), rule (recurrence, Fix 10),
-//     nextDue: 'YYYY-MM-DD', payeeId, notes, payments: [{ due, paidOn, amount }] }
+//     nextDue: 'YYYY-MM-DD', payeeId, notes, statementName, payments: [{ due, paidOn, amount }] }
 // A card (table 'accounts', kind 'card'). Its payment shows with the bills, so it's never typed twice:
 //   { kind: 'card', name, last4, apr, promoApr, promoEnds, dueDay (1-28 | -1), minPayment,
-//     plannedPayment, nextDue, notes, payments: [{ due, paidOn, amount }] }
+//     plannedPayment, nextDue, notes, statementName, payments: [{ due, paidOn, amount }] }
+// statementName (Phase 9, optional): how the bill shows on her bank statement, like DUKE ENERGY,
+// so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
 // the payments, never stored. Marking paid adds a payment and moves nextDue forward.
 import { addDays, parseISO, toISO, daysInMonth } from './dates.js';
@@ -43,7 +45,7 @@ const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDa
   .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount) })).slice(-36);
 
 export function emptyBill(today) {
-  return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', payments: [] };
+  return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
 }
 
 export function cleanBill(b) {
@@ -56,12 +58,12 @@ export function cleanBill(b) {
   return { record: {
     name, amount, varies: !!b.varies, every, nextDue: b.nextDue,
     rule: { freq: 'monthly', interval: every, anchor: b.nextDue },
-    payeeId: b.payeeId || '', notes: text(b.notes, 300), payments: cleanPayments(b.payments),
+    payeeId: b.payeeId || '', notes: text(b.notes, 300), statementName: text(b.statementName, 40), payments: cleanPayments(b.payments),
   } };
 }
 
 export function emptyCard(today) {
-  return { kind: 'card', name: '', last4: '', apr: '', promoApr: '', promoEnds: '', dueDay: Number(today.slice(8)) > 28 ? -1 : Number(today.slice(8)), minPayment: '', plannedPayment: '', nextDue: '', notes: '', payments: [] };
+  return { kind: 'card', name: '', last4: '', apr: '', promoApr: '', promoEnds: '', dueDay: Number(today.slice(8)) > 28 ? -1 : Number(today.slice(8)), minPayment: '', plannedPayment: '', nextDue: '', notes: '', statementName: '', payments: [] };
 }
 
 export function cleanCard(c, today) {
@@ -86,7 +88,7 @@ export function cleanCard(c, today) {
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
     kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '',
-    dueDay, minPayment, plannedPayment: planned, nextDue, notes: text(c.notes, 300), payments: cleanPayments(c.payments),
+    dueDay, minPayment, plannedPayment: planned, nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
 

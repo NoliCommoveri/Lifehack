@@ -7,6 +7,7 @@ import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 import { getDeals, importRecipe, runDealSearch } from './grocery.js';
+import { bankState, connect as bankConnect, refresh as bankRefresh, disconnect as bankDisconnect, runBankChecks } from './bank.js';
 import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
 
 const MAX_CHANGES = 500;          // per push
@@ -52,7 +53,7 @@ export default {
   // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3), then
   // tell the helpers about any phone of hers that stopped syncing (Fix 19), then clear old rows
   // (Session 3), then search one store's weekly deals if one still needs this week's (Phase 7,
-  // grocery.js).
+  // grocery.js), and check her banks when it's time (Phase 9, bank.js).
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     ctx.waitUntil((async () => {
@@ -65,6 +66,10 @@ export default {
       if (!(await schemaReady(env.DB))) return;
       await runDealSearch(env);
     })().catch((e) => console.error('deals:', e?.message ?? e)));
+    ctx.waitUntil((async () => {
+      if (!(await schemaReady(env.DB))) return;
+      await runBankChecks(env);
+    })().catch((e) => console.error('banks:', e?.message ?? e)));
   },
 };
 
@@ -89,6 +94,8 @@ export async function housekeeping(env, { now = Date.now() } = {}) {
     db.prepare(`DELETE FROM push_subscriptions WHERE device_id IN (${STALE_RESTORE})`).bind(now - RESTORE_WAIT_MS),
     db.prepare(`UPDATE devices SET removed_at = ?2 WHERE id IN (${STALE_RESTORE})`).bind(now - RESTORE_WAIT_MS, now),
   ]);
+  // A removed phone's copy of her balances (Phase 9): it could never be opened again anyway.
+  await db.prepare('DELETE FROM bank_snapshots WHERE device_id IN (SELECT id FROM devices WHERE removed_at IS NOT NULL)').run();
   const out = { at: now, rateLimits: changed(rate), codes: changed(codes), help: changed(help), restores: changed(restores) };
   await db.prepare("INSERT INTO push_config (k, v) VALUES ('housekeeping', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(out)).run();
   return out;
@@ -228,7 +235,34 @@ const ROUTES = {
   'GET /api/help': helpList,
   'GET /api/grocery/deals': groceryDeals,
   'POST /api/recipe/import': recipeImport,
+  'GET /api/bank': bankGet,
+  'POST /api/bank/connect': bankConnectRoute,
+  'POST /api/bank/refresh': bankRefreshRoute,
+  'POST /api/bank/disconnect': bankDisconnectRoute,
 };
+
+// ---------- bank and card balances (Phase 9, bank.js) ----------
+// Her own phones only: a helper's phone is turned away (Jen's decision, Nov 29), and the
+// copies are locked to her phones' keys, so a helper couldn't open one anyway.
+async function bankGet(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'bank:' + dev.id, 120, HOUR);
+  return json(await bankState(env, dev));
+}
+const bankAnswer = (r) => (r.error ? json({ error: r.error, ...(r.retryAt ? { retryAt: r.retryAt } : {}) }, r.status) : json(r.state));
+async function bankConnectRoute(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'bankconnect:' + dev.id, 10, HOUR);
+  return bankAnswer(await bankConnect(env, dev, await body(request, 4 * 1024)));
+}
+async function bankRefreshRoute(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  return bankAnswer(await bankRefresh(env, dev));
+}
+async function bankDisconnectRoute(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  return bankAnswer(await bankDisconnect(env, dev));
+}
 
 // ---------- groceries (Phase 7, grocery.js) ----------
 // This week's saved deals for her stores. Only the store names and zip code come here; her

@@ -5,7 +5,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
 - Code review fix order: `docs/REVIEW-FIX-ORDER.md` (Nov 28, before Phase 8)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras) and 7 (groceries and recipes) done, and Sessions 1 to 3 of the code review fixes (changes never get lost; removing a phone locks it out; tidy-ups).** Review fix Sessions 4 and 5 (`docs/REVIEW-FIX-ORDER.md`) are next, then Phase 8 (Friends).
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras), 7 (groceries and recipes) and 9 (bank balances) done, and all 5 sessions of the code review fixes.** Phase 9 came before Phase 8 (Jen, Nov 29). Phase 8 (Friends) is next. Bank balances need the `BANK_KEY` secret first ("Bank balances" below).
 
 ## What works now
 
@@ -122,13 +122,28 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - **Desserts for next door:** each dessert in **Desserts I make** can **Link a recipe**, then shows **See the recipe**.
 - A helper's phone in **Make changes** can add to her list, change stores and add recipes; each change shows in her Activity.
 
+### Phase 9 (bank balances)
+
+Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances" below); until it's there, Balances says "Bank balances aren't set up yet."
+
+- **Money → Connect my banks** (her phone only): she makes a **setup token** at bridge.simplefin.org, pastes it, and taps **Connect**. Her balances come in within a minute.
+- **Money → Balances:** **In the bank** and **Owed on cards**, each account with its balance (a card shows what she owes) and its last charge, cleaned up ("KROGER #123 OOLTEWAH TN" shows as Kroger), with "(pending)" on pending ones. Tap an account for its last 10 charges.
+- **Which of your accounts is this?** asked once for each new account: one of her paycheck accounts (Where it goes), one of her cards, **Another bank account**, **Another card**, or **It's a card** / **It's a bank account** when Lifehack guessed wrong. An account's **Which account is this?** asks again.
+- **Hide it** takes an account out of the list and the totals; **Hidden → Show it** brings it back.
+- **Check now:** at most once every 15 minutes. Lifehack also checks by itself at about 6 am, 11 am, 4 pm and 9 pm her time, never more than 20 times a day (SimpleFIN allows 24).
+- **When something's wrong:** an account not updated in 2 days, or one SimpleFIN says needs her to sign in again, turns amber with **Fix it** (opens SimpleFIN). "Your bank connection service needs renewing" when the subscription lapses; **Connect again** when SimpleFIN turns off the access. A helper phone with alerts on gets "One of her bank connections needs attention" (never a bank's name), at most every 3 days.
+- **Looks paid** (Money): a bill due within the week whose charge shows in her bank, by the **Name on your bank statement** (a new optional box on each bill and card) or by the bill's exact amount, says "Looks paid: $70.00 Xfinity, yesterday. Mark paid?" A card counts its own "Payment, thank you" once it's matched. **Mark paid** still takes her tap, and starts with that amount.
+- **Looks like it came** (Money and Today's paycheck question): money in at the bank account she matched to that paycheck account, from 3 days before it was due: the same-every-time amount (within $1), or within a quarter of last time's. **It came: $1,203.40** starts with that amount.
+- **Stop checking my banks** asks first, then deletes the connection and her balances from the server. Her SimpleFIN subscription stays until she cancels it on their site, and Lifehack says so.
+- **Only her own phones:** a helper's phone has no Balances and no hints, and the server turns it away. Each check is locked separately for each of her phones, with that phone's own key, so the server can't read it either. Balances aren't saved on the phone; they're fetched again (at most once an hour) while Lifehack is unlocked, and forgotten when it locks.
+
 ## Still to come
 
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
+- **The one card that didn't connect** in SimpleFIN's test (Nov 29): Plaid, or that card's alert emails (`docs/BANK-BALANCES-PLAN.md`, sections 9 and 10). Jen to say which card it is.
 - **Phase 8 (Friends):** invites, a friend's own household without Jen, export and delete, the privacy note (with the groceries line), the compliance check.
 - **Copy in the 2029–2031 holy days** once COGWA publishes them.
-- **Phase 9 (bank balances), after Friends and before the install:** every bank and card balance with its last charge, updated by itself. Plan: `docs/BANK-BALANCES-PLAN.md`.
 
 ## Prototype to show her
 
@@ -161,12 +176,13 @@ GitHub runs the tests on every push (the **Actions** tab on github.com shows a g
 - groceries: the store plan (each rule, BOGO at half, the usual store, Fewer stops, no deal anywhere), deal matching (exact, loose, never into a store her rules exclude), no item twice, suggestions and Buy again, check-off, Undo and the next-morning clear
 - recipes: quantity and name from ingredient lines, Add to my list, search, splitting words read from a card into ingredients and steps, the recipe page reader, and Fix 21's limits on recipe links (private addresses, redirects, size, time)
 - weekly deals: only wanted stores, one at a time, once a week with one retry, the AI answer check, the monthly limit, out of credit, the secret missing, and the request never holding her list (against a fake AI server, so tests never spend money)
+- bank balances (against a fake SimpleFIN, so tests never touch a real bank): only SimpleFIN's own addresses, the setup token working once, the access address and every snapshot unreadable in the database, each copy opening only on her phone, a helper's phone turned away and never given a copy, the 15-minute and 20-a-day limits, the 6, 11, 4 and 9 o'clock schedule, renew / turned off / sign in again / a changed `BANK_KEY`, Stop checking, a removed phone's copy cleared, the helper's alert; on the phone, cleaning up descriptions, cards shown as owed, hidden accounts and the totals, and "Looks paid" and "Looks like it came" (by statement name or amount, never before the last payment, each charge used once)
 - the Worker's database code, restore and pairing
 - sync between two phones through the real Worker code (with an in-memory stand-in for the phone's database): the edit clock after the phone is opened again, an edit the server turns down, a record too big or one that won't open set aside while the rest syncs, batches under 2 MB, one sync at a time, a bill and settings changed on two phones at once, every section reloaded after a sync, a new recovery sheet kept until she says she printed it, a kept lab report's file kept until Save, and no redraw while she types
 - tidy-ups (Session 3): photos of deleted, undone and replaced things removed once the Undo is gone (and one deleted mid-upload), opened photos kept on the phone only up to the limit and fetched again, two reminder runs at once sending each reminder once, locking clearing every field but the lock screen's, old rate-limit rows, pairing codes and Help rows cleared, the change counter only counting saved changes, an unfinished restore signed out after a day, and the Worker's helpers written once
 - removing a phone (Session 2), with her phones, a helper's phone, a restored phone and the recovery sheet each running their own copy of the phone code against the real Worker code: a removed phone's keys open nothing saved afterwards (records or photos), her other phones and a helper in the 24-hour wait pick up the new key and open everything, a PIN unlock with no network still has it, the recovery sheet opens every key without being scanned, a phone set up before this asks for the sheet once (and refuses an older sheet), two phones removing at once end with one key, and the switch changes nothing if a phone is added or a sheet printed at the same moment
 
-Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, the holy-day evening question, birthdays, Bible study, doctors and visits with filters and printing, lab results read from a PDF and from a photo, typed, kept and compared, an expense with a receipt photo, Spending by event, desserts, and groceries: adding items, rules, finding deals, checking off, recipes from a link and typed, Add to my list, and a dessert's recipe; a recovery sheet closed before printing coming back, typing in Settings through a sync, and removing a paired phone, then unlocking with the PIN and restoring a phone from the sheet), before pushing.
+Claude also runs them, plus a full run-through in a browser (setup, schedules, a changed day, dragging lunch, time off for the Feast and a single day, adding and moving calendar items, contacts, the week view, reminders, blood sugar readings, medicines and the printed list, Help, a helper's phone making changes that show in her Activity, starting Tithes, the holy-day and Feast plans, expenses over the balance, the Feast and a new tithe year, holy days on the calendar, the holy-day evening question, birthdays, Bible study, doctors and visits with filters and printing, lab results read from a PDF and from a photo, typed, kept and compared, an expense with a receipt photo, Spending by event, desserts, and groceries: adding items, rules, finding deals, checking off, recipes from a link and typed, Add to my list, and a dessert's recipe; bank balances against the fake SimpleFIN (a wrong token, connecting, matching each account, hiding one, Check now and its 15-minute limit, and "Looks paid" on a bill); a recovery sheet closed before printing coming back, typing in Settings through a sync, and removing a paired phone, then unlocking with the PIN and restoring a phone from the sheet), before pushing.
 
 ## Online
 
@@ -243,6 +259,17 @@ Once a week Lifehack searches each of her stores' ads (Walmart, Publix, Food Cit
 
 Never send the key to Claude. Without it the list, the store lists (everything at her usual store) and the recipe box still work, Groceries says "Weekly deals aren't set up yet", and `/ops` says so in red. Top up the credit when `/ops` says it ran out ($10 lasts about 5 months or more): **Settings** → **Billing** at platform.claude.com. Searches try again by themselves.
 
+## Bank balances (Phase 9, about 5 minutes)
+
+Her balances come from **SimpleFIN Bridge** (bridge.simplefin.org, $15 a year), which you already set up with her 13 logins. Plan: `docs/BANK-BALANCES-PLAN.md`.
+
+1. **Add the bank key.** Open https://lifehack.immotus.app/ops. Under **Bank sync** it says "Bank sync is off" and shows a long line of letters and numbers. Copy that whole line. Then at dash.cloudflare.com: **Workers & Pages** → **lifehack** → **Settings** → **Variables and Secrets** → **Add**. Type **Secret**, Variable name `BANK_KEY`, paste the line, **Deploy**. Reload /ops: the red line is gone. Never change it afterwards: her connection is locked with it, and she'd have to connect again.
+2. **Make a setup token.** At bridge.simplefin.org, signed in, make a new **setup token** for an app (name it Lifehack) and copy it. A token works once.
+3. **Connect, on her phone** (not yours: a helper's phone has no Balances): **More → Money → Connect my banks**, paste the token, **Connect**. Then answer **Which of your accounts is this?** for each one.
+4. **Optional, on her bills:** in **My bills and cards**, open a bill and fill in **Name on your bank statement** (like EPB), so Money can say when it looks paid. Bills with a fixed amount match by amount without it.
+
+If the subscription lapses, Balances says it needs renewing: renew at bridge.simplefin.org. If a bank wants her to sign in again, its account turns amber with **Fix it**.
+
 ## Helper alerts: turn on once on your phone
 
 Once your phone is added as a helper (her phone: **Settings → Phones and tablets → Add → A helper's phone**, then the 24-hour wait), on your phone open Lifehack, then **More → Settings → Alerts → Turn on alerts**, tap **Allow**, then **Send me a test alert**. Set your phone's **Settings → Apps → Chrome → Battery** to **Unrestricted** too. /ops shows how many helper phones get alerts.
@@ -271,6 +298,7 @@ https://lifehack.immotus.app/ops is your control page. It's the same setup as Ke
   - **Reminders:** devices signed up, reminders waiting, sent and failed in the last 24 hours, and when the 5-minute sender last ran (red if more than 20 minutes ago)
   - **Helper alerts:** helper phones signed up (red if none), alerts sent in the last 24 hours, and when the last one went out
   - **Weekly grocery deals:** whether `ANTHROPIC_API_KEY` is set, the model, AI searches and cost this month against the $5 limit, whether credit ran out, recipe links read and not read, and each store's last weekly search with its status and number of deals (never lists or recipes)
+  - **Bank sync:** whether `BANK_KEY` is set (with a value to copy when it isn't), households connected, the last successful check, checks and failed checks today, and connections that need attention (never balances or bank names)
   - **Data use:** sync totals by month, for all devices together
 
 It shows counts only. It can't read her records, because they're encrypted on her phone.

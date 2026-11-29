@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today } from './ui.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
+import { moneyCardHtml, billHintsFor, depositHintsFor } from './balances.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
 // before her money comes, "I got paid" with both tithes and what's left, the payoff calculator
@@ -48,8 +49,11 @@ function billRowHtml(r, { ahead = false } = {}) {
   const pill = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(p.nextDue))}</span>`
     : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(mdyShort(r.date))}</span>`;
   const canPay = !ahead && r.state !== 'paid' && r.date === p.nextDue && canEdit();
-  return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}</div><div>${pill}</div></div>
-    ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}">Mark paid</button>` : ''}</div>`;
+  // Phase 9: a charge in her bank that looks like this bill. Only her tap marks it paid (Fix 8).
+  const h = canPay ? st.billHints?.[p.id] : null;
+  return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}</div><div>${pill}</div>
+    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Looks paid:</strong> ${esc(usd2(h.amount))} ${esc(h.desc)}${h.pending ? ' (pending)' : ''}, ${esc(dayInText(h.day))}. Mark paid?</div>` : ''}</div>
+    ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}" ${h ? `data-amt="${h.amount}"` : ''}>Mark paid</button>` : ''}</div>`;
 }
 function periodTitle(x, ahead) {
   if (!x.d) return 'Next 2 weeks';
@@ -65,6 +69,7 @@ function paidBarHtml(x) {
     <div class="progress" role="img" aria-label="${esc(usd(x.paid))} of ${esc(usd(x.due))} paid"><span style="width:${pct}%"></span></div></div>`;
 }
 export function moneyHtml() {
+  st.billHints = billHintsFor(payList());
   const s = st.settings.pay, ahead = !!st.moneyAhead, periods = accountPeriods(ahead), cur = ahead ? accountPeriods(false) : periods;
   const cards = periods.map((x) => `<section class="card stack"><p class="label">${ahead ? 'Next pay period · ' : ''}${esc(periodTitle(x, ahead))}</p>
       ${ahead ? `<div class="muted small">${esc(shortDay(x.from))} to ${esc(shortDay(x.end))}</div>` : ''}
@@ -74,6 +79,7 @@ export function moneyHtml() {
   const mine = [...(st.bills || []).map((r) => ({ r, t: 'bill' })), ...(st.cards || []).map((r) => ({ r, t: 'card' }))].sort((a, b) => a.r.data.name.localeCompare(b.r.data.name));
   return `<main class="screen">
     ${depositPromptsHtml()}
+    ${moneyCardHtml()}
     ${s ? '' : `<button class="icard warn" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Set your pay schedule</div><div class="muted">Then Money shows what's due before payday.</div></div><span class="chev">${icon('chevron')}</span></button>`}
     ${cards}
     ${s ? `<button class="btn2" data-act="moneyAhead">${ahead ? 'Back to this pay period' : 'Next pay period'}</button>` : ''}
@@ -101,11 +107,14 @@ export function billsCardHtml() {
 export function depositPromptsHtml() {
   const s = st.settings.pay;
   if (!s || !canEdit()) return '';
-  return depositsToMark(s, today(), st.paychecks).slice(0, 3).map((x) => {
-    const d = x.deposit, plain = !s.deposits?.length;
+  const list = depositsToMark(s, today(), st.paychecks).slice(0, 3);
+  const hints = depositHintsFor(list, lastDeposit); // Phase 9: money in at the bank account she matched
+  return list.map((x) => {
+    const d = x.deposit, plain = !s.deposits?.length, h = hints[x.payday + '|' + d.id];
     const q = plain ? 'Payday: how much did you take home?' : d.fixed != null ? `${d.name}: ${usd(d.fixed)} should be in ${dayInText(x.day)}.` : `${d.name}: how much came in ${dayInText(x.day)}?`;
-    return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(q)}</strong><div class="small">For your ${esc(shortDay(x.payday))} paycheck</div></div>
-      <div class="row"><button class="btn" data-act="depositCame" data-p="${x.payday}" data-d="${esc(d.id)}">${d.fixed != null ? 'It came' : 'Type it'}</button></div></section>`;
+    return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(q)}</strong><div class="small">For your ${esc(shortDay(x.payday))} paycheck</div>
+      ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Looks like it came:</strong> your bank shows ${esc(usd2(h.amount))} in ${esc(dayInText(h.day))}${h.pending ? ' (pending)' : ''}.</div>` : ''}</div>
+      <div class="row"><button class="btn" data-act="depositCame" data-p="${x.payday}" data-d="${esc(d.id)}" ${h ? `data-amt="${h.amount}"` : ''}>${d.fixed != null ? 'It came' : h ? `It came: ${esc(usd2(h.amount))}` : 'Type it'}</button></div></section>`;
   }).join('');
 }
 // I got paid: each deposit, the take-home, both tithes, bills before the next money, what's left.
@@ -192,6 +201,8 @@ export function billEditHtml() {
       <p class="small muted" style="margin:0">After you mark it paid, the next due date moves forward by itself.</p></section>
     ${accountPicker('bAcct', d.accountId)}
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input" data-bf="payeeId"><option value="">${payees.length ? 'None' : 'Add them in Contacts first'}</option>${payees.map((c) => `<option value="${esc(c.id)}" ${c.id === d.payeeId ? 'selected' : ''}>${esc(c.data.name)}</option>`).join('')}</select></label>
+    ${field('statementName', 'Name on your bank statement (optional)', 'placeholder="For example EPB" maxlength="40"')}
+    <p class="small muted" style="margin:0">How it shows in your bank, so Money can tell you when it looks paid. You still tap Mark paid.</p>
     <label class="stack"><span class="label">Notes</span><textarea class="input" data-bf="notes" rows="2" placeholder="For example Pay online or by phone">${esc(d.notes)}</textarea></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="billSave">Save</button>
@@ -212,6 +223,8 @@ export function cardEditHtml() {
     <div class="row" style="flex-wrap:nowrap">${field('minPayment', 'Minimum payment', 'inputmode="decimal"')}${field('plannedPayment', 'I plan to pay (optional)', 'inputmode="decimal"')}</div>
     <p class="small muted" style="margin:0">Bills shows the minimum unless you type what you plan to pay.</p>
     ${accountPicker('kAcct', d.accountId)}
+    ${field('statementName', 'Name on your bank statement (optional)', 'placeholder="For example DISCOVER E-PAYMENT" maxlength="40"')}
+    <p class="small muted" style="margin:0">How the payment shows in your bank. Once the card is matched in Balances, its own payments count too.</p>
     <label class="stack"><span class="label">Notes</span><textarea class="input" data-kf="notes" rows="2">${esc(d.notes)}</textarea></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="cardSave">Save</button>
@@ -237,9 +250,9 @@ function lastDeposit(depId) {
   const list = Object.values(st.paychecks).filter((p) => p.deposits?.[depId]).sort((a, b) => b.payday.localeCompare(a.payday));
   return list[0]?.deposits[depId].amount ?? null;
 }
-function openPaycheck(payday, depId) {
+function openPaycheck(payday, depId, seen = null) {
   const d = depositsOf(st.settings.pay).find((x) => x.id === depId);
-  const last = d?.fixed ?? lastDeposit(depId);
+  const last = d?.fixed ?? seen ?? lastDeposit(depId);
   st.pc = { payday, depId, pad: last ? String(last) : '' };
   st.pcOpen = false;
   set({ screen: 'paycheck', msg: '' });
@@ -253,7 +266,7 @@ export async function moneyAction(act, b) {
     case 'billPaid': {
       const p = payById(d.id);
       if (!p) return true;
-      if (p.varies || p.card) { const last = money.lastPayment(p); st.bpay = { id: p.id, pad: String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount) }; set({ screen: 'billPay', msg: '' }); return true; }
+      if (p.varies || p.card) { const last = money.lastPayment(p); st.bpay = { id: p.id, pad: d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount) }; set({ screen: 'billPay', msg: '' }); return true; }
       await payBill(p, p.amount); render(); return true;
     }
     case 'bpPad': st.bpay.pad = money.padPress(st.bpay.pad, d.k); render(); return true;
@@ -268,7 +281,7 @@ export async function moneyAction(act, b) {
         offerUndo(`${dep.name}: ${usd(dep.fixed)} came in.`, () => undoPaycheck(d.p, before));
         render(); return true;
       }
-      openPaycheck(d.p, dep.id); return true;
+      openPaycheck(d.p, dep.id, d.amt ? Number(d.amt) : null); return true;
     }
     case 'gotPaid': {
       const s = st.settings.pay, t = today();
