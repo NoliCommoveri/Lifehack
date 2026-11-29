@@ -383,6 +383,11 @@ button.icard.biblebar > .ic { color: var(--accent-deep); }
 .chgrid .chip { padding: 0; }
 button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row; background: var(--surface); border: 1px solid var(--line); }
 
+/* Work on the calendar: the whole line is a button (Jen, Nov 29). */
+.tapline { display: flex; align-items: center; gap: 0.5rem; width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 48px; }
+.tapline > span:first-child { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
+.tapline .when { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+.tapline .what { font-weight: 700; }
 
 </style>
 <div id="app" class="app"></div>
@@ -2606,14 +2611,14 @@ const turns = (b, iso) => Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4));
 function itemsOn(iso) {
   const out = [];
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
-  if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
-  else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
-  else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
+  if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work', iso });
+  else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work', iso });
+  else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work', iso });
   for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e)].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
-  for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
+  for (const o of st.own) if (occurrences(o.rule, iso, iso).length && !(o.swaps || []).includes(iso)) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own', own: o, iso, status: (o.skips || []).includes(iso) ? 'skipped' : '' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
-  for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
-  for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert' });
+  for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
+  for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
@@ -2992,9 +2997,44 @@ function itemHtml(it) {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
   }
+  if (it.kind === 'work') return workItemHtml(it);
+  if (it.kind === 'own') return ownItemHtml(it);
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div><button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button></div>`;
-  const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>` : '';
+  // Nothing on the calendar she can't change (Jen, Nov 29): bills, birthdays and desserts too.
+  const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`
+    : it.bill ? `<button class="btn2" data-act="billEdit" data-id="${it.bill.id}">Change</button>`
+    : it.kind === 'bday' ? `<button class="btn2" data-go="birthdays">Change</button>`
+    : it.del ? `<button class="btn2" data-act="delRemove" data-i="${st.deliveries.indexOf(it.del)}">Remove</button>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
+}
+
+// Work on the calendar (Jen, Nov 29): tap it for Take time off or Edit schedule, both on Work's screens.
+function workItemHtml(it) {
+  const open = st.workTap === it.iso, hol = it.sub === 'Company holiday';
+  const first = hol ? '' : it.title === 'Time off' ? `<button class="btn" data-go="timeoff">Change time off</button>` : `<button class="btn" data-act="ptoStart" data-d="${it.iso}">Take time off</button>`;
+  const acts = open ? `<div class="acts">${first}<button class="btn2" data-act="workEdit" data-d="${it.iso}">Edit schedule</button><button class="btn2" data-act="workTap" data-d="">Close</button></div>` : '';
+  return `<div class="item"><button class="tapline" data-act="workTap" data-d="${open ? '' : it.iso}" aria-expanded="${open}"><span><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}</span><span class="muted">${esc(it.sub)}</span></span><span class="chev">${icon('chevron')}</span></button>${acts}</div>`;
+}
+
+// Something she added herself, like Trash day (Jen, Nov 29: she should never have something she
+// can't change). Change opens Skip this one, Edit and Stop repeating (one-time: Edit and Delete).
+// Edit saves for this day and after, or this day only. Skipped days stay, crossed out, with Undo.
+const OFTEN = [['One time', { freq: 'once' }], ['Every week', { freq: 'weekly' }], ['Every 2 weeks', { freq: 'weekly', interval: 2 }], ['Every month', { freq: 'monthly' }]];
+const oftenOf = (rule) => (OFTEN.find(([, r]) => r.freq === rule.freq && (r.interval || 1) === (rule.interval || 1)) || OFTEN[0])[0];
+function ownItemHtml(it) {
+  const o = it.own, repeats = o.rule.freq !== 'once', skipped = it.status === 'skipped', key = `${o.id}@${it.iso}`;
+  const ed = st.ownEdit && st.ownEdit.key === key ? st.ownEdit : null;
+  let acts;
+  if (skipped) acts = `<div><span class="pill due">Skipped</span> <button class="link" data-act="ownUnskip" data-id="${o.id}" data-d="${it.iso}">Undo</button></div>`;
+  else if (ed) acts = `<section class="card stack" style="padding:0.8rem">
+      <label class="stack"><span class="label">What is it?</span><input id="oeTitle" class="input" value="${esc(ed.title)}"></label>
+      <label class="stack"><span class="label">What time?</span><input id="oeTime" type="time" step="300" class="input" value="${esc(ed.time)}"></label>
+      <span class="label">How often?</span><div class="chips">${OFTEN.map(([l]) => `<button class="chip" data-act="oeOften" data-r="${l}" aria-pressed="${ed.often === l}">${l}</button>`).join('')}</div>
+      ${repeats ? `<button class="btn" data-act="ownSave" data-scope="later">Save for this day and after</button><button class="btn2" data-act="ownSave" data-scope="one">Save for ${esc(dayName(it.iso))} only</button>` : `<button class="btn" data-act="ownSave" data-scope="all">Save</button>`}
+      <button class="btn2" data-act="ownEditOff">Cancel</button></section>`;
+  else acts = `<button class="btn2" data-act="itemChange" data-id="${key}" aria-expanded="${st.changing === key}">Change</button>
+      ${st.changing === key ? `<div class="acts">${repeats ? `<button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Skip this one</button>` : ''}<button class="btn2" data-act="ownEdit" data-id="${o.id}" data-d="${it.iso}">Edit</button><button class="btn2" data-act="ownStop" data-id="${o.id}" data-d="${it.iso}">${repeats ? 'Stop repeating' : 'Delete'}</button></div>` : ''}`;
+  return `<div class="item"><div class="when">${esc(it.time ? t12(it.time) : 'All day')}</div><div class="what" style="${skipped ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${acts}</div>`;
 }
 
 // The week, Sunday to Saturday like the month grid, with work hours on each day.
@@ -3003,7 +3043,7 @@ function weekHtml() {
   const rows = days.map((iso) => {
     const items = itemsOn(iso), work = items.find((x) => x.kind === 'work'), rest = items.filter((x) => x.kind !== 'work');
     return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(iso === TODAY ? 'Today · ' + dayName(iso) : dayName(iso))}</strong>
-        ${work ? `<div class="muted small">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</div>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
+        ${work ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</button>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
       ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
@@ -4499,6 +4539,33 @@ root.addEventListener('click', (e) => {
     case 'calView': st.calView = d.v; return render();
     case 'weekNav': st.sel = addDays(st.sel, Number(d.d)); st.calMonth = st.sel.slice(0, 7); return render();
     case 'weekOpen': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; return render();
+    case 'weekWork': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; st.workTap = d.d; render(); document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return;
+    case 'workTap': st.workTap = d.d || null; return render();
+    case 'workEdit': st.workTap = null; return go('workWeek', { changeDay: d.d, hoursDraft: null });
+    case 'ownSkip': { const o = st.own.find((x) => x.id === d.id); o.skips = [...(o.skips || []), d.d]; st.changing = null; undoBar(`Skipped ${o.title} on ${dayName(d.d)}.`, () => { o.skips = o.skips.filter((x) => x !== d.d); }); return render(); }
+    case 'ownUnskip': { const o = st.own.find((x) => x.id === d.id); o.skips = (o.skips || []).filter((x) => x !== d.d); return render(); }
+    case 'ownStop': {
+      const o = st.own.find((x) => x.id === d.id), before = st.own.slice(), rule = { ...o.rule };
+      if (d.d <= o.rule.anchor) st.own = st.own.filter((x) => x !== o); else o.rule = { ...o.rule, until: addDays(d.d, -1) };
+      st.changing = null;
+      undoBar(rule.freq === 'once' ? `Deleted ${o.title}.` : `${o.title} stopped. Days before ${dayName(d.d)} stay.`, () => { st.own = before; o.rule = rule; });
+      return render();
+    }
+    case 'ownEdit': { const o = st.own.find((x) => x.id === d.id); st.changing = null; st.ownEdit = { key: `${o.id}@${d.d}`, id: o.id, iso: d.d, title: o.title, time: o.time, often: oftenOf(o.rule) }; return render(); }
+    case 'ownEditOff': st.ownEdit = null; return render();
+    case 'oeOften': st.ownEdit.title = document.getElementById('oeTitle')?.value || st.ownEdit.title; st.ownEdit.time = document.getElementById('oeTime')?.value || st.ownEdit.time; st.ownEdit.often = d.r; return render();
+    case 'ownSave': {
+      const ed = st.ownEdit, o = st.own.find((x) => x.id === ed.id), before = st.own.map((x) => ({ ...x }));
+      const title = document.getElementById('oeTitle')?.value.trim() || o.title, time = document.getElementById('oeTime')?.value || o.time;
+      const often = OFTEN.find(([l]) => l === ed.often)[1];
+      if (d.scope === 'one') { o.swaps = [...(o.swaps || []), ed.iso]; st.own.push({ id: 'o' + Date.now(), title, time, rule: { freq: 'once', anchor: ed.iso } }); }
+      else if (d.scope === 'all' || ed.iso <= o.rule.anchor) Object.assign(o, { title, time, rule: { ...often, anchor: ed.iso } });
+      else { o.rule = { ...o.rule, until: addDays(ed.iso, -1) }; st.own.push({ id: 'o' + Date.now(), title, time, rule: { ...often, anchor: ed.iso } }); }
+      st.ownEdit = null;
+      undoBar(`${title} changed.`, () => { st.own = before; });
+      return render();
+    }
+    case 'delRemove': { const before = st.deliveries.slice(), x = st.deliveries[Number(d.i)]; st.deliveries.splice(Number(d.i), 1); undoBar(`Removed ${x.d} for ${x.to}.`, () => { st.deliveries = before; }); return render(); }
     case 'mark': {
       const ev = st.events.find((x) => x.id === d.id), before = st.marks[d.id];
       if (d.s === 'planned') delete st.marks[d.id]; else st.marks[d.id] = d.s;
