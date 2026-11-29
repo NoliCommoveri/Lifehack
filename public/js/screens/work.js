@@ -265,6 +265,12 @@ function ptoDaysStep(a) {
   return { ...a, keep: null, step: 'days', days, someHours: a.someHours || 200 };
 }
 // Dec 31 (Jen, Nov 29): resets, carries over up to some hours, or rolls over all of it.
+// Settings → Time off (Jen, Nov 29): a set-once setting, so it's in Settings too.
+export function ptoSettingsLine() {
+  const s = st.pto?.setup;
+  if (!s) return 'Not set yet';
+  return `${METHODS.find((m) => m.id === s.method)?.label || ''} · ${hrs(s.hoursEach)} each time · ${yearEndText(s)}`;
+}
 const yearEndText = (s) => ({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' })[yearEndOf(s)];
 const yearEndOf = (s) => (s.yearEnd !== 'carry' ? 'reset' : s.carryMax != null ? 'cap' : 'all');
 const freshDraft = (s) => ({ ...(s || DEFAULT_SETUP), carry: yearEndOf(s || DEFAULT_SETUP), text: s ? { each: String(s.hoursEach / 100), now: String((ptoNow().now + ptoHours(ptoOn(today()))) / 100), full: String(s.fullDayHours / 100), max: s.carryMax == null ? '' : String(s.carryMax / 100) } : { each: '', now: '', full: '8', max: '' } });
@@ -282,7 +288,7 @@ export async function workAction(act, b) {
       offerUndo(d.id ? `${shortDay(iso)} changed.` : `${shortDay(iso)} uses the week’s schedule again.`, () => changeDay(iso, before));
       render(); return true;
     }
-    case 'ptoSetupOpen': st.ptoDraft = freshDraft(st.pto.setup); st.holDraft = null; set({ screen: 'ptoSetup', msg: '' }); return true;
+    case 'ptoSetupOpen': st.ptoDraft = freshDraft(st.pto.setup); st.holDraft = null; st.ptoBack = d.back || (st.pto.setup ? 'timeoff' : 'work'); set({ screen: 'ptoSetup', msg: '' }); return true;
     case 'ptoSet': st.ptoDraft[d.k] = d.v; render(); return true;
     case 'ptoSave': {
       const dr = st.ptoDraft, tx = dr.text;
@@ -293,7 +299,7 @@ export async function workAction(act, b) {
       await store.put('pto', setup, { id: PTO_ID });
       st.pto.setup = setup; st.ptoDraft = null;
       toast('Saved. Your hours count from today.');
-      set({ screen: 'timeoff', msg: '' }); return true;
+      set({ screen: st.ptoBack === 'settings' ? 'settings' : 'timeoff', msg: '' }); return true;
     }
     case 'holAdd': {
       const h = st.holDraft || {}, name = (h.name || '').trim().slice(0, 60);
@@ -433,7 +439,7 @@ export const section = {
   screens: {
     work: { tab: 'more', draw: () => withMenu('Work', 'briefcase', workHtml(), 'more') },
     timeoff: { tab: 'more', draw: () => withMenu('Time off', 'calendar', timeoffHtml(), 'work') },
-    ptoSetup: { tab: 'more', draw: () => withMenu('How time off builds up', 'calendar', ptoSetupHtml(), st.pto.setup ? 'timeoff' : 'work') },
+    ptoSetup: { tab: 'more', draw: () => withMenu('How time off builds up', 'calendar', ptoSetupHtml(), st.ptoBack || (st.pto.setup ? 'timeoff' : 'work')) },
     ptoAdd: { tab: 'more', draw: () => withMenu('Add time off', 'plus', ptoAddHtml(), st.ptoAdd?.back || 'timeoff') },
     preset: { tab: 'more', draw: () => withMenu(st.work.presets.find((p) => p.id === st.editPreset)?.name || 'Schedule', 'briefcase', presetHtml(), 'work') },
   },

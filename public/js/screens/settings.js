@@ -20,6 +20,7 @@ import { lockNow, syncNow } from './session.js';
 import { cleanDeposits } from '../core/pay.js';
 import { withMenu } from './ui.js'; // 'Sat 11/28/2026'
 import { installSettingsHtml } from './install.js';
+import { ptoSettingsLine } from './work.js';
 
 // ---------- pay schedule (her setup) ----------
 // She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
@@ -92,6 +93,7 @@ export function settingsHtml() {
   const buffers = [10, 15, 20, 30, 45].map((m) => `<button class="chip" data-act="buffer" data-m="${m}" aria-pressed="${s.sunsetBuffer === m}">${m} min</button>`).join('');
   return `<main class="screen">
     <button class="icard" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">${s.pay ? esc(describePay(s.pay)) + ' · next ' + esc(longDate(nextPayday(s.pay, today()))) : 'Not set yet'}</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="ptoSetupOpen" data-back="settings">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">${esc(ptoSettingsLine())}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="go" data-to="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(zoneName(h.timeZone))}${h.timeZone !== phoneTimeZone() ? ` · this phone is set to ${esc(zoneName(phoneTimeZone()))}` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
     ${st.helper ? `<label class="stack card"><span class="label">Your first name, on this helper phone</span><input id="helpername" class="input" value="${esc(st.helperName)}" autocomplete="given-name"><span class="small muted">Her Activity list says who made each change, like "by ${esc(st.helperName || 'Jen')}".</span></label>`
       : `<label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(s.name || '')}" autocomplete="given-name" placeholder="For Happy Sabbath on Saturdays"></label>`}
