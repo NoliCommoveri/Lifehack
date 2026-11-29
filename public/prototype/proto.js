@@ -643,9 +643,10 @@ S.add = () => {
     body = `${c?.last && a.type !== 'Dessert delivered' ? `<button class="btn main" data-act="same">Same as last time: ${esc(c.last.reason)}, ${esc(t12(c.last.time))}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
       <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
   } else if (a.step === 3) {
-    const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)).filter((d) => weekday(d) !== 6);
-    body = `<div class="chips">${days.map((d) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${esc(d === TODAY ? 'Today' : dayName(d))}</button>`).join('')}</div>
-      <p class="muted small">Saturdays are left off. Tap Calendar for a day further out.</p>`;
+    // A date picker (Jen, Nov 29), with Today and Tomorrow one tap away.
+    body = `<div class="chips">${[[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']].map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" min="${TODAY}" value="${esc(a.day || '')}"></label>
+      <button class="btn main" data-act="addDayPick">Next</button>`;
   } else if (a.step === 4) {
     const times = ['07:00', '09:00', '09:30', '10:30', '11:00', '13:00', '14:30', '16:00', '18:00'];
     body = `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${["Doesn't repeat", 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="addRepeat" data-r="${r}" aria-pressed="${(a.series || "Doesn't repeat") === r}">${r}</button>`).join('')}</div>
@@ -2118,6 +2119,7 @@ root.addEventListener('click', (e) => {
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
     case 'same': { addTap(); const l = CONTACTS[a.who].last; a.reason = l.reason; a.time = l.time; a.step = 3; a.same = true; return render(); }
     case 'addReason': addTap(); a.reason = d.r; a.step = 3; return render();
+    case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same) return saveAdd(); a.step = 4; return render(); }
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
     case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
