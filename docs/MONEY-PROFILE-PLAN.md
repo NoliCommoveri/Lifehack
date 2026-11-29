@@ -35,12 +35,15 @@ Jen OK'd it Nov 29 ("fix them all, then start the first one"). Each session goes
 - A check still not taken out after 60 days gets a quiet note: "Check 1042 to Church still hasn't been taken out (written 9/30)."
 - Cleared checks drop off the list after 30 days. They stay in the account's history (part 3, "One history per place").
 
-### Where else it's added by itself (session 3)
+### Where else it's added by itself (session 3a)
 
 - **Mark paid** on a bill or card gets "How did you pay?": **Online or autopay** (as now) or **Check** (asks the number). A check adds a pending line on the account the bill is paid from, so it's never typed twice.
   - A bill is paid from a *paycheck account*, not a bank account. The check goes on the bank account that Balances links to that paycheck account ("Paycheck goes here"). If none is linked (or on a helper's phone, which can't see bank accounts), it asks "Which account is the check from?" with her bank accounts, or saves it with no account until one is picked on her phone.
   - The check remembers the bill. When it clears, that bill isn't offered as "Looks paid" again.
-- **First tithe → Sent** gets the same question (her first tithe often goes by check or envelope).
+  - **Undo** takes back both: the payment and the check.
+  - **Cancel this check** on a check written for a bill puts that bill back to **Due** (Jen, Nov 29). It asks first: "Cancel check 1042? Electric goes back to Due." Undo brings both back.
+  - **A helper's phone** can save a check with no account yet (today a check must have one), shown under "Checks with no account" on her phone with **Pick the account**.
+- **First tithe → Sent** gets the same question (her first tithe often goes by check or envelope). A tithe isn't paid from a paycheck account, so a check for it always asks **Which account is the check from?**, with the one she used last time already picked.
 
 ### Records
 
@@ -80,7 +83,7 @@ Table `checks` (encrypted and synced like bills; built Nov 29, version 0.20.0, `
 
 What's there today, and where the pieces don't talk to each other. Each point says what it would mean for her. Ordered by how much it helps.
 
-### A. Four kinds of "account" that don't know about each other — make them one list
+### A. Four kinds of "account" that don't know about each other — make them one list (session 3b, after its own plan)
 
 Today:
 
@@ -90,29 +93,46 @@ Today:
 - **Cash envelopes:** new.
 - Bills say "Paid from" a *paycheck account*, not a bank account.
 
+**Not ready to build (review, Nov 29):** before session 3b, this part gets its own write-up and prototype screens for Jen to OK: what the list looks like, what she taps, how labels are set, and how it replaces the two places a paycheck account is linked to a bank account today (Pay schedule and Balances), so they can't drift.
+
 Proposal: **My money places**, one list on Money, where each place is a **bank account, card or envelope**, with what it's for as labels: "Paycheck goes here", "Second tithe", "Bills come out of here", "Gifts". Balances, Pay schedule and bills all point at the same place.
 
 - For her: one place to see and name everything. "Paid from" can pick her real Chime account. An account she marks "Second tithe" in one place is second tithe everywhere.
 - Build: keep today's records. Add one small `places` index that each existing record points to, so nothing old breaks. Add one screen.
 
-### A2. Cards and SimpleFIN cards, matched better (Jen, Nov 29; session 3)
+### A2. Cards and SimpleFIN cards, matched better (Jen, Nov 29; session 3a)
 
 Today she types each card in Money, and Balances separately asks "Which card is this?" for every card SimpleFIN finds (about 10 questions), even though both sides know the last 4 numbers.
 
 - **Matched by itself on the last 4.** A SimpleFIN card ending 4417 and her card ending 4417 are linked with no question: "Matched to Discover. Not right? Change it." It asks only when the last 4 are missing or two cards share them.
 - **Add it to my cards, in one tap,** for a SimpleFIN card she hasn't typed in. The name and last 4 are filled in once, as labels she can change; she adds only the rate, due day and minimum.
 - **One card, one page.** A card in My bills and cards shows the bank's balance, last charge and limit next to its rate, due day and minimum, with **Change which bank card this is**.
+- **Only cards match cards.** A bank account ending 4417 is never matched to a card ending 4417. If her card has no last 4, or the bank's name doesn't show them, it asks as it does now.
+- **A helper's phone** shows a card's page with what she typed only (rate, due day, minimum, limit), never the bank's numbers.
 - **Not linked stands out** on both sides: "Not connected to your bank" in Money, "Not one of your cards yet" on Balances.
 
-**No copied balances (Jen: that's how you get drift).** What the bank sends (balance, pending charges, last charge, payments seen) is never saved on the card record; it's read from the latest bank check every time. The card keeps only what the bank doesn't send: rate and 0% offer, due day, minimum, credit limit, notes. The credit limit moves from the bank link onto the card, so a card without SimpleFIN can have one too. The payoff calculator starts from the bank's balance for a linked card, and asks "How much?" otherwise (part D). A card with no SimpleFIN link, a friend's or one that won't connect, works on its typed details as it does now.
+**No copied balances (Jen: that's how you get drift).** What the bank sends (balance, pending charges, last charge, payments seen) is never saved on the card record; it's read from the latest bank check every time. The card keeps only what the bank doesn't send: rate and 0% offer, due day, minimum, credit limit, notes. The credit limit moves from the bank link onto the card, so a card without SimpleFIN can have one too. A bank card that isn't one of her cards yet keeps its limit on the link, and **Add it to my cards** carries it over. The move happens on her phone the first time it sees the card, the same way envelopes were moved over, so two phones doing it at once can't lose or double it. The payoff calculator starts from the bank's balance for a linked card, and asks "How much?" otherwise (part D). A card with no SimpleFIN link, a friend's or one that won't connect, works on its typed details as it does now.
 
-### B. "To spend" that counts everything, per account
+### B. "To spend" that counts everything, per account (session 3b)
 
 Money already works out the bills due from each paycheck account before its next money comes. Balances knows the real balance, and part 1 adds pending checks. None of them meet.
 
 Proposal: on Money, each account's card leads with **"About $412 to spend until Thursday"**. That's the bank's available balance, minus checks not taken out, minus bills still due from that account before its next deposit, minus second tithe still to move out of it. Tapping it shows the lines that make up the number.
 
 - **No bill counted twice:** a bill that "Looks paid" (the bank already shows its charge, pending or posted) isn't counted as still due, because that charge is already off the balance. Neither is a bill paid by a check that's still on the register: the check is counted instead.
+
+- **Paid online, not taken out yet:** a bill she marked paid **Online or autopay** keeps counting until her bank shows a charge for it (pending or posted, by amount or statement name), or for 5 days at most. Otherwise "to spend" would be too high until the bank takes it out.
+- **Second tithe comes out of the set-amount account** (Jen, Nov 29): the paycheck account that gets the same amount every paycheck (Pay schedule → Where it goes). If she ever has two set-amount accounts, she picks which one once. It stops counting as soon as that account shows the money going out (see "Money out of one bank, into another" below), even before it arrives at the second tithe account.
+
+#### Money out of one bank, into another (Jen, Nov 29)
+
+Today "Paid it" for second tithe looks only at the money arriving in the second tithe account. Session 3b also finds the other half: the same amount leaving the set-amount account.
+
+- **A match** is money out of one of her bank accounts and money in to another of her bank accounts, the same amount within a cent, with the money in 0 to 4 days after the money out (moves between two banks take 1 to 3 business days). A pending charge counts, as with checks, since the bank's balance already takes it off.
+- **Each charge is used once.** Both halves are kept on the move (`tx` for the money in, `txOut` for the money out), so neither is offered as "Looks paid" for a bill, as a check, or as a paycheck.
+- **For her:** Tithes says "Left Wells Fargo Tue 12/01 · arrived at Chime Thu 12/03". While it's on its way: "On its way: left Wells Fargo Tue 12/01." "Not this one" undoes a wrong match on either half.
+- Only her two connected banks can be matched. If the set-amount account isn't connected, only the money arriving is found, as today.
+- This is the first piece of transfers (part E). The rest of E (ATM into an envelope, any bank-to-bank move) stays in session 6 and uses the same matching.
 
 - For her: the one number she actually wants, on her phones. A helper's phone keeps today's bills-only view.
 
@@ -131,9 +151,9 @@ Proposal: one paycheck record per payday, **filled from the bank deposits by its
 
 ### D. Bills and cards matched to the bank charge that paid them
 
-- "Looks paid" finds the charge, but marking paid doesn't remember which charge it was. The same charge could suggest two bills, and the amount she paid has to be typed.
+- **(Session 6.)** "Looks paid" finds the charge, but marking paid doesn't remember which charge it was. The same charge could suggest two bills, and the amount she paid has to be typed.
   - Proposal: keep the bank charge on the payment, as second tithe moves already do. "Mark paid" takes the bank's amount.
-- **Payoff calculator:** starts from made-up amounts ($500, $1,000…), even though Balances knows exactly what she owes on each card.
+- **Payoff calculator (session 3a):** starts from made-up amounts ($500, $1,000…), even though Balances knows exactly what she owes on each card.
   - Proposal: start from the card's real balance when it's matched.
 - Card minimum and statement balance: SimpleFIN doesn't send them, so these stay typed.
 
@@ -198,10 +218,11 @@ One list for both plans, so each session is a size that fits and nothing waits o
 |---|---|---|
 | 1 (Nov 29, version 0.20.0, built) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
 | 2 (Nov 29, version 0.21.0, built) | The Money screen tidied (`MONEY-SCREEN-PLAN.md`, Jen, Nov 29): the rest as tiles two across above the bills due and Mark paid, big-text fixes | Find everything on Money with far less scrolling, readable with big text |
-| 3 | Mark paid and First tithe Sent "by check" (part 1's last section). My money places (A). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). "About $412 to spend until Thursday" (B), with no bill counted twice. Payoff from the real card balance (D) | Mark a bill paid by check without typing it twice; see all her accounts, cards and envelopes in one list; have her cards connect to her bank by themselves, and add one the bank found in one tap; see what she can spend until her next payday |
+| 3a | Mark paid and First tithe Sent "by check" (part 1's last section). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). Payoff from the real card balance (D's payoff part only) | Mark a bill or first tithe paid by check without typing it twice; have her cards connect to her bank by themselves, and add one the bank found in one tap; see each card's bank balance on its page; start the payoff calculator from what she really owes |
+| 3b | "About $412 to spend until Thursday" (B), with no bill counted twice, bills paid online counted until the bank shows them, and second tithe out of the set-amount account. Money out of one bank matched to money in at the other. My money places (A), once Jen OKs its own plan and prototype screens | See what she can spend until her next payday; see her second tithe leave one bank and arrive at the other; see all her accounts, cards and envelopes in one list |
 | 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
-| 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D), transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
+| 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D, the rest), the rest of transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
 | 7 | Shared Paid with (F), Money at a glance (G), the tidy-ups (H) | Pay a copay from an envelope; see her whole money picture at the top of Money |
 
 Each session: prototype first, then the app, in the same pull request, with tests. Any database change is done by the app itself, as the other features are.
@@ -213,5 +234,7 @@ Each session: prototype first, then the app, in the same pull request, with test
 Answered with a default so session 1 could start; each can change:
 
 1. Should a helper's phone (yours) see her checks? **For now: yes, the list only**, like bills; no balances, no "to spend".
-2. "To spend": should it also take out first tithe still to pay? **For now: second tithe yes, first tithe no** (session 3).
+2. "To spend": should it also take out first tithe still to pay? **For now: second tithe yes, first tithe no** (session 3b). Second tithe comes out of the set-amount account (Jen, Nov 29).
+4. Split session 3 in two? **Yes (Jen, Nov 29):** 3a and 3b, above.
+5. Cancelling a check written for a bill: does the bill go back to Due? **Yes (Jen, Nov 29).**
 3. How long should envelope history be kept? **For now: for good** (it's small).
