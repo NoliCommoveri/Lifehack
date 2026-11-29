@@ -2888,13 +2888,13 @@ function workCard(iso, link = true) {
   const sun = sunset(iso), sunAt = barPosition(sh, sun);
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
   return `<${link ? 'button' : 'section'} class="card workcard" ${link ? 'data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"' : ''}>
-    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : sh.why === 'changed' ? 'Work today (changed)' : 'Work today'}</div>
+    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'changed' ? 'Work today (changed)' : 'Work today'}</div>
     <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div>${link ? `<span class="chev">${icon('chevron')}</span>` : ''}</div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
     <div class="blocktimes">${times}</div>
     ${sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : ''}
-    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</${link ? 'button' : 'section'}>`;
+</${link ? 'button' : 'section'}>`;
 }
 
 const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${st.calView === id}">${l}</button>`).join('')}</div>`;
@@ -3015,17 +3015,22 @@ S.add = () => {
 // Your schedules (set once).
 const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
 const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+// Short day names for the week bar: "M–Th", "F", "M, W".
+const SHORT_DAY = ['Su', 'M', 'Tu', 'W', 'Th', 'F', 'Sa'];
+function shortDays(days) {
+  const runs = [];
+  for (const d of [...days].sort()) { const r = runs[runs.length - 1]; if (r && d === r[r.length - 1] + 1) r.push(d); else runs.push([d]); }
+  return runs.map((r) => (r.length >= 3 ? `${SHORT_DAY[r[0]]}–${SHORT_DAY[r[r.length - 1]]}` : r.map((d) => SHORT_DAY[d]).join(', '))).join(', ');
+}
 const weekDays = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStart(TODAY), i));
 S.work = () => {
   const wk = weekStart(TODAY), tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
-  // The days on the week's schedule, and any day this week with other hours (a Winter Friday or
-  // a changed day), so the bar always agrees with today's card.
-  const wkDays = weekDays().map((d) => ({ d, sh: shiftOn(d) })).filter((x) => x.sh);
-  const onTpl = wkDays.filter((x) => x.sh.why === 'week').map((x) => weekday(x.d));
-  const other = wkDays.filter((x) => x.sh.why !== 'week').map((x) => `<div class="small">${esc(dayName(x.d).slice(0, 3))}: ${esc(range12(x.sh.start, x.sh.end))} <span class="muted">· ${x.sh.why === 'winter' ? 'Winter Friday' : 'Changed'}</span></div>`).join('');
-  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span class="stack" style="gap:0.3rem"><span class="label" style="margin:0">This week (${md(wk)}–${md(addDays(wk, 6))})</span>
-      <span class="chip" aria-pressed="true" style="display:inline-flex;align-items:center;align-self:flex-start;min-height:2.5rem;font-weight:700">${esc(range12(tpl.start, tpl.end))}</span>
-      ${onTpl.length ? `<span class="small">${esc(daysText(onTpl))}</span>` : ''}${other}</span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+  // Each set of hours this week, with its days in front, one line each: "M–Th 11:00 am – 8:00 pm",
+  // "F 7:00 am – 3:30 pm" (a Winter Friday, or a changed day, shows its own hours; no tags).
+  const byHours = [];
+  for (const d of weekDays()) { const sh = shiftOn(d); if (!sh) continue; const k = sh.start + sh.end; const g = byHours.find((x) => x.k === k); if (g) g.days.push(weekday(d)); else byHours.push({ k, sh, days: [weekday(d)] }); }
+  const lines = byHours.map((g) => `<span style="display:flex;gap:0.6rem;white-space:nowrap"><span style="min-width:2.6rem">${esc(shortDays(g.days))}</span><strong>${esc(range12(g.sh.start, g.sh.end))}</strong></span>`).join('');
+  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span class="stack" style="gap:0.25rem"><span class="label" style="margin:0">This week (${md(wk)}–${md(addDays(wk, 6))})</span>${lines || '<span>Off all week</span>'}</span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
     ${st.weekOpen ? `<div class="stack" style="margin-top:0.5rem"><p class="label" style="margin:0">Which start this week?</p>${PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('')}</div>` : ''}</section>`;
   const sh = shiftOn(TODAY), changed = weekDays().filter((d) => (st.overrides || {})[d]).length;
   const sm = ptoSummary(), fri = addDays(TODAY, (5 - weekday(TODAY) + 7) % 7);
@@ -3070,7 +3075,7 @@ S.workWeek = () => {
   const days = weekDays().map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
-    const pills = hol || full ? '' : `${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
+    const pills = hol || full ? '' : `${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
     return `<button class="evrow" data-act="changeDay" data-d="${d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''}><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(dayName(d).slice(0, 3))}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
   }).join('');
   const cd = st.changeDay, cur = cd && (st.overrides || {})[cd], h = st.hoursDraft || {};
