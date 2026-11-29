@@ -181,7 +181,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk (moved Nov 29 from https://claude.ai/artifact/TG2urWxJq73yr78USavTKo, which lives in another Claude account and is no longer updated; Claude republishes to the new link). Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 29, version 0.20.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
 
 ## Tests
 
