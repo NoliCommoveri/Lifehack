@@ -173,16 +173,22 @@ export function balancesHtml() {
   if (!s) return `<main class="screen"><p>${st.bankErr ? "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again." : 'Getting your balances…'}</p>${st.bankErr ? '<button class="btn main" data-act="bankReload">Try again</button>' : ''}</main>`;
   if (!s.connected || (st.bankReconnect && reconnect(s))) return connectHtml(s);
   const v = view(), note = statusNote(s);
-  const ask = v?.unmatched.find((x) => x.a.id === st.bankAsk) || v?.unmatched[0];
+  // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
+  const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (x) => (x.kind === 'card') === (tab === 'card');
+  const ask = v?.unmatched.find((x) => x.a.id === st.bankAsk && mine(x)) || v?.unmatched.find(mine);
+  const toMatch = (k) => v?.unmatched.filter((x) => (x.kind === 'card') === (k === 'card')).length || 0;
+  const tile = (k, ic, title, total, owed) => `<button class="tile ${k === 'card' ? 't-yellow' : 't-green'}" data-act="bankTab" data-k="${k}" aria-pressed="${tab === k}">${icon(ic, 30)}<span>${title}</span>
+    <span class="money">${esc(usd2(total))}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to match</span>` : ''}</button>`;
   return `<main class="screen">
     ${note ? `<section class="card note stack"><span>${esc(note)}</span>${reconnect(s) ? '<button class="btn" data-act="bankAgain">Connect again</button>' : s.status === 'renew' ? '<button class="btn2" data-act="bankSite">Open SimpleFIN</button>' : ''}</section>` : ''}
+    ${v ? `<div class="tiles banktiles">${tile('bank', 'money', 'Accounts', v.inBank)}${tile('card', 'bill', 'Cards', v.owed, true)}</div>` : ''}
     ${ask ? askHtml(ask) : ''}
     ${st.bankSnap ? `<p class="muted" style="margin:0">Checked ${esc(when(st.bankSnap.fetchedAt))}</p>` : `<p>Your balances come at the next check${s.nextCheckAt ? `, about ${esc(when(s.nextCheckAt))}` : ''}. Or tap Check now.</p>`}
     ${st.bankBroken ? '<p class="bad">This phone couldn’t open your balances. Tap Check now to get a new copy.</p>' : ''}
-    ${v ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>
-    <section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.owing.map(rowHtml).join('')}${v.noBalance.length ? foldHtml('zero', 'No balance', v.noBalance, 0, 'card') : ''}${v.cards.length ? '' : '<p class="muted">No cards.</p>'}</section>
+    ${v ? `${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>`
+    : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.owing.map(rowHtml).join('')}${v.noBalance.length ? foldHtml('zero', 'No balance', v.noBalance, 0, 'card') : ''}${v.cards.length ? '' : '<p class="muted">No cards.</p>'}</section>`}
     ${v.general.map((m) => `<p class="note">${esc(m)}</p>`).join('')}
-    ${v.hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}` : ''}
+    ${v.hidden.filter(mine).length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.filter(mine).map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}` : ''}
     <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>
     <button class="btn main" data-act="bankCheck" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Checking…' : 'Check now'}</button>
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing here marks a bill paid; you still tap Mark paid. Only your own phones see your balances.</p>
@@ -259,6 +265,7 @@ export async function balancesAction(act, b) {
       if (!g) { toast('Type a name for the label first, like Old accounts.'); return true; }
       await matchAs(d.id, 'bank', g); return true;
     }
+    case 'bankTab': st.bankTab = d.k; st.bankOpen = null; st.bankLimitText = null; render(); return true;
     case 'bankFold': (st.bankFolds ||= {})[d.k] = !st.bankFolds[d.k]; render(); return true;
     case 'bankLimit': {
       const { limit, error } = bank.cleanLimit(st.bankLimitText ?? (typeof document === 'undefined' ? '' : document.getElementById('bankLimit')?.value));

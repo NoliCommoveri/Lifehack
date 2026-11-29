@@ -922,7 +922,10 @@ S.balances = () => {
       <button class="btn main" data-act="bankConnect">Connect</button></section>
     <p class="muted small">Only your own phones can open your balances. Helpers' phones don't see them. Lifehack can only look; it can't move money.</p>
     <button class="btn2" data-go="money">Cancel</button></main>`, 'money');
-  const ask = BANKS.find((a) => a.id === st.bankAsk && !linkTo(a)) || BANKS.find((a) => !linkTo(a) && !st.bankHidden[a.id]);
+  // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
+  const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (a) => a.kind === tab;
+  const ask = BANKS.find((a) => a.id === st.bankAsk && !linkTo(a) && mine(a)) || BANKS.find((a) => !linkTo(a) && !st.bankHidden[a.id] && mine(a));
+  const toMatch = (k) => BANKS.filter((a) => a.kind === k && !linkTo(a) && !st.bankHidden[a.id]).length;
   const bk = bankTotals();
   const byBal = (x, y) => y.bal - x.bal || x.name.localeCompare(y.name);
   // A card's limit (she types it; SimpleFIN doesn't send one): a little bar of how much is used.
@@ -947,7 +950,9 @@ S.balances = () => {
   const topBanks = [...st.deposits.map((d) => banks.find((a) => linkTo(a) === d.name)).filter(Boolean), ...banks.filter((a) => linkTo(a) === 'tithe'), ...banks.filter((a) => !bankRole(a) && !st.bankLink[a.id]?.group).sort(byBal)];
   const groupRows = bankGroups().map((g) => [g, banks.filter((a) => !bankRole(a) && st.bankLink[a.id]?.group === g).sort(byBal)]).filter(([, l]) => l.length).map(([g, l]) => foldRow('g:' + g, g, l, 'account')).join('');
   const cardsShown = bankShown().filter((a) => a.kind === 'card').sort(byBal), zero = cardsShown.filter((a) => !a.bal);
-  const hidden = BANKS.filter((a) => st.bankHidden[a.id]);
+  const hidden = BANKS.filter((a) => st.bankHidden[a.id] && mine(a));
+  const tile = (k, ic, title, total, owed) => `<button class="tile ${k === 'card' ? 't-yellow' : 't-green'}" data-act="bankTab" data-k="${k}" aria-pressed="${tab === k}">${icon(ic, 30)}<span>${title}</span>
+    <span class="money">${usd(total)}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to match</span>` : ''}</button>`;
   const chip = (id, v, l, g = '') => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="${esc(g)}">${esc(l)}</button>`;
   const askCard = !ask ? '' : ask.kind === 'card' ? `<section class="card note stack"><strong>Which card is this? ${esc(ask.name)}</strong><span class="small">Pick it once. Then Money can tell when its payment looks paid.</span>
       <div class="chips">${st.bills.filter((b) => b.card).map((b) => chip(ask.id, b.name, b.name)).join('')}${chip(ask.id, 'card', 'Another card')}${chip(ask.id, 'bank', "It's a bank account")}</div></section>`
@@ -960,10 +965,11 @@ S.balances = () => {
       <span class="small muted">Accounts under a label fold away at the bottom, so the ones you use stay on top. They still count in the total.</span>
       <span class="small muted">If her paycheck went to only one account, this says "Yes, my paycheck goes here" with a button to set up the split in Settings.</span></section>`;
   return shell('Balances', 'money', `<main class="screen">
+    <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
     <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
-    <section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${topBanks.map(row).join('')}${groupRows}</section>
-    <section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${topBanks.map(row).join('')}${groupRows}</section>`
+    : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}
     <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>
     <button class="btn main" data-act="bankCheck">Check now</button>
@@ -2096,6 +2102,7 @@ root.addEventListener('click', (e) => {
     }
     case 'bankGroupNew': st.bankGroupFor = st.bankGroupFor === d.id ? null : d.id; st.bankGroupText = ''; return render();
     case 'bankGroupSave': { const g = st.bankGroupText.trim(); if (!g) return toast('Type a name for the label first, like Old accounts.'); st.bankLink[d.id] = { to: 'bank', group: g.slice(0, 24) }; st.bankGroupFor = null; st.bankAsk = null; toast(`Saved under ${g}.`); return render(); }
+    case 'bankTab': st.bankTab = d.k; st.bankOpen = null; st.bankLimitText = null; return render();
     case 'bankFold': st.bankFolds[d.k] = !st.bankFolds[d.k]; return render();
     case 'bankLimit': { const t = String(st.bankLimitText ?? document.getElementById('bankLimit')?.value ?? '').replace(/[$,\s]/g, ''); const n = Number(t);
       if (t && !(n > 0)) return toast('Type the credit limit in dollars, like 5000.');

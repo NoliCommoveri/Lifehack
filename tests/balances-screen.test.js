@@ -25,9 +25,16 @@ test('Balances: paycheck and tithe accounts on top, labels and no-balance cards 
   assert.match(h, /Second tithe account/);
   assert.match(h, /data-k="g:Savings"/);
   assert.doesNotMatch(h, /Savings A/); // folded
-  assert.match(h, /data-k="zero"/);
-  assert.match(h, /\$200 of \$1,000 · \$800 left/);
+  assert.match(h, /data-act="bankTab" data-k="bank" aria-pressed="true"/);
+  assert.doesNotMatch(h, /Visa Card/); // cards are on the Cards tile
   st.bankFolds = { 'g:Savings': true }; assert.match(balancesHtml(), /Savings A/);
+  st.bankTab = 'card';
+  const c = balancesHtml();
+  assert.match(c, /data-k="zero"/);
+  assert.match(c, /\$200 of \$1,000 · \$800 left/);
+  assert.doesNotMatch(c, /Paycheck goes here/);
+  assert.doesNotMatch(c, /What is this account\?/); // the new bank account waits on Accounts
+  st.bankTab = 'bank';
 });
 
 test('Tithes: how much to move to her second tithe account', () => {
