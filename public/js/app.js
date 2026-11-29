@@ -48,10 +48,12 @@ import * as desserts from './core/desserts.js';
 import { mdy } from './core/dates.js';
 import * as grocery from './core/grocery.js';
 import * as recipes from './core/recipes.js';
+import * as photos from './core/photos.js';
 
 const root = document.getElementById('app');
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 const st = { screen: 'loading', pin: '', pinFirst: '', msg: '', recoveryText: '', settings: null, key: null, busy: false };
+const ST_START = { ...st }; // as the app opens: locking goes back to this (lockNow)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const set = (patch) => {
@@ -147,6 +149,8 @@ async function afterUnlock(key) {
   const sheet = st.helper ? null : await account.sheetToShow(key).catch(() => null);
   if (sheet) set({ key, settings, screen: 'recovery', recoveryText: sheet.text, sheetReprint: !sheet.setup, sheetBack: 'today', pin: '', msg: '' });
   else set({ key, settings, screen: 'today', pin: '', msg: '' });
+  // Photos of something deleted while an Undo showed, if the phone closed before it went.
+  store.removeHeldFiles().catch(() => {});
   syncNow();
   flushProblems();
   if (st.helper) loadHerPhones(); // the helper's Today shows how her phones are doing
@@ -256,17 +260,18 @@ async function chooseWeek(templateId, wk = weekStart(today())) {
   if (st.work.usualId !== templateId) { st.work.usualId = templateId; await saveWork(); }
 }
 
+// Locking forgets everything of hers that this screen code holds (Session 3 step 16): every
+// field of st goes, and st is back as the app opens (ST_START), keeping only what the lock
+// screen itself reads, so a section added later can't be left in memory. Unlocking loads it
+// all again, as at a cold start.
+const KEEP_ON_LOCK = new Set(['prf', 'homeTz']);
 function lockNow() {
+  dropUndo(); // its photos go now: the Undo is gone
   store.closeSession();
-  st.undo = null; st.draft = null; st.pto = null; st.ptoAdd = null; st.ptoDraft = null; st.moveDraft = null; st.moving = false; st.events = []; st.offerNext = null;
-  st.contacts = []; st.cdraft = null; st.her = null;
-  st.meds = []; st.sugar = []; st.healthSetup = null; st.mdraft = null; st.gdraft = null; st.pad = ''; st.activity = null; st.editing = false; st.help = null;
-  st.bills = []; st.cards = []; st.paychecks = {}; st.bdraft = null; st.kdraft = null; st.bpay = null; st.pc = null; st.po = null; st.moneyAhead = false;
-  st.titheSetup = null; st.plans = {}; st.titheExp = []; st.texp = null; st.tstart = null; st.tamt = null; st.tcat = null;
-  st.bdays = []; st.bibleMarks = {}; st.procs = []; st.labs = []; st.expenses = []; st.dessertList = null; st.deliveries = [];
-  st.bday = null; st.proc = null; st.lab = null; st.exp = null; st.dlog = null; st.vFilter = null; st.labSel = null;
   if (st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
-  st.fileView = null;
+  if (st.recipePic?.url) URL.revokeObjectURL(st.recipePic.url);
+  for (const k of Object.keys(st)) if (!KEEP_ON_LOCK.has(k)) delete st[k];
+  Object.assign(st, ST_START);
   store.setOnWrite(null);
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
 }
@@ -1586,11 +1591,22 @@ async function deleteEvent(id) {
 }
 
 // A short "Undo" bar after done, cancelled, moved and deleted, instead of "Are you sure?"
-function offerUndo(text, fn) {
-  clearTimeout(st.undoT);
-  st.undo = { text, fn };
-  st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000);
+// `files`: photos or reports of something deleted. They stay until the Undo is gone (it times
+// out, another Undo replaces it, or the phone locks), then they're removed (Session 3 step 13).
+// They're listed on the phone meanwhile, so a phone closed during the Undo removes them next time.
+function offerUndo(text, fn, { files = [] } = {}) {
+  dropUndo();
+  st.undo = { text, fn, files };
+  if (files.length) store.holdFiles(files);
+  st.undoT = setTimeout(() => { dropUndo(); render(); }, 7000);
   render();
+}
+// The Undo bar goes without being used: its photos are removed.
+function dropUndo() {
+  clearTimeout(st.undoT);
+  const u = st.undo;
+  st.undo = null;
+  if (u?.files?.length) store.releaseFiles(u.files, { remove: true });
 }
 
 function dayLabel(iso) {
@@ -1884,7 +1900,7 @@ async function calendarAction(act, b) {
     }
     case 'offerNextYes': { const n = st.offerNext; st.offerNext = null; st.draft = newDraft(n.kind, '', n); set({ screen: 'edit', msg: '' }); return true; }
     case 'offerNextNo': st.offerNext = null; render(); return true;
-    case 'undo': { const u = st.undo; st.undo = null; clearTimeout(st.undoT); if (u) await u.fn(); render(); return true; }
+    case 'undo': { const u = st.undo; st.undo = null; clearTimeout(st.undoT); if (u) { await u.fn(); if (u.files?.length) await store.releaseFiles(u.files, { remove: false }); } render(); return true; }
   }
   return false;
 }
@@ -3210,6 +3226,7 @@ function catEditHtml() {
 function openExpense(holyDayId, back) {
   if (!st.titheSetup) { st.tstart = { second: '', first: '' }; set({ screen: 'titheStart', msg: 'First, tell Lifehack what you have now.' }); return; }
   const id = tithes.groupId(holyDayId || tithes.defaultHolyDay(today()));
+  if (st.texp?.file) store.removeFile(st.texp.file.id); // a photo from one she left without saving
   st.texp = { holyDayId: id, catId: id.endsWith('-tabernacles') ? (st.lastCat || 'food') : '', pad: '', note: '', picking: false, back: back || 'tithes' };
   const plan = planNow(Number(id.slice(0, 4)));
   if (st.texp.catId && !plan.feast.cats.some((c) => c.id === st.texp.catId)) st.texp.catId = plan.feast.cats[0].id;
@@ -3258,14 +3275,14 @@ async function titheAction(act, b) {
       const plan = planNow(Number(record.holyDayId.slice(0, 4)));
       st.texp = null;
       set({ screen: x.back || 'tithes', msg: '' });
-      offerUndo(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + catName(plan, record.catId) : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(titheNow().balance)}.`}`, async () => { await store.remove(id); st.titheExp = st.titheExp.filter((r) => r.id !== id); });
+      offerUndo(`Saved ${usd2(record.amount)}${record.catId ? ' for ' + catName(plan, record.catId) : ''}.${record.over ? ` ${usd2(record.over)} is from your own money.` : ` Second tithe left: ${usd2(titheNow().balance)}.`}`, async () => { await store.remove(id); st.titheExp = st.titheExp.filter((r) => r.id !== id); for (const f of photos.filesOf('tithe_expenses', record)) await store.removeFile(f); });
       return true;
     }
     case 'texpDelete': {
       const r = st.titheExp.find((x) => x.id === d.id);
       if (!r) return true;
       await store.remove(r.id); st.titheExp = st.titheExp.filter((x) => x.id !== r.id);
-      offerUndo(`Deleted the ${usd2(r.data.amount)} expense.`, async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp.push(r); });
+      offerUndo(`Deleted the ${usd2(r.data.amount)} expense.`, async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp.push(r); }, { files: photos.filesOf('tithe_expenses', r.data) });
       return true;
     }
     case 'tPlanOpen': set({ screen: 'tithePlan' }); return true;
@@ -3915,7 +3932,11 @@ async function recordsAction(act, b) {
     case 'labPick': st[d.k] = d.id; render(); return true;
     case 'labFold': { st.labOpen ||= {}; st.labOpen[d.k] = !(st.labOpen[d.k] ?? d.auto === 'true'); render(); return true; }
     case 'labTest': { const cur = (st.labShown || []).filter((n) => n !== d.t); st.labTests = [...cur.slice(-1), d.t]; render(); return true; }
-    case 'labAddOpen': st.lab = newLabDraft(); set({ screen: 'labAdd', msg: '' }); return true;
+    case 'labAddOpen': {
+      const left = labs.fileToRemoveOnSwap(st.lab); // a file from one she left without saving
+      if (left) await store.removeFile(left);
+      st.lab = newLabDraft(); set({ screen: 'labAdd', msg: '' }); return true;
+    }
     case 'labHow': st.lab.how = d.h || null; if (d.h !== 'type') { st.lab.read = d.h === 'read' && st.lab.file ? null : st.lab.read; } set({ msg: '' }); if (d.h === 'read' && st.lab.file?.bytes) await readLabFile(st.lab.file); return true;
     case 'labWho': st.lab.orderedBy = d.id; render(); return true;
     case 'labTypeFold': st.lab.open[d.p] = !st.lab.open[d.p]; render(); return true;
@@ -3978,10 +3999,11 @@ async function recordsAction(act, b) {
     }
     case 'labDelete': {
       const r = labById(d.id);
-      if (!r || !confirm(`Delete the lab report from ${shortDay(r.data.date)}?`)) return true;
+      if (!r) return true;
       await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
-      if (r.data.file) await store.removeFile(r.data.file.id);
-      toast('Deleted.'); render(); return true;
+      if (st.labSel === r.id) st.labSel = null;
+      offerUndo(`Deleted the lab report from ${shortDay(r.data.date)}.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs.push(r); }, { files: photos.filesOf('labs', r.data) });
+      return true;
     }
     // Expenses
     case 'expNew': {
@@ -4007,14 +4029,14 @@ async function recordsAction(act, b) {
       const id = await store.put('expenses', data, { date: x.date });
       st.expenses.push({ id, table: 'expenses', date: x.date, data });
       st.exp = null; set({ screen: 'event', msg: '' });
-      offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}.`, async () => { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); });
+      offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}.`, async () => { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); for (const f of photos.filesOf('expenses', data)) await store.removeFile(f); });
       return true;
     }
     case 'expDelete': {
       const r = st.expenses.find((x) => x.id === d.id);
       if (!r) return true;
       await store.remove(r.id); st.expenses = st.expenses.filter((x) => x.id !== r.id);
-      offerUndo(`Deleted the ${usd2(r.data.amount)} ${r.data.kind.toLowerCase()}.`, async () => { await store.put('expenses', r.data, { id: r.id, date: r.data.date }); st.expenses.push(r); });
+      offerUndo(`Deleted the ${usd2(r.data.amount)} ${r.data.kind.toLowerCase()}.`, async () => { await store.put('expenses', r.data, { id: r.id, date: r.data.date }); st.expenses.push(r); }, { files: photos.filesOf('expenses', r.data) });
       return true;
     }
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; render(); return true;
@@ -4464,7 +4486,10 @@ async function foodAction(act, b) {
       const x = st.rDraft;
       const { recipe, error } = recipes.cleanRecipe({ ...x, source: { kind: x.mode === 'type' ? 'typed' : x.mode, url: x.url } });
       if (error) { set({ msg: error }); return true; }
+      const before = x.id ? recipeById(x.id)?.data : null;
       const id = await store.put('recipe', recipe, x.id ? { id: x.id } : {});
+      // A photo the recipe no longer uses (replaced by a new one) is removed.
+      for (const f of photos.droppedFiles('recipe', before, recipe)) await store.removeFile(f);
       st.recipes = [...st.recipes.filter((r) => r.id !== id), { id, table: 'recipe', data: recipe }];
       st.rDraft = null; st.foodTab = 'recipes';
       sendFilesNow(await store.getMeta('token'));
@@ -4476,7 +4501,7 @@ async function foodAction(act, b) {
       await store.remove(r.id); st.recipes = st.recipes.filter((x) => x.id !== r.id);
       st.foodTab = 'recipes'; set({ screen: 'food' });
       // Its photos stay until the undo is gone, so Undo brings everything back.
-      offerUndo(`Deleted ${r.data.title}.`, async () => { await store.put('recipe', r.data, { id: r.id }); st.recipes.push(r); });
+      offerUndo(`Deleted ${r.data.title}.`, async () => { await store.put('recipe', r.data, { id: r.id }); st.recipes.push(r); }, { files: photos.filesOf('recipe', r.data) });
       return true;
     }
     case 'dessertLinkOpen': st.dLinkName = d.n; set({ screen: 'dessertLink' }); return true;

@@ -4,9 +4,10 @@
 // Rules:
 // - They apply by themselves on the first request after a deploy (gate.js). /ops shows them,
 //   and its Apply pending re-runs one that failed. Jen never runs SQL (CLAUDE.md rule 1).
-// - Until her real setup, 0001 may still be edited (it then reads as drifted on a
-//   database that already has it). From her real setup on, forward-only and
-//   additive, and a shipped file is never edited: its checksum is how drift is found.
+// - Her real setup has happened (Nov 2026), so every file here is shipped: forward-only and
+//   additive, and a shipped file is never edited, not even a comment in it. Its checksum is
+//   how drift is found. A comment that's out of date is corrected in the code that uses the
+//   table instead (0001's "only for purging old tombstones": see sync in index.js).
 // - Each file's text is the SQL; src/lib/sql.js splits it into statements.
 import schema from './0001_schema.js';
 import syncUsage from './0002_sync_usage.js';

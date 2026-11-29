@@ -4117,7 +4117,13 @@ root.addEventListener('click', (e) => {
     case 'labSave': { const how = st.labAdd.how; st.htab = 'labs'; toast(how === 'keep' ? 'Kept. Find it under Reports kept.' : 'Saved. Values outside the range on the report are marked High or Low.'); return go('health'); }
     case 'labView': return go('labDoc', { labDoc: d.k != null ? { k: Number(d.k) } : { i: Number(d.i) } });
     case 'labReadKept': return go('labAdd', { labAdd: { how: 'read', got: 'photo', date: LAB_KEPT[Number(d.k)].date, who: LAB_KEPT[Number(d.k)].who } });
-    case 'labDocDelete': toast('In the app this asks first, then deletes only the report. The numbers stay.'); st.htab = 'labs'; return go('health');
+    // Delete has Undo, like every other screen (review fixes, Session 3), instead of "Are you sure?".
+    case 'labDocDelete': {
+      const v = st.labDoc; st.htab = 'labs';
+      if (v.k != null) { const k = LAB_KEPT.splice(v.k, 1)[0]; undoBar(`Deleted the lab report from ${shortDate(k.date)}.`, () => LAB_KEPT.splice(v.k, 0, k)); }
+      else { const doc = LAB_DOCS[v.i]; delete LAB_DOCS[v.i]; undoBar(`Deleted the lab report from ${shortDate(LAB_DATES[v.i])}.`, () => { LAB_DOCS[v.i] = doc; }); }
+      return go('health');
+    }
     case 'labPick': st[d.k] = Number(d.i); return render();
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();

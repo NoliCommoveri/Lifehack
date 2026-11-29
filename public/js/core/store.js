@@ -5,6 +5,7 @@ import { encryptRecord, decryptRecord, encryptBytes, decryptBytes, randomBytes, 
 import { asRing, ringKey, openRing, addKey } from './keyring.js';
 import { addUse, monthOf, HEADER_BYTES } from './datause.js';
 import { isMerged, merge3 } from './merge.js';
+import { filesToForget, FILE_CACHE_BYTES } from './photos.js';
 
 const Dexie = globalThis.Dexie;
 export const db = new Dexie('lifehack');
@@ -357,12 +358,16 @@ async function heldList() {
 
 // ---------- photos and reports (Phase 6) ----------
 // Locked on the phone with the household key (the newest one), kept here, and sent to R2 when it can.
+// Session 3 step 14: each row also has size and usedAt (when it was last opened here). A file
+// that's on the server is let go once the phone holds more than FILE_CACHE_BYTES, least
+// recently opened first, and fetched again if she opens it.
 export async function putFile(bytes, id = newRecordId()) {
   const { ring } = need();
-  await db.files.put({ id, enc: await encryptBytes(ringKey(ring), bytes, id, ring.version), pending: 1, gone: 0 });
+  const enc = await encryptBytes(ringKey(ring), bytes, id, ring.version);
+  await db.files.put({ id, enc, pending: 1, gone: 0, size: enc.length, usedAt: Date.now() });
   return id;
 }
-// Opens a file: from this phone, or fetched once from R2 and kept. null if it can't be had.
+// Opens a file: from this phone, or fetched from R2 and kept. null if it can't be had.
 export async function getFile(id, apiUrl, token) {
   const { ring } = need();
   let row = await db.files.get(id);
@@ -372,15 +377,24 @@ export async function getFile(id, apiUrl, token) {
     if (!res.ok) return null;
     const enc = new Uint8Array(await res.arrayBuffer());
     countUse(HEADER_BYTES / 2, enc.length + HEADER_BYTES / 2);
-    row = { id, enc, pending: 0, gone: 0 };
+    row = { id, enc, pending: 0, gone: 0, size: enc.length, usedAt: Date.now() };
     await db.files.put(row);
-  }
+    await trimFiles(id);
+  } else await db.files.update(id, { usedAt: Date.now() });
   return decryptBytes(ring.keys, row.enc, id);
 }
+// Lets go of the least recently opened files already on the server, past the limit.
+export async function trimFiles(keep = null, limit = FILE_CACHE_BYTES) {
+  const rows = (await db.files.toArray()).map((r) => ({ id: r.id, size: r.size ?? r.enc?.length ?? 0, usedAt: r.usedAt || 0, pending: r.pending }));
+  for (const id of filesToForget(rows, limit, keep)) await db.files.delete(id);
+}
+// Files being sent right now. One removed meanwhile is deleted there once the upload ends
+// (Session 3 step 13), instead of staying in R2 for good.
+const uploading = new Set();
 export async function removeFile(id) {
   if (!id) return;
   const row = await db.files.get(id);
-  if (row && row.pending && !row.gone) return db.files.delete(id); // never sent: nothing to delete there
+  if (row && row.pending && !row.gone && !uploading.has(id)) return db.files.delete(id); // never sent: nothing to delete there
   await db.files.put({ id, enc: null, pending: 1, gone: 1 });
 }
 export const filesWaiting = async () => db.files.where('pending').equals(1).count();
@@ -395,10 +409,35 @@ export async function sendFiles(apiUrl, token, { helperEdit = false } = {}) {
       if (res.ok || res.status === 404) await db.files.update(row.id, { pending: 0 });
       continue;
     }
-    const res = await fetch(`${apiUrl}/api/files/${encodeURIComponent(row.id)}`, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body: row.enc });
-    if (!res.ok) throw new Error(`Photo upload failed (${res.status})`);
-    countUse(row.enc.length + HEADER_BYTES / 2, HEADER_BYTES / 2);
-    await db.files.update(row.id, { pending: 0 }); sent++;
+    uploading.add(row.id);
+    try {
+      const res = await fetch(`${apiUrl}/api/files/${encodeURIComponent(row.id)}`, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/octet-stream' }, body: row.enc });
+      if (!res.ok) throw new Error(`Photo upload failed (${res.status})`);
+      countUse(row.enc.length + HEADER_BYTES / 2, HEADER_BYTES / 2);
+      sent++;
+      // Removed while it was on its way: it stays marked to delete, and goes next time.
+      const now = await db.files.get(row.id);
+      if (now && !now.gone) await db.files.update(row.id, { pending: 0 });
+    } finally { uploading.delete(row.id); }
   }
+  if (sent) await trimFiles();
   return sent;
 }
+
+// Photos of something deleted, waiting for its Undo to go (Session 3 step 13). Listed here
+// so a phone closed during the Undo removes them at the next unlock (removeHeldFiles). One at a
+// time, so an Undo replacing another can't lose either list.
+let heldQueue = Promise.resolve();
+const oneAtATime = (fn) => (heldQueue = heldQueue.then(fn, fn));
+export const holdFiles = (ids) => oneAtATime(async () => {
+  const held = new Set((await getMeta('filesHeld')) || []);
+  for (const id of ids) held.add(id);
+  await setMeta('filesHeld', [...held]);
+});
+// The Undo is gone: remove: true removes the files; false (Undo tapped) keeps them.
+export const releaseFiles = (ids, { remove }) => oneAtATime(async () => {
+  const held = new Set((await getMeta('filesHeld')) || []);
+  for (const id of ids) { held.delete(id); if (remove) await removeFile(id); }
+  await setMeta('filesHeld', [...held]);
+});
+export const removeHeldFiles = async () => releaseFiles((await getMeta('filesHeld')) || [], { remove: true });
