@@ -228,7 +228,12 @@ textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text
 .wkadd { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }
 
 /* Contacts: Call, Text, Email, Directions and portal buttons are real links */
-.linkgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Call, Text, Email, Directions: icons only, side by side (Jen, Nov 29). The word stays for screen readers. */
+.linkgrid .linkbtn { padding: 0; }
+.linkgrid .linkbtn svg { width: 1.7rem; height: 1.7rem; }
+.linkgrid .linkbtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .linkbtn { display: flex; align-items: center; justify-content: center; gap: 0.45rem; text-decoration: none; }
 .linkbtn.portal { justify-content: flex-start; padding: 0.5rem 1rem; text-align: left; }
 .linkbtn .host { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--muted); word-break: break-all; }
