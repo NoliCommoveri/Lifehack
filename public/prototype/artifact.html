@@ -285,6 +285,50 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
   .docimg { border: none; page-break-after: always; }
 }
 
+/* Session 5 of the review fixes: screen changes (Nov 29). */
+/* Three choices in a row (Done, Moved it, Cancelled): the main one gets the full width, so no word spills. */
+.acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.acts > :first-child { grid-column: 1 / -1; }
+.acts .btn2 { white-space: nowrap; }
+.sunkey { display: inline-block; width: 3px; height: 0.9em; background: var(--sun); vertical-align: -0.1em; margin-right: 0.2rem; }
+/* Money: one "$35 of $95 paid" line and bar per account. */
+.paidbar { display: grid; gap: 0.4rem; padding: 0.2rem 0 0.4rem; }
+.paidbar .kv { border: 0; padding: 0; }
+/* Health: four tabs in one row, icon over a short word. */
+.htabs.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.htabs.four .chip { flex-direction: column; gap: 0.1rem; min-height: 3.8rem; padding: 0.3rem 0.1rem; font-size: var(--text-sm); line-height: 1.1; }
+/* Health: recent readings, one line each, grouped by day. */
+.rdg > .muted { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rday { margin: 0.7rem 0 0.1rem; font-weight: 700; font-size: var(--text-sm); color: var(--muted); }
+.rdg { display: grid; grid-template-columns: 4.1rem 1fr auto; align-items: center; gap: 0.4rem; width: 100%; min-height: var(--tap); background: none; border: 0; border-top: 1px solid var(--line); padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.rval { font-weight: 700; border-radius: 999px; padding: 0.15rem 0.55rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rval.in { background: var(--tint-green); color: var(--accent-deep); }
+.rval.out { background: var(--warn-bg); color: var(--warn-ink); }
+.rdgopen { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0 0 0.6rem; }
+.rdgopen .btn2 { flex: 0 0 auto; padding: 0 1rem; }
+/* Calendar: dots coloured by kind, and a key under the month. */
+:root { --dot-appt: var(--accent); --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
+:root[data-theme="dark"] { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
+.month .dots3 { display: flex; gap: 0.15rem; justify-content: center; min-height: 0.4rem; }
+.month .dot.appt, .dotkey .dot.appt { background: var(--dot-appt); }
+.month .dot.bill, .dotkey .dot.bill { background: var(--dot-bill); }
+.month .dot.bday, .dotkey .dot.bday { background: var(--dot-bday); }
+.month .dot.holy, .dotkey .dot.holy { background: var(--dot-holy); }
+.dotkey { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: var(--text-sm); color: var(--muted); }
+.dotkey > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.dotkey .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+#dayList { scroll-margin-top: 4.6rem; scroll-margin-bottom: 6rem; }
+/* Pay schedule: the last paycheck on a two-week calendar. */
+.paymonth button:disabled { color: var(--line-strong); cursor: default; }
+/* Narrow phones: a long chip or a bill's Due pill wraps instead of spilling off the screen. */
+.chips .chip { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+.billrow .pill { white-space: normal; }
+.billrow .btn { flex: none; }
+/* Time zone list: the "(this phone)" note stays readable on the chosen zone, and times don't wrap. */
+.chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.85; }
+.tzlist .chip > span:last-child { white-space: nowrap; }
+
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -317,6 +361,7 @@ button.icard.biblebar > .ic { color: var(--accent-deep); }
 .chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.45rem; }
 .chgrid .chip { padding: 0; }
 button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row; background: var(--surface); border: 1px solid var(--line); }
+
 
 </style>
 <div id="app" class="app"></div>
@@ -2382,6 +2427,9 @@ for (let i = 13; i >= 0; i--) { // sample fasting readings
   const v = Math.round(116 + 11 * Math.sin(i / 2.1) + ((i * 7) % 9) - 4 - (13 - i) * 0.4);
   st.readings.push({ date: addDays(TODAY, -i), time: '07:05', v: i === 0 ? 113 : v, tag: 'Fasting' });
 }
+// A few after-meal readings, so Recent readings shows more than one on a day.
+st.readings.push({ date: addDays(TODAY, -1), time: '13:10', v: 162, tag: 'After a meal' }, { date: addDays(TODAY, -3), time: '18:40', v: 124, tag: 'After a meal' });
+st.readings.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
 // ---------- helpers ----------
 let toastTimer;
@@ -2455,7 +2503,8 @@ function acctView(d, ahead = false) {
 }
 function billsView() {
   const views = st.deposits.map((d) => acctView(d));
-  return { views, total: views.reduce((t, v) => t + v.still, 0), late: views.flatMap((v) => v.rows).filter((r) => r.state === 'late').length };
+  const lateRows = views.flatMap((v) => v.rows).filter((r) => r.state === 'late').sort((x, y) => x.b.due.localeCompare(y.b.due));
+  return { views, total: views.reduce((t, v) => t + v.still, 0), late: lateRows.length, lateRows };
 }
 
 // ---------- layout ----------
@@ -2470,7 +2519,7 @@ function shell(title, ic, inner, backTo) {
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
     <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button></div>
     ${inner}
-    <nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
+    ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
 
 // ---------- screens ----------
@@ -2483,7 +2532,8 @@ S.lock = () => `<main class="screen center" style="min-height:100dvh">
     <button class="link" data-act="pinMode" data-on="">Use my fingerprint instead</button><p class="muted small">Prototype: any 6 digits open it.</p>`
   : `<button class="btn main row" style="align-items:center;justify-content:center" data-act="unlock">${icon('fingerprint', 30)} Unlock with fingerprint</button>
   <p class="muted">In the app, this uses the fingerprint you use for your phone. Here, just tap it.</p>
-  <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}</main>`;
+  <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}
+  ${st.firstRun ? '' : '<button class="link" data-act="setupDemo">Prototype: see the end of first-time setup</button>'}</main>`;
 
 S.today = () => {
   const sun = sunset(TODAY), bv = billsView();
@@ -2499,7 +2549,7 @@ S.today = () => {
     ${comingUp()}
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextEv.who)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(t12(nextEv.time))}</div></button>
-      <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(shortDate(st.pay.next))}</div>${bv.late ? `<div class="bad">${bv.late} past due</div>` : ''}</button>
+      <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(shortDate(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
       <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'This morning' : shortDate(last.date)}</div></button>
       ${titheCard()}
     </div>
@@ -2521,8 +2571,7 @@ function askCard() {
 // Fix 11b: asks before switching Fridays to her earliest schedule.
 function winterAsk() {
   if (st.winterFridays || st.winterAsked || weekday(TODAY) !== 5) return '';
-  const fri = TODAY, sun = sunset(fri);
-  return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(sun))}.</strong> Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))}. Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
+  return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))} on Friday, too close to sunset.</strong> Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
     <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes, switch</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
 }
 
@@ -2586,7 +2635,6 @@ S.food = () => {
 };
 const gList = () => onList(st.gItems);
 const gPlan = () => storePlan({ items: gList(), stores: st.gStores, deals: SAMPLE_DEALS, fewerStops: st.gFewer });
-const chainSrc = (c) => CHAINS.find((x) => x.id === c)?.src || 'weekly ad';
 const qtyNote = (dta) => [dta.qty, dta.note].filter(Boolean).join(' · ');
 function gSuggestHtml() {
   const list = suggestions(st.gItems, st.gText);
@@ -2615,16 +2663,16 @@ function groceriesHtml() {
       ${list.length ? list.map((r) => `<button class="evrow" data-act="gItemOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}${r.data.status === 'got' ? ' <span class="pill paid">Got it</span>' : ''}${qtyNote(r.data) ? `<div class="muted small" style="font-weight:400">${esc(qtyNote(r.data))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">Nothing on the list.</p>'}
       <p class="muted small" style="margin:0">Tap an item to add a quantity ("2 lb") or a note ("the store brand").</p></section>
     ${again.length ? `<section class="card"><p class="label">Buy again</p>${again.map((r) => `<div class="kv"><span>${esc(r.data.name)}<br><span class="muted small">Bought ${r.data.timesBought} times</span></span><button class="btn2" style="flex:0;min-width:5rem" data-act="gAgain" data-id="${esc(r.id)}">Add</button></div>`).join('')}</section>` : ''}
-    <section class="card"><p class="label">My stores and rules</p>
-      ${sortStores(st.gStores).map((x) => `<button class="evrow" data-act="gStoreOpen" data-c="${x.chain}"><span class="what">${esc(chainName(x.chain))}${usual?.chain === x.chain ? ' · usual store' : ''}<div class="muted small" style="font-weight:400">Deals from its ${esc(chainSrc(x.chain))}, found by AI</div></span><span class="pill paid">${esc(ruleLabel(x.rule))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}
-      <button class="btn2" data-act="gAddStoreOpen">+ Add a store</button></section>
     <button class="btn main" data-act="gSearch">${st.gSearched ? 'Check deals again' : "Find this week's deals"}</button>
     ${st.gSearched ? `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><div><strong>Fewer stops</strong><div class="muted small">A lone deal that saves under $1 is bought at a store you're already going to.</div></div><button class="chip" style="flex:0" data-act="gFewer" aria-pressed="${st.gFewer}">${st.gFewer ? 'On' : 'Off'}</button></div>
       ${plan.noDeal.length ? `<div class="note" style="margin:0">No deal this week for: ${esc(plan.noDeal.join(', '))}. These go to your usual store, ${esc(chainName(plan.usual))}.</div>` : ''}</section>
       <p class="muted small" style="margin:0">In the store, tap a box when you have it. It moves to Got it.</p>
       ${lists}
       ${anyGot ? '<button class="btn2" data-act="gClear">Clear what I got</button><p class="muted small" style="margin:0">Anything still checked clears by itself the next morning.</p>' : ''}
-      <p class="muted small" style="margin:0">Checked ${esc(shortDate('2026-12-02'))}. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search and saved until the ads change. Your list isn't sent anywhere. Check prices at the store.</p>` : ''}`;
+      <p class="muted small" style="margin:0">Checked ${esc(shortDate('2026-12-02'))}. Deals from each store's weekly ad (Walmart's Rollbacks), found by a weekly AI search and saved until the ads change. Your list isn't sent anywhere. Check prices at the store.</p>` : ''}
+    <section class="card"><button class="foldrow" data-act="gStoresFold" aria-expanded="${!!st.gStoresOpen}"><span><span class="label" style="display:block;margin:0">My stores and rules</span><strong>${esc(sortStores(st.gStores).map((x) => chainName(x.chain) + (usual?.chain === x.chain ? ' (usual)' : '')).join(', '))}</strong></span><span class="chev ${st.gStoresOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${st.gStoresOpen ? `${sortStores(st.gStores).map((x) => `<button class="evrow" data-act="gStoreOpen" data-c="${x.chain}"><span class="what">${esc(chainName(x.chain))}${usual?.chain === x.chain ? ' · usual store' : ''}</span><span class="pill paid">${esc(ruleLabel(x.rule))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      <button class="btn2" data-act="gAddStoreOpen">+ Add a store</button>` : ''}</section>`;
 }
 S.gItem = () => {
   const r = st.gItems.find((x) => x.id === st.gItemId);
@@ -2721,7 +2769,7 @@ function comingUp() {
 }
 
 function workCard(iso) {
-  if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sunset(iso)))}.</div></div></section>`;
+  if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset.</div></div></section>`;
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso), offH = off.reduce((s, u) => s + u.hours, 0);
   if (hol) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Company holiday</div><div class="big" style="font-size:var(--text-lg)">${esc(hol.name)}</div><div class="muted">No work, and it doesn't use time off.</div></div></div></section>`;
   if (off.some((u) => u.full)) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Time off today</div><div class="big" style="font-size:var(--text-lg)">Enjoy your day!</div><div class="muted">${esc(hrs(offH))} of time off.</div></div></div></section>`;
@@ -2734,8 +2782,9 @@ function workCard(iso) {
     <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div><span class="chev">${icon('chevron')}</span></div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
-    <div class="blocktimes">${times}${sunAt != null ? `<div class="line"><span>Sunset</span><strong>${esc(t12(sun))}</strong></div>` : ''}</div>
-    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule. Sunset tonight is ${esc(t12(sun))}.</div>` : ''}</button>`;
+    <div class="blocktimes">${times}</div>
+    ${sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : ''}
+    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</button>`;
 }
 
 const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${st.calView === id}">${l}</button>`).join('')}</div>`;
@@ -2782,6 +2831,9 @@ function weekHtml() {
     ${rows}</main>`);
 }
 
+// Month dots, coloured by kind. A day shows one dot for each kind it has.
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_OF = { event: 'appt', own: 'appt', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -2789,8 +2841,8 @@ S.calendar = () => {
   const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => `<div class="dow">${d.slice(0, 2)}</div>`);
   for (let i = 0; i < pad; i++) cells.push('<span class="blank"></span>');
   for (let d = 1; d <= n; d++) {
-    const iso = toISO(y, m, d), has = itemsOn(iso).some((x) => x.kind !== 'work');
-    cells.push(`<button class="${iso === TODAY ? 'today' : ''}" aria-pressed="${iso === st.sel}" data-act="pickDay" data-d="${iso}" aria-label="${esc(longDate(iso))}">${d}<span class="dot" style="visibility:${has ? 'visible' : 'hidden'}"></span></button>`);
+    const iso = toISO(y, m, d), kinds = DOT_KINDS.filter((k) => itemsOn(iso).some((x) => DOT_OF[x.kind] === k.id));
+    cells.push(`<button class="${iso === TODAY ? 'today' : ''}" aria-pressed="${iso === st.sel}" data-act="pickDay" data-d="${iso}" aria-label="${esc(longDate(iso))}${kinds.length ? ': ' + kinds.map((k) => k.label.toLowerCase()).join(', ') : ''}">${d}<span class="dots3">${kinds.map((k) => `<span class="dot ${k.id}"></span>`).join('') || '<span class="dot" style="visibility:hidden"></span>'}</span></button>`);
   }
   const monthName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const items = itemsOn(st.sel).map(itemHtml).join('') || '<p class="muted">Nothing on this day.</p>';
@@ -2798,8 +2850,9 @@ S.calendar = () => {
     <section class="card stack">
       <div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="month" data-d="-1" aria-label="Previous month">${icon('back')}</button>
         <h2 style="text-align:center;margin:0">${esc(monthName)}</h2><button class="btn2" style="flex:0" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
-      <div class="month">${cells.join('')}</div></section>
-    <section class="card"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2><button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">+ Day note</button></div>${st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
+      <div class="month">${cells.join('')}</div>
+      <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div></section>
+    <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2><button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">+ Day note</button></div>${st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
     <button class="btn main" data-go="add">${icon('plus', 24)} Add something</button>
   </main>`);
 };
@@ -2972,21 +3025,22 @@ function depositPrompts() {
     <div class="row"><button class="btn" data-act="depCame" data-d="${d.id}">${d.fixed != null ? 'It came' : 'Type it'}</button></div></section>`).join('');
 }
 
+// One line and one bar for an account: "$35 of $95 paid", and what's still due.
+const paidBar = (v) => `<div class="paidbar"><div class="kv" style="border:0;padding:0"><span><strong class="money">${usd0(v.paid)}</strong> of <span class="money">${usd0(v.due)}</span> paid</span>${v.still ? `<span class="money">${usd0(v.still)} still due</span>` : '<span class="pill paid">All paid</span>'}</div>
+  <div class="progress" role="img" aria-label="${usd0(v.paid)} of ${usd0(v.due)} paid"><span style="width:${v.due ? Math.round((v.paid / v.due) * 100) : 100}%"></span></div></div>`;
 S.money = () => {
   const ahead = st.moneyAhead, views = st.deposits.map((d) => acctView(d, ahead));
   const row = (r) => {
     const b = r.b, late = r.state === 'late';
-    const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">Due ${esc(shortDate(b.due))}</span>`;
-    return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}${late ? ` · <span style="color:var(--amber)">was due ${esc(shortDate(b.due))}</span>` : ''}</div><div>${state}</div></div>
+    const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
+    return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div></div>
       ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}">Mark paid</button>`}</div>`;
   };
   const shown = new Set(views.flatMap((v) => v.rows.map((r) => r.b.id)));
   const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid).sort((x, y) => x.due.localeCompare(y.due));
   const cards = views.map((v) => `<section class="card stack"><p class="label">${ahead ? 'Next pay period · ' : ''}${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))}${ahead ? '' : ` (${daysBetween(TODAY, v.arrive)} days)`}</p>
       ${ahead ? `<div class="muted small">${esc(dayName(v.from))} to ${esc(dayName(v.end))}</div>` : ''}
-      <div class="kv"><span>Due</span><strong class="money">${usd0(v.due)}</strong></div>
-      ${ahead ? '' : `<div class="kv"><span>Paid</span><strong class="money">${usd0(v.paid)}</strong></div>`}
-      <div class="kv total"><span>Still due</span><span class="money">${usd0(v.still)}</span></div>
+      ${ahead ? `<div class="kv total"><span>Due</span><span class="money">${usd0(v.due)}</span></div>` : paidBar(v)}
       ${v.rows.length ? v.rows.map(row).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}</section>`).join('');
   const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardEdit' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(CARDS.find((c) => b.name.startsWith(c.name))?.rate || '')}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('');
   const bk = bankTotals();
@@ -3003,8 +3057,8 @@ S.money = () => {
     ${ahead || !later.length ? '' : `<section class="card"><p class="label">After payday</p>${later.map((b) => row({ b, state: 'due' })).join('').replace(/<button class="btn" data-act="paid"[^>]*>Mark paid<\/button>/g, '')}</section>`}
     ${payoffHtml()}
     <button class="icard" data-go="spending">${icon('list', 28)}<div class="body"><div class="title">Spending by event</div><div class="muted">What each visit, trip and holy day cost, with receipts</div></div><span class="chev">${icon('chevron')}</span></button>
-    <section class="card"><p class="label">My bills and cards</p>${mine}
-      <div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div></section>
+    <section class="card"><button class="foldrow" data-act="billsFold" aria-expanded="${!!st.billsOpen}"><span><span class="label" style="display:block;margin:0">My bills and cards</span><strong>${st.bills.length} to change, or add one</strong></span><span class="chev ${st.billsOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${st.billsOpen ? `${mine}<div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div>` : ''}</section>
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing is marked paid unless you tap it, and bills never send reminders.</p>
   </main>`, 'more');
 };
@@ -3134,10 +3188,51 @@ S.paycheck = () => {
   </main>`, 'money');
 };
 
+// "When was your last paycheck?": two weeks, Sunday to Saturday, as a calendar (setup and Settings).
+// Earlier goes back a week at a time; days after today can't be picked.
+function lastPayHtml() {
+  const back = st.payBack || 0, start = addDays(weekStart(TODAY), -7 * (back + 1)), pick = st.payPick ?? st.pay.last;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
+  const mon = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+  const title = mon(days[0]) === mon(days[13]) ? mon(days[0]) : `${mon(days[0])} – ${mon(days[13])}`;
+  const cells = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((x) => `<div class="dow">${x}</div>`).concat(days.map((iso) => {
+    const later = iso > TODAY;
+    return `<button class="${iso === TODAY ? 'today' : ''}" aria-pressed="${iso === pick}" data-act="payPick" data-d="${iso}" ${later ? 'disabled' : ''} aria-label="${esc(longDate(iso))}"><span class="num">${Number(iso.slice(8))}</span></button>`;
+  }));
+  return `<section class="card stack"><p class="label">When was your last paycheck?</p>
+    <div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="payBack" data-d="1" aria-label="Earlier">${icon('back')}</button><h2 style="text-align:center;margin:0;flex:1;font-size:var(--text)">${esc(title)}</h2><button class="btn2" style="flex:0" data-act="payBack" data-d="-1" aria-label="Later" ${back ? '' : 'disabled'}>${icon('chevron')}</button></div>
+    <div class="month paymonth">${cells.join('')}</div>
+    ${pick ? `<p style="margin:0">Last paycheck: <strong>${esc(longDate(pick))}</strong></p>` : '<p class="muted small" style="margin:0">Paid before these days? Tap the left arrow for earlier weeks.</p>'}</section>`;
+}
+function nextPayFrom(last) { let n = addDays(last, 14); while (n <= TODAY) n = addDays(n, 14); return n; }
+
+// The end of first-time setup (after her PIN and recovery sheet): pay schedule, then time zone.
+// The bottom bar stays hidden until she answers the time zone question, so she can't tap away halfway.
+// If she closes Lifehack before answering it, the question is the first thing she sees next time.
+const SETUP_ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona (no daylight saving)'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']];
+S.setupPay = () => shell('Pay schedule', 'money', `<main class="screen">
+  <p style="margin:0">One more thing: when do you get paid? Lifehack uses this to show which bills are due before payday.</p>
+  <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
+  ${lastPayHtml()}
+  ${st.payPick ? `<section class="card"><div class="title">Every 2 weeks on ${esc(new Date(st.payPick + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(nextPayFrom(st.payPick)))}</div></section>` : ''}
+  <button class="btn main" data-act="setupPayNext" ${st.payPick ? '' : 'disabled'}>Save</button>
+  <button class="btn2" data-act="setupPayNext">Set this up later</button>
+  <p class="small muted">When you get paid, you'll type your take-home amount, and Lifehack works out your tithes from that.</p></main>`);
+S.setupTz = () => {
+  const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  return shell('Time zone', 'gear', `<main class="screen">
+  <p style="margin:0">Last thing: which time zone do you live in? Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
+  <div class="stack tzlist">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setupTz" data-l="${esc(l)}" aria-pressed="${z === HOME.timeZone}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+  <button class="btn main" data-act="setupTz" data-l="Eastern">Keep Eastern</button>
+  <p class="muted small">The menu at the bottom shows once you answer. If you close Lifehack first, this question shows again the next time you open it.</p>
+  <button class="link" data-act="setupClose">Prototype: close Lifehack before answering</button></main>`);
+};
+
 // Settings → Pay schedule, with where the paycheck goes.
 S.paySetup = () => shell('Pay schedule', 'money', `<main class="screen">
   <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
-  <section class="card"><div class="title">Every 2 weeks on Friday</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(st.pay.next))}</div></section>
+  ${lastPayHtml()}
+  <section class="card"><div class="title">Every 2 weeks on ${esc(new Date((st.payPick ?? st.pay.last) + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(nextPayFrom(st.payPick ?? st.pay.last)))}</div></section>
   <section class="card stack"><p class="label">Where it goes</p><p class="small muted" style="margin:0">Each account's money, and the day it's there. Payday stays Friday, for time off and your tithes.</p>
     ${st.deposits.map((d) => `<div class="stack" style="border-top:1px solid var(--line);padding-top:0.6rem">
       <label class="stack"><span class="label">Account name</span><input class="input" value="${esc(d.name)}"></label>
@@ -3337,17 +3432,18 @@ function titheAct(act, d) {
 }
 
 // Health: one toggle at the top for each part, so nothing is buried.
-const HTABS = [['sugar', 'drop', 'Blood sugar'], ['meds', 'shield', 'Medications'], ['labs', 'list', 'Lab results'], ['history', 'book', 'History']];
+// One row of four tabs that fits a phone: short words under each icon.
+const HTABS = [['sugar', 'drop', 'Sugar'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
 S.health = () => {
   st.htab = st.htab || 'sugar';
-  const toggle = `<div class="htabs" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+  const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
   const body = { sugar: sugarHtml, meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
   return shell('Health', 'heart', `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`);
 };
 
 function sugarHtml() {
-  const r = st.readings.slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
+  const r = st.readings.filter((x) => x.tag === 'Fasting').slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
   const W = 340, H = 170, x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((180 - Math.min(180, Math.max(60, v))) / 120) * (H - 34);
   const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
   const inRange = vals.filter((v) => v >= 80 && v <= 130).length;
@@ -3361,7 +3457,23 @@ function sugarHtml() {
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
       <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
+    ${readingsHtml()}
     <button class="icard" data-act="sugarNumbers">${icon('drop', 28)}<div class="body"><div class="title">Your numbers from your doctor</div><div class="muted">Range 80–130 · alert under 70 or over 250</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// Recent readings: one line each, grouped by day, coloured in or out of her range. Tap one for Delete.
+const SUGAR_LO = 80, SUGAR_HI = 130;
+function readingsHtml() {
+  const rows = st.readings.map((r, i) => ({ r, i })).sort((a, b) => (b.r.date + b.r.time).localeCompare(a.r.date + a.r.time)).slice(0, 8);
+  const days = [...new Set(rows.map((x) => x.r.date))];
+  const dayLabel = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso));
+  const line = ({ r, i }) => {
+    const word = r.v > SUGAR_HI ? 'High' : r.v < SUGAR_LO ? 'Low' : '', open = st.rdgOpen === i;
+    return `<button class="rdg" data-act="rdgOpen" data-i="${i}" aria-expanded="${open}"><span>${esc(t12(r.time))}</span><span class="muted">${esc(r.tag)}</span><span class="rval ${word ? 'out' : 'in'}">${r.v}${word ? ` ${word}` : ''}</span></button>
+      ${open ? `<div class="rdgopen"><span>${r.v} mg/dL, ${word ? `${word === 'High' ? 'above' : 'below'} your range` : 'in your range'} (${SUGAR_LO}–${SUGAR_HI})</span><button class="btn2" data-act="rdgDel" data-i="${i}">Delete</button></div>` : ''}`;
+  };
+  return `<section class="card"><p class="label">Recent readings</p>${days.map((d) => `<p class="rday">${esc(dayLabel(d))}</p>${rows.filter((x) => x.r.date === d).map(line).join('')}`).join('')}
+    <p class="muted small" style="margin:0.5rem 0 0">Green is in your range, orange is outside it. Tap a reading to delete it.</p></section>`;
 }
 
 function medsHtml() {
@@ -3795,6 +3907,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
     <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
     <button class="btn2" data-act="soon" data-what="Checking this phone">Check this phone</button>
     <button class="btn" data-go="lock">Lock Lifehack now</button></section>
+  <button class="btn2" data-act="setupDemo">Prototype: see the end of first-time setup</button>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
 
@@ -3896,7 +4009,11 @@ root.addEventListener('click', (e) => {
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
   switch (d.act) {
-    case 'unlock': return go('today', { locked: false });
+    case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'setupDemo': return go('setupPay', { locked: false, firstRun: true, setupAt: 'setupPay', payPick: null, payBack: 0 });
+    case 'setupPayNext': return go('setupTz', { setupAt: 'setupTz' });
+    case 'setupClose': toast('Closed. Unlock to open Lifehack again.'); return go('lock', { locked: true });
+    case 'setupTz': st.firstRun = false; st.setupAt = null; toast(`Time zone: ${d.l}.`); return go('today');
     case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
     case 'medAdd': return toast('In the app: name and strength, how you take it, how many a day, how many come in a fill, the day you last filled it, when to remind you, what it\'s for, the doctor and the pharmacy.');
     case 'sugarNumbers': return toast('In the app you (or Jen) type the range and alert numbers your doctor gave you. Lifehack never picks them.');
@@ -3913,12 +4030,16 @@ root.addEventListener('click', (e) => {
     }
     case 'devSheet': return removeDevice(st.devices.find((x) => x.id === st.removing));
     case 'soon': return toast(`${d.what} is planned for a later version.`);
-    case 'pickDay': st.sel = d.d; return render();
+    case 'pickDay': st.sel = d.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     case 'noop': return;
     case 'comingToggle': st.comingOpen = !st.comingOpen; return render();
+    case 'billsFold': st.billsOpen = !st.billsOpen; return render();
+    case 'gStoresFold': st.gStoresOpen = !st.gStoresOpen; return render();
+    case 'payPick': st.payPick = d.d; return render();
+    case 'payBack': st.payBack = Math.max(0, (st.payBack || 0) + Number(d.d)); return render();
     case 'dayFlip': TODAY = TODAY === FRIDAY ? addDays(FRIDAY, 1) : FRIDAY; st.sel = TODAY; return render();
     case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
-    case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go('today', { locked: false }); } return render(); }
+    case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go(st.firstRun ? st.setupAt : 'today', { locked: false }); } return render(); }
     case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
     case 'testament': st.bible.testament = d.t; return render();
     case 'bookOpen': st.bible.book = d.b; window.scrollTo(0, 0); return render();
@@ -4122,6 +4243,8 @@ root.addEventListener('click', (e) => {
     case 'record': { const amt = st.deposits.reduce((t, x) => t + (x.fixed != null ? x.fixed : Number(st.pad || 800)), 0); st.got = {}; st.paychecks.push({ payday: TODAY, total: amt }); toast(`Recorded ${usd2(amt * 0.1)} first tithe and ${usd2(amt * 0.1)} second tithe.`); st.pad = ''; return go('tithes'); }
     case 'tag': st.tag = d.t; return render();
     case 'htab': st.htab = d.t; return render();
+    case 'rdgOpen': st.rdgOpen = st.rdgOpen === Number(d.i) ? null : Number(d.i); return render();
+    case 'rdgDel': { const i = Number(d.i), r = st.readings[i]; st.readings.splice(i, 1); st.rdgOpen = null; undoBar(`Deleted ${r.v} from ${t12(r.time)}.`, () => st.readings.splice(i, 0, r)); return render(); }
     case 'labMode': st.labMode = d.m; return render();
     case 'labFold': { const p = d.p, i = st.labDate, auto = LABS.some((t) => t.panel === p && flag(t, t.v[i])); st.labOpen[p] = !(st.labOpen[p] ?? auto); return render(); }
     case 'labAddTest': { const x = st.labAdd; x.added = x.added || []; if (!x.added.includes(d.t)) x.added.push(d.t); x.search = ''; return render(); }

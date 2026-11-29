@@ -10,7 +10,7 @@ import { workDays, daysText, dayBlocks, barPosition, weekStart, winterCheck } fr
 import { esc, st, today } from './ui.js';
 import { herSummaryHtml } from './settings.js';
 import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
-import { askHtml, comingUpHtml } from './calendar.js';
+import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
 import { bibleBarHtml } from './records.js';
 import { readingWhen } from './health.js';
@@ -34,7 +34,7 @@ export function todayHtml() {
     ${workCardHtml(iso)}
     ${comingUpHtml(iso)}
     <div class="grid2">
-      <button class="icard" data-act="go" data-to="calendar">${icon('calendar', 28)}<div class="title">Calendar</div><div class="muted">See the whole month</div></button>
+      ${nextUpHtml(iso)}
       ${billsCardHtml()}
       ${healthCardHtml()}
       ${titheCardHtml()}
@@ -55,10 +55,9 @@ export const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 // The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
 function workCardHtml(iso) {
   const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
-  // Saturday: no work card, a Sabbath greeting instead.
+  // Saturday: no work card, a Sabbath greeting instead. Sunset's time is in the chip at the top.
   if (wd === 6) {
-    const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
-    return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${s.name ? ', ' + esc(s.name) : ''}!</div><div class="muted">The Sabbath ends at sunset, ${esc(t12(sun))}.</div></div></section>`;
+    return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${s.name ? ', ' + esc(s.name) : ''}!</div><div class="muted">The Sabbath ends at sunset.</div></div></section>`;
   }
   const head = (title, body) => `<section class="card workcard"><div class="icard" style="cursor:default">${icon('briefcase', 28)}<div class="body"><div class="title">${title}</div>${body}</div></div></section>`;
   if (!presets.length) {
@@ -89,10 +88,11 @@ function workCardHtml(iso) {
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
   const title = shift.why === 'winter' ? 'Winter Friday' : shift.why === 'changed' ? 'Work today (changed)' : 'Work today';
   const offPill = offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : '';
-  const sunNote = sunAt != null ? `<div class="line"><span>Sunset</span><strong>${esc(t12(sun))}</strong></div>` : '';
+  // Sunset shows once on Today, in the chip at the top; the bar keeps its mark (Session 5 step 21).
+  const sunNote = sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : '';
   return ask + `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${title}</div>
       <div class="big" style="font-size:var(--text-lg)">${esc(range12(shift.start, shift.end))}</div>${offPill}</div></div>
-    ${bar}<div class="blocktimes">${times}${sunNote}</div></section>`;
+    ${bar}<div class="blocktimes">${times}</div>${sunNote}</section>`;
 }
 // Fix 11b: asks before switching Fridays to her earliest schedule, and back in spring.
 function winterQuestion(iso) {
@@ -102,11 +102,11 @@ function winterQuestion(iso) {
   if (!week || s.winterAnswered === fri) return '';
   const r = winterCheck(fri, { templates: readyPresets(), week, winterFridays: !!s.winterFridays, home: s.home, bufferMinutes: s.sunsetBuffer });
   if (r.ask === 'winter') {
-    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Use your earliest schedule (${esc(range12(r.earliest.start, r.earliest.end))}) on Fridays?</div>
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your schedule ends at ${esc(t12(r.normal.end))} on Friday, too close to sunset.</strong> Use your earliest schedule (${esc(range12(r.earliest.start, r.earliest.end))}) on Fridays?</div>
       <div class="row"><button class="btn" data-act="winter" data-v="yes">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
   }
   if (r.ask === 'spring') {
-    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Sunset Friday is ${esc(t12(r.cutoff.sunset))}.</strong> Go back to your regular Friday hours?</div>
+    return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your regular Friday hours end before sunset again.</strong> Go back to them?</div>
       <div class="row"><button class="btn" data-act="winter" data-v="spring">Yes</button><button class="btn2" data-act="winter" data-v="no">Not now</button></div></section>`;
   }
   return '';

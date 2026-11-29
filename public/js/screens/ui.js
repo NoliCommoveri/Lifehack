@@ -79,6 +79,7 @@ export function toast(text) {
 export function zone() { return st.settings?.home?.timeZone || st.homeTz || DEFAULT_HOME.timeZone; }
 export function today() { return todayIn(zone()); }
 // Header bar, the screen, and the 5-button menu (Today · Calendar · Add · Health · More).
+// No menu until setup is finished, so she can't tap away halfway (Session 5 step 27).
 export function withMenu(title, ic, inner, backTo) {
   const tab = (id, label, name) => {
     const on = router.tab() === id;
@@ -88,7 +89,7 @@ export function withMenu(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-act="go" data-to="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    ${helperBarHtml()}${inner}<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`;
+    ${helperBarHtml()}${inner}${st.firstRun ? '' : `<nav class="menu noprint" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
 export const shortDay = shortDate;
 export function render() {

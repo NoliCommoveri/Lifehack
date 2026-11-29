@@ -2,6 +2,7 @@
 // Part of the screens (public/js/app.js is the router).
 import { FREQUENCIES, nextPayday, describePay, daysBeforeText, MAX_DEPOSITS } from '../core/pay.js';
 import { addDays, longDate } from '../core/dates.js';
+import { weekStart } from '../core/work.js';
 import { bytesText } from '../core/datause.js';
 import { phoneTimeZone, US_ZONES, zoneName, APP_VERSION } from '../config.js';
 import { icon } from '../icons.js';
@@ -27,8 +28,7 @@ export function payHtml() {
   const freq = FREQUENCIES.map((f) => `<button class="chip" data-act="payFreq" data-f="${f.id}" aria-pressed="${d.frequency === f.id}">${f.label}</button>`).join('');
   let detail = '';
   if (d.frequency === 'weekly' || d.frequency === 'biweekly') {
-    const days = Array.from({ length: 14 }, (_, i) => addDays(today(), -i));
-    detail = `<p class="label">When was your last paycheck?</p><div class="grid2">${days.map((iso) => `<button class="chip" data-act="payLast" data-d="${iso}" aria-pressed="${d.lastPaid === iso}">${esc(iso === today() ? 'Today' : shortDay(iso))}</button>`).join('')}</div>`;
+    detail = lastPayHtml(d);
   } else {
     const dayOpts = (sel) => Array.from({ length: 28 }, (_, i) => i + 1).concat([-1]).map((n) => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n === -1 ? 'Last day of the month' : n}</option>`).join('');
     const weekend = [['before', 'Friday before'], ['after', 'Monday after'], ['same', 'Same day']].map(([id, l]) => `<button class="chip" data-act="payWeekend" data-w="${id}" aria-pressed="${(d.weekend || 'before') === id}">${l}</button>`).join('');
@@ -51,6 +51,19 @@ export function payHtml() {
     <p class="small muted">When you get paid, you'll type your take-home amount, and Lifehack works out your tithes from that.</p>
   </main>`;
 }
+// "When was your last paycheck?": two weeks, Sunday to Saturday, as a calendar (Session 5 step 26).
+// The arrows go back and forth a week at a time; days after today can't be picked.
+function lastPayHtml(d) {
+  const t = today(), back = st.payBack || 0, start = addDays(weekStart(t), -7 * (back + 1));
+  const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
+  const mon = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+  const title = mon(days[0]) === mon(days[13]) ? mon(days[0]) : `${mon(days[0])} – ${mon(days[13])}`;
+  const cells = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((x) => `<div class="dow">${x}</div>`).join('') + days.map((iso) => `<button class="${iso === t ? 'today' : ''}" data-act="payLast" data-d="${iso}" aria-pressed="${d.lastPaid === iso}" ${iso > t ? 'disabled' : ''} aria-label="${esc(longDate(iso))}"><span class="num">${Number(iso.slice(8))}</span></button>`).join('');
+  return `<p class="label">When was your last paycheck?</p>
+    <div class="monthnav"><button class="btn2" data-act="payWeeks" data-n="1" aria-label="Earlier">${icon('back')}</button><h2 style="font-size:var(--text)">${esc(title)}</h2><button class="btn2" data-act="payWeeks" data-n="-1" aria-label="Later" ${back ? '' : 'disabled'}>${icon('chevron')}</button></div>
+    <div class="month paymonth">${cells}</div>
+    ${d.lastPaid ? `<p style="margin:0">Last paycheck: <strong>${esc(longDate(d.lastPaid))}</strong></p>` : '<p class="muted small" style="margin:0">Paid before these days? Tap the left arrow for earlier weeks.</p>'}`;
+}
 // Fix 4: this phone's sync total this month, to check against the "under 2 MB" estimate.
 function dataUseHtml() {
   const u = st.dataUse;
@@ -69,7 +82,7 @@ export function tzHtml() {
   const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
   return `<main class="screen">
     <p>${st.firstRun ? 'Last thing: which time zone do you live in? ' : ''}Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
-    <div class="stack">${zones.map(([z, label]) => `<button class="chip" data-act="setTz" data-tz="${esc(z)}" aria-pressed="${z === cur}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(label)}${z === phone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+    <div class="stack tzlist">${zones.map(([z, label]) => `<button class="chip" data-act="setTz" data-tz="${esc(z)}" aria-pressed="${z === cur}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(label)}${z === phone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
     ${st.firstRun ? `<button class="btn main" data-act="setTz" data-tz="${esc(cur)}">Keep ${esc(zoneName(cur))}</button>` : ''}
   </main>`;
 }
@@ -409,7 +422,7 @@ const taps = {
     await store.setMeta('homeTz', tz);
     remindersChanged(); // reminder times move with the zone
     toast(`Time zone: ${zoneName(tz)}.`);
-    if (st.firstRun) { st.firstRun = false; return set({ screen: 'today' }); }
+    if (st.firstRun) { st.firstRun = false; await store.setMeta('setupLeft', null); return set({ screen: 'today' }); }
     return render();
   },
   remindOn: async (b, act) => { try { return await busy(turnOnReminders); } catch (err) { return set({ msg: err.code ? serverError(err) : "Couldn't turn on reminders: " + err.message }); } },
@@ -428,6 +441,7 @@ const taps = {
   activity: async (b, act) => openActivity(),
   payFreq: async (b, act) => { st.payDraft.frequency = b.dataset.f; return render(); },
   payLast: async (b, act) => { st.payDraft.lastPaid = b.dataset.d; return render(); },
+  payWeeks: async (b, act) => { st.payBack = Math.max(0, (st.payBack || 0) + Number(b.dataset.n)); return render(); },
   payWeekend: async (b, act) => { st.payDraft.weekend = b.dataset.w; return render(); },
   paySave: async (b, act) => {
     if (act === 'paySave') {
@@ -436,8 +450,8 @@ const taps = {
       const was = st.settings.pay, same = was && JSON.stringify(was.deposits || []) === JSON.stringify(dep.deposits) && was.frequency === frequency && was.lastPaid === lastPaid;
       st.settings.pay = { frequency, lastPaid, days, day, weekend, deposits: dep.deposits, since: same ? was.since || today() : today() }; await store.saveSettings(st.settings); toast('Pay schedule saved.');
     }
-    st.payDraft = null;
-    if (st.firstRun) return set({ screen: 'tz' }); // then her time zone
+    st.payDraft = null; st.payBack = 0;
+    if (st.firstRun) { await store.setMeta('setupLeft', 'tz'); return set({ screen: 'tz' }); } // then her time zone
     return set({ screen: 'settings' });
   },
   payLater: (b, act) => taps.paySave(b, act),

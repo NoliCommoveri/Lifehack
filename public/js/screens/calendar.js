@@ -56,6 +56,13 @@ export function askHtml(iso) {
       <div class="row"><button class="btn" data-act="offerNextYes">Pick a day</button><button class="btn2" data-act="offerNextNo">No, thanks</button></div></section>` : '';
   return cards + next;
 }
+// Today's Next up card: the next thing on her calendar, from now on. Tap it for that day.
+export function nextUpHtml(iso) {
+  const now = new Intl.DateTimeFormat('en-GB', { timeZone: st.settings.home.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+  const next = expand(st.events, iso, addDays(iso, 60)).filter((o) => o.status !== 'cancelled' && o.status !== 'done' && (o.date > iso || !o.time || o.time >= now))
+    .sort((a, b) => (a.date + (a.time || '00:00')).localeCompare(b.date + (b.time || '00:00')))[0];
+  return `<button class="icard" data-act="nextUp" data-d="${next ? next.date : iso}">${icon('calendar', 28)}<div class="title">Next up</div>${next ? `<div>${esc(next.title)}</div><div class="muted">${esc(dayLabel(next.date))}${next.time ? ' · ' + esc(t12(next.time)) : ''}</div>` : '<div class="muted">Nothing on your calendar</div>'}</button>`;
+}
 // Coming up: one collapsed row with the count; tap it to see the next 7 days.
 export function comingUpHtml(iso) {
   const bills = billsOn(iso, addDays(iso, 6));
@@ -98,29 +105,33 @@ function weekHtml() {
 }
 // '11/29' in a heading; the year is in each day below.
 export const mdyShort = (iso) => shortDay(iso).slice(4, 9);
+// The month's dots, coloured by kind, with a key under the month.
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
 export function calendarHtml() {
   if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
   const y = +m.slice(0, 4), mo = +m.slice(5), dim = daysInMonth(y, mo);
   const first = `${m}-01`, last = `${m}-${String(dim).padStart(2, '0')}`;
-  const count = {};
-  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') count[o.date] = (count[o.date] || 0) + 1;
-  const bills = billsOn(first, last);
-  for (const [iso, ps] of Object.entries(bills)) count[iso] = (count[iso] || 0) + ps.length;
-  for (let d = first; d <= last; d = addDays(d, 1)) { const n = holyOn(d).length + bdaysOn(d).length; if (n) count[d] = (count[d] || 0) + n; }
+  // Each day's items by kind, for its coloured dots (Session 5 step 25).
+  const count = {}, kinds = {};
+  const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
+  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, 'appt');
+  for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
+  for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
   for (let d = 1; d <= dim; d++) {
-    const iso = `${m}-${String(d).padStart(2, '0')}`, n = count[iso] || 0;
-    cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}` : ''}"><span class="num">${d}</span>${n ? '<span class="dot"></span>' : '<span style="height:0.4rem"></span>'}</button>`;
+    const iso = `${m}-${String(d).padStart(2, '0')}`, n = count[iso] || 0, ks = DOT_KINDS.filter((k) => kinds[iso]?.has(k.id));
+    cells += `<button class="${iso === t ? 'today' : ''}" data-act="calDay" data-d="${iso}" aria-pressed="${iso === sel}" aria-label="${esc(longDate(iso))}${n ? `, ${n} item${n > 1 ? 's' : ''}: ${ks.map((k) => k.label.toLowerCase()).join(', ')}` : ''}"><span class="num">${d}</span><span class="dots3">${ks.map((k) => `<span class="dot ${k.id}"></span>`).join('')}</span></button>`;
   }
   const day = expand(st.events, sel, sel), dayBills = billsOn(sel, sel)[sel] || [], dayHoly = holyOn(sel), dayBdays = bdaysOn(sel);
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
+      <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
-    <section class="card"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length || dayBdays.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBdays.map((x) => bdayEvRow(sel, x)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
+    <section class="card" id="dayList"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length || dayBdays.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBdays.map((x) => bdayEvRow(sel, x)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
     ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
   </main>`;
 }
@@ -211,7 +222,8 @@ export function eventHtml() {
 // Calendar actions. Returns true when it handled the tap.
 export async function calendarAction(act, b) {
   switch (act) {
-    case 'calDay': st.calDay = b.dataset.d; render(); return true;
+    case 'calDay': st.calDay = b.dataset.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
+    case 'nextUp': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); set({ screen: 'calendar' }); return true;
     case 'calView': st.calView = b.dataset.v; render(); return true;
     case 'calWeek': {
       const d = addDays(st.calDay || today(), 7 * Number(b.dataset.n));

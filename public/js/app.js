@@ -46,7 +46,7 @@ root.addEventListener('click', async (e) => {
   const act = b.dataset.act;
   try {
     if (act === 'go') {
-      if (b.dataset.to === 'pay') st.payDraft = null;
+      if (b.dataset.to === 'pay') { st.payDraft = null; st.payBack = 0; }
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
       if (b.dataset.to === 'add') st.addDate = null;
       if (b.dataset.to === 'contacts') st.contactSearch = '';
