@@ -283,7 +283,7 @@ function historyHtml() {
       ${docs.length ? docs.map((r) => `<button class="evrow" data-act="openContact" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc(contacts.subtitle(r.data) || 'Doctor')}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">No doctors yet.</p>'}
       ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="newDoctor">+ Add a doctor</button>' : ''}</section>
     <section class="card"><p class="label">Past surgeries and procedures</p>
-      ${procs.length ? procs.map((r) => `<button class="evrow" data-act="procOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.what)}${r.data.who ? `<div class="muted small" style="font-weight:400">${esc(r.data.who)}</div>` : ''}</span><span class="muted">${esc(procWhen(r.data.when))}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">None written down yet.</p>'}
+      ${procs.length ? procs.map((r) => `<button class="evrow" data-act="procOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.what)}${r.data.who || r.data.where ? `<div class="muted small" style="font-weight:400">${esc([r.data.who, r.data.where].filter(Boolean).join(' · '))}</div>` : ''}</span><span class="muted">${esc(procWhen(r.data.when))}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">None written down yet.</p>'}
       ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="procNew">+ Add a past surgery or procedure</button>' : ''}</section>
     <section class="card"><p class="label">Visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
       ${shown.length ? shown.map((v) => { const spent = spentOn(v.id, v.date); return `<button class="evrow" data-act="openOcc" data-id="${esc(v.id)}" data-d="${v.date}"><span class="what"><span class="muted small" style="font-weight:400">${esc(shortDay(v.date))}</span><br>${esc(v.doctor)} · ${esc(v.title)}${v.notes ? `<div class="muted small" style="font-weight:400">${esc(v.notes)}</div>` : ''}${spent ? `<div class="muted small" style="font-weight:400">Spent ${esc(usd2(spent))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
@@ -296,8 +296,9 @@ export function procEditHtml() {
   const d = st.proc;
   return `<main class="screen">
     <label class="stack"><span class="label">What was it?</span><input class="input" data-pr="what" value="${esc(d.what)}" placeholder="For example Gallbladder removal" autocomplete="off"></label>
-    <label class="stack"><span class="label">Who did it (optional)</span><input class="input" data-pr="who" value="${esc(d.who)}" placeholder="For example Dr. Lee, or the hospital" autocomplete="off"></label>
-    <label class="stack"><span class="label">Year</span><input class="input" data-pr="when" inputmode="numeric" maxlength="4" value="${esc((d.when || '').slice(0, 4))}" placeholder="For example 2019"></label>
+    <label class="stack"><span class="label">Who did it (optional)</span><input class="input" data-pr="who" value="${esc(d.who)}" placeholder="For example Dr. Lee" autocomplete="off"></label>
+    <label class="stack"><span class="label">Where it happened (optional)</span><input class="input" data-pr="where" value="${esc(d.where)}" placeholder="The clinic, hospital or care facility" autocomplete="off"></label>
+    <div class="stack"><span class="label">When (optional)</span><div class="row" style="flex-wrap:nowrap"><select class="input" data-pr="month" style="flex:1" aria-label="Month"><option value="">Month</option>${visits.MONTHS.map((m, i) => { const v = String(i + 1).padStart(2, '0'); return `<option value="${v}" ${d.month === v ? 'selected' : ''}>${m}</option>`; }).join('')}</select><input class="input" data-pr="year" style="flex:0 0 6.5rem" inputmode="numeric" maxlength="4" value="${esc(d.year)}" placeholder="Year" aria-label="Year"></div></div>
     <label class="stack"><span class="label">Notes (optional)</span><textarea class="input" rows="3" data-pr="notes">${esc(d.notes)}</textarea></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="procSave">Save</button>
@@ -311,7 +312,7 @@ export function visitPrintHtml() {
   const list = mode === 'history' ? visitList() : shownVisits();
   const history = mode === 'history' ? `<div><strong>Allergies:</strong> ${esc(st.healthSetup.allergies || 'None written down')}</div>
     <h3 style="margin:0.6rem 0 0">Past surgeries and procedures</h3>
-    ${(st.procs || []).length ? `<table class="medlist"><thead><tr><th>What</th><th>Who</th><th>Year</th></tr></thead><tbody>${visits.procedureOrder(st.procs).map((r) => `<tr><td>${esc(r.data.what)}${r.data.notes ? `<br><span class="small">${esc(r.data.notes)}</span>` : ''}</td><td>${esc(r.data.who)}</td><td>${esc(procWhen(r.data.when))}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
+    ${(st.procs || []).length ? `<table class="medlist"><thead><tr><th>What</th><th>Who and where</th><th>When</th></tr></thead><tbody>${visits.procedureOrder(st.procs).map((r) => `<tr><td>${esc(r.data.what)}${r.data.notes ? `<br><span class="small">${esc(r.data.notes)}</span>` : ''}</td><td>${esc(r.data.who)}${r.data.where ? `${r.data.who ? '<br>' : ''}<span class="small">${esc(r.data.where)}</span>` : ''}</td><td>${esc(procWhen(r.data.when))}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
     <h3 style="margin:0.6rem 0 0">My doctors</h3>
     ${doctorRecords().length ? `<table class="medlist"><tbody>${doctorRecords().map((r) => `<tr><td><strong>${esc(r.data.name)}</strong></td><td>${esc(contacts.subtitle(r.data))}</td><td>${esc(r.data.phone || '')}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
     <h3 style="margin:0.6rem 0 0">Visits</h3>` : '';
@@ -525,8 +526,8 @@ async function historyAction(act, b) {
     // History
     case 'vFilter': st.vFilter = JSON.parse(d.v); render(); return true;
     case 'newDoctor': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'health'; set({ screen: 'contactEdit', msg: '' }); return true;
-    case 'procNew': st.proc = { id: null, what: '', who: '', when: '', notes: '' }; set({ screen: 'procEdit', msg: '' }); return true;
-    case 'procOpen': { const r = st.procs.find((x) => x.id === d.id); if (!r) return true; if (!canEdit()) return true; st.proc = { id: r.id, ...r.data }; set({ screen: 'procEdit', msg: '' }); return true; }
+    case 'procNew': st.proc = { id: null, what: '', who: '', where: '', year: '', month: '', notes: '' }; set({ screen: 'procEdit', msg: '' }); return true;
+    case 'procOpen': { const r = st.procs.find((x) => x.id === d.id); if (!r) return true; if (!canEdit()) return true; st.proc = { id: r.id, where: '', ...r.data, year: (r.data.when || '').slice(0, 4), month: (r.data.when || '').slice(5, 7) }; set({ screen: 'procEdit', msg: '' }); return true; }
     case 'procSave': {
       const { procedure, error } = visits.cleanProcedure(st.proc);
       if (error) { set({ msg: error }); return true; }
