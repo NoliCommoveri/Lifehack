@@ -5,17 +5,9 @@
 // The VAPID key pair is made by the Worker the first time it's needed and kept in D1
 // (push_config), so Jen never has to make keys with a command. It can only send pushes
 // to phones that subscribed; it can't read anything.
+import { b64u, unb64u, HOUR, pushSubject } from './lib/util.js';
+export { b64u, unb64u };
 const enc = new TextEncoder();
-
-export function b64u(bytes) {
-  let s = '';
-  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-export function unb64u(text) {
-  const s = atob(String(text).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4));
-  return Uint8Array.from(s, (c) => c.charCodeAt(0));
-}
 const concat = (...parts) => {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let i = 0;
@@ -85,42 +77,46 @@ export function allowedEndpoint(url) {
 }
 
 import { pushFailed } from './alerts.js';
+const LATE = 6 * HOUR; // a reminder more than this late isn't sent
 
 // ---------- the 5-minute sender ----------
 // Sends every reminder that's due (up to 6 hours late, if the cron was down), to every
 // subscribed phone of hers (not the helpers': they get alerts instead, alerts.js), then marks
 // it sent. A phone whose subscription is gone (404/410) is dropped. Either way, a failure tells
 // the helpers (Fix 19). Returns counts for /ops.
+// Session 3 step 15: each reminder is claimed (its sent_at set, as failed until a phone takes
+// it) before it's sent, so a slow run and the next one can't both send it. Only the run whose
+// claim changed the row sends it.
 export async function sendDue(env, { now = Date.now(), fetchFn = fetch } = {}) {
   const db = env.DB;
   const { results: due } = await db.prepare('SELECT id, household_id, text, tag FROM reminder_queue WHERE sent_at IS NULL AND fire_at <= ?1 AND fire_at > ?2 ORDER BY fire_at LIMIT 200')
-    .bind(now, now - 6 * 3600 * 1000).all();
-  await db.prepare('UPDATE reminder_queue SET sent_at = ?1, failed = 1 WHERE sent_at IS NULL AND fire_at <= ?2').bind(now, now - 6 * 3600 * 1000).run();
-  let sent = 0, failed = 0;
-  if (due.length) {
-    const keys = await vapidKeys(db);
-    const subject = (env.ALLOWED_ORIGIN || 'https://lifehack.immotus.app').split(',')[0].trim();
-    const subsBy = new Map();
-    for (const r of due) {
-      if (!subsBy.has(r.household_id)) {
-        subsBy.set(r.household_id, (await db.prepare(
-          `SELECT s.device_id, s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN devices d ON d.id = s.device_id
-           WHERE s.household_id = ?1 AND d.removed_at IS NULL AND d.kind = 'owner'`).bind(r.household_id).all()).results);
-      }
-      let ok = 0;
-      for (const s of subsBy.get(r.household_id)) {
-        let status = 0;
-        try { status = await sendPush(s, { title: 'Lifehack', body: r.text, tag: r.tag }, keys, subject, { fetchFn }); } catch { status = 0; }
-        if (status >= 200 && status < 300) { ok++; continue; }
-        failed++;
-        if (status === 404 || status === 410) await db.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(s.device_id).run();
-        else await db.prepare('UPDATE push_subscriptions SET last_error_at = ?1, last_error = ?2 WHERE device_id = ?3').bind(now, String(status), s.device_id).run();
-        try { await pushFailed(env, { householdId: r.household_id, deviceId: s.device_id, now, fetchFn }); } catch (e) { console.error('alert:', e?.message ?? e); }
-      }
-      if (ok) sent++;
-      await db.prepare('UPDATE reminder_queue SET sent_at = ?1, failed = ?2 WHERE id = ?3').bind(now, ok ? 0 : 1, r.id).run();
+    .bind(now, now - LATE).all();
+  await db.prepare('UPDATE reminder_queue SET sent_at = ?1, failed = 1 WHERE sent_at IS NULL AND fire_at <= ?2').bind(now, now - LATE).run();
+  let sent = 0, failed = 0, claimed = 0;
+  let keys = null;
+  const subsBy = new Map();
+  for (const r of due) {
+    const mine = await db.prepare('UPDATE reminder_queue SET sent_at = ?1, failed = 1 WHERE id = ?2 AND sent_at IS NULL RETURNING id').bind(now, r.id).first();
+    if (!mine) continue; // another run has it
+    claimed++;
+    keys ||= await vapidKeys(db);
+    if (!subsBy.has(r.household_id)) {
+      subsBy.set(r.household_id, (await db.prepare(
+        `SELECT s.device_id, s.endpoint, s.p256dh, s.auth FROM push_subscriptions s JOIN devices d ON d.id = s.device_id
+         WHERE s.household_id = ?1 AND d.removed_at IS NULL AND d.kind = 'owner'`).bind(r.household_id).all()).results);
     }
+    let ok = 0;
+    for (const s of subsBy.get(r.household_id)) {
+      let status = 0;
+      try { status = await sendPush(s, { title: 'Lifehack', body: r.text, tag: r.tag }, keys, pushSubject(env), { fetchFn }); } catch { status = 0; }
+      if (status >= 200 && status < 300) { ok++; continue; }
+      failed++;
+      if (status === 404 || status === 410) await db.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(s.device_id).run();
+      else await db.prepare('UPDATE push_subscriptions SET last_error_at = ?1, last_error = ?2 WHERE device_id = ?3').bind(now, String(status), s.device_id).run();
+      try { await pushFailed(env, { householdId: r.household_id, deviceId: s.device_id, now, fetchFn }); } catch (e) { console.error('alert:', e?.message ?? e); }
+    }
+    if (ok) { sent++; await db.prepare('UPDATE reminder_queue SET failed = 0 WHERE id = ?1').bind(r.id).run(); }
   }
-  await db.prepare("INSERT INTO push_config (k, v) VALUES ('lastRun', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ at: now, due: due.length, sent, failed })).run();
-  return { due: due.length, sent, failed };
+  await db.prepare("INSERT INTO push_config (k, v) VALUES ('lastRun', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ at: now, due: claimed, sent, failed })).run();
+  return { due: claimed, sent, failed };
 }

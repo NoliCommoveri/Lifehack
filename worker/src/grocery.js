@@ -13,7 +13,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { pushHelpers } from './alerts.js';
 
-const MIN = 60 * 1000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+import { MIN, HOUR, DAY } from './lib/util.js';
 export const CHAIN_IDS = ['walmart', 'publix', 'foodcity', 'aldi', 'dollargeneral'];
 const CHAIN_NAMES = { walmart: 'Walmart', publix: 'Publix', foodcity: 'Food City', aldi: 'Aldi', dollargeneral: 'Dollar General' };
 // Where each store's ad is: its own site first, then weekly-ad sites that republish it.
@@ -245,6 +245,9 @@ async function alertIfStale(env, { now, week, fetchFn = fetch }) {
   const since = Date.UTC(+week.slice(0, 4), +week.slice(5, 7) - 1, +week.slice(8, 10)) - DAY;
   let sent = 0;
   for (const h of homes) {
+    // helper_alerts is keyed by device, but this alert is about the household's stores, not a
+    // phone: it keeps one row per household under the made-up device id 'deals:<household>'
+    // (kind 'deals'), so each household is alerted once per stale stretch. No migration needed.
     const id = 'deals:' + h.household_id;
     const last = await env.DB.prepare("SELECT sent_at FROM helper_alerts WHERE device_id = ?1 AND kind = 'deals'").bind(id).first();
     if (last && last.sent_at > since) continue;

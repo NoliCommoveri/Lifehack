@@ -12,9 +12,10 @@
 import { applyPending, migrationStatus } from './migrate.js';
 import { schemaReady } from './gate.js';
 import { groceryHealth } from './grocery.js';
+import { MIN, HOUR, DAY, timingSafeEqual } from './lib/util.js';
 
 const COOKIE = 'ops_session';
-const SESSION_SECONDS = 12 * 60 * 60;
+const SESSION_SECONDS = 12 * HOUR / 1000;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET', 'ANTHROPIC_API_KEY'];
 const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests', 'files', 'deals_cache', 'deals_wanted', 'grocery_usage'];
 const enc = new TextEncoder();
@@ -25,12 +26,6 @@ const yesNo = (v) => (v ? '<span class="ok">yes</span>' : '<span class="bad">no<
 async function hmacHex(secret, message) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(message))), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-function timingSafeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
 }
 function readCookie(request, name) {
   for (const part of (request.headers.get('Cookie') ?? '').split(';')) {
@@ -76,7 +71,7 @@ export async function healthCheck(env) {
            SUM(CASE WHEN kind = 'helper' AND key_available_at > ?1 THEN 1 ELSE 0 END) AS helpersInWait,
            SUM(CASE WHEN approved_at IS NOT NULL AND key_available_at <= ?1 AND (last_sync_at IS NULL OR last_sync_at < ?2) THEN 1 ELSE 0 END) AS stale,
            MAX(last_sync_at) AS lastSync
-         FROM devices WHERE removed_at IS NULL`).bind(now, now - 48 * 3600 * 1000).first();
+         FROM devices WHERE removed_at IS NULL`).bind(now, now - 48 * HOUR).first();
       // Session 2: devices removed with a new key, and any device left without the newest key
       // (should always be 0: the switch refuses to happen without a copy for every phone; a
       // phone restored from the sheet opens the newest key with the sheet, so isn't counted).
@@ -90,7 +85,7 @@ export async function healthCheck(env) {
       }
     }
     if (present.has('reminder_queue') && present.has('push_config')) {
-      const now = Date.now(), day = now - 24 * 3600 * 1000;
+      const now = Date.now(), day = now - DAY;
       out.reminders = await env.DB.prepare(
         `SELECT
            (SELECT COUNT(*) FROM push_subscriptions s JOIN devices d ON d.id = s.device_id WHERE d.kind = 'owner') AS phones,
@@ -100,9 +95,11 @@ export async function healthCheck(env) {
            (SELECT COUNT(*) FROM reminder_queue WHERE sent_at > ?1 AND failed = 1) AS failedDay`).bind(day).first();
       const last = await env.DB.prepare("SELECT v FROM push_config WHERE k = 'lastRun'").first();
       out.reminders.lastRun = last ? JSON.parse(last.v).at : null;
+      const hk = await env.DB.prepare("SELECT v FROM push_config WHERE k = 'housekeeping'").first();
+      out.reminders.housekeeping = hk ? JSON.parse(hk.v) : null;
     }
     if (present.has('helper_alerts')) {
-      const day = Date.now() - 24 * 3600 * 1000;
+      const day = Date.now() - DAY;
       out.alerts = await env.DB.prepare(
         `SELECT
            (SELECT COUNT(*) FROM push_subscriptions s JOIN devices d ON d.id = s.device_id WHERE d.kind = 'helper' AND d.removed_at IS NULL) AS helpers,
@@ -111,7 +108,7 @@ export async function healthCheck(env) {
            (SELECT MAX(sent_at) FROM helper_alerts) AS lastAlert`).bind(day).first();
     }
     if (present.has('help_requests')) {
-      const week = Date.now() - 7 * 24 * 3600 * 1000;
+      const week = Date.now() - 7 * DAY;
       out.help = await env.DB.prepare(
         `SELECT COUNT(*) AS week, SUM(CASE WHEN reached = 0 THEN 1 ELSE 0 END) AS missed,
            (SELECT MAX(at) FROM help_requests) AS last FROM help_requests WHERE at > ?1`).bind(week).first();
@@ -206,11 +203,12 @@ async function dashboard(env, flash) {
     <tr><td>Devices without the newest key</td><td>${s.missingKey ? `<span class="bad">${esc(s.missingKey)}</span>` : '<span class="ok">0</span>'}</td></tr>` : '';
 
   const r = h.reminders;
-  const cronLate = r && r.lastRun && Date.now() - r.lastRun > 20 * 60 * 1000;
+  const cronLate = r && r.lastRun && Date.now() - r.lastRun > 20 * MIN;
   const reminderRows = r ? `<tr><td>Devices getting reminders</td><td>${esc(r.phones)}</td></tr>
     <tr><td>Devices whose last push failed (24 hours)</td><td>${r.phonesFailing ? `<span class="bad">${esc(r.phonesFailing)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Reminders waiting to send</td><td>${esc(r.queued)}</td></tr>
     <tr><td>Sent / failed in the last 24 hours</td><td>${esc(r.sentDay)} / ${r.failedDay ? `<span class="bad">${esc(r.failedDay)}</span>` : '0'}</td></tr>
+    <tr><td>Old rows last cleared (same 5-minute run)</td><td>${r.housekeeping ? `${esc(ago(r.housekeeping.at))}: ${esc(r.housekeeping.rateLimits)} rate limits, ${esc(r.housekeeping.codes)} pairing codes, ${esc(r.housekeeping.help)} Help taps over 90 days old, ${esc(r.housekeeping.restores)} unfinished restores` : '<span class="muted">not yet</span>'}</td></tr>
     <tr><td>Reminder sender last ran</td><td>${r.lastRun ? (cronLate ? `<span class="bad">${esc(ago(r.lastRun))}</span>` : esc(ago(r.lastRun))) : '<span class="muted">not yet</span>'}</td></tr>` : '';
   const a = h.alerts;
   const alertRows = a ? `<tr><td>Helper phones getting alerts</td><td>${a.helpers ? esc(a.helpers) : '<span class="bad">0</span>'}</td></tr>

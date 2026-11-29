@@ -4,7 +4,7 @@ From the code review of Nov 28 (version 0.14.0, after Phase 7). Five short sessi
 
 Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 27) still need her OK.
 
-Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20.
+Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20. **Answered Nov 29 (Session 3): yes, it's done.** So her household was set up before the lock-only sheet key existed: the first Remove asks her to scan the sheet once, unless she taps **Test my recovery sheet** once beforehand (step 9).
 
 Every finding from the review is listed at the end with the step that covers it.
 
@@ -79,6 +79,16 @@ She sees almost no difference: Remove gets clearer words, and then her informati
     - **Then:** Fix 7 is marked done in the roadmap, and the README's "until then" warning goes.
 
 ## Session 3: tidy-ups
+
+**Built Nov 29 (version 0.14.3).** Tests: `tests/session3.test.js` (her phone's real photo code against the real Worker and a fake R2, two sender runs at once, the housekeeping, the change counter, a restore left unfinished). The two server behaviours (a reminder sent twice, the counter going up for a turned-down edit) were checked failing on the code before this session. A browser run-through of setup, keeping and deleting a lab report (Undo, then the photo gone), and lock and unlock. How it was done:
+- Step 13: `offerUndo(text, fn, { files })` (`app.js`): the photos stay until the Undo bar goes (it times out, another replaces it, or the phone locks), then `store.releaseFiles` removes them; tapping Undo keeps them. They're listed on the phone (`filesHeld`) meanwhile, and the next unlock removes any left by a phone closed during an Undo. `core/photos.js` says which files a record uses (`filesOf`) and which an edit dropped (`droppedFiles`, for a replaced recipe photo). A file removed while it's uploading stays marked to delete, and goes at the next send. Leaving a lab or second tithe expense form with a new photo unsaved removes that photo the next time the form opens. The prototype's lab report Delete has Undo too.
+- Step 14: each kept file has its size and when it was last opened; past 60 MB (`FILE_CACHE_BYTES`) the least recently opened that are already on the server are let go (`store.trimFiles`), never one still to send. Opening one again fetches it.
+- Step 15: `sendDue` claims each reminder (`UPDATE … WHERE sent_at IS NULL RETURNING id`) before sending; only the run whose claim changed the row sends it.
+- Step 16: `lockNow` deletes every field of the screen state except the lock screen's own (`KEEP_ON_LOCK`), so a section added later can't be left in memory.
+- Step 17: `housekeeping` in `index.js`, in the 5-minute run; its counts are kept in `push_config` ('housekeeping') and shown on /ops under Reminders. The record takes the next number and the household's counter catches up only if the change was saved. `worker/src/lib/util.js` holds the time units, base64url, the constant-time compare and the push sender's name.
+- Step 18: the tombstone note is in `sync` (0001's own comment can't change: it's shipped); the 'deals' rows are explained in `grocery.js` and `alerts.js`. The Phase 3 re-keying comment went in Session 2.
+- Step 19: a phone added from the sheet (`added_by = 'recovery'`) that never synced in a day is signed out by the housekeeping, with its key copies and push address gone.
+- Step 20: README's "don't do her real setup yet" became "her real setup is done"; the migrations note now says every file is shipped and never edited.
 
 13. **Photos are cleaned up.** Each of these photos is removed from storage once its Undo is gone:
    - a deleted expense's or recipe's photos;

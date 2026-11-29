@@ -7,6 +7,7 @@ import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 import { getDeals, importRecipe, runDealSearch } from './grocery.js';
+import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -14,10 +15,9 @@ const MAX_CT = 64 * 1024;         // one encrypted record (photos go to R2 later
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const HLC_RE = /^\d{13}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
 const B64_RE = /^[A-Za-z0-9_-]+$/;
-const MIN = 60 * 1000, HOUR = 60 * MIN;
 const INVITE_MS = 15 * MIN;       // an "add a device" code works for 15 minutes
 const PENDING_MS = 30 * MIN;      // a claimed code must be approved within 30 minutes
-const HELPER_WAIT_MS = 24 * HOUR; // Fix 2: a helper gets the key a day after she approves
+const HELPER_WAIT_MS = DAY;     // Fix 2: a helper gets the key a day after she approves
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O or U
 
 export default {
@@ -50,14 +50,16 @@ export default {
     }
   },
   // Every 5 minutes (wrangler.jsonc triggers): send the reminders that are due (Fix 3), then
-  // tell the helpers about any phone of hers that stopped syncing (Fix 19), then search one
-  // store's weekly deals if one still needs this week's (Phase 7, grocery.js).
+  // tell the helpers about any phone of hers that stopped syncing (Fix 19), then clear old rows
+  // (Session 3), then search one store's weekly deals if one still needs this week's (Phase 7,
+  // grocery.js).
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
     ctx.waitUntil((async () => {
       if (!(await schemaReady(env.DB))) return;
       await sendDue(env);
       await checkStale(env);
+      await housekeeping(env);
     })().catch((e) => console.error('reminders:', e?.message ?? e)));
     ctx.waitUntil((async () => {
       if (!(await schemaReady(env.DB))) return;
@@ -65,6 +67,34 @@ export default {
     })().catch((e) => console.error('deals:', e?.message ?? e)));
   },
 };
+
+// ---------- housekeeping (Session 3 steps 17 and 19), every 5 minutes ----------
+// Rows nothing reads any more, which used to pile up for good. No household's records here:
+// those, deleted ones included, are kept (see sync). Returns counts, also kept for /ops.
+export const HELP_KEEP_MS = 90 * DAY;
+export const RESTORE_WAIT_MS = DAY;
+export async function housekeeping(env, { now = Date.now() } = {}) {
+  const db = env.DB;
+  // A rate-limit row only counts its own window (a minute or an hour).
+  const rate = await db.prepare('DELETE FROM rate_limits WHERE window_start < ?1').bind(now - 2 * HOUR).run();
+  // A pairing code works once, for 15 minutes.
+  const codes = await db.prepare('DELETE FROM pair_invites WHERE used_by IS NOT NULL OR expires_at < ?1').bind(now).run();
+  const help = await db.prepare('DELETE FROM help_requests WHERE at < ?1').bind(now - HELP_KEEP_MS).run();
+  // A restore that was never finished: the server adds the phone as soon as the sheet is read,
+  // before she picks a PIN. One that never synced in a day is signed out, so it doesn't sit in
+  // Phones and tablets. It loses its copies of the key and its push address, as a removed one does.
+  const STALE_RESTORE = "SELECT id FROM devices WHERE added_by = 'recovery' AND removed_at IS NULL AND last_sync_at IS NULL AND created_at < ?1";
+  const [, , restores] = await db.batch([
+    db.prepare(`DELETE FROM key_wraps WHERE wrapped_for IN (${STALE_RESTORE})`).bind(now - RESTORE_WAIT_MS),
+    db.prepare(`DELETE FROM push_subscriptions WHERE device_id IN (${STALE_RESTORE})`).bind(now - RESTORE_WAIT_MS),
+    db.prepare(`UPDATE devices SET removed_at = ?2 WHERE id IN (${STALE_RESTORE})`).bind(now - RESTORE_WAIT_MS, now),
+  ]);
+  const out = { at: now, rateLimits: changed(rate), codes: changed(codes), help: changed(help), restores: changed(restores) };
+  await db.prepare("INSERT INTO push_config (k, v) VALUES ('housekeeping', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(out)).run();
+  return out;
+}
+// Rows a statement changed: D1 says meta.changes; Node's SQLite (the tests) says changes.
+const changed = (r) => r?.meta?.changes ?? r?.changes ?? 0;
 
 // ---------- helpers ----------
 function corsHeaders(request, env) {
@@ -86,13 +116,9 @@ async function bodyText(request, max = 2 * 1024 * 1024) {
   try { return { text, data: JSON.parse(text || '{}') }; } catch { fail(400, 'bad_json'); }
 }
 async function sha256(text) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
-function newId(bytes = 16) {
-  const b = crypto.getRandomValues(new Uint8Array(bytes));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+const newId = (bytes = 16) => b64u(crypto.getRandomValues(new Uint8Array(bytes)));
 function newCode() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(b, (x) => CODE_ALPHABET[x & 31]).join('');
@@ -100,12 +126,6 @@ function newCode() {
 // Same reading rules as the recovery sheet: case, spaces and dashes don't matter; O→0, I/L→1.
 export function normalizeCode(text) {
   return String(text || '').toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-}
-function timingSafeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
 }
 // A text field from the phone: present, not too long, and (for keys) base64url only.
 function field(v, max, b64 = false) {
@@ -354,6 +374,10 @@ async function recoveryLock(request, env) {
 }
 
 // Push changes, then pull everything after the device's cursor (Fix 5).
+// Deleted records stay as tombstones (deleted = 1, no ct) on purpose and are never purged: a
+// phone that was off for months then learns the record is gone instead of bringing it back.
+// (0001's comment "only for purging old tombstones" on updated_at is out of date; a shipped
+// migration is never edited. updated_at is just the server's time of the last change.)
 // A change only replaces the stored record if its edit stamp (hlc) is newer, and, when it
 // says which version it was changed from (base: a stamp, '' for a new record), only if that
 // is still the stored one (Session 1 step 7: the phone merges and sends it again).
@@ -378,12 +402,14 @@ async function sync(request, env) {
       && (base === null || base === '' || (typeof base === 'string' && HLC_RE.test(base)));
     if (!ok) { if (typeof c?.id === 'string') refused.push(c.id.slice(0, 64)); continue; }
     taken.push({ id, hlc: c.hlc });
-    stmts.push(env.DB.prepare('UPDATE households SET seq = seq + 1 WHERE id = ?1').bind(hh));
+    // The change counter (seq) goes up only for a change that's saved (Session 3 step 17): the
+    // record takes the next number, and the household's counter catches up only if it did.
     stmts.push(env.DB.prepare(
       `INSERT INTO records (household_id, id, seq, hlc, deleted, ct, updated_at)
-       VALUES (?1, ?2, (SELECT seq FROM households WHERE id = ?1), ?3, ?4, ?5, ?6)
+       VALUES (?1, ?2, (SELECT seq FROM households WHERE id = ?1) + 1, ?3, ?4, ?5, ?6)
        ON CONFLICT (household_id, id) DO UPDATE SET seq = excluded.seq, hlc = excluded.hlc, deleted = excluded.deleted, ct = excluded.ct, updated_at = excluded.updated_at
        WHERE excluded.hlc > records.hlc AND (?7 IS NULL OR records.hlc = ?7)`).bind(hh, id, c.hlc, deleted, ct, now, base));
+    stmts.push(env.DB.prepare('UPDATE households SET seq = MAX(seq, (SELECT seq FROM records WHERE household_id = ?1 AND id = ?2)) WHERE id = ?1').bind(hh, id));
   }
   // The app version it runs, for the helper's screen (Fix 19).
   const version = typeof b.appVersion === 'string' && /^[\w.-]{1,20}$/.test(b.appVersion) ? b.appVersion : null;
@@ -617,7 +643,6 @@ async function pairStatus(request, env) {
 // ---------- reminder pushes (Fix 3) ----------
 const MAX_REMINDERS = 300;
 const REMINDER_TEXT = /^[\w .,:;'!?()&/-]{1,120}$/;  // generic words and times only
-const subject = (env) => (env.ALLOWED_ORIGIN || 'https://lifehack.immotus.app').split(',')[0].trim();
 
 async function pushKey(request, env) {
   await authDevice(request, env);
@@ -648,7 +673,7 @@ async function pushTest(request, env) {
   await limit(env, 'pushtest:' + dev.id, 10, HOUR);
   const sub = await env.DB.prepare('SELECT device_id, endpoint, p256dh, auth FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).first();
   if (!sub) fail(404, 'not_subscribed');
-  const status = await sendPush(sub, { title: 'Lifehack', body: 'This is a test reminder. Reminders are working on this phone.', tag: 'test' }, await vapidKeys(env.DB), subject(env));
+  const status = await sendPush(sub, { title: 'Lifehack', body: 'This is a test reminder. Reminders are working on this phone.', tag: 'test' }, await vapidKeys(env.DB), pushSubject(env));
   if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(dev.id).run();
   return json({ ok: status >= 200 && status < 300, status });
 }
@@ -660,7 +685,7 @@ async function remindersStatus(request, env) {
   // The last 7 days, for the helper's screen (Fix 19).
   const w = await env.DB.prepare(
     `SELECT SUM(CASE WHEN failed = 0 THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN failed = 1 THEN 1 ELSE 0 END) AS failed, MAX(CASE WHEN failed = 0 THEN sent_at END) AS lastSent
-     FROM reminder_queue WHERE household_id = ?1 AND sent_at > ?2`).bind(dev.household_id, Date.now() - 7 * 24 * HOUR).first();
+     FROM reminder_queue WHERE household_id = ?1 AND sent_at > ?2`).bind(dev.household_id, Date.now() - 7 * DAY).first();
   return json({ queued: q?.n ?? 0, nextAt: q?.next ?? null, subscribed: !!sub, lastErrorAt: sub?.last_error_at ?? null,
     sentWeek: w?.sent ?? 0, failedWeek: w?.failed ?? 0, lastSentAt: w?.lastSent ?? null });
 }
@@ -674,14 +699,14 @@ async function remindersReplace(request, env) {
   const now = Date.now();
   const stmts = [env.DB.prepare('DELETE FROM reminder_queue WHERE household_id = ?1 AND sent_at IS NULL').bind(dev.household_id)];
   for (const r of list) {
-    if (!Number.isInteger(r.at) || r.at < now - HOUR || r.at > now + 40 * 24 * HOUR) fail(400, 'bad_reminder');
+    if (!Number.isInteger(r.at) || r.at < now - HOUR || r.at > now + 40 * DAY) fail(400, 'bad_reminder');
     if (typeof r.text !== 'string' || !REMINDER_TEXT.test(r.text) || typeof r.tag !== 'string' || !/^[\w-]{1,40}$/.test(r.tag)) fail(400, 'bad_reminder');
     // One already sent with the same tag and time isn't queued again.
     stmts.push(env.DB.prepare(`INSERT INTO reminder_queue (household_id, fire_at, text, tag)
       SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM reminder_queue WHERE household_id = ?1 AND tag = ?4 AND fire_at = ?2 AND sent_at IS NOT NULL)`)
       .bind(dev.household_id, r.at, r.text, r.tag));
   }
-  stmts.push(env.DB.prepare('DELETE FROM reminder_queue WHERE sent_at IS NOT NULL AND sent_at < ?1').bind(now - 7 * 24 * HOUR));
+  stmts.push(env.DB.prepare('DELETE FROM reminder_queue WHERE sent_at IS NOT NULL AND sent_at < ?1').bind(now - 7 * DAY));
   await env.DB.batch(stmts);
   return json({ ok: true, queued: list.length });
 }
@@ -705,6 +730,6 @@ async function helpAsk(request, env) {
 async function helpList(request, env) {
   const dev = await authDevice(request, env);
   const { results } = await env.DB.prepare('SELECT screen, at, reached FROM help_requests WHERE household_id = ?1 AND at > ?2 ORDER BY at DESC LIMIT 5')
-    .bind(dev.household_id, Date.now() - 30 * 24 * HOUR).all();
+    .bind(dev.household_id, Date.now() - 30 * DAY).all();
   return json({ requests: results.map((r) => ({ screen: r.screen, at: r.at, reached: r.reached })) });
 }

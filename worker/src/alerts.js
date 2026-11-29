@@ -2,10 +2,11 @@
 // 48 hours, or when a reminder didn't reach one of her phones. Pushes pass through Google,
 // so the words are generic: no device names, no titles. Jen opens Lifehack to see which.
 // One alert per problem: a stale phone alerts once until it syncs again; a failing push
-// alerts at most once a day per phone.
+// alerts at most once a day per phone. The helper_alerts table also holds one 'deals' row per
+// household (grocery.js alertIfStale), under the device id 'deals:<household>'.
 import { vapidKeys, sendPush } from './push.js';
+import { HOUR, pushSubject } from './lib/util.js';
 
-const HOUR = 3600 * 1000;
 export const STALE_MS = 48 * HOUR;
 const PUSH_ALERT_EVERY_MS = 24 * HOUR;
 
@@ -13,8 +14,6 @@ export const ALERT_TEXT = {
   stale: "One of her phones hasn't synced in 2 days. Open Lifehack to see which.",
   push: "A reminder didn't reach one of her phones. Open Lifehack to see which.",
 };
-
-const subjectOf = (env) => (env.ALLOWED_ORIGIN || 'https://lifehack.immotus.app').split(',')[0].trim();
 
 // The helper phones in a household that turned alerts on.
 async function helperSubs(db, householdId) {
@@ -32,7 +31,7 @@ export async function pushHelpers(env, householdId, payload, { fetchFn = fetch }
   let reached = 0;
   for (const s of subs) {
     let status = 0;
-    try { status = await sendPush(s, payload, keys, subjectOf(env), { fetchFn }); } catch { status = 0; }
+    try { status = await sendPush(s, payload, keys, pushSubject(env), { fetchFn }); } catch { status = 0; }
     if (status >= 200 && status < 300) reached++;
     else if (status === 404 || status === 410) await db.prepare('DELETE FROM push_subscriptions WHERE device_id = ?1').bind(s.device_id).run();
   }
