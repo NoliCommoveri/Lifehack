@@ -1145,7 +1145,7 @@ S.balances = () => {
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
     <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
-    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After checks not taken out yet</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After checks</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}
     <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>

@@ -81,7 +81,7 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   let h = balancesHtml();
   assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
   assert.match(h, /\$900\.00 at the bank · \$150\.00 in checks not taken out yet/);
-  assert.match(h, /After checks not taken out yet/);
+  assert.match(h, /<span>After checks<\/span>/);
   st.bankOpen = 'chk';
   h = balancesHtml();
   assert.match(h, /Not taken out yet[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Taken out[\s\S]*Check 1041 · Church[\s\S]*pending at the bank/);

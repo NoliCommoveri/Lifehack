@@ -143,14 +143,14 @@ No Worker table for her things (they're records like the rest). One new Worker t
 
 ## Order to build
 
-Sessions 3 and 4 of the combined order in `MONEY-PROFILE-PLAN.md`:
+Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 | Session | Builds | She can then |
 |---|---|---|
-| 3 | Prototype and app together: My Collection, buckets, tags, photos with small previews, search, Add and Change, "already in your collection" | Put in her kits with photos, make buckets, search in the store and see the photos, even with no signal |
-| 4 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
+| 4 | Prototype and app together: My Collection, buckets, tags, photos with small previews, search, Add and Change, "already in your collection" | Put in her kits with photos, make buckets, search in the store and see the photos, even with no signal |
+| 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
 
-Questions 1 and 2 below need answers before session 3 (the words on the screens and which name tags to start with).
+Questions 1 and 2 below need answers before session 4 (the words on the screens and which name tags to start with).
 
 ## Questions for Jen
 

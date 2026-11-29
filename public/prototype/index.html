@@ -375,11 +375,19 @@ body { overflow-wrap: break-word; }
 .menu button { min-width: 0; overflow: hidden; font-size: min(0.9rem, 3.9vw); }
 .bar h1 { min-width: 0; overflow-wrap: anywhere; }
 .bar .barbtn { flex: none; }
-/* In a row with an amount, the words on the left wrap; the amount stays whole on the right. */
-.kv > :first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+/* A label-and-value row: when both fit, they share the line; when the value is long text
+   ("paid off about Fri 06/04/2027"), it moves under the label, on the right, instead of
+   squeezing the label to one letter a line (Jen, Nov 29). An amount always stays whole. */
+.kv { flex-wrap: wrap; row-gap: 0.15rem; }
+.kv > :first-child { flex: 1 1 auto; min-width: min(7rem, 100%); overflow-wrap: break-word; }
+.kv > :last-child:not(:first-child) { flex: 0 1 auto; min-width: 0; margin-left: auto; text-align: right; overflow-wrap: break-word; }
 .kv .money { white-space: nowrap; }
 .monthnav h2, .wkhead > *, .greet > :first-child { min-width: 0; }
-.tithepair .big, .icard > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.icard > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* First and Second tithe side by side: the amount stays on one line ("$120.0 0" on a 360-pixel
+   phone, Nov 29), a little smaller on a narrow screen; Sent never breaks into letters. */
+.tithepair .big { min-width: 0; max-width: 100%; white-space: nowrap; font-size: min(var(--text-xl), 6.5vw); }
+.tithepair .btn { padding: 0 0.4rem; overflow-wrap: normal; }
 html, body { overflow-x: clip; }
 
 /* Prototype-only additions on top of the app's theme.css. */
@@ -3830,7 +3838,7 @@ S.balances = () => {
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
     <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
-    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After checks not taken out yet</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After checks</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}
     <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>
