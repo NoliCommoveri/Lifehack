@@ -28,6 +28,7 @@ import { setDraftField, contactListHtml, pickContact } from './screens/contacts.
 import { labFoundHtml } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
 import * as recipes from './core/recipes.js';
+import { minutesToHHMM, hhmmToMinutes } from './core/dates.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
@@ -199,7 +200,8 @@ root.addEventListener('change', async (e) => {
   const el = e.target.closest('[data-act="presetTime"]');
   if (!el) return;
   const p = st.work.presets.find((x) => x.id === st.editPreset);
-  p[el.dataset.field] = el.value;
+  // Typed times keep to 5-minute steps (Jen, Nov 29).
+  p[el.dataset.field] = /^\d{1,2}:\d{2}$/.test(el.value) ? minutesToHHMM(Math.round(hhmmToMinutes(el.value) / 5) * 5) : '';
   await saveWork(); render();
 });
 start();

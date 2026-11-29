@@ -226,14 +226,14 @@ export async function recordsAction(act, b) {
       render(); return true;
     }
     case 'expPhoto': { const f = await addFile('camera'); if (f) { st.exp.file = { id: f.id, kind: f.kind }; render(); } return true; }
-    case 'expCancel': if (st.exp?.file) await store.removeFile(st.exp.file.id); st.exp = null; set({ screen: 'event' }); return true;
+    case 'expCancel': if (st.exp?.file) await store.removeFile(st.exp.file.id); st.exp = null; set({ screen: 'calendar' }); return true;
     case 'expSave': {
       const x = st.exp, { expense, error } = expenses.cleanExpense({ amount: x.pad, kind: x.kind, note: x.note });
       if (error) { set({ msg: error }); return true; }
       const data = { ...expense, eventId: x.eventId, date: x.date, title: x.title, file: x.file || null };
       const id = await store.put('expenses', data, { date: x.date });
       st.expenses.push({ id, table: 'expenses', date: x.date, data });
-      st.exp = null; set({ screen: 'event', msg: '' });
+      st.exp = null; set({ screen: 'calendar', msg: '' });
       offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}.`, async () => { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); for (const f of photos.filesOf('expenses', data)) await store.removeFile(f); });
       return true;
     }

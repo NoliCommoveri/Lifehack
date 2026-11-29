@@ -34,8 +34,8 @@ export function whoWithHtml(d) {
 }
 // The card on an appointment and on a contact's own screen. Buttons are real links, so the
 // phone opens its dialer, Messages, email, Google Maps or Chrome.
-export function contactCardHtml(r, { open = false } = {}) {
-  const c = r.data, sub = contacts.subtitle(c), addr = contacts.addressText(c.address);
+// Call, Text, Email and Directions (icons), and her portals. Also on each calendar item.
+export function contactLinksHtml(c) {
   const link = (href, ic, label, extra = '') => href ? `<a class="btn2 linkbtn" href="${esc(href)}"${extra}>${icon(ic, 22)}<span>${esc(label)}</span></a>` : '';
   const ext = ' target="_blank" rel="noopener noreferrer"';
   const btns = [
@@ -45,6 +45,11 @@ export function contactCardHtml(r, { open = false } = {}) {
     link(contacts.mapsLink(c), 'pin', 'Directions', ext),
   ].filter(Boolean).join('');
   const portals = (c.portals || []).map((p) => `<a class="btn2 linkbtn portal" href="${esc(p.url)}"${ext}>${icon('globe', 22)}<span>${esc(p.label)}<span class="host">${esc(contacts.portalHost(p.url))}</span></span></a>`).join('');
+  return { btns, portals };
+}
+export function contactCardHtml(r, { open = false } = {}) {
+  const c = r.data, sub = contacts.subtitle(c), addr = contacts.addressText(c.address);
+  const { btns, portals } = contactLinksHtml(c);
   return `<section class="card stack">
     ${open ? `<button class="icard plainbtn" data-act="openContact" data-id="${esc(r.id)}">${icon(c.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(c.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`
       : sub ? `<div class="muted">${esc(sub)}</div>` : ''}

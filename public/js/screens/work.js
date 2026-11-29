@@ -153,10 +153,9 @@ export function workHtml() {
 }
 export function presetHtml() {
   const p = st.work.presets.find((x) => x.id === st.editPreset);
-  const opts = (sel) => '<option value="">Choose a time</option>' + timeChoices().map((t) => `<option value="${t}" ${t === sel ? 'selected' : ''}>${esc(t12(t))}</option>`).join('');
   return `<main class="screen">
-    <label class="stack"><span class="label">Starts at</span><select class="input" data-act="presetTime" data-field="start">${opts(p.start)}</select></label>
-    <label class="stack"><span class="label">Ends at</span><select class="input" data-act="presetTime" data-field="end">${opts(p.end)}</select></label>
+    <label class="stack"><span class="label">Starts at</span><input class="input" type="time" step="300" data-act="presetTime" data-field="start" value="${esc(p.start || '')}"></label>
+    <label class="stack"><span class="label">Ends at</span><input class="input" type="time" step="300" data-act="presetTime" data-field="end" value="${esc(p.end || '')}"></label>
     ${p.start && p.end && p.end <= p.start ? '<p class="bad">The end time needs to be after the start time.</p>' : ''}
     <section class="card stack"><p class="label">Which days?</p>
       <div class="days7">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}" aria-label="${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}">${DAY_SHORT[d]}</button>`).join('')}</div>

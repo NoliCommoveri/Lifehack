@@ -194,7 +194,7 @@ function itemsOn(iso) {
   if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
   else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
-  for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: e.home ? 'Reminder' : e.reason, ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
+  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: e.home ? 'Reminder' : e.reason, ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
@@ -566,12 +566,13 @@ function itemHtml(it) {
   if (it.ev) {
     const id = it.ev.id;
     if (st.moving === id) {
-      status = `<section class="card stack" style="padding:0.8rem"><p class="label" style="margin:0">Move it to</p><div class="chips">${Array.from({ length: 8 }, (_, i) => addDays(it.ev.date, i + 1)).map((d) => `<button class="chip" data-act="moveTo" data-id="${id}" data-d="${d}">${esc(dayName(d))}</button>`).join('')}</div>
-        <button class="btn2" data-act="moveCancel">Cancel</button></section>`;
+      // A date and time picker, as in the app (Jen, Nov 29).
+      status = `<div class="stack"><p class="label" style="margin:0">Move it to</p><div class="stack" style="gap:0.5rem"><input id="movedate" type="date" class="input" value="${it.ev.date}" aria-label="New day"><input id="movetime" type="time" step="300" class="input" value="${esc(it.ev.time || '')}" aria-label="New time"></div>
+        <div class="row"><button class="btn" data-act="moveTo" data-id="${id}">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
     } else if (it.status === 'planned') {
       // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens Reschedule and Cancel it.
       status = `<div class="acts3"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="itemChange" data-id="${id}" aria-expanded="${st.changing === id}">Change</button><button class="btn2" data-act="note" data-id="${id}">Note</button></div>
-        ${st.changing === id ? `<div class="row"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button></div>` : ''}`;
+        ${st.changing === id ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
     } else {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
@@ -765,10 +766,9 @@ S.workPresets = () => shell('Your schedules', 'gear', `<main class="screen">
 // One work schedule (the app's preset screen): start, end and days.
 S.preset = () => {
   const p = PRESETS.find((x) => x.id === st.editPreset) || PRESETS[0];
-  const opts = (sel) => '<option value="">Choose a time</option>' + timeChoices().map((t) => `<option value="${t}" ${t === sel ? 'selected' : ''}>${esc(t12(t))}</option>`).join('');
   return shell(p.name, 'briefcase', `<main class="screen">
-    <label class="stack"><span class="label">Starts at</span><select class="input">${opts(p.start)}</select></label>
-    <label class="stack"><span class="label">Ends at</span><select class="input">${opts(p.end)}</select></label>
+    <label class="stack"><span class="label">Starts at</span><input class="input" type="time" step="300" value="${esc(p.start || '')}"></label>
+    <label class="stack"><span class="label">Ends at</span><input class="input" type="time" step="300" value="${esc(p.end || '')}"></label>
     <section class="card stack"><p class="label">Which days?</p>
       <div class="days7">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>`).join('')}</div>
       <div><strong>${esc(daysText(workDays(p)))}</strong></div></section>
@@ -2091,7 +2091,10 @@ root.addEventListener('click', (e) => {
     case 'askMoved': { const ev = st.events.find((x) => x.id === d.id); st.moving = ev.id; st.sel = ev.date; st.calMonth = ev.date.slice(0, 7); st.calView = 'month'; return go('calendar'); }
     case 'moveStart': st.moving = d.id; return render();
     case 'moveCancel': st.moving = null; return render();
-    case 'moveTo': { const ev = st.events.find((x) => x.id === d.id), from = ev.date; ev.date = d.d; delete st.marks[ev.id]; st.moving = null; st.sel = d.d; st.calMonth = d.d.slice(0, 7); undoBar(`Moved to ${dayName(d.d)}.`, () => { ev.date = from; st.sel = from; }); return render(); }
+    case 'moveTo': { const ev = st.events.find((x) => x.id === d.id), from = ev.date, fromT = ev.time, nd = document.getElementById('movedate')?.value, nt = document.getElementById('movetime')?.value;
+      if (!nd) return toast('Pick the new day first.');
+      ev.date = nd; if (nt) ev.time = minutesToHHMM(Math.round(hhmmToMinutes(nt) / 5) * 5); delete st.marks[ev.id]; st.moving = null; st.changing = null; st.sel = nd; st.calMonth = nd.slice(0, 7);
+      undoBar(`Moved to ${dayName(nd)}.`, () => { ev.date = from; ev.time = fromT; st.sel = from; st.calMonth = from.slice(0, 7); }); return render(); }
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
     case 'openContact': st.who = d.who; return go('contact');
@@ -2108,6 +2111,7 @@ root.addEventListener('click', (e) => {
     case 'directions': { const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
     case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
+    case 'editDetails': return toast('In the app, this opens its title, day, time, repeat and reminder, with Delete.');
     case 'itemChange': st.changing = st.changing === d.id ? null : d.id; return render();
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
     case 'expense': st.expDraft = { id: d.id, kind: 'Copay', pad: '', receipt: false, back: st.screen }; return go('expAdd');
