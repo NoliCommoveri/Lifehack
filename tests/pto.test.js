@@ -140,3 +140,39 @@ test('sunset almanac: Fridays and holy-day evenings, with the stop time', () => 
   const r2 = almanac('2027-10-04', 2, { sunsetFor: () => '19:00', bufferMinutes: 20, holyEves: [{ name: 'Day of Atonement', date: '2027-10-11' }] });
   assert.deepEqual(r2.map((r) => r.what), ['Friday', 'Day of Atonement begins', 'Friday']);
 });
+
+// Rates with their start days (Jen, Nov 29): a raise counts from its day; earlier hours keep theirs.
+import { saveSetup, ratesOf, rateOn, balanceOn as balOn } from '../public/js/core/pto.js';
+test('a new rate starts on its own day; hours before it keep the old rate', () => {
+  const month = (h) => ({ method: 'monthly', monthDay: 1, hoursEach: h, fullDayHours: 800, yearEnd: 'carry', carryMax: null });
+  const first = saveSetup(null, { ...month(500), from: '2026-01-10', nowHours: 1000, nowWas: null }, '2026-01-10');
+  assert.equal(first.restart, true);
+  assert.deepEqual(ratesOf(first.setup), [{ from: '2026-01-10', method: 'monthly', monthDay: 1, hoursEach: 500 }]);
+  // On Apr 20 she enters a raise that started Mar 15 (her anniversary). The count doesn't restart.
+  const now = balOn(first.setup, {}, '2026-04-20'); // 10 + 5 (Feb 1) + 5 (Mar 1) + 5 (Apr 1)
+  assert.equal(now, 2500);
+  const raise = saveSetup(first.setup, { ...month(700), from: '2026-03-15', nowHours: now, nowWas: now }, '2026-04-20');
+  assert.equal(raise.restart, false);
+  assert.equal(raise.setup.startDate, '2026-01-10');
+  assert.equal(balOn(raise.setup, {}, '2026-04-20'), 2700); // Apr 1 now counts 7
+  assert.equal(balOn(raise.setup, {}, '2026-02-15'), 1500); // Feb keeps 5
+  assert.equal(rateOn(raise.setup, '2026-05-01').hoursEach, 700);
+  // Saving again with nothing changed adds no rate; a rate can't start before the count did.
+  assert.equal(ratesOf(saveSetup(raise.setup, { ...month(700), from: '2026-04-20', nowHours: 2700, nowWas: 2700 }, '2026-04-20').setup).length, 2);
+  assert.ok(saveSetup(raise.setup, { ...month(700), from: '2025-12-01', nowHours: 2700, nowWas: 2700 }, '2026-04-20').error);
+  // Typing a different number now (her pay stub) starts the count again from today, rates kept.
+  const fix = saveSetup(raise.setup, { ...month(700), from: '2026-04-20', nowHours: 3000, nowWas: 2700 }, '2026-04-20');
+  assert.equal(fix.restart, true);
+  assert.equal(balOn(fix.setup, {}, '2026-05-01'), 3700);
+});
+test('a setup saved before rates existed still counts the same', () => {
+  const old = { method: 'monthly', monthDay: 1, hoursEach: 500, startHours: 0, startDate: '2026-01-10', fullDayHours: 800, yearEnd: 'carry', carryMax: null };
+  assert.equal(balOn(old, {}, '2026-03-02'), 1000);
+});
+test('a raise entered ahead of time stays when she changes today’s rate', () => {
+  const base = { method: 'monthly', monthDay: 1, fullDayHours: 800, yearEnd: 'carry', carryMax: null };
+  const a = saveSetup(null, { ...base, hoursEach: 500, from: '2026-01-10', nowHours: 0, nowWas: null }, '2026-01-10').setup;
+  const b = saveSetup(a, { ...base, hoursEach: 700, from: '2026-06-01', nowHours: 0, nowWas: 0 }, '2026-01-10').setup;
+  const c = saveSetup(b, { ...base, hoursEach: 600, from: '2026-02-01', nowHours: 0, nowWas: 0 }, '2026-01-10').setup;
+  assert.deepEqual(ratesOf(c).map((r) => [r.from, r.hoursEach]), [['2026-01-10', 500], ['2026-02-01', 600], ['2026-06-01', 700]]);
+});

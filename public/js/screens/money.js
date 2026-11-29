@@ -8,7 +8,7 @@ import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today } from './ui.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
-import { moneyCardHtml, billHintsFor, depositHintsFor } from './balances.js';
+import { moneyCardHtml, billHintsFor, depositHintsFor, titheAccount } from './balances.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
 // before her money comes, "I got paid" with both tithes and what's left, the payoff calculator
@@ -302,7 +302,7 @@ export async function moneyAction(act, b) {
       const v = money.paycheckView(tot.total, 0);
       st.pc = null;
       set({ screen: 'money', msg: '' });
-      offerUndo(tot.complete ? `Recorded ${usd2(v.first)} first tithe and ${usd2(v.second)} second tithe.` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
+      offerUndo(tot.complete ? `Recorded ${usd2(v.first)} first tithe and ${usd2(v.second)} second tithe.${titheAccount() ? ` Move ${usd2(v.second)} to ${titheAccount().label || 'your second tithe account'}.` : ''}` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
       return true;
     }
     case 'billNew': st.bdraft = { ...money.emptyBill(today()), id: null, accountId: '' }; set({ screen: 'billEdit', msg: '' }); return true;

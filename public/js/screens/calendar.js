@@ -1,6 +1,6 @@
 // Calendar: the month and week, adding, done, moved and cancelled items.
 // Part of the screens (public/js/app.js is the router).
-import { KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip } from '../core/events.js';
+import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip } from '../core/events.js';
 import * as store from '../core/store.js';
 import { icon } from '../icons.js';
 import * as money from '../core/money.js';
@@ -9,12 +9,14 @@ import { hrs } from '../core/pto.js';
 import { timeChoices } from '../core/work.js';
 import * as contacts from '../core/contacts.js';
 import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today, whenText } from './ui.js';
-import { payList, usd } from './money.js';
+import { payList, usd, usd2 } from './money.js';
 import { range12, t12 } from './today.js';
 import { holyEvRow, holyOn } from './tithes.js';
 import { bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
+import * as expenses from '../core/expenses.js';
+import { fileBtn } from './files.js';
 import { holidayOn, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
-import { contactById, contactCardHtml, pickContact, whoWithHtml } from './contacts.js';
+import { contactById, contactCardHtml, contactLinksHtml, pickContact, whoWithHtml } from './contacts.js';
 import { pushReady, remindersChanged } from './settings.js';
 import { withMenu } from './ui.js';
 // ---------- calendar (Phase 1): Today, the month, adding, done, moved, cancelled ----------
@@ -32,11 +34,53 @@ async function deleteEvent(id) {
   await store.remove(id);
   st.events = st.events.filter((r) => r.id !== id);
 }
+// One row (Today's Coming up, the week): tap it for that day on the calendar, where the item
+// shows in full, as in the prototype.
 export function evRow(o, showDay = false) {
-  const pill = o.status === 'done' ? '<span class="pill paid">Done</span>' : o.status === 'cancelled' ? '<span class="pill due">Cancelled</span>' : '';
+  const pill = o.status === 'done' ? '<span class="pill paid">Done</span>' : '';
   return `<button class="evrow ${o.status}" data-act="openOcc" data-id="${esc(o.id)}" data-d="${o.date}">
     <span class="when">${showDay ? esc(dayLabel(o.date)) + '<br>' : ''}${esc(whenText(o))}</span>
     <span class="what">${esc(o.title)}${o.repeats ? '<div class="muted small" style="font-weight:400">Repeats</div>' : ''}</span>${pill}<span class="chev">${icon('chevron')}</span></button>`;
+}
+// A calendar item in full, on the day list (as in the prototype, Jen, Nov 29): when, what, who,
+// its reminder, note and costs; Done, Change and Note side by side; Change opens Reschedule,
+// Cancel it and Edit details; then Call, Text, Email and Directions.
+const occKey = (o) => o.id + '|' + o.date;
+function itemBlockHtml(o) {
+  const ev = o.ev, k = occKey(o), id = esc(o.id), c = contactById(ev.contactId)?.data || null, home = atHome(ev);
+  const sub = [o.repeats ? repeatLabel(ev.repeat) : '', home ? 'Reminder' : '', whereText(ev, c?.name)].filter(Boolean).join(' · ');
+  const remind = pushReady() && ev.remind != null ? `<div class="muted small">${icon('bell', 18)} Reminder ${esc((REMINDS.find((x) => x.v === ev.remind)?.label || '').toLowerCase())}</div>` : '';
+  const note = st.noteFor === k ? `<div class="stack"><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list" aria-label="Note${ev.repeat ? ' (for every one)' : ''}">${esc(ev.notes || '')}</textarea>
+      <div class="row"><button class="btn" data-act="occNoteSave" data-id="${id}" data-d="${o.date}">Save</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Cancel</button></div></div>`
+    : ev.notes ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(ev.notes)}</div>` : '';
+  const exp = home ? [] : expenses.expensesOn(st.expenses || [], o.id, o.date);
+  const spent = exp.length ? `<div class="muted">Spent ${esc(usd(expenses.total(exp)))} · ${exp.map((r) => `${esc(r.data.kind)} ${esc(usd(r.data.amount))}`).join(', ')}</div>
+    ${exp.filter((r) => r.data.file).map((r) => fileBtn(r.data.file, 'calendar', `${r.data.kind}, ${ev.title}`, 'See the receipt')).join('')}` : '';
+  let status;
+  if (st.movingKey === k && st.moveDraft) {
+    const m = st.moveDraft;
+    status = `<div class="stack"><p class="label" style="margin:0">Move it to</p><div class="stack" style="gap:0.5rem"><input id="movedate" type="date" class="input" value="${esc(m.date)}" aria-label="New day"><input id="movetime" type="time" step="300" class="input" value="${esc(m.time)}" aria-label="New time"></div>
+      ${ev.repeat ? '<p class="small muted" style="margin:0">Only this one moves. The rest stay as they are.</p>' : ''}
+      <div class="row"><button class="btn" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
+  } else if (o.status === 'planned') {
+    status = !canEdit() ? '' : `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${o.date}">Done</button><button class="btn2" data-act="occChange" data-k="${esc(k)}" aria-expanded="${st.changeKey === k}">Change</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Note</button></div>
+      ${st.changeKey === k ? `<div class="acts3"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${o.date}">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${o.date}">Cancel it</button><button class="btn2" data-act="editEvent" data-id="${id}" data-d="${o.date}">Edit details</button></div>` : ''}`;
+  } else {
+    status = `<div><span class="pill paid">Done</span>${canEdit() ? ` <button class="link" data-act="occPlanned" data-id="${id}" data-d="${o.date}">Undo</button>` : ''}</div>`;
+  }
+  const links = c ? contactLinksHtml(c, { where: ev.where || '', place: ev.place || '' }) : ev.where === 'other' && ev.place ? { btns: `<a class="btn2 linkbtn" href="${esc(contacts.placeMapsLink(ev.place))}" target="_blank" rel="noopener noreferrer">${icon('pin', 22)}<span>Directions</span></a>`, portals: '' } : null;
+  return `<div class="item"><div class="when">${esc(whenText(o))}</div><div class="what">${esc(o.title)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}${c && contacts.subtitle(c) ? `<div class="muted">${esc(c.name)} · ${esc(contacts.subtitle(c))}</div>` : ''}
+    ${remind}${note}${spent}${status}${links?.btns ? `<div class="linkgrid">${links.btns}</div>` : ''}${links?.portals || ''}
+    ${!home && canEdit() ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expNew" data-id="${id}" data-d="${o.date}">+ Add an expense</button>` : ''}</div>`;
+}
+// Work on a day, first in the day list (as in the prototype).
+const workOn = (iso) => (st.weeks && st.work && (weekFor(iso) || st.overrides?.[iso]) ? shiftOn(iso) : null);
+function workItemHtml(iso) {
+  const sh = workOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
+  if (hol) return `<div class="item"><div class="when">All day</div><div class="what">${esc(hol.name)}</div><div class="muted">Company holiday</div></div>`;
+  if (off.some((u) => u.full)) return `<div class="item"><div class="when">All day</div><div class="what">Time off</div><div class="muted">${esc(hrs(ptoHours(off)))}</div></div>`;
+  if (!sh) return '';
+  return `<div class="item"><div class="when">${esc(t12(sh.start))}</div><div class="what">Work</div><div class="muted">until ${esc(t12(sh.end))}${off.length ? ` · ${esc(hrs(ptoHours(off)))} off` : ''}</div></div>`;
 }
 // Bills due on a day, from their next due date on (Phase 4). Tapping one opens Money.
 const billsOn = (from, to) => money.dueByDay(payList(), from, to);
@@ -85,7 +129,7 @@ function viewToggle() {
 }
 function weekHtml() {
   const t = today(), sel = st.calDay || t, days = weekOf(sel);
-  const items = expand(st.events, days[0], days[6]), bills = billsOn(days[0], days[6]);
+  const items = expand(st.events, days[0], days[6]).filter((o) => o.status !== 'cancelled'), bills = billsOn(days[0], days[6]);
   const presets = readyPresets(), s = st.settings;
   const rows = days.map((iso) => {
     const list = items.filter((o) => o.date === iso);
@@ -106,7 +150,7 @@ function weekHtml() {
 // '11/29' in a heading; the year is in each day below.
 export const mdyShort = (iso) => shortDay(iso).slice(4, 9);
 // The month's dots, coloured by kind, with a key under the month.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
 export function calendarHtml() {
   if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
@@ -115,10 +159,10 @@ export function calendarHtml() {
   // Each day's items by kind, for its coloured dots (Session 5 step 25).
   const count = {}, kinds = {};
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
-  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, 'appt');
+  for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, atHome(o.ev) ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
   for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
-  const DOW = [['S', 'Sunday'], ['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wednesday'], ['T', 'Thursday'], ['F', 'Friday'], ['S', 'Saturday']];
+  const DOW = [['Su', 'Sunday'], ['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
   for (let d = 1; d <= dim; d++) {
@@ -131,9 +175,17 @@ export function calendarHtml() {
       <div class="month">${cells}</div>
       <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
       ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
-    <section class="card" id="dayList"><p class="label">${esc(longDate(sel))}</p>${day.length || dayBills.length || dayHoly.length || dayBdays.length ? dayHoly.map((h) => holyEvRow(sel, h)).join('') + dayBdays.map((x) => bdayEvRow(sel, x)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + day.map((o) => evRow(o)).join('') : '<p class="muted">Nothing on this day.</p>'}</section>
+    <section class="card" id="dayList"><h2 style="margin:0">${esc(longDate(sel))}</h2>${dayListHtml(sel)}</section>
     ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
   </main>`;
+}
+// Everything on a day, in time order, cancelled ones left off (Jen, Nov 29).
+function dayListHtml(sel) {
+  const day = expand(st.events, sel, sel).filter((o) => o.status !== 'cancelled'), dayBills = billsOn(sel, sel)[sel] || [];
+  const timed = [{ time: workOn(sel)?.start || '', html: workItemHtml(sel) }, ...day.map((o) => ({ time: o.time || '', html: itemBlockHtml(o) }))]
+    .filter((x) => x.html).sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.html).join('');
+  const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
+  return html || '<p class="muted">Nothing on this day.</p>';
 }
 export function addHtml() {
   return `<main class="screen"><h2>What are you adding?</h2>
@@ -150,7 +202,6 @@ const PLACEHOLDER = { appointment: 'For example Dr. Patel checkup', event: 'For 
 export function editHtml() {
   const d = st.draft, t = today();
   const recent = recentTitles(st.events, d.kind).filter((x) => x !== d.title);
-  const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === d.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
   const days = [t, addDays(t, 1)].map((x) => `<button class="chip" data-act="pickDate" data-d="${x}" aria-pressed="${d.date === x}">${dayLabel(x)}</button>`).join('');
   const reps = REPEATS.map((r) => `<button class="chip" data-act="pickRepeat" data-r="${r.id}" aria-pressed="${d.repeat === r.id}">${esc(r.label)}</button>`).join('');
   const reminds = REMINDS.map((r) => `<option value="${r.v ?? ''}" ${(r.v ?? null) === (d.remind ?? null) ? 'selected' : ''}>${esc(r.v === 1440 ? (d.time ? 'The day before, same time' : 'The day before, at 6 pm') : r.label)}</option>`).join('');
@@ -162,7 +213,9 @@ export function editHtml() {
       <input id="evdate" type="date" class="input" value="${esc(d.date)}" aria-label="Pick another day">
       ${d.date ? `<div><strong>${esc(longDate(d.date))}</strong></div>` : ''}</section>
     ${whoWithHtml(d)}
-    <label class="stack"><span class="label">What time?</span><select id="evtime" class="input">${times}</select></label>
+    ${d.kind === 'event' ? `<section class="card stack"><p class="label">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="pickWhere" data-v="${v}" aria-pressed="${d.where === v}">${l}</button>`).join('')}</div>
+      ${d.where === 'other' ? `<input id="evplace" class="input" value="${esc(d.place || '')}" placeholder="For example Cracker Barrel, Ooltewah" aria-label="Where are you meeting?">` : ''}</section>` : ''}
+    <section class="card stack"><p class="label">What time?</p><div class="row" style="flex-wrap:nowrap;align-items:center"><input id="evtime" type="time" step="300" class="input" value="${esc(d.time)}" aria-label="What time"><button class="chip" style="flex:0 0 auto" data-act="pickAllDay" aria-pressed="${!d.time}">All day</button></div></section>
     <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
     ${pushReady() ? `<label class="stack"><span class="label">Remind me</span><select id="evremind" class="input">${reminds}</select></label>
       ${st.remindersOn ? '' : '<p class="small muted">Reminders are off on this phone. Turn them on in More → Settings → Reminders.</p>'}` : ''}
@@ -170,7 +223,8 @@ export function editHtml() {
     ${series ? '<p class="small muted">Changes here apply to every time it repeats.</p>' : ''}
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="saveEvent">Save</button>
-    <button class="btn2" data-act="cancelEdit">Cancel</button></main>`;
+    <button class="btn2" data-act="cancelEdit">Cancel</button>
+    ${d.id && st.occ?.id === d.id ? (series ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>` : '<button class="btn2" data-act="delAll">Delete</button>') : ''}</main>`;
 }
 async function saveDraft() {
   const d = st.draft;
@@ -178,12 +232,13 @@ async function saveDraft() {
   if (!d.title) return set({ msg: 'Type what it is first.' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
   const old = d.id ? evById(d.id)?.data : null;
-  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null };
+  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
+    where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '' };
   const id = await putEvent(d.id, data);
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
   toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
   remindersChanged();
-  if (old) { st.occ = { id, date: st.occ?.id === id ? st.occ.date : d.date }; return set({ screen: 'event', moving: false, msg: '' }); }
+  if (old) { st.occ = { id, date: st.occ?.id === id ? st.occ.date : d.date }; return set({ screen: 'calendar', moving: false, msg: '' }); }
   set({ screen: 'calendar', msg: '' });
 }
 export function eventHtml() {
@@ -197,9 +252,11 @@ export function eventHtml() {
     ${pushReady() && ev.remind != null ? `<div class="line"><span>Reminder</span><strong>${esc(REMINDS.find((x) => x.v === ev.remind)?.label || '')}</strong></div>` : ''}
     ${ev.movedFrom ? `<div class="line"><span>Moved from</span><strong>${esc(shortDay(ev.movedFrom))}</strong></div>` : ''}
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
-    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
-    ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
-  const costs = eventExpensesHtml(r.id, date, ev.title);
+    ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
+  const who = contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : '';
+  // A Reminder is something at home (Jen, Nov 29): no expenses.
+  const home = atHome(ev);
+  const costs = home ? '' : eventExpensesHtml(r.id, date, ev.title);
   if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
   if (st.moving) {
     const m = st.moveDraft;
@@ -210,14 +267,18 @@ export function eventHtml() {
       ${ev.repeat ? '<p class="small muted">Only this one moves. The rest stay as they are.</p>' : ''}</section>
       <button class="btn main" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></main>`;
   }
+  // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens
+  // Reschedule and Cancel it.
   const acts = status === 'planned'
-    ? `<button class="btn main" data-act="occDone" data-id="${id}" data-d="${date}">Done</button>
-       <div class="row"><button class="btn2" data-act="occMove">Moved it</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancelled</button></div>`
-    : `<button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button>`;
+    ? `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${date}">Done</button><button class="btn2" data-act="occChange" aria-expanded="${!!st.occChanging}">Change</button><button class="btn2" data-act="occNote" aria-expanded="${!!st.occNoting}">Note</button></div>
+       ${st.occChanging ? `<div class="row"><button class="btn2" data-act="occMove">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancel it</button></div>` : ''}`
+    : `<div class="row"><button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button><button class="btn2" data-act="occNote" style="flex:0 0 auto">Note</button></div>`;
+  const noteBox = st.occNoting ? `<section class="card stack"><label class="stack"><span class="label">Note${ev.repeat ? ' (for every one)' : ''}</span><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list">${esc(ev.notes || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="occNoteSave">Save</button><button class="btn2" data-act="occNote">Cancel</button></div></section>` : '';
   const del = ev.repeat
     ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
     : '<button class="btn2" data-act="delAll">Delete</button>';
-  return `<main class="screen">${head}${acts}${costs}<button class="btn2" data-act="editEvent">Change${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
+  return `<main class="screen">${head}${acts}${noteBox}${who}${costs}<button class="btn2" data-act="editEvent">Edit details${ev.repeat ? ' (every one)' : ''}</button>${del}</main>`;
 }
 // Calendar actions. Returns true when it handled the tap.
 export async function calendarAction(act, b) {
@@ -253,8 +314,20 @@ export async function calendarAction(act, b) {
     case 'pickDate': st.draft.date = b.dataset.d; render(); return true;
     case 'pickRepeat': st.draft.repeat = b.dataset.r; render(); return true;
     case 'saveEvent': await saveDraft(); return true;
-    case 'cancelEdit': { const back = st.draft?.id ? 'event' : 'calendar'; st.draft = null; set({ screen: back, msg: '' }); return true; }
-    case 'openOcc': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
+    case 'cancelEdit': { st.draft = null; set({ screen: 'calendar', msg: '' }); return true; }
+    case 'occChange': st.changeKey = st.changeKey === b.dataset.k ? null : b.dataset.k; st.noteFor = null; render(); return true;
+    case 'occNote': st.noteFor = st.noteFor === b.dataset.k ? null : b.dataset.k; st.changeKey = null; render(); return true;
+    case 'occNoteSave': {
+      const r = evById(b.dataset.id), notes = String(document.getElementById('evNote')?.value || '').trim().slice(0, 2000);
+      await putEvent(r.id, { ...r.data, notes }); st.noteFor = null;
+      toast(notes ? 'Note saved.' : 'Note taken off.'); render(); return true;
+    }
+    case 'pickAllDay': st.draft.time = ''; render(); return true;
+    case 'pickWhere': st.draft.where = st.draft.where === b.dataset.v ? null : b.dataset.v; render(); return true;
+    // Today's rows and the week open that day on the calendar, where the item shows in full.
+    case 'openOcc': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); st.changeKey = null; st.noteFor = null; set({ screen: 'calendar' });
+      document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return true;
+    case 'openOccScreen': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
     case 'occDone': case 'occCancel': case 'occPlanned': {
       const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
       const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
@@ -265,9 +338,9 @@ export async function calendarAction(act, b) {
       offerUndo(status === 'done' ? `${before.title}: done.` : `${before.title}: cancelled.`, async () => { await putEvent(r.id, before); st.offerNext = null; remindersChanged(); });
       return true;
     }
-    case 'askMoved': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = 'today'; startMove(); return true;
-    case 'occMove': startMove(); return true;
-    case 'moveCancel': set({ moving: false }); return true;
+    case 'askMoved': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); startMove(); set({ screen: 'calendar' }); return true;
+    case 'occMove': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.changeKey = null; startMove(); return true;
+    case 'moveCancel': st.movingKey = null; st.moveDraft = null; set({ moving: false }); return true;
     case 'moveSave': {
       const r = evById(st.occ.id), m = st.moveDraft, before = r.data;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date || '')) return toast('Pick the new day first.'), true;
@@ -277,6 +350,7 @@ export async function calendarAction(act, b) {
       if (created) await putEvent(newId, created);
       remindersChanged();
       st.occ = { id: created ? newId : r.id, date: m.date };
+      st.movingKey = null; st.moveDraft = null; st.calDay = m.date; st.calMonth = m.date.slice(0, 7);
       set({ moving: false });
       offerUndo(`Moved to ${dayInText(m.date)}.`, async () => {
         await putEvent(r.id, before);
@@ -287,15 +361,17 @@ export async function calendarAction(act, b) {
       return true;
     }
     case 'editEvent': {
+      if (b.dataset.id) st.occ = { id: b.dataset.id, date: b.dataset.d };
+      st.changeKey = null;
       const r = evById(st.occ.id), ev = r.data;
-      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null };
+      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null, where: ev.where || null, place: ev.place || '' };
       set({ screen: 'edit', msg: '' }); return true;
     }
     case 'delOne': {
       const r = evById(st.occ.id), before = r.data;
       await putEvent(r.id, skip(before, st.occ.date));
       remindersChanged();
-      set({ screen: st.eventBack || 'calendar' });
+      st.draft = null; set({ screen: 'calendar' });
       offerUndo(`Deleted ${before.title} for ${dayInText(st.occ.date)}.`, async () => { await putEvent(r.id, before); remindersChanged(); });
       return true;
     }
@@ -303,7 +379,7 @@ export async function calendarAction(act, b) {
       const r = evById(st.occ.id), before = r.data;
       await deleteEvent(r.id);
       remindersChanged();
-      set({ screen: st.eventBack || 'calendar' });
+      st.draft = null; set({ screen: 'calendar' });
       offerUndo(`Deleted ${before.title}.`, async () => { await putEvent(r.id, before); remindersChanged(); });
       return true;
     }
@@ -316,7 +392,8 @@ export async function calendarAction(act, b) {
 function startMove() {
   const ev = evById(st.occ.id).data;
   st.moveDraft = { date: st.occ.date, time: ev.time || '', from: st.occ.date };
-  set({ screen: 'event', moving: true });
+  st.movingKey = st.occ.id + '|' + st.occ.date;
+  render();
 }
 function addMonths(m, n) {
   const y = +m.slice(0, 4), mo = +m.slice(5) - 1 + n;
@@ -336,5 +413,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: calendarAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
+  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
 };

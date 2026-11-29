@@ -10,8 +10,12 @@
 //
 // Links (table 'bankLinks', one record per bank account, synced like any record): which of her
 // Lifehack accounts it is, and whether she hid it.
-//   { acct: SimpleFIN account id, to: 'dep:<id>' | 'card:<record id>' | 'bank' | 'card', hidden }
+//   { acct: SimpleFIN account id, to: 'dep:<id>' | 'card:<record id>' | 'tithe' | 'bank' | 'card', hidden,
+//     group: 'Savings' | 'Not in use' | a label she typed (banks only, folded away on Balances),
+//     limit: a card's credit limit in dollars (SimpleFIN doesn't send one, so she types it),
+//     since: 'YYYY-MM-DD' she picked it as her second tithe account }
 // They hold no balances or names, so a helper's phone (which never gets balances) learns nothing.
+// (A limit is a number she typed, not a balance.)
 import { addDays, todayIn } from './dates.js';
 
 export const STALE_MS = 2 * 24 * 60 * 60 * 1000;
@@ -49,7 +53,7 @@ const squash = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // ---- one account as she sees it ----
 const CARD_WORDS = /card|credit|visa|master|amex|american express|discover|platinum|rewards|cash ?back|quicksilver|savor|venture|freedom|sapphire|double cash|custom cash|comenity/i;
 export function kindOf(acct, link) {
-  if (link?.to === 'bank' || link?.to?.startsWith('dep:')) return 'bank';
+  if (link?.to === 'bank' || link?.to === 'tithe' || link?.to?.startsWith('dep:')) return 'bank';
   if (link?.to === 'card' || link?.to?.startsWith('card:')) return 'card';
   return acct.balance < 0 || CARD_WORDS.test(`${acct.name} ${acct.org}`) ? 'card' : 'bank';
 }
@@ -62,8 +66,21 @@ export function labelOf(acct, link, { deposits = [], cards = [] } = {}) {
   const org = acct.org && !String(acct.name).toUpperCase().includes(String(acct.org).toUpperCase()) ? acct.org + ' ' : '';
   return (org + acct.name.replace(/\s*\(?(?:x+|\.+|•+|\*+)?\d{4}\)?\s*$/i, '')).trim() + (l4 ? ` ••${l4}` : '');
 }
+// What she can count on now (Jen, Nov 29: her bank app said $719.98, Lifehack $843.28).
+// SimpleFIN's "balance" is the posted balance; pending charges aren't in it. A bank's
+// "available-balance" is what her bank app shows, so it's used when SimpleFIN sends it.
+// Otherwise pending charges come off the posted balance. Pending money coming in isn't added,
+// as banks don't let her spend it until it posts. On a card, pending charges add to what she owes
+// (a card's available-balance is credit left, not the balance).
+// Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
+export function balanceParts(acct, kind) {
+  const r = (v) => Math.round(v * 100) / 100;
+  if (kind === 'bank' && acct.available != null) return { now: acct.available, posted: acct.balance, pending: r(acct.available - acct.balance) };
+  const pending = r((acct.tx || []).filter((t) => t.pending && t.amount < 0).reduce((s, t) => s + t.amount, 0));
+  return { now: r(acct.balance + pending), posted: acct.balance, pending };
+}
 // A card's balance is shown as what she owes (positive); a bank's as it is.
-export const shownBalance = (acct, kind) => (kind === 'card' ? Math.round(-acct.balance * 100) / 100 : acct.balance);
+export const shownBalance = (acct, kind) => { const n = balanceParts(acct, kind).now; return kind === 'card' ? Math.round(-n * 100) / 100 : n; };
 // A charge's day in her time zone (a pending one may have only the time it happened).
 export const txDay = (t, tz) => todayIn(tz, new Date(t.at || t.posted || Date.now()));
 // For a card, a charge raises what she owes: money in (a payment) shows with +.
@@ -79,19 +96,64 @@ export function problemOf(acct, snap, now = Date.now()) {
   return null;
 }
 
+// Labels she can put bank accounts behind on Balances (Jen, Nov 29): these two, plus any she types.
+export const GROUPS = ['Savings', 'Not in use'];
+export const isZero = (v) => Math.abs(v || 0) < 0.005;
+const r2 = (v) => Math.round(v * 100) / 100;
+// The labels to offer: the two above, then hers in use, A to Z.
+export function groupsOf(links = {}) {
+  const mine = [...new Set(Object.values(links).map((l) => l.group).filter((g) => g && !GROUPS.includes(g)))].sort((a, b) => a.localeCompare(b));
+  return [...GROUPS, ...mine];
+}
+export const cleanGroup = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+// A typed credit limit: dollars, or null to take it off.
+export function cleanLimit(v) {
+  const t = String(v ?? '').replace(/[$,\s]/g, '');
+  if (t === '') return { limit: null };
+  const n = Number(t);
+  if (!(Number.isFinite(n) && n > 0 && n < 1000000)) return { error: 'Type the credit limit in dollars, like 5000.' };
+  return { limit: r2(n) };
+}
+
 // Everything the Balances screen shows, from a snapshot and her links.
+// Banks: the accounts her paycheck goes into first (in her pay setup's order), then her second
+// tithe account, then the rest by balance, highest first; accounts she put behind a label come
+// after, one folded row per label. Cards: highest owed first, and cards with no balance behind
+// one folded "No balance" row. A card with a limit shows how much of it is used.
 export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date.now() } = {}) {
   if (!snap) return null;
+  const depAt = (to) => deposits.findIndex((d) => 'dep:' + d.id === to);
   const all = snap.accounts.map((a) => {
-    const link = links[a.id] || null, kind = kindOf(a, link);
-    return { a, link, kind, label: labelOf(a, link, { deposits, cards }), balance: shownBalance(a, kind), hidden: !!link?.hidden, problem: problemOf(a, snap, now), last: a.tx[0] || null, matched: !!link?.to };
+    const link = links[a.id] || null, kind = kindOf(a, link), balance = shownBalance(a, kind), parts = balanceParts(a, kind);
+    const role = link?.to?.startsWith('dep:') && depAt(link.to) >= 0 ? 'pay' : link?.to === 'tithe' ? 'tithe' : '';
+    const limit = kind === 'card' && link?.limit > 0 ? link.limit : null;
+    return {
+      a, link, kind, role, label: labelOf(a, link, { deposits, cards }), balance,
+      posted: kind === 'card' ? Math.round(-parts.posted * 100) / 100 : parts.posted, pendingAmt: Math.abs(parts.pending), hidden: !!link?.hidden, problem: problemOf(a, snap, now), last: a.tx[0] || null, matched: !!link?.to,
+      group: kind === 'bank' && !role ? link?.group || '' : '', limit, used: limit ? Math.max(0, balance) / limit : null, left: limit ? r2(limit - balance) : null,
+    };
   });
   const shown = all.filter((x) => !x.hidden);
-  const sum = (k) => Math.round(shown.filter((x) => x.kind === k).reduce((t, x) => t + x.balance, 0) * 100) / 100;
+  const sum = (list) => r2(list.reduce((t, x) => t + x.balance, 0));
+  const byBalance = (x, y) => y.balance - x.balance || x.label.localeCompare(y.label);
+  const banks = shown.filter((x) => x.kind === 'bank');
+  const top = [
+    ...banks.filter((x) => x.role === 'pay').sort((x, y) => depAt(x.link.to) - depAt(y.link.to)),
+    ...banks.filter((x) => x.role === 'tithe'),
+    ...banks.filter((x) => !x.role && !x.group).sort(byBalance),
+  ];
+  const groups = groupsOf(links).map((name) => {
+    const list = banks.filter((x) => x.group === name).sort(byBalance);
+    return { name, list, total: sum(list) };
+  }).filter((g) => g.list.length);
+  const cardList = shown.filter((x) => x.kind === 'card').sort(byBalance);
   return {
-    banks: shown.filter((x) => x.kind === 'bank'), cards: shown.filter((x) => x.kind === 'card'), hidden: all.filter((x) => x.hidden),
-    inBank: sum('bank'), owed: sum('card'), problems: shown.filter((x) => x.problem).length,
-    unmatched: all.filter((x) => !x.link), // asked once: "Which of your accounts is this?"
+    banks: [...top, ...groups.flatMap((g) => g.list)], top, groups,
+    cards: cardList, owing: cardList.filter((x) => !isZero(x.balance)), noBalance: cardList.filter((x) => isZero(x.balance)),
+    hidden: all.filter((x) => x.hidden),
+    inBank: sum(banks), owed: sum(cardList), problems: shown.filter((x) => x.problem).length,
+    unmatched: all.filter((x) => !x.hidden && !x.link?.to), // asked once: "Which of your accounts is this?"
+    tithe: banks.find((x) => x.role === 'tithe') || null,
     general: (snap.errors || []).filter((e) => !e.acct && !e.conn).map((e) => e.msg),
   };
 }
@@ -144,6 +206,34 @@ export function depositHints(snap, links, toMark, { tz, today, lastAmount = () =
       return cleanDescription(t.desc) === 'Direct deposit';
     });
     if (hit) { used.add(hit.a.id + hit.t.id); out[x.payday + '|' + x.deposit.id] = { amount: hit.t.amount, day: hit.day, pending: !!hit.t.pending }; }
+  }
+  return out;
+}
+
+// "Paid it" for second tithe (Jen, Nov 29): money coming into her second tithe account that
+// matches what a paycheck's second tithe was (within $1, so a rounded amount counts), from 3
+// days before that payday on. One deposit for all of it still owed counts too, for when she
+// moves two paychecks' worth at once. Posted only (a pending one can change), and each deposit
+// is used once: `used` holds the ones already used, as 'account|charge'.
+// owed: [{ payday, amount }] oldest first. Returns { [payday]: { amount, day, tx, total } }.
+export function titheMoveHints(snap, links, owed, { tz, today, used = [] } = {}) {
+  if (!snap || !owed?.length) return {};
+  const acct = Object.entries(links).find(([, l]) => l.to === 'tithe' && !l.hidden)?.[0];
+  const a = snap.accounts.find((x) => x.id === acct);
+  if (!a) return {};
+  const taken = new Set(used), key = (t) => a.id + '|' + t.id;
+  const ins = a.tx.filter((t) => t.amount > 0 && !t.pending).map((t) => ({ t, day: txDay(t, tz) }))
+    .filter((x) => x.day <= today && !taken.has(key(x.t))).sort((x, y) => x.day.localeCompare(y.day));
+  const out = {};
+  for (const p of owed) {
+    const hit = ins.find((x) => !taken.has(key(x.t)) && x.day >= addDays(p.payday, -3) && Math.abs(x.t.amount - p.amount) <= 1);
+    if (hit) { taken.add(key(hit.t)); out[p.payday] = { amount: p.amount, day: hit.day, tx: key(hit.t), total: hit.t.amount }; }
+  }
+  const rest = owed.filter((p) => !out[p.payday]);
+  if (rest.length > 1) {
+    const all = r2(rest.reduce((t, p) => t + p.amount, 0));
+    const hit = ins.find((x) => !taken.has(key(x.t)) && x.day >= addDays(rest[rest.length - 1].payday, -3) && Math.abs(x.t.amount - all) <= 1);
+    if (hit) for (const p of rest) out[p.payday] = { amount: p.amount, day: hit.day, tx: key(hit.t), total: hit.t.amount };
   }
   return out;
 }

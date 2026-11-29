@@ -139,3 +139,38 @@ test('step 27: setup left unfinished is kept on the phone and resumed at unlock'
   assert.match(src('settings.js'), /setMeta\('setupLeft', null\)/);
   assert.match(src('session.js'), /getMeta\('setupLeft'\)/);
 });
+
+test('calendar items show in full on the day: Done, Change, Note; Change opens Reschedule, Cancel it, Edit details; cancelled ones are gone', () => {
+  const m = T.slice(0, 7), d = `${m}-10`;
+  const ev = (id, title, marks = {}) => ({ id, table: 'events', data: { kind: 'appointment', title, date: d, time: '10:30', repeat: null, exceptions: [], marks, notes: 'Bring my med list' } });
+  reset({ calMonth: m, calDay: d, events: [ev('e1', 'Dr. Patel'), ev('e2', 'Dentist', { [d]: 'cancelled' })] });
+  let html = calendar.calendarHtml();
+  assert.match(html, /Dr\. Patel/);
+  assert.doesNotMatch(html, /Dentist/, 'a cancelled item leaves the calendar');
+  assert.match(html, /class="acts3"><button class="btn" data-act="occDone"[^]*?>Done<\/button><button class="btn2" data-act="occChange"[^]*?>Change<\/button><button class="btn2" data-act="occNote"[^]*?>Note<\/button>/);
+  assert.match(html, /Bring my med list/);
+  assert.doesNotMatch(html, /Reschedule/);
+  st.changeKey = `e1|${d}`;
+  html = calendar.calendarHtml();
+  for (const w of ['Reschedule', 'Cancel it', 'Edit details']) assert.match(html, new RegExp(w));
+  assert.match(html, /\+ Add an expense/);
+  // Reschedule: a date and a time picker, not a list of days.
+  st.movingKey = `e1|${d}`; st.moveDraft = { date: d, time: '10:30', from: d };
+  html = calendar.calendarHtml();
+  assert.match(html, /id="movedate" type="date"/);
+  assert.match(html, /id="movetime" type="time" step="300"/);
+  assert.match(html, /<div class="dow" aria-label="Sunday">Su<\/div>/);
+});
+
+test('an Event asks Where?: at my house is like a Reminder; somewhere else gets Directions there', () => {
+  const m = T.slice(0, 7), d = `${m}-11`;
+  const ev = (id, title, where, place = '') => ({ id, table: 'events', data: { kind: 'event', title, date: d, time: '17:00', repeat: null, exceptions: [], marks: {}, where, place } });
+  reset({ calMonth: m, calDay: d, events: [ev('h', 'Dinner with Beth', 'home'), ev('o', 'Lunch with Carol', 'other', 'Cracker Barrel, Ooltewah')] });
+  const html = calendar.calendarHtml();
+  assert.match(html, /Dinner with Beth<\/div><div class="muted">Reminder · At my house/);
+  assert.match(html, /At Cracker Barrel, Ooltewah/);
+  assert.match(html, /maps\/search\/\?api=1&amp;query=Cracker%20Barrel%2C%20Ooltewah/);
+  const homeBlock = html.slice(html.indexOf('Dinner with Beth'), html.indexOf('Lunch with Carol'));
+  assert.doesNotMatch(homeBlock, /Add an expense/);
+  assert.match(html, /dot rem/);
+});

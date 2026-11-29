@@ -28,6 +28,7 @@ import { setDraftField, contactListHtml, pickContact } from './screens/contacts.
 import { labFoundHtml } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
 import * as recipes from './core/recipes.js';
+import { minutesToHHMM, hhmmToMinutes } from './core/dates.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
@@ -113,8 +114,11 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'code') st.codeText = e.target.value;
   if (e.target.id === 'bankToken') st.bankToken = e.target.value;
+  if (e.target.id === 'bankGroupName') st.bankGroupText = e.target.value;
+  if (e.target.id === 'bankLimit') st.bankLimitText = e.target.value;
   if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
   if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
+  if (e.target.id === 'evplace' && st.draft) st.draft.place = e.target.value;
   if (e.target.dataset.cf && st.cdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
   if (e.target.dataset.pf && st.ptoDraft) st.ptoDraft.text[e.target.dataset.pf] = e.target.value;
   if (e.target.dataset.hf) (st.holDraft ||= {})[e.target.dataset.hf] = e.target.value;
@@ -152,6 +156,7 @@ root.addEventListener('input', (e) => {
 // Enter in Add an item adds it, like tapping Add.
 root.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'gItem') { e.preventDefault(); root.querySelector('[data-act="gAdd"]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'bankGroupName') { e.preventDefault(); root.querySelector('[data-act="bankGroupSave"]')?.click(); }
 });
 // Time pickers (selects) report through 'change'.
 root.addEventListener('change', async (e) => {
@@ -196,7 +201,8 @@ root.addEventListener('change', async (e) => {
   const el = e.target.closest('[data-act="presetTime"]');
   if (!el) return;
   const p = st.work.presets.find((x) => x.id === st.editPreset);
-  p[el.dataset.field] = el.value;
+  // Typed times keep to 5-minute steps (Jen, Nov 29).
+  p[el.dataset.field] = /^\d{1,2}:\d{2}$/.test(el.value) ? minutesToHHMM(Math.round(hhmmToMinutes(el.value) / 5) * 5) : '';
   await saveWork(); render();
 });
 start();

@@ -14,6 +14,7 @@ import { changeDay, holidayOn, ptoOn, readyPresets, shiftOn } from './work.js';
 import { range12, t12 } from './today.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
+import { afterSnapshot, titheAccount, titheMoveHintsFor } from './balances.js';
 // ---------- Phase 5: Tithes and holy days (Fix 13) ----------
 // Second tithe is one running balance that never resets; it's spent only on holy days, and what's
 // left after the Last Great Day carries into the next tithe year. First tithe paid starts again
@@ -27,6 +28,48 @@ export async function loadTithes() {
   st.plans = {};
   for (const r of await store.all('holy_plan')) st.plans[r.data.year] = r.data;
   st.titheExp = await store.all('tithe_expenses');
+  st.titheMoves = {};
+  for (const r of await store.all('tithe_moves')) if (r.data?.payday) st.titheMoves[r.data.payday] = r.data;
+}
+// ---------- moving second tithe to its own account (Jen, Nov 29) ----------
+// Once she picks her second tithe account in Balances, each paycheck's second tithe shows here
+// as money to move, until she taps Paid it, or her bank shows it come into that account.
+const moveId = (payday) => 'tithe-move-' + payday;
+const owedNow = (acct = titheAccount()) => (acct ? tithes.toMove({ paychecks: pcList(), moves: st.titheMoves || {}, setup: st.titheSetup, since: acct.since || today() }) : []);
+async function saveMove(payday, data) {
+  await store.put('tithe_moves', data, { id: moveId(payday), date: payday });
+  (st.titheMoves ||= {})[payday] = data;
+}
+let marking = false;
+// A matching deposit marks it paid by itself; she can say "Not this one".
+export async function autoMarkMoves() {
+  if (marking || !canEdit() || !st.titheSetup) return;
+  const owed = owedNow();
+  const hints = owed.length ? titheMoveHintsFor(owed, tithes.usedDeposits(st.titheMoves)) : {};
+  const days = Object.keys(hints);
+  if (!days.length) return;
+  marking = true;
+  try {
+    for (const payday of days) { const h = hints[payday]; await saveMove(payday, { payday, amount: h.amount, on: h.day, auto: true, tx: h.tx }); }
+  } finally { marking = false; }
+  render();
+}
+afterSnapshot.push(autoMarkMoves);
+function moveCardHtml() {
+  const acct = titheAccount();
+  if (!acct) return '';
+  queueMicrotask(() => autoMarkMoves().catch(() => {}));
+  const owed = owedNow(acct), name = acct.label || 'your second tithe account';
+  const total = owed.reduce((t, p) => t + p.amount, 0);
+  const recent = Object.values(st.titheMoves || {}).filter((m) => !m.undone && m.on >= addDays(today(), -14)).sort((a, b) => b.payday.localeCompare(a.payday)).slice(0, 3);
+  const bal = acct.balance != null ? `<p class="muted small" style="margin:0">${esc(name)} has <span class="money">${esc(usd2(acct.balance))}</span> now.</p>` : '';
+  const done = recent.map((m) => `<div class="kv small"><span>Paid ${esc(usd2(m.amount))} from your ${esc(shortDay(m.payday))} paycheck<br><span class="muted">${m.auto ? `Your bank showed it come in ${esc(dayInText(m.on))}` : `You marked it ${esc(dayInText(m.on))}`}</span></span>
+    ${m.auto && canEdit() ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${esc(m.payday)}">Not this one</button>` : ''}</div>`).join('');
+  if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(name)}. Nothing to move right now.</p>${done}${bal}</section>`;
+  return `<section class="card stack"><p class="label">Move to ${esc(name)}</p><div class="amount money" style="text-align:left">${usd2(total)}</div>
+    ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDay(p.payday))} paycheck</span><span style="text-align:right"><span class="money">${esc(usd2(p.amount))}</span>${canEdit() ? `<br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${esc(p.payday)}">Paid it</button>` : ''}</span></div>`).join('')}
+    ${done}${bal}
+    <p class="muted small" style="margin:0">When your bank shows the money come into ${esc(name)}, Lifehack marks it paid by itself.</p></section>`;
 }
 const expList = () => (st.titheExp || []).map((r) => r.data);
 const pcList = () => Object.values(st.paychecks || {});
@@ -121,6 +164,7 @@ export function tithesHtml() {
     : `<div class="note">About ${esc(usd(f.have))} by the Feast${f.earlier ? `, after ${esc(usd(f.earlier))} planned for the earlier holy days` : ''}. Not planned yet: <strong class="money">${esc(usd(pr.notPlanned))}</strong>.</div>`;
   return `<main class="screen">
     ${newTitheYearHtml()}
+    ${moveCardHtml()}
     ${top}
     ${canEdit() ? `<button class="btn main" data-act="texpOpen">${icon('plus', 24)} Second tithe expense</button>` : ''}
     <button class="card stack" data-act="go" data-to="titheHistory" style="text-align:left;width:100%"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd2(sum.balance)}</div>
@@ -256,6 +300,21 @@ function openExpense(holyDayId, back) {
 export async function titheAction(act, b) {
   const d = b.dataset;
   switch (act) {
+    case 'tMovePaid': {
+      const owed = owedNow().find((p) => p.payday === d.p);
+      if (!owed) return true;
+      const before = st.titheMoves?.[d.p] || null;
+      await saveMove(d.p, { payday: d.p, amount: owed.amount, on: today(), auto: false, ...(before?.tx ? { tx: before.tx } : {}) });
+      offerUndo(`Marked ${usd2(owed.amount)} paid.`, async () => { if (before) await saveMove(d.p, before); else { await store.remove(moveId(d.p)); delete st.titheMoves[d.p]; } });
+      render(); return true;
+    }
+    case 'tMoveNot': {
+      const m = st.titheMoves?.[d.p];
+      if (!m) return true;
+      await saveMove(d.p, { ...m, undone: true });
+      offerUndo('OK. It shows as still to move.', async () => saveMove(d.p, m));
+      render(); return true;
+    }
     case 'titheStart': { const s = st.titheSetup; st.tstart = { second: s ? String(s.secondNow) : '', first: s?.firstPaid ? String(s.firstPaid) : '' }; set({ screen: 'titheStart', msg: '' }); return true; }
     case 'titheStartSave': {
       const n = (v) => { const t = String(v || '').replace(/[$,\s]/g, ''); return t === '' ? 0 : Number(t); };
@@ -380,5 +439,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: titheAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
+  edits: ['tMovePaid', 'tMoveNot', 'titheStart', 'titheStartSave', 'texpOpen', 'texpSave', 'texpDelete', 'tAmtOpen', 'tAmtSave', 'tCatOpen', 'tCatSave', 'tCatRemove', 'tMode', 'holyEve'],
 };

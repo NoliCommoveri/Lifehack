@@ -78,6 +78,33 @@ export const DEFAULT_BLOCKS = [
   { kind: 'break2', label: 'Break', after: 390, len: 15 },
 ];
 
+// Breaks and lunch move every day (Jen, Nov 29): each day she sets keeps its own, so Monday can
+// show lunch at 1:00 and Tuesday at 12:20. A day she hasn't set uses the last day before it she
+// did set, else her usual ones. dayBreaks: { 'YYYY-MM-DD': blocks }.
+export function blocksOn(iso, dayBreaks = {}, usual = DEFAULT_BLOCKS) {
+  if (dayBreaks[iso]) return dayBreaks[iso];
+  const before = Object.keys(dayBreaks).filter((d) => d < iso).sort().pop();
+  return before ? dayBreaks[before] : usual;
+}
+// A typed clock time for a block: minutes after the shift starts, in 5-minute steps, inside the
+// shift. Returns null for a time that isn't one, or is outside the shift.
+export function afterAt(shift, hhmm, len = 0) {
+  if (!/^\d{1,2}:\d{2}$/.test(hhmm || '')) return null;
+  const s = hhmmToMinutes(shift.start), e = hhmmToMinutes(shift.end);
+  const at = Math.round(hhmmToMinutes(hhmm) / 5) * 5;
+  if (at < s || at + len > e) return null;
+  return at - s;
+}
+// A day's own hours (Change hours): start and end in 5-minute steps, end after start.
+export function cleanHours(start, end) {
+  const ok = (t) => /^\d{1,2}:\d{2}$/.test(t || '');
+  if (!ok(start) || !ok(end)) return { error: 'Type when work starts and ends.' };
+  const snap = (t) => minutesToHHMM(Math.round(hhmmToMinutes(t) / 5) * 5);
+  const a = snap(start), b = snap(end);
+  if (b <= a) return { error: 'The end time needs to be after the start time.' };
+  return { start: a, end: b };
+}
+
 // Blocks for one shift, with clock times and positions on the bar (percent of the shift).
 // Blocks that wouldn't fit inside a short shift are left off.
 export function dayBlocks(shift, blocks = DEFAULT_BLOCKS) {

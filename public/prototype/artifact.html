@@ -126,6 +126,16 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
 .tile { min-height: 6.2rem; border-radius: var(--radius); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; padding: 0.6rem; text-align: center; }
 .tile .ic { color: var(--accent-deep); }
+/* A calendar item: Done, Change and Note side by side (Jen, Nov 29). */
+.acts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.acts3 > button { padding: 0 0.4rem; white-space: nowrap; }
+/* Work: the week's start as one slim bar, and the tiles under today's work. */
+.weekbar { padding: 0.3rem var(--pad); }
+.worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.worktiles .tile .small { font-weight: 400; color: var(--muted); }
+/* Balances: Accounts or Cards. The one showing gets a ring. */
+.banktiles .tile { min-height: 5.4rem; gap: 0.2rem; border: 3px solid transparent; }
+.banktiles .tile[aria-pressed="true"] { border-color: var(--accent); }
 .t-green { background: var(--tint-green); } .t-purple { background: var(--tint-purple); } .t-yellow { background: var(--tint-yellow); } .t-teal { background: var(--tint-teal); }
 .soon { display: inline-block; font-size: var(--text-sm); font-weight: 700; color: var(--muted); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.05rem 0.55rem; }
 .empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2rem 1rem; }
@@ -214,7 +224,12 @@ textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text
 .wkadd { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }
 
 /* Contacts: Call, Text, Email, Directions and portal buttons are real links */
-.linkgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Call, Text, Email, Directions: icons only, side by side (Jen, Nov 29). The word stays for screen readers. */
+.linkgrid .linkbtn { padding: 0; }
+.linkgrid .linkbtn svg { width: 1.7rem; height: 1.7rem; }
+.linkgrid .linkbtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .linkbtn { display: flex; align-items: center; justify-content: center; gap: 0.45rem; text-decoration: none; }
 .linkbtn.portal { justify-content: flex-start; padding: 0.5rem 1rem; text-align: left; }
 .linkbtn .host { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--muted); word-break: break-all; }
@@ -307,14 +322,15 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .rdgopen { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0 0 0.6rem; }
 .rdgopen .btn2 { flex: 0 0 auto; padding: 0 1rem; }
 /* Calendar: dots coloured by kind, and a key under the month. */
-:root { --dot-appt: var(--accent); --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
-:root[data-theme="dark"] { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
+:root { --dot-appt: var(--accent); --dot-rem: #6B7A2E; --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
+:root[data-theme="dark"] { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
 .month .dots3 { display: flex; gap: 0.15rem; justify-content: center; min-height: 0.4rem; }
 .month .dot.appt, .dotkey .dot.appt { background: var(--dot-appt); }
 .month .dot.bill, .dotkey .dot.bill { background: var(--dot-bill); }
 .month .dot.bday, .dotkey .dot.bday { background: var(--dot-bday); }
 .month .dot.holy, .dotkey .dot.holy { background: var(--dot-holy); }
+.month .dot.rem, .dotkey .dot.rem { background: var(--dot-rem); }
 .dotkey { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: var(--text-sm); color: var(--muted); }
 .dotkey > span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dotkey .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
@@ -604,6 +620,33 @@ const DEFAULT_BLOCKS = [
   { kind: 'lunch', label: 'Lunch', after: 240, len: 30 },
   { kind: 'break2', label: 'Break', after: 390, len: 15 },
 ];
+
+// Breaks and lunch move every day (Jen, Nov 29): each day she sets keeps its own, so Monday can
+// show lunch at 1:00 and Tuesday at 12:20. A day she hasn't set uses the last day before it she
+// did set, else her usual ones. dayBreaks: { 'YYYY-MM-DD': blocks }.
+function blocksOn(iso, dayBreaks = {}, usual = DEFAULT_BLOCKS) {
+  if (dayBreaks[iso]) return dayBreaks[iso];
+  const before = Object.keys(dayBreaks).filter((d) => d < iso).sort().pop();
+  return before ? dayBreaks[before] : usual;
+}
+// A typed clock time for a block: minutes after the shift starts, in 5-minute steps, inside the
+// shift. Returns null for a time that isn't one, or is outside the shift.
+function afterAt(shift, hhmm, len = 0) {
+  if (!/^\d{1,2}:\d{2}$/.test(hhmm || '')) return null;
+  const s = hhmmToMinutes(shift.start), e = hhmmToMinutes(shift.end);
+  const at = Math.round(hhmmToMinutes(hhmm) / 5) * 5;
+  if (at < s || at + len > e) return null;
+  return at - s;
+}
+// A day's own hours (Change hours): start and end in 5-minute steps, end after start.
+function cleanHours(start, end) {
+  const ok = (t) => /^\d{1,2}:\d{2}$/.test(t || '');
+  if (!ok(start) || !ok(end)) return { error: 'Type when work starts and ends.' };
+  const snap = (t) => minutesToHHMM(Math.round(hhmmToMinutes(t) / 5) * 5);
+  const a = snap(start), b = snap(end);
+  if (b <= a) return { error: 'The end time needs to be after the start time.' };
+  return { start: a, end: b };
+}
 
 // Blocks for one shift, with clock times and positions on the bar (percent of the shift).
 // Blocks that wouldn't fit inside a short shift are left off.
@@ -985,7 +1028,12 @@ function comingFeast(today) {
 //
 // setup = { method: 'yearly' | 'monthly' | 'paycheck', hoursEach, monthDay: 1-28 | -1,
 //           startHours, startDate: 'YYYY-MM-DD', fullDayHours (800 unless she says),
-//           yearEnd: 'reset' | 'carry', carryMax: hundredths | null }
+//           yearEnd: 'reset' | 'carry', carryMax: hundredths | null,
+//           rates: [{ from: 'YYYY-MM-DD', method, monthDay, hoursEach }] }
+// rates (Jen, Nov 29): each rate with the day it started, oldest first, so a raise at a work
+// anniversary counts from that day and the hours before it keep their old rate. method, monthDay and
+// hoursEach above are the rate in effect when she last saved (for what screens show). A setup saved
+// before rates existed has none: its one rate starts on startDate.
 // used  = [{ id, date, hours, full, groupId, holyDayId?, note? }]  (a day off; planned until it arrives)
 
 const METHODS = [
@@ -1008,6 +1056,36 @@ function parseHours(text) {
   return Math.round(Number(s) * 100);
 }
 
+// Her rates, oldest first.
+function ratesOf(setup) {
+  if (setup?.rates?.length) return [...setup.rates].sort((a, b) => a.from.localeCompare(b.from));
+  return [{ from: setup.startDate, method: setup.method, monthDay: setup.monthDay, hoursEach: setup.hoursEach }];
+}
+// The rate in effect on a day (the first one, for a day before any).
+function rateOn(setup, iso) {
+  const list = ratesOf(setup);
+  return [...list].reverse().find((r) => r.from <= iso) || list[0];
+}
+const sameRate = (a, b) => a.method === b.method && a.hoursEach === b.hoursEach && (a.method !== 'monthly' || a.monthDay === b.monthDay);
+
+// Saving the setup. A different rate (how or how much) is kept with the day it starts; one already
+// starting that same day is replaced, and a raise she entered ahead of time stays. The count starts again from today only the first time,
+// or when she typed a different number for the hours she has now (to match her pay stub). Hours
+// before the count started are already in its starting number, so a rate can't start before it.
+// form: { method, monthDay, hoursEach, from, nowHours, nowWas, fullDayHours, yearEnd, carryMax }
+function saveSetup(old, f, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.from || '')) return { error: 'Pick the day this rate starts.' };
+  const restart = !old?.startDate || f.nowHours !== f.nowWas;
+  const startDate = restart ? today : old.startDate, startHours = restart ? f.nowHours : old.startHours;
+  if (!restart && f.from < startDate) return { error: `A rate can start on ${startDate.slice(5, 7)}/${startDate.slice(8)}/${startDate.slice(0, 4)} at the earliest, when Lifehack started counting. Fix the hours you have now instead.` };
+  const rate = { from: old?.startDate ? f.from : today, method: f.method, monthDay: f.monthDay ?? 1, hoursEach: f.hoursEach };
+  let rates = old?.startDate ? ratesOf(old) : [];
+  if (!rates.length || !sameRate(rateOn({ rates }, rate.from), rate)) rates = [...rates.filter((r) => r.from !== rate.from), rate].sort((a, b) => a.from.localeCompare(b.from));
+  if (rates[0].from > startDate) rates[0] = { ...rates[0], from: startDate };
+  const cur = rateOn({ rates }, today);
+  return { setup: { method: cur.method, monthDay: cur.monthDay, hoursEach: cur.hoursEach, rates, startDate, startHours, fullDayHours: f.fullDayHours, yearEnd: f.yearEnd, carryMax: f.carryMax }, restart };
+}
+
 // The days it builds up, after `from` through `to` (both dates included).
 function accrualDates(setup, pay, from, to) {
   if (!setup || from > to) return [];
@@ -1028,7 +1106,12 @@ function ledger(setup, { pay = null, used = [], to }) {
   if (setup.startDate > to) return rows;
   const events = [];
   for (let y = Number(from.slice(0, 4)) + (from.slice(5) === '01-01' ? 0 : 1); y <= Number(to.slice(0, 4)); y++) events.push({ date: `${y}-01-01`, order: 0, kind: 'yearEnd' });
-  for (const d of accrualDates(setup, pay, from, to)) events.push({ date: d, order: 1, kind: 'accrual', hours: setup.hoursEach });
+  // Each rate from its own start day until the next one starts.
+  const rates = ratesOf(setup);
+  rates.forEach((r, i) => {
+    const a = from > r.from ? from : r.from, next = rates[i + 1], b = next && addDays(next.from, -1) < to ? addDays(next.from, -1) : to;
+    for (const d of accrualDates(r, pay, a, b)) events.push({ date: d, order: 1, kind: 'accrual', hours: r.hoursEach });
+  });
   // Days off count from her start day itself (time off logged later that same day), accruals from the next day.
   for (const u of used) if (u.date >= setup.startDate && u.date <= to) events.push({ date: u.date, order: 2, kind: 'used', hours: -u.hours, entry: u });
   events.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
@@ -1079,7 +1162,7 @@ function summary(setup, { pay = null, used = [], today, isWorkday = () => false 
     }
     feast = { ...f, planned: entries.length > 0, firstDay: first, before, workDays, uses, left: before - uses, short: Math.max(0, uses - before), daysAway: daysBetween(today, f.start) };
   }
-  return { now, planned, afterPlanned, feast, needsPay: setup.method === 'paycheck' && !pay };
+  return { now, planned, afterPlanned, feast, needsPay: ratesOf(setup).some((r) => r.method === 'paycheck') && !pay };
 }
 
 // Which days of a range use time off. Days she's scheduled off and company holidays start as No.
@@ -1123,6 +1206,10 @@ function feastRange(feast, { before = 0, after = 0 } = {}) {
 //   holy_plan 'holy-plan-YYYY': { year, amounts: { passover, ub1, pentecost, trumpets, atonement },
 //     feast: { mode: 'dollars' | 'percent', total, cats: [{ id, name, amount, percent }] } }
 //   tithe_expenses: { date, holyDayId, catId, amount, over, note }
+//   tithe_moves 'tithe-move-<payday>': { payday, amount, on, auto, tx, undone }
+//     Moving a paycheck's second tithe into her second tithe account (Jen, Nov 29): Paid it,
+//     by her tap or (auto) when her bank shows the money come in. `tx` is the bank deposit it
+//     matched; `undone` means she said that deposit wasn't it, so it's owed again.
 //     holyDayId ties it to its tithe year, so a Feast expense logged after the Last Great Day
 //     still counts in that Feast's year.
 
@@ -1382,6 +1469,20 @@ function newYearNotice(today, setup) {
   return { year: ty.year };
 }
 
+// ---------- moving second tithe to its own account ----------
+// What's still to move: the second tithe from each counted paycheck since she picked her second
+// tithe account (and the 2 weeks before, so the paycheck she just got counts), not yet paid.
+// Moving it doesn't change the balance above; it's the same money in its own account.
+const MOVE_BACK_DAYS = 14;
+function toMove({ paychecks, moves = {}, setup, since }) {
+  if (!since) return [];
+  const from = addDays(since, -MOVE_BACK_DAYS);
+  return paychecks.filter((p) => counts(p, setup) && p.payday >= from && !(moves[p.payday] && !moves[p.payday].undone))
+    .map((p) => ({ payday: p.payday, amount: titheOf(p.total) })).sort((a, b) => a.payday.localeCompare(b.payday));
+}
+// The bank deposits already used for a Paid it (or turned down), so none is used twice.
+const usedDeposits = (moves = {}) => Object.values(moves).map((m) => m.tx).filter(Boolean);
+
 function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
   const a = r2(Number(amount));
   if (!(a > 0 && a < 100000)) return { error: 'Type how much it was first.' };
@@ -1397,21 +1498,34 @@ function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
 // done, cancelled or moved (Fix 9).
 //
 // event = {
-//   kind: 'appointment' | 'event' | 'item',
+//   kind: 'appointment' | 'event' | 'item' (shown as Reminder: things at home, Jen, Nov 29),
 //   title, date: 'YYYY-MM-DD' (first one), time: 'HH:MM' | '' (all day),
 //   repeat: null | { freq, interval?, byMonthDay? },   // anchor is always `date`
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
 //   exceptions: [{ date, kind: 'skip' | 'override', overrideRecordId? }],
 //   marks: { 'YYYY-MM-DD': 'done' | 'cancelled' },
+//   where?: 'home' | 'theirs' | 'other', place? // an Event (a visit, a dinner): at her house (then
+//                           // it's like a Reminder), at their place, or somewhere she typed (Jen, Nov 29)
 //   contactId?,             // who it's with (a contacts record), for Call, Text and Directions
 //   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
 // }
 
 const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
-  { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
-  { id: 'item', label: 'Something to do', hint: 'Take out the trash, call someone' },
+  { id: 'event', label: 'Event', hint: 'Church, a visit, dinner, a trip' },
+  { id: 'item', label: 'Reminder', hint: 'Things at home: trash day, call someone' },
 ];
+
+// Where an Event is (Jen, Nov 29).
+const WHERE = [['home', 'At my house'], ['theirs', 'At their place'], ['other', 'Somewhere else']];
+// At her house: no driving, no costs, shown like a Reminder.
+const atHome = (ev) => ev.kind === 'item' || (ev.kind === 'event' && ev.where === 'home');
+function whereText(ev, who = '') {
+  if (ev.kind !== 'event' || !ev.where) return '';
+  if (ev.where === 'home') return 'At my house';
+  if (ev.where === 'theirs') return who ? `At ${who.split(' ')[0]}'s` : 'At their place';
+  return ev.place ? `At ${ev.place}` : '';
+}
 
 // The repeat choices on the Add screen.
 const REPEATS = [
@@ -1592,6 +1706,9 @@ const mapsLink = (c) => {
   const q = addressText(c.address);
   return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
 };
+
+// Directions to a place she typed ("Cracker Barrel, Ooltewah").
+const placeMapsLink = (place) => (String(place || '').trim() ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(place).trim()) : '');
 
 // ---------- portal links (Fix 11c safety rules) ----------
 // Only https:// links are kept. Typing "portal.example.com" adds the https:// for her.
@@ -2258,6 +2375,8 @@ const P = {
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   sunset: '<path d="M3 18h18M5 21h14"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3M4.9 10.9l2 2M19.1 10.9l-2 2M2 14h2M20 14h2"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  cup: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   cart: '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   cake: '<path d="M4 21h16v-8H4z"/><path d="M4 16c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0"/><path d="M12 13V9M12 6.5c-.8-.8-.8-2 0-3 .8 1 .8 2.2 0 3z"/>',
@@ -2322,6 +2441,13 @@ const CONTACTS = {
   'Cousin Beth': { kind: 'Family', sub: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
   'Joan next door': { kind: 'Family', sub: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
 };
+// Reasons she does at home, so they're Reminders, not appointments (Jen, Nov 29).
+const AT_HOME = ['Call'];
+// Reasons that ask "Where?" (Jen, Nov 29): at her house (a Reminder), at their place, or
+// somewhere else she types (Directions go there).
+const ASK_WHERE = ['Visit', 'Dinner'];
+// WHERE (the three answers) comes from the app's core/events.js.
+const pWhereText = (e) => (e.where === 'home' ? 'At my house' : e.where === 'theirs' ? `At ${e.who.split(' ')[0]}'s` : e.where === 'other' && e.place ? `At ${e.place}` : '');
 const TYPES = [
   { name: 'Doctor', ic: 'heart', tint: 't-teal', reasons: ['Checkup', 'Follow-up', 'Lab work', 'Eye exam', 'Shots'] },
   { name: 'Home upkeep', ic: 'home', tint: 't-yellow', reasons: ['Quarterly spray', 'Tune-up', 'Repair', 'Estimate'] },
@@ -2329,7 +2455,7 @@ const TYPES = [
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
   { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
-  { name: 'Type my own', ic: 'list', tint: 't-green', reasons: null },
+  { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
 ];
 // Bible study: every book with its chapter count.
 const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
@@ -2394,7 +2520,15 @@ const st = {
   deposits: [{ id: 'a', name: 'Bills account', before: 2, fixed: 400 }, { id: 'b', name: 'Checking', before: 1, fixed: null }],
   got: {}, moneyAhead: false, depPreview: false, bpay: null, bdraft: null, kdraft: null,
   // Bank balances (Phase 9): connected, which of her accounts each one is, and the one still to ask about.
-  bankOn: true, bankLink: { wf: 'Checking', tr: 'Another bank account', ch: 'Bills account', dc: 'Discover card', co: 'Another card', ci: 'Visa card' }, bankHidden: {}, bankToken: '',
+  // Each: { to: a paycheck account's name | 'tithe' | 'bank' | a card's name | 'card', group (a label it folds under), limit (a card's, typed) }
+  // (Jen, Nov 29: she has 8 bank accounts, several at $0; two get her paycheck, one is her second tithe account.)
+  bankOn: true, bankLink: {
+    wf: { to: 'Checking' }, ch: { to: 'Bills account' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' },
+    ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' },
+    dc: { to: 'Discover card', limit: 3000 }, co: { to: 'card', limit: 1000 }, ci: { to: 'Visa card', limit: 2500 }, ax: { to: 'card' }, ko: { to: 'card' }, tg: { to: 'card' },
+  }, bankHidden: {}, bankToken: '', bankFolds: {}, bankAsk: null, bankGroupFor: null, bankGroupText: '', bankLimitText: null,
+  // Second tithe moved to its account: by her tap, or when her bank shows it come in (Jen, Nov 29).
+  titheMoves: { '2026-11-13': { amount: 120, on: '2026-11-14', auto: true } },
   // Tithes (Phase 5): what she had when she started, her recorded paychecks, the plan and expenses.
   titheSetup: { since: '2026-10-10', secondNow: 310, firstPaid: 0, counted: [] },
   paychecks: [{ payday: '2026-10-16', total: 1200 }, { payday: '2026-10-30', total: 1200 }, { payday: '2026-11-13', total: 1200 }, { payday: '2026-11-27', total: 1200 }],
@@ -2402,7 +2536,9 @@ const st = {
   texpList: [], texp: null, tamt: null, tcat: null, feastDemo: false, yearNotice: false,
   readings: [],
   pto: {
-    setup: { method: 'paycheck', hoursEach: 308, monthDay: 1, startHours: 4800, startDate: '2026-12-03', fullDayHours: 800, yearEnd: 'reset', carryMax: null },
+    setup: { method: 'paycheck', hoursEach: 308, monthDay: 1, startHours: 4800, startDate: '2026-12-03', fullDayHours: 800, yearEnd: 'reset', carryMax: null,
+      // Each rate with the day it starts (Jen, Nov 29): a raise at her work anniversary in March.
+      rates: [{ from: '2026-12-03', method: 'paycheck', monthDay: 1, hoursEach: 308 }, { from: '2027-03-01', method: 'paycheck', monthDay: 1, hoursEach: 338 }] },
     used: [
       { id: 'p0', date: '2026-11-13', hours: 800, full: true, groupId: 'g0', note: '' },
       { id: 'p1', date: '2026-12-04', hours: 200, full: false, groupId: 'g1', note: '' },
@@ -2432,6 +2568,12 @@ const st = {
   sheetLock: false, removing: null,
   name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
+  // Breaks and lunch move every day (Jen, Nov 29): Monday lunch at 1:00, Tuesday at 12:20.
+  dayBreaks: {
+    '2026-11-30': [{ kind: 'break1', label: 'Break', after: 100, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 120, len: 30 }, { kind: 'break2', label: 'Break', after: 375, len: 15 }],
+    '2026-12-01': [{ kind: 'break1', label: 'Break', after: 60, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 80, len: 30 }, { kind: 'break2', label: 'Break', after: 390, len: 15 }],
+  },
+  brDay: null, weekOpen: false, hoursDraft: null,
   sel: TODAY, calMonth: '2026-12', calView: 'month', marks: {}, moving: null, offerNext: null, remindersOn: true,
   add: null, pad: '', undo: null, noteFor: null,
 };
@@ -2467,7 +2609,7 @@ function itemsOn(iso) {
   if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
   else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
-  for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.who, sub: e.reason, ev: e, kind: 'event', status: st.marks[e.id] || 'planned' });
+  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e)].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
@@ -2799,23 +2941,27 @@ function comingUp() {
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-go="calendar">See the month</button><button class="btn2" data-go="add">Add</button></div></section>`;
 }
 
-function workCard(iso) {
+const breaksOn = (iso) => blocksOn(iso, st.dayBreaks, st.blocks);
+// "Break 1:00 pm · Lunch 1:00 pm – 1:30 pm · Break 6:15 pm"
+const breaksText = (sh, bl) => dayBlocks(sh, bl).map((b) => `${b.label} ${b.len >= 30 ? range12(b.start, b.end) : t12(b.start)}`).join(' · ');
+// Today's work: on Today it opens Work; on Work itself it's the same card with no arrow.
+function workCard(iso, link = true) {
   if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset.</div></div></section>`;
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso), offH = off.reduce((s, u) => s + u.hours, 0);
   if (hol) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Company holiday</div><div class="big" style="font-size:var(--text-lg)">${esc(hol.name)}</div><div class="muted">No work, and it doesn't use time off.</div></div></div></section>`;
   if (off.some((u) => u.full)) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Time off today</div><div class="big" style="font-size:var(--text-lg)">Enjoy your day!</div><div class="muted">${esc(hrs(offH))} of time off.</div></div></div></section>`;
   if (!sh) return `<section class="card"><div class="title">Off today</div></section>`;
-  const blocks = dayBlocks(sh, st.blocks);
+  const blocks = dayBlocks(sh, breaksOn(iso));
   const sun = sunset(iso), sunAt = barPosition(sh, sun);
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
-  return `<button class="card workcard" data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
-    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : 'Work today'}</div>
-    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div><span class="chev">${icon('chevron')}</span></div>
+  return `<${link ? 'button' : 'section'} class="card workcard" ${link ? 'data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"' : ''}>
+    <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'changed' ? 'Work today (changed)' : 'Work today'}</div>
+    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div>${link ? `<span class="chev">${icon('chevron')}</span>` : ''}</div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
     <div class="blocktimes">${times}</div>
     ${sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : ''}
-    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</button>`;
+</${link ? 'button' : 'section'}>`;
 }
 
 const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${st.calView === id}">${l}</button>`).join('')}</div>`;
@@ -2826,7 +2972,7 @@ function itemHtml(it) {
   const who2 = it.ev?.who || it.who;
   const when = it.time ? t12(it.time) : 'All day';
   const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(who2)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
+  const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${it.ev?.where === 'home' ? '' : it.ev?.where === 'other' && it.ev.place ? `<button class="btn2 linkbtn" data-act="directions" data-place="${esc(it.ev.place)}">${icon('pin', 22)}<span>Directions</span></button>` : c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
     ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(who2)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}` : '';
   const note = it.ev?.note ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(it.ev.note)}</div>` : '';
   const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>${it.ev.exp.some((x) => x.receipt) ? `<button class="link" data-act="receiptView" data-what="${esc(it.title)}">See the receipt</button>` : ''}` : '';
@@ -2835,16 +2981,19 @@ function itemHtml(it) {
   if (it.ev) {
     const id = it.ev.id;
     if (st.moving === id) {
-      status = `<section class="card stack" style="padding:0.8rem"><p class="label" style="margin:0">Move it to</p><div class="chips">${Array.from({ length: 8 }, (_, i) => addDays(it.ev.date, i + 1)).map((d) => `<button class="chip" data-act="moveTo" data-id="${id}" data-d="${d}">${esc(dayName(d))}</button>`).join('')}</div>
-        <button class="btn2" data-act="moveCancel">Cancel</button></section>`;
+      // A date and time picker, as in the app (Jen, Nov 29).
+      status = `<div class="stack"><p class="label" style="margin:0">Move it to</p><div class="stack" style="gap:0.5rem"><input id="movedate" type="date" class="input" value="${it.ev.date}" aria-label="New day"><input id="movetime" type="time" step="300" class="input" value="${esc(it.ev.time || '')}" aria-label="New time"></div>
+        <div class="row"><button class="btn" data-act="moveTo" data-id="${id}">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
     } else if (it.status === 'planned') {
-      status = `<div class="acts"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="moveStart" data-id="${id}">Moved it</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancelled</button></div>`;
+      // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens Reschedule and Cancel it.
+      status = `<div class="acts3"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="itemChange" data-id="${id}" aria-expanded="${st.changing === id}">Change</button><button class="btn2" data-act="note" data-id="${id}">Note</button></div>
+        ${st.changing === id ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
     } else {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
   }
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div><button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button></div>`;
-  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button></div>` : '';
+  const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
 }
 
@@ -2863,8 +3012,8 @@ function weekHtml() {
 }
 
 // Month dots, coloured by kind. A day shows one dot for each kind it has.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
-const DOT_OF = { event: 'appt', own: 'appt', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+const DOT_OF = { event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -2872,7 +3021,7 @@ S.calendar = () => {
   const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => `<div class="dow">${d.slice(0, 2)}</div>`);
   for (let i = 0; i < pad; i++) cells.push('<span class="blank"></span>');
   for (let d = 1; d <= n; d++) {
-    const iso = toISO(y, m, d), kinds = DOT_KINDS.filter((k) => itemsOn(iso).some((x) => DOT_OF[x.kind] === k.id));
+    const iso = toISO(y, m, d), kinds = DOT_KINDS.filter((k) => itemsOn(iso).some((x) => (x.rem ? 'rem' : DOT_OF[x.kind]) === k.id));
     cells.push(`<button class="${iso === TODAY ? 'today' : ''}" aria-pressed="${iso === st.sel}" data-act="pickDay" data-d="${iso}" aria-label="${esc(longDate(iso))}${kinds.length ? ': ' + kinds.map((k) => k.label.toLowerCase()).join(', ') : ''}">${d}<span class="dots3">${kinds.map((k) => `<span class="dot ${k.id}"></span>`).join('') || '<span class="dot" style="visibility:hidden"></span>'}</span></button>`);
   }
   const monthName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -2897,7 +3046,7 @@ S.add = () => {
   if (a.step === 0) {
     body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="addType" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
   } else if (a.step === 1) {
-    if (a.type === 'Type my own') {
+    if (a.type === 'Reminder') {
       body = `<label class="stack"><span class="label">What is it?</span><input id="ownTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…"></label>
         <p class="muted small">You type it once. After that it's a choice in the list.</p>
         <span class="label">How often?</span><div class="chips">${['One time', 'Every week', 'Every 2 weeks', 'Every month'].map((r) => `<button class="chip" data-act="ownRepeat" data-r="${r}" aria-pressed="${a.repeat === r}">${r}</button>`).join('')}</div>
@@ -2912,15 +3061,18 @@ S.add = () => {
     const c = CONTACTS[a.who];
     const reasons = a.type === 'Dessert delivered' ? DESSERTS : TYPES.find((t) => t.name === a.type).reasons;
     body = `${c?.last && a.type !== 'Dessert delivered' ? `<button class="btn main" data-act="same">Same as last time: ${esc(c.last.reason)}, ${esc(t12(c.last.time))}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
-      <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>`;
+      <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}" aria-pressed="${a.reason === r}">${esc(r)}</button>`).join('')}</div>
+      ${a.askWhere ? `<p class="label" style="margin:0.4rem 0 0">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="addWhere" data-v="${v}" aria-pressed="${a.where === v}">${l}</button>`).join('')}</div>
+        ${a.where === 'other' ? `<label class="stack"><span class="label">Where are you meeting?</span><input class="input" id="addPlace" value="${esc(a.place || '')}" placeholder="For example Cracker Barrel, Ooltewah"></label><button class="btn main" data-act="addPlaceNext">Next</button>` : ''}` : ''}`;
   } else if (a.step === 3) {
-    const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)).filter((d) => weekday(d) !== 6);
-    body = `<div class="chips">${days.map((d) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${esc(d === TODAY ? 'Today' : dayName(d))}</button>`).join('')}</div>
-      <p class="muted small">Saturdays are left off. Tap Calendar for a day further out.</p>`;
+    // A date picker (Jen, Nov 29), with Today and Tomorrow one tap away.
+    body = `<div class="chips">${[[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']].map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" min="${TODAY}" value="${esc(a.day || '')}"></label>
+      <button class="btn main" data-act="addDayPick">Next</button>`;
   } else if (a.step === 4) {
-    const times = ['07:00', '09:00', '09:30', '10:30', '11:00', '13:00', '14:30', '16:00', '18:00'];
     body = `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${["Doesn't repeat", 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="addRepeat" data-r="${r}" aria-pressed="${(a.series || "Doesn't repeat") === r}">${r}</button>`).join('')}</div>
-      <p class="label" style="margin:0.4rem 0 0">Tap a time to save</p><div class="chips">${times.map((t) => `<button class="chip" data-act="addTime" data-t="${t}" aria-pressed="${a.time === t}">${esc(t12(t))}</button>`).join('')}</div>`;
+      <label class="stack" style="margin-top:0.4rem"><span class="label">What time?</span><input class="input" type="time" step="300" id="addTimeIn" value="${esc(a.time || CONTACTS[a.who]?.last?.time || '09:00')}"></label>
+      <button class="btn main" data-act="addTimeSave">Save</button>`;
   } else {
     body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
       <p class="muted">${a.series && a.series !== "Doesn't repeat" ? esc(a.series) + '. ' : ''}Reminder: the day before.</p>
@@ -2931,41 +3083,115 @@ S.add = () => {
   return shell('Add', 'plus', `<main class="screen">${a.step < 5 ? `<p class="step">Step ${a.step + 1} of 5</p><h2>${steps[a.step]}</h2>` : ''}${summary}${body}${back}</main>`);
 };
 
+// Work (Jen, Nov 29): what she uses most is on top. A slim bar for this week's start (a dropdown),
+// today's work, then tiles: Breaks and lunch (daily), This week's times, Time off, Sunset almanac,
+// Your schedules (set once).
+const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
+const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+// Short day names for the week bar: "M–Th", "F", "M, W".
+const SHORT_DAY = ['Su', 'M', 'Tu', 'W', 'Th', 'F', 'Sa'];
+function shortDays(days) {
+  const runs = [];
+  for (const d of [...days].sort()) { const r = runs[runs.length - 1]; if (r && d === r[r.length - 1] + 1) r.push(d); else runs.push([d]); }
+  return runs.map((r) => (r.length >= 3 ? `${SHORT_DAY[r[0]]}–${SHORT_DAY[r[r.length - 1]]}` : r.map((d) => SHORT_DAY[d]).join(', '))).join(', ');
+}
+const weekDays = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStart(TODAY), i));
 S.work = () => {
-  const wk = weekStart(TODAY);
-  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).map((d) => {
+  const wk = weekStart(TODAY), tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
+  // Each set of hours this week, with its days in front, one line each: "M–Th 11:00 am – 8:00 pm",
+  // "F 7:00 am – 3:30 pm" (a Winter Friday, or a changed day, shows its own hours; no tags).
+  const byHours = [];
+  for (const d of weekDays()) { const sh = shiftOn(d); if (!sh) continue; const k = sh.start + sh.end; const g = byHours.find((x) => x.k === k); if (g) g.days.push(weekday(d)); else byHours.push({ k, sh, days: [weekday(d)] }); }
+  const lines = byHours.map((g) => `<span style="display:flex;gap:0.6rem;white-space:nowrap"><span style="min-width:2.6rem">${esc(shortDays(g.days))}</span><strong>${esc(range12(g.sh.start, g.sh.end))}</strong></span>`).join('');
+  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span class="stack" style="gap:0.25rem"><span class="label" style="margin:0">This week (${md(wk)}–${md(addDays(wk, 6))})</span>${lines || '<span>Off all week</span>'}</span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${st.weekOpen ? `<div class="stack" style="margin-top:0.5rem"><p class="label" style="margin:0">Which start this week?</p>${PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('')}</div>` : ''}</section>`;
+  const sh = shiftOn(TODAY), changed = weekDays().filter((d) => (st.overrides || {})[d]).length;
+  const sm = ptoSummary(), fri = addDays(TODAY, (5 - weekday(TODAY) + 7) % 7);
+  const tile = (to, ic, title, sub, wide) => `<button class="tile ${wide ? 't-teal' : 't-green'}" data-go="${to}" ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 30)}<span>${title}</span><span class="small">${sub}</span></button>`;
+  return shell('Work', 'briefcase', `<main class="screen">
+    ${bar}
+    ${workCard(TODAY, false)}
+    <div class="tiles worktiles">
+      ${tile('workBreaks', 'cup', 'Breaks and lunch', sh ? 'Change today’s, or see the week' : 'See the week', true)}
+      ${tile('workWeek', 'clock', 'This week’s times', changed ? `${changed} day${changed === 1 ? '' : 's'} changed` : 'Change a day')}
+      ${tile('timeoff', 'calendar', 'Time off', `${esc(hrs(sm.now))} now`)}
+      ${tile('workSun', 'sunset', 'Sunset almanac', `Fri ${esc(t12(sunset(fri)))}`)}
+      ${tile('workPresets', 'gear', 'Your schedules', `${PRESETS.length} schedules`)}
+    </div>
+  </main>`, 'more');
+};
+
+// Breaks and lunch, one day at a time (Jen, Nov 29). Type a time, or drag it along the bar
+// (5-minute steps). A day she hasn't changed uses the day before's.
+S.workBreaks = () => {
+  const days = weekDays().filter((d) => shiftOn(d)), day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
+  const sh = shiftOn(day), bl = breaksOn(day), placed = dayBlocks(sh, bl), span = hhmmToMinutes(sh.end) - hhmmToMinutes(sh.start);
+  const from = st.dayBreaks[day] ? null : Object.keys(st.dayBreaks).filter((d) => d < day).sort().pop();
+  const rows = bl.map((b, i) => { const at = placed.find((x) => x.kind === b.kind);
+    return `<div class="kv" style="align-items:center"><strong>${esc(b.label)}</strong><span class="row" style="flex:0 0 auto;flex-wrap:nowrap;gap:0.4rem">
+      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)">
+      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
+  const week = days.map((d) => { const s2 = shiftOn(d); return `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(dayName(d).slice(0, 3))} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(s2, breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`; }).join('');
+  return shell('Breaks and lunch', 'cup', `<main class="screen">
+    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(dayName(d).slice(0, 3)) + ' ' + md(d)}</button>`).join('')}</div>
+    <section class="card"><p class="label">${esc(dayName(day))} · ${esc(range12(sh.start, sh.end))}</p>
+      <div class="dragbar" data-span="${span}" data-day="${day}">${placed.map((b) => { const i = bl.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
+      <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
+      ${rows}
+      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(dayName(from).slice(0, 3))}’s times until you change one.` : 'Only this day changes.'}</p></section>
+    <section class="card"><p class="label">This week</p>${week}</section>
+  </main>`, 'work');
+};
+
+// This week's times: each day, and Change for that day only (a schedule, or her own hours).
+S.workWeek = () => {
+  const days = weekDays().map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
-    const pills = `${!hol && !full && sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${!hol && !full && sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${!hol && !full && off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
-    return `<div class="weekrow"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${hours}${pills}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`;
+    const pills = hol || full ? '' : `${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
+    return `<button class="evrow" data-act="changeDay" data-d="${d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''}><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(dayName(d).slice(0, 3))}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
   }).join('');
-  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(range12(p.start, p.end))} · ${esc(daysText(workDays(p)))}</button>`).join('');
-  const changed = st.changeDay && (st.overrides || {})[st.changeDay];
-  const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
-    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${changed === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
-    ${changed ? `<button class="btn2" data-act="overrideClear">Use the week’s schedule</button>` : ''}
-    <button class="btn2" data-act="ptoStart" data-d="${st.changeDay}">Take time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
-  // Breaks and lunch on a bar she can tap or drag, with buttons as well.
-  const tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
-  const bl = dayBlocks(tpl, st.blocks), span = hhmmToMinutes(tpl.end) - hhmmToMinutes(tpl.start);
-  const dragbar = `<div class="dragbar" data-span="${span}">${bl.map((b) => { const i = st.blocks.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''} ${st.blockSel === i ? 'sel' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
-    <div class="ticks" aria-hidden="true"><span>${esc(t12(tpl.start))}</span><span>${esc(t12(tpl.end))}</span></div>`;
-  const blockRows = st.blocks.map((b, i) => { const at = bl.find((x) => x.kind === b.kind); return `<div class="stack ${st.blockSel === i ? 'blocksel' : ''}" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${at ? esc(at.len >= 30 ? range12(at.start, at.end) : t12(at.start)) : 'doesn’t fit'} · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start · ${b.len} min</div>
-    <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div></div>`; }).join('');
-  const sm = ptoSummary(), f = sm.feast;
+  const cd = st.changeDay, cur = cd && (st.overrides || {})[cd], h = st.hoursDraft || {};
+  const change = cd ? `<section class="card stack"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
+    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
+    <p class="label" style="margin:0">Or type the hours</p>
+    <div class="row" style="flex-wrap:nowrap"><label class="stack" style="gap:0.2rem"><span class="small">Starts</span><input class="input" type="time" step="300" id="hStart" value="${esc(h.start || shiftOn(cd)?.start || '')}"></label>
+      <label class="stack" style="gap:0.2rem"><span class="small">Ends</span><input class="input" type="time" step="300" id="hEnd" value="${esc(h.end || shiftOn(cd)?.end || '')}"></label></div>
+    <button class="btn" data-act="hoursSave">Save these hours</button>
+    ${cur ? `<button class="link" data-act="overrideClear">Use the week’s schedule</button>` : ''}
+    <div class="row"><button class="btn2" data-act="ptoStart" data-d="${cd}">Time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></div></section>` : '';
+  return shell('This week’s times', 'clock', `<main class="screen">${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
+};
+
+// Sunset almanac, with Winter Fridays.
+S.workSun = () => {
+  const early = earliestTemplate(PRESETS);
   const alm = almanac(TODAY, 8, { sunsetFor: sunset, bufferMinutes: BUFFER, holyEves: holyDaysBetween(TODAY, addDays(TODAY, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? dayName(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(dayName(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
-  return shell('Work', 'briefcase', `<main class="screen">
-    ${workCard(TODAY).replace('data-go="work"', '')}
-    ${change}
-    <section class="card"><p class="label">This week</p>${days}</section>
-    <section class="card stack"><p class="label">Which start this week?</p><div class="stack">${weekBtns}</div></section>
-    <button class="icard" data-go="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ` · <span style="color:var(--amber)">${esc(hrs(f.short))} short</span>` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
-    <section class="card stack"><p class="label">Winter Fridays</p><p>${st.winterFridays ? 'On. Fridays use your earliest schedule, 7:00 am – 3:30 pm.' : 'Off. Fridays use the week’s schedule.'} Lifehack asks you when sunset gets early, and again in spring. Nothing changes until you say yes.</p>
-      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off' : 'Turn on'}</button></section>
-    <section class="card"><p class="label">Sunset almanac</p><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}
-      <p class="muted small">A week before a holy day, if that evening's work ends after your stop time, Today and Work ask: “Use your earliest schedule that day?”</p></section>
-    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small" style="margin-top:0">Tap one, or drag it along the bar. The buttons move it too.</p>${dragbar}${blockRows}</section>
-  </main>`, 'more');
+  return shell('Sunset almanac', 'sunset', `<main class="screen">
+    <section class="card"><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
+    <section class="card stack"><p class="label">Winter Fridays</p>
+      <p style="margin:0">${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
+      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+  </main>`, 'work');
+};
+
+// Your schedules: set once.
+S.workPresets = () => shell('Your schedules', 'gear', `<main class="screen">
+  ${PRESETS.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div><div class="muted">${esc(presetText(p))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+  <button class="btn2" data-act="addPreset">${icon('plus', 24)} Add a schedule</button></main>`, 'work');
+
+// One work schedule (the app's preset screen): start, end and days.
+S.preset = () => {
+  const p = PRESETS.find((x) => x.id === st.editPreset) || PRESETS[0];
+  return shell(p.name, 'briefcase', `<main class="screen">
+    <label class="stack"><span class="label">Starts at</span><input class="input" type="time" step="300" value="${esc(p.start || '')}"></label>
+    <label class="stack"><span class="label">Ends at</span><input class="input" type="time" step="300" value="${esc(p.end || '')}"></label>
+    <section class="card stack"><p class="label">Which days?</p>
+      <div class="days7">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>`).join('')}</div>
+      <div><strong>${esc(daysText(workDays(p)))}</strong></div></section>
+    <button class="btn main" data-go="workPresets">Done</button>
+    <button class="btn2" data-act="deletePreset">Delete this schedule</button>
+  </main>`, 'workPresets');
 };
 
 // ---------- Work → Time off (Fix 25) ----------
@@ -2985,21 +3211,26 @@ S.timeoff = () => {
   const detail = st.ptoDetail ? `<section class="card"><p class="label">${st.ptoDetail === 'feast' ? 'Up to the Feast' : 'Up to today'}</p>${ledger(s, { pay: PTO_PAY, used: st.pto.used, to: st.ptoDetail === 'feast' ? addDays(f.firstDay, -1) : TODAY }).map((r) => `<div class="kv"><span>${esc(dayName(r.date))}<br><span class="muted small">${{ start: 'What you had', accrual: s.method === 'paycheck' ? 'Paycheck' : 'Built up', yearEnd: 'Dec 31: unused time off goes away', used: 'Time off' }[r.kind]}</span></span><span style="text-align:right"><strong>${r.kind === 'start' ? '' : r.hours > 0 ? '+' : '−'}${esc(hrs(Math.abs(r.hours)))}</strong><br><span class="muted small">${esc(hrs(r.balance))}</span></span></div>`).join('')}
     <button class="btn2" data-act="ptoDetail" data-k="">Close</button></section>` : '';
   return shell('Time off', 'calendar', `<main class="screen">
-    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Time off</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
+    <button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>
+    <section class="card stack"><button class="foldrow" data-act="ptoDetail" data-k="now"><span><span class="label" style="display:block;margin:0">Available hours</span><span class="big">${esc(hrs(sm.now))} now</span></span><span class="chev">${icon('chevron')}</span></button>
       <div class="kv"><span>After your planned days</span><strong>${esc(hrs(sm.afterPlanned))}</strong></div>
       <button class="foldrow" data-act="ptoDetail" data-k="feast" style="border-top:1px solid var(--line)"><span><strong>By the Feast (${esc(dayName(f.firstDay))}): ${esc(hrs(f.before))}</strong>
         <div class="muted">${f.planned ? `Feast time off: ${f.workDays} work days · ${esc(hrs(f.uses))}. Left after: ${esc(hrs(f.left))}.` : `The Feast has ${f.workDays} work days (${esc(hrs(f.uses))}).`}</div>
         ${f.short ? `<div class="note" style="margin:0.4rem 0 0">${esc(hrs(f.short))} short.</div>` : ''}${f.estimated ? '<div class="muted small">Feast dates estimated until COGWA publishes them.</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button></section>
     ${detail}
-    <button class="btn main" data-act="ptoStart">${icon('plus', 24)} Add time off</button>
     <section class="card"><p class="label">Planned</p>${planned.length ? planned.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${taken.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${taken.length} time${taken.length === 1 ? '' : 's'} · ${esc(hrs(taken.flat().reduce((a, u) => a + u.hours, 0)))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? taken.map(groupRow).join('') : ''}</section>` : ''}
-    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(METHODS.find((m) => m.id === s.method).label)}</strong> · ${esc(hrs(s.hoursEach))} each time</div>
-      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${s.yearEnd === 'reset' ? 'Unused time off goes away Dec 31.' : `Unused time off carries over${s.carryMax != null ? `, up to ${hrs(s.carryMax)}` : ''}.`}</div>
-      <div class="muted">${st.pto.holidays.length} company holidays</div><button class="btn2" data-go="ptoSetup">Change</button></section>
+    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(ptoRateText(rateOn(s, TODAY)))}</strong></div>
+      ${ratesOf(s).filter((r) => r.from > TODAY).map((r) => `<div class="muted">From ${esc(mdy(r.from))}: ${esc(ptoRateText(r))}</div>`).join('')}
+      <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${esc({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' }[yearEndOf(s)])}</div>
+      <div class="muted">${st.pto.holidays.length} company holidays</div><button class="btn2" data-act="ptoSetupFrom" data-back="timeoff">Change</button></section>
   </main>`, 'work');
 };
 
+// Dec 31: resets, carries over up to some hours, or rolls over all of it (Jen, Nov 29).
+// "3.08 hrs each paycheck", "6.67 hrs on day 15 of each month", "80 hrs each Jan 1"
+const ptoRateText = (r) => `${hrs(r.hoursEach)} ${r.method === 'paycheck' ? 'each paycheck' : r.method === 'monthly' ? (r.monthDay === -1 ? 'on the last day of each month' : `on day ${r.monthDay || 1} of each month`) : 'each Jan 1'}`;
+const yearEndOf = (s) => (s.yearEnd !== 'carry' ? 'reset' : s.carryMax != null ? 'cap' : 'all');
 S.ptoSetup = () => {
   const s = st.pto.setup;
   const chip = (k, v, l) => `<button class="chip" data-act="ptoSet" data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${l}</button>`;
@@ -3008,15 +3239,18 @@ S.ptoSetup = () => {
       ${s.method === 'monthly' ? `<label class="stack"><span>On day</span><select class="input" id="ptoDay">${[...range1(28).map((d) => [d, String(d)]), [-1, 'The last day']].map(([v, l]) => `<option value="${v}" ${s.monthDay === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${s.method === 'paycheck' ? '<p class="muted small" style="margin:0">Uses your pay schedule (every 2 weeks on Friday), so you never type paydays.</p>' : ''}</section>
     <section class="card stack"><label class="stack"><span class="label">Hours each time</span><input class="input" id="ptoEach" inputmode="decimal" value="${s.hoursEach / 100}"></label>
-      <label class="stack"><span class="label">Hours I have now</span><input class="input" id="ptoNow" inputmode="decimal" value="${(ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0)) / 100}"><span class="muted small">From your pay stub or HR. Everything after today counts from this.</span></label>
+      <label class="stack"><span class="label">This rate starts</span><input class="input" type="date" id="ptoFrom" value="${TODAY}" min="${s.startDate}"><span class="muted small">Today, unless it changed on another day, like a work anniversary. Hours before it keep their old rate.</span></label>
+      ${ratesOf(s).length > 1 ? `<div class="stack" style="gap:0.2rem"><span class="label" style="margin:0">Your rates</span>${ratesOf(s).map((r) => `<span class="small">${esc(ptoRateText(r))}, from ${esc(mdy(r.from))}</span>`).join('')}</div>` : ''}
+      <label class="stack"><span class="label">Hours I have now</span><input class="input" id="ptoNow" inputmode="decimal" value="${(ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0)) / 100}"><span class="muted small">Change this only to match your pay stub. Then Lifehack counts from today, from your number.</span></label>
       <label class="stack"><span class="label">A full day off is</span><input class="input" id="ptoFull" inputmode="decimal" value="${s.fullDayHours / 100}"><span class="muted small">hours</span></label></section>
-    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p><div class="stack">${chip('yearEnd', 'reset', 'Unused time off goes away')}${chip('yearEnd', 'carry', 'Unused time off carries over')}</div>
-      ${s.yearEnd === 'carry' ? `<label class="stack"><span>Most it can carry over (hours, leave empty for no limit)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax == null ? '' : s.carryMax / 100}"></label>` : ''}</section>
+    <section class="card stack"><p class="label">At the end of the year (Dec 31)</p>
+      <div class="stack">${[['reset', 'Resets (lose unused)'], ['cap', 'Carry over some hours'], ['all', 'Roll over all unused']].map(([v, l]) => `<button class="chip" data-act="ptoYearEnd" data-v="${v}" aria-pressed="${yearEndOf(s) === v}">${l}</button>`).join('')}</div>
+      ${yearEndOf(s) === 'cap' ? `<label class="stack"><span>Carry over up to (hours)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax / 100}"></label>` : ''}</section>
     <section class="card stack"><p class="label">Company holidays</p><p class="muted small" style="margin:0">Days off that never use time off, from your employer's holiday calendar.</p>
       ${st.pto.holidays.map((h, i) => `<div class="kv"><span>${esc(h.name)}<br><span class="muted small">${esc(dayName(h.date))}</span></span><button class="btn2" data-act="holRemove" data-i="${i}">Remove</button></div>`).join('')}
       <input class="input" id="holName" placeholder="Name, like Labor Day"><input class="input" id="holDate" type="date"><button class="btn2" data-act="holAdd">${icon('plus', 22)} Add a holiday</button></section>
     <button class="btn main" data-act="ptoSave">Save</button>
-  </main>`, 'timeoff');
+  </main>`, st.ptoBack || 'timeoff');
 };
 
 S.ptoAdd = () => {
@@ -3084,7 +3318,7 @@ S.money = () => {
       <div class="kv"><span>In the bank</span><strong class="money">${usd0(bk.bank)}</strong></div>
       <div class="kv"><span>Owed on cards</span><strong class="money">${usd0(bk.owed)}</strong></div>
       ${bk.stale ? `<div class="note" style="margin:0">${bk.stale} account needs a look.</div>` : ''}
-      ${BANKS.some((a) => !st.bankLink[a.id]) ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
+      ${BANKS.some((a) => !linkTo(a) && !st.bankHidden[a.id]) ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
       <span class="muted small">Tap to see each account and its last charge.</span></button>`
     : `<button class="icard" data-go="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">See every bank balance and what you owe on each card, updated by itself</div></div><span class="chev">${icon('chevron')}</span></button>`}
     ${cards}
@@ -3144,13 +3378,20 @@ S.cardEdit = () => {
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
-  { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[7, 100, 'Transfer from Wells Fargo']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
+  { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
+  { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[6, 0.21, 'Interest']] },
+  { id: 'rs', name: 'Regions savings', kind: 'bank', bal: 0, tx: [] },
+  { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
+  { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
+  { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
+  { id: 'ko', name: "Kohl's ••2210", kind: 'card', bal: 0, tx: [] },
+  { id: 'tg', name: 'Target ••5531', kind: 'card', bal: 0, tx: [] },
 ];
 const bankShown = () => BANKS.filter((a) => !st.bankHidden[a.id]);
 function bankTotals() {
@@ -3158,8 +3399,14 @@ function bankTotals() {
   return { bank: sum('bank'), owed: sum('card'), stale: bankShown().filter((a) => a.stale).length };
 }
 // "Which of your accounts is this?": her paycheck accounts and her cards, or neither.
-const bankChoices = (a) => a.kind === 'bank' ? [...st.deposits.map((d) => d.name), 'Another bank account'] : [...st.bills.filter((b) => b.card).map((b) => b.name), 'Another card'];
-const bankLabel = (a) => { const l = st.bankLink[a.id]; return !l || l.startsWith('Another') ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`; };
+const BANK_GROUPS = ['Savings', 'Not in use'];
+const bankGroups = () => [...BANK_GROUPS, ...[...new Set(Object.values(st.bankLink).map((l) => l.group).filter((g) => g && !BANK_GROUPS.includes(g)))].sort()];
+const linkTo = (a) => st.bankLink[a.id]?.to || '';
+const bankLabel = (a) => { const l = linkTo(a); return !l || ['bank', 'card', 'tithe'].includes(l) ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`; };
+const bankRole = (a) => (st.deposits.some((d) => d.name === linkTo(a)) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : '');
+const titheAcct = () => BANKS.find((a) => linkTo(a) === 'tithe' && !st.bankHidden[a.id]);
+// Second tithe still to move: each paycheck since she picked the account, not yet Paid it.
+const titheOwed = () => (titheAcct() ? st.paychecks.filter((p) => p.payday >= '2026-11-01' && !st.titheMoves[p.payday]).map((p) => ({ payday: p.payday, amount: titheOf(p.total) })) : []);
 // "Looks paid": a charge in her bank with the bill's statement name, or its exact amount (Jen, Nov 29).
 function billHint(b) {
   if (!st.bankOn || b.paid) return null;
@@ -3172,7 +3419,7 @@ function billHint(b) {
 // "Looks like it came": money in to the bank account matched to that paycheck account.
 function depHint(d) {
   if (!st.bankOn) return null;
-  const a = BANKS.find((x) => st.bankLink[x.id] === d.name);
+  const a = BANKS.find((x) => linkTo(x) === d.name);
   const t = a?.tx.find((x) => x[1] > 0 && x[0] <= 3 && (d.fixed == null || Math.abs(x[1] - d.fixed) <= 1));
   return t ? { amt: t[1], ago: t[0], pending: t[3] } : null;
 }
@@ -3192,26 +3439,57 @@ S.balances = () => {
       <button class="btn main" data-act="bankConnect">Connect</button></section>
     <p class="muted small">Only your own phones can open your balances. Helpers' phones don't see them. Lifehack can only look; it can't move money.</p>
     <button class="btn2" data-go="money">Cancel</button></main>`, 'money');
-  const ask = BANKS.find((a) => !st.bankLink[a.id]);
+  // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
+  const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (a) => a.kind === tab;
+  const ask = BANKS.find((a) => a.id === st.bankAsk && !linkTo(a) && mine(a)) || BANKS.find((a) => !linkTo(a) && !st.bankHidden[a.id] && mine(a));
+  const toMatch = (k) => BANKS.filter((a) => a.kind === k && !linkTo(a) && !st.bankHidden[a.id]).length;
   const bk = bankTotals();
+  const byBal = (x, y) => y.bal - x.bal || x.name.localeCompare(y.name);
+  // A card's limit (she types it; SimpleFIN doesn't send one): a little bar of how much is used.
+  const bar = (a) => { const lim = st.bankLink[a.id]?.limit; if (a.kind !== 'card' || !lim) return ''; const pct = Math.min(100, Math.round((a.bal / lim) * 100));
+    return `<div class="stack" style="gap:0.2rem;margin-top:0.3rem"><div class="progress"><span style="width:${pct}%;${pct >= 90 ? 'background:var(--amber)' : ''}"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div></div>`; };
+  const roleText = (a) => (bankRole(a) === 'pay' ? 'Paycheck goes here' : bankRole(a) === 'tithe' ? 'Second tithe account' : '');
   const row = (a) => {
-    const open = st.bankOpen === a.id;
+    const open = st.bankOpen === a.id, lim = st.bankLink[a.id]?.limit;
     return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${a.id}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
-      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}</span><strong class="money">${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}</strong></div>
-      <div class="muted small">Last: ${txLine(a.tx[0], a.kind)}</div></button>
+      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}</strong></div>
+      ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
+      <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Fix it</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('')}
-        <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}">Which account is this?</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div></div>` : ''}</div>`;
+      ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+        ${a.kind === 'card' ? `<label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
+          <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (lim ? String(lim) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${a.id}">Save</button></div>
+          <span class="muted small">Your bank doesn't send it, so type it from your statement. Leave it empty to take it off.</span></label>` : ''}
+        <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}">${a.kind === 'bank' ? 'Change what this is' : 'Which card is this?'}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div></div>` : ''}</div>`;
   };
-  const hidden = BANKS.filter((a) => st.bankHidden[a.id]);
+  const foldRow = (key, title, list, kind) => { const open = !!st.bankFolds[key];
+    return `<button class="foldrow" data-act="bankFold" data-k="${esc(key)}" aria-expanded="${open}"><span><span class="title">${esc(title)}</span><div class="muted small">${list.length} ${kind}${list.length === 1 ? '' : 's'}${kind === 'account' ? ` · ${usd(list.reduce((t, a) => t + a.bal, 0))}` : ''}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? list.map(row).join('') : ''}`; };
+  const banks = bankShown().filter((a) => a.kind === 'bank');
+  const topBanks = [...st.deposits.map((d) => banks.find((a) => linkTo(a) === d.name)).filter(Boolean), ...banks.filter((a) => linkTo(a) === 'tithe'), ...banks.filter((a) => !bankRole(a) && !st.bankLink[a.id]?.group).sort(byBal)];
+  const groupRows = bankGroups().map((g) => [g, banks.filter((a) => !bankRole(a) && st.bankLink[a.id]?.group === g).sort(byBal)]).filter(([, l]) => l.length).map(([g, l]) => foldRow('g:' + g, g, l, 'account')).join('');
+  const cardsShown = bankShown().filter((a) => a.kind === 'card').sort(byBal), zero = cardsShown.filter((a) => !a.bal);
+  const hidden = BANKS.filter((a) => st.bankHidden[a.id] && mine(a));
+  const tile = (k, ic, title, total, owed) => `<button class="tile ${k === 'card' ? 't-yellow' : 't-green'}" data-act="bankTab" data-k="${k}" aria-pressed="${tab === k}">${icon(ic, 30)}<span>${title}</span>
+    <span class="money">${usd(total)}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to match</span>` : ''}</button>`;
+  const chip = (id, v, l, g = '') => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="${esc(g)}">${esc(l)}</button>`;
+  const askCard = !ask ? '' : ask.kind === 'card' ? `<section class="card note stack"><strong>Which card is this? ${esc(ask.name)}</strong><span class="small">Pick it once. Then Money can tell when its payment looks paid.</span>
+      <div class="chips">${st.bills.filter((b) => b.card).map((b) => chip(ask.id, b.name, b.name)).join('')}${chip(ask.id, 'card', 'Another card')}${chip(ask.id, 'bank', "It's a bank account")}</div></section>`
+    : `<section class="card note stack"><strong>What is this account? ${esc(ask.name)}</strong>
+      <p class="label" style="margin:0">My paycheck goes here</p><div class="chips">${st.deposits.map((d) => chip(ask.id, d.name, d.name)).join('')}</div>
+      <p class="label" style="margin:0">Or</p><div class="chips">${chip(ask.id, 'tithe', 'My second tithe account')}${chip(ask.id, 'bank', 'Just show it')}${chip(ask.id, 'card', "It's a card")}</div>
+      <p class="label" style="margin:0">Or put it away under a label</p>
+      <div class="chips">${bankGroups().map((g) => chip(ask.id, 'bank', g, g)).join('')}<button class="chip" data-act="bankGroupNew" data-id="${ask.id}" aria-pressed="${st.bankGroupFor === ask.id}">+ New label</button></div>
+      ${st.bankGroupFor === ask.id ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" placeholder="For example Old accounts" value="${esc(st.bankGroupText)}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${ask.id}">Save</button></div>` : ''}
+      <span class="small muted">Accounts under a label fold away at the bottom, so the ones you use stay on top. They still count in the total.</span>
+      <span class="small muted">If her paycheck went to only one account, this says "Yes, my paycheck goes here" with a button to set up the split in Settings.</span></section>`;
   return shell('Balances', 'money', `<main class="screen">
-    ${ask ? `<section class="card note stack"><strong>Which of your accounts is this? ${esc(ask.name)}</strong><span class="small">Pick it once. Then its balance shows with that account, and Money can tell when a bill looks paid.</span>
-      <div class="chips">${bankChoices(ask).map((c) => `<button class="chip" data-act="bankMatch" data-id="${ask.id}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></section>` : ''}
+    <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
+    ${askCard}
     <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
-    <section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${bankShown().filter((a) => a.kind === 'bank').map(row).join('')}</section>
-    <section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${bankShown().filter((a) => a.kind === 'card').map(row).join('')}</section>
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${topBanks.map(row).join('')}${groupRows}</section>`
+    : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Hidden accounts don't count in the totals.</p></section>` : ''}
-    <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change which account it is.</p>
+    <p class="muted small" style="margin:0">Lifehack checks your banks about 4 times a day. Tap an account for its last 10 charges, to hide it, or to change what it is. Tap a card to add its credit limit.</p>
     <button class="btn main" data-act="bankCheck">Check now</button>
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing here marks a bill paid; you still tap Mark paid. Only your own phones see your balances.</p>
     <button class="btn2" data-act="bankStop">Stop checking my banks</button>
@@ -3350,6 +3628,20 @@ function titheCard() {
   return `<button class="icard" data-go="tithes">${icon('tithe', 28)}<div class="title">Tithes</div><div><strong>${c.days}</strong> days to the Feast</div><div class="muted">Second tithe <span class="money">${usd0(sum.balance)}</span></div></button>`;
 }
 
+// Moving second tithe to its own account (Jen, Nov 29): once she picks her second tithe account
+// in Balances, each paycheck's second tithe shows here until she taps Paid it, or her bank shows
+// the money come into that account (then it's marked paid by itself, and she can say Not this one).
+function titheMoveCard() {
+  const a = titheAcct();
+  if (!a) return '';
+  const owed = titheOwed(), total = owed.reduce((t, p) => t + p.amount, 0);
+  const done = Object.entries(st.titheMoves).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 3).map(([p, m]) => `<div class="kv small"><span>Paid ${usd2(m.amount)} from your ${esc(shortDate(p))} paycheck<br><span class="muted">${m.auto ? `Your bank showed it come in ${esc(shortDate(m.on))}` : 'You marked it today'}</span></span>${m.auto ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${p}">Not this one</button>` : ''}</div>`).join('');
+  const bal = `<p class="muted small" style="margin:0">${esc(a.name)} has <span class="money">${usd2(a.bal)}</span> now.</p>`;
+  if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(a.name)}. Nothing to move right now.</p>${done}${bal}</section>`;
+  return `<section class="card stack"><p class="label">Move to ${esc(a.name)}</p><div class="amount money" style="text-align:left">${usd2(total)}</div>
+    ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDate(p.payday))} paycheck</span><span style="text-align:right"><span class="money">${usd2(p.amount)}</span><br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${p.payday}" data-amt="${p.amount}">Paid it</button></span></div>`).join('')}
+    ${done}${bal}<p class="muted small" style="margin:0">When your bank shows the money come into ${esc(a.name)}, Lifehack marks it paid by itself.</p></section>`;
+}
 S.tithes = () => {
   const sum = tSum(), ty = sum.ty, plan = tPlan(sum.year), pr = tProj(sum, plan), c = feastCountdown(tToday()), f = pr.feast;
   const { byCat } = spentBy(tExp(), c.feast.year);
@@ -3366,6 +3658,7 @@ S.tithes = () => {
   return shell('Tithes', 'tithe', `<main class="screen">
     ${st.yearNotice ? `<section class="card note stack" style="margin-top:0">${icon('tithe', 28)}<div><strong>A new tithe year started.</strong> Your second tithe carried over: <span class="money">$310.00</span>. First tithe paid starts again at $0.</div><p class="muted small" style="margin:0">Shown on Today the morning after the Last Great Day.</p><div class="row"><button class="btn" data-act="tYearNotice">OK</button></div></section>` : ''}
     <div class="row"><button class="btn2" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button><button class="btn2" data-act="tYearNotice">See a new tithe year</button></div>
+    ${titheMoveCard()}
     ${top}
     <button class="btn main" data-act="texpOpen">${icon('plus', 24)} Second tithe expense</button>
     <button class="card stack" data-go="titheHistory" style="text-align:left;width:100%"><p class="label">Second tithe</p><div class="amount money" style="text-align:left">${usd2(sum.balance)}</div>
@@ -3969,6 +4262,7 @@ S.contactEdit = () => {
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
   <button class="icard" data-go="paySetup">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks on Friday · next ${esc(longDate(st.pay.next))} · 2 accounts</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="ptoSetupFrom" data-back="settings">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">${esc(ptoRateText(rateOn(st.pto.setup, TODAY)))} · ${esc({ reset: 'Dec 31: resets', cap: `Dec 31: carries over up to ${hrs(st.pto.setup.carryMax)}`, all: 'Dec 31: all rolls over' }[yearEndOf(st.pto.setup)])}</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-act="soon" data-what="Changing the time zone">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">Eastern</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · Ooltewah, TN</div><button class="btn2" data-act="soon" data-what="Using where you are now">Use where I am now</button></section>
   <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${[10, 15, 20, 30, 45].map((m) => `<button class="chip" aria-pressed="${m === BUFFER}" data-act="noop">${m} min</button>`).join('')}</div></section>
@@ -4050,7 +4344,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -4061,6 +4355,8 @@ function render() {
 
 root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
+  if (e.target.id === 'bankGroupName') { st.bankGroupText = e.target.value; return; }
+  if (e.target.id === 'bankLimit') { st.bankLimitText = e.target.value; return; }
   if (e.target.id === 'labSearch' && st.labAdd) { st.labAdd.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFound(); return; }
   if (e.target.id === 'gItem') { st.gText = e.target.value; const box = document.getElementById('gSuggest'); if (box) box.innerHTML = gSuggestHtml(); return; }
   if (e.target.id === 'rUrl' && st.rDraft) { st.rDraft.url = e.target.value; return; }
@@ -4213,7 +4509,10 @@ root.addEventListener('click', (e) => {
     case 'askMoved': { const ev = st.events.find((x) => x.id === d.id); st.moving = ev.id; st.sel = ev.date; st.calMonth = ev.date.slice(0, 7); st.calView = 'month'; return go('calendar'); }
     case 'moveStart': st.moving = d.id; return render();
     case 'moveCancel': st.moving = null; return render();
-    case 'moveTo': { const ev = st.events.find((x) => x.id === d.id), from = ev.date; ev.date = d.d; delete st.marks[ev.id]; st.moving = null; st.sel = d.d; st.calMonth = d.d.slice(0, 7); undoBar(`Moved to ${dayName(d.d)}.`, () => { ev.date = from; st.sel = from; }); return render(); }
+    case 'moveTo': { const ev = st.events.find((x) => x.id === d.id), from = ev.date, fromT = ev.time, nd = document.getElementById('movedate')?.value, nt = document.getElementById('movetime')?.value;
+      if (!nd) return toast('Pick the new day first.');
+      ev.date = nd; if (nt) ev.time = minutesToHHMM(Math.round(hhmmToMinutes(nt) / 5) * 5); delete st.marks[ev.id]; st.moving = null; st.changing = null; st.sel = nd; st.calMonth = nd.slice(0, 7);
+      undoBar(`Moved to ${dayName(nd)}.`, () => { ev.date = from; ev.time = fromT; st.sel = from; st.calMonth = from.slice(0, 7); }); return render(); }
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
     case 'openContact': st.who = d.who; return go('contact');
@@ -4226,10 +4525,12 @@ root.addEventListener('click', (e) => {
     case 'remindToggle': st.remindersOn = !st.remindersOn; toast(st.remindersOn ? 'Reminders are on for this phone.' : 'Reminders are off for this phone.'); return render();
     case 'remindTest': return toast('In the app, a test reminder shows on this phone in a few seconds.');
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }
-    case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who} with "Hi, I have an appointment with you on ${longDate(st.sel)}."` : `In the app, this opens your email to ${c.email}.`); }
-    case 'directions': { const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
+    case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
+    case 'directions': { if (d.place) return toast(`In the app, this opens Google Maps to ${d.place}.`); const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
     case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
+    case 'editDetails': return toast('In the app, this opens its title, day, time, repeat and reminder, with Delete.');
+    case 'itemChange': st.changing = st.changing === d.id ? null : d.id; return render();
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
     case 'expense': st.expDraft = { id: d.id, kind: 'Copay', pad: '', receipt: false, back: st.screen }; return go('expAdd');
     case 'expKind': st.expDraft.kind = d.k; return render();
@@ -4244,14 +4545,18 @@ root.addEventListener('click', (e) => {
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
     case 'same': { addTap(); const l = CONTACTS[a.who].last; a.reason = l.reason; a.time = l.time; a.step = 3; a.same = true; return render(); }
-    case 'addReason': addTap(); a.reason = d.r; a.step = 3; return render();
+    case 'addReason': addTap(); a.reason = d.r; a.where = null; a.place = ''; if (ASK_WHERE.includes(d.r)) { a.askWhere = true; return render(); } a.askWhere = false; a.step = 3; return render();
+    case 'addWhere': addTap(); a.where = d.v; if (d.v === 'other') return render(); a.step = 3; return render();
+    case 'addPlaceNext': { const v = (document.getElementById('addPlace')?.value || '').trim(); if (!v) return toast('Type where you are meeting first.'); a.place = v.slice(0, 80); a.step = 3; return render(); }
+    case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same) return saveAdd(); a.step = 4; return render(); }
     case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
-    case 'addBack': a.step = a.type === 'Type my own' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
+    case 'addTimeSave': { const v = document.getElementById('addTimeIn')?.value; if (!v) return toast('Pick a time first.'); addTap(); a.time = minutesToHHMM(Math.round(hhmmToMinutes(v) / 5) * 5); return saveAdd(); }
+    case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
-    case 'week': st.weekTpl = d.id; return render();
-    case 'changeDay': st.changeDay = d.d || null; return render();
+    case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
+    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; return render();
     case 'override': st.overrides = { ...(st.overrides || {}), [st.changeDay]: d.id }; st.changeDay = null; return render();
     case 'overrideClear': { const o = { ...(st.overrides || {}) }; delete o[st.changeDay]; st.overrides = o; st.changeDay = null; return render(); }
     case 'ptoDetail': st.ptoDetail = d.k || null; return render();
@@ -4283,20 +4588,33 @@ root.addEventListener('click', (e) => {
       st.ptoAdd = null; return go('timeoff');
     }
     case 'ptoDelete': { const before = st.pto.used; st.pto.used = before.filter((u) => u.groupId !== d.g); undoBar('Deleted that time off.', () => { st.pto.used = before; }); return render(); }
+    case 'ptoSetupFrom': st.ptoBack = d.back; return go('ptoSetup');
+    case 'ptoYearEnd': { const p = st.pto.setup; p.yearEnd = d.v === 'reset' ? 'reset' : 'carry'; p.carryMax = d.v === 'cap' ? p.carryMax ?? 4000 : null; return render(); }
     case 'ptoSet': { const v = d.v; st.pto.setup[d.k] = v; return render(); }
     case 'ptoSave': {
       const s0 = st.pto.setup, val = (id) => document.getElementById(id)?.value;
       const each = parseHours(val('ptoEach')), now = parseHours(val('ptoNow')), full = parseHours(val('ptoFull'));
       if (each == null || now == null || !full) return toast('Type the hours as a number, like 6.67.');
-      Object.assign(s0, { hoursEach: each, startHours: now, startDate: TODAY, fullDayHours: full }); // today's time off still comes off
-      if (s0.method === 'monthly') s0.monthDay = Number(val('ptoDay'));
-      if (s0.yearEnd === 'carry') s0.carryMax = val('ptoMax') ? parseHours(val('ptoMax')) : null;
-      toast('Saved. Your hours count from today.'); return go('timeoff');
+      let carryMax = null;
+      if (yearEndOf(s0) === 'cap') { carryMax = parseHours(val('ptoMax') || ''); if (!(carryMax > 0)) return toast('Type how many hours can carry over, like 40.'); }
+      const nowWas = ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0);
+      const r = saveSetup(s0, { method: s0.method, monthDay: s0.method === 'monthly' ? Number(val('ptoDay')) : s0.monthDay, hoursEach: each, from: val('ptoFrom'), nowHours: now, nowWas, fullDayHours: full, yearEnd: s0.yearEnd, carryMax }, TODAY);
+      if (r.error) return toast(r.error);
+      st.pto.setup = r.setup;
+      toast(r.restart ? 'Saved. Your hours count from today.' : 'Saved.'); return go(st.ptoBack === 'settings' ? 'settings' : 'timeoff');
     }
     case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
     case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
     case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
-    case 'blockMove': { const blk = st.blocks[Number(d.i)]; blk.after = Math.max(0, blk.after + Number(d.d)); return render(); }
+    case 'editPreset': st.editPreset = d.id; return go('preset');
+    case 'addPreset': return toast('This adds Schedule E. (Sample only.)');
+    case 'presetDay': { const p = PRESETS.find((x) => x.id === st.editPreset); const set = new Set(workDays(p)); const n = Number(d.d); if (set.has(n)) set.delete(n); else set.add(n); p.days = [...set].sort(); return render(); }
+    case 'deletePreset': return toast('Deleted. A week that used it asks again. (Sample only.)');
+    case 'workWeekBar': st.weekOpen = !st.weekOpen; return render();
+    case 'brDay': st.brDay = d.d; return render();
+    case 'hoursSave': { const r = cleanHours(document.getElementById('hStart')?.value, document.getElementById('hEnd')?.value);
+      if (r.error) return toast(r.error);
+      st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); if (bill.varies || bill.card) { st.bpay = bill.id; st.pad = d.amt || ''; return go('billPay'); } bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
     case 'bpSave': { const bill = st.bills.find((x) => x.id === st.bpay); const before = bill.amt; bill.paid = TODAY; bill.amt = Number(st.pad || bill.amt); st.pad = ''; st.undo = { text: `${bill.name} paid.`, fn: () => { bill.paid = null; bill.amt = before; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return go('money'); }
     case 'moneyAhead': st.moneyAhead = !st.moneyAhead; return render();
@@ -4313,13 +4631,26 @@ root.addEventListener('click', (e) => {
     case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c.name, apr: c.apr, promo: c.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: '1234' }; return go('cardEdit'); }
     case 'kAcct': st.kdraft.acct = d.v; return render();
     case 'kSave': toast('Saved. (Sample only.)'); return go('money');
-    case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; return render();
+    case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; return render();
     case 'bankCheck': if (st.bankChecked) return toast('Checked a minute ago. You can check again in 15 minutes.'); st.bankChecked = 'just now'; toast('Checked your banks. Everything is up to date.'); return render();
     case 'bankFix': return toast('This opens SimpleFIN, where you sign in to that bank again.');
     case 'bankSite': return toast('This opens bridge.simplefin.org.');
-    case 'bankConnect': st.bankToken = ''; st.bankOn = true; st.bankHidden = {}; st.bankLink = { tr: 'Another bank account', co: 'Another card' }; toast('Connected. Your balances are in. Tell Lifehack which account each one is.'); return render();
-    case 'bankMatch': st.bankLink[d.id] = d.v; toast('Saved.'); return render();
-    case 'bankRelink': delete st.bankLink[d.id]; st.bankOpen = null; return render();
+    case 'bankConnect': st.bankToken = ''; st.bankOn = true; st.bankHidden = {}; st.bankLink = { al: { to: 'bank', group: 'Savings' }, co: { to: 'card' } }; toast('Connected. Your balances are in. Tell Lifehack which account each one is.'); return render();
+    case 'bankMatch': {
+      if (d.v === 'tithe') for (const l of Object.values(st.bankLink)) if (l.to === 'tithe') l.to = 'bank';
+      st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: d.v, group: d.g || undefined }; st.bankGroupFor = null; st.bankAsk = null;
+      toast(d.v === 'tithe' ? 'Saved. Tithes now shows how much to move here.' : d.g ? `Saved under ${d.g}.` : 'Saved.'); return render();
+    }
+    case 'bankGroupNew': st.bankGroupFor = st.bankGroupFor === d.id ? null : d.id; st.bankGroupText = ''; return render();
+    case 'bankGroupSave': { const g = st.bankGroupText.trim(); if (!g) return toast('Type a name for the label first, like Old accounts.'); st.bankLink[d.id] = { to: 'bank', group: g.slice(0, 24) }; st.bankGroupFor = null; st.bankAsk = null; toast(`Saved under ${g}.`); return render(); }
+    case 'bankTab': st.bankTab = d.k; st.bankOpen = null; st.bankLimitText = null; return render();
+    case 'bankFold': st.bankFolds[d.k] = !st.bankFolds[d.k]; return render();
+    case 'bankLimit': { const t = String(st.bankLimitText ?? document.getElementById('bankLimit')?.value ?? '').replace(/[$,\s]/g, ''); const n = Number(t);
+      if (t && !(n > 0)) return toast('Type the credit limit in dollars, like 5000.');
+      st.bankLink[d.id] = { ...(st.bankLink[d.id] || { to: 'card' }), limit: t ? n : undefined }; st.bankLimitText = null; toast(t ? `Limit saved: ${usd0(n)}.` : 'Limit taken off.'); return render(); }
+    case 'bankRelink': st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: '', group: undefined }; st.bankAsk = d.id; st.bankOpen = null; return render();
+    case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: TODAY, auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
+    case 'tMoveNot': delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = { amount: 120, on: '2026-11-14', auto: true }; }); return render();
     case 'bankHide': st.bankHidden[d.id] = true; st.bankOpen = null; toast('Hidden. It\'s at the bottom if you want it back.'); return render();
     case 'bankShow': delete st.bankHidden[d.id]; return render();
     case 'bankStop': if (!confirm('Stop checking your banks? Lifehack forgets the connection and your balances. Your SimpleFIN subscription stays until you cancel it on their site.')) return; st.bankOn = false; toast('Stopped. To stop paying SimpleFIN too, cancel it at bridge.simplefin.org, under your account.'); return go('money');
@@ -4381,21 +4712,39 @@ let drag = null;
 root.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-drag]'); if (!b) return;
   const bar = b.parentElement, i = Number(b.dataset.drag);
-  drag = { b, i, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: st.blocks[i].after, moved: false };
+  const bl = breaksOn(bar.dataset.day);
+  drag = { b, i, day: bar.dataset.day, bl, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: bl[i].after, moved: false };
   b.setPointerCapture(e.pointerId);
 });
 root.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true;
   if (!drag.moved) return;
-  const blk = st.blocks[drag.i], after = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
+  const blk = drag.bl[drag.i], after = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
   drag.now = after; drag.b.style.left = `${((after + blk.len / 2) / drag.span) * 100}%`;
 });
 root.addEventListener('pointerup', () => {
   if (!drag) return;
   const d0 = drag; drag = null;
-  if (d0.moved && d0.now != null) st.blocks[d0.i].after = d0.now;
-  st.blockSel = d0.i; render();
+  if (d0.moved && d0.now != null) setBreak(d0.day, d0.i, { after: d0.now });
+  render();
+});
+
+// Changing one block on one day: that day keeps its own copy (Monday's lunch stays put).
+function setBreak(day, i, patch) {
+  const bl = breaksOn(day).map((b) => ({ ...b }));
+  Object.assign(bl[i], patch);
+  st.dayBreaks = { ...st.dayBreaks, [day]: bl };
+}
+// Typed times (5-minute steps) and lengths on Breaks and lunch.
+root.addEventListener('change', (e) => {
+  const ds = e.target.dataset;
+  if (ds.bt != null) {
+    const bl = breaksOn(ds.day), after = afterAt(shiftOn(ds.day), e.target.value, bl[Number(ds.bt)].len);
+    if (after == null) { toast('That time is outside work that day.'); return render(); }
+    setBreak(ds.day, Number(ds.bt), { after }); return render();
+  }
+  if (ds.bl != null) { setBreak(ds.day, Number(ds.bl), { len: Number(e.target.value) }); return render(); }
 });
 
 function undoBar(text, fn) {
@@ -4417,7 +4766,7 @@ function saveContact() {
 
 function saveAdd() {
   const a = st.add;
-  if (a.type === 'Type my own') {
+  if (a.type === 'Reminder') {
     const rule = { 'Every week': { freq: 'weekly' }, 'Every 2 weeks': { freq: 'weekly', interval: 2 }, 'Every month': { freq: 'monthly' } }[a.repeat] || { freq: 'once' };
     st.own.push({ id: 'o' + Date.now(), title: a.title, rule: { ...rule, anchor: a.day }, time: a.time || '09:00' });
     a.summary = `${a.title} · ${describe(rule)}`;
@@ -4425,8 +4774,9 @@ function saveAdd() {
     st.deliveries.unshift({ date: a.day, d: a.reason, to: a.who });
     a.summary = `${a.reason} for ${a.who}`;
   } else {
-    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [] });
-    a.summary = `${a.who} · ${a.reason}`;
+    const home = AT_HOME.includes(a.reason) || a.where === 'home';
+    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home, where: a.where || null, place: a.place || '' });
+    a.summary = home ? `Reminder: ${a.reason} ${a.who}` : `${a.who} · ${a.reason}`;
   }
   a.when = `${longDate(a.day)}${a.time ? ' at ' + t12(a.time) : ''}`;
   a.step = 5; render();

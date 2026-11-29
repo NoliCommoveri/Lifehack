@@ -3,12 +3,14 @@
 // done, cancelled or moved (Fix 9).
 //
 // event = {
-//   kind: 'appointment' | 'event' | 'item',
+//   kind: 'appointment' | 'event' | 'item' (shown as Reminder: things at home, Jen, Nov 29),
 //   title, date: 'YYYY-MM-DD' (first one), time: 'HH:MM' | '' (all day),
 //   repeat: null | { freq, interval?, byMonthDay? },   // anchor is always `date`
 //   notes, remind: null | minutes before (0 = at the time; all-day: the day before at 6 pm),
 //   exceptions: [{ date, kind: 'skip' | 'override', overrideRecordId? }],
 //   marks: { 'YYYY-MM-DD': 'done' | 'cancelled' },
+//   where?: 'home' | 'theirs' | 'other', place? // an Event (a visit, a dinner): at her house (then
+//                           // it's like a Reminder), at their place, or somewhere she typed (Jen, Nov 29)
 //   contactId?,             // who it's with (a contacts record), for Call, Text and Directions
 //   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
 // }
@@ -17,9 +19,20 @@ import { addDays, weekday } from './dates.js';
 
 export const KINDS = [
   { id: 'appointment', label: 'Appointment', hint: 'Doctor, dentist, a visit' },
-  { id: 'event', label: 'Event', hint: 'Church, a birthday party, a trip' },
-  { id: 'item', label: 'Something to do', hint: 'Take out the trash, call someone' },
+  { id: 'event', label: 'Event', hint: 'Church, a visit, dinner, a trip' },
+  { id: 'item', label: 'Reminder', hint: 'Things at home: trash day, call someone' },
 ];
+
+// Where an Event is (Jen, Nov 29).
+export const WHERE = [['home', 'At my house'], ['theirs', 'At their place'], ['other', 'Somewhere else']];
+// At her house: no driving, no costs, shown like a Reminder.
+export const atHome = (ev) => ev.kind === 'item' || (ev.kind === 'event' && ev.where === 'home');
+export function whereText(ev, who = '') {
+  if (ev.kind !== 'event' || !ev.where) return '';
+  if (ev.where === 'home') return 'At my house';
+  if (ev.where === 'theirs') return who ? `At ${who.split(' ')[0]}'s` : 'At their place';
+  return ev.place ? `At ${ev.place}` : '';
+}
 
 // The repeat choices on the Add screen.
 export const REPEATS = [

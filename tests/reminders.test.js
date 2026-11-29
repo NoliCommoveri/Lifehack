@@ -25,7 +25,7 @@ test('reminders: generic text, her time zone, skipped when done or turned off', 
   const list = buildReminders(events, '2026-12-01', NY, now, 14);
   assert.deepEqual(list.map((r) => [new Date(r.at).toISOString(), r.text]), [
     ['2026-12-04T13:30:00.000Z', 'Appointment today at 10:30 am'],
-    ['2026-12-14T23:00:00.000Z', 'Something to do tomorrow'],
+    ['2026-12-14T23:00:00.000Z', 'Reminder tomorrow'],
   ]);
   assert.ok(list.every((r) => !/Patel|Trash/.test(r.text)), 'titles never leave the phone');
   assert.match(list[0].tag, /^evPatel00000-20261204$/);

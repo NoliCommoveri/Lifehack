@@ -123,6 +123,16 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
 .tile { min-height: 6.2rem; border-radius: var(--radius); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; padding: 0.6rem; text-align: center; }
 .tile .ic { color: var(--accent-deep); }
+/* A calendar item: Done, Change and Note side by side (Jen, Nov 29). */
+.acts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.acts3 > button { padding: 0 0.4rem; white-space: nowrap; }
+/* Work: the week's start as one slim bar, and the tiles under today's work. */
+.weekbar { padding: 0.3rem var(--pad); }
+.worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.worktiles .tile .small { font-weight: 400; color: var(--muted); }
+/* Balances: Accounts or Cards. The one showing gets a ring. */
+.banktiles .tile { min-height: 5.4rem; gap: 0.2rem; border: 3px solid transparent; }
+.banktiles .tile[aria-pressed="true"] { border-color: var(--accent); }
 .t-green { background: var(--tint-green); } .t-purple { background: var(--tint-purple); } .t-yellow { background: var(--tint-yellow); } .t-teal { background: var(--tint-teal); }
 .soon { display: inline-block; font-size: var(--text-sm); font-weight: 700; color: var(--muted); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.05rem 0.55rem; }
 .empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2rem 1rem; }
@@ -211,7 +221,12 @@ textarea.input { min-height: 6rem; padding: 0.6rem 0.8rem; font-size: var(--text
 .wkadd { min-width: var(--tap); padding: 0; display: flex; align-items: center; justify-content: center; }
 
 /* Contacts: Call, Text, Email, Directions and portal buttons are real links */
-.linkgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.linkgrid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Call, Text, Email, Directions: icons only, side by side (Jen, Nov 29). The word stays for screen readers. */
+.linkgrid .linkbtn { padding: 0; }
+.linkgrid .linkbtn svg { width: 1.7rem; height: 1.7rem; }
+.linkgrid .linkbtn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .linkbtn { display: flex; align-items: center; justify-content: center; gap: 0.45rem; text-decoration: none; }
 .linkbtn.portal { justify-content: flex-start; padding: 0.5rem 1rem; text-align: left; }
 .linkbtn .host { display: block; font-weight: 400; font-size: var(--text-sm); color: var(--muted); word-break: break-all; }
@@ -304,14 +319,15 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .rdgopen { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0 0 0.6rem; }
 .rdgopen .btn2 { flex: 0 0 auto; padding: 0 1rem; }
 /* Calendar: dots coloured by kind, and a key under the month. */
-:root { --dot-appt: var(--accent); --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
-:root[data-theme="dark"] { --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
+:root { --dot-appt: var(--accent); --dot-rem: #6B7A2E; --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
+:root[data-theme="dark"] { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
 .month .dots3 { display: flex; gap: 0.15rem; justify-content: center; min-height: 0.4rem; }
 .month .dot.appt, .dotkey .dot.appt { background: var(--dot-appt); }
 .month .dot.bill, .dotkey .dot.bill { background: var(--dot-bill); }
 .month .dot.bday, .dotkey .dot.bday { background: var(--dot-bday); }
 .month .dot.holy, .dotkey .dot.holy { background: var(--dot-holy); }
+.month .dot.rem, .dotkey .dot.rem { background: var(--dot-rem); }
 .dotkey { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: var(--text-sm); color: var(--muted); }
 .dotkey > span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .dotkey .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
