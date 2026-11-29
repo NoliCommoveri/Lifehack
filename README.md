@@ -163,8 +163,13 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **First, next session: the Tithes calculator in the prototype.** The app has it (top of Tithes: "For 11/27 payday, your direct deposit events appeared", each deposit within 2 days with its 10%, the editable **Tithe due**, then **First tithe** with **Sent** and **Second tithe** showing what came into her tithe account, with a warning if it differs, or **Sent**; tiles below). The prototype still shows the older Tithes tiles; build it there to match before anything else.
-- **Planned Nov 29, waiting on Jen's OK:** checks and pending charges taken off what she can spend, envelope history with notes, and money as one connected picture (`docs/MONEY-PROFILE-PLAN.md`); **My Collection** with photos, buckets, tags and book scanning (`docs/COLLECTION-PLAN.md`). Each plan ends with questions for Jen.
+- **Money as one picture and My Collection, in 6 sessions** (Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there and in `docs/COLLECTION-PLAN.md`):
+  1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29).
+  2. Mark a bill paid by check; all her accounts, cards and envelopes in one list; what she can spend until payday; payoff from the real card balance.
+  3. My Collection: items with photos, buckets, tags, search in the store.
+  4. My Collection: scan a book, the Gifts line on Birthdays, Given.
+  5. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
+  6. Paid with on every expense; Money at a glance.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
 - **The one card that didn't connect** in SimpleFIN's test (Nov 29): Plaid, or that card's alert emails (`docs/BANK-BALANCES-PLAN.md`, sections 9 and 10). Jen to say which card it is.
