@@ -2422,6 +2422,8 @@ const CONTACTS = {
   'Cousin Beth': { kind: 'Family', sub: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
   'Joan next door': { kind: 'Family', sub: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
 };
+// Reasons she does at home, so they're Reminders, not appointments (Jen, Nov 29).
+const AT_HOME = ['Call'];
 const TYPES = [
   { name: 'Doctor', ic: 'heart', tint: 't-teal', reasons: ['Checkup', 'Follow-up', 'Lab work', 'Eye exam', 'Shots'] },
   { name: 'Home upkeep', ic: 'home', tint: 't-yellow', reasons: ['Quarterly spray', 'Tune-up', 'Repair', 'Estimate'] },
@@ -2583,7 +2585,7 @@ function itemsOn(iso) {
   if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work' });
   else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work' });
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work' });
-  for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.who, sub: e.reason, ev: e, kind: 'event', status: st.marks[e.id] || 'planned' });
+  for (const e of st.events.filter((e) => e.date === iso)) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: e.home ? 'Reminder' : e.reason, ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own' });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill' });
@@ -2957,6 +2959,8 @@ function itemHtml(it) {
     if (st.moving === id) {
       status = `<section class="card stack" style="padding:0.8rem"><p class="label" style="margin:0">Move it to</p><div class="chips">${Array.from({ length: 8 }, (_, i) => addDays(it.ev.date, i + 1)).map((d) => `<button class="chip" data-act="moveTo" data-id="${id}" data-d="${d}">${esc(dayName(d))}</button>`).join('')}</div>
         <button class="btn2" data-act="moveCancel">Cancel</button></section>`;
+    } else if (it.status === 'planned' && it.rem) {
+      status = `<div class="row"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="moveStart" data-id="${id}">Moved it</button></div>`;
     } else if (it.status === 'planned') {
       status = `<div class="acts"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="moveStart" data-id="${id}">Moved it</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancelled</button></div>`;
     } else {
@@ -2964,7 +2968,7 @@ function itemHtml(it) {
     }
   }
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div><button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button></div>`;
-  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button><button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button></div>` : '';
+  const more = it.ev ? `<div class="row"><button class="btn2" data-act="note" data-id="${it.ev.id}">${it.ev.note ? 'Edit note' : '+ Note'}</button>${it.rem ? '' : `<button class="btn2" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`}</div>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
 }
 
@@ -2992,7 +2996,7 @@ S.calendar = () => {
   const cells = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => `<div class="dow">${d.slice(0, 2)}</div>`);
   for (let i = 0; i < pad; i++) cells.push('<span class="blank"></span>');
   for (let d = 1; d <= n; d++) {
-    const iso = toISO(y, m, d), kinds = DOT_KINDS.filter((k) => itemsOn(iso).some((x) => DOT_OF[x.kind] === k.id));
+    const iso = toISO(y, m, d), kinds = DOT_KINDS.filter((k) => itemsOn(iso).some((x) => (x.rem ? 'rem' : DOT_OF[x.kind]) === k.id));
     cells.push(`<button class="${iso === TODAY ? 'today' : ''}" aria-pressed="${iso === st.sel}" data-act="pickDay" data-d="${iso}" aria-label="${esc(longDate(iso))}${kinds.length ? ': ' + kinds.map((k) => k.label.toLowerCase()).join(', ') : ''}">${d}<span class="dots3">${kinds.map((k) => `<span class="dot ${k.id}"></span>`).join('') || '<span class="dot" style="visibility:hidden"></span>'}</span></button>`);
   }
   const monthName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
@@ -4736,8 +4740,9 @@ function saveAdd() {
     st.deliveries.unshift({ date: a.day, d: a.reason, to: a.who });
     a.summary = `${a.reason} for ${a.who}`;
   } else {
-    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [] });
-    a.summary = `${a.who} · ${a.reason}`;
+    const home = AT_HOME.includes(a.reason);
+    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home });
+    a.summary = home ? `Reminder: ${a.reason} ${a.who}` : `${a.who} · ${a.reason}`;
   }
   a.when = `${longDate(a.day)}${a.time ? ' at ' + t12(a.time) : ''}`;
   a.step = 5; render();

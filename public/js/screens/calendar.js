@@ -199,7 +199,9 @@ export function eventHtml() {
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
     ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>
     ${contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : ''}`;
-  const costs = eventExpensesHtml(r.id, date, ev.title);
+  // A Reminder is something at home (Jen, Nov 29): no expenses, and no Cancelled.
+  const home = ev.kind === 'item';
+  const costs = home ? '' : eventExpensesHtml(r.id, date, ev.title);
   if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
   if (st.moving) {
     const m = st.moveDraft;
@@ -212,7 +214,7 @@ export function eventHtml() {
   }
   const acts = status === 'planned'
     ? `<button class="btn main" data-act="occDone" data-id="${id}" data-d="${date}">Done</button>
-       <div class="row"><button class="btn2" data-act="occMove">Moved it</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancelled</button></div>`
+       <div class="row"><button class="btn2" data-act="occMove">Moved it</button>${home ? '' : `<button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancelled</button>`}</div>`
     : `<button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button>`;
   const del = ev.repeat
     ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
