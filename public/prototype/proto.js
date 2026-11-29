@@ -1540,8 +1540,8 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
 S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
   <div class="card stack"><p class="label">Lifehack recovery key</p>
     <div class="recovery">${'K7M2 9QXP 4RTV H8NC 2WFJ 6YBD Q3SA M5EG 7KPX R9VT 1NHC 8DJW 4ZQF'.split(' ').map((g) => `<span>${g}</span>`).join('')}</div>
-    <div class="center muted small" style="border:2px dashed var(--line);border-radius:12px;padding:2.5rem 0">Square code for a new phone to scan</div>
-    <p class="small center">A new phone can scan this square instead of typing the letters.</p>
+    <div class="center muted small" style="border:2px dashed var(--line);border-radius:12px;padding:2.5rem 0">QR code for a new phone to scan</div>
+    <p class="small center">A new phone can scan this QR code instead of typing the letters.</p>
     <p class="small">Printed ${esc(longDate(TODAY))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
   <p class="small muted">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
   <button class="btn main" data-act="soon" data-what="Printing">Print this sheet</button>
@@ -1561,7 +1561,7 @@ S.removeSheet = () => {
   return shell('Remove a phone', 'phone', `<main class="screen"><h2>Scan your recovery sheet once</h2>
     <p>Removing ${esc(d.name)} locks your information with a new key. Your recovery sheet has to open the new key too, so scan it now. You only do this once.</p>
     <textarea class="input" rows="4" style="min-height:7rem;padding:0.6rem" aria-label="Recovery key" placeholder="Or type the letters and numbers on your sheet"></textarea>
-    <button class="btn2" data-act="devSheet">Scan the square on my sheet</button>
+    <button class="btn2" data-act="devSheet">Scan the QR code on my sheet</button>
     <button class="btn main" data-act="devSheet">Remove ${esc(d.name)}</button>
     <button class="btn2" data-go="devices">Cancel</button></main>`, 'devices');
 };

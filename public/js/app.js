@@ -486,7 +486,7 @@ function screenHtml() {
     case 'join':
       return `<main class="screen"><h1>Bring Lifehack to this phone</h1>
         <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
-        <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its square.</div></div><span class="chev">${icon('chevron')}</span></button>
+        <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
         <button class="icard" data-act="go" data-to="restoreSheet">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
         <button class="btn2" data-act="go" data-to="welcome">Back</button></main>`;
     case 'joinCode':
@@ -495,7 +495,7 @@ function screenHtml() {
         <input id="code" class="input" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="For example K7M2 9QXP" value="${esc(st.codeText || '')}" aria-label="Code from your other phone">
         ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
         <button class="btn main" data-act="claim">Continue</button>
-        ${canScan() ? '<button class="btn2" data-act="scan" data-for="code">Scan the square instead</button>' : ''}
+        ${canScan() ? '<button class="btn2" data-act="scan" data-for="code">Scan the QR code instead</button>' : ''}
         <button class="btn2" data-act="go" data-to="join">Back</button></main>`;
     case 'joinWait':
       return joinWaitHtml();
@@ -600,7 +600,7 @@ function screenHtml() {
 function sheetInput() {
   return `<textarea id="rk" class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false" aria-label="Recovery key">${esc(st.rkText || '')}</textarea>
     ${st.msg ? `<p class="${st.msgOk ? 'ok' : 'bad'}">${esc(st.msg)}</p>` : ''}
-    ${canScan() ? '<button class="btn2" data-act="scan" data-for="rk">Scan the square on my sheet</button>' : ''}`;
+    ${canScan() ? '<button class="btn2" data-act="scan" data-for="rk">Scan the QR code on my sheet</button>' : ''}`;
 }
 
 function joinWaitHtml() {
@@ -656,7 +656,7 @@ function inviteHtml() {
   const link = location.origin + location.pathname + '#pair=' + inv.code;
   return `<main class="screen">
     <section class="card stack"><p class="label">On the other phone</p>
-      <p>Point its camera at this square and tap the link. Or open Chrome, go to <strong>${esc(location.host)}</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
+      <p>Scan this QR code using its camera or a dedicated QR app, and tap the link. Or open Chrome, go to <strong>${esc(location.host)}</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
       ${qrSvg(link, 'Code for adding a phone')}
       <div class="bigcode">${esc(inv.code.slice(0, 4) + ' ' + inv.code.slice(4))}</div>
       <p class="small muted">Works once, for 15 minutes. Waiting for the other phone…</p></section>
@@ -704,8 +704,8 @@ function recoveryHtml() {
   const groups = st.recoveryText.split(' ').map((g) => `<span>${esc(g)}</span>`).join('');
   return `<main class="screen"><h1>Your recovery sheet</h1>
     <div class="card stack"><p class="label">Lifehack recovery key</p><div class="recovery">${groups}</div>
-      ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a square code')}
-      <p class="small center">A new phone can scan this square instead of typing the letters.</p>
+      ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a QR code')}
+      <p class="small center">A new phone can scan this QR code instead of typing the letters.</p>
       <p class="small">Printed ${esc(longDate(today()))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
     <p class="small muted noprint">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
     <button class="btn main noprint" data-act="print">Print this sheet</button>
@@ -1149,10 +1149,10 @@ root.addEventListener('click', async (e) => {
     if (act === 'setupRetry') return finishSetup(st.newPin);
     if (act === 'setupCancel') { st.made = null; st.newPin = ''; return set({ screen: 'welcome', msg: '' }); }
     if (act === 'scan') {
-      const text = await scanQr(b.dataset.for === 'rk' ? 'Point the camera at the square on your recovery sheet.' : 'Point the camera at the square on your other phone.');
+      const text = await scanQr(b.dataset.for === 'rk' ? 'Point the camera at the QR code on your recovery sheet.' : 'Point the camera at the QR code on your other phone.');
       if (!text) return;
       if (b.dataset.for === 'code') st.codeText = /#pair=([A-Za-z0-9]+)/.exec(text)?.[1] || text;
-      else { try { st.rkText = account.readSheet(text) && text.replace(/^LIFEHACK-RECOVERY:/, '').match(/.{1,4}/g).join(' '); } catch { return set({ msg: "That square isn't a Lifehack recovery sheet." }); } }
+      else { try { st.rkText = account.readSheet(text) && text.replace(/^LIFEHACK-RECOVERY:/, '').match(/.{1,4}/g).join(' '); } catch { return set({ msg: "That QR code isn't a Lifehack recovery sheet." }); } }
       return set({ msg: '' });
     }
     if (act === 'claim') {
@@ -1197,7 +1197,7 @@ root.addEventListener('click', async (e) => {
       return removeWithNewKey(d);
     }
     if (act === 'removeSheetGo') {
-      if (!(st.rkText || '').trim()) return set({ msg: 'Scan the square on your sheet, or type its letters and numbers.', msgOk: false });
+      if (!(st.rkText || '').trim()) return set({ msg: 'Scan the QR code on your sheet, or type its letters and numbers.', msgOk: false });
       return removeWithNewKey(st.removing, st.rkText);
     }
     if (act === 'testSheet') {
