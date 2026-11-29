@@ -666,8 +666,15 @@ const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 const weekDays = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStart(TODAY), i));
 S.work = () => {
   const wk = weekStart(TODAY), tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
-  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span><span class="label" style="display:block;margin:0">This week (${md(wk)}–${md(addDays(wk, 6))}) starts</span><strong>${esc(presetText(tpl))}</strong></span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
-    ${st.weekOpen ? `<div class="stack" style="margin-top:0.5rem">${PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('')}</div>` : ''}</section>`;
+  // The days on the week's schedule, and any day this week with other hours (a Winter Friday or
+  // a changed day), so the bar always agrees with today's card.
+  const wkDays = weekDays().map((d) => ({ d, sh: shiftOn(d) })).filter((x) => x.sh);
+  const onTpl = wkDays.filter((x) => x.sh.why === 'week').map((x) => weekday(x.d));
+  const other = wkDays.filter((x) => x.sh.why !== 'week').map((x) => `<div class="small">${esc(dayName(x.d).slice(0, 3))}: ${esc(range12(x.sh.start, x.sh.end))} <span class="muted">· ${x.sh.why === 'winter' ? 'Winter Friday' : 'Changed'}</span></div>`).join('');
+  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span class="stack" style="gap:0.3rem"><span class="label" style="margin:0">This week (${md(wk)}–${md(addDays(wk, 6))})</span>
+      <span class="chip" aria-pressed="true" style="display:inline-flex;align-items:center;align-self:flex-start;min-height:2.5rem;font-weight:700">${esc(range12(tpl.start, tpl.end))}</span>
+      ${onTpl.length ? `<span class="small">${esc(daysText(onTpl))}</span>` : ''}${other}</span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${st.weekOpen ? `<div class="stack" style="margin-top:0.5rem"><p class="label" style="margin:0">Which start this week?</p>${PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('')}</div>` : ''}</section>`;
   const sh = shiftOn(TODAY), changed = weekDays().filter((d) => (st.overrides || {})[d]).length;
   const sm = ptoSummary(), fri = addDays(TODAY, (5 - weekday(TODAY) + 7) % 7);
   const tile = (to, ic, title, sub, wide) => `<button class="tile ${wide ? 't-teal' : 't-green'}" data-go="${to}" ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 30)}<span>${title}</span><span class="small">${sub}</span></button>`;
