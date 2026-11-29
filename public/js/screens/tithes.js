@@ -82,6 +82,8 @@ const pcList = () => Object.values(st.paychecks || {});
 // What she holds for second tithe (Jen, Nov 29): her second tithe accounts' balances plus her
 // second tithe cash. Null where a balance isn't known (a helper's phone): then the running number.
 const heldNow = () => tithes.heldFor({ accounts: titheAccounts().map((a) => ({ label: a.label || 'Your second tithe account', balance: a.balance })), cash: titheEnvelopes() });
+// Money's Tithes tile: her second tithe now, or null before she starts Tithes.
+export const secondTitheNow = () => (st.titheSetup ? titheNow().balance : null);
 const titheNow = () => tithes.titheSummary({ today: today(), setup: st.titheSetup, paychecks: pcList(), expenses: expList(), firstPayments: (st.titheFirst || []).map((r) => r.data), held: heldNow() });
 // "In Chime Savings ••4002 and $200 cash"
 const heldText = (h) => {

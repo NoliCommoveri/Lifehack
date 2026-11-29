@@ -380,3 +380,54 @@ body { overflow-wrap: break-word; }
 .tithepair .big { min-width: 0; max-width: 100%; white-space: nowrap; font-size: min(var(--text-xl), 6.5vw); }
 .tithepair .btn { padding: 0 0.4rem; overflow-wrap: normal; }
 html, body { overflow-x: clip; }
+/* ---------- Big text (Jen, Nov 29) ----------
+   Each screen is measured in text units, so these follow her phone's text size, not the
+   screen: at normal text on her Samsung the screen is about 18 text-widths wide; from about
+   115% text it's under 16, and two-across layouts go one under the other instead of breaking
+   words into pieces ("Mone y", "Intern et", "Taberna cles"). */
+.screen { container-type: inline-size; }
+.moneytiles .tile, .worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.moneytiles .tile .small { font-weight: 400; color: var(--muted); }
+.tile > span, .tile { overflow-wrap: break-word; }
+.foldrow > span:first-child { min-width: 0; flex: 1; }
+.greet h2 { overflow-wrap: normal; }
+.workcard > .row > div { min-width: 0; }
+@container (max-width: 16rem) {
+  /* Tiles (Money, Work, Tithes, More): one under the other, as wide rows, icon on the left. */
+  .tiles, .grid2 { grid-template-columns: 1fr; }
+  .tiles .tile { display: grid; grid-template-columns: auto 1fr; column-gap: 0.8rem; row-gap: 0.1rem; justify-items: start; align-content: center; text-align: left; min-height: var(--tap); padding: 0.6rem var(--pad); }
+  .tiles .tile > .ic { grid-row: span 3; align-self: center; }
+  .banktiles .tile > .ic { grid-row: span 2; }
+  /* Buttons side by side (Moved it · Cancelled; Done · Change · Note): each its own line. */
+  .row > .btn, .row > .btn2 { flex: 1 1 100%; }
+  .acts3 { grid-template-columns: 1fr; }
+  #dayList > .row { flex-wrap: wrap !important; }
+  /* A bill's Mark paid goes under the bill, full width. */
+  .billrow { flex-wrap: wrap; }
+  .billrow .body { flex-basis: 100%; }
+  .billrow .btn { width: 100%; }
+  /* Headings a little smaller, so one word fits on a line. */
+  .greet h2 { font-size: min(var(--text-xl), 7.5vw); }
+  .monthnav h2 { font-size: min(var(--text-lg), 5.5vw); overflow-wrap: normal; }
+  .tithepair .big { font-size: min(var(--text-xl), 7vw); }
+  /* The month: seven narrow columns, so the day letters and numbers stay small. */
+  .month { gap: 0.1rem; }
+  .month .dow { font-size: min(var(--text-sm), 3.6vw); overflow-wrap: normal; }
+  .month .num { font-size: min(var(--text), 4.4vw); }
+  .month button { min-height: 2.4rem; }
+  .monthnav .btn2 { min-width: 56px; }
+  .acts { grid-template-columns: 1fr; }
+  /* A list row (an envelope, a book, a calendar item): the name gets the line's room, and the
+     amount moves under it, on the right, when they don't both fit. */
+  .evrow { flex-wrap: wrap; row-gap: 0.2rem; }
+  .evrow .what { flex: 1 1 8rem; overflow-wrap: normal; }
+  .evrow .what + .money { margin-left: auto; }
+  /* Work's week bar: the hours wrap under the days instead of running off the side. */
+  .weekbar .stack > span { white-space: normal !important; flex-wrap: wrap; }
+}
+/* An account with every bill paid folds to one line; tapping it opens the card again. */
+button.card.paidfold { background: var(--surface); border: 1px solid var(--line); padding: var(--pad); }
+/* The title bar with big text: Help and the back arrow keep their 56-pixel tap size but stop
+   growing with the text, so the title has room and "Money" never breaks into "Mone y". */
+.bar .barbtn { padding: 0 0.5rem; font-size: min(var(--text), 5vw); }
+.bar .barbtn.plain { min-width: 56px; }

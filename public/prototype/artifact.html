@@ -383,6 +383,57 @@ body { overflow-wrap: break-word; }
 .tithepair .big { min-width: 0; max-width: 100%; white-space: nowrap; font-size: min(var(--text-xl), 6.5vw); }
 .tithepair .btn { padding: 0 0.4rem; overflow-wrap: normal; }
 html, body { overflow-x: clip; }
+/* ---------- Big text (Jen, Nov 29) ----------
+   Each screen is measured in text units, so these follow her phone's text size, not the
+   screen: at normal text on her Samsung the screen is about 18 text-widths wide; from about
+   115% text it's under 16, and two-across layouts go one under the other instead of breaking
+   words into pieces ("Mone y", "Intern et", "Taberna cles"). */
+.screen { container-type: inline-size; }
+.moneytiles .tile, .worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.moneytiles .tile .small { font-weight: 400; color: var(--muted); }
+.tile > span, .tile { overflow-wrap: break-word; }
+.foldrow > span:first-child { min-width: 0; flex: 1; }
+.greet h2 { overflow-wrap: normal; }
+.workcard > .row > div { min-width: 0; }
+@container (max-width: 16rem) {
+  /* Tiles (Money, Work, Tithes, More): one under the other, as wide rows, icon on the left. */
+  .tiles, .grid2 { grid-template-columns: 1fr; }
+  .tiles .tile { display: grid; grid-template-columns: auto 1fr; column-gap: 0.8rem; row-gap: 0.1rem; justify-items: start; align-content: center; text-align: left; min-height: var(--tap); padding: 0.6rem var(--pad); }
+  .tiles .tile > .ic { grid-row: span 3; align-self: center; }
+  .banktiles .tile > .ic { grid-row: span 2; }
+  /* Buttons side by side (Moved it · Cancelled; Done · Change · Note): each its own line. */
+  .row > .btn, .row > .btn2 { flex: 1 1 100%; }
+  .acts3 { grid-template-columns: 1fr; }
+  #dayList > .row { flex-wrap: wrap !important; }
+  /* A bill's Mark paid goes under the bill, full width. */
+  .billrow { flex-wrap: wrap; }
+  .billrow .body { flex-basis: 100%; }
+  .billrow .btn { width: 100%; }
+  /* Headings a little smaller, so one word fits on a line. */
+  .greet h2 { font-size: min(var(--text-xl), 7.5vw); }
+  .monthnav h2 { font-size: min(var(--text-lg), 5.5vw); overflow-wrap: normal; }
+  .tithepair .big { font-size: min(var(--text-xl), 7vw); }
+  /* The month: seven narrow columns, so the day letters and numbers stay small. */
+  .month { gap: 0.1rem; }
+  .month .dow { font-size: min(var(--text-sm), 3.6vw); overflow-wrap: normal; }
+  .month .num { font-size: min(var(--text), 4.4vw); }
+  .month button { min-height: 2.4rem; }
+  .monthnav .btn2 { min-width: 56px; }
+  .acts { grid-template-columns: 1fr; }
+  /* A list row (an envelope, a book, a calendar item): the name gets the line's room, and the
+     amount moves under it, on the right, when they don't both fit. */
+  .evrow { flex-wrap: wrap; row-gap: 0.2rem; }
+  .evrow .what { flex: 1 1 8rem; overflow-wrap: normal; }
+  .evrow .what + .money { margin-left: auto; }
+  /* Work's week bar: the hours wrap under the days instead of running off the side. */
+  .weekbar .stack > span { white-space: normal !important; flex-wrap: wrap; }
+}
+/* An account with every bill paid folds to one line; tapping it opens the card again. */
+button.card.paidfold { background: var(--surface); border: 1px solid var(--line); padding: var(--pad); }
+/* The title bar with big text: Help and the back arrow keep their 56-pixel tap size but stop
+   growing with the text, so the title has room and "Money" never breaks into "Mone y". */
+.bar .barbtn { padding: 0 0.5rem; font-size: min(var(--text), 5vw); }
+.bar .barbtn.plain { min-width: 56px; }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
@@ -2652,6 +2703,7 @@ const P = {
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   sunset: '<path d="M3 18h18M5 21h14"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3M4.9 10.9l2 2M19.1 10.9l-2 2M2 14h2M20 14h2"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  card: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10.5h18M7 15h4"/>',
   cup: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
@@ -2796,7 +2848,7 @@ const st = {
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
   // Matched to her bank accounts, so each shows the bank's own name (Jen, Nov 29).
   deposits: [{ id: 'a', name: 'Chime', acct: 'ch', before: 2, fixed: 400 }, { id: 'b', name: 'Wells Fargo checking', acct: 'wf', before: 1, fixed: null }],
-  got: {}, moneyAhead: false, depPreview: false, bpay: null, bdraft: null, kdraft: null,
+  got: {}, paidOpen: {}, depPreview: false, bpay: null, bdraft: null, kdraft: null,
   // Bank balances (Phase 9): connected, which of her accounts each one is, and the one still to ask about.
   // Each: { to: a paycheck account's name | 'tithe' | 'bank' | a card's name | 'card', group (a label it folds under), limit (a card's, typed) }
   // (Jen, Nov 29: she has 8 bank accounts, several at $0; two get her paycheck, one is her second tithe account.)
@@ -3361,8 +3413,8 @@ S.calendar = () => {
   const items = itemsOn(st.sel).map(itemHtml).join('') || '<p class="muted">Nothing on this day.</p>';
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
     <section class="card stack">
-      <div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="month" data-d="-1" aria-label="Previous month">${icon('back')}</button>
-        <h2 style="text-align:center;margin:0">${esc(monthName)}</h2><button class="btn2" style="flex:0" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
+      <div class="monthnav"><button class="btn2" data-act="month" data-d="-1" aria-label="Previous month">${icon('back')}</button>
+        <h2>${esc(monthName)}</h2><button class="btn2" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells.join('')}</div>
       <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div></section>
     <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2><button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">+ Day note</button></div>${st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
@@ -3627,24 +3679,32 @@ function depositPrompts() {
 // One line and one bar for an account: "$35 of $95 paid", and what's still due.
 const paidBar = (v) => `<div class="paidbar"><div class="kv" style="border:0;padding:0"><span><strong class="money">${usd0(v.paid)}</strong> of <span class="money">${usd0(v.due)}</span> paid</span>${v.still ? `<span class="money">${usd0(v.still)} still due</span>` : '<span class="pill paid">All paid</span>'}</div>
   <div class="progress" role="img" aria-label="${usd0(v.paid)} of ${usd0(v.due)} paid"><span style="width:${v.due ? Math.round((v.paid / v.due) * 100) : 100}%"></span></div></div>`;
+// One bill row: Mark paid on this pay period; on the next one it only shows.
+function billRowP(r, ahead = false) {
+  const b = r.b, late = r.state === 'late';
+  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
+  const h = r.state === 'paid' || ahead ? null : billHint(b);
+  return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
+    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Looks paid:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}. Mark paid?</div>` : ''}</div>
+    ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}"` : ''}>Mark paid</button>`}</div>`;
+}
+// Money's tiles (Jen, Nov 29): two across, or one under the other as wide rows with big text.
+const mTile = (attrs, ic, title, sub, cls = 't-green') => `<button class="tile ${cls}" ${attrs}>${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${sub}</span></button>`;
+// Money, tidied (Jen, Nov 29): Balances, then tiles, then each account's bills with Mark paid.
 S.money = () => {
-  const ahead = st.moneyAhead, views = st.deposits.map((d) => acctView(d, ahead));
-  const row = (r) => {
-    const b = r.b, late = r.state === 'late';
-    const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
-    const h = r.state === 'paid' || ahead ? null : billHint(b);
-    return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
-      ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Looks paid:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}. Mark paid?</div>` : ''}</div>
-      ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}"` : ''}>Mark paid</button>`}</div>`;
-  };
-  const shown = new Set(views.flatMap((v) => v.rows.map((r) => r.b.id)));
-  const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid).sort((x, y) => x.due.localeCompare(y.due));
-  const cards = views.map((v) => `<section class="card stack"><p class="label">${ahead ? 'Next pay period · ' : ''}${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))}${ahead ? '' : ` (${daysBetween(TODAY, v.arrive)} days)`}</p>
-      ${ahead ? `<div class="muted small">${esc(dayName(v.from))} to ${esc(dayName(v.end))}</div>` : ''}
-      ${ahead ? `<div class="kv total"><span>Due</span><span class="money">${usd0(v.due)}</span></div>` : paidBar(v)}
-      ${v.rows.length ? v.rows.map(row).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}</section>`).join('');
-  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardEdit' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(CARDS.find((c) => b.name.startsWith(c.name))?.rate || '')}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('');
-  const bk = bankTotals();
+  const views = st.deposits.map((d) => acctView(d));
+  const next = st.deposits.map((d) => acctView(d, true));
+  const cards = views.map((v) => {
+    const title = `${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))} (${daysBetween(TODAY, v.arrive)} days)`;
+    const allPaid = v.rows.length && !v.still;
+    if (allPaid && !st.paidOpen[v.d.id]) return `<button class="card foldrow paidfold" data-act="paidFold" data-id="${v.d.id}" aria-expanded="false"><span><strong>${esc(v.d.name)}</strong> · all paid until ${esc(shortDate(v.arrive))}</span><span class="chev">${icon('chevron')}</span></button>`;
+    return `<section class="card stack"><p class="label">${title}</p>
+      ${paidBar(v)}
+      ${v.rows.length ? v.rows.map((r) => billRowP(r)).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}
+      ${allPaid ? `<button class="btn2" data-act="paidFold" data-id="${v.d.id}">Fold it up</button>` : ''}</section>`;
+  }).join('');
+  const bk = bankTotals(), nb = st.bills.filter((b) => !b.card).length, nc = st.bills.length - nb;
+  const sum = tSum();
   return shell('Money', 'money', `<main class="screen">
     ${depositPrompts()}
     ${st.bankOn ? `<button class="card stack" data-go="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances · checked today ${BANK_TIME}</p>
@@ -3655,18 +3715,47 @@ S.money = () => {
       ${BANKS.some((a) => !linkTo(a) && !st.bankHidden[a.id]) ? '<div class="note" style="margin:0">A new account to match. Tap to see it.</div>' : ''}
       <span class="muted small">Tap to see each account and its last charge.</span></button>`
     : `<button class="icard" data-go="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">See every bank balance and what you owe on each card, updated by itself</div></div><span class="chev">${icon('chevron')}</span></button>`}
-    ${cashCard()}
+    <div class="tiles moneytiles">
+      ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd0(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
+      ${mTile('data-go="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd0(next.reduce((t, v) => t + v.due, 0))}</span> due`)}
+      ${mTile('data-go="bills"', 'bill', 'Bills and cards', `${nb} bill${nb === 1 ? '' : 's'} · ${nc} card${nc === 1 ? '' : 's'}`, 't-yellow')}
+      ${mTile('data-go="payoff"', 'card', 'Payoff', 'Best card to use', 't-purple')}
+      ${mTile('data-go="spending"', 'list', 'Spending by event', 'Visits, trips, holy days', 't-teal')}
+      ${mTile('data-go="tithes"', 'tithe', 'Tithes', `Second tithe <span class="money">${usd0(sum.balance)}</span>`)}
+    </div>
     ${cards}
-    <button class="btn2" data-act="moneyAhead">${ahead ? 'Back to this pay period' : 'Next pay period'}</button>
     <button class="btn main" data-act="gotPaid">${icon('money', 24)} I got paid</button>
-    ${ahead || !later.length ? '' : `<section class="card"><p class="label">After payday</p>${later.map((b) => row({ b, state: 'due' })).join('').replace(/<button class="btn" data-act="paid"[^>]*>Mark paid<\/button>/g, '')}</section>`}
-    ${payoffHtml()}
-    <button class="icard" data-go="spending">${icon('list', 28)}<div class="body"><div class="title">Spending by event</div><div class="muted">What each visit, trip and holy day cost, with receipts</div></div><span class="chev">${icon('chevron')}</span></button>
-    <section class="card"><button class="foldrow" data-act="billsFold" aria-expanded="${!!st.billsOpen}"><span><span class="label" style="display:block;margin:0">My bills and cards</span><strong>${st.bills.length} to change, or add one</strong></span><span class="chev ${st.billsOpen ? 'up' : ''}">${icon('chevron')}</span></button>
-      ${st.billsOpen ? `${mine}<div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="billNew">+ Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button></div>` : ''}</section>
     <p class="muted small">These are your own numbers to help you plan, not financial advice. Nothing is marked paid unless you tap it, and bills never send reminders.</p>
   </main>`, 'more');
 };
+
+// Money → Next pay period: each account's bills in the next pay period, then After that.
+S.nextPeriod = () => {
+  const next = st.deposits.map((d) => acctView(d, true));
+  const shown = new Set([...st.deposits.map((d) => acctView(d)), ...next].flatMap((v) => v.rows.map((r) => r.b.id)));
+  const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid).sort((x, y) => x.due.localeCompare(y.due));
+  return shell('Next pay period', 'calendar', `<main class="screen">
+    ${next.map((v) => `<section class="card stack"><p class="label">${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))}</p>
+      <div class="muted small">${esc(dayName(v.from))} to ${esc(dayName(v.end))}</div>
+      <div class="kv total"><span>Due</span><span class="money">${usd0(v.due)}</span></div>
+      ${v.rows.length ? v.rows.map((r) => billRowP(r, true)).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}</section>`).join('')}
+    ${later.length ? `<section class="card"><p class="label">After that</p>${later.map((b) => billRowP({ b, state: 'due' }, true)).join('')}</section>` : ''}
+    <p class="muted small">You mark these paid on Money once they're in this pay period.</p>
+    <button class="btn2" data-go="money">Back to Money</button></main>`, 'money');
+};
+
+// Money → Bills and cards: every bill and card, to change, or add one.
+S.bills = () => {
+  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardEdit' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(CARDS.find((c) => b.name.startsWith(c.name))?.rate || '')}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  return shell('My bills and cards', 'bill', `<main class="screen">
+    <section class="card">${mine}</section>
+    <button class="btn main" data-act="billNew">${icon('plus', 24)} Add a bill</button>
+    <button class="btn2" data-act="cardNew">+ Add a card</button>
+    <p class="muted small">Add each one once, with when it's due, and Lifehack keeps the next due date.</p></main>`, 'money');
+};
+
+// Money → Payoff: the calculator and which card, on its own page.
+S.payoff = () => shell('Payoff', 'card', `<main class="screen">${payoffHtml()}</main>`, 'money');
 
 // Mark paid on a bill that changes, or a card: how much, starting from last time or the minimum.
 S.billPay = () => {
@@ -3691,7 +3780,7 @@ S.billEdit = () => {
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input"><option>None</option><option>City Power</option></select></label>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" value="${esc(d.stmt || '')}" placeholder="For example EPB"><span class="small muted">How it shows in your bank, so Money can tell you when it looks paid. You still tap Mark paid.</span></label>
     <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2" placeholder="For example Pay online or by phone"></textarea></label>
-    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="bills">Cancel</button></main>`, 'bills');
 };
 
 S.cardEdit = () => {
@@ -3707,7 +3796,7 @@ S.cardEdit = () => {
     <p class="small muted" style="margin:0">Bills shows the minimum unless you type what you plan to pay. The payment shows with your bills, so it's never typed twice.</p>
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" placeholder="For example DISCOVER E-PAYMENT"><span class="small muted">How the payment shows in your bank. Once the card is matched in Balances, its own payments count too.</span></label>
-    <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="bills">Cancel</button></main>`, 'bills');
 };
 
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
@@ -4086,8 +4175,6 @@ function addLine(e, data, id = 'm' + Date.now() + Math.random().toString(36).sli
 }
 const dropLine = (id) => { const m = st.cashMoves.find((x) => x.id === id); st.cashMoves = st.cashMoves.filter((x) => x.id !== id); return m; };
 const lineDay = (iso) => shortDate(iso).slice(0, 9);
-const cashCard = () => `<button class="icard" data-act="cashOpen" data-back="money">${icon('money', 28)}<div class="body"><div class="title">Cash</div>
-  <div class="muted">${st.cash.length ? `<span class="money">${usd2(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Cash you keep in envelopes, like an emergency fund or gifts'}</div></div><span class="chev">${icon('chevron')}</span></button>`;
 S.cash = () => {
   const list = [...st.cash].sort((a, b) => (b.tithe ? 1 : 0) - (a.tithe ? 1 : 0) || a.name.localeCompare(b.name));
   const rows = list.map((e) => `<button class="evrow" data-act="envPage" data-id="${e.id}"><span class="what">${esc(e.name)}${e.tithe ? '<div class="muted small" style="font-weight:400">For second tithe</div>' : ''}</span><span class="money">${usd2(envAmt(e))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
@@ -4947,13 +5034,13 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
     <div class="line"><span>Reminders</span><strong>On</strong></div>
     <div><p class="label" style="margin-top:0.4rem">Problems on this phone</p><p class="muted small" style="margin:0">None.</p></div></section>
   <section class="card"><p class="label">Her checks not taken out yet</p>${registerOf(st.checks, TODAY).open.map((c) => `<div class="kv"><span>${esc(checkTitle(c.data))}<div class="muted small">Written ${esc(lineDay(c.data.written))}</div></span><span class="money">${usd2(c.data.amount)}</span></div>`).join('') || '<p class="muted small" style="margin:0">None.</p>'}
-    <p class="muted small" style="margin:0">On Jen's phone this is on Money. Jen's phone never sees her balances, so it shows the list only; her own phones take these off what she can spend.</p></section>
+    <p class="muted small" style="margin:0">On Jen's phone this is a Her checks tile on Money. Jen's phone never sees her balances, so it shows the list only; her own phones take these off what she can spend.</p></section>
   <section class="card"><p class="label">When she asked for help</p><div class="line"><span>${esc(shortDate(TODAY))}, 9:14 am · Medications</span><strong>Reached you</strong></div></section>
   <section class="card"><p class="label">Her reminders</p><div class="line"><span>Waiting to send</span><strong>4</strong></div><div class="line"><span>Sent in the last 7 days</span><strong>6</strong></div><div class="line"><span>Didn't arrive, last 7 days</span><strong>0</strong></div></section>
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -5015,7 +5102,6 @@ root.addEventListener('click', (e) => {
     case 'pickDay': st.sel = d.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     case 'noop': return;
     case 'comingToggle': st.comingOpen = !st.comingOpen; return render();
-    case 'billsFold': st.billsOpen = !st.billsOpen; return render();
     case 'gStoresFold': st.gStoresOpen = !st.gStoresOpen; return render();
     case 'payPick': st.payPick = d.d; return render();
     case 'payBack': st.payBack = Math.max(0, (st.payBack || 0) + Number(d.d)); return render();
@@ -5249,7 +5335,7 @@ root.addEventListener('click', (e) => {
       st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); if (bill.varies || bill.card) { st.bpay = bill.id; st.pad = d.amt || ''; return go('billPay'); } bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
     case 'bpSave': { const bill = st.bills.find((x) => x.id === st.bpay); const before = bill.amt; bill.paid = TODAY; bill.amt = Number(st.pad || bill.amt); st.pad = ''; st.undo = { text: `${bill.name} paid.`, fn: () => { bill.paid = null; bill.amt = before; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return go('money'); }
-    case 'moneyAhead': st.moneyAhead = !st.moneyAhead; return render();
+    case 'paidFold': st.paidOpen[d.id] = !st.paidOpen[d.id]; return render();
     case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; return render();
     case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null) { st.got[dep.id] = true; toast(`${dep.name}: ${usd0(dep.fixed)} came in.`); return render(); } st.pad = d.amt || ''; return go('paycheck'); }
     case 'gotPaid': st.pad = ''; return go('paycheck');
@@ -5258,11 +5344,11 @@ root.addEventListener('click', (e) => {
     case 'bVaries': st.bdraft.varies = !st.bdraft.varies; return render();
     case 'bEvery': st.bdraft.every = d.v; return render();
     case 'bAcct': st.bdraft.acct = d.v; return render();
-    case 'billSave': toast('Saved. (Sample only.)'); return go('money');
+    case 'billSave': toast('Saved. (Sample only.)'); return go('bills');
     case 'cardNew': st.kdraft = { name: '', acct: 'b' }; return go('cardEdit');
     case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c.name, apr: c.apr, promo: c.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: '1234' }; return go('cardEdit'); }
     case 'kAcct': st.kdraft.acct = d.v; return render();
-    case 'kSave': toast('Saved. (Sample only.)'); return go('money');
+    case 'kSave': toast('Saved. (Sample only.)'); return go('bills');
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; return render();
     case 'bankCheck': if (st.bankChecked) return toast('Checked a minute ago. You can check again in 15 minutes.'); st.bankChecked = 'just now'; toast('Checked your banks. Everything is up to date.'); return render();
     case 'bankFix': return toast('This opens SimpleFIN, where you sign in to that bank again.');

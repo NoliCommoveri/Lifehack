@@ -56,11 +56,10 @@ export async function restoreMove(m) {
   if (r) await syncAmount(r);
 }
 
-// The Cash card on Money: the total, or "Add your cash".
-export function cashCardHtml() {
+// Money's Cash tile (Jen, Nov 29): the total and how many envelopes, or "Add your cash".
+export function cashTileHtml() {
   const n = (st.cash || []).length;
-  return `<button class="icard" data-act="cashOpen" data-back="money">${icon('money', 28)}<div class="body"><div class="title">Cash</div>
-    <div class="muted">${n ? `<span class="money">${esc(usd2(cashTotal()))}</span> in ${n} envelope${n === 1 ? '' : 's'}` : 'Cash you keep in envelopes, like an emergency fund or gifts'}</div></div><span class="chev">${icon('chevron')}</span></button>`;
+  return `<button class="tile t-teal" data-act="cashOpen" data-back="money">${icon('money', 28)}<span class="tt">Cash</span><span class="small">${n ? `<span class="money">${esc(usd2(cashTotal()))}</span> in ${n} envelope${n === 1 ? '' : 's'}` : 'Add your cash'}</span></button>`;
 }
 
 export function cashHtml() {

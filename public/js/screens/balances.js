@@ -95,13 +95,18 @@ function afterChecks(v) {
   const ids = v.banks.map((x) => x.a.id), p = checks.pendingTotal((st.checks || []).filter((c) => ids.includes(c.data.acct)));
   return p >= 0.01 ? checks.toSpend(v.inBank, p) : null;
 }
-// A helper's phone can't see balances (Jen, Nov 29), so Money there lists her checks only.
-export function helperChecksHtml() {
-  if (bankHere()) return '';
-  const open = checks.registerOf(st.checks || [], today()).open;
-  if (!open.length) return '';
-  return `<section class="card"><p class="label">Checks not taken out yet</p>${open.map((c) => `<div class="kv"><span>${esc(checks.checkTitle(c.data))}<div class="muted small">Written ${esc(shortDay(c.data.written).slice(0, 9))}</div></span><span class="money">${esc(usd2(c.data.amount))}</span></div>`).join('')}
-    <p class="muted small" style="margin:0">Her own phones take these off what she can spend, and mark them when her bank shows them taken out.</p></section>`;
+// A helper's phone can't see balances (Jen, Nov 29), so Money there has a Her checks tile
+// (Money screen plan, Nov 29) that opens the list.
+const helperOpen = () => (bankHere() ? [] : checks.registerOf(st.checks || [], today()).open);
+export function helperChecksTileHtml() {
+  const n = helperOpen().length;
+  if (!n) return '';
+  return `<button class="tile t-yellow" data-act="go" data-to="herChecks">${icon('list', 28)}<span class="tt">Her checks</span><span class="small">${n} not taken out yet</span></button>`;
+}
+export function herChecksHtml() {
+  const open = helperOpen();
+  return `<main class="screen"><section class="card">${open.length ? open.map((c) => `<div class="kv"><span>${esc(checks.checkTitle(c.data))}<div class="muted small">Written ${esc(shortDay(c.data.written).slice(0, 9))}</div></span><span class="money">${esc(usd2(c.data.amount))}</span></div>`).join('') : '<p class="muted" style="margin:0">None not taken out yet.</p>'}</section>
+    <p class="muted small">Her own phones take these off what she can spend, and mark them when her bank shows them taken out.</p></main>`;
 }
 // "Looks paid" for each bill or card, and "Looks like it came" for each paycheck deposit.
 export function billHintsFor(payables) {
@@ -440,6 +445,7 @@ export const section = {
   load: loadLinks,
   screens: {
     balances: { tab: 'more', draw: () => withMenu(st.bankState && !st.bankState.connected ? 'Connect my banks' : 'Balances', 'money', balancesHtml(), 'money') },
+    herChecks: { tab: 'more', draw: () => withMenu('Her checks', 'money', herChecksHtml(), 'money') },
     ckAdd: { tab: 'more', draw: () => withMenu('I wrote a check', 'money', ckAddHtml(), 'balances') },
     ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), 'balances') },
   },
