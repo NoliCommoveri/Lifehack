@@ -3385,7 +3385,7 @@ S.cardEdit = () => {
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[6, 0.21, 'Interest']] },
@@ -3393,7 +3393,7 @@ const BANKS = [
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -3460,6 +3460,7 @@ S.balances = () => {
     const open = st.bankOpen === a.id, lim = st.bankLink[a.id]?.limit;
     return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${a.id}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
       <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}</strong></div>
+      ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Fix it</button></div>` : ''}
       ${open ? `<div style="padding-top:0.3rem"><p class="label" style="margin:0.3rem 0">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}

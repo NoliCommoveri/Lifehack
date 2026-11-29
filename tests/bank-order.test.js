@@ -78,3 +78,18 @@ test('second tithe: one deposit for two paychecks marks both', () => {
   assert.equal(h['2026-12-01'].tx, 't2|d2');
   assert.deepEqual(bank.titheMoveHints(SNAP, { ...LINKS, t2: { to: 'bank' } }, owed, { tz: 'America/New_York', today: '2026-12-04' }), {});
 });
+
+test('balances count pending charges, like her bank app (Jen, Nov 29: $843.28 posted, $719.98 available)', () => {
+  const tx = [{ id: 'w', amount: -92.19, pending: true }, { id: 'a', amount: -31.11, pending: true }, { id: 'd', amount: 400, pending: true }, { id: 'p', amount: -125, pending: false }];
+  // SimpleFIN sends her bank's available balance: that's the number.
+  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: 719.98, tx }, 'bank'), { now: 719.98, posted: 843.28, pending: -123.3 });
+  // No available balance: pending charges come off; a pending deposit isn't counted yet.
+  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: null, tx }, 'bank'), { now: 719.98, posted: 843.28, pending: -123.3 });
+  // A card: pending charges add to what she owes (available is credit left, not used).
+  assert.equal(bank.shownBalance({ balance: -500, available: 4500, tx: [{ amount: -40, pending: true }] }, 'card'), 540);
+  const snap = { v: 1, fetchedAt: Date.now(), errors: [], accounts: [{ id: 'wf', name: 'Everyday Checking (7791)', org: 'Wells Fargo', conn: 'C', balance: 843.28, available: 719.98, balanceDate: Date.now(), tx }] };
+  const v = bank.viewOf(snap, { wf: { to: 'bank' } });
+  assert.equal(v.inBank, 719.98);
+  assert.equal(v.banks[0].posted, 843.28);
+  assert.equal(v.banks[0].pendingAmt, 123.3);
+});

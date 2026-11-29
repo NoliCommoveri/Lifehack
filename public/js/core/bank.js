@@ -66,8 +66,21 @@ export function labelOf(acct, link, { deposits = [], cards = [] } = {}) {
   const org = acct.org && !String(acct.name).toUpperCase().includes(String(acct.org).toUpperCase()) ? acct.org + ' ' : '';
   return (org + acct.name.replace(/\s*\(?(?:x+|\.+|•+|\*+)?\d{4}\)?\s*$/i, '')).trim() + (l4 ? ` ••${l4}` : '');
 }
+// What she can count on now (Jen, Nov 29: her bank app said $719.98, Lifehack $843.28).
+// SimpleFIN's "balance" is the posted balance; pending charges aren't in it. A bank's
+// "available-balance" is what her bank app shows, so it's used when SimpleFIN sends it.
+// Otherwise pending charges come off the posted balance. Pending money coming in isn't added,
+// as banks don't let her spend it until it posts. On a card, pending charges add to what she owes
+// (a card's available-balance is credit left, not the balance).
+// Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
+export function balanceParts(acct, kind) {
+  const r = (v) => Math.round(v * 100) / 100;
+  if (kind === 'bank' && acct.available != null) return { now: acct.available, posted: acct.balance, pending: r(acct.available - acct.balance) };
+  const pending = r((acct.tx || []).filter((t) => t.pending && t.amount < 0).reduce((s, t) => s + t.amount, 0));
+  return { now: r(acct.balance + pending), posted: acct.balance, pending };
+}
 // A card's balance is shown as what she owes (positive); a bank's as it is.
-export const shownBalance = (acct, kind) => (kind === 'card' ? Math.round(-acct.balance * 100) / 100 : acct.balance);
+export const shownBalance = (acct, kind) => { const n = balanceParts(acct, kind).now; return kind === 'card' ? Math.round(-n * 100) / 100 : n; };
 // A charge's day in her time zone (a pending one may have only the time it happened).
 export const txDay = (t, tz) => todayIn(tz, new Date(t.at || t.posted || Date.now()));
 // For a card, a charge raises what she owes: money in (a payment) shows with +.
@@ -111,11 +124,12 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
   if (!snap) return null;
   const depAt = (to) => deposits.findIndex((d) => 'dep:' + d.id === to);
   const all = snap.accounts.map((a) => {
-    const link = links[a.id] || null, kind = kindOf(a, link), balance = shownBalance(a, kind);
+    const link = links[a.id] || null, kind = kindOf(a, link), balance = shownBalance(a, kind), parts = balanceParts(a, kind);
     const role = link?.to?.startsWith('dep:') && depAt(link.to) >= 0 ? 'pay' : link?.to === 'tithe' ? 'tithe' : '';
     const limit = kind === 'card' && link?.limit > 0 ? link.limit : null;
     return {
-      a, link, kind, role, label: labelOf(a, link, { deposits, cards }), balance, hidden: !!link?.hidden, problem: problemOf(a, snap, now), last: a.tx[0] || null, matched: !!link?.to,
+      a, link, kind, role, label: labelOf(a, link, { deposits, cards }), balance,
+      posted: kind === 'card' ? Math.round(-parts.posted * 100) / 100 : parts.posted, pendingAmt: Math.abs(parts.pending), hidden: !!link?.hidden, problem: problemOf(a, snap, now), last: a.tx[0] || null, matched: !!link?.to,
       group: kind === 'bank' && !role ? link?.group || '' : '', limit, used: limit ? Math.max(0, balance) / limit : null, left: limit ? r2(limit - balance) : null,
     };
   });
