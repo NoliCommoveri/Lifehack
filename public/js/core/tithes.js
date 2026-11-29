@@ -30,6 +30,12 @@
 //     matched; `undone` means she said that deposit wasn't it, so it's owed again.
 //     holyDayId ties it to its tithe year, so a Feast expense logged after the Last Great Day
 //     still counts in that Feast's year.
+//
+// What she holds (Jen, Nov 29): once she has a second tithe account or a second tithe cash
+// envelope, her second tithe is what's really there: the balance of each account marked second
+// tithe, plus the cash in each envelope marked second tithe. The running number above (start +
+// 10% of paychecks − expenses) is used only where that isn't known, like a helper's phone, which
+// never sees her balances.
 import { addDays, daysBetween } from './dates.js';
 import { holyDaysOf, holyDayById } from './holydays.js';
 import { paydays } from './pay.js';
@@ -204,7 +210,8 @@ const fromTithe = (e) => r2(e.amount - (e.over || 0));
 
 // Everything Tithes shows for the tithe year `today` is in.
 // paychecks: [{ payday, total }], expenses: [{ holyDayId, catId, amount, over }], setup or null
-export function titheSummary({ today, setup, paychecks, expenses, firstPayments = [] }) {
+// held: what she holds for second tithe (heldFor below), or null to use the running number.
+export function titheSummary({ today, setup, paychecks, expenses, firstPayments = [], held = null }) {
   const ty = titheYearOf(today), Y = ty.year;
   const pcs = paychecks.filter((p) => counts(p, setup));
   const inYear = (p) => p.payday >= ty.start && p.payday <= ty.end;
@@ -222,14 +229,26 @@ export function titheSummary({ today, setup, paychecks, expenses, firstPayments 
   const ahead = r2(expenses.filter((e) => expYear(e) > Y).reduce((s, e) => s + fromTithe(e), 0));
   // Started this year: last year's Feast expenses she logs after starting still come off.
   const late = startedThisYear ? r2(expenses.filter((e) => expYear(e) < Y && e.date >= setup.since).reduce((s, e) => s + fromTithe(e), 0)) : 0;
-  const balance = r2((startedThisYear ? start - late : carried) + saved - spent - ahead);
+  const ledger = r2((startedThisYear ? start - late : carried) + saved - spent - ahead);
+  const balance = held ? held.total : ledger;
   // First tithe: what she recorded paying this tithe year (plus what she'd paid when she started),
   // and what's still to pay from this year's paychecks.
   const recorded = r2(firstPayments.filter((x) => x.date >= ty.start && x.date <= ty.end).reduce((s, x) => s + (x.amount || 0), 0));
   const firstPaid = r2((startedThisYear ? setup.firstPaid || 0 : 0) + recorded);
   const firstDue = saved;
   const firstLeft = r2(Math.max(0, firstDue - recorded));
-  return { year: Y, ty, balance, carried, started: startedThisYear ? start : null, since: setup?.since ?? null, saved, spent, own, ahead, firstPaid, firstDue, firstLeft };
+  return { year: Y, ty, balance, ledger, held, carried, started: startedThisYear ? start : null, since: setup?.since ?? null, saved, spent, own, ahead, firstPaid, firstDue, firstLeft };
+}
+
+// What she holds for second tithe: her second tithe accounts' balances and her second tithe
+// cash envelopes. accounts: [{ label, balance }] (balance null when not known on this phone);
+// cash: [{ name, amount }]. Returns { total, accounts, cash } or null when neither is there, or
+// when an account's balance isn't known here (then the running number is used).
+export function heldFor({ accounts = [], cash = [] }) {
+  if (!accounts.length && !cash.length) return null;
+  if (accounts.some((a) => a.balance == null)) return null;
+  const total = r2(accounts.reduce((t, a) => t + a.balance, 0) + cash.reduce((t, e) => t + (Number(e.amount) || 0), 0));
+  return { total, accounts, cash };
 }
 
 // A first tithe payment she typed: { amount } or { error }.

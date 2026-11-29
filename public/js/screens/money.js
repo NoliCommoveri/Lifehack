@@ -8,6 +8,7 @@ import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today } from './ui.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
+import { cashCardHtml } from './cash.js';
 import { moneyCardHtml, billHintsFor, depositHintsFor, titheAccount } from './balances.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -80,6 +81,7 @@ export function moneyHtml() {
   return `<main class="screen">
     ${depositPromptsHtml()}
     ${moneyCardHtml()}
+    ${cashCardHtml()}
     ${s ? '' : `<button class="icard warn" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Set your pay schedule</div><div class="muted">Then Money shows what's due before payday.</div></div><span class="chev">${icon('chevron')}</span></button>`}
     ${cards}
     ${s ? `<button class="btn2" data-act="moneyAhead">${ahead ? 'Back to this pay period' : 'Next pay period'}</button>` : ''}

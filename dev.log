@@ -1,0 +1,4 @@
+(node:5703) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Fake SimpleFIN setup token: aHR0cHM6Ly9iZXRhLWJyaWRnZS5zaW1wbGVmaW4ub3JnL3NpbXBsZWZpbi9jbGFpbS9kZW1vLXRva2Vu
+Lifehack on http://localhost:8787  (new household: http://localhost:8787/#invite=dev)

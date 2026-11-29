@@ -14,6 +14,7 @@ import { section as work } from './screens/work.js';
 import { section as contacts } from './screens/contacts.js';
 import { section as money } from './screens/money.js';
 import { section as balances } from './screens/balances.js';
+import { section as cash } from './screens/cash.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as food } from './screens/food.js';
@@ -33,7 +34,7 @@ import { minutesToHHMM, hhmmToMinutes } from './core/dates.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, tithes, records, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, tithes, records, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -132,6 +133,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.bf && st.bdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox' && e.target.type !== 'date') st.bdraft[e.target.dataset.bf] = e.target.value;
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'date') st.kdraft[e.target.dataset.kf] = e.target.value;
   if (e.target.dataset.df && st.payDraft) st.payDraft.deposits[Number(e.target.dataset.i)][e.target.dataset.df] = e.target.value;
+  if (e.target.dataset.envf && st.envDraft) st.envDraft[e.target.dataset.envf] = e.target.value;
   if (e.target.dataset.tsf && st.tstart) st.tstart[e.target.dataset.tsf] = e.target.value;
   if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
   if (e.target.dataset.tcf && st.tcat) st.tcat[e.target.dataset.tcf] = e.target.value;

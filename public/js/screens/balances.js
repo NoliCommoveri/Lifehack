@@ -76,13 +76,15 @@ export function titheMoveHintsFor(owed, used) {
   if (!bankHere() || !st.bankSnap) return {};
   return bank.titheMoveHints(st.bankSnap, st.bankLinks || {}, owed, { today: today(), tz: zone(), used });
 }
-// Her second tithe account: its link, and (on her phones, once checked) its name and balance.
-export function titheAccount() {
-  const e = Object.entries(st.bankLinks || {}).find(([, l]) => l.to === 'tithe' && !l.hidden);
-  if (!e) return null;
-  const x = bankHere() ? view()?.tithe : null;
-  return { acct: e[0], since: e[1].since || '', label: x?.label || '', balance: x ? x.balance : null };
+// Her second tithe accounts (Jen, Nov 29: she can mark more than one): each one's link, and (on
+// her phones, once checked) its name and balance. The first one marked is where each paycheck's
+// second tithe is moved to.
+export function titheAccounts() {
+  const list = Object.entries(st.bankLinks || {}).filter(([, l]) => l.to === 'tithe' && !l.hidden);
+  const v = bankHere() ? view() : null;
+  return list.map(([acct, l]) => { const x = v?.tithes.find((y) => y.a.id === acct); return { acct, since: l.since || '', label: x?.label || '', balance: x ? x.balance : null }; });
 }
+export const titheAccount = () => titheAccounts()[0] || null;
 export function depositHintsFor(toMark, lastAmount) {
   if (!bankHere() || !st.bankSnap) return {};
   return bank.depositHints(st.bankSnap, st.bankLinks || {}, toMark, { today: today(), tz: zone(), lastAmount });
@@ -236,16 +238,13 @@ async function nameDeposit(acct, depId) {
   d.name = bank.bankLabel(a).slice(0, 40); d.acct = acct;
   await store.saveSettings(st.settings);
 }
-// She said what a bank account is. Only one account is her second tithe account.
+// She said what a bank account is. More than one can be a second tithe account.
 async function matchAs(acct, to, group) {
   if (to.startsWith('dep:')) { await matchDeposit(acct, to.slice(4)); await nameDeposit(acct, to.slice(4)); st.bankAsk = null; toast('Saved.'); return render(); }
-  if (to === 'tithe') {
-    for (const [id, l] of Object.entries(st.bankLinks)) if (id !== acct && l.to === 'tithe') await saveLink(id, { to: 'bank' });
-  }
   const was = st.bankLinks[acct];
   await saveLink(acct, { to, group: to === 'bank' ? group || null : null, since: to === 'tithe' ? (was?.to === 'tithe' && was.since) || today() : null });
   st.bankGroupFor = null; st.bankGroupText = ''; st.bankAsk = null;
-  toast(to === 'tithe' ? 'Saved. Tithes now shows how much to move here.' : group ? `Saved under ${group}.` : 'Saved.');
+  toast(to === 'tithe' ? 'Saved. It counts in your second tithe now.' : group ? `Saved under ${group}.` : 'Saved.');
   render();
 }
 export async function balancesAction(act, b) {

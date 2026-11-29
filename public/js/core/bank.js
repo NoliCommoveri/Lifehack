@@ -58,13 +58,20 @@ export function kindOf(acct, link) {
   return acct.balance < 0 || CARD_WORDS.test(`${acct.name} ${acct.org}`) ? 'card' : 'bank';
 }
 const last4Of = (name) => /(\d{4})\)?\s*$/.exec(String(name || ''))?.[1] || '';
-// The name she sees: her own account's name if she matched it, else the bank's.
-// The bank's own name for an account: "Regions Checking ••1234".
+// A character the bank's name lost on the way (a ® shows as "��"; Jen, Nov 29) is left out.
+const clean = (v) => String(v ?? '').replace(/\uFFFD+/g, '').replace(/\s{2,}/g, ' ').trim();
+const TAIL4 = /\s*\(?(?:x+|\.+|•+|\*+)?(\d{4})\)?\s*$/i;
+// The bank's own name for an account: "Regions Checking ••1234". The last 4 numbers show once,
+// even when the bank's name has them twice ("Everyday Checking ...7791 (7791)").
 export function bankLabel(acct) {
+  acct = { ...acct, name: clean(acct.name), org: clean(acct.org) };
   const l4 = last4Of(acct.name);
   const org = acct.org && !String(acct.name).toUpperCase().includes(String(acct.org).toUpperCase()) ? acct.org + ' ' : '';
-  return (org + acct.name.replace(/\s*\(?(?:x+|\.+|•+|\*+)?\d{4}\)?\s*$/i, '')).trim() + (l4 ? ` ••${l4}` : '');
+  let name = acct.name.replace(TAIL4, '');
+  if (l4 && TAIL4.exec(name)?.[1] === l4) name = name.replace(TAIL4, '');
+  return (org + name).trim() + (l4 ? ` ••${l4}` : '');
 }
+// The name she sees: her own account's name if she matched it, else the bank's.
 // A bank account her paycheck goes into shows the bank's own name, not the one she typed
 // ("Account 1", "My account") (Jen, Nov 29); Balances says "Paycheck goes here" under it.
 export function labelOf(acct, link, { cards = [] } = {}) {
@@ -165,6 +172,7 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
     inBank: sum(banks), owed: sum(cardList), problems: shown.filter((x) => x.problem).length,
     unmatched: all.filter((x) => !x.hidden && !x.link?.to), // asked once: "Which of your accounts is this?"
     tithe: banks.find((x) => x.role === 'tithe') || null,
+    tithes: banks.filter((x) => x.role === 'tithe'), // every account she marked second tithe
     general: (snap.errors || []).filter((e) => !e.acct && !e.conn).map((e) => e.msg),
   };
 }
