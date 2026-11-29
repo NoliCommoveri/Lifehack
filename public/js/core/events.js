@@ -101,6 +101,14 @@ export function skip(ev, date) {
   return { ...ev, exceptions: [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'skip' }] };
 }
 
+// "Stop repeating" on a repeating item (Jen, Nov 29): no more from this date on; the days before
+// stay. Stopping it on its first day leaves nothing, so the caller deletes it (null).
+export function stopRepeat(ev, date) {
+  if (!ev.repeat || date <= ev.date) return null;
+  const until = addDays(date, -1);
+  return { ...ev, repeat: { ...ev.repeat, until }, exceptions: (ev.exceptions || []).filter((e) => e.date <= until) };
+}
+
 // Past appointments she hasn't answered, asked once on Today the next morning (Fix 9).
 // Looks back two weeks, so a missed morning still asks.
 export function toAsk(events, today, days = 14) {

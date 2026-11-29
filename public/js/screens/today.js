@@ -14,7 +14,7 @@ import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
 import { bibleBarHtml } from './records.js';
 import { readingWhen } from './health.js';
-import { holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
+import { breaksOn, holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
 import { render, withMenu } from './ui.js';
 import { installCardHtml, updateBarHtml } from './install.js';
 function greeting() {
@@ -56,7 +56,8 @@ function healthCardHtml() {
 export const t12 = (hhmm) => formatTime(hhmm);
 export const range12 = (a, b) => `${t12(a)} – ${t12(b)}`;
 // The Work card on Today: hours, a bar with breaks and lunch, and their times in words.
-function workCardHtml(iso) {
+// On Today it opens Work; on Work itself it's the same card with no arrow.
+export function workCardHtml(iso, link = true) {
   const presets = readyPresets(), s = st.settings, h = s.home, wd = weekday(iso);
   // Saturday: no work card, a Sabbath greeting instead. Sunset's time is in the chip at the top.
   if (wd === 6) {
@@ -82,20 +83,22 @@ function workCardHtml(iso) {
     const sched = week && presets.find((p) => p.id === week.templateId);
     return ask + head('Off today', `<div class="muted">${sched ? `${esc(sched.name)} works ${esc(daysText(workDays(sched)))}. Enjoy your day.` : 'No work set for today.'}</div>`);
   }
-  const blocks = dayBlocks(shift, st.work.blocks);
+  const blocks = dayBlocks(shift, breaksOn(iso));
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
   const sunAt = barPosition(shift, sun);
   const bar = `<div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}
       ${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(shift.start))}</span><span>${esc(t12(shift.end))}</span></div>`;
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
-  const title = shift.why === 'winter' ? 'Winter Friday' : shift.why === 'changed' ? 'Work today (changed)' : 'Work today';
+  // Winter Fridays is set once in the fall, so its tag doesn't show here (Jen, Nov 29).
+  const title = shift.why === 'changed' ? 'Work today (changed)' : 'Work today';
   const offPill = offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : '';
   // Sunset shows once on Today, in the chip at the top; the bar keeps its mark (Session 5 step 21).
   const sunNote = sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : '';
-  return ask + `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${title}</div>
-      <div class="big" style="font-size:var(--text-lg)">${esc(range12(shift.start, shift.end))}</div>${offPill}</div></div>
-    ${bar}<div class="blocktimes">${times}</div>${sunNote}</section>`;
+  const tag = link ? 'button' : 'section';
+  return ask + `<${tag} class="card workcard" ${link ? 'data-act="go" data-to="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"' : ''}><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${title}</div>
+      <div class="big" style="font-size:var(--text-lg)">${esc(range12(shift.start, shift.end))}</div>${offPill}</div>${link ? `<span class="chev">${icon('chevron')}</span>` : ''}</div>
+    ${bar}<div class="blocktimes">${times}</div>${sunNote}</${tag}>`;
 }
 // Fix 11b: asks before switching Fridays to her earliest schedule, and back in spring.
 function winterQuestion(iso) {

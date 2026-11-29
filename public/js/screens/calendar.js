@@ -1,6 +1,6 @@
 // Calendar: the month and week, adding, done, moved and cancelled items.
 // Part of the screens (public/js/app.js is the router).
-import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip } from '../core/events.js';
+import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip, stopRepeat } from '../core/events.js';
 import * as store from '../core/store.js';
 import { icon } from '../icons.js';
 import * as money from '../core/money.js';
@@ -64,7 +64,8 @@ function itemBlockHtml(o) {
       <div class="row"><button class="btn" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
   } else if (o.status === 'planned') {
     status = !canEdit() ? '' : `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${o.date}">Done</button><button class="btn2" data-act="occChange" data-k="${esc(k)}" aria-expanded="${st.changeKey === k}">Change</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Note</button></div>
-      ${st.changeKey === k ? `<div class="acts3"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${o.date}">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${o.date}">Cancel it</button><button class="btn2" data-act="editEvent" data-id="${id}" data-d="${o.date}">Edit details</button></div>` : ''}`;
+      ${st.changeKey === k ? `<div class="acts3"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${o.date}">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${o.date}">Cancel it</button><button class="btn2" data-act="editEvent" data-id="${id}" data-d="${o.date}">Edit details</button></div>
+      ${o.repeats ? `<button class="btn2" data-act="occStop" data-id="${id}" data-d="${o.date}">Stop repeating</button>` : ''}` : ''}`;
   } else {
     status = `<div><span class="pill paid">Done</span>${canEdit() ? ` <button class="link" data-act="occPlanned" data-id="${id}" data-d="${o.date}">Undo</button>` : ''}</div>`;
   }
@@ -75,12 +76,17 @@ function itemBlockHtml(o) {
 }
 // Work on a day, first in the day list (as in the prototype).
 const workOn = (iso) => (st.weeks && st.work && (weekFor(iso) || st.overrides?.[iso]) ? shiftOn(iso) : null);
+// Work on the day (Jen, Nov 29): tap it for Take time off (or Change time off) and Edit schedule,
+// which open Work's time off and This week's times screens.
 function workItemHtml(iso) {
-  const sh = workOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
-  if (hol) return `<div class="item"><div class="when">All day</div><div class="what">${esc(hol.name)}</div><div class="muted">Company holiday</div></div>`;
-  if (off.some((u) => u.full)) return `<div class="item"><div class="when">All day</div><div class="what">Time off</div><div class="muted">${esc(hrs(ptoHours(off)))}</div></div>`;
-  if (!sh) return '';
-  return `<div class="item"><div class="when">${esc(t12(sh.start))}</div><div class="what">Work</div><div class="muted">until ${esc(t12(sh.end))}${off.length ? ` · ${esc(hrs(ptoHours(off)))} off` : ''}</div></div>`;
+  const sh = workOn(iso), off = ptoOn(iso), hol = holidayOn(iso), full = off.some((u) => u.full);
+  if (!hol && !full && !sh) return '';
+  const [when, what, sub] = hol ? ['All day', hol.name, 'Company holiday'] : full ? ['All day', 'Time off', hrs(ptoHours(off))]
+    : [t12(sh.start), 'Work', `until ${t12(sh.end)}${off.length ? ` · ${hrs(ptoHours(off))} off` : ''}`];
+  const open = st.workTap === iso && canEdit();
+  const first = hol ? '' : full ? '<button class="btn" data-act="go" data-to="timeoff">Change time off</button>' : `<button class="btn" data-act="ptoStart" data-d="${iso}">Take time off</button>`;
+  const acts = open ? `<div class="acts">${first}<button class="btn2" data-act="workEdit" data-d="${iso}">Edit schedule</button><button class="btn2" data-act="workTap" data-d="">Close</button></div>` : '';
+  return `<div class="item"><button class="tapline" data-act="workTap" data-d="${open ? '' : iso}" aria-expanded="${open}"><span><span class="when">${esc(when)}</span><span class="what">${esc(what)}</span><span class="muted">${esc(sub)}</span></span><span class="chev">${icon('chevron')}</span></button>${acts}</div>`;
 }
 // Bills due on a day, from their next due date on (Phase 4). Tapping one opens Money.
 const billsOn = (from, to) => money.dueByDay(payList(), from, to);
@@ -138,7 +144,7 @@ function weekHtml() {
     const workLine = hol ? `${hol.name} · Company holiday` : off.some((u) => u.full) ? `Time off · ${hrs(ptoHours(off))}` : shift ? `Work ${range12(shift.start, shift.end)}${off.length ? ` · ${hrs(ptoHours(off))} off` : ''}` : '';
     return `<section class="card weekday ${iso === t ? 'today' : ''}" aria-label="${esc(longDate(iso))}">
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
-        ${workLine ? `<div class="muted small">${esc(workLine)}</div>` : ''}</div>
+        ${workLine ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(workLine)}</button>` : ''}</div>
         ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
       ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
@@ -226,13 +232,16 @@ export function editHtml() {
     <button class="btn2" data-act="cancelEdit">Cancel</button>
     ${d.id && st.occ?.id === d.id ? (series ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>` : '<button class="btn2" data-act="delAll">Delete</button>') : ''}</main>`;
 }
+// Editing a repeating item she stopped (Stop repeating) keeps its last day, unless she picks a
+// different repeat.
+const keepUntil = (rule, old, id) => (rule && old?.repeat?.until && repeatId(old.repeat) === id ? { ...rule, until: old.repeat.until } : rule);
 async function saveDraft() {
   const d = st.draft;
   d.title = (d.title || '').trim();
   if (!d.title) return set({ msg: 'Type what it is first.' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
   const old = d.id ? evById(d.id)?.data : null;
-  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
+  const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: keepUntil(REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, old, d.repeat), notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
     where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '' };
   const id = await putEvent(d.id, data);
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
@@ -286,6 +295,7 @@ export async function calendarAction(act, b) {
     case 'calDay': st.calDay = b.dataset.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
     case 'nextUp': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); set({ screen: 'calendar' }); return true;
     case 'calView': st.calView = b.dataset.v; render(); return true;
+    case 'weekWork': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); st.workTap = canEdit() ? b.dataset.d : null; render(); document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return true;
     case 'calWeek': {
       const d = addDays(st.calDay || today(), 7 * Number(b.dataset.n));
       st.calDay = d; st.calMonth = d.slice(0, 7); render(); return true;
@@ -367,6 +377,8 @@ export async function calendarAction(act, b) {
       st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null, where: ev.where || null, place: ev.place || '' };
       set({ screen: 'edit', msg: '' }); return true;
     }
+    case 'workTap': if (!canEdit()) { toast(VIEW_ONLY); return true; } st.workTap = b.dataset.d || null; render(); return true;
+    case 'workEdit': st.workTap = null; st.changeDay = b.dataset.d; st.hoursDraft = null; set({ screen: 'workWeek' }); return true;
     case 'delOne': {
       const r = evById(st.occ.id), before = r.data;
       await putEvent(r.id, skip(before, st.occ.date));
@@ -374,6 +386,14 @@ export async function calendarAction(act, b) {
       st.draft = null; set({ screen: 'calendar' });
       offerUndo(`Deleted ${before.title} for ${dayInText(st.occ.date)}.`, async () => { await putEvent(r.id, before); remindersChanged(); });
       return true;
+    }
+    // Stop repeating: none from this day on; the days before stay (Jen, Nov 29).
+    case 'occStop': {
+      const r = evById(b.dataset.id), date = b.dataset.d, before = r.data, after = stopRepeat(before, date);
+      if (after) await putEvent(r.id, after); else await deleteEvent(r.id);
+      remindersChanged(); st.changeKey = null;
+      offerUndo(`${before.title} stopped. Days before ${dayInText(date)} stay.`, async () => { await putEvent(r.id, before); remindersChanged(); });
+      render(); return true;
     }
     case 'delAll': {
       const r = evById(st.occ.id), before = r.data;
@@ -413,5 +433,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: calendarAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
+  edits: ['occStop', 'workEdit', 'addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
 };
