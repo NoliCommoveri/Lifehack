@@ -325,3 +325,8 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 /* Time zone list: the "(this phone)" note stays readable on the chosen zone, and times don't wrap. */
 .chip[aria-pressed="true"] .muted { color: inherit; opacity: 0.85; }
 .tzlist .chip > span:last-child { white-space: nowrap; }
+
+/* The install (Fix 16, 18): "New version ready · Update" at the top of Today. */
+.updatebar { display: flex; align-items: center; gap: 0.8rem; margin-top: 0; }
+.updatebar > div { flex: 1; }
+.updatebar .btn { width: auto; min-width: 7rem; }

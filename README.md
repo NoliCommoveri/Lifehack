@@ -5,9 +5,18 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - Rules for Claude: `CLAUDE.md` (first rule: nothing ever needs a command line)
 - Plan: `docs/PROPOSED-FIXES.md` (v0.9 decisions on top of the v0.8 architecture and roadmap)
 - Code review fix order: `docs/REVIEW-FIX-ORDER.md` (Nov 28, before Phase 8)
-- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras), 7 (groceries and recipes) and 9 (bank balances) done, and all 5 sessions of the code review fixes.** Phase 9 came before Phase 8 (Jen, Nov 29). Phase 8 (Friends) is next. Bank balances need the `BANK_KEY` secret first ("Bank balances" below).
+- Status: **Phases 0 (foundations), 1 (Today and Calendar), 2 (Work and time off), 3 (meds, blood sugar, Help and helper edits), 4 (Money), 5 (Tithes and holy days), 6 (records and extras), 7 (groceries and recipes), 9 (bank balances) and the install (home screen and offline) done, and all 5 sessions of the code review fixes.** Phase 9 and the install came before Phase 8 (Jen, Nov 29). Phase 8 (Friends) is next. Bank balances need the `BANK_KEY` secret first ("Bank balances" below).
 
 ## What works now
+
+### The install (home screen and offline, version 0.16.0)
+
+Jen moved this ahead of Phase 8 (Nov 29), with the icon already in `public/icons/` (the teal square with a calendar and a check mark).
+
+- **Add to home screen:** when Chrome offers it, Today shows **Put Lifehack on your home screen** once, with **Add to home screen** and **Not now**. **More → Settings → Home screen** always has it: the button, or, when Chrome hasn't offered it, "In Chrome, tap the three dots at the top right, then Add to home screen", or "Lifehack is on your home screen" once it's there. It opens on its own, without Chrome's address bar, with the Lifehack icon.
+- **Works with no signal:** the whole app is kept on her phone, so it opens and unlocks with no signal, and everything she adds is saved on the phone and syncs when the signal comes back. The photo and PDF readers for lab results are kept after the first time she uses them. Sync, pairing and bank balances always go to the server.
+- **New version ready · Update** (Fix 18): a new version copies itself in the background, and the bar shows at the top of Today. **Update** reopens Lifehack on the new version (she unlocks again). It never reopens by itself while she's using it; if she just closes Lifehack, the next time she opens it is the new version.
+- Behind the scenes: `public/sw.js` holds the version and the list of app files, kept current by `tools/build-sw.mjs` (Claude runs it before each commit; a test fails if it was forgotten, so a change can't reach her phone without its Update). Reminder pushes work as before.
 
 ### Phase 0 (foundations)
 
@@ -23,7 +32,7 @@ One app on her Samsung that answers "what's my day?" the moment it opens. A stat
 - **Add a phone or tablet** (Fix 2): on her phone, **Settings → Phones and tablets → Add**. It shows an 8-character code and a QR link (works once, for 15 minutes). The new phone types or scans it, both screens show the same 6 digits (worked out from the new phone's key), and she taps **Yes** under the scam warning. A **helper's** phone (like Jen's) gets the key 24 hours later, and she can cancel before then.
 - **Test my recovery sheet** checks the sheet against the server without changing anything. **Print a new recovery sheet** saves the new one on the server first, and the old sheet stops working everywhere. A new sheet (and the one from first setup) shows again each time she opens Lifehack until she taps **I printed it or wrote it down**.
 - **Phone check** (`/check.html`): tests her phone against the plan's speed targets, checks fingerprint (PRF) support, storage and notifications, and copies the results to send to Jen.
-- No offline copy for now: it's a plain website, so a refresh always shows the latest version. Offline use, the home-screen install and the new icon come at the end of the build. `public/sw.js` only shows reminder pushes, and only on a phone where reminders are turned on. It caches nothing.
+- Offline use and the home-screen install: see "The install" above.
 - Sync Worker (`worker/`): invite-only household creation, restore, pairing, device list and removal with a new key, encrypted record sync with clock-safe "newer edit wins", and rate limits per device and per address (Fix 21). The app syncs when unlocked, once a minute while open, and when she leaves it. Sync is on (the `lifehack` database is connected).
 - **Removing a phone locks it out** (review fixes, Session 2, Phase 3's Fix 7): **Settings → Phones and tablets → Remove** asks "Remove Jen's phone? It stops syncing, and anything you add from now on is locked with a new key it doesn't have." Her phone then makes a new household key ("Locking your information with a new key…") and locks it for each phone that stays (a helper in the 24-hour wait too) and for her recovery sheet, and the server switches over in one step: "Removed. Your recovery sheet still works." Her other phones pick up the new key by themselves at their next sync. Everything saved afterwards, photos too, uses the new key; what was saved before stays readable on her phones with the older keys they keep. The sheet keeps working without her scanning it: her phones keep a lock-only copy of its key (it can lock a new key for the sheet but open nothing). If the household was set up before this, the first Remove asks her to scan the sheet once, or she taps **Test my recovery sheet** once beforehand. A helper still in its 24-hour wait never got the key, so **Cancel** just signs it out. /ops shows how many devices were removed with a new key, and any device left without the newest key (should be 0).
 - **Screens split up** (review fixes, Session 4): she sees no difference, except two fixes: **Did it come in?** on Today works even after she leaves the pay schedule without saving, and a helper's phone that's only looking can't change her time zone, sunset buffer or home location.
@@ -313,7 +322,8 @@ public/js/screens/                  one file per section (Today, Calendar, Healt
 public/js/check.js                  phone check page
 public/js/core/                     data, sync, encryption, calculations; never touches the page
 public/vendor/                      Dexie, qrcode-generator and the Atkinson Hyperlegible font (no CDN at runtime)
-public/sw.js, manifest.webmanifest  install comes at the end; sw.js removes the old one for now
+public/sw.js, manifest.webmanifest  the install: the app's copy on her phone, updates, reminder pushes
+tools/build-sw.mjs                  keeps sw.js's file list and version current (Claude runs it before each commit)
 public/prototype/                   clickable prototype (Claude rebuilds it with public/prototype/build.mjs)
 worker/src/index.js                 the API; worker/src/ops.js is /ops; worker/src/migrations/ the numbered database updates
 worker/src/grocery.js               weekly deals (the AI search) and reading a recipe link

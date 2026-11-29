@@ -70,6 +70,8 @@ const FEAST_CATS = ['Lodging', 'Food', 'Travel', 'Entertainment', 'Gifts', 'Othe
 const DESSERTS = ['Pecan pie', 'Banana bread', 'Lemon bars', 'Peach cobbler', 'Coconut cake', 'Pound cake', 'Sweet potato pie'];
 
 const st = {
+  // The install (Fix 16, 18): a new version waiting on Today, and Add to home screen.
+  updateReady: true, onHome: false, installLater: false,
   screen: 'lock', locked: true,
   events: [
     { id: 'e1', date: '2026-12-08', time: '10:30', who: 'Dr. Patel', reason: 'Checkup', note: 'Bring my med list. Ask about my knee.', remind: '2 hours before', exp: [] },
@@ -259,8 +261,10 @@ S.today = () => {
   const nextEv = [...st.events].filter((e) => e.date >= TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
   const last = st.readings[st.readings.length - 1];
   return shell('Lifehack', 'home', `<main class="screen">
+    ${updateBar()}
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(TODAY))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(t12(sun))}</span></div></section>
+    ${installCard()}
     ${askCard()}
     ${depositPrompts()}
     ${winterAsk()}
@@ -275,6 +279,21 @@ S.today = () => {
     ${bibleBar()}
   </main>`);
 };
+
+// The install (Fix 16, 18). A new version copies itself in the background; this bar shows at the
+// top of Today until she taps Update (Lifehack never reopens by itself while she's using it).
+function updateBar() {
+  if (!st.updateReady) return '';
+  return `<section class="card note updatebar"><div><strong>New version ready</strong><div class="small">Lifehack reopens, and you unlock it again.</div></div>
+    <button class="btn" data-act="appUpdate">Update</button></section>`;
+}
+// Once, until she adds it or taps Not now (shown only when Chrome offers it). Settings keeps it.
+function installCard() {
+  if (st.onHome || st.installLater) return '';
+  return `<section class="card stack installcard"><div class="row" style="align-items:center;flex-wrap:nowrap;gap:0.6rem"><span style="flex:none;width:48px;height:48px;border-radius:12px;background:var(--accent);color:#FBF8F3;display:grid;place-items:center">${icon('calendar', 30)}</span>
+      <div><strong>Put Lifehack on your home screen</strong><div class="muted">It opens with one tap, even with no signal.</div></div></div>
+    <div class="row"><button class="btn" data-act="installApp">Add to home screen</button><button class="btn2" data-act="installLater">Not now</button></div></section>`;
+}
 
 // "Did this appointment happen?" the morning after (Fix 9), and the offer to book the next one.
 function askCard() {
@@ -1663,6 +1682,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <section class="card stack"><p class="label">Syncing</p><div>Syncing</div><button class="btn2" data-go="devices">Phones and tablets</button></section>
   <button class="icard" data-go="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">Every change made from a helper's phone</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
+  <section class="card stack"><p class="label">Home screen</p>${st.onHome ? '<div>Lifehack is on your home screen.</div><p class="small muted">It opens from there with one tap, even with no signal.</p>' : '<button class="btn2" data-act="installApp">Add to home screen</button><p class="small muted">Then Lifehack opens with one tap, even with no signal. (If Chrome doesn\'t offer it, this says: In Chrome, tap the three dots at the top right, then Add to home screen.)</p>'}</section>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
     <p class="small muted">What this phone sent and got while syncing. Lifehack should use under 2 MB a month.</p></section>
   <section class="card stack"><p class="label">Safety</p>
@@ -1907,6 +1927,9 @@ root.addEventListener('click', (e) => {
     case 'newContact': st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
     case 'ckind': st.ckind = d.k; return render();
     case 'saveContact': return saveContact();
+    case 'appUpdate': st.updateReady = false; toast('Prototype: Lifehack reopens with the new version and asks for your fingerprint.'); return render();
+    case 'installApp': st.onHome = true; toast('Lifehack is on your home screen.'); return render();
+    case 'installLater': st.installLater = true; return render();
     case 'remindToggle': st.remindersOn = !st.remindersOn; toast(st.remindersOn ? 'Reminders are on for this phone.' : 'Reminders are off for this phone.'); return render();
     case 'remindTest': return toast('In the app, a test reminder shows on this phone in a few seconds.');
     case 'month': { const [y, m] = st.calMonth.split('-').map(Number); st.calMonth = toISO(y, m + Number(d.d), 1).slice(0, 7); st.sel = `${st.calMonth}-01`; return render(); }

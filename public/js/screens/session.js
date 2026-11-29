@@ -9,14 +9,13 @@ import { ST_START, dropUndo, render, root, serverError, set, st } from './ui.js'
 import { BAD_INVITE, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
+import { startInstall } from './install.js';
 import { router } from './ui.js';
 // ---------- start ----------
 export async function start() {
   try { await navigator.storage?.persist?.(); } catch { /* asked; Chrome decides */ }
-  // The only service worker before the end of the build shows reminder pushes (sw.js), and only
-  // on a phone where she turned reminders on. Elsewhere, remove any an earlier version installed.
-  if (await store.getMeta('remindersOn')) navigator.serviceWorker?.register('/sw.js').catch(() => {});
-  else navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+  // The copy of Lifehack on this phone, its updates and Add to home screen (sw.js, install.js).
+  startInstall();
   // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
   const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
   if (pairCode) history.replaceState(null, '', location.pathname);

@@ -398,11 +398,11 @@ Balances are computed, never stored: `startHours` + accruals after `startDate` �
 | 7½ — Review fixes | The Nov 28 code review, in 5 sessions: changes never get lost (reload after sync, the edit clock, sync never stuck, the recovery sheet, two phones editing at once); removing a phone re-keys her information (Phase 3's open Fix 7); tidy-ups; the screens file split up; and the approved screen changes (prototype first; Coming up stays one row). Full order: [`REVIEW-FIX-ORDER.md`](REVIEW-FIX-ORDER.md). **Session 1 built Nov 28 (version 0.14.1), Session 2 Nov 28 (0.14.2), Session 3 Nov 29 (0.14.3), Session 4 Nov 29 (0.14.5), Session 5 Nov 29 (0.14.7). Done.** | A change made on one phone is never undone by another; a new recovery sheet can't be lost |
 | 8 — Friends | Invites, household setup, export and delete, privacy note, compliance check (Fix 24) | One friend sets up her own household without you |
 | 9 — Bank balances | Balances and last charge for every bank and card, checked about 4 times a day through SimpleFIN Bridge, locked so only her phones can read them; Plaid or card alert emails only for banks SimpleFIN can't reach. Full plan: [`BANK-BALANCES-PLAN.md`](BANK-BALANCES-PLAN.md). Starts with a $1.50 test of her banks (its Step 0). **Moved before Phase 8 (Jen, Nov 29). Step 0 passed Nov 29 (13 logins; one store card didn't connect). Built Nov 29 (version 0.15.0): helpers don't see balances, "Looks paid" and "Looks like it came" by amount or statement name, Hide it. The card that didn't connect waits for Plaid or its alert emails.** | Opens Money → Balances and reads each balance and last charge; taps Check now; knows what to do when one turns amber |
-| Last — Install | Manifest, offline service worker with app updates (Fix 18), Add to Home screen, the new icon (Fix 16) | Opens Lifehack from the home screen icon, with no signal |
+| Last — Install | Manifest, offline service worker with app updates (Fix 18), Add to Home screen, the new icon (Fix 16) | Opens Lifehack from the home screen icon, with no signal. **Moved before Phase 8 (Jen, Nov 29). Built Nov 29 (version 0.16.0): the whole app kept on her phone, Add to home screen on Today (once) and in Settings, and New version ready · Update on Today. The icon is the teal calendar with a check mark in `public/icons/`.** |
 
 Passwords, if built, is an optional add-on after Phase 3.
 
-Phase 9 (bank balances) was built before Phase 8 (Friends), at Jen's request (Nov 29). The install stays last.
+Phase 9 (bank balances) was built before Phase 8 (Friends), at Jen's request (Nov 29). So was the install (Jen, Nov 29).
 
 ---
 

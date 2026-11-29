@@ -19,6 +19,7 @@ import { DEFAULT_HOME, DEFAULT_SUNSET_BUFFER } from '../config.js';
 import { lockNow, syncNow } from './session.js';
 import { cleanDeposits } from '../core/pay.js';
 import { withMenu } from './ui.js'; // 'Sat 11/28/2026'
+import { installSettingsHtml } from './install.js';
 
 // ---------- pay schedule (her setup) ----------
 // She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
@@ -106,6 +107,7 @@ export function settingsHtml() {
     ${st.helper ? `<button class="icard" data-act="herPhones">${icon('phone', 28)}<div class="body"><div class="title">Her phones</div><div class="muted">Last sync, app version, reminders and problems</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     <button class="icard" data-act="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">${st.helper ? 'Changes this phone made for her' : 'Every change made from a helper’s phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">${st.helper ? 'Alerts' : 'Reminders'}</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
+    ${installSettingsHtml()}
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
@@ -167,7 +169,6 @@ export async function turnOffReminders() {
   await account.api('/api/push/unsubscribe', { method: 'POST', token });
   await store.setMeta('remindersOn', false);
   st.remindersOn = false;
-  navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
   toast(st.helper ? 'Alerts are off for this phone.' : 'Reminders are off for this phone.');
   return openReminders();
 }
