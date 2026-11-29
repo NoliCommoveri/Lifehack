@@ -12,7 +12,11 @@
 // Lifehack accounts it is, and whether she hid it.
 //   { acct: SimpleFIN account id, to: 'dep:<id>' | 'card:<record id>' | 'tithe' | 'bank' | 'card', hidden,
 //     group: 'Savings' | 'Not in use' | a label she typed (banks only, folded away on Balances),
-//     limit: a card's credit limit in dollars (SimpleFIN doesn't send one, so she types it),
+//     limit: a card's credit limit in dollars (SimpleFIN doesn't send one, so she types it). Since
+//       session 3a the limit lives on her card record; a link keeps one only for a bank card that
+//       isn't one of her cards yet, and moves it onto the card once it is (moveLimits),
+//     auto: true when Lifehack matched a card by its last 4 numbers (cardMatches),
+//     notMine: true when she said a bank card isn't one of hers, or unmatched it: never matched by itself again,
 //     since: 'YYYY-MM-DD' she picked it as her second tithe account }
 // They hold no balances or names, so a helper's phone (which never gets balances) learns nothing.
 // (A limit is a number she typed, not a balance.)
@@ -57,7 +61,7 @@ export function kindOf(acct, link) {
   if (link?.to === 'card' || link?.to?.startsWith('card:')) return 'card';
   return acct.balance < 0 || CARD_WORDS.test(`${acct.name} ${acct.org}`) ? 'card' : 'bank';
 }
-const last4Of = (name) => /(\d{4})\)?\s*$/.exec(String(name || ''))?.[1] || '';
+export const last4Of = (name) => /(\d{4})\)?\s*$/.exec(String(name || ''))?.[1] || '';
 // A character the bank's name lost on the way (a ® shows as "��"; Jen, Nov 29) is left out.
 const clean = (v) => String(v ?? '').replace(/\uFFFD+/g, '').replace(/\s{2,}/g, ' ').trim();
 const TAIL4 = /\s*\(?(?:x+|\.+|•+|\*+)?(\d{4})\)?\s*$/i;
@@ -146,11 +150,13 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
   const all = snap.accounts.map((a) => {
     const link = links[a.id] || null, kind = kindOf(a, link), balance = shownBalance(a, kind), parts = balanceParts(a, kind);
     const role = link?.to?.startsWith('dep:') && depAt(link.to) >= 0 ? 'pay' : link?.to === 'tithe' ? 'tithe' : '';
-    const limit = kind === 'card' && link?.limit > 0 ? link.limit : null;
+    const mineCard = link?.to?.startsWith('card:') ? cards.find((c) => 'card:' + c.id === link.to) : null;
+    const typed = mineCard?.data.limit > 0 ? mineCard.data.limit : link?.limit > 0 ? link.limit : null;
+    const limit = kind === 'card' ? typed : null;
     return {
       a, link, kind, role, label: labelOf(a, link, { deposits, cards }), balance,
       posted: kind === 'card' ? Math.round(-parts.posted * 100) / 100 : parts.posted, pendingAmt: Math.abs(parts.pending), hidden: !!link?.hidden, problem: problemOf(a, snap, now), last: a.tx[0] || null, matched: !!link?.to,
-      group: kind === 'bank' && !role ? link?.group || '' : '', limit, used: limit ? Math.max(0, balance) / limit : null, left: limit ? r2(limit - balance) : null,
+      group: kind === 'bank' && !role ? link?.group || '' : '', limit, card: mineCard || null, used: limit ? Math.max(0, balance) / limit : null, left: limit ? r2(limit - balance) : null,
     };
   });
   const shown = all.filter((x) => !x.hidden);
@@ -177,6 +183,47 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
     tithes: banks.filter((x) => x.role === 'tithe'), // every account she marked second tithe
     general: (snap.errors || []).filter((e) => !e.acct && !e.conn).map((e) => e.msg),
   };
+}
+
+// ---- her cards and the bank's cards, matched by their last 4 numbers (session 3a, Jen, Nov 29) ----
+// A bank card nobody has matched yet ('' or "Another card") is matched to her card with the same
+// last 4 numbers, with no question, when exactly one bank card and exactly one of her cards end
+// in those numbers, and her card isn't matched to another bank card. Only cards: a bank account
+// with the same last 4 is never matched. Hidden ones are left alone.
+// Returns [{ acct, card: her card's record id }].
+export function cardMatches(snap, links = {}, cards = []) {
+  if (!snap) return [];
+  const taken = new Set(Object.values(links).map((l) => l.to).filter((t) => t?.startsWith('card:')));
+  const bankCards = snap.accounts.filter((a) => kindOf(a, links[a.id]) === 'card' && !links[a.id]?.hidden);
+  const out = [];
+  for (const a of bankCards) {
+    const l = links[a.id];
+    if ((l?.to && l.to !== 'card') || l?.notMine) continue;
+    const l4 = last4Of(a.name);
+    if (!l4 || bankCards.filter((b) => last4Of(b.name) === l4).length !== 1) continue;
+    const mine = cards.filter((c) => c.data.kind === 'card' && c.data.last4 === l4);
+    if (mine.length !== 1 || taken.has('card:' + mine[0].id)) continue;
+    out.push({ acct: a.id, card: mine[0].id });
+  }
+  return out;
+}
+// The bank card matched to one of her cards, if any: its SimpleFIN account id.
+export const bankCardOf = (links, cardId) => Object.entries(links || {}).find(([, l]) => l.to === 'card:' + cardId && !l.hidden)?.[0] || '';
+// Limits typed on Balances before session 3a, for cards now matched to one of hers: [{ acct, card,
+// limit }] to write onto the card (when the card has none) and take off the link.
+export function moveLimits(links = {}, cards = []) {
+  const out = [];
+  for (const [acct, l] of Object.entries(links)) {
+    if (!(l.limit > 0) || !l.to?.startsWith('card:')) continue;
+    const c = cards.find((x) => 'card:' + x.id === l.to);
+    if (c) out.push({ acct, card: c.id, limit: c.data.limit > 0 ? null : l.limit });
+  }
+  return out;
+}
+// A bank card's name for "Add it to my cards": "Discover It ••4417" → { name: 'Discover It', last4: '4417' }.
+export function cardDraftOf(acct) {
+  const label = bankLabel(acct), l4 = last4Of(acct.name);
+  return { name: label.replace(/\s*••\d{4}$/, '').slice(0, 40), last4: l4 };
 }
 
 // ---- "Looks paid. Mark paid?" and "Looks like it came" (Jen, Nov 29) ----

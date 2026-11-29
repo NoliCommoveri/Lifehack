@@ -5,7 +5,10 @@
 //     nextDue: 'YYYY-MM-DD', payeeId, notes, statementName, payments: [{ due, paidOn, amount }] }
 // A card (table 'accounts', kind 'card'). Its payment shows with the bills, so it's never typed twice:
 //   { kind: 'card', name, last4, apr, promoApr, promoEnds, dueDay (1-28 | -1), minPayment,
-//     plannedPayment, nextDue, notes, statementName, payments: [{ due, paidOn, amount }] }
+//     plannedPayment, nextDue, notes, statementName, limit (credit limit, dollars, optional),
+//     payments: [{ due, paidOn, amount }] }
+// A payment made by check (session 3a) also keeps `check`: the id of its record in 'checks', so
+// the check is never typed twice, and cancelling the check puts the bill back to Due.
 // statementName (Phase 9, optional): how the bill shows on her bank statement, like DUKE ENERGY,
 // so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
@@ -42,7 +45,7 @@ const money = (v) => { const t = String(v ?? '').replace(/[$,\s]/g, ''); const n
 const text = (v, max) => String(v || '').trim().slice(0, max);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount) })).slice(-36);
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}) })).slice(-36);
 
 export function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -63,7 +66,7 @@ export function cleanBill(b) {
 }
 
 export function emptyCard(today) {
-  return { kind: 'card', name: '', last4: '', apr: '', promoApr: '', promoEnds: '', dueDay: Number(today.slice(8)) > 28 ? -1 : Number(today.slice(8)), minPayment: '', plannedPayment: '', nextDue: '', notes: '', statementName: '', payments: [] };
+  return { kind: 'card', name: '', last4: '', apr: '', promoApr: '', promoEnds: '', dueDay: Number(today.slice(8)) > 28 ? -1 : Number(today.slice(8)), minPayment: '', plannedPayment: '', limit: '', nextDue: '', notes: '', statementName: '', payments: [] };
 }
 
 export function cleanCard(c, today) {
@@ -83,12 +86,14 @@ export function cleanCard(c, today) {
   if (!(minPayment >= 0 && minPayment < 100000)) return { error: 'Type the minimum payment. It’s on the statement.' };
   const planned = String(c.plannedPayment ?? '') === '' ? null : money(c.plannedPayment);
   if (planned != null && !(planned >= 0 && planned < 100000)) return { error: 'Type what you plan to pay, or leave it empty.' };
+  const limit = String(c.limit ?? '') === '' ? null : money(c.limit);
+  if (limit != null && !(limit > 0 && limit < 1000000)) return { error: 'Type the credit limit in dollars, like 5000, or leave it empty.' };
   // A new due day moves the next due date; otherwise it stays where Mark paid put it.
   const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
     kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '',
-    dueDay, minPayment, plannedPayment: planned, nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
+    dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
 
@@ -124,9 +129,20 @@ export function dueDates(p, to) {
 }
 
 // Marks the current due date paid. Returns the new record; never changes the old one.
-export function markPaid(record, rule, paidOn, amount) {
-  const pay = { due: record.nextDue, paidOn, amount: round2(amount) };
+// extra.check: the check it was paid with (its record id in 'checks').
+export function markPaid(record, rule, paidOn, amount, extra = {}) {
+  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : {}) };
   return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+}
+
+// A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
+// last one, the bill goes back to Due on that date. Returns the new record, or null when no
+// payment used that check.
+export function unpay(record, checkId) {
+  const list = record.payments || [], i = list.findIndex((p) => p.check === checkId);
+  if (i < 0) return null;
+  const pay = list[i], last = i === list.length - 1;
+  return { ...record, payments: list.filter((_, j) => j !== i), ...(last ? { nextDue: pay.due } : {}) };
 }
 
 // One pay period: from `from` through `end` (the day before the next payday).

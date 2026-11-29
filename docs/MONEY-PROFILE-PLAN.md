@@ -37,6 +37,9 @@ Jen OK'd it Nov 29 ("fix them all, then start the first one"). Each session goes
 
 ### Where else it's added by itself (session 3a)
 
+**Built Nov 29 (version 0.22.0)**, in the prototype and the app together. Tests: `tests/session3a.test.js`. Mark paid opens **Paid** for every bill (a bill that's the same every time shows its amount without the number pad), with **How did you pay?**: Online or autopay, or Check.
+
+
 - **Mark paid** on a bill or card gets "How did you pay?": **Online or autopay** (as now) or **Check** (asks the number). A check adds a pending line on the account the bill is paid from, so it's never typed twice.
   - A bill is paid from a *paycheck account*, not a bank account. The check goes on the bank account that Balances links to that paycheck account ("Paycheck goes here"). If none is linked (or on a helper's phone, which can't see bank accounts), it asks "Which account is the check from?" with her bank accounts, or saves it with no account until one is picked on her phone.
   - The check remembers the bill. When it clears, that bill isn't offered as "Looks paid" again.
@@ -101,6 +104,9 @@ Proposal: **My money places**, one list on Money, where each place is a **bank a
 - Build: keep today's records. Add one small `places` index that each existing record points to, so nothing old breaks. Add one screen.
 
 ### A2. Cards and SimpleFIN cards, matched better (Jen, Nov 29; session 3a)
+
+**Built Nov 29 (version 0.22.0).** Saying "Not one of my cards", or unmatching a card, is remembered (`notMine` on the link), so matching by the last 4 never undoes her answer. The payoff calculator's **What you owe** is built too (part D).
+
 
 Today she types each card in Money, and Balances separately asks "Which card is this?" for every card SimpleFIN finds (about 10 questions), even though both sides know the last 4 numbers.
 
@@ -220,7 +226,7 @@ One list for both plans, so each session is a size that fits and nothing waits o
 |---|---|---|
 | 1 (Nov 29, version 0.20.0, built) | Envelope history (part 2, without part F). Checks and charges not taken out yet (part 1, typed on Balances), cleared by the bank's charge, pending or posted, oldest first, one charge for one thing. "To spend" on each account, on In the bank and on Money's Balances card | Put money in and take it out of an envelope with a note, see its history, count it; write down a check and see what's left to spend in that account; see a check marked taken out by itself |
 | 2 (Nov 29, version 0.21.0, built) | The Money screen tidied (`MONEY-SCREEN-PLAN.md`, Jen, Nov 29): the rest as tiles two across above the bills due and Mark paid, big-text fixes | Find everything on Money with far less scrolling, readable with big text |
-| 3a | Mark paid and First tithe Sent "by check" (part 1's last section). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). Payoff from the real card balance (D's payoff part only) | Mark a bill or first tithe paid by check without typing it twice; have her cards connect to her bank by themselves, and add one the bank found in one tap; see each card's bank balance on its page; start the payoff calculator from what she really owes |
+| 3a (Nov 29, version 0.22.0, built) | Mark paid and First tithe Sent "by check" (part 1's last section). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). Payoff from the real card balance (D's payoff part only) | Mark a bill or first tithe paid by check without typing it twice; have her cards connect to her bank by themselves, and add one the bank found in one tap; see each card's bank balance on its page; start the payoff calculator from what she really owes |
 | 3b | "About $412 to spend until Thursday" (B), with no bill counted twice, bills paid online counted until the bank shows them, and second tithe out of the set-amount account. Money out of one bank matched to money in at the other. My money places (A), once Jen OKs its own plan and prototype screens | See what she can spend until her next payday; see her second tithe leave her set-amount account and arrive at her tithe account by itself, and be asked "Was this for second tithe?" about any other move between her accounts; see all her accounts, cards and envelopes in one list |
 | 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |

@@ -83,7 +83,12 @@ test('The new pages: Next pay period with After that, My bills and cards, Payoff
   const src = readFileSync(new URL('../public/js/screens/money.js', import.meta.url), 'utf8');
   assert.match(src, /bills: \{ tab: 'more', draw: \(\) => withMenu\('My bills and cards', 'bill', billsHtml\(\), 'money'\)/);
   assert.match(src, /billEdit: \{[^\n]*billEditHtml\(\), 'bills'\)/);
-  assert.match(src, /cardEdit: \{[^\n]*cardEditHtml\(\), 'bills'\)/);
+  // A card's form goes back to its page (session 3a); a new one to the list.
+  assert.match(src, /cardEdit: \{[^\n]*cardEditHtml\(\), cardBack\(\)\)/);
+  st.kdraft = { ...moneyCore.emptyCard(T), id: null };
+  assert.match(money.cardEditHtml(), /data-to="bills">Cancel/);
+  st.kdraft = { ...moneyCore.emptyCard(T), id: 'c1' };
+  assert.match(money.cardEditHtml(), /data-to="cardPage">Cancel/);
   st.bdraft = { ...moneyCore.emptyBill(T), id: 'b1', accountId: '' };
   assert.match(money.billEditHtml(), /data-to="bills">Cancel/);
 });
