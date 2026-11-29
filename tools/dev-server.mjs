@@ -27,11 +27,11 @@ for (const line of headersFile.split('\n').slice(1)) {
 }
 
 // FAKE_BANK=1: bank balances from a fake SimpleFIN (tools/fake-simplefin.mjs). Paste the token
-// it prints on Money, Balances, Connect my banks.
+// it prints on Money, Balances, Connect my banks. FAKE_BANK=savings adds a savings account.
 if (process.env.FAKE_BANK) {
   const { fakeSimplefin, SAMPLE_TOKEN } = await import('./fake-simplefin.mjs');
   env.BANK_KEY = 'dev-bank-key-dev-bank-key-dev-bank-key';
-  env.bankFetch = fakeSimplefin().fn;
+  env.bankFetch = fakeSimplefin({ savings: process.env.FAKE_BANK === 'savings' }).fn;
   console.log('Fake SimpleFIN setup token:', SAMPLE_TOKEN);
 }
 

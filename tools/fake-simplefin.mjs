@@ -3,7 +3,7 @@
 // GET .../accounts with sample accounts like hers. `state` lets a test change the answer.
 export const SAMPLE_TOKEN = btoa('https://beta-bridge.simplefin.org/simplefin/claim/demo-token');
 export const ACCESS = 'https://user:secret@beta-bridge.simplefin.org/simplefin';
-export function fakeSimplefin({ now = () => Date.now() } = {}) {
+export function fakeSimplefin({ now = () => Date.now(), savings = false } = {}) {
   const state = { claimed: new Set(), status: 200, seen: [], errlist: [], accounts: null };
   const sec = (daysAgo) => Math.floor((now() - daysAgo * 86400000) / 1000);
   const sample = () => [
@@ -18,6 +18,9 @@ export function fakeSimplefin({ now = () => Date.now() } = {}) {
       transactions: [{ id: 't5', posted: 0, transacted_at: sec(0), amount: '400.00', description: 'DIRECT DEP ACME', pending: true }] },
     { id: 'ACT-dc1', name: 'Discover it Card (4417)', conn_id: 'CON-dc', currency: 'USD', balance: '-1210.40', 'balance-date': sec(0),
       transactions: [{ id: 't6', posted: sec(0), amount: '-63.40', description: 'PUBLIX #1234 OOLTEWAH TN' }, { id: 't7', posted: sec(2), amount: '35.00', description: 'INTERNET PAYMENT - THANK YOU' }] },
+    // FAKE_BANK=savings: a savings account too, to pick as her second tithe account.
+    ...(savings ? [{ id: 'ACT-ch2', name: 'Savings Account (4002)', conn_id: 'CON-ch', currency: 'USD', balance: '1067.25', 'balance-date': sec(0),
+      transactions: [{ id: 't8', posted: sec(5), amount: '176.00', description: 'Transfer From Checking Account' }] }] : []),
   ];
   const fn = async (url, init = {}) => {
     const u = new URL(String(url));

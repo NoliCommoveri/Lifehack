@@ -354,3 +354,20 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 /* Tithes: First and Second tithe side by side under the calculator (Jen, Nov 29). */
 .tithepair > .card { min-width: 0; }
 .tithepair .btn { width: 100%; min-height: var(--tap-main); font-size: var(--text-lg); }
+
+/* Big text on her phone (Jen, Nov 29): nothing is ever wider than the screen, so the page never
+   slides sideways. Each grid column and flex row may shrink, and a long word or account name
+   wraps instead of pushing past the edge. The last line keeps the page steady if anything ever does. */
+body { overflow-wrap: break-word; }
+.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile > span { max-width: 100%; overflow-wrap: anywhere; }
+.menu { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.menu button { min-width: 0; overflow: hidden; font-size: min(0.9rem, 3.9vw); }
+.bar h1 { min-width: 0; overflow-wrap: anywhere; }
+.bar .barbtn { flex: none; }
+/* In a row with an amount, the words on the left wrap; the amount stays whole on the right. */
+.kv > :first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.kv .money { white-space: nowrap; }
+.monthnav h2, .wkhead > *, .greet > :first-child { min-width: 0; }
+.tithepair .big, .icard > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+html, body { overflow-x: clip; }
