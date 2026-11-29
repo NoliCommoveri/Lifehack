@@ -126,6 +126,10 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
 .tile { min-height: 6.2rem; border-radius: var(--radius); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; padding: 0.6rem; text-align: center; }
 .tile .ic { color: var(--accent-deep); }
+/* Work: the week's start as one slim bar, and the tiles under today's work. */
+.weekbar { padding: 0.3rem var(--pad); }
+.worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.worktiles .tile .small { font-weight: 400; color: var(--muted); }
 /* Balances: Accounts or Cards. The one showing gets a ring. */
 .banktiles .tile { min-height: 5.4rem; gap: 0.2rem; border: 3px solid transparent; }
 .banktiles .tile[aria-pressed="true"] { border-color: var(--accent); }
@@ -607,6 +611,33 @@ const DEFAULT_BLOCKS = [
   { kind: 'lunch', label: 'Lunch', after: 240, len: 30 },
   { kind: 'break2', label: 'Break', after: 390, len: 15 },
 ];
+
+// Breaks and lunch move every day (Jen, Nov 29): each day she sets keeps its own, so Monday can
+// show lunch at 1:00 and Tuesday at 12:20. A day she hasn't set uses the last day before it she
+// did set, else her usual ones. dayBreaks: { 'YYYY-MM-DD': blocks }.
+function blocksOn(iso, dayBreaks = {}, usual = DEFAULT_BLOCKS) {
+  if (dayBreaks[iso]) return dayBreaks[iso];
+  const before = Object.keys(dayBreaks).filter((d) => d < iso).sort().pop();
+  return before ? dayBreaks[before] : usual;
+}
+// A typed clock time for a block: minutes after the shift starts, in 5-minute steps, inside the
+// shift. Returns null for a time that isn't one, or is outside the shift.
+function afterAt(shift, hhmm, len = 0) {
+  if (!/^\d{1,2}:\d{2}$/.test(hhmm || '')) return null;
+  const s = hhmmToMinutes(shift.start), e = hhmmToMinutes(shift.end);
+  const at = Math.round(hhmmToMinutes(hhmm) / 5) * 5;
+  if (at < s || at + len > e) return null;
+  return at - s;
+}
+// A day's own hours (Change hours): start and end in 5-minute steps, end after start.
+function cleanHours(start, end) {
+  const ok = (t) => /^\d{1,2}:\d{2}$/.test(t || '');
+  if (!ok(start) || !ok(end)) return { error: 'Type when work starts and ends.' };
+  const snap = (t) => minutesToHHMM(Math.round(hhmmToMinutes(t) / 5) * 5);
+  const a = snap(start), b = snap(end);
+  if (b <= a) return { error: 'The end time needs to be after the start time.' };
+  return { start: a, end: b };
+}
 
 // Blocks for one shift, with clock times and positions on the bar (percent of the shift).
 // Blocks that wouldn't fit inside a short shift are left off.
@@ -2279,6 +2310,8 @@ const P = {
   briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   sunset: '<path d="M3 18h18M5 21h14"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3M4.9 10.9l2 2M19.1 10.9l-2 2M2 14h2M20 14h2"/>',
   bill: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  cup: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   cart: '<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   cake: '<path d="M4 21h16v-8H4z"/><path d="M4 16c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0"/><path d="M12 13V9M12 6.5c-.8-.8-.8-2 0-3 .8 1 .8 2.2 0 3z"/>',
@@ -2461,6 +2494,12 @@ const st = {
   sheetLock: false, removing: null,
   name: 'Mom', comingOpen: false, bdayForm: false, bdayLead: { week: true, day: true, morning: true }, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
+  // Breaks and lunch move every day (Jen, Nov 29): Monday lunch at 1:00, Tuesday at 12:20.
+  dayBreaks: {
+    '2026-11-30': [{ kind: 'break1', label: 'Break', after: 100, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 120, len: 30 }, { kind: 'break2', label: 'Break', after: 375, len: 15 }],
+    '2026-12-01': [{ kind: 'break1', label: 'Break', after: 60, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 80, len: 30 }, { kind: 'break2', label: 'Break', after: 390, len: 15 }],
+  },
+  brDay: null, weekOpen: false, hoursDraft: null,
   sel: TODAY, calMonth: '2026-12', calView: 'month', marks: {}, moving: null, offerNext: null, remindersOn: true,
   add: null, pad: '', undo: null, noteFor: null,
 };
@@ -2828,23 +2867,27 @@ function comingUp() {
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-go="calendar">See the month</button><button class="btn2" data-go="add">Add</button></div></section>`;
 }
 
-function workCard(iso) {
+const breaksOn = (iso) => blocksOn(iso, st.dayBreaks, st.blocks);
+// "Break 1:00 pm · Lunch 1:00 pm – 1:30 pm · Break 6:15 pm"
+const breaksText = (sh, bl) => dayBlocks(sh, bl).map((b) => `${b.label} ${b.len >= 30 ? range12(b.start, b.end) : t12(b.start)}`).join(' · ');
+// Today's work: on Today it opens Work; on Work itself it's the same card with no arrow.
+function workCard(iso, link = true) {
   if (weekday(iso) === 6) return `<section class="card sabbath">${icon('sunset', 30)}<div><div class="big" style="font-size:var(--text-lg)">Happy Sabbath${st.name ? ', ' + esc(st.name) : ''}!</div><div class="muted">The Sabbath ends at sunset.</div></div></section>`;
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso), offH = off.reduce((s, u) => s + u.hours, 0);
   if (hol) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Company holiday</div><div class="big" style="font-size:var(--text-lg)">${esc(hol.name)}</div><div class="muted">No work, and it doesn't use time off.</div></div></div></section>`;
   if (off.some((u) => u.full)) return `<section class="card workcard"><div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div><div class="title">Time off today</div><div class="big" style="font-size:var(--text-lg)">Enjoy your day!</div><div class="muted">${esc(hrs(offH))} of time off.</div></div></div></section>`;
   if (!sh) return `<section class="card"><div class="title">Off today</div></section>`;
-  const blocks = dayBlocks(sh, st.blocks);
+  const blocks = dayBlocks(sh, breaksOn(iso));
   const sun = sunset(iso), sunAt = barPosition(sh, sun);
   const times = blocks.map((b) => `<div class="line"><span>${esc(b.label)}</span><strong>${esc(b.len >= 30 ? range12(b.start, b.end) : t12(b.start))}</strong></div>`).join('');
-  return `<section class="card workcard">
+  return `<${link ? 'button' : 'section'} class="card workcard" ${link ? 'data-go="work" style="text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"' : ''}>
     <div class="row" style="align-items:center;gap:0.6rem;flex-wrap:nowrap">${icon('briefcase', 28)}<div style="flex:1"><div class="title">${sh.why === 'winter' ? 'Winter Friday' : sh.why === 'changed' ? 'Work today (changed)' : 'Work today'}</div>
-    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div></div>
+    <div class="big" style="font-size:var(--text-lg)">${esc(range12(sh.start, sh.end))}</div>${offH ? `<div><span class="pill due">${esc(hrs(offH).replace('hr', 'hour'))} off today</span></div>` : ''}</div>${link ? `<span class="chev">${icon('chevron')}</span>` : ''}</div>
     <div class="shiftbar" aria-hidden="true">${blocks.map((b) => `<span class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" style="left:${b.left.toFixed(2)}%;width:${b.width.toFixed(2)}%"></span>`).join('')}${sunAt != null ? `<span class="sunline" style="left:${sunAt.toFixed(2)}%"></span>` : ''}</div>
     <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
     <div class="blocktimes">${times}</div>
     ${sunAt != null ? `<div class="muted small" style="margin-top:0.4rem"><span class="sunkey" aria-hidden="true"></span> The orange line is sunset.</div>` : ''}
-    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</section>`;
+    ${sh.why === 'winter' ? `<div class="muted small" style="margin-top:0.4rem">Winter Fridays use your earliest schedule.</div>` : ''}</${link ? 'button' : 'section'}>`;
 }
 
 const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['month', 'Month'], ['week', 'Week']].map(([id, l]) => `<button class="chip" data-act="calView" data-v="${id}" aria-pressed="${st.calView === id}">${l}</button>`).join('')}</div>`;
@@ -2960,52 +3003,90 @@ S.add = () => {
   return shell('Add', 'plus', `<main class="screen">${a.step < 5 ? `<p class="step">Step ${a.step + 1} of 5</p><h2>${steps[a.step]}</h2>` : ''}${summary}${body}${back}</main>`);
 };
 
+// Work (Jen, Nov 29): what she uses most is on top. A slim bar for this week's start (a dropdown),
+// today's work, then tiles: Breaks and lunch (daily), This week's times, Time off, Sunset almanac,
+// Your schedules (set once).
+const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
+const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const weekDays = () => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStart(TODAY), i));
 S.work = () => {
-  // Matches the app's Work screen (screens/work.js), Nov 29.
-  const wk = weekStart(TODAY);
-  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).map((d) => {
+  const wk = weekStart(TODAY), tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
+  const bar = `<section class="card weekbar"><button class="foldrow" data-act="workWeekBar" aria-expanded="${st.weekOpen}"><span><span class="label" style="display:block;margin:0">This week (${md(wk)}–${md(addDays(wk, 6))}) starts</span><strong>${esc(presetText(tpl))}</strong></span><span class="chev ${st.weekOpen ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${st.weekOpen ? `<div class="stack" style="margin-top:0.5rem">${PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('')}</div>` : ''}</section>`;
+  const sh = shiftOn(TODAY), changed = weekDays().filter((d) => (st.overrides || {})[d]).length;
+  const sm = ptoSummary(), fri = addDays(TODAY, (5 - weekday(TODAY) + 7) % 7);
+  const tile = (to, ic, title, sub, wide) => `<button class="tile ${wide ? 't-teal' : 't-green'}" data-go="${to}" ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 30)}<span>${title}</span><span class="small">${sub}</span></button>`;
+  return shell('Work', 'briefcase', `<main class="screen">
+    ${bar}
+    ${workCard(TODAY, false)}
+    <div class="tiles worktiles">
+      ${tile('workBreaks', 'cup', 'Breaks and lunch', sh ? 'Change today’s, or see the week' : 'See the week', true)}
+      ${tile('workWeek', 'clock', 'This week’s times', changed ? `${changed} day${changed === 1 ? '' : 's'} changed` : 'Change a day')}
+      ${tile('timeoff', 'calendar', 'Time off', `${esc(hrs(sm.now))} now`)}
+      ${tile('workSun', 'sunset', 'Sunset almanac', `Fri ${esc(t12(sunset(fri)))}`)}
+      ${tile('workPresets', 'gear', 'Your schedules', `${PRESETS.length} schedules`)}
+    </div>
+  </main>`, 'more');
+};
+
+// Breaks and lunch, one day at a time (Jen, Nov 29). Type a time, or drag it along the bar
+// (5-minute steps). A day she hasn't changed uses the day before's.
+S.workBreaks = () => {
+  const days = weekDays().filter((d) => shiftOn(d)), day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
+  const sh = shiftOn(day), bl = breaksOn(day), placed = dayBlocks(sh, bl), span = hhmmToMinutes(sh.end) - hhmmToMinutes(sh.start);
+  const from = st.dayBreaks[day] ? null : Object.keys(st.dayBreaks).filter((d) => d < day).sort().pop();
+  const rows = bl.map((b, i) => { const at = placed.find((x) => x.kind === b.kind);
+    return `<div class="kv" style="align-items:center"><strong>${esc(b.label)}</strong><span class="row" style="flex:0 0 auto;flex-wrap:nowrap;gap:0.4rem">
+      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)">
+      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
+  const week = days.map((d) => { const s2 = shiftOn(d); return `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(dayName(d).slice(0, 3))} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(s2, breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`; }).join('');
+  return shell('Breaks and lunch', 'cup', `<main class="screen">
+    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(dayName(d).slice(0, 3)) + ' ' + md(d)}</button>`).join('')}</div>
+    <section class="card"><p class="label">${esc(dayName(day))} · ${esc(range12(sh.start, sh.end))}</p>
+      <div class="dragbar" data-span="${span}" data-day="${day}">${placed.map((b) => { const i = bl.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
+      <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
+      ${rows}
+      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(dayName(from).slice(0, 3))}’s times until you change one.` : 'Only this day changes.'}</p></section>
+    <section class="card"><p class="label">This week</p>${week}</section>
+  </main>`, 'work');
+};
+
+// This week's times: each day, and Change for that day only (a schedule, or her own hours).
+S.workWeek = () => {
+  const days = weekDays().map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
     const pills = hol || full ? '' : `${sh?.why === 'winter' ? ' <span class="pill paid">Winter Friday</span>' : ''}${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
-    return `<div class="weekrow ${d === TODAY ? 'now' : ''}"><span class="d">${esc(dayName(d).slice(0, 3))}</span><span class="h">${hours}${pills}</span><button class="btn2" data-act="changeDay" data-d="${d}">Change</button></div>`;
+    return `<button class="evrow" data-act="changeDay" data-d="${d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''}><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(dayName(d).slice(0, 3))}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
   }).join('');
-  const presetText = (p) => `${range12(p.start, p.end)} · ${daysText(workDays(p))}`;
-  const weekBtns = PRESETS.map((p) => `<button class="chip" data-act="week" data-id="${p.id}" aria-pressed="${st.weekTpl === p.id}">${esc(presetText(p))}</button>`).join('');
-  const rows = PRESETS.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div>
-      <div class="muted">${esc(presetText(p))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('');
-  const changed = st.changeDay && (st.overrides || {})[st.changeDay];
-  const change = st.changeDay ? `<section class="card stack"><h2>${esc(longDate(st.changeDay))}</h2><p class="muted">Pick hours for this day only. The rest of the week stays.</p>
-    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${changed === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
-    ${changed ? `<button class="btn2" data-act="overrideClear">Use the week’s schedule</button>` : ''}
-    <button class="btn2" data-act="ptoStart" data-d="${st.changeDay}">Take time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></section>` : '';
-  // Breaks and lunch on a bar she can tap or drag; the buttons move them too.
-  const tpl = PRESETS.find((p) => p.id === st.weekTpl) || PRESETS[0];
-  const bl = dayBlocks(tpl, st.blocks), span = hhmmToMinutes(tpl.end) - hhmmToMinutes(tpl.start);
-  const dragbar = `<div class="dragbar" data-span="${span}">${bl.map((b) => { const i = st.blocks.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''} ${st.blockSel === i ? 'sel' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
-    <div class="ticks" aria-hidden="true"><span>${esc(t12(tpl.start))}</span><span>${esc(t12(tpl.end))}</span></div>`;
-  const blockRows = st.blocks.map((b, i) => {
-    const lens = [10, 15, 30, 45, 60].map((m) => `<button class="chip" data-act="blockLen" data-i="${i}" data-m="${m}" aria-pressed="${b.len === m}">${m} min</button>`).join('');
-    const at = bl.find((x) => x.kind === b.kind);
-    return `<div class="stack ${st.blockSel === i ? 'blocksel' : ''}" style="padding:0.6rem 0;border-top:1px solid var(--line)"><div><strong>${esc(b.label)}</strong> · ${at ? esc(at.len >= 30 ? range12(at.start, at.end) : t12(at.start)) : 'doesn’t fit'} · ${Math.floor(b.after / 60)} hr${b.after % 60 ? ' ' + (b.after % 60) + ' min' : ''} after you start</div>
-      <div class="row"><button class="btn2" data-act="blockMove" data-i="${i}" data-d="-15">15 min earlier</button><button class="btn2" data-act="blockMove" data-i="${i}" data-d="15">15 min later</button></div>
-      <div class="row">${lens}</div></div>`;
-  }).join('');
-  const early = earliestTemplate(PRESETS);
-  const sm = ptoSummary(), f = sm.feast;
-  const alm = almanac(TODAY, 8, { sunsetFor: sunset, bufferMinutes: BUFFER, holyEves: holyDaysBetween(TODAY, addDays(TODAY, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? dayName(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(dayName(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
-  return shell('Work', 'briefcase', `<main class="screen">
-    ${change}
-    <section class="card stack"><p class="label">This week</p><div>${days}</div><p class="label" style="margin:0.4rem 0 0">Which start this week?</p><div class="stack">${weekBtns}</div></section>
-    <button class="icard" data-go="timeoff">${icon('calendar', 28)}<div class="body"><div class="title">Time off · ${esc(hrs(sm.now))} now</div><div class="muted">By the Feast: ${esc(hrs(f.left))} left after it${f.short ? ` · ${esc(hrs(f.short))} short` : ''}</div></div><span class="chev">${icon('chevron')}</span></button>
-    <p class="label" style="margin:0.4rem 0 0">Your schedules</p>${rows}
-    <button class="btn2" data-act="addPreset">${icon('plus', 24)} Add a schedule</button>
-    <section class="card stack"><p class="label">Winter Fridays</p>
-      <p>${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
-      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
-    <section class="card"><p class="label">Sunset almanac</p><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
-    <section class="card"><p class="label">Breaks and lunch</p><p class="muted small">The same for every schedule. Tap one, or drag it along the bar. The buttons move it too.</p>${dragbar}${blockRows}</section>
-  </main>`, 'more');
+  const cd = st.changeDay, cur = cd && (st.overrides || {})[cd], h = st.hoursDraft || {};
+  const change = cd ? `<section class="card stack"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
+    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
+    <p class="label" style="margin:0">Or type the hours</p>
+    <div class="row" style="flex-wrap:nowrap"><label class="stack" style="gap:0.2rem"><span class="small">Starts</span><input class="input" type="time" step="300" id="hStart" value="${esc(h.start || shiftOn(cd)?.start || '')}"></label>
+      <label class="stack" style="gap:0.2rem"><span class="small">Ends</span><input class="input" type="time" step="300" id="hEnd" value="${esc(h.end || shiftOn(cd)?.end || '')}"></label></div>
+    <button class="btn" data-act="hoursSave">Save these hours</button>
+    ${cur ? `<button class="link" data-act="overrideClear">Use the week’s schedule</button>` : ''}
+    <div class="row"><button class="btn2" data-act="ptoStart" data-d="${cd}">Time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></div></section>` : '';
+  return shell('This week’s times', 'clock', `<main class="screen">${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
 };
+
+// Sunset almanac, with Winter Fridays.
+S.workSun = () => {
+  const early = earliestTemplate(PRESETS);
+  const alm = almanac(TODAY, 8, { sunsetFor: sunset, bufferMinutes: BUFFER, holyEves: holyDaysBetween(TODAY, addDays(TODAY, 70)) }).map((r) => `<div class="kv"><span>${esc(r.what === 'Friday' ? dayName(r.date) : r.what)}${r.what === 'Friday' ? '' : `<br><span class="muted small">${esc(dayName(r.date))}</span>`}</span><span style="text-align:right"><strong>Sunset ${esc(t12(r.sunset))}</strong><br><span class="muted small">Stop by ${esc(t12(r.stopBy))}</span></span></div>`).join('');
+  return shell('Sunset almanac', 'sunset', `<main class="screen">
+    <section class="card"><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
+    <section class="card stack"><p class="label">Winter Fridays</p>
+      <p style="margin:0">${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
+      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+  </main>`, 'work');
+};
+
+// Your schedules: set once.
+S.workPresets = () => shell('Your schedules', 'gear', `<main class="screen">
+  ${PRESETS.map((p) => `<button class="icard" data-act="editPreset" data-id="${p.id}">${icon('briefcase', 26)}<div class="body"><div class="title">${esc(p.name)}</div><div class="muted">${esc(presetText(p))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+  <button class="btn2" data-act="addPreset">${icon('plus', 24)} Add a schedule</button></main>`, 'work');
 
 // One work schedule (the app's preset screen): start, end and days.
 S.preset = () => {
@@ -3017,9 +3098,9 @@ S.preset = () => {
     <section class="card stack"><p class="label">Which days?</p>
       <div class="days7">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="chip" data-act="presetDay" data-d="${d}" aria-pressed="${workDays(p).includes(d)}">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>`).join('')}</div>
       <div><strong>${esc(daysText(workDays(p)))}</strong></div></section>
-    <button class="btn main" data-go="work">Done</button>
+    <button class="btn main" data-go="workPresets">Done</button>
     <button class="btn2" data-act="deletePreset">Delete this schedule</button>
-  </main>`, 'work');
+  </main>`, 'workPresets');
 };
 
 // ---------- Work → Time off (Fix 25) ----------
@@ -4162,7 +4243,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more' };
+const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', balances: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -4364,8 +4445,8 @@ root.addEventListener('click', (e) => {
     case 'addBack': a.step = a.type === 'Type my own' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
-    case 'week': st.weekTpl = d.id; return render();
-    case 'changeDay': st.changeDay = d.d || null; return render();
+    case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
+    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; return render();
     case 'override': st.overrides = { ...(st.overrides || {}), [st.changeDay]: d.id }; st.changeDay = null; return render();
     case 'overrideClear': { const o = { ...(st.overrides || {}) }; delete o[st.changeDay]; st.overrides = o; st.changeDay = null; return render(); }
     case 'ptoDetail': st.ptoDetail = d.k || null; return render();
@@ -4414,8 +4495,11 @@ root.addEventListener('click', (e) => {
     case 'addPreset': return toast('This adds Schedule E. (Sample only.)');
     case 'presetDay': { const p = PRESETS.find((x) => x.id === st.editPreset); const set = new Set(workDays(p)); const n = Number(d.d); if (set.has(n)) set.delete(n); else set.add(n); p.days = [...set].sort(); return render(); }
     case 'deletePreset': return toast('Deleted. A week that used it asks again. (Sample only.)');
-    case 'blockLen': st.blocks[Number(d.i)].len = Number(d.m); return render();
-    case 'blockMove': { const blk = st.blocks[Number(d.i)]; blk.after = Math.max(0, blk.after + Number(d.d)); return render(); }
+    case 'workWeekBar': st.weekOpen = !st.weekOpen; return render();
+    case 'brDay': st.brDay = d.d; return render();
+    case 'hoursSave': { const r = cleanHours(document.getElementById('hStart')?.value, document.getElementById('hEnd')?.value);
+      if (r.error) return toast(r.error);
+      st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); if (bill.varies || bill.card) { st.bpay = bill.id; st.pad = d.amt || ''; return go('billPay'); } bill.paid = TODAY; st.undo = { text: `${bill.name} marked paid.`, fn: () => { bill.paid = null; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return render(); }
     case 'bpSave': { const bill = st.bills.find((x) => x.id === st.bpay); const before = bill.amt; bill.paid = TODAY; bill.amt = Number(st.pad || bill.amt); st.pad = ''; st.undo = { text: `${bill.name} paid.`, fn: () => { bill.paid = null; bill.amt = before; } }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000); return go('money'); }
     case 'moneyAhead': st.moneyAhead = !st.moneyAhead; return render();
@@ -4513,21 +4597,39 @@ let drag = null;
 root.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('[data-drag]'); if (!b) return;
   const bar = b.parentElement, i = Number(b.dataset.drag);
-  drag = { b, i, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: st.blocks[i].after, moved: false };
+  const bl = breaksOn(bar.dataset.day);
+  drag = { b, i, day: bar.dataset.day, bl, x: e.clientX, w: bar.getBoundingClientRect().width, span: Number(bar.dataset.span), after: bl[i].after, moved: false };
   b.setPointerCapture(e.pointerId);
 });
 root.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true;
   if (!drag.moved) return;
-  const blk = st.blocks[drag.i], after = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
+  const blk = drag.bl[drag.i], after = Math.max(0, Math.min(drag.span - blk.len, Math.round((drag.after + (dx / drag.w) * drag.span) / 5) * 5));
   drag.now = after; drag.b.style.left = `${((after + blk.len / 2) / drag.span) * 100}%`;
 });
 root.addEventListener('pointerup', () => {
   if (!drag) return;
   const d0 = drag; drag = null;
-  if (d0.moved && d0.now != null) st.blocks[d0.i].after = d0.now;
-  st.blockSel = d0.i; render();
+  if (d0.moved && d0.now != null) setBreak(d0.day, d0.i, { after: d0.now });
+  render();
+});
+
+// Changing one block on one day: that day keeps its own copy (Monday's lunch stays put).
+function setBreak(day, i, patch) {
+  const bl = breaksOn(day).map((b) => ({ ...b }));
+  Object.assign(bl[i], patch);
+  st.dayBreaks = { ...st.dayBreaks, [day]: bl };
+}
+// Typed times (5-minute steps) and lengths on Breaks and lunch.
+root.addEventListener('change', (e) => {
+  const ds = e.target.dataset;
+  if (ds.bt != null) {
+    const bl = breaksOn(ds.day), after = afterAt(shiftOn(ds.day), e.target.value, bl[Number(ds.bt)].len);
+    if (after == null) { toast('That time is outside work that day.'); return render(); }
+    setBreak(ds.day, Number(ds.bt), { after }); return render();
+  }
+  if (ds.bl != null) { setBreak(ds.day, Number(ds.bl), { len: Number(e.target.value) }); return render(); }
 });
 
 function undoBar(text, fn) {

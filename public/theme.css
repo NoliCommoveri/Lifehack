@@ -123,6 +123,10 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap); }
 .tile { min-height: 6.2rem; border-radius: var(--radius); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; padding: 0.6rem; text-align: center; }
 .tile .ic { color: var(--accent-deep); }
+/* Work: the week's start as one slim bar, and the tiles under today's work. */
+.weekbar { padding: 0.3rem var(--pad); }
+.worktiles .tile { min-height: 5.6rem; gap: 0.25rem; }
+.worktiles .tile .small { font-weight: 400; color: var(--muted); }
 /* Balances: Accounts or Cards. The one showing gets a ring. */
 .banktiles .tile { min-height: 5.4rem; gap: 0.2rem; border: 3px solid transparent; }
 .banktiles .tile[aria-pressed="true"] { border-color: var(--accent); }
