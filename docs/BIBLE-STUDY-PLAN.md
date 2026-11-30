@@ -319,6 +319,6 @@ No database migration is needed: everything is encrypted records like the rest o
 
 ## Open questions for Jen
 
-1. **Bible order on the print.** The sections above use the usual order (Law, History, Poetry, Prophets…). COGWA often teaches the original order (the Law, the Prophets, the Writings, with the General Letters before Paul's). Which should the print use?
+1. ~~Bible order on the print.~~ Answered (Jen, Nov 30): the usual order (Law, History, Poetry and Wisdom, Major Prophets, Minor Prophets; Gospels, Acts, Paul's Letters, General Letters, Revelation), as section 7 has it.
 2. ~~Speaker titles.~~ Answered (Jen, Nov 30): Mr. First Last, found by first or last name (section 2).
 3. ~~Verses.~~ Answered (Jen, Nov 30): verse level is needed; planned in section 7a (session B3).
