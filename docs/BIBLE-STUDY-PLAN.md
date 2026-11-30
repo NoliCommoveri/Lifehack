@@ -49,42 +49,64 @@ Table `study`, encrypted and synced like everything else, one record per entry, 
   status: 'planned' | 'done',
   title, course (FI class title), session, sessions (optional total),
   topic (own study),
-  speaker: { id, name } (the id from her list; the name kept too, so the entry still reads right if the person is removed),
-  cong: id | null (sermons only),
+  speaker: { id, title, first, last } (the id from her list; the name kept too, so the entry still reads right if the speaker is removed or a list refresh drops him),
+  cong: { id, city, state, country } | null (sermons only; kept whole for the same reason, so removing a congregation or a refresh never blanks an entry),
   given: date | null, done: date | null,
   passages: [{ book, chapters: [1, 2, …] }],
   note, order (planned entries only: her order), quick: true (made by a quick tap) }
 ```
 
-**Which chapters are studied** is now worked out: the chapters of every done entry, added together. The `bible-<book>` records from Phase 6 become the Earlier study entries (section 4), so nothing she has marked is lost or has to be moved.
+**Which chapters are studied** is now worked out: the chapters of every done entry, added together, plus the chapters still in the Phase 6 `bible-<book>` records.
+
+**Earlier study is read, never copied (no data loss).** The `bible-<book>` records stay exactly where they are and are shown as one Earlier study entry per book. Nothing is converted or rewritten when B1 ships, so two phones can't each make a copy, and nothing she marked can be dropped in a move. Unmarking an Earlier chapter, or merging it into a sermon (section 4), takes that chapter out of its `bible-<book>` record; the record itself is never deleted, only emptied. New taps after B1 save as `study` entries, never as `bible-<book>`.
+
+**Two phones changing the same entry (no data loss).** A quick-tap entry gathers a whole day's taps, so Jen's phone and Mom's can both add to it at once. `study` and `bible` join `speakers` on the merged list (`core/merge.js`, as bills are): chapters are merged book by book against the version each phone started from, so a chapter added on one phone and a chapter taken off on the other are both kept, and any other field changed on only one phone is kept. Only a field both phones changed differently falls back to the later edit.
+
+**"Last studied"** is the done entry with the latest Watched on or Studied on; on the same day, the one saved last. A sermon backfilled to March never moves today's next chapter.
 
 ---
 
-## 2. Ministers and congregations
+## 2. Speakers and congregations
 
 ### The list Lifehack starts with
 
 Claude builds the list from COGWA's congregation directory (cogwa.org) and ships it with the app, as public data that's the same for everyone (`core/cogwa.js`). It holds:
 
 - **Congregations**: each one has its city and state kept apart, `{ id, city, state, country }`, like Akron, OH or West Palm Beach, FL. Countries other than the US keep their country and a region instead of a state.
-- **People**: `{ id, name, role, congs: [ids] }`. A pastor usually has several congregations, so each person keeps a list. The pastor of a congregation is the person with role Pastor whose list holds it.
+- **Speakers**: `{ id, title: 'Mr.', first, last, congs: [{ id, role }], role }` (the last `role` only for a speaker with no congregation).
+
+**Speakers and congregations are many to many (Jen, Nov 30).** A pastor usually serves several congregations, and one congregation has several speakers: its pastor, sometimes an associate pastor, and elders and deacons. So the role belongs to the link, not the person: each speaker's `congs` lists each congregation with his role there (Pastor, Associate pastor, Elder, Deacon, Minister, or her own word). "Speakers at Akron, OH" is everyone whose list holds Akron; its pastor is the one whose role there is Pastor.
+
+What the directory gives (checked Nov 30): 227 congregations and 78 pastors, one pastor per congregation. 150 of them have no state field, so city and state are read from the name ("Bedford, Pennsylvania" → Bedford, PA), and places abroad give only a city ("Abuja"), so their country is added by hand. The directory lists pastors' phone numbers; the shipped list leaves them out (name, role and congregations only).
 
 Claude refreshes the list from the directory now and then (a session task, written in README's "Still to come"), so a pastor who moves shows up right. Her own additions and changes are never overwritten by a refresh.
 
 Elders and deacons aren't in the public directory; she adds them as she meets them.
 
+**Names (Jen, Nov 30).** A speaker shows as **Mr. First Last** everywhere ("Mr. Jon Smith"). The title is kept on its own, so she can change it for anyone. Typing in any speaker box matches the start of the first name or the last name: "jon" and "smi" both find Mr. Jon Smith.
+
 ### Her own additions
 
-Table `people` (encrypted, synced): the people she adds, and her changes to ones from the list, by the same id. Table `congs`: congregations she adds. Hers win over the shipped list.
+Table `speakers` (encrypted, synced): the speakers she adds, and her changes to ones from the list, by the same id. Table `congs`: congregations she adds. Hers win over the shipped list.
 
 ### Picking a speaker on a sermon
 
-1. **Congregation**: she starts typing ("akr…") and the list narrows by city or state as she types: "Akron, OH", "Akron, OH area (Canton)". Tapping one fills in **Speaker** with that congregation's pastor.
-2. **Speaker**: already filled in, and she can change it. Typing narrows her whole list of people by name, with each person's congregations under the name.
+She can start with either box (Jen, Nov 30).
+
+**Congregation first**
+1. **Congregation**: she starts typing ("akr…") and the list narrows by city or state as she types: "Akron, OH". Tapping one fills in **Speaker** with that congregation's pastor.
+2. **Speaker**: already filled in, and she can change it. Tapping the box first lists that congregation's other speakers (associate pastor, elders, deacons, each with his role), then everyone else as she types. With two pastors (or none), nothing is filled in and the congregation's speakers are listed for her to pick.
+
+**Speaker first**
+1. **Speaker**: she types a first or last name and the list narrows, each speaker with his congregations under the name: "Mr. Jon Smith · Akron, OH · Canton, OH".
+2. Tapping one asks **Which congregation?** with his congregations as chips and **Another one** (the as-you-type box) and **Not sure** (no congregation is fine). With only one congregation it is filled in, and she can change it. With none, the Congregation box stays empty for her to fill or leave.
+
+**Either way**
 3. A name that isn't on the list shows **Add "Jon Smith"**. Tapping it opens a small sheet:
-   - **He's a…** Elder · Deacon · Minister · Other (chips; Other lets her type a word, like "Evangelist"). Pastor is a choice too. She can skip it.
-   - **Congregations (if you know them)**: the same as-you-type box, as many as she likes, each with an ✕ to take it off. "Don't know" is fine.
+   - **Congregations (if you know them)**: the same as-you-type box, as many as she likes, each with an ✕ to take it off. "Don't know" is fine. The congregation on the sermon she's recording is already there.
+   - **He's a…** for each congregation: Pastor · Associate pastor · Elder · Deacon · Minister · Other (chips; Other lets her type a word, like "Evangelist"). She can skip it. With no congregation, the role is kept on its own.
    - A congregation that isn't on the list: **Add "Rome, GA"** takes a city and a state (the state from a list).
+   - She types the name as First Last; the title starts as Mr. and she can change it.
    - **Save** adds him to her list and puts him on the entry.
 4. Her own speakers and congregations sort first in the lists once she's used them.
 
@@ -92,7 +114,7 @@ An FI class's **Instructor** is the same box without the congregation step.
 
 ### Changing the list
 
-More → Bible study → **Speakers** lists everyone, hers and COGWA's, by name, with a search. Tapping one shows their role, their congregations and the sermons and classes she has from them, with **Change** (name, role, congregations) and, for people she added, **Remove** (entries keep the name they were saved with). The same page has a **Congregations** toggle to add or fix a congregation.
+More → Bible study → **Speakers** lists everyone, hers and COGWA's, by name, with a search. Tapping one shows their congregations with the role at each and the sermons and classes she has from them, with **Change** (title, first and last name, his congregations and his role at each) and, for speakers she added, **Remove** (entries keep the name they were saved with). The same page has a **Congregations** toggle to add or fix a congregation, where tapping one lists all its speakers with their roles; removing one she added leaves entries showing the city and state they were saved with.
 
 Keeping city and state apart means later we can show things like "You've heard speakers from 26 states" or "Every sermon from Akron, OH" without changing what's saved.
 
@@ -123,7 +145,7 @@ The app's rule stays: the chapter after the last one she studied, skipping chapt
 - **"I studied Psalm 24"** and tapping a chapter on a book's grid both save as **My own study** for that day. Taps on the same day go into the same entry ("My own study · Mon 11/30 · Psalm 24, 25"), so a morning of taps is one entry, not ten. She can open it later and add a topic or note, or change its day.
 - **Mark entire book** saves the whole book as one own-study entry for today; she can change the day.
 - **Chapters she marked before** this is built stay marked, as **Earlier study** (one entry per book, from the Phase 6 records, with the day she last marked a chapter in it).
-- **Merging (Jen, Nov 30).** When she saves a done sermon, class or own study that covers chapters already in an Earlier study or quick-tap entry, those chapters move into the new entry and take its date. An Earlier study or quick-tap entry left with no chapters goes away. Anything she doesn't enter that way stays as Earlier study. A sermon or class never takes chapters from another sermon or class; a chapter can belong to two of those.
+- **Merging (Jen, Nov 30).** When she saves a done sermon, class or own study that covers chapters already in an Earlier study or quick-tap entry, those chapters move into the new entry and take its date. A quick-tap entry left with no chapters goes away only if it has no topic or note; one with a topic or note stays, so nothing she typed is lost. An Earlier study book left with no chapters stops showing; its `bible-<book>` record is emptied, never deleted. Anything she doesn't enter that way stays as Earlier study. A sermon or class never takes chapters from another sermon or class; a chapter can belong to two of those.
 - **Unmarking a chapter on the grid:**
   - If it's only in Earlier study or a quick-tap entry, it's unmarked, with Undo (as now).
   - If a sermon, class or own study with a topic or note covers it, it asks: **Psalm 24 is part of "Songs of Ascent" (sermon, 3/12/2026).** **Open it** · **Take Psalm 24 off it** · **No thanks**.
@@ -177,7 +199,7 @@ It is laid out like a small booklet, not a list:
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **B1** | Pick from the COGWA list of ministers and congregations (typing narrows it, the pastor fills in), add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | `core/cogwa.js` built from the directory; `study`, `people`, `congs` tables; the prototype's next-chapter rule switched to the app's |
+| **B1** | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its pastor; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
 | **B2** | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
 | **B3** | Add several sermons or classes at once, with "Same as the row above". | |
 | **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
@@ -187,4 +209,4 @@ No database migration is needed: everything is encrypted records like the rest o
 ## Open questions for Jen
 
 1. **Bible order on the print.** The sections above use the usual order (Law, History, Poetry, Prophets…). COGWA often teaches the original order (the Law, the Prophets, the Writings, with the General Letters before Paul's). Which should the print use?
-2. **Speaker titles.** COGWA writes "Mr. Smith". Should the speaker show as "Mr. Jon Smith", or just "Jon Smith"?
+2. ~~Speaker titles.~~ Answered (Jen, Nov 30): Mr. First Last, found by first or last name (section 2).
