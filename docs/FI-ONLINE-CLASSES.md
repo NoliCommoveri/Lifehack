@@ -15,12 +15,12 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Deuteronomy | Ralph Levy | Yes | 14 (all) |
 | | Joshua and Judges ("The Conquest of Canaan") | Ken Giese | Yes | 15 (all) |
 | | Ruth | Ralph Levy | Yes | 3 (all) |
-| | Ezra-Nehemiah | Ralph Levy | Yes | not yet |
-| | Esther | Ralph Levy | Yes | not yet |
+| | Ezra-Nehemiah | Ralph Levy | Yes | 3–8 of 8 (1 and 2 not sent) |
+| | Esther | Ralph Levy | Yes | 4 (all) |
 | | *(Esther to Jeremiah: gap in the screenshots)* | | | |
-| | Jeremiah | Ralph Levy | Yes | not yet |
-| | Lamentations | Ralph Levy | Yes | not yet |
-| | Ezekiel | Ralph Levy | Yes | not yet |
+| | Jeremiah | Ralph Levy | Yes | 17 (all) |
+| | Lamentations | Ralph Levy | Yes | 3 (all) |
+| | Ezekiel | Ralph Levy | Yes | 1–19, part of 20 (more may follow) |
 | | Daniel | Joel Meeker | Yes | not yet |
 | | Hosea | Ralph Levy | Yes | not yet |
 | | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | not yet |
@@ -139,10 +139,88 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 2 | Ruth 1:1–2:23 | The famine, three widows, Ruth's commitment, Boaz provides |
 | 3 | Ruth 3:1–4:22 | Boaz marries Ruth, buys Elimelech's land, Obed, the line to David |
 
+## Ezra-Nehemiah (Ralph Levy, 8 classes; 1 and 2 not sent yet)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | ? | (not sent yet) |
+| 2 | ? (probably ends at Ezra 6:12) | (not sent yet) |
+| 3 | Ezra 6:13–9:15 | The temple finished, Ezra's Passover and journey, Artaxerxes' decree, the fast, pagan wives separated |
+| 4 | Ezra 10:1–10:44; Nehemiah 1:1–3:12 | Mixed marriages separated; Nehemiah prays, is sent to Judah, the walls begun |
+| 5 | Nehemiah 3:13–7:73 | The walls built in 52 days, opposition from outside and greed within |
+| 6 | Nehemiah 8:1–9:38 | Ezra reads the law, the Feast of Tabernacles restored, the fast and repentance |
+| 7 | Nehemiah 10:1–12:47 | The covenant renewed, the wall dedicated, temple duties restored |
+| 8 | Nehemiah 13:1–13:31 | Tobiah expelled, the Sabbath reaffirmed, mixed marriages separated again |
+
+## Esther (Ralph Levy, 4 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | Esther 1:1–2:23 | Background (Persia, 5th century BC); the plot is hatched. Handouts: Chronological Background to Esther, Ezra and Nehemiah; Outline of Esther; Persian Customs in Esther |
+| 2 | Esther 3:1–5:14 | Haman's decree, Mordecai's reminder, the first banquet, the scheme against Mordecai |
+| 3 | Esther 6:1–8:17 | Mordecai honored, the second banquet, Haman hanged, the Jews delivered |
+| 4 | Esther 9:1–10:3 | The deliverance, Purim, Mordecai's preeminence |
+
+## Jeremiah (Ralph Levy, 17 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Jeremiah's background and times. Handouts: Outline of Jeremiah; The Last Kings of Judah; Prophets and Rulers, Israel's Divided Kingdom |
+| 2 | Jeremiah 1:1–3:25 | His calling; God and His unfaithful wife |
+| 3 | Jeremiah 4:1–6:30 | A call to repentance, and impending doom |
+| 4 | Jeremiah 7:1–10:25 | The Temple Sermon |
+| 5 | Jeremiah 11:1–13:27 | Covenant and conspiracy; the linen undergarment. Handout: Jeremiah's Confessions and Exile Prophecies |
+| 6 | Jeremiah 14:1–17:27 | Drought, famine and sword; keep the Sabbath holy. Handout: Jeremiah's Confessions and Exile Prophecies |
+| 7 | Jeremiah 18:1–21:14 | The potter, Pashhur, early dealings with Zedekiah |
+| 8 | ~Jeremiah 22:1–25:38 | False leaders, the Messiah, good and bad figs, the 70-year captivity (no chapters given; class 7 ends at 21 and class 9 starts at 26) |
+| 9 | Jeremiah 26:1–29:32 | Jeremiah's life saved, a false prophet, the letter to the exiles |
+| 10 | Jeremiah 30:1–31:40 | Israel restored; the New Covenant |
+| 11 | Jeremiah 32:1–34:22 | Jeremiah buys a field, restoration promised, Zedekiah's mistake |
+| 12 | Jeremiah 35:1–38:28 | The Rechabites, the burned scroll, prison and the cistern. Handout: Jeremiah Prison Experience |
+| 13 | Jeremiah 39:1–41:18 | Jerusalem falls, Gedaliah murdered. Handouts: The Chaotic Fall of the Nation of Judah; Jeremiah Prison Experience |
+| 14 | Jeremiah 42:1–45:5 | Jeremiah taken to Egypt |
+| 15 | Jeremiah 46:1–49:39 | Against Egypt, Philistia, Moab, Ammon, Edom, Kedar, Hazor and Elam |
+| 16 | Jeremiah 50:1–51:64 | The fall of Babylon. Handout: Jeremiah Possible Chronological Order |
+| 17 | Jeremiah 52:1–52:34 | Jerusalem's fall revisited, and an appendix |
+
+## Lamentations (Ralph Levy, 3 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | Lamentations 1:1–1:22 | Introduction; the desolation of Jerusalem. Handout: Outline of Lamentations |
+| 2 | Lamentations 2:1–3:66 | God's anger; the nation's misery, God's faithfulness, a call to patience |
+| 3 | Lamentations 4:1–5:22 | The siege; a prayer for forgiveness |
+
+## Ezekiel (Ralph Levy, 20 or more classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Duality in Bible prophecy. Handouts: Prophets and Rulers; Revelation 18 and the fall of Babylon |
+| 2 | Ezekiel 1:1–1:28 | When and where Ezekiel prophesied, the book's shape, the vision of chapter 1. Handouts: Outline of Ezekiel; 13 Visions of Ezekiel |
+| 3 | Ezekiel 2:1–4:17 | Ezekiel commissioned, the watchman, the siege of the clay tablet. Handout: Ezekiel 4:4–6 Summary |
+| 4 | Ezekiel 5:1–7:27 | The hair cut and burned; idolaters slain; Babylon approaching |
+| 5 | Ezekiel 8:1–11:25 | Abominations in the temple; God's glory begins to leave |
+| 6 | Ezekiel 12:1–14:23 | The hole in the wall; lying prophets and idolatrous elders |
+| 7 | Ezekiel 15:1–16:63 | The corrupt vine; God's fidelity to His wife, Israel |
+| 8 | Ezekiel 17:1–19:14 | The two eagles, personal responsibility, a lament for the princes |
+| 9 | Ezekiel 20:1–22:31 | Israel's sins laid plain; the sword of Babylon |
+| 10 | Ezekiel 23:1–24:27 | Oholah and Oholibah, the boiling pot, Ezekiel's wife dies |
+| 11 | Ezekiel 25:1–27:36 | Ammon, Moab, Edom, Philistia; the prophecy against Tyre |
+| 12 | Ezekiel 28:1–29:21 | Tyre's proud ruler; Egypt judged |
+| 13 | Ezekiel 30:1–32:32 | Egypt falls to Babylon; the sea creature. Handout: Class 13 Handout |
+| 14 | Ezekiel 33:1–34:31 | The watchman; good and bad shepherds |
+| 15 | Ezekiel 35:1–37:28 | Mount Seir; the New Covenant |
+| 16 | Ezekiel 38:1–39:29 | Dry bones, the two sticks, the invasion early in the Millennium (the dry bones and sticks are in ch. 37) |
+| 17 | Ezekiel 40:1–42:20 | The future temple's "campus tour". Handout: John Hoole Ezekiel Temple |
+| 18 | Ezekiel 43:1–45:25 | God's glory returns; the prince and the priests |
+| 19 | Ezekiel 46:1–48:35 | The prince's worship, the healing river, the land divided. Handout: Apportionment of the Land |
+| 20 | ? | Zadok, the faithful high priest under David … (cut off; more classes may follow) |
+
 ## Still needed
 
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
 - Genesis class 11's full description, and the end of Deuteronomy class 3's.
+- Ezra-Nehemiah classes 1 and 2; Ezekiel class 20 and anything after it.
 - The "~" ranges checked, from each class's transcript or the start of the next class.
 - How verses show in Lifehack (Bible study plan, open question 3).
