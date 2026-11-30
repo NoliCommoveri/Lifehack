@@ -145,7 +145,7 @@ test('Mark paid asks "How did you pay?"; by check, the check goes on the bill\'s
   const b = st.bills[0].data;
   assert.equal(b.payments[0].check, st.checks[0].id, 'the payment remembers its check');
   assert.equal(st.screen, 'money');
-  assert.match(st.undo?.text || '', /Internet paid by check 1044\. It's on Chime Checking ••1234, not taken out yet/);
+  assert.match(st.undo?.text || '', /Internet paid by check 1044\. It's outstanding on Chime Checking ••1234/);
   await st.undo.fn();
   assert.equal(st.checks.length, 0, 'Undo takes back the check too');
   assert.deepEqual(st.bills[0].data.payments, []);

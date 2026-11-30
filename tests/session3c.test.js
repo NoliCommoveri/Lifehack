@@ -16,7 +16,7 @@ test('to spend: the bank, less checks, bills, bills paid online and second tithe
   const s = money.spendUntil({ inBank: 719.98, checks: 150, bills: [{ name: 'Electric', amount: 118, date: 'Fri 12/04' }, { name: 'Phone', amount: 65, online: true }], tithe: 120 });
   assert.equal(s.left, 266.98);
   assert.equal(s.short, 0);
-  assert.deepEqual(s.lines.map((l) => [l.text, l.amount]), [['In the bank', 719.98], ['Checks not taken out yet', -150], ['Electric, due Fri 12/04', -118], ['Phone, paid online, not at the bank yet', -65], ['Second tithe still to move', -120]]);
+  assert.deepEqual(s.lines.map((l) => [l.text, l.amount]), [['In the bank', 719.98], ['Outstanding checks', -150], ['Electric, due Fri 12/04', -118], ['Phone, paid online, not at the bank yet', -65], ['Second tithe still to move', -120]]);
   const short = money.spendUntil({ inBank: 100, bills: [{ name: 'Rent', amount: 150, date: 'Fri 12/04' }] });
   assert.equal(short.left, -50);
   assert.equal(short.short, 50, '"$50 short until Thursday" (Jen, Nov 29)');
@@ -81,7 +81,7 @@ test('Money: each paycheck account leads with what she can spend until its money
   await moneyS.section.act('spendOpen', { dataset: { id: 'main' } });
   const o = moneyS.moneyHtml();
   assert.match(o, /In Chime Checking ••1234[\s\S]*\$900\.00/);
-  assert.match(o, /Checks not taken out yet[\s\S]*−\$150\.00/);
+  assert.match(o, /Outstanding checks[\s\S]*−\$150\.00/);
   assert.match(o, /Electric, due [^<]*<\/span><span class="money">−\$118\.00/);
   assert.doesNotMatch(o, /Water, due/);
   assert.match(o, /To spend<\/span><span class="money">\$632\.00/);

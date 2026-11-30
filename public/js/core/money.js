@@ -278,7 +278,7 @@ export function bestText(ranked, today) {
 export const ONLINE_DAYS = 5;
 export function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
   const lines = [{ text: 'In the bank', amount: round2(inBank), bank: true }];
-  if (checks >= 0.01) lines.push({ text: 'Checks not taken out yet', amount: -round2(checks) });
+  if (checks >= 0.01) lines.push({ text: 'Outstanding checks', amount: -round2(checks) });
   for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso });
   if (tithe >= 0.01) lines.push({ text: 'Second tithe still to move', amount: -round2(tithe) });
   const left = round2(lines.reduce((t, l) => t + l.amount, 0));

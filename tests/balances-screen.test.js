@@ -100,15 +100,15 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   let h = balancesHtml();
   assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
   assert.match(h, /\$900\.00 available · \$150\.00 in checks written/);
-  assert.match(h, /<span>After checks<\/span>/);
+  assert.match(h, /<span>After outstanding checks<\/span>/);
   st.bankOpen = 'chk';
   h = balancesHtml();
-  assert.match(h, /Not taken out yet[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Taken out[\s\S]*Check 1041 · Church[\s\S]*pending at the bank/);
-  assert.match(moneyCardHtml(), /After checks/);
+  assert.match(h, /Outstanding[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Cleared[\s\S]*Check 1041 · Church[\s\S]*\(pending\)/);
+  assert.match(moneyCardHtml(), /After outstanding checks/);
   assert.equal(helperChecksTileHtml(), ''); // her phone: it's on Balances
   st.helper = true;
   // A helper's phone: a Her checks tile on Money that opens the list (Money screen plan, Nov 29).
-  assert.match(helperChecksTileHtml(), /Her checks[\s\S]*1 not taken out yet/);
+  assert.match(helperChecksTileHtml(), /Her checks[\s\S]*1 outstanding/);
   assert.match(herChecksHtml(), /Check 1042 · Church[\s\S]*\$150\.00/);
   assert.doesNotMatch(herChecksHtml(), /1041/);
   st.helper = false; st.checks = []; st.bankOpen = null;
