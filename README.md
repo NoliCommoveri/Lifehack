@@ -210,6 +210,8 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   6a. Her paycheck filled in from her bank, her pay from her deposits, and second tithe asked about once (version 0.28.0, `docs/PAYDAY-PLAN.md`).
   6b. Bills remember the bank charge that paid them; moves between her own accounts; ATM cash split across envelopes, or used to pay something (same write-up).
   7. Paid with on every expense; Money at a glance.
+- **Bible study, deeper, in 4 sessions** (Jen, Nov 30; `docs/BIBLE-STUDY-PLAN.md`): sermons, FI classes and her own study with their chapters; the COGWA ministers and congregations list and her own additions; a plan that drives Next up; changing anything; several at once; the printed booklet.
+- **Holy Days, in 3 sessions** (Jen, Nov 30; `docs/HOLY-DAYS-PLAN.md`): a Holy Days tile with the Feast trip: her site from COGWA's list, where she's staying, places to eat and things to do, friends going, and shared costs with Jen and her sister.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
 - **The one card that didn't connect** in SimpleFIN's test (Nov 29): Plaid, or that card's alert emails (`docs/BANK-BALANCES-PLAN.md`, sections 9 and 10). Jen to say which card it is.
