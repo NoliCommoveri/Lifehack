@@ -15,7 +15,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Deuteronomy | Ralph Levy | Yes | 14 (all) |
 | | Joshua and Judges ("The Conquest of Canaan") | Ken Giese | Yes | 15 (all) |
 | | Ruth | Ralph Levy | Yes | 3 (all) |
-| | Ezra-Nehemiah | Ralph Levy | Yes | 3–8 of 8 (1 and 2 not sent) |
+| | Ezra-Nehemiah | Ralph Levy | Yes | 8 (all) |
 | | Esther | Ralph Levy | Yes | 4 (all) |
 | | *(Esther to Jeremiah: gap in the screenshots)* | | | |
 | | Jeremiah | Ralph Levy | Yes | 17 (all) |
@@ -139,12 +139,12 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 2 | Ruth 1:1–2:23 | The famine, three widows, Ruth's commitment, Boaz provides |
 | 3 | Ruth 3:1–4:22 | Boaz marries Ruth, buys Elimelech's land, Obed, the line to David |
 
-## Ezra-Nehemiah (Ralph Levy, 8 classes; 1 and 2 not sent yet)
+## Ezra-Nehemiah (Ralph Levy, 8 classes)
 
 | Class | Verses | About |
 | --- | --- | --- |
-| 1 | ? | (not sent yet) |
-| 2 | ? (probably ends at Ezra 6:12) | (not sent yet) |
+| 1 | Ezra 1:1–2:70 | Introduction; Cyrus' decree and the list of returnees. Handouts: Outline of Ezra-Nehemiah; Chronological Background |
+| 2 | Ezra 3:1–6:12 | The altar and the temple's foundation, adversaries, Haggai and Zechariah, Darius confirms the decree |
 | 3 | Ezra 6:13–9:15 | The temple finished, Ezra's Passover and journey, Artaxerxes' decree, the fast, pagan wives separated |
 | 4 | Ezra 10:1–10:44; Nehemiah 1:1–3:12 | Mixed marriages separated; Nehemiah prays, is sent to Judah, the walls begun |
 | 5 | Nehemiah 3:13–7:73 | The walls built in 52 days, opposition from outside and greed within |
@@ -221,6 +221,6 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
 - Genesis class 11's full description, and the end of Deuteronomy class 3's.
-- Ezra-Nehemiah classes 1 and 2; Ezekiel class 20 and anything after it.
+- Ezekiel class 20 and anything after it.
 - The "~" ranges checked, from each class's transcript or the start of the next class.
 - How verses show in Lifehack (Bible study plan, open question 3).
