@@ -113,7 +113,7 @@ const st = {
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
   // Matched to her bank accounts, so each shows the bank's own name (Jen, Nov 29).
   deposits: [{ id: 'a', name: 'Chime', acct: 'ch', before: 2, fixed: 400 }, { id: 'b', name: 'Wells Fargo checking', acct: 'wf', before: 1, fixed: null }],
-  got: {}, paidOpen: {}, depPreview: false, bpay: null, bdraft: null, kdraft: null,
+  got: {}, depNot: {}, depLater: {}, pcFrom: null, paidOpen: {}, depPreview: false, bpay: null, bdraft: null, kdraft: null,
   // Bank balances (Phase 9): connected, which of her accounts each one is, and the one still to ask about.
   // Each: { to: a paycheck account's name | 'tithe' | 'bank' | a card's name | 'card', group (a label it folds under), limit (a card's, typed) }
   // (Jen, Nov 29: she has 8 bank accounts, several at $0; two get her paycheck, one is her second tithe account.)
@@ -943,9 +943,16 @@ S.ptoAdd = () => {
 // Settings → Pay schedule → Preview shows what she sees on Wednesday and Thursday.
 function depositPrompts() {
   if (!st.depPreview) return '';
-  return st.deposits.filter((d) => !st.got[d.id]).map((d) => { const h = depHint(d); return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${d.fixed != null ? `${esc(d.name)}: ${usd0(d.fixed)} should be in today.` : `${esc(d.name)}: how much came in today?`}</strong><div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · preview of ${esc(dayName(depDay(st.pay.next, d)))}</div>
-    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Deposit found:</strong> your bank shows ${usd(h.amt)} in ${esc(agoDay(h.ago))}${h.pending ? ' (pending)' : ''}.</div>` : ''}</div>
-    <div class="row"><button class="btn" data-act="depCame" data-d="${d.id}" ${h ? `data-amt="${h.amt}"` : ''}>${d.fixed != null ? 'It came' : h ? `It came: ${usd(h.amt)}` : 'Type it'}</button></div></section>`; }).join('');
+  return st.deposits.filter((d) => st.got[d.id] == null && !st.depLater[d.id]).map((d) => {
+    const h = depHint(d), day = shortDate(depDay(st.pay.next, d)), wait = st.deposits.filter((x) => x.id !== d.id && st.got[x.id] == null);
+    const later = `<button class="btn2" data-act="depLater" data-d="${d.id}">Not now</button>`;
+    if (h) return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(h.bank)}: ${usd2(h.amt)} came in ${esc(shortDate(addDays(TODAY, -h.ago)).slice(0, 9))}.</strong>
+      <div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · ${esc(h.desc)}${h.pending ? ' (pending)' : ''}${wait.length ? ` · still waiting on ${esc(wait.map((x) => x.name).join(' and '))}` : ''}</div></div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="depRight" data-d="${d.id}" data-amt="${h.amt}" data-k="${h.key}" data-ago="${h.ago}">That's right</button><button class="btn2" data-act="depChange" data-d="${d.id}" data-amt="${h.amt}" data-ago="${h.ago}" data-k="${h.key}">Change it</button></div>
+      <div class="row" style="flex-wrap:wrap"><button class="btn2" data-act="depNotPay" data-k="${h.key}">Not my paycheck</button>${later}</div></section>`;
+    return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${d.fixed != null ? `${esc(d.name)}: ${usd0(d.fixed)} should be in ${esc(day)}.` : `${esc(d.name)}: how much came in?`}</strong><div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · preview of ${esc(dayName(depDay(st.pay.next, d)))}</div></div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="depCame" data-d="${d.id}">${d.fixed != null ? 'It came' : 'Type it'}</button>${later}</div></section>`;
+  }).join('');
 }
 
 // One line and one bar for an account: "$35 of $95 paid", and what's still due.
@@ -1293,11 +1300,17 @@ function billHint(b) {
   return null;
 }
 // "Looks like it came": money in to the bank account matched to that paycheck account.
+// Session 6a: one rule for "is this pay?" (as the Tithes calculator): money her bank calls a
+// direct deposit or a check deposit, near the day it's expected, a fixed amount within $1, and
+// not one she set aside with Not my paycheck. Money moved in from her savings never counts.
+const PAY_IN = /^(Direct deposit|Check deposit)$/;
 function depHint(d) {
   if (!st.bankOn) return null;
   const a = BANKS.find((x) => linkTo(x) === d.name);
-  const t = a?.tx.find((x) => x[1] > 0 && x[0] <= 3 && (d.fixed == null || Math.abs(x[1] - d.fixed) <= 1));
-  return t ? { amt: t[1], ago: t[0], pending: t[3] } : null;
+  const i = a ? a.tx.findIndex((x, j) => x[1] > 0 && x[0] <= 3 && PAY_IN.test(x[2]) && !st.depNot[`${a.id}|${j}`] && (d.fixed == null || Math.abs(x[1] - d.fixed) <= 1)) : -1;
+  if (i < 0) return null;
+  const t = a.tx[i];
+  return { amt: t[1], ago: t[0], pending: t[3], desc: t[2], bank: a.name, key: `${a.id}|${i}` };
 }
 const agoDay = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : shortDate(addDays(TODAY, -n)).slice(0, 3));
 const txLine = (t, kind) => {
@@ -1457,8 +1470,9 @@ function payoffHtml() {
 // I got paid: Wednesday's flat amount is one tap; Thursday's "what's left" is typed. Once both
 // are in, she sees the whole paycheck and records both tithes from the total.
 S.paycheck = () => {
-  const typing = st.deposits.find((d) => d.fixed == null);
-  const amt = (d) => (d.fixed != null ? d.fixed : Number(st.pad || 800));
+  const typing = st.deposits.find((d) => d.id === st.pcFrom?.d) || st.deposits.find((d) => d.fixed == null);
+  const amt = (d) => (d.id === typing.id ? Number(st.pad || (d.fixed ?? 800)) : st.got[d.id] ?? d.fixed ?? 800);
+  const last = st.paychecks[st.paychecks.length - 1];
   const total = st.deposits.reduce((t, d) => t + amt(d), 0);
   const next2 = addDays(st.pay.next, st.pay.every);
   const bills = billsView().total;
@@ -1474,8 +1488,26 @@ S.paycheck = () => {
       <div class="kv"><span>First tithe (10%)<br><span class="muted small">To pay. Record it in Tithes when you do.</span></span><span class="money">${usd2(v.first)}</span></div>
       <div class="kv"><span>Bills due before your next payday (${esc(shortDate(next2))})</span><span class="money">${usd2(v.bills)}</span></div>
       <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? 'More than this paycheck' : 'Left after tithes and bills'}</span><span class="money">${usd2(v.short || v.left)}</span></div></section>
+    ${pDayBox('pcOn', 'Came on')}
+    ${st.pcFrom?.k ? `<button class="link" style="align-self:flex-start" data-act="depNotPay" data-k="${st.pcFrom.k}" data-back="1">Not my paycheck</button>` : ''}
     <button class="btn main" data-act="record">Save this paycheck</button>
+    ${last ? `<button class="btn2" data-act="pcSavedOpen">Your ${esc(shortDate(last.payday))} paycheck: ${usd2(last.total)} · Change or remove</button>` : ''}
   </main>`, 'money');
+};
+// A saved paycheck (session 6a, "everything changeable"): each account's money with Change, and
+// Remove this paycheck, which puts back its It came cards.
+S.paycheckSaved = () => {
+  const p = st.paychecks[st.paychecks.length - 1];
+  if (!p) return shell('Your paycheck', 'money', '<main class="screen"><p>No paycheck saved yet.</p></main>', 'money');
+  const parts = p.parts || st.deposits.map((d) => ({ d: d.id, amount: d.fixed ?? p.total - st.deposits.reduce((t, x) => t + (x.fixed ?? 0), 0), on: depDay(p.payday, d) }));
+  return shell('Your paycheck', 'money', `<main class="screen">
+    <section class="card"><p class="label">Your ${esc(shortDate(p.payday))} paycheck</p>
+      ${parts.map((x) => { const d = st.deposits.find((y) => y.id === x.d); return `<div class="kv"><span>${esc(d.name)}<br><span class="muted small">Came ${esc(shortDate(x.on).slice(0, 9))}</span></span><span style="text-align:right"><span class="money">${usd2(x.amount)}</span><br><button class="link" style="min-height:0" data-act="pcSavedChange" data-d="${d.id}" data-amt="${x.amount}">Change</button></span></div>`; }).join('')}
+      <div class="kv total"><span>Take-home pay</span><span class="money">${usd2(p.total)}</span></div>
+      <div class="kv"><span>Each tithe (10%)</span><span class="money">${usd2(titheOf(p.total))}</span></div></section>
+    <p class="muted small" style="margin:0">Your tithes are kept on their own. Changing your paycheck never changes what you sent.</p>
+    <button class="btn2" data-act="pcRemove">Remove this paycheck</button>
+    <button class="btn2" data-act="go" data-to="money">Back to Money</button></main>`, 'money');
 };
 
 // "When was your last paycheck?": two weeks, Sunday to Saturday, as a calendar (setup and Settings).
@@ -1585,7 +1617,7 @@ function titheMoveCard() {
   if (!a) return '';
   // Like the app: the calculator above shows the latest paycheck, so it isn't listed again here.
   const owed = titheOwed().filter((p) => p.payday !== TC_P), total = owed.reduce((t, p) => t + p.amount, 0);
-  const done = Object.entries(st.titheMoves).filter(([, m]) => m.on >= addDays(TODAY, -14)).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 3).map(([p, m]) => `<div class="kv small"><span>Paid ${usd2(m.amount)} from your ${esc(shortDate(p))} paycheck<br><span class="muted">${m.auto ? (m.from ? `Moved from ${esc(BANKS.find((x) => x.id === m.from).name)} to ${esc(a.name)} ${esc(shortDate(m.on))}` : `Your bank showed it come in ${esc(shortDate(m.on))}`) : 'You marked it today'}</span></span>${m.auto ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${p}">Not this one</button>` : ''}</div>`).join('');
+  const done = Object.entries(st.titheMoves).filter(([, m]) => !m.skipped && m.on >= addDays(TODAY, -14)).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 3).map(([p, m]) => `<div class="kv small"><span>Paid ${usd2(m.amount)} from your ${esc(shortDate(p))} paycheck<br><span class="muted">${m.auto ? (m.from ? `Moved from ${esc(BANKS.find((x) => x.id === m.from).name)} to ${esc(a.name)} ${esc(shortDate(m.on))}` : `Your bank showed it come in ${esc(shortDate(m.on))}`) : m.tx ? `Came in ${esc(shortDate(m.on))}${m.added ? `, and you added ${usd2(m.added)} to your second tithe cash` : ''}` : 'You marked it today'}</span></span>${m.auto ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${p}">Not this one</button>` : ''}</div>`).join('');
   const bal = `<p class="muted small" style="margin:0">${esc(a.name)} has <span class="money">${usd2(a.bal)}</span> now.</p>`;
   if (!owed.length && titheOwed().length) return done ? `<section class="card stack"><p class="label">Moved to ${esc(a.name)}</p>${done}${bal}</section>` : '';
   if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(a.name)}. Nothing to move right now.</p>${done}${bal}</section>`;
@@ -1608,19 +1640,40 @@ function onItsWay(p) {
 // by side, each with Sent. Sample: her 11/27 paycheck.
 const TC_P = '2026-11-27';
 const TC_EVENTS = [{ desc: 'Direct deposit', day: '2026-11-25', bank: 'Chime', amount: 400 }, { desc: 'Direct deposit', day: '2026-11-26', bank: 'Wells Fargo checking', amount: 800 }];
+// Session 6a (Jen, Nov 30): it adds up her deposits and doesn't police her. The box only changes
+// her tithe, never her pay. Second tithe within $1 of it is marked by itself; further off, she's
+// asked once, and whatever she answers closes that payday.
+const TC_LANDED = 120; // the sample: $120 came into her second tithe account Saturday
 function titheCalc() {
-  const from = TC_EVENTS.reduce((t, e) => t + titheOf(e.amount), 0), due = st.tcDue != null ? Number(st.tcDue) || 0 : from;
+  const evs = TC_EVENTS.map((e, i) => ({ ...e, i })).filter((e) => !st.tcNotPay?.[e.i]);
+  const from = evs.reduce((t, e) => t + titheOf(e.amount), 0), due = st.tcDue != null ? Number(st.tcDue) || 0 : from;
   const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
   const move = st.titheMoves[TC_P], a = titheAccts()[0];
+  const landed = !move && TODAY !== FRIDAY && a && !st.tcNot ? TC_LANDED : null, off = landed != null ? Math.round((landed - due) * 100) / 100 : 0;
+  const near = landed != null && Math.abs(off) <= 1, env = st.cash.find((e) => e.tithe);
+  const second = move
+    ? `<div class="big money">${usd2(move.amount)}</div><span class="pill paid" style="align-self:flex-start">${move.skipped ? 'Not this time' : move.tx ? `Came in ${esc(shortDate(move.on))}` : `Sent ${esc(shortDate(move.on))}`}</span>${move.added ? `<span class="small">${usd2(move.added)} added to ${esc(env?.name || 'your second tithe cash')}</span>` : ''}<button class="link" style="min-height:0;align-self:flex-start" data-act="tcSecondUndo">Undo</button>`
+    : landed != null
+      ? `<div class="big money">${usd2(landed)}</div><span class="small">Moved from Wells Fargo checking to ${esc(a.name)} ${esc(shortDate(TODAY))}</span>${near ? '<span class="pill paid" style="align-self:flex-start">Matches</span>' : ''}<button class="link" style="min-height:0;align-self:flex-start" data-act="tcNotThis">Not this one</button>`
+      : `<div class="big money">${usd2(due)}</div>${onItsWay({ amount: due }) ? `<span class="small">${esc(onItsWay({ amount: due }))}</span>` : a ? `<span class="small muted">To ${esc(a.name)}</span>` : ''}<button class="btn" style="margin-top:auto" data-act="tMovePaid" data-p="${TC_P}" data-amt="${due}">Sent</button><button class="btn2" data-act="tcSkip">Not this time</button>`;
+  const ask = landed != null && !near
+    ? off < 0
+      ? `<section class="card stack"><p style="margin:0">${usd2(landed)} came into ${esc(a.name)} ${esc(shortDate(TODAY).slice(0, 9))}. That's ${usd2(-off)} less than the tithe due, ${usd2(due)}.${env ? ' Did you want to add to your second tithe cash?' : ''}</p>
+        ${env ? `<label class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Add to ${esc(env.name)}</span><input class="input money" id="tcAdd" inputmode="decimal" value="${(-off).toFixed(2)}"></label>${pDayBox('tcAddOn', 'Added on')}<button class="btn" data-act="tcAddCash" data-landed="${landed}">Add it</button>` : ''}
+        <button class="btn2" data-act="tcFine" data-landed="${landed}">No, it's fine</button></section>`
+      : `<section class="card stack"><p style="margin:0">${usd2(landed)} came into ${esc(a.name)} ${esc(shortDate(TODAY).slice(0, 9))}. That's ${usd2(off)} more than the tithe due, ${usd2(due)}.</p><button class="btn2" data-act="tcFine" data-landed="${landed}">That's fine</button></section>`
+    : '';
   return `<section class="card stack"><p style="margin:0"><strong>For ${md(TC_P)} payday, your direct deposit events appeared.</strong></p>
-      ${TC_EVENTS.map((e) => `<div class="kv"><span>${esc(e.desc)}<br><span class="muted small">${esc(shortDate(e.day))} · ${esc(e.bank)}</span></span><span style="text-align:right"><span class="money">+${usd2(e.amount)}</span><br><span class="muted small money">10%: ${usd2(titheOf(e.amount))}</span></span></div>`).join('')}
+      ${evs.map((e) => `<div class="kv"><span>${esc(e.desc)}<br><span class="muted small">${esc(shortDate(e.day))} · ${esc(e.bank)}</span><br><button class="link" style="min-height:0;padding:0" data-act="tcNotPay" data-i="${e.i}">Not my paycheck</button></span><span style="text-align:right"><span class="money">+${usd2(e.amount)}</span><br><span class="muted small money">10%: ${usd2(titheOf(e.amount))}</span></span></div>`).join('')}
+      <div class="kv total"><span>Take-home</span><span class="money">${usd2(evs.reduce((t, e) => t + e.amount, 0))}</span></div>
       <p class="muted small" style="margin:0">Only direct deposits and checks you deposit count. Money moved between your accounts doesn't.</p>
-      <label class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Tithe due (10% each)</span><input class="input money" id="tcDue" inputmode="decimal" value="${esc(st.tcDue ?? from.toFixed(2))}"></label></section>
+      <label class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Tithe due (10% each)</span><input class="input money" id="tcDue" inputmode="decimal" value="${esc(st.tcDue ?? from.toFixed(2))}"><span class="muted small">Change it if it looks wrong, or for money that came another way, like cash. It doesn't change your pay.</span></label></section>
     <div class="grid2 tithepair">
       <section class="card stack"><p class="label" style="margin:0">First tithe</p>${st.tcFirst ? `<div class="big money">${usd2(st.tcFirst)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(TODAY))}</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcFirstUndo">Undo</button>` : `<div class="big money">${usd2(due)}</div><button class="btn" style="margin-top:auto" data-act="tcFirstSent" data-amt="${due}">Sent</button><button class="btn2" data-act="tcFirstCheck" data-amt="${due}">By check</button>`}</section>
-      <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${!move && TODAY !== FRIDAY && a && !st.tcNot ? `<div class="big money">${usd2(120)}</div><span class="small">Moved from Wells Fargo checking to ${esc(a.name)} ${esc(shortDate(TODAY))}</span><span class="pill paid" style="align-self:flex-start">Matches</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcNotThis">Not this one</button>` : move ? `<div class="big money">${usd2(move.amount)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(move.on))}</span>` : `<div class="big money">${usd2(due)}</div>${onItsWay({ amount: due }) ? `<span class="small">${esc(onItsWay({ amount: due }))}</span>` : a ? `<span class="small muted">To ${esc(a.name)}</span>` : ''}<button class="btn" style="margin-top:auto" data-act="tMovePaid" data-p="${TC_P}" data-amt="${due}">Sent</button>`}</section>
+      <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${second}</section>
     </div>
-    ${st.tcFirst && move ? '' : pDayBox('tcOn', 'Sent on')}`;
+    ${ask}
+    ${st.tcFirst && (move || landed != null) ? '' : pDayBox('tcOn', 'Sent on')}`;
 }
 // First tithe Sent by check (session 3a): it always asks which account, starting on the last one used.
 S.tcCheck = () => {
@@ -3316,9 +3369,26 @@ root.addEventListener('click', (e) => {
       return go('money');
     }
     case 'paidFold': st.paidOpen[d.id] = !st.paidOpen[d.id]; return render();
-    case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; return render();
-    case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null) { st.got[dep.id] = true; toast(`${dep.name}: ${usd0(dep.fixed)} came in.`); return render(); } st.pad = d.amt || ''; return go('paycheck'); }
-    case 'gotPaid': st.pad = ''; return go('paycheck');
+    case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; st.depLater = {}; st.depNot = {}; return render();
+    case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null && st.deposits.some((x) => x.id !== dep.id && st.got[x.id] == null)) { st.got[dep.id] = dep.fixed; undoBar(`${dep.name}: ${usd0(dep.fixed)} came in.`, () => { delete st.got[dep.id]; }); return render(); } st.pad = d.amt || ''; st.pcFrom = { d: dep.id }; st.pcOn = TODAY; return go('paycheck'); }
+    // Session 6a: the It came card filled in from her bank. That's right saves the bank's amount
+    // and day; the last one in shows the whole paycheck with both tithes.
+    case 'depRight': {
+      const dep = st.deposits.find((x) => x.id === d.d), amt = Number(d.amt);
+      st.got[dep.id] = amt; st.depUsed = { ...(st.depUsed || {}), [d.k]: true };
+      const open = st.deposits.filter((x) => st.got[x.id] == null);
+      if (open.length) { undoBar(`${dep.name}: ${usd2(amt)} came in. Still waiting on ${open.map((x) => x.name).join(' and ')}.`, () => { delete st.got[dep.id]; }); return render(); }
+      const total = st.deposits.reduce((t, x) => t + st.got[x.id], 0);
+      st.paychecks.push({ payday: st.pay.next, total, parts: st.deposits.map((x) => ({ d: x.id, amount: st.got[x.id], on: depDay(st.pay.next, x) })) }); const was = { ...st.got }; st.got = {};
+      undoBar(`Saved. ${usd2(total)} take-home: ${usd2(titheOf(total))} each tithe.`, () => { st.paychecks.pop(); st.got = was; }); return render();
+    }
+    case 'depChange': st.pad = d.amt; st.pcFrom = { d: d.d, k: d.k }; st.pcOn = addDays(TODAY, -Number(d.ago || 0)); return go('paycheck');
+    case 'depNotPay': st.depNot[d.k] = true; undoBar("Set aside. It won't be offered for a paycheck again.", () => { delete st.depNot[d.k]; }); if (d.back) { st.pcFrom = null; return go('money'); } return render();
+    case 'depLater': st.depLater[d.d] = true; undoBar("OK. It's put away until tomorrow.", () => { delete st.depLater[d.d]; }); return render();
+    case 'gotPaid': st.pad = ''; st.pcFrom = null; st.pcOn = TODAY; return go('paycheck');
+    case 'pcSavedOpen': return go('paycheckSaved');
+    case 'pcSavedChange': st.pad = d.amt; st.pcFrom = { d: d.d }; st.pcOn = TODAY; st.pcEdit = true; return go('paycheck');
+    case 'pcRemove': { const p = st.paychecks.pop(); undoBar(`Removed your ${shortDate(p.payday)} paycheck. Its It came cards are back.`, () => { st.paychecks.push(p); }); return go('money'); }
     case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b', back: d.back || 'bills' }; return go('billEdit');
     case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id), back: d.back || 'bills' }; return go('billEdit');
     case 'bVaries': st.bdraft.varies = !st.bdraft.varies; return render();
@@ -3393,6 +3463,17 @@ root.addEventListener('click', (e) => {
     case 'cardLinkBank': { const b = st.bills.find((x) => x.id === d.c); st.bankLink[d.id] = { to: b.name }; st.cardLook = null; toast(`Linked to ${b.name}.`); return render(); }
     case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: pDay(document.getElementById('tMoveOn') ? 'tMoveOn' : 'tcOn'), auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
     case 'spendOpen': (st.spendOpen ||= {})[d.id] = !st.spendOpen[d.id]; return render();
+    case 'tcNotPay': (st.tcNotPay ||= {})[d.i] = true; undoBar("Set aside. It won't be counted as pay.", () => { delete st.tcNotPay[d.i]; }); return render();
+    case 'tcSkip': st.titheMoves[TC_P] = { amount: 0, on: TODAY, skipped: true }; undoBar('OK. Nothing more about this paycheck.', () => { delete st.titheMoves[TC_P]; }); return render();
+    case 'tcSecondUndo': { const m = st.titheMoves[TC_P]; delete st.titheMoves[TC_P]; if (m?.line) dropLine(m.line); undoBar('Second tithe: back to not sent.', () => { st.titheMoves[TC_P] = m; }); return render(); }
+    case 'tcFine': st.titheMoves[TC_P] = { amount: Number(d.landed), on: TODAY, tx: 'tr|sat' }; undoBar(`OK. ${usd2(Number(d.landed))} counted as your second tithe.`, () => { delete st.titheMoves[TC_P]; }); return render();
+    case 'tcAddCash': {
+      const env = st.cash.find((e) => e.tithe), amt = Math.round(Number(document.getElementById('tcAdd')?.value.replace(/[$,\s]/g, '')) * 100) / 100;
+      if (!(amt > 0)) { toast('Type how much to add, or tap No, it’s fine.'); return true; }
+      const on = pDay('tcAddOn'), line = addLine(env, { env: env.id, date: on, at: Date.now(), amount: amt, note: `Second tithe, ${shortDate(TC_P).slice(0, 9)} paycheck` });
+      st.titheMoves[TC_P] = { amount: Number(d.landed), on: TODAY, tx: 'tr|sat', added: amt, line };
+      undoBar(`Added ${usd2(amt)} to ${env.name}.`, () => { delete st.titheMoves[TC_P]; dropLine(line); }); return render();
+    }
     case 'tcNotThis': st.tcNot = true; undoBar('OK. It shows as still to move.', () => { st.tcNot = false; }); return render();
     case 'tMoveNot': { const m = st.titheMoves[d.p]; delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = m; }); return render(); }
     case 'bankHide': st.bankHidden[d.id] = true; st.bankOpen = null; toast('Hidden. It\'s at the bottom if you want it back.'); return render();
@@ -3408,7 +3489,15 @@ root.addEventListener('click', (e) => {
       st.titheFirst.push(x); st.tfirst = null; undoBar(`Recorded ${usd2(c.amount)} first tithe.`, () => { st.titheFirst = st.titheFirst.filter((y) => y !== x); }); return render();
     }
     case 'tfDelete': { const before = st.titheFirst.slice(), x = st.titheFirst[Number(d.i)]; st.titheFirst.splice(Number(d.i), 1); undoBar(`Deleted ${usd2(x.amount)} first tithe.`, () => { st.titheFirst = before; }); return render(); }
-    case 'record': { const amt = st.deposits.reduce((t, x) => t + (x.fixed != null ? x.fixed : Number(st.pad || 800)), 0); st.got = {}; st.paychecks.push({ payday: TODAY, total: amt }); toast(`Saved. ${usd2(amt * 0.1)} second tithe counted, and ${usd2(amt * 0.1)} first tithe to pay.`); st.pad = ''; return go('tithes'); }
+    case 'record': {
+      const typing = st.deposits.find((x) => x.id === st.pcFrom?.d) || st.deposits.find((x) => x.fixed == null);
+      const got = { ...st.got, [typing.id]: Number(st.pad || (typing.fixed ?? 800)) };
+      if (st.pcEdit) { const p = st.paychecks[st.paychecks.length - 1], parts = (p.parts || st.deposits.map((x) => ({ d: x.id, amount: x.fixed ?? p.total - 400, on: depDay(p.payday, x) }))).map((x) => (x.d === typing.id ? { ...x, amount: got[typing.id], on: pDay('pcOn') } : x));
+        p.parts = parts; p.total = parts.reduce((t, x) => t + x.amount, 0); st.pcEdit = false; st.pcFrom = null; toast(`Changed. Take-home ${usd2(p.total)}.`); return go('paycheckSaved'); }
+      const open = st.deposits.filter((x) => got[x.id] == null && x.fixed == null);
+      if (open.length) { st.got = got; st.pcFrom = null; toast(`Saved. Still waiting on ${open.map((x) => x.name).join(' and ')}.`); return go('money'); }
+      const parts = st.deposits.map((x) => ({ d: x.id, amount: got[x.id] ?? x.fixed, on: x.id === typing.id ? pDay('pcOn') : depDay(st.pay.next, x) })), amt = parts.reduce((t, x) => t + x.amount, 0);
+      st.got = {}; st.pcFrom = null; st.paychecks.push({ payday: st.pay.next, total: amt, parts }); toast(`Saved. ${usd2(titheOf(amt))} second tithe counted, and ${usd2(titheOf(amt))} first tithe to pay.`); st.pad = ''; return go('tithes'); }
     case 'tag': st.tag = d.t; return render();
     case 'htab': st.htab = d.t; return render();
     case 'rdgOpen': st.rdgOpen = st.rdgOpen === Number(d.i) ? null : Number(d.i); return render();

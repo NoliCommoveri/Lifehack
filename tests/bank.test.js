@@ -86,20 +86,21 @@ test('Looks paid: by the statement name or the exact amount, never before the la
   assert.equal(bank.billHints(SNAP, links, ep, { today: '2026-12-04', tz: TZ }).electric.amount, 118);
 });
 
-test('Looks like it came: money in at the account she matched to that paycheck account', () => {
+test('Looks like it came: a direct deposit at the account she matched, near its day (session 6a)', () => {
   const links = { 'A-wf': { to: 'dep:b' }, 'A-ch': { to: 'dep:a' } };
   const toMark = [
     { payday: '2026-12-04', day: '2026-12-02', deposit: { id: 'a', name: 'Bills account', fixed: 400 } },
     { payday: '2026-12-04', day: '2026-12-03', deposit: { id: 'b', name: 'Checking', fixed: null } },
   ];
-  const h = bank.depositHints(SNAP, links, toMark, { tz: TZ, today: '2026-12-04', lastAmount: (id) => (id === 'b' ? 1180 : null) });
-  const pick = ({ amount, day, pending }) => ({ amount, day, pending });
-  assert.deepEqual(pick(h['2026-12-04|a']), { amount: 400, day: '2026-12-02', pending: true });
-  assert.deepEqual(pick(h['2026-12-04|b']), { amount: 1203.4, day: '2026-12-01', pending: false });
+  const h = bank.depositHints(SNAP, links, toMark, { tz: TZ, today: '2026-12-04' });
+  const pick = ({ amount, day, pending, key }) => ({ amount, day, pending, key });
+  assert.deepEqual(pick(h['2026-12-04|a']), { amount: 400, day: '2026-12-02', pending: true, key: 'A-ch|6' });
+  assert.deepEqual(pick(h['2026-12-04|b']), { amount: 1203.4, day: '2026-12-01', pending: false, key: 'A-wf|4' });
   assert.equal(h['2026-12-04|b'].desc, 'Direct deposit'); // what the bank called it, for the screens
-  // A very different amount isn't taken for her paycheck.
-  const h2 = bank.depositHints(SNAP, links, toMark.slice(1), { tz: TZ, today: '2026-12-04', lastAmount: () => 400 });
-  assert.deepEqual(h2, {});
+  // Set aside (Not my paycheck) or already used for a paycheck: not offered again.
+  assert.deepEqual(bank.depositHints(SNAP, links, toMark.slice(1), { tz: TZ, today: '2026-12-04', skip: new Set(['A-wf|4']) }), {});
+  // More than 2 days from the day it's expected: not this paycheck.
+  assert.deepEqual(bank.depositHints(SNAP, links, [{ ...toMark[1], day: '2026-12-04' }], { tz: TZ, today: '2026-12-04' }), {});
   // Not matched to an account: no hint.
   assert.deepEqual(bank.depositHints(SNAP, {}, toMark, { tz: TZ, today: '2026-12-04' }), {});
 });
