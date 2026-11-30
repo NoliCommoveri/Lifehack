@@ -223,9 +223,9 @@ export function titheAccounts() {
   return list.map(([acct, l]) => { const x = v?.tithes.find((y) => y.a.id === acct); return { acct, since: l.since || '', label: x?.label || '', balance: x ? x.balance : null }; });
 }
 export const titheAccount = () => titheAccounts()[0] || null;
-export function depositHintsFor(toMark, lastAmount) {
+export function depositHintsFor(toMark, skip = new Set()) {
   if (!bankHere() || !st.bankSnap) return {};
-  return bank.depositHints(st.bankSnap, st.bankLinks || {}, toMark, { today: today(), tz: zone(), lastAmount });
+  return bank.depositHints(st.bankSnap, st.bankLinks || {}, toMark, { today: today(), tz: zone(), skip });
 }
 
 // ---------- the Balances screen ----------

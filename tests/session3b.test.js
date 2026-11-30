@@ -153,19 +153,21 @@ test('Tithes calculator: Not this one on a move marked by itself', async () => {
   reset([A('chk', 'Chime Checking', 280, [tx('o1', -120, 'Transfer to Savings', day)]), A('wf', 'Wells Fargo', 900, [tx('d1', 800, 'ACME PAYROLL', P)]), A('sav', 'Chime Savings', 730, [tx('in1', 120, 'Transfer from Checking', day)])]);
   await tithesS.autoMarkMoves();
   const h = tithesS.tithesHtml();
-  assert.match(h, /Matches<\/span><button class="link"[^>]*data-act="tMoveNot" data-p="[^"]+">Not this one/);
+  assert.match(h, /Came in [^<]+<\/span><button class="link"[^>]*data-act="tMoveNot" data-p="[^"]+">Not this one/);
   assert.doesNotMatch(h, /Moved to /, 'the calculator shows this paycheck; it isn\'t listed again below');
   await tithesS.section.act('tMoveNot', { dataset: { p: P } });
   assert.match(tithesS.tithesHtml(), /data-act="tcSecondSent"/);
 });
 
-test('Tithes calculator: a different amount into her tithe account shows, but only her Sent marks it', async () => {
+// Session 6a (Jen, Nov 30): a different amount isn't marked by itself; she's asked once, and her
+// answer closes it (see tests/session6a.test.js).
+test('Tithes calculator: a different amount into her tithe account is asked about, not marked by itself', async () => {
   const day = addDays(D, -1);
   reset([A('chk', 'Chime Checking', 280), A('wf', 'Wells Fargo', 900, [tx('d1', 800, 'ACME PAYROLL', P)]), A('sav', 'Chime Savings', 730, [tx('in1', 176, 'Transfer from Checking', day)])]);
   const h = tithesS.tithesHtml();
   await new Promise((r) => setTimeout(r, 20));
   assert.match(h, /That's \$56\.00 more than the tithe due, \$120\.00\./);
-  assert.match(h, /data-act="tcSecondSent"/);
+  assert.match(h, /data-act="tcFine"[^>]*>That's fine/);
   assert.equal(st.titheMoves[P], undefined, 'not marked paid by itself');
 });
 

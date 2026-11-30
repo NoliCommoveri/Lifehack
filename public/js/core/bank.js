@@ -262,31 +262,31 @@ export function billHints(snap, links, payables, { today, tz, cards = [], skip =
   }
   return out;
 }
-// A paycheck deposit looks like it came when the bank account she matched to it shows money
-// coming in, from 3 days before it was due: the same-every-time amount (within $1), or for an
-// amount that changes, a deposit within a quarter of last time's (or any direct deposit).
-export function depositHints(snap, links, toMark, { tz, today, lastAmount = () => null } = {}) {
+// A paycheck deposit looks like it came (session 6a, one rule with the Tithes calculator): money
+// into a bank account she matched to that paycheck account, called a direct deposit or a check
+// deposit by her bank, from 2 days before the day it's expected to 2 days after (and not after
+// today). A same-every-time amount has to be within $1. `skip`: deposits already used for a
+// paycheck, or set aside with Not my paycheck ('account|charge'). Each deposit is offered once.
+export function depositHints(snap, links, toMark, { tz, today, skip = new Set() } = {}) {
   if (!snap) return {};
-  const out = {}, used = new Set();
+  const out = {}, used = new Set(skip);
   for (const x of toMark) {
-    const accts = Object.entries(links).filter(([, l]) => l.to === 'dep:' + x.deposit.id).map(([id]) => id);
-    const list = snap.accounts.filter((a) => accts.includes(a.id)).flatMap((a) => a.tx.map((t) => ({ t, a, day: txDay(t, tz) })));
-    const last = lastAmount(x.deposit.id);
-    const hit = list.find(({ t, a, day }) => {
-      if (used.has(a.id + t.id) || t.amount <= 0 || day < addDays(x.day, -3) || day > today) return false;
-      if (x.deposit.fixed != null) return Math.abs(t.amount - x.deposit.fixed) <= 1;
-      if (last) return Math.abs(t.amount - last) <= last * 0.25;
-      return cleanDescription(t.desc) === 'Direct deposit';
+    const accts = Object.entries(links).filter(([, l]) => l.to === 'dep:' + x.deposit.id && !l.hidden).map(([id]) => id);
+    const list = snap.accounts.filter((a) => accts.includes(a.id)).flatMap((a) => a.tx.map((t) => ({ t, a, day: txDay(t, tz), key: a.id + '|' + t.id })));
+    const hit = list.find(({ t, day, key }) => {
+      if (used.has(key) || t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2) || !isPaycheckIn(t.desc)) return false;
+      return x.deposit.fixed == null || Math.abs(t.amount - x.deposit.fixed) <= 1;
     });
-    if (hit) { used.add(hit.a.id + hit.t.id); out[x.payday + '|' + x.deposit.id] = { amount: hit.t.amount, day: hit.day, pending: !!hit.t.pending, desc: cleanDescription(hit.t.desc), bank: bankLabel(hit.a) }; }
+    if (hit) { used.add(hit.key); out[x.payday + '|' + x.deposit.id] = { amount: r2(hit.t.amount), day: hit.day, pending: !!hit.t.pending, desc: cleanDescription(hit.t.desc), bank: bankLabel(hit.a), key: hit.key }; }
   }
   return out;
 }
 
 // The Tithes calculator (Jen, Nov 29): money that came into each account her paycheck goes into,
 // within 2 days of the day it's expected. expected: [{ id, name, day }] (one per paycheck account).
+// skip: deposits set aside with Not my paycheck, or used for another payday (session 6a).
 // Returns [{ depId, depName, bank, desc, day, amount, pending, key }] oldest first.
-export function paydayEvents(snap, links, expected, { tz, today } = {}) {
+export function paydayEvents(snap, links, expected, { tz, today, skip = new Set() } = {}) {
   if (!snap) return [];
   const out = [];
   for (const x of expected) {
@@ -294,7 +294,7 @@ export function paydayEvents(snap, links, expected, { tz, today } = {}) {
     for (const a of snap.accounts.filter((y) => accts.includes(y.id))) {
       for (const t of a.tx) {
         const day = txDay(t, tz);
-        if (t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2) || !isPaycheckIn(t.desc)) continue;
+        if (t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2) || !isPaycheckIn(t.desc) || skip.has(a.id + '|' + t.id)) continue;
         out.push({ depId: x.id, depName: x.name, bank: bankLabel(a), desc: cleanDescription(t.desc), day, amount: r2(t.amount), pending: !!t.pending, key: a.id + '|' + t.id });
       }
     }
