@@ -2685,7 +2685,7 @@ S.collBucket = () => {
 S.collItem = () => {
   const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
   const tags = liveTags(st.cTags), stores = pastStores(st.cItems).filter((s) => s !== d.from).slice(0, 5);
-  const photo = (k, label) => { const f = d.photos[k]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
+  const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
@@ -2880,7 +2880,7 @@ function collAct(act, d) {
     }
     case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
-    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast('In the app this opens the camera or your gallery. The photo is shrunk and locked on the phone, and a small copy is kept with the item.'); render(); return true; }
+    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
     case 'cTagPick': { keep(); const t = st.cDraft.tags, on = t.some((x) => tagRoot(st.cTags, x) === d.id); st.cDraft.tags = on ? t.filter((x) => tagRoot(st.cTags, x) !== d.id) : [...t, d.id]; render(); return true; }
     case 'cDone': keep(); st.cDraft.done = d.v ? (st.cDraft.done || TODAY) : ''; render(); return true;

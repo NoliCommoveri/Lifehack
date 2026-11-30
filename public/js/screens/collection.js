@@ -113,7 +113,9 @@ export function itemHtml() {
   const d = st.cDraft;
   if (!d) return '<main class="screen"><button class="btn2" data-act="go" data-to="coll">Back</button></main>';
   const kit = c.isKit({ data: d }, buckets(), tags()), live = c.liveTags(tags()), stores = c.pastStores(items()).filter((s) => s !== d.from).slice(0, 5);
-  const photo = (k, label) => { const f = d.photos[k], url = st.cPics?.[f?.id]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `${url || d.preview ? `<img src="${esc(url || d.preview)}" alt="">` : icon('camera', 30)}${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
+  // The big box opens the camera straight away; the photo comes back into the item (Jen, Nov 30).
+  // A picture already on the phone is the small link under it.
+  const photo = (k, label) => { const f = d.photos[k], url = st.cPics?.[f?.id]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `${url || d.preview ? `<img src="${esc(url || d.preview)}" alt="">` : icon('camera', 30)}${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
   return `<main class="screen">
@@ -410,7 +412,7 @@ export async function collAction(act, b) {
     }
     case 'cPhoto': {
       keepItem();
-      const f = await addFile('photo');
+      const f = await addFile(d.src === 'gallery' ? 'photo' : 'camera');
       if (!f) return true;
       const x = st.cDraft;
       x.photos = { ...x.photos, [d.k]: { id: f.id, kind: 'photo' } }; x.added = [...(x.added || []), f.id];
