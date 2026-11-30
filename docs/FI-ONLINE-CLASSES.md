@@ -24,7 +24,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Daniel and Revelation (one course) | Joel Meeker | Yes | 14 (all) |
 | | Hosea | Ralph Levy (on the course list) | Yes | 8 (all) |
 | | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | 15 (all) |
-| New Testament | The Gospels: Matthew, Mark, Luke and John | Richard Thompson | **No** | not yet |
+| New Testament | The Gospels: Matthew, Mark, Luke and John | Richard Thompson | **No** | 38 (all) |
 | | Acts | David Johnson | **No** | not yet |
 | | Romans | David Johnson | **No** | not yet |
 | | 1 Corinthians | David Johnson | **No** | not yet |
@@ -267,6 +267,51 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 13 | Malachi 2:1–2:17 | Priestly abuse, intermarriage, God hates divorce |
 | 14 | Malachi 3:1–3:18 | Refiner's fire, robbing God in tithes and offerings, the book of remembrance |
 | 15 | Malachi 4:1–4:6 | The Elijah prophecy and its fulfillments |
+
+## The Gospels: Matthew, Mark, Luke and John (Richard Thompson, 38 classes)
+
+The classes follow **Robertson's Harmony of the Gospels** (A. T. Robertson, 1922, public domain), by its numbered sections (§), not by chapters. The verses below are the sections' own passages, taken from the book's outline, so one class covers the same event in two, three or four Gospels. A class that names the same section at its end and the next class's start (like §35) lists it in both.
+
+| Class | Sections and verses | About |
+| --- | --- | --- |
+| 1 | none (background) | Background of the Gospels: government and religion in Christ's day. Handout: Harmony of the Gospels Outline |
+| 2 | none (background) | The Essenes to the background of Matthew. Handout: Political Offices / Groups of Christ's Day |
+| 3 | none (background) | Background of Mark to the background of Luke |
+| 4 | §1: Luke 1:1–4 | Background of John to Luke's method of research. Handout: Emphases in John |
+| 5 | §2–7: Matthew 1:1–17; Luke 1:5–56, 3:23–38; John 1:1–18 | The pre-existence of Christ, the Logos, to Mary visiting Elizabeth. Handouts: Books Used on Survey of the Gospels; Divinity of Christ PCD Letter |
+| 6 | §8–13: Matthew 1:18–25; Luke 1:57–2:38 | The birth of John the Baptist to Simeon and Anna |
+| 7 | §14–22: Matthew 2:1–3:10; Mark 1:1–6; Luke 2:39–3:14 | The wise men to John the Baptist's preaching |
+| 8 | §23–26: Matthew 3:11–4:11; Mark 1:7–13; Luke 3:15–18, 3:21–23, 4:1–13; John 1:19–28 | John the forerunner to the priests and Levites questioning him |
+| 9 | §27–31: ~John 1:29–2:22 | John calls Jesus the Lamb of God, to Nicodemus (no section numbers given; worked out as 27–31, since class 10 starts at §32, Nicodemus) |
+| 10 | §32–35: Matthew 4:12; Mark 1:14; Luke 3:19–20, 4:14; John 2:23–4:42 | Nicodemus to the woman at the well |
+| 11 | §35–41: Matthew 4:13–22; Mark 1:14–20; Luke 4:14–31, 5:1–11; John 4:5–54 | The woman at the well to calling the four fishermen |
+| 12 | §42–53: Matthew 4:23–25, 8:2–4, 8:14–17, 9:1–17, 12:1–21; Mark 1:21–3:19; Luke 4:31–44, 5:12–6:16; John 5:1–47 | The demon cast out in the Capernaum synagogue to choosing the Twelve |
+| 13 | §54: Matthew 5:1–8:1; Luke 6:17–49 | The Sermon on the Mount. Handouts: Divorce and Remarriage Study Paper; Narrow is the Gate; What Did Jesus Mean by "Judge Not"? |
+| 14 | §55–61: Matthew 8:5–13, 11:2–30, 12:22–37; Mark 3:19–30; Luke 7:1–8:3 | The centurion's servant to the explanation about the heart. Handout: God Calling! |
+| 15 | §62–67: Matthew 8:18, 8:23–34, 9:18–26, 12:38–13:53; Mark 3:31–5:43; Luke 8:4–56 | The Pharisees seek a sign, to Jairus' daughter and the woman who touched His garment |
+| 16 | §68–70: Matthew 9:27–11:1, 13:54–58; Mark 6:1–13; Luke 9:1–6 | Two blind men healed, to "losing his life for my sake" |
+| 17 | §70–75: Matthew 9:35–11:1, 14:1–36; Mark 6:6–56; Luke 9:1–17; John 6:1–21 | Accepting Christ's representatives, to the healings at Gennesaret |
+| 18 | §76–79: Matthew 15:1–38; Mark 7:1–8:9; John 6:22–7:1 | The Bread of Life, to the man with the speech impediment. Handout: Euphemisms |
+| 19 | §79–84: Matthew 15:29–16:28; Mark 7:31–9:1; Luke 9:18–27 | Feeding the 4,000, to the foretelling of the transfiguration |
+| 20 | §85–91: Matthew 17:1–20, 17:22–18:14; Mark 9:2–50; Luke 9:28–50 | The transfiguration, to the one sheep that goes astray |
+| 21 | §92–96: Matthew 8:19–22, 18:15–35; Luke 9:51–62; John 7:2–52 | When a brother sins against you, to "you will not find Me" |
+| 22 | §96–99: John 7:11–8:59 | The Feast of Tabernacles in John 7, to "I AM". Handout: Seven Opinions/Attitudes About Jesus in John 7 |
+| 23 | §100–102: Luke 10:1–24; John 9:1–10:21 | The man born blind, to sending out the 70 |
+| 24 | §102–107: Luke 10:1–11:54 | Sending out the 70, to the meal with a Pharisee |
+| 25 | §108–111: Luke 12:1–13:21; John 10:22–39 | The leaven of the Pharisees, to the charge of blasphemy |
+| 26 | §112–116: Luke 13:22–15:32; John 10:40–42 | East of the Jordan, to the prodigal son |
+| 27 | §117–119: Luke 16:1–17:10; John 11:1–54 | The parable of the steward, to the effects of raising Lazarus |
+| 28 | §120–125: Matthew 19:1–20:28; Mark 10:1–45; Luke 17:11–18:34 | The ten lepers, to correcting James and John. Handout: Divorce and Remarriage Statement of Belief |
+| 29 | §126–130: Matthew 20:29–21:19; Mark 10:46–11:18; Luke 18:35–19:48; John 11:55–12:1, 12:9–50 | Blind Bartimaeus, to Jesus foretelling His crucifixion. Handout: Section 130 Scriptures |
+| 30 | §131–137: Matthew 21:19–23:39; Mark 11:19–25, 11:27–12:40; Luke 20:1–47, 21:37–38 | The withered fig tree, to rebuking the scribes and Pharisees |
+| 31 | §137–139: Matthew 23:1–25:46; Mark 12:38–13:37; Luke 20:45–21:36 | Rebuking the scribes and Pharisees, to the Olivet Prophecy |
+| 32 | §139–145: Matthew 24:1–26:20; Mark 13:1–14:17; Luke 21:5–36, 22:1–16, 22:24–30; John 12:2–8, 13:1–20 | The master of the house, to washing the disciples' feet |
+| 33 | §146–150: Matthew 26:21–29, 26:31–35; Mark 14:18–25, 14:27–31; Luke 22:17–23, 22:31–38; John 13:21–16:33; 1 Corinthians 11:23–26 | "One of you will betray Me", to the promise of the Comforter |
+| 34 | §150–153: Matthew 26:30, 26:36–56; Mark 14:26, 14:32–52; Luke 22:39–53; John 15:1–18:12 | "They will persecute you", to the betrayal and arrest |
+| 35 | §154–159: Matthew 26:57–27:14; Mark 14:53–15:5; Luke 22:54–23:5; John 18:12–38; Acts 1:18–19 | Before Annas, to before Pilate. Handout: 12 Reasons Why Jesus' Trial Was Without Precedent |
+| 36 | §160–164: Matthew 27:15–44; Mark 15:6–32; Luke 23:6–43; John 18:39–19:27 | Before Herod Antipas, to the crucifixion |
+| 37 | §164–167: Matthew 27:35–60; Mark 15:24–46; Luke 23:33–54; John 19:18–42 | The thief on the cross, to the burial. Handouts: John 19:34; Sign of Jonah |
+| 38 | §168–184: Matthew 27:61–28:20; Mark 15:47–16:20; Luke 23:55–24:53; John 20:1–21:25; Acts 1:3–12; 1 Corinthians 15:5–7 | The women watch the burial, to the last appearance and the ascension |
 
 ## Still needed
 
