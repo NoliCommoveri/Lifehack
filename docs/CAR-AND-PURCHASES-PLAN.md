@@ -1,6 +1,6 @@
 # Car and big purchases (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here, not built yet. Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Holy Days (`HOLY-DAYS-PLAN.md`). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required (every offer has **No thanks** and never comes back), every "done" date can be set to an earlier day, everything can be changed or removed, and pages stay short (tiles or strips, never a long scroll).
+Jen's asks (Nov 30), planned here, not built yet. Phase 12 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Bible study and before Holy Days (`HOLY-DAYS-PLAN.md`; Jen moved it ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required (every offer has **No thanks** and never comes back), every "done" date can be set to an earlier day, everything can be changed or removed, and pages stay short (tiles or strips, never a long scroll).
 
 Jen's words: "1) car maintenance records and reminders. 2) major purchase/appliance records: purch date, from, warranty, serial, price. Links to card purchases going forward, optional 'which payment method' for stuff she already owns." And: "We may end up restructuring more tiles under groupings."
 
@@ -29,7 +29,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 
 ## 1. Where it lives on More
 
-Two new tiles on More, **Car** (the car icon) and **Big purchases** (the box icon), after My Collection. Each shows a one-line summary ("Oil change in 12 days", "Fridge warranty ends Mar 3"). More has 9 tiles now, 10 with Holy Days, 12 with these; at large text that's a little past a screen and a half, which Jen chose over grouping (Nov 30).
+Two new tiles on More, **Car** (the car icon) and **Big purchases** (the box icon), after My Collection. Each shows a one-line summary ("Oil change in 12 days", "Fridge warranty ends Mar 3"). More has 9 tiles now, 11 with these, 12 once Holy Days comes; at large text that's a little past a screen and a half, which Jen chose over grouping (Nov 30).
 
 A car reminder or a warranty ending also shows on Today and the calendar, so she rarely needs to open the tiles.
 
