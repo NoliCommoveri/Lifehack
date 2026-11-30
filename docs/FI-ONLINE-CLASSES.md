@@ -27,8 +27,8 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | New Testament | The Gospels: Matthew, Mark, Luke and John | Richard Thompson | **No** | 38 (all) |
 | | Acts | David Johnson | **No** | 27 (all) |
 | | Romans | David Johnson | **No** | 21 (all) |
-| | 1 Corinthians | David Johnson | **No** | not yet |
-| | 2 Corinthians | David Johnson | **No** | not yet |
+| | 1 Corinthians | David Johnson | **No** | 18 (all) |
+| | 2 Corinthians | David Johnson | **No** | 14 (all) |
 | | Galatians | David Johnson | **No** | not yet |
 | | Ephesians | David Johnson | **No** | not yet |
 | | Philippians | David Johnson | **No** | not yet |
@@ -372,6 +372,48 @@ Classes 3–11 and 14 give no verses on the site; their ranges ("~") are worked 
 | 19 | Romans 13:11–14:13 | "One esteems one day above another"; judging food |
 | 20 | Romans 14:14–15:12 | Don't let differences divide; conscience |
 | 21 | ~Romans 15:13–16:27 | Paul's plans and greetings to the brethren (the site says 15:13–15:27, but Romans 15 has 33 verses and the greetings are chapter 16) |
+
+## 1 Corinthians (David Johnson, 18 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | 1 Corinthians 1:1–1:2 | Background; why Paul lays a foundation first |
+| 2 | 1 Corinthians 1:3–1:18 | Division is the result of the key problem |
+| 3 | 1 Corinthians 1:19–2:7 | The world's wisdom and God's; three sources of wisdom |
+| 4 | 1 Corinthians 2:8–2:16 | The spirit in man and the Spirit of God |
+| 5 | 1 Corinthians 3:1–3:23 | Choosing heroes; Paul, Apollos; the temple of God |
+| 6 | 1 Corinthians 4:1–5:3 | Stewards of the mysteries of God |
+| 7 | 1 Corinthians 5:4–5:13 | Tolerating sin; the leaven |
+| 8 | 1 Corinthians 6:1–6:16 | Lawsuits; resolving conflicts |
+| 9 | 1 Corinthians 6:17–7:11 | Promiscuity and marriage |
+| 10 | 1 Corinthians 7:12–7:40 | Unconverted mates; marrying in times of trouble |
+| 11 | 1 Corinthians 8:1–9:17 | Food offered to idols |
+| 12 | 1 Corinthians 9:18–10:12 | All things to all people; Israel's example |
+| 13 | 1 Corinthians 10:13–11:5 | Altars and conscience; eating with unbelievers |
+| 14 | 1 Corinthians 11:6–11:34 | Differences, and the Passover service |
+| 15 | 1 Corinthians 12:1–12:31 | Spiritual gifts and unity |
+| 16 | 1 Corinthians 13:1–14:1 | Godly love |
+| 17 | 1 Corinthians 14:2–14:40 | Speaking in tongues |
+| 18 | 1 Corinthians 15:1–16:24 | The resurrection |
+
+## 2 Corinthians (David Johnson, 14 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (background) | False teachers attack Paul after the first epistle. Handout: 2 Corinthians Study Guide |
+| 2 | 2 Corinthians 1:1–1:24 | Troubles in Asia; accusers attack Paul's integrity |
+| 3 | 2 Corinthians 2:1–3:3 | Reconciled to one another; Titus' report |
+| 4 | 2 Corinthians 3:4–4:4 | The Old and New Covenants |
+| 5 | 2 Corinthians 4:5–4:18 | The god of this age; treasure in earthen vessels |
+| 6 | 2 Corinthians 5:1–5:13 | Walk by faith, not by sight |
+| 7 | 2 Corinthians 5:14–6:10 | Ambassadors of reconciliation |
+| 8 | 2 Corinthians 6:11–7:1 | Put the past behind; come out from among them |
+| 9 | 2 Corinthians 7:2–7:16 | Genuine repentance, complete forgiveness |
+| 10 | 2 Corinthians 8:1–8:24 | The collection for Judea; the attitude of giving |
+| 11 | 2 Corinthians 9:1–10:6 | How God blesses giving; those still resisting |
+| 12 | 2 Corinthians 10:7–11:12 | Outward appearance; a false gospel |
+| 13 | 2 Corinthians 11:13–12:6 | Satan's servants as righteous; Paul's life as proof |
+| 14 | 2 Corinthians 12:7–13:14 | Examine me; Paul's love for them |
 
 ## Still needed
 
