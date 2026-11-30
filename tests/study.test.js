@@ -10,6 +10,7 @@ const rec = (id, data) => ({ id, data });
 
 test('the COGWA list: congregations with city and state apart, Minister never pastor, no phone numbers', () => {
   assert.ok(CONGS.length > 200 && SPEAKERS.length > 50);
+  for (const n of ['David Johnson', 'Jim Franks', 'Richard Thompson']) assert.ok(SPEAKERS.some((x) => `${x.first} ${x.last}` === n && x.role === 'Minister'), n); // FI instructors (Jen)
   const akron = CONGS.find((c) => c.id === 'c-akron-canton-oh');
   assert.deepEqual(akron, { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' });
   assert.equal(sd.congName(akron), 'Akron-Canton, OH');
