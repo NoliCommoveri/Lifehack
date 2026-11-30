@@ -1,6 +1,6 @@
 # Bible study: sermons, FI classes and her own study (plan, Nov 30)
 
-Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0)**; B2 to B4 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
+Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0), B2 built Nov 30 (version 0.32.0)**; B3 and B4 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
 
 ## What she'll be able to do
 
@@ -132,8 +132,7 @@ Bible study gets a **My plan** card: her planned entries in order, each with ↑
 
 - On Bible study, the top card shows the first planned entry: **Next up: "The Book of Ruth" · Sermon · Mr. Jon Smith**, with the chapters it covers, and **I watched it**.
 - **I watched it** asks **When?** (today, already picked, or an earlier day) and saves. The entry moves to her done list and its chapters are marked. Undo is there.
-- Under it, smaller: **Or mark your own study: I studied Psalm 24**, the one-tap next chapter she has now (it becomes her own study; section 4).
-- With nothing planned, the card is the one she has today: **I studied Psalm 24**.
+- **As built (B2):** Next up is its own card above **Log today's study** (the two Log buttons from B1 stay as they are; there's no one-tap "I studied Psalm 24"), with **I watched it**, which opens **When?** (a date box on today, Save and Not now), and **My plan · 2 planned**. With nothing planned, one strip under the Log card: **My plan**, "Plan sermons and classes to watch next".
 - **Today's bar** says "Next up: The Book of Ruth (sermon)" when she has a plan, and "Last studied Psalm 23" as now when she doesn't.
 
 ### Working out the next chapter
@@ -202,12 +201,14 @@ It is laid out like a small booklet, not a list:
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
 | **B1** (built, 0.31.0) | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
-| **B2** | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
+| **B2** (built, 0.32.0) | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
 | **B3** | Add several sermons or classes at once, with "Same as the row above". | |
 | **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
 
 **B1 as built, with Jen's changes (Nov 30).** *Tiles, never a long page:* Bible study opens with **Log FI class or sermon** and **Log independent study**, one under the other (the one-tap "I studied Psalm 24" is gone: everything is one of the three kinds; Log independent study starts with the next chapter already picked), then tiles: **Books** (the parts of the Bible as strips, a part's books as tiles), **My study**, **Speakers**, **Progress**, and at the bottom **Sermons** and **FI classes** (Jen: her watched sermons, and her classes grouped by class with their sessions; section 5's My study filters come as these tiles). "My own study" is called **Independent study** everywhere. The chapter picker on the form is its own page; Given on and the note fold under **Add a note or the day it was given**. Speakers and Congregations list only the ones she has used or added until she types. A page with more than one section that doesn't read in about 1.5 phone screens is split this way (Jen's rule).
 Also as built: The pages and taps live in one file both the app and the prototype use (`public/js/screens/studyview.js`), so they can't drift; the app keeps her records (`screens/study.js`), the prototype keeps sample ones in memory. `prototype/build.mjs` now stops if a name is declared twice in the built prototype. Bible study shows **Recently recorded** (her last three, each opening to Change or Remove) so what she records is always reachable before B2's My study. The FI class form has no congregation. A name typed in small letters gets capitals ("jon smith" → Jon Smith). Thirteen directory places abroad whose country couldn't be confirmed show the city alone.
+
+**B2 as built (Nov 30).** **My plan** is its own page (from Next up or the My plan strip): **+ Plan a sermon or class** (Sermon or FI class; the form has no Watched on), her planned entries with ↑ ↓, the first marked Next up. Tapping one opens Change (with Remove). A done sermon or class has **Move back to my plan** (it goes first). Merging (section 4) runs when she saves a done sermon, class or independent study with a topic or note, and on I watched it; the entry keeps what it took in (`merged`: where each chapter came from and its day), so **Remove**, taking a chapter off it, or Move back to my plan gives those chapters back to Earlier study or that day's taps (no data loss), and Undo puts everything back. My study's search (section 5) shows once there are more than three entries; My study and Sermons each keep their own. "Studied in" on a book's page was built in B1.
 
 No database migration is needed: everything is encrypted records like the rest of her information, and the ministers list ships with the app. Nothing for Jen to do but merge each pull request.
 

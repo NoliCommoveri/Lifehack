@@ -461,6 +461,8 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .searchrow .input { flex: 1; }
 .cphotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .cphoto { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; min-height: 8rem; justify-content: center; border: 2px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0.4rem; }
+.cphotobox { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.cgallery { align-self: center; text-align: center; min-height: 2.75rem; font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .cphoto img { width: 100%; height: 6.5rem; object-fit: cover; border-radius: 0.5rem; }
 .ctiles .tile { min-height: 5.4rem; gap: 0.2rem; }
 .ctiles .tile .small { font-weight: 400; color: var(--muted); }
@@ -1236,6 +1238,69 @@ function cleanEntry(f, today) {
   if (f.quick && kind === 'own') e.quick = true;
   if (f.last) e.last = f.last;
   return { entry: e };
+}
+
+// ---------- Her plan (B2) ----------
+
+// Planned entries in her order: by order, then the one planned first.
+function plannedEntries(entries) {
+  return entries.filter((e) => e.data.status === 'planned')
+    .sort((a, b) => (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || (a.data.at || 0) - (b.data.at || 0));
+}
+// The order a new planned entry gets: after the last one.
+function nextOrder(entries) {
+  const os = plannedEntries(entries).map((e) => e.data.order).filter((o) => typeof o === 'number');
+  return os.length ? Math.max(...os) + 1 : 1;
+}
+// Moving one up or down: the changed entries as { id, data }, each with its new order.
+function moveInPlan(entries, id, dir) {
+  const list = plannedEntries(entries), i = list.findIndex((e) => e.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return [];
+  [list[i], list[j]] = [list[j], list[i]];
+  return list.map((e, n) => ({ id: e.id, data: { ...e.data, order: n + 1 } })).filter((x, n) => list[n].data.order !== n + 1);
+}
+
+// ---------- Merging earlier marks (B2) ----------
+
+// When a done sermon, class or typed independent study covers chapters that are only in a
+// quick-tap entry or her Earlier study, those chapters move into it. What would move:
+// [{ src: 'quick', id, day, book, chapters } | { src: 'earlier', day, book, chapters }].
+// A sermon or class never takes chapters from another sermon or class.
+function absorbable(entries, marks, passages, selfId) {
+  const out = [];
+  for (const e of entries) {
+    if (e.id === selfId || e.data.status === 'planned' || isKept(e)) continue;
+    for (const p of e.data.passages || []) {
+      const chs = p.chapters.filter((c) => covers(passages, p.book, c));
+      if (chs.length) out.push({ src: 'quick', id: e.id, day: e.data.done || '', book: p.book, chapters: chs });
+    }
+  }
+  for (const m of Object.values(marks || {})) {
+    const chs = (m?.chapters || []).filter((c) => covers(passages, m.book, c));
+    if (chs.length) out.push({ src: 'earlier', day: m.last?.date || '', book: m.book, chapters: chs });
+  }
+  return out;
+}
+// The chapters an entry took in, kept on it as merged: [{ src, day, book, chapters }], so
+// removing it, taking a chapter off it or moving it back to her plan gives them back where
+// they came from (nothing she marked is lost).
+function mergedLeft(merged, passages) {
+  const left = [], back = [];
+  for (const m of merged || []) {
+    const stay = m.chapters.filter((c) => covers(passages, m.book, c)), gone = m.chapters.filter((c) => !stay.includes(c));
+    if (stay.length) left.push({ ...m, chapters: stay });
+    if (gone.length) back.push({ ...m, chapters: gone });
+  }
+  return { left, back };
+}
+
+// My study's search: the title, class, topic, speaker, congregation, books and note.
+function matchEntry(e, q) {
+  const qs = nameWords(q);
+  if (!qs.length) return true;
+  const d = e.data;
+  const w = nameWords([d.title, d.course, d.topic, speakerName(d.speaker), congName(d.cong), d.cong ? STATE_NAME[d.cong.state] : '', (d.passages || []).map((p) => p.book).join(' '), d.note, STUDY_KINDS[d.kind]].join(' '));
+  return qs.every((t) => w.some((x) => x.startsWith(t)));
 }
 
 // ---- js/core/moves.js ----
@@ -3899,7 +3964,7 @@ function icon(name, size = 24) {
 }
 
 // ---- js/screens/studyview.js ----
-const sd = { STUDY_KINDS, ROLES, STATES, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, joinDay, isKept, holders, entryTitle, cleanEntry };
+const sd = { STUDY_KINDS, ROLES, STATES, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, absorbable, mergedLeft, matchEntry };
 const bible = { OT, NT, BOOKS, SECTIONS, TOTAL_CHAPTERS, bookId, chapterName, chaptersOf, doneIn, isDone, lastStudied, nextChapter, setChapters, totals };
 // Bible study screens (Phase 11, session B1), shared word for word by the app and the
 // prototype so the two can't drift: the Bible study page, a sermon, FI class or her own study,
@@ -3934,9 +3999,43 @@ const speakerById = (cx, id) => cx.speakers.find((s) => s.id === id);
 // ---------- Today's bar and the Bible study page ----------
 
 function bibleBarHtml(cx) {
-  const last = bible.lastStudied(cx.studied);
+  const last = bible.lastStudied(cx.studied), next = sd.plannedEntries(cx.entries)[0];
+  const lastH = last ? `Last studied <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet';
+  // With a plan (B2): Next up first, and the last chapter under it.
+  if (next) return `<button class="icard biblebar" data-act="go" data-go="bible" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
+    <div>Next up: <strong>${escH(sd.entryTitle(next.data))}</strong> (${next.data.kind === 'fi' ? 'FI class' : 'sermon'})</div><div class="muted">${last ? `Last studied ${escH(bible.chapterName(last.book, last.ch))} · ` : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
   return `<button class="icard biblebar" data-act="go" data-go="bible" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
-    <div>${last ? `Last studied <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? escH(cx.dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+    <div>${lastH}</div><div class="muted">${last ? escH(cx.dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// Next up (B2): the first planned sermon or class, with I watched it (When? today or an
+// earlier day) and the way to her whole plan. With nothing planned, one strip to My plan.
+function nextUpHtml(v, cx) {
+  const plan = sd.plannedEntries(cx.entries), e = plan[0];
+  if (!e) return `<section class="card"><button class="evrow" data-act="go" data-go="studyPlan" data-to="studyPlan"><span class="what">My plan<div class="muted small" style="font-weight:400">Plan sermons and classes to watch next, in your order</div></span><span class="chev">${icon('chevron')}</span></button></section>`;
+  const d = e.data, who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
+  return `<section class="card stack"><p class="label" style="margin:0">Next up</p>
+    <button class="evrow" data-act="sOpen" data-id="${escH(e.id)}"><span class="what">${escH(d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d))} <span class="muted small" style="font-weight:400">· ${escH(sd.STUDY_KINDS[d.kind])}</span>
+      ${who ? `<div class="muted small" style="font-weight:400">${escH(who)}</div>` : ''}${d.passages?.length ? `<div class="small" style="font-weight:400">${escH(sd.passagesText(d.passages))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>
+    ${cx.canEdit ? watchHtml(v, e, cx) : ''}
+    <button class="btn2" data-act="go" data-go="studyPlan" data-to="studyPlan">My plan · ${plan.length} planned</button></section>`;
+}
+// I watched it, then When? with today already picked.
+function watchHtml(v, e, cx) {
+  if (v.watch !== e.id) return `<button class="btn main" data-act="sWatch" data-id="${escH(e.id)}">${icon('check', 22)} I watched it</button>`;
+  return `<div class="note stack"><label class="stack"><span class="label">When?</span><input class="input" type="date" id="sWatchDay" value="${escH(v.watchDay || cx.today)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>
+    <div class="row"><button class="btn main" data-act="sWatchSave" data-id="${escH(e.id)}">Save</button><button class="btn2" data-act="sWatchNo">Not now</button></div></div>`;
+}
+
+// My plan (B2): her planned sermons and classes in her order, each with ↑ ↓.
+function planHtml(v, cx) {
+  const plan = sd.plannedEntries(cx.entries);
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn2" data-act="sPlanNew">${icon('plus', 22)} Plan a sermon or class</button>` : ''}
+    ${plan.length ? `<section class="card">${plan.map((e, i) => `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:0.4rem"><div style="flex:1;min-width:0">${i === 0 ? '<span class="ok small">Next up</span>' : ''}${entryRowHtml(e, cx)}</div>
+      ${cx.canEdit ? `<div class="stack" style="flex:0 0 auto;gap:0.3rem"><button class="chip" data-act="sUp" data-id="${escH(e.id)}" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="chip" data-act="sDown" data-id="${escH(e.id)}" aria-label="Move down"${i === plan.length - 1 ? ' disabled' : ''}>↓</button></div>` : ''}</div>`).join('')}</section>
+      <p class="muted small">The first one is Next up on Bible study. ↑ and ↓ change the order.</p>`
+    : '<section class="card"><p class="muted" style="margin:0">Nothing planned yet. Sermons and classes you plan show here in your order, and the first one is Next up.</p></section>'}</main>`;
 }
 
 // One entry as a row: "“The Book of Ruth” · Sermon", the speaker and congregation, the
@@ -3944,7 +4043,7 @@ function bibleBarHtml(cx) {
 function entryRowHtml(e, cx) {
   const d = e.data;
   const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
-  const days = [d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
+  const days = [d.status === 'planned' ? 'Planned' : '', d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
   const title = d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d);
   return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}"><span class="what">${escH(title)} <span class="muted small" style="font-weight:400">· ${escH(sd.STUDY_KINDS[d.kind])}</span>
     ${who ? `<div class="muted small" style="font-weight:400">${escH(who)}</div>` : ''}
@@ -3962,12 +4061,15 @@ function bibleHtml(v, cx) {
   const mine = cx.entries.filter((e) => e.data.status !== 'planned').length;
   const count = (k) => cx.entries.filter((e) => e.data.status !== 'planned' && e.data.kind === k).length;
   const heard = new Set(cx.entries.map((e) => e.data.speaker?.id).filter(Boolean)).size;
+  const planned = sd.plannedEntries(cx.entries).length > 0;
   return `<main class="screen">
+    ${planned ? nextUpHtml(v, cx) : ''}
     <section class="card stack"><p class="label">Log today’s study</p>
       ${last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
       ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
       <button class="btn main" data-act="sNew" data-k="own" data-b="${escH(n.book)}" data-c="${n.ch}">Log independent study</button>
       <p class="muted small" style="margin:0">Next chapter: <strong>${escH(bible.chapterName(n.book, n.ch))}</strong>. Independent study starts with it, and you can change it.</p>` : ''}</section>
+    ${planned ? '' : nextUpHtml(v, cx)}
     <div class="tiles worktiles">
       ${tileH('bibleBooks', 'book', 'Books', `${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)} chapters`, 't-purple')}
       ${tileH('studyList', 'list', 'My study', mine ? `${mine} recorded` : 'Sermons, classes, yours', 't-teal')}
@@ -4011,13 +4113,22 @@ function booksHtml(v, cx) {
 // My study: what she recorded, newest first, ten at a time; Earlier study folded into one strip.
 // My study (everything), or one kind: Sermons, FI classes. FI classes are grouped by class,
 // one strip each ("Fundamentals of Belief · sessions 1 to 4"), opening to its sessions.
+// Search (B2): by title, speaker, congregation, book or note, as she types.
+function studyFoundHtml(v, cx) {
+  const all = sd.doneEntries(cx.entries, {}).filter((e) => !v.kind || e.data.kind === v.kind), q = (v[qKey(v)] || '').trim();
+  const list = all.filter((e) => sd.matchEntry(e, q)), shown = list.slice(0, v.listN || 10);
+  if (!list.length) return `<section class="card"><p class="muted" style="margin:0">${q ? 'None found.' : v.kind === 'sermon' ? 'No sermons yet. Each one you watch shows here, newest first.' : 'Nothing recorded yet. Sermons, FI classes and your independent study show here, newest first.'}</p></section>`;
+  return `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>`;
+}
+const qKey = (v) => (v.kind ? 'q_' + v.kind : 'q'); // My study and Sermons each keep their own search
 function studyListHtml(v, cx) {
-  const all = sd.doneEntries(cx.entries, {}), list = v.kind ? all.filter((e) => e.data.kind === v.kind) : all, shown = list.slice(0, v.listN || 10);
+  const all = sd.doneEntries(cx.entries, {}), list = v.kind ? all.filter((e) => e.data.kind === v.kind) : all;
   const earlier = v.kind ? [] : sd.earlierEntries(cx.marks);
   if (v.kind === 'fi') return classesHtml(v, cx, list);
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'own' ? 'own' : 'sermon'}">${icon('plus', 22)} ${v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : v.kind === 'own' ? 'Log independent study' : 'Log FI class or sermon'}</button>` : ''}
-    ${list.length ? `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>` : `<section class="card"><p class="muted" style="margin:0">${v.kind === 'sermon' ? 'No sermons yet. Each one you watch shows here, newest first.' : 'Nothing recorded yet. Sermons, FI classes and your independent study show here, newest first.'}</p></section>`}
+    ${list.length > 3 || v[qKey(v)] ? `<label class="stack"><span class="label">Search</span><input class="input" id="sSearch" type="search" value="${escH(v[qKey(v)] || '')}" autocomplete="off" placeholder="A title, speaker, place, book or note"></label>` : ''}
+    <div id="sFound">${studyFoundHtml(v, cx)}</div>
     ${earlier.length ? `<section class="card"><button class="evrow" data-act="studyEarlier" aria-expanded="${!!v.earlierOpen}"><span class="what">Earlier study<div class="muted small" style="font-weight:400">Chapters you marked before, in ${earlier.length} book${earlier.length === 1 ? '' : 's'}</div></span><span class="chev" style="transform:rotate(${v.earlierOpen ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
       ${v.earlierOpen ? `<div class="bookgrid">${earlier.map((e) => { const p = e.data.passages[0]; return bookTileH(p.book, bible.chaptersOf(p.book), { [p.book]: { chapters: p.chapters } }, 'bibleBook', sd.chaptersText(p.book, p.chapters)); }).join('')}</div>` : ''}</section>` : ''}</main>`;
 }
@@ -4137,7 +4248,7 @@ function pickHtml(f) {
 
 function studyFormHtml(f, cx, msg = '') {
   const kinds = [['sermon', 'Sermon'], ['fi', 'FI class']]; // independent study has its own button, so no choice here
-  const doneLabel = f.kind === 'own' ? 'Studied on' : 'Watched on';
+  const doneLabel = f.kind === 'own' ? 'Studied on' : 'Watched on', planned = f.status === 'planned';
   return `<main class="screen">
     ${f.kind === 'own' ? '' : `<div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>`}
     ${f.kind === 'sermon' ? `<label class="stack"><span class="label">Title (optional)</span><input class="input" data-sf="title" value="${escH(f.title)}" autocomplete="off" placeholder="For example The Book of Ruth"></label>
@@ -4146,13 +4257,14 @@ function studyFormHtml(f, cx, msg = '') {
       <div class="row" style="align-items:end;flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Session</span><input class="input" data-sf="session" type="number" inputmode="numeric" min="1" value="${escH(f.session)}" placeholder="3"></label><span style="padding-bottom:0.8rem">of</span><label class="stack" style="flex:1"><span class="label">How many (optional)</span><input class="input" data-sf="sessions" type="number" inputmode="numeric" min="1" value="${escH(f.sessions)}" placeholder="8"></label></div>
       ${speakerBoxHtml(f, cx)}` : ''}
     ${f.kind === 'own' ? `<label class="stack"><span class="label">Topic (optional)</span><input class="input" data-sf="topic" value="${escH(f.topic)}" autocomplete="off" placeholder="For example Faith"></label>` : ''}
-    <label class="stack"><span class="label">${doneLabel}</span><input class="input" type="date" data-sf="done" value="${escH(f.done)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>
+    ${planned ? '<p class="muted small" style="margin:0">Planned: it goes on My plan. When you’ve watched it, tap I watched it on Bible study.</p>' : `<label class="stack"><span class="label">${doneLabel}</span><input class="input" type="date" data-sf="done" value="${escH(f.done)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>`}
     ${passagesHtml(f)}
     ${f.ui.more || f.given || f.note ? `${f.kind !== 'own' ? `<label class="stack"><span class="label">Given on (optional)</span><input class="input" type="date" data-sf="given" value="${escH(f.given)}" max="${cx.today}"><span class="muted small">The day it was given, if you know it. It can be years ago.</span></label>` : ''}
     <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-sf="note" rows="3" style="min-height:5.5rem;padding:0.6rem">${escH(f.note)}</textarea></label>`
       : `<button class="evrow" data-act="sMore" aria-expanded="false"><span class="what">${f.kind === 'own' ? 'Add a note' : 'Add a note or the day it was given'}</span><span class="chev" style="transform:rotate(90deg)">${icon('chevron')}</span></button>`}
     ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
     <button class="btn main" data-act="sSave">Save</button>
+    ${f.id && !planned && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
     ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
     <button class="btn2" data-act="sCancel">Cancel</button></main>`;
 }
@@ -4258,6 +4370,8 @@ function studyInput(e, io) {
   if (s.sSpk && t.id === 'spCongText') { s.sSpk.ui.congText = t.value; box('spCongList', spCongListHtml(s.sSpk, studyCx(io))); return true; }
   if (s.sCong && ds.cgf === 'state') { const out = t.value === '-'; s.sCong.state = out ? '' : t.value; s.sCong.country = out ? (s.sCong.country === 'US' ? '' : s.sCong.country) : 'US'; io.render(); return true; }
   if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
+  if (t.id === 'sWatchDay') { (s.sv ||= {}).watchDay = t.value; return true; }
+  if (t.id === 'sSearch') { const v = (s.sv ||= {}), kind = s.screen === 'studySermons' ? 'sermon' : null; v[qKey({ kind })] = t.value; v.listN = 10; box('sFound', studyFoundHtml({ ...v, kind }, studyCx(io))); return true; }
   if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
   return false;
 }
@@ -4270,9 +4384,9 @@ async function saveQuick(io, book, chs) {
 }
 // Takes chapters off quick-tap entries and the Phase 6 record (her Earlier study), and,
 // when asked, off the entries she typed in too. Returns a function that puts it all back.
-async function takeOff(io, book, chs, kept = []) {
+async function takeOff(io, book, chs, kept = [], except = null) {
   const back = [];
-  for (const e of io.entries().filter((x) => x.data.status !== 'planned' && chs.some((c) => sd.covers(x.data.passages, book, c)) && (!sd.isKept(x) || kept.includes(x.id)))) {
+  for (const e of io.entries().filter((x) => x.id !== except && x.data.status !== 'planned' && chs.some((c) => sd.covers(x.data.passages, book, c)) && (!sd.isKept(x) || kept.includes(x.id)))) {
     back.push(['study', e.id, e.data]);
     const passages = sd.removeChapters(e.data.passages, book, chs);
     if (!passages.length && !sd.isKept(e)) await io.remove('study', e.id);
@@ -4283,12 +4397,41 @@ async function takeOff(io, book, chs, kept = []) {
     back.push(['mark', book, mk]);
     await io.saveMark(book, bible.setChapters(mk, book, chs, false, mk.last?.date || io.today())); // emptied, never deleted
   }
-  return async () => { for (const [k, id, d] of back) await (k === 'mark' ? io.saveMark(id, d) : io.save('study', id, d)); };
+  return async () => { for (const [k, id, d] of back) await (k === 'mark' ? io.saveMark(id, d) : io.save('study', id, d)); }; // a removed quick entry comes back by its id
 }
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel'];
+// Earlier marks join a done sermon, class or typed independent study (B2, plan section 4):
+// the chapters it covers that are only in quick-tap entries or Earlier study move into it.
+// Returns { merged: what it took in, undo }.
+async function absorb(io, selfId, data) {
+  if (data.status !== 'done' || !sd.isKept({ data })) return { merged: [], undo: async () => {} };
+  const take = sd.absorbable(io.entries(), io.marks(), data.passages, selfId), undos = [];
+  for (const book of new Set(take.map((x) => x.book))) {
+    const chs = [...new Set(take.filter((x) => x.book === book).flatMap((x) => x.chapters))];
+    undos.push(await takeOff(io, book, chs, [], selfId));
+  }
+  return { merged: take.map(({ src, day, book, chapters }) => ({ src, day, book, chapters })), undo: async () => { for (const u of undos.reverse()) await u(); } };
+}
+// Gives chapters back where they came from: Earlier study, or that day's quick taps.
+async function giveBack(io, back) {
+  const undos = [];
+  for (const m of back) {
+    if (m.src === 'earlier') {
+      const mk = io.marks()[m.book] || { book: m.book, chapters: [], last: null };
+      undos.push(['mark', m.book, mk]);
+      await io.saveMark(m.book, bible.setChapters(mk, m.book, m.chapters, true, m.day || io.today()));
+    } else {
+      const t = sd.quickTap(io.entries(), m.day || io.today(), m.book, m.chapters);
+      const was = t.id ? io.entries().find((x) => x.id === t.id)?.data : null;
+      undos.push(['study', await io.save('study', t.id, t.data), was]);
+    }
+  }
+  return async () => { for (const [k, id, d] of undos.reverse()) await (k === 'mark' ? io.saveMark(id, d) : d ? io.save('study', id, d) : io.remove('study', id)); };
+}
+
+const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sWatchSave', 'sWatchNo', 'sToPlan'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const studyEditTaps = ['bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove'];
+const studyEditTaps = ['bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sWatchSave', 'sToPlan'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 async function studyAct(act, d, io) {
@@ -4339,7 +4482,7 @@ async function studyAct(act, d, io) {
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker'].includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan'].includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; v.watch = null; io.go('studyEdit'); return true;
     }
     case 'sKind': f.kind = d.k; if (d.k !== 'sermon') f.ui.askCong = false; io.render(); return true;
     case 'sPickCong': {
@@ -4388,19 +4531,57 @@ async function studyAct(act, d, io) {
       if (r.error) { s.sMsg = r.error; io.render(); return true; }
       let data = { ...r.entry, at: Date.now() }, id = f.id;
       if (before?.quick && f.kind === 'own') data.quick = true;
+      if (data.status === 'planned') data.order = before?.order ?? sd.nextOrder(io.entries());
       // A new independent study with no topic or note joins that day's taps (one entry a day).
       if (!before && data.kind === 'own' && !data.topic && !data.note) ({ id, data } = sd.joinDay(io.entries(), data));
       const existed = id ? io.entries().find((x) => x.id === id)?.data : null;
+      // Chapters it took in earlier and no longer covers go back; ones it now covers come in.
+      const { left, back: givenBack } = sd.mergedLeft(before?.merged, data.status === 'done' ? data.passages : []);
+      const undoBack = await giveBack(io, givenBack);
+      const got = await absorb(io, id, data);
+      if (left.length || got.merged.length) data.merged = [...left, ...got.merged]; else delete data.merged;
       id = await io.save('study', id, data);
       const back = f.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back);
       const was = before || existed;
-      io.undo(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
+      io.undo(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); await got.undo(); await undoBack(); io.render(); });
       return true;
     }
     case 'sRemove': {
       const e = io.entries().find((x) => x.id === f.id); if (!e) return true;
+      // Chapters it took in from earlier marks go back where they were, so nothing she marked is lost.
+      const undoBack = await giveBack(io, e.data.merged || []);
       await io.remove('study', e.id); const back = f.back || 'bible'; s.sForm = null; io.go(back);
-      io.undo(`Removed ${sd.entryTitle(e.data)}.`, async () => { await io.save('study', e.id, e.data); io.render(); });
+      io.undo(`Removed ${sd.entryTitle(e.data)}.`, async () => { await io.save('study', e.id, e.data); await undoBack(); io.render(); });
+      return true;
+    }
+    // Her plan (B2).
+    case 'sPlanNew': s.sForm = { ...newForm('sermon', io.today()), status: 'planned', done: '', back: s.screen === 'studyPlan' ? 'studyPlan' : 'bible' }; s.sMsg = ''; io.go('studyEdit'); return true;
+    case 'sUp': case 'sDown': {
+      for (const x of sd.moveInPlan(io.entries(), d.id, act === 'sUp' ? -1 : 1)) await io.save('study', x.id, x.data);
+      io.render(); return true;
+    }
+    case 'sWatch': v.watch = d.id; v.watchDay = io.today(); io.render(); return true;
+    case 'sWatchNo': v.watch = null; io.render(); return true;
+    case 'sWatchSave': {
+      const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
+      const day = v.watchDay || io.today();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > io.today()) { io.toast('Pick today or an earlier day.'); return true; }
+      const was = e.data, data = { ...was, status: 'done', done: day, at: Date.now() }; delete data.order;
+      const got = await absorb(io, e.id, data);
+      if (got.merged.length) data.merged = got.merged;
+      await io.save('study', e.id, data);
+      v.watch = null; io.render();
+      io.undo(`Watched: ${sd.entryTitle(data)}.`, async () => { await io.save('study', e.id, was); await got.undo(); io.render(); });
+      return true;
+    }
+    case 'sToPlan': {
+      const e = io.entries().find((x) => x.id === f?.id); if (!e) return true;
+      const undoBack = await giveBack(io, e.data.merged || []);
+      const first = sd.plannedEntries(io.entries())[0]?.data.order;
+      const was = e.data, data = { ...was, status: 'planned', done: null, order: typeof first === 'number' ? first - 1 : 1, at: Date.now() }; delete data.merged;
+      await io.save('study', e.id, data);
+      s.sForm = null; io.go('studyPlan');
+      io.undo(`Moved ${sd.entryTitle(data)} back to your plan.`, async () => { await io.save('study', e.id, was); await undoBack(); io.render(); });
       return true;
     }
     case 'sCancel': { const back = f?.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back); return true; }
@@ -4648,6 +4829,9 @@ const st = {
   study: [
     { id: 'st1', data: { kind: 'sermon', status: 'done', title: 'Songs of Ascent', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2026-03-12', done: '2026-11-28', passages: [{ book: 'Psalms', chapters: range1(23) }], note: 'Psalms 1 to 23 as songs for the journey.', at: 1 } },
     { id: 'st2', data: { kind: 'fi', status: 'done', course: 'Fundamentals of Belief', session: 3, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-04', done: '2026-12-02', passages: [{ book: 'Hebrews', chapters: [11] }], note: '', at: 2 } },
+    // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
+    { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
+    { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},
@@ -4876,8 +5060,9 @@ S.bibleBook = () => shell(st.sv.book || 'Books', 'book', booksHtml(st.sv, studyC
 S.studyList = () => shell('My study', 'list', studyListHtml({ ...st.sv, kind: null }, studyCx(studyIo)), 'bible');
 S.studySermons = () => shell('Sermons', 'mic', studyListHtml({ ...st.sv, kind: 'sermon' }, studyCx(studyIo)), 'bible');
 S.studyClasses = () => shell('FI classes', 'cap', studyListHtml({ ...st.sv, kind: 'fi' }, studyCx(studyIo)), 'bible');
+S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
-S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
+S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
 S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'studyEdit');
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
@@ -7156,7 +7341,7 @@ S.collBucket = () => {
 S.collItem = () => {
   const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
   const tags = liveTags(st.cTags), stores = pastStores(st.cItems).filter((s) => s !== d.from).slice(0, 5);
-  const photo = (k, label) => { const f = d.photos[k]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
+  const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
@@ -7351,7 +7536,7 @@ function collAct(act, d) {
     }
     case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
-    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast('In the app this opens the camera or your gallery. The photo is shrunk and locked on the phone, and a small copy is kept with the item.'); render(); return true; }
+    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
     case 'cTagPick': { keep(); const t = st.cDraft.tags, on = t.some((x) => tagRoot(st.cTags, x) === d.id); st.cDraft.tags = on ? t.filter((x) => tagRoot(st.cTags, x) !== d.id) : [...t, d.id]; render(); return true; }
     case 'cDone': keep(); st.cDraft.done = d.v ? (st.cDraft.done || TODAY) : ''; render(); return true;
@@ -7595,7 +7780,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', bibleProgress: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', bibleProgress: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;

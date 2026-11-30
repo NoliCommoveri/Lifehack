@@ -251,3 +251,66 @@ export function cleanEntry(f, today) {
   if (f.last) e.last = f.last;
   return { entry: e };
 }
+
+// ---------- Her plan (B2) ----------
+
+// Planned entries in her order: by order, then the one planned first.
+export function plannedEntries(entries) {
+  return entries.filter((e) => e.data.status === 'planned')
+    .sort((a, b) => (a.data.order ?? Infinity) - (b.data.order ?? Infinity) || (a.data.at || 0) - (b.data.at || 0));
+}
+// The order a new planned entry gets: after the last one.
+export function nextOrder(entries) {
+  const os = plannedEntries(entries).map((e) => e.data.order).filter((o) => typeof o === 'number');
+  return os.length ? Math.max(...os) + 1 : 1;
+}
+// Moving one up or down: the changed entries as { id, data }, each with its new order.
+export function moveInPlan(entries, id, dir) {
+  const list = plannedEntries(entries), i = list.findIndex((e) => e.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return [];
+  [list[i], list[j]] = [list[j], list[i]];
+  return list.map((e, n) => ({ id: e.id, data: { ...e.data, order: n + 1 } })).filter((x, n) => list[n].data.order !== n + 1);
+}
+
+// ---------- Merging earlier marks (B2) ----------
+
+// When a done sermon, class or typed independent study covers chapters that are only in a
+// quick-tap entry or her Earlier study, those chapters move into it. What would move:
+// [{ src: 'quick', id, day, book, chapters } | { src: 'earlier', day, book, chapters }].
+// A sermon or class never takes chapters from another sermon or class.
+export function absorbable(entries, marks, passages, selfId) {
+  const out = [];
+  for (const e of entries) {
+    if (e.id === selfId || e.data.status === 'planned' || isKept(e)) continue;
+    for (const p of e.data.passages || []) {
+      const chs = p.chapters.filter((c) => covers(passages, p.book, c));
+      if (chs.length) out.push({ src: 'quick', id: e.id, day: e.data.done || '', book: p.book, chapters: chs });
+    }
+  }
+  for (const m of Object.values(marks || {})) {
+    const chs = (m?.chapters || []).filter((c) => covers(passages, m.book, c));
+    if (chs.length) out.push({ src: 'earlier', day: m.last?.date || '', book: m.book, chapters: chs });
+  }
+  return out;
+}
+// The chapters an entry took in, kept on it as merged: [{ src, day, book, chapters }], so
+// removing it, taking a chapter off it or moving it back to her plan gives them back where
+// they came from (nothing she marked is lost).
+export function mergedLeft(merged, passages) {
+  const left = [], back = [];
+  for (const m of merged || []) {
+    const stay = m.chapters.filter((c) => covers(passages, m.book, c)), gone = m.chapters.filter((c) => !stay.includes(c));
+    if (stay.length) left.push({ ...m, chapters: stay });
+    if (gone.length) back.push({ ...m, chapters: gone });
+  }
+  return { left, back };
+}
+
+// My study's search: the title, class, topic, speaker, congregation, books and note.
+export function matchEntry(e, q) {
+  const qs = nameWords(q);
+  if (!qs.length) return true;
+  const d = e.data;
+  const w = nameWords([d.title, d.course, d.topic, speakerName(d.speaker), congName(d.cong), d.cong ? STATE_NAME[d.cong.state] : '', (d.passages || []).map((p) => p.book).join(' '), d.note, STUDY_KINDS[d.kind]].join(' '));
+  return qs.every((t) => w.some((x) => x.startsWith(t)));
+}
