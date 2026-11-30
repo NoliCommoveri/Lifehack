@@ -1,6 +1,6 @@
 # Paydays from the bank, bills that remember their charge, and transfers (sessions 6a and 6b, plan, Nov 30)
 
-**Status:** written Nov 30; Jen answered every question the same day (at the end). Nothing here is in the prototype or the app yet. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
+**Status:** written Nov 30; Jen answered every question the same day (at the end). **Session 6a built Nov 30 (version 0.28.0)**, in the prototype and the app together. Tests: `tests/session6a.test.js`. Session 6b is next. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
 
 **Nothing is required** (Jen, Nov 30). Lifehack is there to make her life easier, not to stress or frustrate her. Every card or question in this plan can be put away with a no-thanks, and nothing comes back to nag her about it.
 
