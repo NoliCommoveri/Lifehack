@@ -5,7 +5,9 @@
 // study '<id>': { kind: 'sermon' | 'fi' | 'own', status: 'done' | 'planned',
 //   title, course (FI class title), session, sessions, topic (own study),
 //   speaker: { id, title, first, last } | null, cong: { id, city, state, country } | null,
-//   given, done (dates), passages: [{ book, chapters }], note,
+//   given, done (dates), passages: [{ book, chapters, parts }], note, order (planned: her order),
+//   (parts, B3 verses: [{ ch, from, to }], verse ranges of chapters not in chapters; old entries
+//   have none and read exactly as before)
 //   quick: true (made by quick taps), last: { book, ch } (the last chapter tapped), at (ms) }
 // speakers '<id>': { title, first, last, congs: [{ id, role }], role, mine: true }
 //   (her own speakers, and her changes to COGWA's by the same id; hers win)
@@ -13,7 +15,7 @@
 //
 // Earlier study is never stored: it is read from the Phase 6 'bible-<book>' records, which
 // stay where they are (no copying, so nothing she marked can be lost or doubled).
-import { BOOKS, chaptersOf, chapterName } from './bible.js';
+import { BOOKS, chaptersOf, chapterName, versesOf } from './bible.js';
 import { CONGS, SPEAKERS } from './cogwa.js';
 
 export const STUDY_KINDS = { sermon: 'Sermon', fi: 'FI class', own: 'Independent study', earlier: 'Earlier study' };
@@ -107,44 +109,97 @@ export const newCongId = (city, state, country, taken) => { let id = 'c-' + idSl
 export const speakerRef = (s) => (s ? { id: s.id, title: s.title || '', first: s.first || '', last: s.last || '' } : null);
 export const congRef = (c) => (c ? { id: c.id, city: c.city || '', state: c.state || '', country: c.country || '' } : null);
 
-// ---------- Books and chapters ----------
+// ---------- Books, chapters and verses ----------
+// A passage: { book, chapters: [whole chapters], parts: [{ ch, from, to }] } (parts only for
+// chapters that aren't whole). A whole chapter, or a whole book, means every verse in it.
 
-// Chapters added to a list of passages, in book order.
-export function addChapters(passages, book, chs) {
-  const max = chaptersOf(book);
-  const out = (passages || []).map((p) => ({ book: p.book, chapters: [...p.chapters] }));
-  let p = out.find((x) => x.book === book);
-  if (!p) { p = { book, chapters: [] }; out.push(p); }
-  p.chapters = [...new Set([...p.chapters, ...chs.filter((c) => c >= 1 && c <= max)])].sort((a, b) => a - b);
-  return sortPassages(out.filter((x) => x.chapters.length));
+const allVerses = (book, ch) => Array.from({ length: versesOf(book, ch) }, (_, i) => i + 1);
+// Verse numbers → [{ from, to }]
+function verseRuns(vs) {
+  const out = [];
+  for (const v of [...vs].sort((a, b) => a - b)) { const r = out.at(-1); if (r && v === r.to + 1) r.to = v; else if (!r || v > r.to) out.push({ from: v, to: v }); }
+  return out;
 }
+const tidyPassage = (p) => ({ book: p.book, chapters: [...new Set(p.chapters || [])].sort((a, b) => a - b), ...(p.parts?.length ? { parts: [...p.parts].sort((a, b) => a.ch - b.ch || a.from - b.from) } : {}) });
+const hasAny = (p) => p.chapters.length || p.parts?.length;
+const copyPassages = (ps) => (ps || []).map((p) => ({ book: p.book, chapters: [...p.chapters], parts: [...(p.parts || [])] }));
+
+// The verses of one chapter a list of passages has, as a Set.
+export function versesIn(passages, book, ch) {
+  const p = (passages || []).find((x) => x.book === book);
+  if (!p) return new Set();
+  if (p.chapters.includes(ch)) return new Set(allVerses(book, ch));
+  const out = new Set();
+  for (const r of p.parts || []) if (r.ch === ch) for (let v = r.from; v <= r.to; v++) out.add(v);
+  return out;
+}
+// One chapter set to exactly these verses: every verse is the whole chapter, none takes it off.
+export function setVerses(passages, book, ch, verses) {
+  const max = versesOf(book, ch), vs = [...new Set(verses)].filter((v) => v >= 1 && v <= max);
+  const out = copyPassages(passages);
+  let p = out.find((x) => x.book === book);
+  if (!p) { p = { book, chapters: [], parts: [] }; out.push(p); }
+  p.chapters = p.chapters.filter((c) => c !== ch); p.parts = p.parts.filter((r) => r.ch !== ch);
+  if (max && vs.length === max) p.chapters.push(ch);
+  else if (vs.length) p.parts.push(...verseRuns(vs).map((r) => ({ ch, ...r })));
+  return sortPassages(out.map(tidyPassage).filter(hasAny));
+}
+
+// Whole chapters added, in book order (any part of them becomes the whole chapter).
+export function addChapters(passages, book, chs) {
+  const max = chaptersOf(book), good = chs.filter((c) => c >= 1 && c <= max);
+  const out = copyPassages(passages);
+  let p = out.find((x) => x.book === book);
+  if (!p) { p = { book, chapters: [], parts: [] }; out.push(p); }
+  p.chapters = [...p.chapters, ...good];
+  p.parts = p.parts.filter((r) => !good.includes(r.ch));
+  return sortPassages(out.map(tidyPassage).filter(hasAny));
+}
+// Chapters taken off, every verse of them.
 export function removeChapters(passages, book, chs) {
   const drop = new Set(chs);
-  return (passages || []).map((p) => (p.book === book ? { book, chapters: p.chapters.filter((c) => !drop.has(c)) } : p)).filter((p) => p.chapters.length);
+  return (passages || []).map((p) => (p.book === book ? tidyPassage({ book, chapters: p.chapters.filter((c) => !drop.has(c)), parts: (p.parts || []).filter((r) => !drop.has(r.ch)) }) : p)).filter(hasAny);
 }
 const bookIndex = (b) => BOOKS.findIndex(([n]) => n === b);
 export const sortPassages = (ps) => [...ps].sort((a, b) => bookIndex(a.book) - bookIndex(b.book));
-export const covers = (passages, book, ch) => (passages || []).some((p) => p.book === book && (ch == null || p.chapters.includes(ch)));
+// Any of the book (ch null), any verse of a chapter, or (v given) that one verse.
+export const covers = (passages, book, ch, v) => (passages || []).some((p) => p.book === book && (ch == null || p.chapters.includes(ch) || (p.parts || []).some((r) => r.ch === ch && (v == null || (v >= r.from && v <= r.to)))));
 
-// "1–4, 7"
-function ranges(chs) {
-  const out = [];
-  for (let i = 0; i < chs.length; i++) {
-    let j = i;
-    while (j + 1 < chs.length && chs[j + 1] === chs[j] + 1) j++;
-    out.push(i === j ? `${chs[i]}` : `${chs[i]}–${chs[j]}`);
-    i = j;
+// A book's passage as runs of verses, joined across chapters: Exodus 9:19 through 12:6 is one
+// run. Each run: { c1, v1, c2, v2 }.
+function runsOf(book, p) {
+  const out = [], max = chaptersOf(book);
+  let cur = null;
+  for (let ch = 1; ch <= max; ch++) {
+    const have = versesIn([p], book, ch), n = versesOf(book, ch);
+    if (!have.size) continue;
+    for (let v = 1; v <= n; v++) {
+      if (!have.has(v)) continue;
+      if (cur && ((cur.c2 === ch && cur.v2 === v - 1) || (cur.c2 === ch - 1 && v === 1 && cur.v2 === versesOf(book, ch - 1)))) { cur.c2 = ch; cur.v2 = v; }
+      else { cur = { c1: ch, v1: v, c2: ch, v2: v }; out.push(cur); }
+    }
   }
-  return out.join(', ');
+  return out;
 }
-// Just the chapters of one book: "Whole book", "Ch. 1–3, 5".
-export const chaptersText = (book, chs) => (chs.length === chaptersOf(book) ? 'Whole book' : `Ch. ${ranges(chs)}`);
-// "Ruth · Matthew 5–7 · Psalm 24"
+// "1–4, 7", "9:19–12:6", "24:1–6"
+function runsText(book, runs) {
+  return runs.map(({ c1, v1, c2, v2 }) => {
+    if (v1 === 1 && v2 === versesOf(book, c2)) return c1 === c2 ? `${c1}` : `${c1}–${c2}`;
+    if (c1 === c2) return v1 === v2 ? `${c1}:${v1}` : `${c1}:${v1}–${v2}`;
+    return `${c1}:${v1}–${c2}:${v2}`;
+  }).join(', ');
+}
+// Just one book's part: "Whole book", "Ch. 1–3, 5", "Ch. 9:19–12:6".
+export const chaptersText = (book, chs, parts) => (!parts?.length && chs.length === chaptersOf(book) ? 'Whole book' : `Ch. ${runsText(book, runsOf(book, { book, chapters: chs, parts }))}`);
+// "Ruth · Matthew 5–7 · Psalm 24 · Exodus 9:19–12:6"
 export function passagesText(passages) {
-  return sortPassages(passages || []).map(({ book, chapters }) => {
-    if (chapters.length === chaptersOf(book) && chapters.length > 1) return book;
-    if (chapters.length === 1) return chapterName(book, chapters[0]);
-    return `${book} ${ranges(chapters)}`;
+  return sortPassages(passages || []).map((p) => {
+    const { book, chapters } = p;
+    if (!p.parts?.length && chapters.length === chaptersOf(book) && chapters.length > 1) return book;
+    if (!p.parts?.length && chapters.length === 1) return chapterName(book, chapters[0]);
+    const runs = runsOf(book, p);
+    const name = book === 'Psalms' && runs.length === 1 && runs[0].c1 === runs[0].c2 ? 'Psalm' : book;
+    return `${name} ${runsText(book, runs)}`;
   }).join(' · ');
 }
 
@@ -165,11 +220,20 @@ export function doneEntries(entries, marks) {
 
 // Which chapters are studied: every done entry's chapters, added together, by book, in the
 // shape bible.js already reads ({ [book]: { book, chapters, last } }).
+// A chapter counts as studied when one entry has it whole, or when the verses of all her done
+// entries together cover every verse; one with only some verses is in parts: { [ch]: [verses] }.
 export function studied(entries, marks) {
-  const out = {};
+  const out = {}, verses = {};
   for (const e of doneEntries(entries, marks)) for (const p of e.data.passages || []) {
     const m = out[p.book] || (out[p.book] = { book: p.book, chapters: [] });
     m.chapters = [...new Set([...m.chapters, ...p.chapters])].sort((a, b) => a - b);
+    for (const r of p.parts || []) { const k = p.book + '|' + r.ch; const set = verses[k] || (verses[k] = new Set()); for (let v = r.from; v <= r.to; v++) set.add(v); }
+  }
+  for (const [k, set] of Object.entries(verses)) {
+    const [book, c] = k.split('|'), ch = Number(c), m = out[book];
+    if (m.chapters.includes(ch)) continue;
+    if (set.size >= versesOf(book, ch)) m.chapters = [...m.chapters, ch].sort((a, b) => a - b);
+    else (m.parts ||= {})[ch] = [...set].sort((a, b) => a - b);
   }
   const last = lastEntryStudied(entries, marks);
   if (last && out[last.book]) out[last.book].last = { ch: last.ch, date: last.date, at: 1 };
@@ -184,7 +248,7 @@ export function lastEntryStudied(entries, marks) {
   if (!best) return null;
   const d = best.data;
   let ch = d.last && covers(d.passages, d.last.book, d.last.ch) ? d.last : null;
-  if (!ch) { const p = sortPassages(d.passages).at(-1); ch = { book: p.book, ch: p.chapters.at(-1) }; }
+  if (!ch) { const p = sortPassages(d.passages).at(-1); ch = { book: p.book, ch: Math.max(...p.chapters, ...(p.parts || []).map((r) => r.ch)) }; }
   return { book: ch.book, ch: ch.ch, date: d.done || '' };
 }
 
@@ -196,6 +260,13 @@ export function quickTap(entries, day, book, chs, at = Date.now()) {
   const good = chs.filter((c) => c >= 1 && c <= chaptersOf(book));
   return { id: e?.id || null, data: { ...base, passages: addChapters(base.passages, book, good), last: good.length ? { book, ch: Math.max(...good) } : base.last, at } };
 }
+// Verses tapped on a book's page: that day's quick entry gets them added to that chapter.
+export function quickVerses(entries, day, book, ch, verses, at = Date.now()) {
+  const e = entries.find((x) => x.data.kind === 'own' && x.data.quick && x.data.status === 'done' && x.data.done === day);
+  const base = e?.data || { kind: 'own', status: 'done', quick: true, topic: '', note: '', done: day, passages: [] };
+  const have = versesIn(base.passages, book, ch);
+  return { id: e?.id || null, data: { ...base, passages: setVerses(base.passages, book, ch, [...have, ...verses]), last: { book, ch }, at } };
+}
 
 // A new independent study with no topic or note is the same as tapping its chapters: it joins
 // that day's quick entry. Returns { id (null for a new one), data }.
@@ -203,17 +274,21 @@ export function joinDay(entries, entry, at = Date.now()) {
   const e = entries.find((x) => x.data.kind === 'own' && x.data.quick && x.data.status === 'done' && x.data.done === entry.done);
   const base = e?.data || { ...entry, quick: true, passages: [] };
   let passages = base.passages;
-  for (const p of entry.passages) passages = addChapters(passages, p.book, p.chapters);
+  for (const p of entry.passages) {
+    if (p.chapters.length) passages = addChapters(passages, p.book, p.chapters);
+    for (const ch of new Set((p.parts || []).map((r) => r.ch))) passages = setVerses(passages, p.book, ch, [...versesIn(passages, p.book, ch), ...versesIn([p], p.book, ch)]);
+  }
   const lastP = sortPassages(entry.passages).at(-1);
-  return { id: e?.id || null, data: { ...base, passages, last: lastP ? { book: lastP.book, ch: lastP.chapters.at(-1) } : base.last, at } };
+  return { id: e?.id || null, data: { ...base, passages, last: lastP ? { book: lastP.book, ch: Math.max(...lastP.chapters, ...(lastP.parts || []).map((r) => r.ch)) } : base.last, at } };
 }
 
 // An entry she typed something into (not just tapped): taking a chapter off it is asked first.
 export const isKept = (e) => !e.earlier && !(e.data.kind === 'own' && e.data.quick && !e.data.topic && !e.data.note);
 
 // Who holds a chapter: { kept: entries she'd be asked about, loose: quick-tap entries, earlier: bool }.
-export function holders(entries, marks, book, ch) {
-  const hit = entries.filter((e) => e.data.status !== 'planned' && covers(e.data.passages, book, ch));
+// v: one verse (B3), or any verse of the chapter when left out.
+export function holders(entries, marks, book, ch, v) {
+  const hit = entries.filter((e) => e.data.status !== 'planned' && covers(e.data.passages, book, ch, v));
   return { kept: hit.filter(isKept), loose: hit.filter((e) => !isKept(e)), earlier: (marks?.[book]?.chapters || []).some((c) => ch == null || c === ch) };
 }
 
@@ -245,9 +320,10 @@ export function cleanEntry(f, today) {
     topic: kind === 'own' ? t(f.topic) : '',
     speaker: kind === 'own' ? null : f.speaker || null, cong: kind === 'sermon' ? f.cong || null : null,
     given: kind === 'own' ? null : f.given || null, done,
-    passages: sortPassages((f.passages || []).filter((p) => p.chapters?.length)), note: String(f.note || '').trim(),
+    passages: sortPassages((f.passages || []).filter((p) => p.chapters?.length || p.parts?.length).map(tidyPassage)), note: String(f.note || '').trim(),
   };
   if (f.quick && kind === 'own') e.quick = true;
+  if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n };
   if (f.last) e.last = f.last;
   return { entry: e };
 }
@@ -264,46 +340,53 @@ export function nextOrder(entries) {
   const os = plannedEntries(entries).map((e) => e.data.order).filter((o) => typeof o === 'number');
   return os.length ? Math.max(...os) + 1 : 1;
 }
-// Moving one up or down: the changed entries as { id, data }, each with its new order.
+// Moving one up or down (B2 review): only that entry is written, with an order between its new
+// neighbours, so two phones moving entries at once never renumber each other's. { id, data } or null.
 export function moveInPlan(entries, id, dir) {
   const list = plannedEntries(entries), i = list.findIndex((e) => e.id === id), j = i + dir;
-  if (i < 0 || j < 0 || j >= list.length) return [];
-  [list[i], list[j]] = [list[j], list[i]];
-  return list.map((e, n) => ({ id: e.id, data: { ...e.data, order: n + 1 } })).filter((x, n) => list[n].data.order !== n + 1);
+  if (i < 0 || j < 0 || j >= list.length) return null;
+  const rest = list.filter((e) => e.id !== id), at = j; // its new place among the others
+  const before = rest[at - 1]?.data.order, after = rest[at]?.data.order;
+  const order = before == null ? (after ?? 1) - 1 : after == null ? before + 1 : (before + after) / 2;
+  return { id, data: { ...list[i].data, order } };
 }
+// The order that puts one first.
+export const firstOrder = (entries) => { const o = plannedEntries(entries)[0]?.data.order; return typeof o === 'number' ? o - 1 : 1; };
 
-// ---------- Merging earlier marks (B2) ----------
+// ---------- Merging, worked out when drawn, never written (B2 review: no data loss) ----------
 
-// When a done sermon, class or typed independent study covers chapters that are only in a
-// quick-tap entry or her Earlier study, those chapters move into it. What would move:
-// [{ src: 'quick', id, day, book, chapters } | { src: 'earlier', day, book, chapters }].
-// A sermon or class never takes chapters from another sermon or class.
-export function absorbable(entries, marks, passages, selfId) {
-  const out = [];
+// Every verse her done sermons, classes and typed independent study cover: { 'book|ch': Set }.
+function keptVerses(entries) {
+  const out = {};
   for (const e of entries) {
-    if (e.id === selfId || e.data.status === 'planned' || isKept(e)) continue;
-    for (const p of e.data.passages || []) {
-      const chs = p.chapters.filter((c) => covers(passages, p.book, c));
-      if (chs.length) out.push({ src: 'quick', id: e.id, day: e.data.done || '', book: p.book, chapters: chs });
+    if (e.data.status === 'planned' || !isKept(e)) continue;
+    for (const p of e.data.passages || []) for (const ch of new Set([...p.chapters, ...(p.parts || []).map((r) => r.ch)])) {
+      const set = out[p.book + '|' + ch] || (out[p.book + '|' + ch] = new Set());
+      for (const v of versesIn([p], p.book, ch)) set.add(v);
     }
-  }
-  for (const m of Object.values(marks || {})) {
-    const chs = (m?.chapters || []).filter((c) => covers(passages, m.book, c));
-    if (chs.length) out.push({ src: 'earlier', day: m.last?.date || '', book: m.book, chapters: chs });
   }
   return out;
 }
-// The chapters an entry took in, kept on it as merged: [{ src, day, book, chapters }], so
-// removing it, taking a chapter off it or moving it back to her plan gives them back where
-// they came from (nothing she marked is lost).
-export function mergedLeft(merged, passages) {
-  const left = [], back = [];
-  for (const m of merged || []) {
-    const stay = m.chapters.filter((c) => covers(passages, m.book, c)), gone = m.chapters.filter((c) => !stay.includes(c));
-    if (stay.length) left.push({ ...m, chapters: stay });
-    if (gone.length) back.push({ ...m, chapters: gone });
+// What of a quick-tap entry or an Earlier study book is still shown: the verses not shown under
+// a sermon, class or typed independent study. Nothing is moved, copied, emptied or deleted.
+function notShownElsewhere(passages, kept) {
+  let out = passages.map((p) => ({ ...p }));
+  for (const p of passages) for (const ch of new Set([...p.chapters, ...(p.parts || []).map((r) => r.ch)])) {
+    const k = kept[p.book + '|' + ch];
+    if (k) out = setVerses(out, p.book, ch, [...versesIn([p], p.book, ch)].filter((v) => !k.has(v)));
   }
-  return { left, back };
+  return out;
+}
+// My study's rows: her done entries, newest first, with Earlier study books and quick-tap
+// entries showing only what no sermon, class or typed study shows. One left with nothing (and
+// no topic or note) is left out of the list, never deleted.
+export function shownEntries(entries, marks) {
+  const kept = keptVerses(entries);
+  return doneEntries(entries, marks).map((e) => {
+    if (isKept(e)) return e;
+    const passages = notShownElsewhere(e.data.passages || [], kept);
+    return passages.length || e.data.topic || e.data.note ? { ...e, data: { ...e.data, passages } } : null;
+  }).filter(Boolean);
 }
 
 // My study's search: the title, class, topic, speaker, congregation, books and note.
