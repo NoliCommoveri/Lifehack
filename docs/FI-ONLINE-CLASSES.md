@@ -25,8 +25,8 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Hosea | Ralph Levy (on the course list) | Yes | 8 (all) |
 | | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | 15 (all) |
 | New Testament | The Gospels: Matthew, Mark, Luke and John | Richard Thompson | **No** | 38 (all) |
-| | Acts | David Johnson | **No** | not yet |
-| | Romans | David Johnson | **No** | not yet |
+| | Acts | David Johnson | **No** | 27 (all) |
+| | Romans | David Johnson | **No** | 21 (all) |
 | | 1 Corinthians | David Johnson | **No** | not yet |
 | | 2 Corinthians | David Johnson | **No** | not yet |
 | | Galatians | David Johnson | **No** | not yet |
@@ -312,6 +312,66 @@ The classes follow **Robertson's Harmony of the Gospels** (A. T. Robertson, 1922
 | 36 | §160–164: Matthew 27:15–44; Mark 15:6–32; Luke 23:6–43; John 18:39–19:27 | Before Herod Antipas, to the crucifixion |
 | 37 | §164–167: Matthew 27:35–60; Mark 15:24–46; Luke 23:33–54; John 19:18–42 | The thief on the cross, to the burial. Handouts: John 19:34; Sign of Jonah |
 | 38 | §168–184: Matthew 27:61–28:20; Mark 15:47–16:20; Luke 23:55–24:53; John 20:1–21:25; Acts 1:3–12; 1 Corinthians 15:5–7 | The women watch the burial, to the last appearance and the ascension |
+
+## Acts (David Johnson, 27 classes)
+
+Classes 3–11 and 14 give no verses on the site; their ranges ("~") are worked out from the descriptions and the classes on each side.
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Theophilus, Luke, sources, date, why it was written |
+| 2 | none (background) | Seven purposes; written language, religious climate, transportation |
+| 3 | ~Acts 1:1–1:11 | Luke's introduction; the 40 days after the resurrection |
+| 4 | ~Acts 1:12–2:21 | Matthias chosen; Pentecost; Peter's sermon and Joel's prophecy |
+| 5 | ~Acts 2:22–2:36 | Peter proves Jesus is the Messiah |
+| 6 | ~Acts 2:37–3:11 | Repentance, baptism, the Spirit; the lame man healed |
+| 7 | ~Acts 3:12–4:4 | Peter explains the healing; Peter and John jailed |
+| 8 | ~Acts 4:5–4:37 | Threatened by the high priest; prayers answered; sharing |
+| 9 | ~Acts 5:1–5:32 | Ananias and Sapphira; apostles jailed, freed by an angel, before the Sanhedrin |
+| 10 | ~Acts 5:33–6:7 | Gamaliel's counsel; Hebrew and Hellenist rift healed |
+| 11 | ~Acts 6:1–7:36 | The first deacons; Stephen accused and answers (class 12 starts at 7:37) |
+| 12 | Acts 7:37–8:4 | Stephen's answer, his stoning, Saul's persecution |
+| 13 | Acts 8:5–8:40 | Samaria, Simon Magus, the Ethiopian eunuch |
+| 14 | ~Acts 9:1–10:1 | Saul on the Damascus road; Peter in Lydda and Joppa (class 15 starts at 10:2) |
+| 15 | Acts 10:2–10:48 | Peter's vision; Cornelius |
+| 16 | Acts 11:1–12:18 | Antioch, famine relief, James killed, Peter freed |
+| 17 | Acts 12:19–13:43 | Herod's death; Barnabas and Saul sent; Cyprus; Pisidian Antioch |
+| 18 | Acts 13:44–15:1 | Gentiles respond; Iconium, Lystra, Derbe; back to Antioch |
+| 19 | Acts 15:2–15:20 | The Jerusalem Council |
+| 20 | Acts 15:21–16:13 | The council's letter; John Mark; on to Macedonia |
+| 21 | Acts 16:14–17:18 | Philippi, the jailer, Thessalonica, Berea, Athens |
+| 22 | Acts 17:19–18:11 | The Areopagus; Corinth |
+| 23 | Acts 18:12–19:20 | Gallio; the third journey; Ephesus; false exorcists |
+| 24 | Acts 19:21–20:38 | Uproar in Ephesus; Troas; the Ephesian elders |
+| 25 | Acts 21:1–23:24 | To Jerusalem; the mob; forty vow to kill Paul |
+| 26 | Acts 23:25–26:18 | Felix, Festus, the appeal to Caesar, Agrippa |
+| 27 | Acts 26:19–28:31 | To Rome; shipwreck on Malta; Jewish leaders in Rome |
+
+## Romans (David Johnson, 21 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 01 | Romans 1:1–1:7 | Authorship, date and background; Paul's greeting |
+| 02 | Romans 1:8–1:22 | Why Paul is coming; God over every human power |
+| 03 | Romans 1:23–2:11 | Excluding God leads to every evil |
+| 04 | Romans 2:12–2:29 | Jews have no superiority; righteousness and justification |
+| 05 | Romans 3:1–3:31 | All have sinned; God's solution for all |
+| 06 | Romans 4:1–4:25 | Abraham: faith, not physical works |
+| 07 | Romans 5:1–5:21 | Reconciled through Christ's sacrifice |
+| 08 | Romans 6:1–6:23 | Putting the old way of life to death |
+| 09 | Romans 7:1–7:14 | The law in a Christian's life |
+| 10 | Romans 7:15–8:11 | Our struggle, and the indwelling Spirit |
+| 11 | Romans 8:12–8:27 | The Spirit: power now, guarantee of the Kingdom |
+| 12 | Romans 8:28–9:2 | Many sons and daughters; what about the Jews? |
+| 13 | Romans 9:3–9:20 | God chooses His instruments |
+| 14 | Romans 9:21–10:4 | Some now, others later; God is righteous |
+| 15 | Romans 10:5–11:8 | Gentiles by grace; Israel provoked to respond |
+| 16 | Romans 11:9–11:36 | The olive tree; the second resurrection |
+| 17 | Romans 12:1–12:13 | Living as the called |
+| 18 | Romans 12:14–13:10 | Christians and human governments |
+| 19 | Romans 13:11–14:13 | "One esteems one day above another"; judging food |
+| 20 | Romans 14:14–15:12 | Don't let differences divide; conscience |
+| 21 | ~Romans 15:13–16:27 | Paul's plans and greetings to the brethren (the site says 15:13–15:27, but Romans 15 has 33 verses and the greetings are chapter 16) |
 
 ## Still needed
 
