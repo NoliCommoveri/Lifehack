@@ -1,6 +1,6 @@
 # Paydays from the bank, bills that remember their charge, and transfers (sessions 6a and 6b, plan, Nov 30)
 
-**Status:** written Nov 30 for Jen to OK. Nothing here is in the prototype or the app yet. Once Jen OKs it (with her answers to the questions at the end), each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
+**Status:** written Nov 30; Jen answered every question the same day (at the end). Nothing here is in the prototype or the app yet. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
 
 **Goal:** on most paydays she doesn't type her paycheck; she checks it with one tap. A bank charge is used for one thing only: one bill, one paycheck, one check, one move. Money moved between her own accounts, or taken out at the ATM into an envelope, is never mistaken for pay or for a bill.
 
@@ -79,36 +79,35 @@ Tap **That's right** on payday instead of typing her paycheck; set aside a depos
 - **Not a move** on either charge undoes the pairing.
 - Only her connected banks can be matched. If one side isn't connected, nothing is guessed.
 
-**Cash from the ATM.** When her bank shows an ATM withdrawal (the bank's wording for it, such as "ATM WITHDRAWAL" or "ATM W/D"), Money shows a card, like It came:
+**Cash from the ATM** (Jen, Nov 30). She usually gets cash as cash back at the register, which her bank folds into the store's charge, so Lifehack can't see it; she adds it to an envelope herself, as today. She uses an ATM now and then, usually for a holy day offering or something that has to be paid in cash. When her bank shows an ATM withdrawal (the bank's wording for it, such as "ATM WITHDRAWAL" or "ATM W/D"), Money shows a card, like It came:
 
 > **$100.00 cash from the ATM, Tue 12/01** (Wells Fargo checking)
-> Put it in an envelope?
-> [Groceries] [Second tithe] [Gifts] …
-> [Not in an envelope]
+> What's it for?
+> [Put some in envelopes]  [Used it to pay something]
 
-- Tapping an envelope adds **Put money in** to it for the whole amount, on the bank's day, with the note "From the ATM", and remembers that charge. Undo works, as with any envelope change.
-- **Split it** (question 4) opens the amount pad so part goes in one envelope and the rest in another.
-- **Not in an envelope** puts the card away for good.
+- **Used it to pay something** closes the card right away, with an optional note ("Holy day offering"). Nothing goes into an envelope.
+- **Put some in envelopes** shows each envelope with an amount box, empty. She fills in one or several (say $60 in Groceries and $40 in Second tithe). Together they can be less than what she took out but never more. Below them: **Used to pay something: $40.00**, worked out from what's left, with an optional note.
+- **Save** adds **Put money in** to each envelope she filled, on the bank's day, with the note "From the ATM", and remembers that withdrawal, so it's never asked about again. Undo takes it all back out.
 - It shows for withdrawals from 14 days back, on her phones only (not a helper's).
-- The envelope line stays changeable from the envelope's history, as every envelope line is today. Removing it brings back the card.
+- Each envelope line stays changeable from that envelope's history, as every envelope line is today. Removing all of them brings back the card.
 
 ### She can then (6b)
 
-Mark a bill paid on the day her bank shows, with that charge never offered for another bill; see "Moved to Truist savings" on her accounts instead of two unexplained charges; put ATM cash straight into an envelope with one tap.
+Mark a bill paid on the day her bank shows, with that charge never offered for another bill; see "Moved to Truist savings" on her accounts instead of two unexplained charges; split ATM cash across her envelopes, or say she used it to pay something.
 
 ## Tests (each session)
 
 - **6a:** a direct deposit fills It came with the bank's amount and day. A transfer of the same amount doesn't. Not my paycheck keeps that deposit away. A deposit used for one payday isn't offered for the next. Wednesday's and Friday's deposits are added up in the calculator for the same payday. Sent saves the paycheck from the deposits; a typed tithe box never changes the take-home. Second tithe within $1 is marked by itself; further off asks once, with the difference in the pad; Add it puts it in the second tithe envelope; No, it's fine closes it; a closed payday is never asked about again; what's recorded is what landed. Came on can't go past today. Removing a paycheck puts the card back.
-- **6b:** a payment keeps its charge, and the same charge isn't offered for a second bill of the same amount. Paid on starts on the bank's day. Undo frees the charge. A move pairs out and in up to 4 days apart, to the cent, pending or posted, and is never offered as a bill, a deposit or a check. Not a move undoes it. An ATM withdrawal goes into an envelope with its day and note, once, and Undo takes it out.
+- **6b:** a payment keeps its charge, and the same charge isn't offered for a second bill of the same amount. Paid on starts on the bank's day. Undo frees the charge. A move pairs out and in up to 4 days apart, to the cent, pending or posted, and is never offered as a bill, a deposit or a check. Not a move undoes it. An ATM withdrawal splits across envelopes on the bank's day, never more than was taken out, with the rest as Used to pay something; Used to pay something from the start puts nothing in an envelope; either way it's asked once, and Undo takes it all back out.
 
 Each session: prototype first, then the app, in the same pull request, with tests and a browser run-through at phone width. `/ops` gets nothing new: all of this happens on her phones, and her records are locked before they reach the Worker.
 
 ## Questions for Jen
 
-Each one has a recommended answer. Once you answer them, building can start:
+All answered Nov 30. 6a is next, then 6b.
 
 1. **Does a paycheck the bank shows save by itself, or wait for her tap?** **Answered (Jen, Nov 30): her tap** (That's right on It came). The Friday calculator still lists the deposits as soon as the bank shows them.
 2. ~~Which number is her pay?~~ **Answered (Jen, Nov 30):** her pay is her direct deposits. The tithe box is for a wrong amount or income the app can't see, and never changes her pay. Second tithe within $1 marks itself; further off, she's asked once whether to add the difference to her second tithe cash, and once she answers or dismisses it, that's the end of it. Her second tithe available is her second tithe account plus her second tithe envelope.
 3. **Where moves between her accounts show:** decided, not a question. The label goes on the two charges themselves, wherever charges already show (Balances, and the account's page in My money places). No new screen.
-4. **Cash (asked again, Nov 30):** how does she usually get cash: an ATM, cash back at the register, or both? An ATM withdrawal is its own line at the bank, so Lifehack can ask "Put this in an envelope?". Cash back is folded into the store's charge ("Publix $142.50" with $40 of it cash), so Lifehack can't see the cash part; she'd add it to an envelope herself, as today. If she takes $100 at the ATM, should she be able to split it across two envelopes?
+4. **Cash:** **Answered (Jen, Nov 30):** usually cash back at the register (Lifehack can't see it, so nothing changes there). For the odd ATM withdrawal, ask; let her split it across envelopes, put in less than she took out, and say the rest (or all of it, from the start) was used to pay something.
 5. **Order:** **Answered (Jen, Nov 30): 6a first**, then 6b, once question 4 is answered.
