@@ -158,6 +158,15 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **Desserts for next door:** each dessert in **Desserts I make** can **Link a recipe**, then shows **See the recipe**.
 - A helper's phone in **Make changes** can add to her list, change stores and add recipes; each change shows in her Activity.
 
+### My Collection (version 0.26.0, `docs/COLLECTION-PLAN.md`, Jen, Nov 29 and 30)
+
+- **More → My Collection:** everything she owns, by name, with photos, so in the store she can check whether she already has something. It's saved on her phones, so it works with no signal.
+- **Search:** type a name at the top and the list narrows as she types, by name, tag, where she bought it or note. Each row has a small picture, its tags, "Bought 03/12/2026 · Hobby Lobby", Done or Not done yet for kits, and **See photos**. Nothing found says **Not in your collection yet** with **Add it**, the name already in.
+- **Add something** (also **Add → Something I bought**): a name, a **Finished photo** and an **In the box photo** (camera or gallery, both optional), **Bought** (today unless changed), **Purchased from** (optional, with places she's typed before one tap away), tags, and under **More**: For, Price and Note. Kits also have **Done?** with the day she finished. Saving something with the same or nearly the same name asks first: "Raptor Roar is already in your collection (bought 11/20/2026). Add another anyway?" Save and Delete have Undo.
+- **Buckets:** tiles with how many are in each. A bucket shows everything with any of its tags, so one thing can be in several buckets and changing it once changes it everywhere. A bucket is **Plain** or **Kit**; Kit buckets have Done and **Not done yet**. **Book Nooks** is there from the start. **New bucket** and **Change bucket**: name, kind, tags, color, and Move earlier or later.
+- **Tags:** Book, Book Nook, Toy, Electronic, Plushy, Dinosaur, Minecraft and Gift to start. **New tag** suggests names from her Contacts; a name tag from a contact follows that contact's name. Rename, merge two, or delete one (it comes off everything).
+- **Print this bucket:** what she's looking at in a bucket (Not done yet, or what she searched), one block per thing with its small picture and details, then **Print or save as PDF**.
+
 ### Phase 9 (bank balances)
 
 Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances" below); until it's there, Balances says "Bank balances aren't set up yet."
@@ -186,7 +195,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3b. Second tithe matched as it leaves one bank and arrives at the other; the tithe calculator counts only paychecks (version 0.23.0).
   3c. What she can spend in each account until its next money (version 0.24.0).
   3d. All her accounts, cards and envelopes in one list, with what each is for (version 0.25.0, `docs/MONEY-PLACES-PLAN.md`).
-  4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF.
+  4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF (version 0.26.0).
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
   7. Paid with on every expense; Money at a glance.
@@ -198,7 +207,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 30, version 0.25.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 30, version 0.26.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
 
 ## Tests
 

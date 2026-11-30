@@ -198,6 +198,7 @@ export function addHtml() {
     ${KINDS.map((k) => `<button class="icard" data-act="addKind" data-k="${k.id}">${icon(KIND_ICON[k.id], 28)}<div class="body"><div class="title">${esc(k.label)}</div><div class="muted">${esc(k.hint)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
     <p class="small muted">Adding on ${esc(longDate(st.addDate || today()))}. You can change the day next.</p>
     <button class="icard" data-act="addBirthday">${icon('gift', 28)}<div class="body"><div class="title">Birthday</div><div class="muted">Shows every year, with the age they turn</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="cNew">${icon('box', 28)}<div class="body"><div class="title">Something I bought</div><div class="muted">Goes in My Collection, with photos</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="dessertLogOpen">${icon('cake', 28)}<div class="body"><div class="title">Dessert delivered</div><div class="muted">A dessert you took next door</div></div><span class="chev">${icon('chevron')}</span></button>
     <p class="small muted">Bills and cards are added in More → Money.</p></main>`;
 }

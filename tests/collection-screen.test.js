@@ -1,0 +1,120 @@
+// My Collection's screens (session 4), drawn and tapped with the real section file and store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDexie } from './fake-dexie.js';
+
+globalThis.Dexie = FakeDexie;
+const fakeRoot = { innerHTML: '', insertAdjacentHTML() {}, querySelector: () => null };
+globalThis.document ||= { getElementById: () => fakeRoot, querySelectorAll: () => [], activeElement: null, createElement: () => ({ setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), body: { appendChild() {} } };
+globalThis.window ||= { scrollTo() {} };
+globalThis.confirm = () => true;
+const ui = await import('../public/js/screens/ui.js');
+const { st, today, router } = ui;
+const coll = await import('../public/js/screens/collection.js');
+const storeM = await import('../public/js/core/store.js');
+const { newHouseholdKey } = await import('../public/js/core/crypto.js');
+const { createClock } = await import('../public/js/core/hlc.js');
+await storeM.openSession(await newHouseholdKey(), createClock('phone'));
+router.tab = () => null;
+router.draw = () => '';
+test.after(() => clearTimeout(st.undoT));
+
+const T = today();
+const tap = (act, data = {}) => coll.section.act(act, { dataset: data });
+const tick = () => new Promise((r) => setTimeout(r, 20));
+function reset(patch = {}) {
+  clearTimeout(st.undoT);
+  for (const k of Object.keys(st)) delete st[k];
+  Object.assign(st, { screen: 'coll', helper: false, editing: false, firstRun: false, settings: {}, cItems: [], cTags: [], cBuckets: [], contacts: [{ id: 'p1', data: { name: 'Mia Jones', kind: 'person' } }, { id: 'd1', data: { name: 'Dr. Patel', kind: 'doctor' } }], ...patch });
+}
+
+test('The first time: the starting tags and the Book Nooks Kit bucket (Jen, Nov 30)', async () => {
+  reset();
+  coll.collHtml(); await tick(); await tick();
+  assert.ok(st.cTags.some((t) => t.data.name === 'Book Nook'));
+  assert.deepEqual(st.cBuckets.map((b) => [b.data.name, b.data.kind]), [['Book Nooks', 'kit']]);
+  assert.equal(st.settings.collectionStarted, true);
+  const h = coll.collHtml();
+  assert.match(h, /id="cSearch"[\s\S]*data-act="cBucket" data-id="cbucket-book-nooks"[\s\S]*Book Nooks[\s\S]*New bucket[\s\S]*Add something[\s\S]*Tags/);
+  // Not again, even after she deletes them all.
+  st.cTags = []; st.cBuckets = []; coll.collHtml(); await tick();
+  assert.equal(st.cBuckets.length, 0);
+});
+
+test('Add something: name, Bought, Purchased from, tags, a kit\'s Done; then "already in your collection"', async () => {
+  reset({ settings: { collectionStarted: true } });
+  st.cTags = (await import('../public/js/core/collection.js')).STARTING_TAGS.map((t) => ({ ...t }));
+  st.cBuckets = (await import('../public/js/core/collection.js')).STARTING_BUCKETS.map((b) => ({ ...b }));
+  await tap('cNew', { bucket: 'cbucket-book-nooks' });
+  assert.equal(st.screen, 'collItem');
+  assert.deepEqual(st.cDraft.tags, ['ctag-book-nook'], 'starts with the bucket\'s tags');
+  let h = coll.itemHtml();
+  assert.match(h, /Finished photo[\s\S]*In the box photo[\s\S]*Bought[\s\S]*Purchased from \(optional\)[\s\S]*Tags[\s\S]*Done\?/);
+  Object.assign(st.cDraft, { name: 'Sunny Town', from: 'Hobby Lobby' });
+  await tap('cDone', { v: '1' });
+  assert.equal(st.cDraft.done, T);
+  await tap('cSave');
+  assert.equal(st.screen, 'collBucket');
+  assert.equal(st.cItems.length, 1);
+  assert.equal(st.cItems[0].data.from, 'Hobby Lobby');
+  // Hobby Lobby is one tap next time.
+  await tap('cNew');
+  assert.match(coll.itemHtml(), /data-act="cFrom" data-v="Hobby Lobby"/);
+  assert.doesNotMatch(coll.itemHtml(), /Done\?/, 'not a kit without a Kit bucket\'s tag');
+  st.cDraft.name = 'the sunny town!';
+  await tap('cSave');
+  assert.equal(st.cItems.length, 1, 'asks first');
+  assert.match(coll.itemHtml(), /Sunny Town is already in your collection \(bought \d\d\/\d\d\/\d{4}\)\. Add another anyway\?/);
+  await tap('cSave', { anyway: '1' });
+  assert.equal(st.cItems.length, 2);
+});
+
+test('Search: finds it by name or where she bought it; nothing found offers Add it with the name in', async () => {
+  st.cSearch = 'hobby';
+  assert.match(coll.foundHtml(), /1 in your collection[\s\S]*Sunny Town[\s\S]*Bought \d\d\/\d\d\/\d{4} · Hobby Lobby/);
+  st.cSearch = 'zebra';
+  assert.match(coll.foundHtml(), /Not in your collection yet\.[\s\S]*data-act="cNew" data-name="zebra"/);
+  st.cSearch = '';
+});
+
+test('A Kit bucket: Not done yet, then Print this bucket says what it shows', async () => {
+  st.cItems[1].data = { ...st.cItems[1].data, name: 'Magic Bookstore', tags: ['ctag-book-nook'], done: '' };
+  await tap('cBucket', { id: 'cbucket-book-nooks' });
+  assert.match(coll.bucketHtml(), /Sunny Town[\s\S]*Done|Done[\s\S]*Sunny Town/);
+  await tap('cNotDone', { v: '1' });
+  const h = coll.bucketHtml();
+  assert.match(h, /Magic Bookstore/);
+  assert.doesNotMatch(h, /Sunny Town/);
+  const p = coll.printHtml();
+  assert.match(p, /Book Nooks · Not done yet · 1 of 2/);
+  assert.match(p, /data-act="print">Print or save as PDF/);
+  assert.match(p, /Magic Bookstore[\s\S]*Done:<\/strong> Not done yet/);
+  assert.doesNotMatch(p, /Price/, 'only what she filled in');
+});
+
+test('Tags: a name tag from her Contacts; merge keeps a pointer; delete asks for a bucket\'s tag', async () => {
+  st.cTagNew = 'tags'; st.cTagText = 'mi';
+  assert.match(coll.tagSugHtml(), /From your contacts:[\s\S]*Mia Jones/);
+  await tap('cTagContact', { id: 'p1', w: 'tags' });
+  const mia = st.cTags.find((t) => t.data.contactId === 'p1');
+  assert.equal(mia.data.kind, 'person');
+  st.contacts[0].data.name = 'Mia J. Jones'; // renamed in Contacts
+  assert.match(coll.tagsHtml(), /Mia J\. Jones[\s\S]*from your contacts/);
+  await coll.collMergePicked('ctag-plushy', 'ctag-toy');
+  assert.equal(st.cTags.find((t) => t.id === 'ctag-plushy').data.mergedInto, 'ctag-toy');
+  assert.doesNotMatch(coll.tagsHtml(), /Plushy/);
+  st.cBucketId = 'cbucket-book-nooks';
+  await tap('cTagDelete', { id: 'ctag-book-nook' });
+  assert.equal(st.screen, 'collBucketEdit');
+  assert.match(st.msg, /Book Nooks has no tags now/);
+  assert.ok(st.cItems.every((i) => !i.data.tags.includes('ctag-book-nook')));
+});
+
+test("A helper's phone that's only looking: no Add, no New bucket, no Tags; Print still there", () => {
+  reset({ helper: true, settings: { collectionStarted: true }, cBuckets: [{ id: 'b', data: { name: 'Toys', kind: 'plain', tags: ['t'], color: 't-green', order: 0 } }] });
+  assert.doesNotMatch(coll.collHtml(), /data-act="cNew"|cBucketNew|cGoTags/);
+  st.cBucketId = 'b';
+  assert.match(coll.bucketHtml(), /Print this bucket/);
+  assert.doesNotMatch(coll.bucketHtml(), /cBucketEdit|data-act="cNew"/);
+  for (const a of ['cNew', 'cSave', 'cDelete', 'cbSave', 'cTagDelete']) assert.ok(coll.section.edits.includes(a), a);
+});

@@ -19,6 +19,8 @@ Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones
 - **Every item has an optional Purchased from** (the store or website), right under Bought.
 - **Name tags come from her Contacts**, the same people Birthdays links to. When she adds a tag, Lifehack suggests the names of her contacts; picking one makes a name tag tied to that contact.
 
+**Status:** session 4 is built (version 0.26.0, Nov 30); session 5 is next.
+
 Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **in the same pull request** (CLAUDE.md rule 3). There is no prototype-only session: Jen reads this plan to OK it, and the prototype and the app are built together.
 
 **Fixed Nov 29 after a review:** photos that might not be on the phone in the store; merging tags while another phone adds an item; what makes something a kit; Given; book covers that redirect; "close enough" names; phones that can't scan; export.
@@ -160,7 +162,7 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 | Session | Builds | She can then |
 |---|---|---|
-| 4 | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
+| 4 (Nov 30, version 0.26.0, built) | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
 | 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
 
 Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
