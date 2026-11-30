@@ -443,6 +443,12 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .ctags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .ctag { font-size: 0.8rem; font-weight: 700; border-radius: 999px; padding: 0.05rem 0.5rem; background: var(--accent-soft); color: var(--accent-deep); }
 .ctag.todo { background: var(--warn-bg); color: var(--warn-ink); }
+.ctag.given { background: var(--tint-yellow); color: var(--ink); }
+.scanbtn { flex: none; width: auto; min-width: 0; padding-inline: 0.9rem; display: inline-flex; gap: 0.35rem; align-items: center; }
+.cbook { display: flex; gap: 0.8rem; align-items: flex-start; }
+.cbook .cpic { width: 4.5rem; height: 6.4rem; }
+.cbook .lines { display: grid; gap: 0.15rem; }
+.chave { border: 2px solid var(--accent); background: var(--tint-green); }
 .searchrow { display: flex; gap: 0.5rem; align-items: center; }
 .searchrow .input { flex: 1; }
 .cphotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }

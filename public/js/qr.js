@@ -14,10 +14,19 @@ export function qrSvg(text, label = 'QR code') {
 
 export const canScan = () => 'BarcodeDetector' in globalThis && !!navigator.mediaDevices?.getUserMedia;
 
+// Book and product barcodes (My Collection, session 5): ISBN-13 is an EAN-13.
+export const BARCODES = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+// Whether this phone's camera can read book and product barcodes (Chrome on her Samsung can;
+// Safari on an iPhone can't, so My Collection's Scan opens the typing box there).
+export async function canScanBarcodes() {
+  if (!canScan()) return false;
+  try { const f = await globalThis.BarcodeDetector.getSupportedFormats(); return f.includes('ean_13'); } catch { return false; }
+}
+
 // Opens the back camera full screen until a QR code is seen. Resolves with its text,
 // or null if she taps Cancel.
-export async function scanQr(prompt = 'Point the camera at the QR code.') {
-  const detector = new globalThis.BarcodeDetector({ formats: ['qr_code'] });
+export async function scanQr(prompt = 'Point the camera at the QR code.', formats = ['qr_code']) {
+  const detector = new globalThis.BarcodeDetector({ formats });
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
   const box = document.createElement('div');
   box.className = 'scanner';

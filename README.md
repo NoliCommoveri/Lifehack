@@ -131,7 +131,7 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 ### Phase 6 (records and extras)
 
 - **More** is a page of tiles: Work, Money, Food (coming in Phase 7), Contacts, Tithes, Bible study, Desserts for next door and Birthdays, with Settings last.
-- **Birthdays** (More → Birthdays, or Add → Birthday): the name and the day they were born, with the year, which is required. The age they turn is worked out, never typed ("Wed 12/09/2026 · turns 38 · In 11 days"). Each birthday shows on the calendar every year (a Feb 29 birthday on Feb 28 in other years), on the month, the week, the day list and Coming up. Reminders a week before, the day before and that morning, each one her choice, saying only "A birthday tomorrow".
+- **Birthdays** (More → Birthdays, or Add → Birthday): the name and the day they were born, with the year, which is required. **Who is this?** (version 0.27.0) picks them from her Contacts, the ones with the same name first, or **New contact** adds them to Contacts with the same Save (with their phone if she types it). Tapping a birthday opens its page: when it is, the age they turn, their contact, and **Gifts**: what she has for them in My Collection (tagged with them or For them), then what she's **Given** them, with **Add a gift** and **Change this birthday**. The age they turn is worked out, never typed ("Wed 12/09/2026 · turns 38 · In 11 days"). Each birthday shows on the calendar every year (a Feb 29 birthday on Feb 28 in other years), on the month, the week, the day list and Coming up. Reminders a week before, the day before and that morning, each one her choice, saying only "A birthday tomorrow".
 - **Bible study** (More → Bible study, and a bar at the bottom of Today): **I studied Psalm 24** marks the next chapter in one tap, with Undo. Pick a book to tap its chapters, or **Mark entire book** and **Clear book**. It shows the last chapter studied, books finished, chapters studied of 1,189, and each Testament's progress.
 - **Health → History:** her doctors (tap one for Call, Directions and the portal; **+ Add a doctor**), **past surgeries and procedures** (what, who did it, where it happened (the clinic, hospital or care facility), the year and, if she knows it, the month, with notes), and **visits**: every doctor appointment whose day has passed, unless she marked it cancelled, newest first, with its notes and what it cost. Filter by doctor or by kind of doctor. **Print these visits** prints what the filter shows; **Print history** prints her allergies, surgeries, doctors and every visit.
 - **Health → Lab results**, added three ways from **Add lab results** (the day of the blood work and who ordered it first):
@@ -158,7 +158,7 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **Desserts for next door:** each dessert in **Desserts I make** can **Link a recipe**, then shows **See the recipe**.
 - A helper's phone in **Make changes** can add to her list, change stores and add recipes; each change shows in her Activity.
 
-### My Collection (version 0.26.0, `docs/COLLECTION-PLAN.md`, Jen, Nov 29 and 30)
+### My Collection (versions 0.26.0 and 0.27.0, `docs/COLLECTION-PLAN.md`, Jen, Nov 29 and 30)
 
 - **More → My Collection:** everything she owns, by name, with photos, so in the store she can check whether she already has something. It's saved on her phones, so it works with no signal.
 - **Search:** type a name at the top and the list narrows as she types, by name, tag, where she bought it or note. Each row has a small picture, its tags, "Bought 03/12/2026 · Hobby Lobby", Done or Not done yet for kits, and **See photos**. Nothing found says **Not in your collection yet** with **Add it**, the name already in.
@@ -166,6 +166,8 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **Buckets:** tiles with how many are in each. A bucket shows everything with any of its tags, so one thing can be in several buckets and changing it once changes it everywhere. A bucket is **Plain** or **Kit**; Kit buckets have Done and **Not done yet**. **Book Nooks** is there from the start. **New bucket** and **Change bucket**: name, kind, tags, color, and Move earlier or later.
 - **Tags:** Book, Book Nook, Toy, Electronic, Plushy, Dinosaur, Minecraft and Gift to start. **New tag** suggests names from her Contacts; a name tag from a contact follows that contact's name. Rename, merge two, or delete one (it comes off everything).
 - **Print this bucket:** what she's looking at in a bucket (Not done yet, or what she searched), one block per thing with its small picture and details, then **Print or save as PDF**.
+- **Scan** (version 0.27.0), next to the search box: the camera reads the barcode on a book's back or a toy's box (Chrome on her Samsung; on an iPhone, and anywhere the camera can't, she types the numbers under the barcode). Something she has says **It's in your collection**, with its picture and its buckets, with no signal needed. A book she doesn't have is looked up by its number (only the number leaves her phone) and shows its cover, title, author, year and pages, then **Add it** with all of that in, the Book tag on and the cover as its in the box photo. A book she typed in by hand is found by its title and author, with **Save it on …** so the next scan finds it even with no signal. A toy's barcode isn't looked up: she names it and takes a photo, and the barcode is kept. With no signal, **Save it by its number**: the title fills in by itself later, or with **Look it up now**. An older 10-digit ISBN and a 12-digit toy code match the same book or box.
+- **Given away?** (version 0.27.0) on every item: **Given**, to which person (or **Someone else**) and the day. It stays in her collection, marked "Given to Cousin Beth 12/25", so she never buys it again. A bucket can **Hide the ones given away**; searching still finds them.
 
 ### Phase 9 (bank balances)
 
@@ -196,7 +198,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3c. What she can spend in each account until its next money (version 0.24.0).
   3d. All her accounts, cards and envelopes in one list, with what each is for (version 0.25.0, `docs/MONEY-PLACES-PLAN.md`).
   4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF (version 0.26.0).
-  5. My Collection: scan a book, the Gifts line on Birthdays, Given.
+  5. My Collection: scan a book, Given, Gifts on each birthday, and Who is this? on birthdays (version 0.27.0).
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
   7. Paid with on every expense; Money at a glance.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).

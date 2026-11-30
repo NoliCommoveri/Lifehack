@@ -20,6 +20,7 @@ import { section as collection } from './screens/collection.js';
 import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
+import { bdayWhoHtml } from './screens/records.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
 import { section as install } from './screens/install.js';
@@ -148,6 +149,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'poOwn' && st.po) st.po.own = e.target.value.replace(/[^\d.]/g, '');
   const ds = e.target.dataset;
   if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
+  // A birthday's name: contacts with the same name come first under Who is this?
+  if (ds.yf === 'name' && st.bday) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoHtml(); }
   if (ds.pr && st.proc) st.proc[ds.pr] = e.target.value;
   if (ds.lf && st.lab && e.target.type !== 'date') st.lab[ds.lf] = e.target.value;
   if (ds.lv && st.lab) st.lab.vals[ds.lv] = e.target.value;
@@ -184,6 +187,7 @@ root.addEventListener('change', async (e) => {
   }
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
+  if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }

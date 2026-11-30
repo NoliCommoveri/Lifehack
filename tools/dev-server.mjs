@@ -2,7 +2,8 @@
 // with an in-memory database (Node's built-in SQLite). Data is gone when it stops.
 //   node tools/dev-server.mjs   → http://localhost:8787 (invite /#invite=dev, /ops token dev)
 //   FAKE_AI=1 node tools/dev-server.mjs   → weekly deals from a fake AI (never the real one, never
-//   costs anything), searched every 10 seconds, and a fake recipe site at recipes.example.com.
+//   costs anything), searched every 10 seconds, a fake recipe site at recipes.example.com, and a
+//   fake Open Library that knows one book (ISBN 9780141036144).
 // Node 22+. Same security headers as Cloudflare (public/_headers).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -52,7 +53,11 @@ if (process.env.FAKE_AI) {
   };
   const PAGE = `<html><script type="application/ld+json">{"@type":"Recipe","name":"Lemon Bars","recipeIngredient":["1 cup butter, softened","2 cups flour","4 eggs","1 1/2 cups sugar","4 lemons"],"recipeInstructions":[{"@type":"HowToStep","text":"Heat the oven to 350."},{"@type":"HowToStep","text":"Press the crust into a pan and bake 20 minutes."}],"recipeYield":"24","totalTime":"PT1H5M"}</script></html>`;
   env.importResolve = async () => ['93.184.216.34'];
-  env.importFetch = async (u) => (/recipes\.example\.com\/lemon/.test(u) ? new Response(PAGE, { headers: { 'content-type': 'text/html' } }) : new Response('<p>No recipe here</p>', { headers: { 'content-type': 'text/html' } }));
+  // Book lookups (My Collection): a fake Open Library that knows one book, 9780141036144.
+  const BOOK = JSON.stringify({ 'ISBN:9780141036144': { title: 'Nineteen Eighty-Four', authors: [{ name: 'George Orwell' }], publish_date: '2008', number_of_pages: 355 } });
+  env.importFetch = async (u) => (/openlibrary\.org\/api\/books/.test(u) ? new Response(/9780141036144/.test(u) ? BOOK : '{}', { headers: { 'content-type': 'application/json' } })
+    : /googleapis\.com/.test(u) ? new Response('{"totalItems":0}', { headers: { 'content-type': 'application/json' } })
+    : /recipes\.example\.com\/lemon/.test(u) ? new Response(PAGE, { headers: { 'content-type': 'text/html' } }) : new Response('<p>No recipe here</p>', { headers: { 'content-type': 'text/html' } }));
   setInterval(() => worker.scheduled({}, env, { waitUntil: (p) => p.catch((e) => console.error(e)) }), 10000);
 }
 

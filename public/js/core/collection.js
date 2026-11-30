@@ -4,9 +4,11 @@
 // Records (encrypted and synced like everything else):
 //   'collection'          { name, tags: [tagId], bought: date, from: text (Purchased from), done: date | '',
 //                           photos: { finished: file | null, box: file | null }, preview: data URL | '',
-//                           forWho: tagId | '', price: number | null, note, author, isbn, barcode }
+//                           forWho: tagId | '', price: number | null, note, author, isbn, barcode,
+//                           given: { to: tagId | '', on: date } | null, year, pages,
+//                           lookup: 'pending' | '' (saved by its ISBN with no signal; the title fills in later) }
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
-//   'collection_buckets'  { name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, color, order }
+//   'collection_buckets'  { name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, hideGiven, color, order }
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
 // bucket it fits and changing it once changes it everywhere. A merged tag is kept as a pointer, so
 // an item another phone saved with the old tag still counts under the new one.
@@ -101,7 +103,7 @@ export function mergeTag(tags, buckets, from, into) {
 // screen can ask for one. { items: [{ id, data }], buckets: [{ id, data }], empty: [bucket ids] }
 export function dropTag(items, buckets, tags, id) {
   const gone = (x) => tagRoot(tags, x) === id;
-  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho } }));
+  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id || (i.data.given?.to && gone(i.data.given.to))).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho, given: i.data.given && gone(i.data.given.to) ? { ...i.data.given, to: '' } : i.data.given ?? null } }));
   const outBuckets = buckets.filter((b) => b.data.tags.some(gone)).map((b) => ({ id: b.id, data: { ...b.data, tags: b.data.tags.filter((x) => !gone(x)) } }));
   return { items: outItems, buckets: outBuckets, empty: outBuckets.filter((b) => !b.data.tags.length).map((b) => b.id) };
 }
@@ -117,8 +119,9 @@ export const isKit = (item, buckets, tags) => buckets.some((b) => b.data.kind ==
 // Newest first: by the day she bought it, then by name.
 export const newestFirst = (list) => [...list].sort((a, b) => (b.data.bought || '').localeCompare(a.data.bought || '') || a.data.name.localeCompare(b.data.name));
 // What a bucket shows. notDone: a Kit bucket's "Not done yet" (its own setting, or the switch on the page).
-export function bucketItems(items, bucket, tags, { notDone = bucket.data.notDoneOnly } = {}) {
-  return newestFirst(items.filter((i) => inBucket(i, bucket, tags) && !(notDone && bucket.data.kind === 'kit' && i.data.done)));
+// A bucket set to Hide given leaves out what she's given away (session 5).
+export function bucketItems(items, bucket, tags, { notDone = bucket.data.notDoneOnly, hideGiven = !!bucket.data.hideGiven } = {}) {
+  return newestFirst(items.filter((i) => inBucket(i, bucket, tags) && !(notDone && bucket.data.kind === 'kit' && i.data.done) && !(hideGiven && i.data.given)));
 }
 // What she typed for a bucket: { data } or { error }.
 export function cleanBucket(d, others = []) {
@@ -127,7 +130,7 @@ export function cleanBucket(d, others = []) {
   if (others.some((o) => o.data.name.toLowerCase() === name.toLowerCase())) return { error: `You already have ${name}.` };
   const tags = [...new Set(d.tags || [])];
   if (!tags.length) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
-  return { data: { name, kind: d.kind === 'kit' ? 'kit' : 'plain', tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
+  return { data: { name, kind: d.kind === 'kit' ? 'kit' : 'plain', tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
 }
 
 // ---- search ----
@@ -159,9 +162,8 @@ export function alreadyHave(items, cand, exceptId = null) {
   const out = [], seen = new Set();
   const add = (list, why) => { for (const i of list) if (!seen.has(i.id)) { seen.add(i.id); out.push({ item: i, why }); } };
   const others = items.filter((i) => i.id !== exceptId);
-  const digits = (s) => String(s || '').replace(/\D/g, '');
-  if (digits(cand.barcode)) add(others.filter((i) => digits(i.data.barcode) === digits(cand.barcode)), 'barcode');
-  if (digits(cand.isbn)) add(others.filter((i) => digits(i.data.isbn) === digits(cand.isbn)), 'isbn');
+  const mine = codeKeys(cand);
+  if (mine.length) add(others.filter((i) => codeKeys(i.data).some((k) => mine.includes(k))), cand.isbn ? 'isbn' : 'barcode');
   if (cand.author) add(others.filter((i) => core(i.data.name) === core(cand.name) && core(i.data.author) === core(cand.author)), 'title');
   if (cand.name) add(others.filter((i) => closeEnough(i.data.name, cand.name)), 'name');
   return out;
@@ -169,7 +171,7 @@ export function alreadyHave(items, cand, exceptId = null) {
 
 // ---- an item ----
 export function emptyItem(today, tags = []) {
-  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '' };
+  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '' };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -182,6 +184,13 @@ export function cleanCollItem(d, today) {
   const p = String(d.price ?? '').trim().replace(/[$,\s]/g, '');
   const price = p === '' ? null : Number(p);
   if (price != null && !(Number.isFinite(price) && price >= 0 && price < 1e6)) return { error: 'Type the price in dollars, like 24.99, or leave it empty.' };
+  const num = (v, max) => { const n = Math.round(Number(String(v ?? '').replace(/\D/g, ''))); return String(v ?? '').trim() && n > 0 && n <= max ? n : null; };
+  let given = null;
+  if (d.given) {
+    const on = isDay(d.given.on) ? d.given.on : today;
+    if (on > today) return { error: 'The day she gave it can’t be after today.' };
+    given = { to: String(d.given.to || ''), on };
+  }
   const preview = typeof d.preview === 'string' && d.preview.startsWith('data:image/') && d.preview.length <= 24000 ? d.preview : '';
   return {
     data: {
@@ -189,6 +198,7 @@ export function cleanCollItem(d, today) {
       done: isDay(d.done) ? d.done : '', photos: { finished: fileOf(d.photos?.finished), box: fileOf(d.photos?.box) }, preview,
       forWho: d.forWho || '', price: price == null ? null : Math.round(price * 100) / 100, note: String(d.note || '').trim().slice(0, 500),
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
+      given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '',
     },
   };
 }
@@ -197,4 +207,73 @@ export function pastStores(items) {
   const n = new Map();
   for (const i of items) { const f = (i.data.from || '').trim(); if (f) n.set(f, (n.get(f) || 0) + 1); }
   return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([f]) => f);
+}
+
+
+// ---- barcodes and ISBNs (session 5) ----
+// A book's ISBN barcode starts 978 or 979 (ISBN-13). An older ISBN-10 is turned into 13, so both
+// match. A toy's UPC-A (12 digits) is the same product as its EAN-13 with a 0 in front, so a
+// UPC is kept as that 13-digit code.
+const ean13ok = (s) => /^\d{13}$/.test(s) && [...s].reduce((t, c, i) => t + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+const upcOk = (s) => /^\d{12}$/.test(s) && ean13ok('0' + s);
+const ean8ok = (s) => /^\d{8}$/.test(s) && [...s].reduce((t, c, i) => t + Number(c) * (i % 2 ? 1 : 3), 0) % 10 === 0;
+function isbn10ok(s) {
+  if (!/^\d{9}[\dX]$/.test(s)) return false;
+  return [...s].reduce((t, c, i) => t + (c === 'X' ? 10 : Number(c)) * (10 - i), 0) % 11 === 0;
+}
+export function isbn10to13(s) {
+  const b = '978' + s.slice(0, 9);
+  const sum = [...b].reduce((t, c, i) => t + Number(c) * (i % 2 ? 3 : 1), 0);
+  return b + ((10 - (sum % 10)) % 10);
+}
+// What a scanned or typed code is: { isbn } for a book, { barcode } for anything else, or
+// { error } in her words when the numbers can't be right.
+export function readCode(raw) {
+  const s = String(raw || '').toUpperCase().replace(/[^\dX]/g, '');
+  if (!s) return { error: 'Type the numbers under the barcode.' };
+  if (s.length === 10 && isbn10ok(s)) return { isbn: isbn10to13(s) };
+  if (/X/.test(s)) return { error: 'Check the numbers again. One of them looks wrong.' };
+  if (s.length === 13 && ean13ok(s)) return /^97[89]/.test(s) ? { isbn: s } : { barcode: s };
+  if (s.length === 12 && upcOk(s)) return { barcode: '0' + s };
+  if (s.length === 8 && ean8ok(s)) return { barcode: s };
+  if ([8, 10, 12, 13].includes(s.length)) return { error: 'Check the numbers again. One of them looks wrong.' };
+  return { error: 'A book’s number has 13 digits (or 10 on older books). Type all of them.' };
+}
+// One code in its matching form: ISBN-10 as 13, UPC-A as EAN-13.
+export function codeKey(raw) {
+  const s = String(raw || '').toUpperCase().replace(/[^\dX]/g, '');
+  if (s.length === 10 && isbn10ok(s)) return isbn10to13(s);
+  if (/^\d{12}$/.test(s)) return '0' + s;
+  return /^\d{8,14}$/.test(s) ? s : '';
+}
+const codeKeys = (d) => [...new Set([codeKey(d.isbn), codeKey(d.barcode)].filter(Boolean))];
+// Items with this code (as ISBN or barcode).
+export function findByCode(items, code) {
+  const k = codeKey(code.isbn || code.barcode);
+  return k ? items.filter((i) => codeKeys(i.data).includes(k)) : [];
+}
+// A book she added by hand (no code yet) with the same title and author as one just looked up.
+export const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).length && book.author && core(i.data.name) === core(book.title) && core(i.data.author) === core(book.author));
+// The name an item gets when she saves a book by its ISBN with no signal.
+export const pendingName = (isbn) => `Book ${isbn}`;
+
+// ---- gifts for a person (Birthdays, session 5) ----
+// The live name tag tied to a contact, if any.
+export const personTag = (tags, contactId) => (contactId ? tags.find((t) => !t.data.mergedInto && t.data.contactId === contactId) || null : null);
+// What she has for someone: items with their name tag, For them, or given to them.
+// { toGive: [items], given: [items, newest given first] }
+export function giftsFor(items, tags, contactId) {
+  const t = personTag(tags, contactId);
+  if (!t) return { toGive: [], given: [] };
+  const theirs = items.filter((i) => itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id || (i.data.given?.to && tagRoot(tags, i.data.given.to) === t.id));
+  return {
+    toGive: newestFirst(theirs.filter((i) => !i.data.given)),
+    given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
+  };
+}
+// Contacts whose name matches the name she typed for a birthday: the same, or close enough.
+export function contactsNamed(contacts, name) {
+  const n = core(name);
+  if (!n) return [];
+  return contacts.filter((c) => c.data.name && (core(c.data.name) === n || closeEnough(c.data.name, name)));
 }

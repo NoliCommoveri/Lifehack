@@ -18,6 +18,9 @@ import { dessertLinks, recipeById } from './food.js';
 import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { withMenu } from './ui.js';
+import * as contactsCore from '../core/contacts.js';
+import { contactsNamed } from '../core/collection.js';
+import { giftsHtml } from './collection.js';
 // ---------- Phase 6: records and extras ----------
 // Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
@@ -32,6 +35,7 @@ export async function loadRecords() {
   st.deliveries = await store.all('dessert_deliveries');
 }
 const DESSERTS_ID = 'desserts-list';
+const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, contactId: null, newContact: false, phone: '', back });
 const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
 // ---- Birthdays ----
 export function bdaysOn(iso) { return birthdays.birthdaysOn(st.bdays || [], iso); }
@@ -47,10 +51,40 @@ export function birthdaysHtml() {
     ${canEdit() ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>` : ''}
     <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications${st.remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.</p></main>`;
 }
+// A birthday's own page (session 5): when it is, who it is, and the gifts she keeps for them.
+export function bdayHtml() {
+  const r = (st.bdays || []).find((x) => x.id === st.bdayId);
+  if (!r) return '<main class="screen"><p>That birthday was deleted.</p><button class="btn2" data-act="go" data-to="birthdays">Back</button></main>';
+  const n = birthdays.nextBirthday(r.data, today()), k = (st.contacts || []).find((x) => x.id === r.data.contactId);
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${esc(shortDay(n.date))}</strong> · turns ${n.turns}</p><p class="muted" style="margin:0">${esc(birthdays.inDaysText(n.days ?? daysBetween(today(), n.date)))}</p>
+      ${k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : ''}</section>
+    ${giftsHtml(k ? k.id : null, 'bday')}
+    ${canEdit() ? '<button class="btn2" data-act="bdayChange">Change this birthday</button>' : ''}
+    <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
+}
+// "Who is this?" on the birthday form (Jen, Nov 30): her contacts, the ones with the same name
+// first, or + New contact, which adds the contact and the birthday with one Save.
+export function bdayWhoHtml() {
+  const d = st.bday, all = (st.contacts || []).filter((x) => x.data.name);
+  const same = contactsNamed(all, d.name), picked = all.find((x) => x.id === d.contactId);
+  const people = all.filter((x) => x.data.kind === 'person' && !same.includes(x)).sort((a, b) => a.data.name.localeCompare(b.data.name));
+  const top = [...same, ...people].slice(0, 6);
+  if (picked && !top.includes(picked)) top.unshift(picked);
+  const rest = all.filter((x) => !top.includes(x)).sort((a, b) => a.data.name.localeCompare(b.data.name));
+  const chip = (x) => `<button class="chip" data-act="bdayWho" data-id="${esc(x.id)}" aria-pressed="${d.contactId === x.id}">${icon('phone', 18)} ${esc(x.data.name)}</button>`;
+  return `${same.length && !d.contactId && !d.newContact ? `<span class="muted small">Same name in your contacts: ${esc(same.map((x) => x.data.name).join(', '))}. Tap to pick.</span>` : ''}
+    <div class="chips">${top.map(chip).join('')}<button class="chip" data-act="bdayWho" data-id="new" aria-pressed="${!!d.newContact}">${icon('plus', 18)} New contact</button>${d.contactId || d.newContact ? '<button class="chip" data-act="bdayWho" data-id="">No one</button>' : ''}</div>
+    ${rest.length ? `<select id="bdayWhoMore" class="input" aria-label="Someone else in your contacts"><option value="">Someone else…</option>${rest.map((x) => `<option value="${esc(x.id)}">${esc(x.data.name)}</option>`).join('')}</select>` : ''}
+    ${d.newContact ? `<label class="stack"><span class="label">Their phone (optional)</span><input class="input" data-yf="phone" type="tel" inputmode="tel" autocomplete="off" value="${esc(d.phone || '')}"></label>
+      <span class="muted small">Save adds ${esc(d.name.trim() || 'them')} to your contacts too.</span>` : ''}`;
+}
 export function bdayEditHtml() {
   const d = st.bday;
   return `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" data-yf="name" value="${esc(d.name)}" autocomplete="off" placeholder="For example Cousin Beth"></label>
+    <section class="card stack"><p class="label" style="margin:0">Who is this?</p><div id="bdayWho" class="stack">${bdayWhoHtml()}</div>
+      <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
     <label class="stack"><span class="label">Birthday, with the year they were born</span><input class="input" type="date" data-yf="date" value="${esc(d.date)}" max="${today()}">
       <span class="muted small">Lifehack works out how old they turn each year.</span></label>
     ${d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date <= today() ? (() => { const n = birthdays.nextBirthday({ date: d.date }, today()); return `<p style="margin:0"><strong>${esc(shortDay(n.date))}</strong> · turns ${n.turns}</p>`; })() : ''}
@@ -58,7 +92,7 @@ export function bdayEditHtml() {
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="bdaySave">Save birthday</button>
     ${d.id ? '<button class="btn2" data-act="bdayDelete">Delete this birthday</button>' : ''}
-    <button class="btn2" data-act="go" data-to="birthdays">Cancel</button></main>`;
+    <button class="btn2" data-act="go" data-to="${esc(d.back || 'birthdays')}">Cancel</button></main>`;
 }
 // ---- Bible study ----
 const bibleRecId = (book) => bible.bookId(book);
@@ -164,23 +198,45 @@ export async function recordsAction(act, b) {
   switch (act) {
     case 'fileOpen': await openFile({ id: d.id, kind: d.k }, d.back, d.title); return true;
     // birthdays
-    case 'bdayNew': st.bday = { id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+    case 'bdayNew': st.bday = newBday('birthdays'); set({ screen: 'bdayEdit', msg: '' }); return true;
     case 'bdayOpen': {
-      const r = (st.bdays || []).find((x) => x.id === d.id);
+      // Her birthday's page, on every phone; Change is on it.
+      if (!(st.bdays || []).some((x) => x.id === d.id)) return true;
+      st.bdayId = d.id; set({ screen: 'bday', msg: '' }); return true;
+    }
+    case 'bdayChange': {
+      const r = (st.bdays || []).find((x) => x.id === st.bdayId);
       if (!r) return true;
-      if (!canEdit()) { set({ screen: 'birthdays' }); return true; }
-      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, contactId: r.data.contactId || null, newContact: false, phone: '', back: 'bday' };
+      set({ screen: 'bdayEdit', msg: '' }); return true;
+    }
+    case 'bdayWho': {
+      const x = st.bday;
+      if (d.id === 'new') { x.newContact = true; x.contactId = null; }
+      else { x.newContact = false; x.contactId = d.id || null; const k = (st.contacts || []).find((y) => y.id === d.id); if (k && !x.name.trim()) x.name = k.data.name; }
+      render(); return true;
     }
     case 'bdayLead': st.bday.remind[d.k] = !st.bday.remind[d.k]; render(); return true;
     case 'bdaySave': {
-      const { birthday, error } = birthdays.cleanBirthday(st.bday, today());
+      const x = st.bday, { birthday, error } = birthdays.cleanBirthday(x, today());
       if (error) { set({ msg: error }); return true; }
-      const id = await store.put('birthdays', birthday, st.bday.id ? { id: st.bday.id } : {});
+      // + New contact: the contact first (a Person, with their phone if she typed one), then the birthday tied to it.
+      let made = null;
+      if (x.newContact) {
+        const { contact, problems } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name: birthday.name, phone: x.phone || '' });
+        if (problems.length) { set({ msg: problems[0] }); return true; }
+        const cid = await store.put('contacts', contact);
+        made = { id: cid, table: 'contacts', data: contact };
+        st.contacts = [...(st.contacts || []), made];
+        birthday.contactId = cid;
+      }
+      const id = await store.put('birthdays', birthday, x.id ? { id: x.id } : {});
       st.bdays = [...st.bdays.filter((r) => r.id !== id), { id, table: 'birthdays', data: birthday }];
       const n = birthdays.nextBirthday(birthday, today());
       st.bday = null; remindersChanged();
-      set({ screen: 'birthdays', msg: '' });
-      toast(`${birthday.name}’s birthday is on your calendar every year. Next: ${shortDay(n.date)}, turns ${n.turns}.`);
+      st.bdayId = id;
+      set({ screen: 'bday', msg: '' }); // her birthday's page, with Gifts and Change
+      toast(`${birthday.name}’s birthday is on your calendar every year. Next: ${shortDay(n.date)}, turns ${n.turns}.${made ? ` ${birthday.name} is in your contacts too.` : ''}`);
       return true;
     }
     case 'bdayDelete': {
@@ -276,7 +332,7 @@ export async function recordsAction(act, b) {
       offerUndo(`Removed ${name}.`, async () => { await saveDessertNames(names); });
       return true;
     }
-    case 'addBirthday': st.bday = { id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND } }; set({ screen: 'bdayEdit', msg: '' }); return true;
+    case 'addBirthday': st.bday = newBday(st.screen || 'add'); set({ screen: 'bdayEdit', msg: '' }); return true;
     default: return false;
   }
 }
@@ -286,7 +342,8 @@ export const section = {
   load: loadRecords,
   screens: {
     birthdays: { tab: 'more', draw: () => withMenu('Birthdays', 'gift', birthdaysHtml(), 'more') },
-    bdayEdit: { tab: 'more', draw: () => withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), 'birthdays') },
+    bdayEdit: { tab: 'more', draw: () => withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
+    bday: { tab: 'more', draw: () => withMenu(((st.bdays || []).find((x) => x.id === st.bdayId)?.data.name || 'Birthday') + '’s birthday', 'gift', bdayHtml(), 'birthdays') },
     bible: { tab: 'more', draw: () => withMenu('Bible study', 'book', bibleHtml(), 'more') },
     desserts: { tab: 'more', draw: () => withMenu('Desserts', 'cake', dessertsHtml(), 'more') },
     dessertLog: { tab: 'more', draw: () => withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts') },
@@ -296,5 +353,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: recordsAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['bdayNew', 'bdayOpen', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
+  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
 };

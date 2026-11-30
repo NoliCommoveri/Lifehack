@@ -55,7 +55,7 @@ test('Buckets: any of its tags; one item in many; Kit buckets have Not done yet 
   assert.ok(!c.isKit(items[2], [NOOKS, elec], TAGS));
   assert.match(c.cleanBucket({ name: 'X', tags: [] }).error, /Pick at least one tag/);
   assert.match(c.cleanBucket({ name: 'book nooks', tags: ['t'] }, [NOOKS]).error, /already have/);
-  assert.deepEqual(c.cleanBucket({ name: ' Diamond  paintings ', kind: 'kit', tags: ['t', 't'], color: 'nope' }).data, { name: 'Diamond paintings', kind: 'kit', tags: ['t'], notDoneOnly: false, color: 't-purple', order: 0 });
+  assert.deepEqual(c.cleanBucket({ name: ' Diamond  paintings ', kind: 'kit', tags: ['t', 't'], color: 'nope' }).data, { name: 'Diamond paintings', kind: 'kit', tags: ['t'], notDoneOnly: false, hideGiven: false, color: 't-purple', order: 0 });
 });
 
 test('Tags: merging keeps a pointer, so an item saved with the old tag still counts', () => {

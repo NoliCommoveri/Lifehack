@@ -19,7 +19,18 @@ Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones
 - **Every item has an optional Purchased from** (the store or website), right under Bought.
 - **Name tags come from her Contacts**, the same people Birthdays links to. When she adds a tag, Lifehack suggests the names of her contacts; picking one makes a name tag tied to that contact.
 
-**Status:** session 4 is built (version 0.26.0, Nov 30); session 5 is next.
+**Status:** session 4 is built (version 0.26.0, Nov 30); session 5 is built (version 0.27.0, Nov 30). My Collection's plan is done.
+
+**Session 5 review and Jen's answers (Nov 30):**
+- **Birthdays weren't tied to contacts** anywhere (no screen set it, and Change dropped it), so Gifts had nothing to go through. Now the birthday form has **Who is this?**: her contacts, the same name first, **No one**, and **New contact**, which adds the contact (a Person, with their phone if she types it) and the birthday with one Save, also from Add → Birthday on a day (Jen). Change keeps who it is.
+- **A birthday's page** (new): tapping a birthday (on Birthdays or the calendar) opens it on every phone: the day, the age, their contact, **Gifts**, **Change this birthday**. Before, it opened the edit form, and did nothing on a helper's phone.
+- **Gifts** lists items with the person's name tag or For them, then **Given** ones (given to them), newest given first. **Add a gift** makes their name tag from the contact the first time, and starts the item For them, tagged with them and Gift.
+- **Given** stays a field on the item: `given: { to: person tag | '' (Someone else), on }`. A bucket's **Hide the ones given away** is off unless she turns it on, so a check in the store always finds what she gave away.
+- **Saved by its number with no signal:** the item's name is "Book 978…" and `lookup: 'pending'`; the first time My Collection opens with a signal, it's looked up once and filled in, and the item has **Look it up now**.
+- **Same book typed in by hand:** a looked-up title and author that match an item with no barcode show it as "It's in your collection", with **Save it on …**.
+- **Codes:** an ISBN-10 is kept as its ISBN-13, and a 12-digit UPC as the same EAN-13 with a 0 in front, so the same box always matches. Typed numbers are checked (the last digit), with "Check the numbers again" when one is wrong.
+- **Year and pages** are saved on the item, shown under its name.
+- An older app version that saves an item would drop Given; every phone updates by itself (the Update on Today), so this is only for a phone not opened since.
 
 Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **in the same pull request** (CLAUDE.md rule 3). There is no prototype-only session: Jen reads this plan to OK it, and the prototype and the app are built together.
 
@@ -163,7 +174,7 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 | Session | Builds | She can then |
 |---|---|---|
 | 4 (Nov 30, version 0.26.0, built) | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
-| 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
+| 5 (Nov 30, version 0.27.0, built) | Prototype and app together: Scan and book lookup, "It's in your collection", Gifts on a birthday's page, Who is this? on birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in; see and add gifts on each birthday; mark a gift given |
 
 Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
 
@@ -172,4 +183,5 @@ Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
 1. Her kits: what are they called, so the words fit? Is "Finished photo" and "In the box photo" right? **Kit is a kind of bucket; her first is Book Nooks; every item gets an optional Purchased from (Jen, Nov 30).** The photo words stay "Finished photo" and "In the box photo" unless Jen says otherwise.
 2. Which kids get a name tag, and which birthdays are theirs? **Name tags are suggested from her Contacts, the same people Birthdays uses (Jen, Nov 30).**
 3. Should a gift's **price** come out of a Gifts cash envelope (`MONEY-PROFILE-PLAN.md`), or stay a note? **A note; no link to a Gifts envelope for now (Jen, Nov 30).**
-4. When she gives a gift away, should it leave the list or stay? **Planned: it stays, marked Given** (see Add or change an item). Jen can say otherwise.
+4. When she gives a gift away, should it leave the list or stay? **It stays, marked Given; a bucket can hide given ones (off unless she turns it on) (Jen, Nov 30).**
+5. How does a birthday know who it is? **Who is this? on the birthday form, from her Contacts, the same name first, with New contact making both at once (Jen, Nov 30).**

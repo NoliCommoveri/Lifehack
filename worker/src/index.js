@@ -7,6 +7,7 @@ import { handleOps } from './ops.js';
 import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 import { getDeals, importRecipe, runDealSearch } from './grocery.js';
+import { lookupBook } from './book.js';
 import { bankState, connect as bankConnect, refresh as bankRefresh, disconnect as bankDisconnect, runBankChecks } from './bank.js';
 import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
 
@@ -235,6 +236,7 @@ const ROUTES = {
   'GET /api/help': helpList,
   'GET /api/grocery/deals': groceryDeals,
   'POST /api/recipe/import': recipeImport,
+  'POST /api/book/lookup': bookLookup,
   'GET /api/bank': bankGet,
   'POST /api/bank/connect': bankConnectRoute,
   'POST /api/bank/refresh': bankRefreshRoute,
@@ -281,6 +283,15 @@ async function recipeImport(request, env) {
   const r = await importRecipe(env, await body(request, 8 * 1024));
   if (r.bytes) return new Response(r.bytes, { headers: { 'Content-Type': r.type, 'Cache-Control': 'no-store' } });
   return json(r.recipe ? { recipe: r.recipe } : { error: r.error }, r.status);
+}
+
+// A book's title, author, year, pages and cover from its ISBN (My Collection, session 5).
+// Only the ISBN comes here. 60 an hour keeps a stuck phone from hammering the book sites.
+async function bookLookup(request, env) {
+  const dev = await authDevice(request, env);
+  await limit(env, 'book:' + dev.id, 60, HOUR);
+  const r = await lookupBook(env, await body(request, 1024));
+  return json(r.body, r.status);
 }
 
 // ---------- photos and reports (Phase 6) ----------

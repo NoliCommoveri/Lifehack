@@ -1,0 +1,248 @@
+// My Collection, part 2 (session 5, docs/COLLECTION-PLAN.md): Scan and the book lookup, Given,
+// Hide given, and Gifts on a birthday, with "Who is this?" and + New contact (Jen, Nov 30).
+// The math with core/collection.js; the screens with the real section files and store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDexie } from './fake-dexie.js';
+import * as c from '../public/js/core/collection.js';
+
+globalThis.Dexie = FakeDexie;
+const fakeRoot = { innerHTML: '', insertAdjacentHTML() {}, querySelector: () => null };
+globalThis.document ||= { getElementById: () => fakeRoot, querySelectorAll: () => [], activeElement: null, createElement: () => ({ setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), body: { appendChild() {} } };
+globalThis.window ||= { scrollTo() {} };
+globalThis.confirm = () => true;
+const ui = await import('../public/js/screens/ui.js');
+const { st, today, router } = ui;
+const coll = await import('../public/js/screens/collection.js');
+const rec = await import('../public/js/screens/records.js');
+const storeM = await import('../public/js/core/store.js');
+const { newHouseholdKey } = await import('../public/js/core/crypto.js');
+const { createClock } = await import('../public/js/core/hlc.js');
+await storeM.openSession(await newHouseholdKey(), createClock('phone'));
+router.tab = () => null;
+router.draw = () => '';
+test.after(() => clearTimeout(st.undoT));
+
+const T = today();
+const ISBN = '9780141036144';
+const tap = (act, data = {}) => coll.section.act(act, { dataset: data });
+const rtap = (act, data = {}) => rec.section.act(act, { dataset: data });
+const tick = () => new Promise((r) => setTimeout(r, 20));
+const item = (id, d) => ({ id, table: 'collection', data: { ...c.emptyItem('2026-03-12'), ...d } });
+function reset(patch = {}) {
+  clearTimeout(st.undoT);
+  for (const k of Object.keys(st)) delete st[k];
+  Object.assign(st, { screen: 'coll', helper: false, editing: false, firstRun: false, settings: { collectionStarted: true },
+    cItems: [], cTags: c.STARTING_TAGS.map((t) => structuredClone(t)), cBuckets: c.STARTING_BUCKETS.map((b) => structuredClone(b)), bdays: [],
+    contacts: [{ id: 'p1', table: 'contacts', data: { name: 'Mia Jones', kind: 'person' } }, { id: 'd1', table: 'contacts', data: { name: 'Dr. Patel', kind: 'doctor' } }], ...patch });
+}
+// The Worker, faked: answers /api/book/lookup as given (or no signal when `answer` is null).
+function worker(answer) {
+  const asked = [];
+  globalThis.fetch = async (url, init) => {
+    asked.push({ url: String(url), body: init?.body && JSON.parse(init.body) });
+    if (answer === null) throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(answer.body ?? answer), { status: answer.status || 200, headers: { 'content-type': 'application/json' } });
+  };
+  return asked;
+}
+const NINETEEN = { found: true, isbn: ISBN, book: { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355 }, cover: '' };
+
+test('codes: an ISBN-10 matches its ISBN-13, a UPC matches the same EAN-13, and wrong numbers are caught', () => {
+  assert.deepEqual(c.readCode('978-0-14-103614-4'), { isbn: ISBN });
+  assert.deepEqual(c.readCode('0141036141'), { isbn: ISBN });
+  assert.deepEqual(c.readCode('036000291452'), { barcode: '0036000291452' });
+  assert.deepEqual(c.readCode('4006381333931'), { barcode: '4006381333931' });
+  assert.match(c.readCode('9780141036145').error, /Check the numbers/);
+  assert.match(c.readCode('12345').error, /13 digits/);
+  assert.match(c.readCode('').error, /Type the numbers/);
+  const list = [item('a', { name: 'Raptor Roar', barcode: '036000291452' }), item('b', { name: '1984', isbn: '0141036141' })];
+  assert.deepEqual(c.findByCode(list, { barcode: '0036000291452' }).map((i) => i.id), ['a']);
+  assert.deepEqual(c.findByCode(list, { isbn: ISBN }).map((i) => i.id), ['b']);
+  assert.deepEqual(c.alreadyHave(list, { name: 'Something else', barcode: '0036000291452' }).map((x) => x.item.id), ['a']);
+});
+
+test('an item keeps Given, year, pages and "fill in the title later"; deleting a name tag keeps Given', () => {
+  const { data } = c.cleanCollItem({ name: 'Wonder', given: { to: 'ctag-mia', on: '2026-11-01' }, year: '2012', pages: '320', isbn: ISBN, lookup: 'pending' }, T);
+  assert.deepEqual([data.given, data.year, data.pages, data.lookup], [{ to: 'ctag-mia', on: '2026-11-01' }, 2012, 320, 'pending']);
+  assert.match(c.cleanCollItem({ name: 'x', given: { to: '', on: '2999-01-01' } }, T).error, /gave it/);
+  assert.equal(c.cleanCollItem({ name: 'x', lookup: 'pending' }, T).data.lookup, '', 'pending needs an ISBN');
+  assert.equal(c.cleanCollItem({ name: 'x', year: 'soon' }, T).data.year, null);
+  const tags = [{ id: 'ctag-mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }];
+  const out = c.dropTag([item('i', { name: 'Wonder', tags: ['ctag-mia'], given: { to: 'ctag-mia', on: '2026-11-01' } })], [], tags, 'ctag-mia');
+  assert.deepEqual(out.items[0].data.given, { to: '', on: '2026-11-01' });
+});
+
+test('Hide given: a bucket can leave out what she gave away; searching still finds it', () => {
+  const tags = [{ id: 't', data: { name: 'Dinosaur', kind: 'plain' } }];
+  const list = [item('a', { name: 'Raptor', tags: ['t'], given: { to: '', on: '2026-10-01' } }), item('b', { name: 'T-Rex', tags: ['t'] })];
+  const b = { id: 'b', data: { name: 'Dinos', kind: 'plain', tags: ['t'], hideGiven: true } };
+  assert.deepEqual(c.bucketItems(list, b, tags).map((i) => i.id), ['b']);
+  assert.deepEqual(c.bucketItems(list, { ...b, data: { ...b.data, hideGiven: false } }, tags).map((i) => i.id).sort(), ['a', 'b']);
+  assert.deepEqual(c.searchItems(list, 'raptor', { tags }).map((i) => i.id), ['a']);
+});
+
+test('gifts for a person: their name tag, For them, or given to them; the given ones newest first', () => {
+  const tags = [{ id: 'old', data: { name: 'Mia', kind: 'person', mergedInto: 'mia' } }, { id: 'mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }];
+  const list = [item('tagged', { name: 'A', tags: ['old'] }), item('for', { name: 'B', forWho: 'mia' }), item('g1', { name: 'C', given: { to: 'mia', on: '2025-12-25' } }),
+    item('g2', { name: 'D', tags: ['mia'], given: { to: 'mia', on: '2026-06-01' } }), item('other', { name: 'E' })];
+  const g = c.giftsFor(list, tags, 'p1');
+  assert.deepEqual(g.toGive.map((i) => i.id).sort(), ['for', 'tagged']);
+  assert.deepEqual(g.given.map((i) => i.id), ['g2', 'g1']);
+  assert.deepEqual(c.giftsFor(list, tags, 'nobody'), { toGive: [], given: [] });
+  assert.deepEqual(c.contactsNamed([{ id: 'p1', data: { name: 'Mia Jones' } }, { id: 'p2', data: { name: 'Mia' } }], 'mia jones').map((x) => x.id), ['p1']);
+  assert.deepEqual(c.contactsNamed([{ id: 'p1', data: { name: 'Cousin Beth' } }], 'Cousin Bet').map((x) => x.id), ['p1'], 'close enough');
+});
+
+test('Scan on My Collection; a typed number she already has: "It\'s in your collection", with its buckets', async () => {
+  reset({ cItems: [item('n1', { name: 'Sunny Town', tags: ['ctag-book-nook'], barcode: '036000291452' })] });
+  assert.match(coll.collHtml(), /placeholder="Type a name"[\s\S]*data-act="cScan"[^>]*>[\s\S]*Scan/);
+  await tap('cScan'); // no camera here: the typing box is the way in
+  assert.equal(st.screen, 'collScan');
+  assert.match(coll.scanHtml(), /Or type the numbers under the barcode/);
+  const asked = worker(NINETEEN);
+  st.cScan.typed = '0036000291452';
+  await tap('cScanType');
+  assert.equal(st.cScan.status, 'have');
+  assert.equal(asked.length, 0, 'what she has is found on the phone, with no signal');
+  assert.match(coll.scanHtml(), /It's in your collection[\s\S]*Sunny Town[\s\S]*In Book Nooks/);
+});
+
+test('a book she doesn\'t have: looked up, then Add it has the title, author, ISBN and Book tag in', async () => {
+  reset();
+  const asked = worker(NINETEEN);
+  await tap('cScan');
+  st.cScan.typed = '0141036141';
+  await tap('cScanType'); await tick();
+  assert.deepEqual(asked.map((a) => [a.url.endsWith('/api/book/lookup'), a.body]), [[true, { isbn: ISBN }]], 'only the ISBN is sent');
+  assert.equal(st.cScan.status, 'book');
+  assert.match(coll.scanHtml(), /Nineteen Eighty-Four[\s\S]*George Orwell[\s\S]*2008 · 355 pages[\s\S]*Not in your collection yet[\s\S]*Add it/);
+  await tap('cScanAdd');
+  assert.equal(st.screen, 'collItem');
+  assert.deepEqual([st.cDraft.name, st.cDraft.author, st.cDraft.isbn, st.cDraft.year, st.cDraft.pages, st.cDraft.tags], ['Nineteen Eighty-Four', 'George Orwell', ISBN, 2008, 355, ['ctag-book']]);
+  await tap('cSave');
+  assert.equal(st.cItems[0].data.isbn, ISBN);
+  // Scanning it again: it's hers now.
+  await tap('cScan'); st.cScan.typed = ISBN; await tap('cScanType');
+  assert.equal(st.cScan.status, 'have');
+});
+
+test('a book she added by hand: same title and author, and Save this barcode on it', async () => {
+  reset({ cItems: [item('h', { name: 'Nineteen Eighty-Four', author: 'George Orwell', tags: ['ctag-book'] })] });
+  worker(NINETEEN);
+  await tap('cScan'); st.cScan.typed = ISBN; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'have');
+  assert.match(coll.scanHtml(), /Save this barcode on it[\s\S]*data-act="cScanKeep" data-id="h"/);
+  await tap('cScanKeep', { id: 'h' });
+  assert.equal(st.cItems.find((i) => i.id === 'h').data.isbn, ISBN);
+  assert.equal(st.cItems.find((i) => i.id === 'h').data.year, 2008);
+  assert.doesNotMatch(coll.scanHtml(), /Save this barcode/);
+});
+
+test('no signal: save it by its number, and the title fills in by itself later', async () => {
+  reset();
+  worker(null);
+  await tap('cScan'); st.cScan.typed = ISBN; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'offline');
+  assert.match(coll.scanHtml(), /No signal[\s\S]*Save it by its number/);
+  await tap('cScanAdd');
+  assert.deepEqual([st.cDraft.name, st.cDraft.lookup], [c.pendingName(ISBN), 'pending']);
+  assert.match(coll.itemHtml(), /Saved by its number \(9780141036144\)[\s\S]*Look it up now/);
+  await tap('cSave');
+  assert.equal(st.cItems[0].data.lookup, 'pending');
+  // A signal again: opening My Collection looks it up once.
+  worker(NINETEEN);
+  coll.collHtml(); await tick(); await tick();
+  const d = st.cItems[0].data;
+  assert.deepEqual([d.name, d.author, d.lookup], ['Nineteen Eighty-Four', 'George Orwell', '']);
+});
+
+test('a toy\'s barcode isn\'t looked up: name it and take a photo, and the barcode is kept', async () => {
+  reset();
+  const asked = worker(NINETEEN);
+  await tap('cScan'); st.cScan.typed = '036000291452'; await tap('cScanType');
+  assert.equal(st.cScan.status, 'toy');
+  assert.equal(asked.length, 0);
+  await tap('cScanAdd');
+  assert.deepEqual([st.cDraft.name, st.cDraft.barcode, st.cDraft.tags], ['', '0036000291452', []]);
+});
+
+test('a helper phone that\'s only looking can scan and check, but not add', async () => {
+  reset({ helper: true, editing: false });
+  worker(NINETEEN);
+  await tap('cScan'); st.cScan.typed = ISBN; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'book');
+  assert.doesNotMatch(coll.scanHtml(), /data-act="cScanAdd"/);
+  assert.ok(coll.section.edits.includes('cScanAdd') && coll.section.edits.includes('cScanKeep') && coll.section.edits.includes('cGift'));
+});
+
+test('Given: on the form, marked on the row and the print page, and Hide given on a bucket', async () => {
+  reset({ cTags: [...c.STARTING_TAGS.map((t) => structuredClone(t)), { id: 'ctag-mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }] });
+  await tap('cNew');
+  st.cDraft.name = 'Raptor Roar';
+  assert.match(coll.itemHtml(), /Given away\?[\s\S]*Not given[\s\S]*Given/);
+  await tap('cGiven', { v: '1' });
+  assert.deepEqual(st.cDraft.given, { to: '', on: T });
+  await tap('cGivenTo', { v: 'ctag-mia' });
+  assert.match(coll.itemHtml(), /Given to[\s\S]*Mia Jones[\s\S]*Someone else[\s\S]*The day she gave it[\s\S]*never buy it again/);
+  await tap('cSave');
+  assert.deepEqual(st.cItems[0].data.given, { to: 'ctag-mia', on: T });
+  st.cSearch = 'raptor';
+  assert.match(coll.foundHtml(), new RegExp(`Given to Mia Jones ${T.slice(5, 7)}/${T.slice(8)}<`));
+  await tap('cBucketNew');
+  assert.match(coll.bucketEditHtml(), /Hide the ones given away/);
+  await tap('cbHideGiven');
+  assert.equal(st.cbDraft.hideGiven, true);
+});
+
+test('a birthday: Who is this? with the same-name contact first; + New contact makes both; its page shows Gifts', async () => {
+  reset({ screen: 'add' });
+  await rtap('addBirthday');
+  assert.equal(st.screen, 'bdayEdit');
+  assert.equal(st.bday.back, 'add', 'Cancel goes back to the Add screen she came from');
+  Object.assign(st.bday, { name: 'mia jones', date: '2015-04-02' });
+  let h = rec.bdayEditHtml();
+  assert.match(h, /Who is this\?[\s\S]*Same name in your contacts: Mia Jones[\s\S]*data-act="bdayWho" data-id="p1"[\s\S]*New contact/);
+  await rtap('bdayWho', { id: 'p1' });
+  await rtap('bdaySave');
+  assert.equal(st.screen, 'bday');
+  assert.equal(st.bdays[0].data.contactId, 'p1');
+  // Change keeps who it is (it used to be lost on every save).
+  await rtap('bdayChange');
+  assert.equal(st.bday.contactId, 'p1');
+  await rtap('bdaySave');
+  assert.equal(st.bdays[0].data.contactId, 'p1');
+  // + New contact: one Save adds the contact and the birthday, tied together.
+  st.screen = 'birthdays';
+  await rtap('bdayNew');
+  Object.assign(st.bday, { name: 'Cousin Beth', date: '1988-12-09' });
+  await rtap('bdayWho', { id: 'new' });
+  st.bday.phone = '423-555-0100';
+  assert.match(rec.bdayEditHtml(), /Their phone \(optional\)[\s\S]*Save adds Cousin Beth to your contacts too/);
+  await rtap('bdaySave');
+  const beth = st.contacts.find((x) => x.data.name === 'Cousin Beth');
+  assert.ok(beth, 'the contact was added');
+  assert.equal(beth.data.kind, 'person');
+  assert.equal(st.bdays.find((b) => b.data.name === 'Cousin Beth').data.contactId, beth.id);
+  // Her page: Gifts, + Add a gift makes Beth's name tag and starts a gift For her.
+  h = rec.bdayHtml();
+  assert.match(h, /turns[\s\S]*Cousin Beth in your contacts[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);
+  await tap('cGift', { contact: beth.id, back: 'bday' });
+  const tag = c.personTag(st.cTags, beth.id);
+  assert.ok(tag);
+  assert.deepEqual([st.cDraft.forWho, st.cDraft.tags, st.cDraft.back], [tag.id, [tag.id, 'ctag-gift'], 'bday']);
+  st.cDraft.name = 'Dino Dig Kit';
+  await tap('cSave');
+  assert.equal(st.screen, 'bday');
+  assert.match(rec.bdayHtml(), /Gifts[\s\S]*Dino Dig Kit[\s\S]*Add a gift/);
+});
+
+test('a birthday with no contact asks for one; on a helper phone the page opens too, with no Change', async () => {
+  reset({ helper: true, editing: false, bdays: [{ id: 'b1', table: 'birthdays', data: { name: 'Aunt Ruth', date: '1950-01-14', remind: {}, contactId: null } }] });
+  await rtap('bdayOpen', { id: 'b1' });
+  assert.equal(st.screen, 'bday');
+  const h = rec.bdayHtml();
+  assert.match(h, /Pick who this is from your contacts/);
+  assert.doesNotMatch(h, /Change this birthday|Add a gift/);
+  assert.ok(rec.section.edits.includes('bdayChange'));
+});
