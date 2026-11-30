@@ -203,8 +203,10 @@ export function setMode(plan, mode) {
 }
 
 // ---------- the balance ----------
-// What counts from the paychecks: recorded ones (with a total) she hadn't counted at setup.
-const counts = (pc, setup) => pc.total > 0 && !(setup?.counted || []).includes(pc.payday);
+// What counts from the paychecks: recorded ones (with a total) she hadn't counted at setup. What
+// she typed at setup is what she had then (Jen, Nov 30), so a payday on or before that day is
+// already in it, even when it's recorded later (by I got paid or the Tithes calculator).
+const counts = (pc, setup) => pc.total > 0 && !(setup?.counted || []).includes(pc.payday) && !(setup?.since && pc.payday <= setup.since);
 const expYear = (e) => Number(String(e.holyDayId).slice(0, 4));
 const fromTithe = (e) => r2(e.amount - (e.over || 0));
 
@@ -224,12 +226,14 @@ export function titheSummary({ today, setup, paychecks, expenses, firstPayments 
   const saved = r2(yearPcs.reduce((s, p) => s + titheOf(p.total), 0));
   const yearExp = expenses.filter((e) => expYear(e) === Y);
   const spent = r2(yearExp.reduce((s, e) => s + fromTithe(e), 0));
+  // An expense from before she started is already in what she typed (Jen, Nov 30).
+  const spentSince = startedThisYear ? r2(yearExp.filter((e) => !e.date || e.date >= setup.since).reduce((s, e) => s + fromTithe(e), 0)) : spent;
   const own = r2(yearExp.reduce((s, e) => s + (e.over || 0), 0));
   // Expenses for next year's holy days (booked ahead) also come off today's balance.
   const ahead = r2(expenses.filter((e) => expYear(e) > Y).reduce((s, e) => s + fromTithe(e), 0));
   // Started this year: last year's Feast expenses she logs after starting still come off.
   const late = startedThisYear ? r2(expenses.filter((e) => expYear(e) < Y && e.date >= setup.since).reduce((s, e) => s + fromTithe(e), 0)) : 0;
-  const ledger = r2((startedThisYear ? start - late : carried) + saved - spent - ahead);
+  const ledger = r2((startedThisYear ? start - late : carried) + saved - spentSince - ahead);
   const balance = held ? held.total : ledger;
   // First tithe: what she recorded paying this tithe year (plus what she'd paid when she started),
   // and what's still to pay from this year's paychecks.

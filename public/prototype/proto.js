@@ -1681,7 +1681,7 @@ S.titheStart = () => {
     <section class="card stack"><label class="stack"><span class="label">How much second tithe do you have now?</span>
       <input class="input money" id="tsSecond" inputmode="decimal" value="${esc(d.second)}" placeholder="For example 310"></label>
       <p class="muted small" style="margin:0">Count all of it, including any paychecks you already recorded in Lifehack.</p>
-      <p class="note" style="margin:0">If you're connecting your bank through SimpleFIN, don't include your most recent pay period.</p></section>
+      <p class="note" style="margin:0">Type what you have today, your latest paycheck's second tithe included. Lifehack adds only paychecks after today.</p></section>
     <section class="card stack"><label class="stack"><span class="label">First tithe paid since ${esc(shortDate(ty.start))}</span>
       <input class="input money" id="tsFirst" inputmode="decimal" value="${esc(d.first)}" placeholder="0"></label>
       <p class="muted small" style="margin:0">Optional. It starts again at $0 after each Last Great Day.</p></section>

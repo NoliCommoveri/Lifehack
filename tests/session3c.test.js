@@ -128,3 +128,17 @@ test('Money: no number on a helper\'s phone, or before the account is matched', 
   st.helper = false; st.bankLinks = {};
   assert.match(moneyS.moneyHtml(), /Match this account on Balances to see what you can spend\./);
 });
+
+// Jen, Nov 30: she typed her second tithe as of the weekend, latest paycheck included, and the
+// running number added that paycheck again once it was recorded. What she types is what she has.
+test('second tithe: a paycheck or expense from before she started is already in what she typed', async () => {
+  const tithes = await import('../public/js/core/tithes.js');
+  const setup = { since: '2026-11-29', secondNow: 1067.25, firstPaid: 0, counted: [] };
+  const paychecks = [{ payday: '2026-11-27', total: 800 }, { payday: '2026-12-11', total: 800 }];
+  const expenses = [{ holyDayId: '2026-trumpets', date: '2026-10-05', amount: 40 }];
+  const at = (today, pcs = paychecks) => tithes.titheSummary({ today, setup, paychecks: pcs, expenses }).balance;
+  assert.equal(at('2026-11-30', paychecks.slice(0, 1)), 1067.25, 'the 11/27 paycheck recorded after setup adds nothing');
+  assert.equal(at('2026-12-12'), 1147.25, 'the next paycheck adds its 10%');
+  // With her accounts and second tithe cash known, it's what's really there, as before (version 0.19.0).
+  assert.equal(tithes.titheSummary({ today: '2026-11-30', setup, paychecks, expenses, held: tithes.heldFor({ accounts: [{ label: 'Savings', balance: 1067.25 }], cash: [{ name: 'Feast', amount: 200 }] }) }).balance, 1267.25);
+});

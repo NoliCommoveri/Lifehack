@@ -353,7 +353,7 @@ export function titheStartHtml() {
     <section class="card stack"><label class="stack"><span class="label">How much second tithe do you have now?</span>
       <input class="input money" data-tsf="second" inputmode="decimal" value="${esc(d.second)}" placeholder="For example 310" autocomplete="off"></label>
       <p class="muted small" style="margin:0">Count all of it, including any paychecks you already recorded in Lifehack.</p>
-      <p class="note" style="margin:0">If you're connecting your bank through SimpleFIN, don't include your most recent pay period.</p></section>
+      <p class="note" style="margin:0">Type what you have today, your latest paycheck's second tithe included. Lifehack adds only paychecks after today.</p></section>
     <section class="card stack"><label class="stack"><span class="label">First tithe paid since ${esc(shortDay(ty.start))}</span>
       <input class="input money" data-tsf="first" inputmode="decimal" value="${esc(d.first)}" placeholder="0" autocomplete="off"></label>
       <p class="muted small" style="margin:0">Optional. It starts again at $0 after each Last Great Day.</p></section>
@@ -500,7 +500,9 @@ export async function titheAction(act, b) {
       if (!Number.isFinite(first) || first < 0 || first > 1e6) { set({ msg: 'Type the first tithe you paid, or leave it empty.' }); return true; }
       const was = st.titheSetup;
       // Paychecks already recorded are in what she has now, so they aren't added again.
-      const rec = { since: was?.since || today(), secondNow: Math.round(second * 100) / 100, firstPaid: Math.round(first * 100) / 100, counted: was ? was.counted : recordedPaydays() };
+      // What she types is what she has today (Jen, Nov 30): changing it starts again from today, so
+      // nothing before is added on top.
+      const rec = { since: today(), secondNow: Math.round(second * 100) / 100, firstPaid: Math.round(first * 100) / 100, counted: recordedPaydays() };
       if (was && was.since < tithes.titheYearOf(today()).start) rec.since = today(), rec.counted = recordedPaydays(); // a new start this year
       await store.put('tithe_setup', rec, { id: TITHE_SETUP_ID });
       st.titheSetup = rec; st.tstart = null;
