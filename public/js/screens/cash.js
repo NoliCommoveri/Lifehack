@@ -67,22 +67,22 @@ export function cashHtml() {
   return `<main class="screen">
     <section class="card">${rows ? `${rows}<div class="kv total"><span>Cash</span><span class="money">${esc(usd2(cashTotal()))}</span></div>` : '<p class="muted" style="margin:0">No envelopes yet.</p>'}</section>
     ${canEdit() && (st.cash || []).length < cash.MAX_ENVELOPES ? `<button class="btn main" data-act="envOpen">${icon('plus', 24)} Add an envelope</button>` : ''}
-    <p class="muted small">Cash you keep at home, in envelopes for different things. Tap one to put money in, take it out, or see its history. Mark one For second tithe, and it counts in your second tithe with your second tithe account.</p></main>`;
+    <p class="muted small">Envelopes marked For second tithe count toward your second tithe.</p></main>`;
 }
 
 // One envelope: how much is in it, the two big buttons, and its history.
 export function envPageHtml() {
   const r = (st.cash || []).find((x) => x.id === st.envId);
-  if (!r) return '<main class="screen"><p>This envelope was removed.</p><button class="btn2" data-act="go" data-to="cash">Back</button></main>';
+  if (!r) return '<main class="screen"><p>Deleted.</p><button class="btn2" data-act="go" data-to="cash">Back</button></main>';
   const lines = cash.movesOf(r.id, moves()).filter((m) => !(m.data.start && !m.data.amount));
   const old = !moves().some((m) => m.data.env === r.id) && r.data.amount;
   const row = (m) => `<button class="evrow" data-act="envLine" data-id="${esc(m.id)}" ${canEdit() ? '' : 'disabled'}><span class="what">${esc(dayText(m.data.date))}<div class="muted small" style="font-weight:400">${esc(m.data.note || (m.data.amount > 0 ? 'Put in' : 'Took out'))}</div></span><span class="money">${m.data.amount > 0 ? '+' : '−'}${esc(usd2(Math.abs(m.data.amount)))}</span></button>`;
   return `<main class="screen">
     <section class="card stack" style="text-align:center"><p class="label" style="margin:0">${r.data.tithe ? 'For second tithe' : 'In it now'}</p><div class="amount money">${esc(usd2(envAmount(r)))}</div></section>
     ${canEdit() ? `<div class="row"><button class="btn main" style="flex:1" data-act="envMove" data-dir="in">${icon('plus', 22)} Put money in</button><button class="btn main" style="flex:1" data-act="envMove" data-dir="out">Take money out</button></div>` : ''}
-    <section class="card"><p class="label">History</p>${lines.length ? lines.map(row).join('') : old ? `<div class="kv"><span>Starting amount</span><span class="money">${esc(usd2(r.data.amount))}</span></div>` : '<p class="muted" style="margin:0">Nothing put in or taken out yet.</p>'}</section>
-    ${canEdit() ? `<button class="btn2" data-act="envCount">I counted it</button>
-    <button class="btn2" data-act="envOpen" data-id="${esc(r.id)}">Change name or second tithe</button>` : ''}
+    <section class="card"><p class="label">History</p>${lines.length ? lines.map(row).join('') : old ? `<div class="kv"><span>Starting amount</span><span class="money">${esc(usd2(r.data.amount))}</span></div>` : '<p class="muted" style="margin:0">No activity</p>'}</section>
+    ${canEdit() ? `<button class="btn2" data-act="envCount">Count cash</button>
+    <button class="btn2" data-act="envOpen" data-id="${esc(r.id)}">Edit envelope</button>` : ''}
     <button class="btn2" data-act="go" data-to="cash">Back</button></main>`;
 }
 
@@ -104,7 +104,7 @@ export function envMoveHtml() {
 export function envCountHtml() {
   const x = st.envMv, r = (st.cash || []).find((e) => e.id === x.env);
   return `<main class="screen">
-    <p>Count the cash in ${esc(r?.data.name || 'it')} and type what's really there. Lifehack adds the difference to the history, so it always adds up.</p>
+    <p>How much is in ${esc(r?.data.name || 'it')} now? The difference is added to the history.</p>
     <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>${pad('envPad')}
       <p class="muted small" style="margin:0">Lifehack has ${esc(usd2(r ? envAmount(r) : 0))}.</p></section>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
@@ -118,7 +118,7 @@ export function envLineHtml() {
   const linked = !!m.data.from, start = !!m.data.start;
   return `<main class="screen">
     <section class="card"><div class="kv"><span>${esc(dayText(m.data.date))}</span><strong class="money">${m.data.amount > 0 ? '+' : '−'}${esc(usd2(Math.abs(m.data.amount)))}</strong></div></section>
-    ${start ? `<p class="muted">This is how much was in it when its history started.${canEdit() ? ' If it was wrong, tap I counted it on the envelope.' : ''}</p>`
+    ${start ? `<p class="muted">This is how much was in it when its history started.${canEdit() ? ' To correct it, use Count cash.' : ''}</p>`
     : `<label class="stack"><span class="label">Note</span><input class="input" data-mvf="note" maxlength="60" autocomplete="off" value="${esc(st.envMv?.note ?? m.data.note)}"></label>
     <button class="btn main" data-act="envLineSave">Save</button>
     ${linked ? '<p class="muted small">This came from a second tithe expense. To put the cash back, delete that expense on Tithes.</p>' : '<button class="btn2" data-act="envLineDelete">Delete this line</button>'}`}
@@ -131,8 +131,7 @@ export function envEditHtml() {
     <label class="stack"><span class="label">Name</span><input class="input" data-envf="name" maxlength="30" autocomplete="off" placeholder="For example Emergency fund" value="${esc(d.name)}"></label>
     ${d.id ? '' : `<label class="stack"><span class="label">How much cash is in it now</span><input class="input money" data-envf="amount" inputmode="decimal" autocomplete="off" placeholder="For example 200" value="${esc(d.amount)}"></label>`}
     <section class="card stack"><p class="label" style="margin:0">Is it for second tithe?</p>
-      <div class="row seg" role="group" aria-label="For second tithe"><button class="chip" data-act="envTithe" data-v="1" aria-pressed="${!!d.tithe}">Yes, second tithe</button><button class="chip" data-act="envTithe" data-v="" aria-pressed="${!d.tithe}">No</button></div>
-      <p class="muted small" style="margin:0">Second tithe cash counts in your second tithe, with your second tithe account.</p></section>
+      <div class="row seg" role="group" aria-label="For second tithe"><button class="chip" data-act="envTithe" data-v="1" aria-pressed="${!!d.tithe}">Yes, second tithe</button><button class="chip" data-act="envTithe" data-v="" aria-pressed="${!d.tithe}">No</button></div></section>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
@@ -240,7 +239,7 @@ export const section = {
     cash: { tab: 'more', draw: () => withMenu('Cash', 'money', cashHtml(), st.cashBack || 'money') },
     envPage: { tab: 'more', draw: () => withMenu(envName(), 'money', envPageHtml(), 'cash') },
     envMove: { tab: 'more', draw: () => withMenu(st.envMv?.dir === 'in' ? 'Put money in' : 'Take money out', 'money', envMoveHtml(), 'envPage') },
-    envCount: { tab: 'more', draw: () => withMenu('I counted it', 'money', envCountHtml(), 'envPage') },
+    envCount: { tab: 'more', draw: () => withMenu('Count cash', 'money', envCountHtml(), 'envPage') },
     envLine: { tab: 'more', draw: () => withMenu(envName(), 'money', envLineHtml(), 'envPage') },
     envEdit: { tab: 'more', draw: () => withMenu(st.envDraft?.id ? 'Change envelope' : 'Add an envelope', 'money', envEditHtml(), st.envDraft?.id ? 'envPage' : 'cash') },
   },

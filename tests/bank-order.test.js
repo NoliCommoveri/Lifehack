@@ -46,7 +46,7 @@ test('Change what this is: an account with an empty link is asked about again', 
 });
 
 test('labels: the two standard ones first, then hers; limits are typed in dollars', () => {
-  assert.deepEqual(bank.groupsOf({ x: { group: 'Old ones' }, y: { group: 'Savings' }, z: { group: 'Kids' } }), ['Savings', 'Not in use', 'Kids', 'Old ones']);
+  assert.deepEqual(bank.groupsOf({ x: { group: 'Old ones' }, y: { group: 'Savings' }, z: { group: 'Kids' } }), ['Savings', 'Not in use', 'Retirement', 'Kids', 'Old ones']);
   assert.equal(bank.cleanGroup('  Old   ones  '), 'Old ones');
   assert.deepEqual(bank.cleanLimit('$5,000'), { limit: 5000 });
   assert.deepEqual(bank.cleanLimit(''), { limit: null });

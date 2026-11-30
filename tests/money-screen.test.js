@@ -66,7 +66,7 @@ test('An account with every bill paid folds to one line, and opens again', () =>
   st.paidOpen = { main: true }; // she tapped it
   h = money.moneyHtml();
   assert.doesNotMatch(h, /paidfold/);
-  assert.match(h, /Paid \d\d\/\d\d[\s\S]*Fold it up/);
+  assert.match(h, /Paid \d\d\/\d\d[\s\S]*Collapse/);
 });
 
 test('The new pages: Next pay period with After that, My bills and cards, Payoff', () => {
@@ -95,7 +95,7 @@ test('The new pages: Next pay period with After that, My bills and cards, Payoff
 
 test("A helper's phone: a Her checks tile, no Add buttons", () => {
   reset({ helper: true, bills: [bill('b1', 'Phone', 65, addDays(T, 2))], checks: [{ id: 'k1', table: 'checks', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: addDays(T, -2), note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } }] });
-  assert.match(money.moneyHtml(), /data-to="herChecks"[\s\S]*1 not taken out yet/);
+  assert.match(money.moneyHtml(), /data-to="herChecks"[\s\S]*1 outstanding/);
   assert.ok(balances.section.screens.herChecks);
   assert.doesNotMatch(money.billsHtml(), /data-act="billNew"/);
 });

@@ -125,7 +125,7 @@ export function problemOf(acct, snap, now = Date.now()) {
 }
 
 // Labels she can put bank accounts behind on Balances (Jen, Nov 29): these two, plus any she types.
-export const GROUPS = ['Savings', 'Not in use'];
+export const GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen, Nov 30
 export const isZero = (v) => Math.abs(v || 0) < 0.005;
 const r2 = (v) => Math.round(v * 100) / 100;
 // The labels to offer: the two above, then hers in use, A to Z.

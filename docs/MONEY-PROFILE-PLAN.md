@@ -96,12 +96,12 @@ Today:
 - **Cash envelopes:** new.
 - Bills say "Paid from" a *paycheck account*, not a bank account.
 
-**Not ready to build (review, Nov 29):** moved to its own session, 3d. Before it, this part gets its own write-up and prototype screens for Jen to OK: what the list looks like, what she taps, how labels are set, and how it replaces the two places a paycheck account is linked to a bank account today (Pay schedule and Balances), so they can't drift.
+**Its own write-up: [`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)** (Nov 30), with prototype screens, waiting for Jen's OK before it's built. The review of Nov 30 changed three things below: no new `places` record (the list is built from what's already saved), "Paid from" stays a paycheck account, and "Gifts" is only an envelope's name.
 
-Proposal: **My money places**, one list on Money, where each place is a **bank account, card or envelope**, with what it's for as labels: "Paycheck goes here", "Second tithe", "Bills come out of here", "Gifts". Balances, Pay schedule and bills all point at the same place.
+Proposal: **My money places**, one list on Money, where each place is a **bank account, card or envelope**, with what it's for as labels: "Paycheck goes here", "Second tithe", "Bills come out of here", or her own label (like Savings). Balances, Pay schedule and bills all point at the same place.
 
-- For her: one place to see and name everything. "Paid from" can pick her real Chime account. An account she marks "Second tithe" in one place is second tithe everywhere.
-- Build: keep today's records. Add one small `places` index that each existing record points to, so nothing old breaks. Add one screen.
+- For her: one place to see and name everything. An account she marks "Second tithe" in one place is second tithe everywhere. "Paid from" on a bill stays a paycheck account (which already shows its bank's own name, like Chime): a savings account or a card has no payday, so the bills-until-its-money-comes and "to spend" math has nothing to count to (review, Nov 30).
+- Build: keep today's records and add no new one. The list is put together each time it opens from the pay schedule, the bank links, her cards and her envelopes, which already hold every label. A `places` index would be a second copy of the same facts, and copies drift (Jen's rule from cards, session 3a). No database change.
 
 ### A2. Cards and SimpleFIN cards, matched better (Jen, Nov 29; session 3a)
 
@@ -131,7 +131,7 @@ Proposal: on Money, each account's card leads with **"About $412 to spend until 
 
 - **"Until"** is the day before that account's next money arrives (Pay schedule → Where it goes), which can be before payday. Bills past due count too.
 - **Short:** when the number is below zero it says "**$50 short until Thursday**" (Jen, Nov 29), never "−$50 to spend".
-- **Which bank account:** bills are paid from a paycheck account, and Balances links bank accounts to it ("Paycheck goes here"). One linked bank account shows the number. Two or more linked to the same paycheck account show one number for them together, under the paycheck account's name. None linked: Money keeps today's bills-only view for that account, with "Connect it on Balances to see what's left." A bank account linked to no paycheck account (savings, the tithe account) keeps today's "balance minus checks".
+- **Which bank account:** bills are paid from a paycheck account, and Balances links bank accounts to it ("Paycheck goes here"). One bank account is linked to each paycheck account (picking a new one moves the link off the old one, as the app has done since version 0.15.0), and it shows the number. None linked: Money keeps today's bills-only view for that account, with "Connect it on Balances to see what's left." A bank account linked to no paycheck account (savings, the tithe account) keeps today's "balance minus checks".
 - **No bill counted twice:** a bill that "Looks paid" (the bank already shows its charge, pending or posted) isn't counted as still due, because that charge is already off the balance. Neither is a bill paid by a check that's still on the register: the check is counted instead.
 - **Paid online, not taken out yet:** a bill she marked paid with no check (Online or autopay, and every payment from before version 0.22.0) keeps counting until her bank shows a charge for it, or for 5 days at most. This is its own search, not "Looks paid" (which only looks at bills still due): money out of that bank account **on or after the day she marked it paid** (the same day counts, for autopay), by the bill's amount within a cent or its statement name. Each charge is used once.
 - **Checks with no account yet** (saved on a helper's phone) aren't taken off any account until she picks one; the breakdown says "1 check with no account yet, not counted".
@@ -227,7 +227,7 @@ Each line taps through to its screen. This is the "connected financial profile" 
 - Amounts are cleaned and rounded in several places, each its own way ("$1,200.50", "1200.5"). One shared helper means typing "$1,200.50" works the same on every screen.
 - **Who it's paid to** (payees) is used by bills only. Checks (part 1) and expenses could suggest from the same list.
 - Second tithe now uses what's really in her accounts and envelopes (version 0.19.0). The start question then only matters on a helper's phone. With A and E built, the start number could go away for her entirely.
-- Gifts in My Collection (`COLLECTION-PLAN.md`) can have a price. Jen to decide whether buying one should also come out of a Gifts envelope.
+- Gifts in My Collection (`COLLECTION-PLAN.md`) can have a price. **It stays a note; it doesn't come out of a Gifts envelope, for now (Jen, Nov 30).**
 
 ---
 
@@ -242,7 +242,7 @@ One list for both plans, so each session is a size that fits and nothing waits o
 | 3a (Nov 29, version 0.22.0, built) | Mark paid and First tithe Sent "by check" (part 1's last section). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). Payoff from the real card balance (D's payoff part only) | Mark a bill or first tithe paid by check without typing it twice; have her cards connect to her bank by themselves, and add one the bank found in one tap; see each card's bank balance on its page; start the payoff calculator from what she really owes |
 | 3b (Nov 30, version 0.23.0, built) | Money out of one bank matched to money in at the other (where second tithe came from, On its way, each charge used once). The Tithes calculator counts only direct deposits and checks deposited | See her second tithe marked moved by itself, with where it came from, and "On its way" while it's between banks; have the tithe calculator never count money moved between her accounts |
 | 3c (Nov 30, version 0.24.0, built) | "About $412 to spend until Thursday" (B), with no bill counted twice, bills paid online counted until the bank shows them, and second tithe still to move | See what she can spend until her next money on each account, or how short she is |
-| 3d | My money places (A): its own write-up and prototype screens first, for Jen to OK, then built | See all her accounts, cards and envelopes in one list |
+| 3d | My money places (A): its own write-up ([`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)) and prototype screens first (Nov 30, waiting for Jen's OK), then built | See all her accounts, cards and envelopes in one list |
 | 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
 | 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D, the rest), the rest of transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |

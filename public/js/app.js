@@ -31,6 +31,7 @@ import { labFoundHtml } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
 import * as recipes from './core/recipes.js';
 import { minutesToHHMM, hhmmToMinutes } from './core/dates.js';
+import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
@@ -174,6 +175,8 @@ root.addEventListener('change', async (e) => {
     if (id === 'evremind') st.draft.remind = e.target.value === '' ? null : Number(e.target.value);
     return render();
   }
+  if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
+  if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }
   if (st.draft && id === 'evcontact') { pickContact(e.target.value); return render(); }

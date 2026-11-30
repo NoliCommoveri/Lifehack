@@ -37,6 +37,25 @@ test('Balances: paycheck and tithe accounts on top, labels and no-balance cards 
   st.bankTab = 'bank';
 });
 
+test('What is this account? (Jen, Nov 30): one dropdown, then only what that answer needs', () => {
+  st.bankTab = 'bank'; st.bankKind = null; st.bankGroupFor = null;
+  const h = balancesHtml();
+  assert.match(h, /What kind of bank account is this\?[\s\S]*<select class="input" id="bankKind" data-id="new">/);
+  for (const w of ['An account I get paychecks in', 'An account for my second tithes', 'Another bank account', 'None; it&#39;s a credit card|None; it\'s a credit card']) assert.match(h, new RegExp(w));
+  assert.doesNotMatch(h, /Just show it|data-act="bankMatch"/, 'no wall of buttons before she answers');
+  // Paycheck: only paycheck accounts with no bank account yet (Checking has one), and Add new.
+  st.bankKind = { acct: 'new', v: 'pay' };
+  const p = balancesHtml();
+  assert.match(p, /data-act="bankMatch" data-id="new" data-v="dep:a"/);
+  assert.doesNotMatch(p, /data-v="dep:b"/, 'Checking already has its bank account');
+  assert.match(p, /Add new paycheck account/);
+  // Another bank account: the filtered-list question.
+  st.bankKind = { acct: 'new', v: 'bank' };
+  const b = balancesHtml();
+  assert.match(b, /Do you want to add it to a filtered list\?[\s\S]*No thanks[\s\S]*Yes, tag it Savings[\s\S]*Yes, tag it Not in use[\s\S]*Yes, tag it Retirement[\s\S]*Yes, a new tag/);
+  st.bankKind = null;
+});
+
 test('Tithes: the calculator on top, then First and Second tithe; older paychecks still to move', () => {
   st.titheSetup = { since: '2026-10-10', secondNow: 310, firstPaid: 0, counted: [] };
   st.paychecks = { '2026-11-13': { payday: '2026-11-13', total: 1000 } }; st.titheMoves = {}; st.titheExp = []; st.plans = {}; st.titheFirst = []; st.tcalc = {};
@@ -80,16 +99,16 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   const chk = st.bankSnap.accounts.find((a) => a.id === 'chk'); chk.balance = 900; chk.available = undefined; chk.tx = [];
   let h = balancesHtml();
   assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
-  assert.match(h, /\$900\.00 at the bank · \$150\.00 in checks not taken out yet/);
-  assert.match(h, /<span>After checks<\/span>/);
+  assert.match(h, /\$900\.00 available · \$150\.00 in checks written/);
+  assert.match(h, /<span>After outstanding checks<\/span>/);
   st.bankOpen = 'chk';
   h = balancesHtml();
-  assert.match(h, /Not taken out yet[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Taken out[\s\S]*Check 1041 · Church[\s\S]*pending at the bank/);
-  assert.match(moneyCardHtml(), /After checks/);
+  assert.match(h, /Outstanding[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Cleared[\s\S]*Check 1041 · Church[\s\S]*\(pending\)/);
+  assert.match(moneyCardHtml(), /After outstanding checks/);
   assert.equal(helperChecksTileHtml(), ''); // her phone: it's on Balances
   st.helper = true;
   // A helper's phone: a Her checks tile on Money that opens the list (Money screen plan, Nov 29).
-  assert.match(helperChecksTileHtml(), /Her checks[\s\S]*1 not taken out yet/);
+  assert.match(helperChecksTileHtml(), /Her checks[\s\S]*1 outstanding/);
   assert.match(herChecksHtml(), /Check 1042 · Church[\s\S]*\$150\.00/);
   assert.doesNotMatch(herChecksHtml(), /1041/);
   st.helper = false; st.checks = []; st.bankOpen = null;
