@@ -7,7 +7,7 @@
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, progressHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, fiListHtml, fiCourseHtml, progressHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
@@ -45,6 +45,8 @@ export const studyIo = {
   today: () => today(),
   dayLabel: (iso) => dayLabel(iso),
   canEdit: () => canEdit(),
+  // COGWA's ministers and FI's classes: fetched the first time a page needs them.
+  load: (name) => (name === 'fi' ? import('../core/fi.js') : import('../core/cogwa.js')),
 };
 
 // Today's bar.
@@ -58,12 +60,15 @@ export const section = {
   screens: {
     bible: { tab: 'more', draw: () => draw('Bible study', pageHtml(st.sv ||= { testament: 'ot', book: null, ask: null }, studyCx(studyIo)), 'more') },
     bibleBooks: { tab: 'more', draw: () => draw('Books', booksHtml({ ...(st.sv ||= {}), book: null }, studyCx(studyIo)), 'bible') },
-    bibleBook: { tab: 'more', draw: () => draw(st.sv?.book || 'Books', booksHtml(st.sv ||= {}, studyCx(studyIo)), 'bibleBooks') },
+    bibleBook: { tab: 'more', draw: () => draw(st.sv?.book || 'Books', booksHtml(st.sv ||= {}, studyCx(studyIo)), st.sv?.bookBack || 'bibleBooks') },
     studyList: { tab: 'more', draw: () => draw('My study', studyListHtml({ ...(st.sv ||= {}), kind: null }, studyCx(studyIo)), 'bible') },
     studySermons: { tab: 'more', draw: () => draw('Sermons', studyListHtml({ ...(st.sv ||= {}), kind: 'sermon' }, studyCx(studyIo)), 'bible') },
     studyClasses: { tab: 'more', draw: () => draw('FI classes', studyListHtml({ ...(st.sv ||= {}), kind: 'fi' }, studyCx(studyIo)), 'bible') },
+    studyPlan: { tab: 'more', draw: () => draw('My plan', planHtml(st.sv ||= {}, studyCx(studyIo)), 'bible') },
+    studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
+    studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), 'studyFi') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo)), 'bible') },
-    studyEdit: { tab: 'more', draw: () => (st.sForm ? draw(st.sForm.id ? 'Change' : st.sForm.kind === 'own' ? 'Independent study' : 'FI class or sermon', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm.back || 'bible') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },
+    studyEdit: { tab: 'more', draw: () => (st.sForm ? draw(st.sForm.id ? 'Change' : st.sForm.status === 'planned' ? 'Plan a sermon or class' : st.sForm.kind === 'own' ? 'Independent study' : 'FI class or sermon', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm.back || 'bible') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },
     studyPick: { tab: 'more', draw: () => (st.sForm ? draw('Books and chapters', pickHtml(st.sForm), 'studyEdit') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },
     studySpeaker: { tab: 'more', draw: () => (st.sSpk ? draw(st.sSpk.id ? 'Speaker' : 'Add a speaker', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },
     studyCong: { tab: 'more', draw: () => (st.sCong ? draw(st.sCong.id ? 'Congregation' : 'Add a congregation', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },

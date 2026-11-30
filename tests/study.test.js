@@ -4,6 +4,7 @@ import * as sd from '../public/js/core/study.js';
 import * as bible from '../public/js/core/bible.js';
 import { merge3 } from '../public/js/core/merge.js';
 import { CONGS, SPEAKERS } from '../public/js/core/cogwa.js';
+sd.useCogwa({ CONGS, SPEAKERS }); // the app loads it when a page needs it
 import { describe } from '../public/js/core/activity.js';
 
 const rec = (id, data) => ({ id, data });

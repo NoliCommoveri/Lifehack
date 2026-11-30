@@ -11,6 +11,7 @@
 //   io.save(table, id, data) → id   io.remove(table, id)   io.saveMark(book, data)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()
 //   io.dayLabel(iso) ("Today", "Mon 11/30")   io.canEdit()
+//   io.load(name)  'cogwa' or 'fi': the module (the app fetches it the first time; the prototype has it built in)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with
 // the other files it builds in.
 import * as sd from '../core/study.js';
@@ -23,8 +24,29 @@ const commasH = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const pctH = (a, b) => (b ? (a / b * 100).toFixed(1) : 0);
 const SHOW = 6; // suggestions shown under a box
 
+// The two big lists load only when a page needs them (Jen, Nov 30), so nobody downloads FI's
+// classes or COGWA's ministers until they open a page that uses them. After the first time the
+// phone keeps them for offline (sw.js, like the photo readers).
+const NEEDS = { cogwa: ['studyEdit', 'studyPick', 'studySpeaker', 'studyCong', 'studySpeakers'], fi: ['studyFi', 'studyFiCourse'] };
+let fiList = null;
+const loading = {}, failed = {};
+export function useFi(m) { fiList = m.FI_COURSES; }
+const listReady = (name) => (name === 'fi' ? !!fiList : sd.cogwaLoaded());
+function loadLists(io) {
+  for (const [name, screens] of Object.entries(NEEDS)) {
+    if (!screens.includes(io.st.screen) || listReady(name) || loading[name] || failed[name] || !io.load) continue;
+    loading[name] = Promise.resolve().then(() => io.load(name))
+      .then((m) => { if (name === 'fi') useFi(m); else sd.useCogwa(m); })
+      .catch(() => { failed[name] = true; })
+      .finally(() => { loading[name] = null; io.render(); });
+  }
+}
+// No signal the first time: said once, with Try again (never retried by itself).
+const listNoteH = (name) => (failed[name] && !listReady(name) ? `<div class="note stack" style="margin:0"><span>${name === 'fi' ? 'FI’s class list' : 'COGWA’s ministers and congregations'} need a signal the first time. After that they’re kept on your phone.</span><button class="btn2" data-act="listRetry" data-n="${name}">Try again</button></div>` : '');
+
 // What the screens read, worked out once per draw.
 export function studyCx(io) {
+  loadLists(io);
   const entries = io.entries(), marks = io.marks();
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
   return { entries, marks, speakers, congs, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
@@ -35,9 +57,91 @@ const speakerById = (cx, id) => cx.speakers.find((s) => s.id === id);
 // ---------- Today's bar and the Bible study page ----------
 
 export function bibleBarHtml(cx) {
-  const last = bible.lastStudied(cx.studied);
+  const last = bible.lastStudied(cx.studied), next = sd.plannedEntries(cx.entries)[0];
+  // With a plan (B2): Next up first, and the last chapter under it. Never a reminder or a count of days.
+  if (next) return `<button class="icard biblebar" data-act="go" data-go="bible" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
+    <div>Next up: <strong>${escH(sd.entryTitle(next.data))}</strong> (${next.data.kind === 'fi' ? 'FI class' : 'sermon'})</div><div class="muted">${last ? `Last studied ${escH(bible.chapterName(last.book, last.ch))} · ` : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
   return `<button class="icard biblebar" data-act="go" data-go="bible" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
     <div>${last ? `Last studied <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? escH(cx.dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// "“The Book of Ruth” · Sermon · Mr. Jon Smith"
+const entryLineH = (d) => [d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d), sd.STUDY_KINDS[d.kind], sd.speakerName(d.speaker)].filter(Boolean).join(' · ');
+
+// Next up (B2 review): inside the Log today's study card, in place of its "Last:" line. The
+// words open the entry; I watched it opens Check it and save (B3).
+function nextUpH(e, cx) {
+  return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}" style="padding-top:0"><span class="what"><span class="muted small">Next up</span><div>${escH(entryLineH(e.data))}</div>${e.data.passages?.length ? `<div class="small" style="font-weight:400">${escH(sd.passagesText(e.data.passages))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>
+    ${cx.canEdit ? `<button class="btn2" data-act="sWatch" data-id="${escH(e.id)}">${icon('check', 20)} I watched it</button>` : ''}`;
+}
+
+// My plan (B2): her planned sermons and classes in her order, each with ↑ ↓.
+export function planHtml(v, cx) {
+  const plan = sd.plannedEntries(cx.entries);
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn2" data-act="sPlanNew">${icon('plus', 22)} Plan a sermon or class</button>
+    <button class="btn2" data-act="fiOpen" data-from="plan">${icon('cap', 22)} Plan a whole FI course</button>` : ''}
+    ${plan.length ? `<section class="card">${planGroups(plan).map((g) => {
+      const row = (e) => { const i = plan.indexOf(e); return `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:0.4rem"><div style="flex:1;min-width:0">${i === 0 ? '<span class="ok small">Next up</span>' : ''}${entryRowHtml(e, cx)}</div>
+      ${cx.canEdit ? `<div class="stack" style="flex:0 0 auto;gap:0.3rem"><button class="chip" data-act="sUp" data-id="${escH(e.id)}" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="chip" data-act="sDown" data-id="${escH(e.id)}" aria-label="Move down"${i === plan.length - 1 ? ' disabled' : ''}>↓</button></div>` : ''}</div>`; };
+      if (g.length < 3) return g.map(row).join('');
+      // A course's classes in a row fold into one strip (tiles, never a long page).
+      const key = g[0].id, open = v.planOpen === key, first = plan.indexOf(g[0]) === 0, ss = g.map((e) => e.data.session).filter((x) => x != null);
+      return `<button class="evrow" data-act="planGroup" data-id="${escH(key)}" aria-expanded="${open}"><span class="what">${first ? '<span class="ok small">Next up: session ' + escH(ss[0] ?? '') + '</span><br>' : ''}${escH(g[0].data.course || 'FI class')}<div class="muted small" style="font-weight:400">${g.length} classes planned${ss.length ? ` · sessions ${ss[0]} to ${ss.at(-1)}` : ''} · ${escH(sd.speakerName(g[0].data.speaker))}</div></span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
+        ${open ? `<div style="padding-left:0.6rem;border-left:3px solid var(--accent-soft)">${g.map(row).join('')}</div>` : ''}`;
+    }).join('')}</section>
+      <p class="muted small">The first one is Next up on Bible study. ↑ and ↓ change the order.</p>`
+    : '<section class="card"><p class="muted" style="margin:0">Nothing planned. Plan a sermon or class you’d like to watch, and it shows as Next up.</p></section>'}</main>`;
+}
+
+// Her plan in runs: FI classes of one course next to each other are one run; anything else is its own.
+function planGroups(plan) {
+  const out = [];
+  for (const e of plan) {
+    const g = out.at(-1), k = e.data.kind === 'fi' ? e.data.fi?.course || e.data.course : null;
+    if (g && k && g.key === k) g.list.push(e); else out.push({ key: k, list: [e] });
+  }
+  return out.map((g) => g.list);
+}
+
+// ---------- FI's class list (B3) ----------
+
+const fiTestament = (c) => { const b = c.classes.flatMap((k) => k.passages)[0]?.book; return b && bible.NT.some(([x]) => x === b) ? 'nt' : 'ot'; };
+// Her entry for one FI class: { done, planned } (by the class it was picked from, or its title and session).
+function fiStatus(cx, course, n) {
+  const hit = cx.entries.filter((e) => e.data.kind === 'fi' && ((e.data.fi?.course === course.id && e.data.fi.n === n) || (!e.data.fi && e.data.course === course.title && Number(e.data.session) === n)));
+  return { done: hit.find((e) => e.data.status === 'done') || null, planned: hit.find((e) => e.data.status === 'planned') || null };
+}
+const fiLeft = (cx, course) => course.classes.filter((k) => { const s = fiStatus(cx, course, k.n); return !s.done && !s.planned; });
+
+// The courses, Old or New Testament, each one row with how many she has watched; a search box.
+const fiWaitH = () => `<main class="screen">${listNoteH('fi') || '<p class="muted">Getting FI’s class list…</p>'}</main>`;
+export function fiListHtml(v, cx) {
+  if (!fiList) return fiWaitH();
+  const t = v.testament || 'ot', q = (v.q || '').trim().toLowerCase();
+  const list = fiList.filter((c) => (q ? c.title.toLowerCase().includes(q) || c.classes.some((k) => k.passages.some((p) => p.book.toLowerCase().startsWith(q))) : fiTestament(c) === t));
+  return `<main class="screen">
+    <label class="stack"><span class="label">Find a course</span><input class="input" id="fiSearch" type="search" value="${escH(v.q || '')}" autocomplete="off" placeholder="A course or a book, like Romans"></label>
+    ${q ? '' : `<div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="fiT" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>`}
+    <section class="card">${list.map((c) => { const watched = c.classes.filter((k) => fiStatus(cx, c, k.n).done).length; return `<button class="evrow" data-act="fiCourse" data-id="${escH(c.id)}"><span class="what">${escH(c.title)}<div class="muted small" style="font-weight:400">${escH(sd.speakerName(c.instructor))} · ${watched} of ${c.classes.length} watched</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('') || '<p class="muted" style="margin:0">None found.</p>'}</section>
+    <p class="muted small">FI Online’s classes, with each one’s verses. Tapping a class fills it in for you to check.</p></main>`;
+}
+// One course: Plan the whole course, then its classes in order, ✓ on the ones she watched.
+export function fiCourseHtml(v, cx) {
+  if (!fiList) return fiWaitH();
+  const c = fiList.find((x) => x.id === v.course);
+  if (!c) return '<main class="screen"><p class="muted">Not found.</p></main>';
+  const left = fiLeft(cx, c), next = c.classes.find((k) => !fiStatus(cx, c, k.n).done);
+  return `<main class="screen">
+    <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div></div>
+      ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
+      ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}</section>
+    <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
+      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section></main>`;
+}
+// Fills the form from one class; everything stays hers to change.
+function fillFromFi(f, c, k) {
+  Object.assign(f, { kind: 'fi', course: c.title, session: String(k.n), sessions: String(c.classes.length), speaker: { ...c.instructor }, passages: k.passages.map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), note: f.note || k.about, fi: { course: c.id, n: k.n, sure: k.sure !== false } });
 }
 
 // One entry as a row: "“The Book of Ruth” · Sermon", the speaker and congregation, the
@@ -45,7 +149,7 @@ export function bibleBarHtml(cx) {
 export function entryRowHtml(e, cx) {
   const d = e.data;
   const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
-  const days = [d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
+  const days = [d.status === 'planned' ? 'Planned' : '', d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
   const title = d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d);
   return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}"><span class="what">${escH(title)} <span class="muted small" style="font-weight:400">· ${escH(sd.STUDY_KINDS[d.kind])}</span>
     ${who ? `<div class="muted small" style="font-weight:400">${escH(who)}</div>` : ''}
@@ -56,20 +160,21 @@ export function entryRowHtml(e, cx) {
 // A tile that opens its own page (the app's data-to, the prototype's data-go).
 const tileH = (to, ic, title, sub, tint) => `<button class="tile ${tint}" data-act="go" data-go="${to}" data-to="${to}">${icon(ic, 32)}<span>${escH(title)}</span><span class="small">${escH(sub)}</span></button>`;
 
-// Bible study's front page (Jen, Nov 30: tiles, never a long page): the one main tap, then
-// Books, My study, Speakers and Progress, each its own page.
+// Bible study's front page (Jen, Nov 30: tiles, never a long page): the one main card, then
+// My plan, Books, My study, Speakers and Progress, each its own page.
 export function bibleHtml(v, cx) {
   const m = cx.studied, n = bible.nextChapter(m), last = bible.lastStudied(m), tot = bible.totals(m);
-  const mine = cx.entries.filter((e) => e.data.status !== 'planned').length;
+  const mine = sd.shownEntries(cx.entries, {}).length, plan = sd.plannedEntries(cx.entries);
   const count = (k) => cx.entries.filter((e) => e.data.status !== 'planned' && e.data.kind === k).length;
   const heard = new Set(cx.entries.map((e) => e.data.speaker?.id).filter(Boolean)).size;
   return `<main class="screen">
     <section class="card stack"><p class="label">Log today’s study</p>
-      ${last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
+      ${plan.length ? nextUpH(plan[0], cx) : last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
       ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
       <button class="btn main" data-act="sNew" data-k="own" data-b="${escH(n.book)}" data-c="${n.ch}">Log independent study</button>
       <p class="muted small" style="margin:0">Next chapter: <strong>${escH(bible.chapterName(n.book, n.ch))}</strong>. Independent study starts with it, and you can change it.</p>` : ''}</section>
     <div class="tiles worktiles">
+      ${tileH('studyPlan', 'calendar', 'My plan', plan.length ? `${plan.length} planned` : 'Sermons and classes to watch', 't-yellow')}
       ${tileH('bibleBooks', 'book', 'Books', `${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)} chapters`, 't-purple')}
       ${tileH('studyList', 'list', 'My study', mine ? `${mine} recorded` : 'Sermons, classes, yours', 't-teal')}
       ${tileH('studySpeakers', 'chat', 'Speakers', heard ? `${heard} heard` : 'Ministers and more', 't-yellow')}
@@ -87,16 +192,42 @@ function sectionStripH(sec, m, open, act) {
 const bookTileH = (b, c, m, act = 'bibleBook', note = '') => { const d = bible.doneIn(m, b); return `<button class="${d === c ? 'done' : ''}" data-act="${act}" data-b="${escH(b)}">${escH(b)}<span class="small">${note || (d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`)}</span></button>`; };
 const bookRowH = (b, c, m) => { const d = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${escH(b)}" style="padding-left:1rem"><span class="what">${escH(b)}</span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; };
 
+// ---------- Chapters and verses (Jen, Nov 30) ----------
+// Tapping a chapter highlights it, and its verses open right under the row that chapter is on,
+// already highlighted; tapping a verse takes it off or puts it back. A whole chapter (or book)
+// is every verse. The grid packs densely, so the chapters after the tapped one fill out its row
+// and the verses sit under that row.
+const allV = (book, ch) => Array.from({ length: bible.versesOf(book, ch) }, (_, i) => i + 1);
+// The verses of a chapter in studied() output, as a Set.
+const studiedVerses = (m, book, ch) => (m[book]?.chapters.includes(ch) ? new Set(allV(book, ch)) : new Set(m[book]?.parts?.[ch] || []));
+// o: { book, have(ch) → Set of verses, open, act, vAct, allAct, offAct, canEdit }
+function chGridH(o) {
+  const out = [], max = bible.chaptersOf(o.book);
+  for (let c = 1; c <= max; c++) {
+    const n = bible.versesOf(o.book, c), h = o.have(c).size, st = h >= n ? 'true' : h ? 'mixed' : 'false';
+    out.push(`<button class="chip${st === 'mixed' ? ' part' : ''}${o.open === c ? ' open' : ''}" data-act="${o.act}" data-c="${c}" aria-pressed="${st}" aria-expanded="${o.open === c}" aria-label="${escH(bible.chapterName(o.book, c))}${st === 'mixed' ? `, ${h} of ${n} verses` : ''}">${c}</button>`);
+    if (o.open === c) out.push(versesH(o, c));
+  }
+  return `<div class="chgrid">${out.join('')}</div>`;
+}
+function versesH(o, c) {
+  const have = o.have(c), n = bible.versesOf(o.book, c), name = bible.chapterName(o.book, c);
+  return `<div class="vpanel" role="group" aria-label="Verses of ${escH(name)}"><p style="margin:0"><strong>${escH(name)}</strong> · ${have.size >= n ? `all ${n} verses` : `${have.size} of ${n} verses`}</p>
+    <div class="vgrid">${allV(o.book, c).map((x) => `<button class="chip" data-act="${o.vAct}" data-c="${c}" data-v="${x}" aria-pressed="${have.has(x)}" aria-label="${escH(name)}:${x}"${o.canEdit ? '' : ' disabled'}>${x}</button>`).join('')}</div>
+    ${o.canEdit ? `<span class="muted small">Tap a verse to take it off or put it back.</span>
+    <div class="row">${have.size < n ? `<button class="btn2" data-act="${o.allAct}" data-c="${c}">Every verse</button>` : ''}${have.size ? `<button class="btn2" data-act="${o.offAct}" data-c="${c}">Take ${escH(name)} off</button>` : ''}</div>` : ''}</div>`;
+}
+
 // Books: the Testament toggle and its parts as strips, one open at a time; a book's chapters.
 export function booksHtml(v, cx) {
   const m = cx.studied, cur = v.book;
   if (cur) {
-    const set = new Set(m[cur]?.chapters || []), max = bible.chaptersOf(cur);
+    const full = bible.doneIn(m, cur), part = Object.keys(m[cur]?.parts || {}).length, max = bible.chaptersOf(cur);
     const ins = cx.entries.filter((e) => e.data.status !== 'planned' && sd.isKept(e) && sd.covers(e.data.passages, cur));
-    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ Books</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${set.size} of ${max} chapters</div></div></div>
+    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ ${v.bookBack === 'studyList' ? 'My study' : 'Books'}</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${full} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
       ${v.ask ? askHtml(v.ask) : ''}
-      <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="bibleCh" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="${escH(bible.chapterName(cur, c))}">${c}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">Tap a chapter to mark it studied today. Tap again to unmark.</p>
+      ${chGridH({ book: cur, have: (c) => studiedVerses(m, cur, c), open: v.openCh, act: 'bibleCh', vAct: 'bibleV', allAct: 'bibleChAll', offAct: 'bibleChOff', canEdit: cx.canEdit })}
+      <p class="muted small" style="margin:0">${cx.canEdit ? 'Tap a chapter to mark it studied today and see its verses. A half-filled chapter has only some verses.' : 'Tap a chapter to see its verses.'}</p>
       ${cx.canEdit ? '<div class="row"><button class="btn2" data-act="bibleBookAll">Mark entire book</button><button class="btn2" data-act="bibleBookClear">Clear book</button></div>' : ''}</section>
       ${ins.length ? `<section class="card"><p class="label">Studied in</p>${ins.map((e) => entryRowHtml(e, cx)).join('')}</section>` : ''}</main>`;
   }
@@ -109,31 +240,43 @@ export function booksHtml(v, cx) {
     }).join('')}</section></main>`;
 }
 
-// My study: what she recorded, newest first, ten at a time; Earlier study folded into one strip.
-// My study (everything), or one kind: Sermons, FI classes. FI classes are grouped by class,
-// one strip each ("Fundamentals of Belief · sessions 1 to 4"), opening to its sessions.
-export function studyListHtml(v, cx) {
-  const all = sd.doneEntries(cx.entries, {}), list = v.kind ? all.filter((e) => e.data.kind === v.kind) : all, shown = list.slice(0, v.listN || 10);
-  const earlier = v.kind ? [] : sd.earlierEntries(cx.marks);
-  if (v.kind === 'fi') return classesHtml(v, cx, list);
-  return `<main class="screen">
-    ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'own' ? 'own' : 'sermon'}">${icon('plus', 22)} ${v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : v.kind === 'own' ? 'Log independent study' : 'Log FI class or sermon'}</button>` : ''}
-    ${list.length ? `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>` : `<section class="card"><p class="muted" style="margin:0">${v.kind === 'sermon' ? 'No sermons yet. Each one you watch shows here, newest first.' : 'Nothing recorded yet. Sermons, FI classes and your independent study show here, newest first.'}</p></section>`}
-    ${earlier.length ? `<section class="card"><button class="evrow" data-act="studyEarlier" aria-expanded="${!!v.earlierOpen}"><span class="what">Earlier study<div class="muted small" style="font-weight:400">Chapters you marked before, in ${earlier.length} book${earlier.length === 1 ? '' : 's'}</div></span><span class="chev" style="transform:rotate(${v.earlierOpen ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
-      ${v.earlierOpen ? `<div class="bookgrid">${earlier.map((e) => { const p = e.data.passages[0]; return bookTileH(p.book, bible.chaptersOf(p.book), { [p.book]: { chapters: p.chapters } }, 'bibleBook', sd.chaptersText(p.book, p.chapters)); }).join('')}</div>` : ''}</section>` : ''}</main>`;
+// My study (everything), or one kind: Sermons, FI classes. Earlier study and chapter taps show
+// only what no sermon, class or typed study shows (B2 review: worked out, never written).
+// Search (B2): by title, speaker, congregation, book or note, as she types.
+const qKey = (v) => (v.kind ? 'q_' + v.kind : 'q'); // each page keeps its own search
+const listOf = (v, cx) => sd.shownEntries(cx.entries, {}).filter((e) => !v.kind || e.data.kind === v.kind);
+export function studyFoundHtml(v, cx) {
+  const q = (v[qKey(v)] || '').trim(), list = listOf(v, cx).filter((e) => sd.matchEntry(e, q));
+  if (v.kind === 'fi') return classGroupsH(v, cx, list, q);
+  const shown = list.slice(0, v.listN || 10);
+  if (!list.length) return `<section class="card"><p class="muted" style="margin:0">${q ? 'None found.' : v.kind === 'sermon' ? 'No sermons yet. Each one you watch shows here, newest first.' : 'Nothing recorded yet. Sermons, FI classes and your independent study show here, newest first.'}</p></section>`;
+  return `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>`;
 }
+export function studyListHtml(v, cx) {
+  const list = listOf(v, cx), earlier = v.kind ? [] : shownEarlier(cx);
+  const add = v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : 'Log FI class or sermon';
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} ${add}</button>` : ''}
+    ${v.kind === 'fi' ? `<button class="btn2" data-act="fiOpen" data-from="list">${icon('cap', 22)} FI’s class list</button>` : ''}
+    ${list.length > 3 || v[qKey(v)] ? `<label class="stack"><span class="label">Search</span><input class="input" id="sSearch" type="search" value="${escH(v[qKey(v)] || '')}" autocomplete="off" placeholder="A title, speaker, place, book or note"></label>` : ''}
+    <div id="sFound">${studyFoundHtml(v, cx)}</div>
+    ${earlier.length ? `<section class="card"><button class="evrow" data-act="studyEarlier" aria-expanded="${!!v.earlierOpen}"><span class="what">Earlier study<div class="muted small" style="font-weight:400">Chapters you marked before, in ${earlier.length} book${earlier.length === 1 ? '' : 's'}</div></span><span class="chev" style="transform:rotate(${v.earlierOpen ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
+      ${v.earlierOpen ? `<div class="bookgrid">${earlier.map((e) => { const p = e.data.passages[0]; return bookTileH(p.book, bible.chaptersOf(p.book), { [p.book]: { chapters: p.chapters } }, 'bibleBook', sd.chaptersText(p.book, p.chapters, p.parts)); }).join('')}</div>` : ''}</section>` : ''}</main>`;
+}
+// Earlier study books still shown (a chapter a sermon covers shows under the sermon instead).
+const shownEarlier = (cx) => sd.shownEntries(cx.entries, cx.marks).filter((e) => e.earlier);
 
-function classesHtml(v, cx, list) {
+// FI classes: each class one strip ("Fundamentals of Belief · sessions 1 to 4"), opening to its sessions.
+function classGroupsH(v, cx, list, q) {
   const groups = new Map();
   for (const e of list) { const k = e.data.course || 'FI class'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   const sess = (es) => { const n = es.map((e) => e.data.session).filter((x) => x != null).sort((a, b) => a - b); return n.length ? (n.length === 1 ? `session ${n[0]}` : `sessions ${n.join(', ')}`) : `${es.length} watched`; };
-  return `<main class="screen">
-    ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="fi">${icon('plus', 22)} Log an FI class</button>` : ''}
-    ${groups.size ? `<section class="card">${[...groups].map(([course, es]) => {
-      const open = v.courseOpen === course;
-      return `<button class="evrow" data-act="studyCourse" data-c="${escH(course)}" aria-expanded="${open}"><span class="what">${escH(course)}<div class="muted small" style="font-weight:400">${escH(sess(es))} · last ${escH(dayInTextH(cx, es[0].data.done))}</div></span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
-        ${open ? [...es].sort((a, b) => (a.data.session ?? 0) - (b.data.session ?? 0)).map((e) => entryRowHtml(e, cx)).join('') : ''}`;
-    }).join('')}</section>` : '<section class="card"><p class="muted" style="margin:0">No FI classes yet. Each class shows here with its sessions.</p></section>'}</main>`;
+  if (!groups.size) return `<section class="card"><p class="muted" style="margin:0">${q ? 'None found.' : 'No FI classes yet. Each class shows here with its sessions.'}</p></section>`;
+  return `<section class="card">${[...groups].map(([course, es]) => {
+    const open = v.courseOpen === course || (q && groups.size === 1);
+    return `<button class="evrow" data-act="studyCourse" data-c="${escH(course)}" aria-expanded="${!!open}"><span class="what">${escH(course)}<div class="muted small" style="font-weight:400">${escH(sess(es))} · last ${escH(dayInTextH(cx, es[0].data.done))}</div></span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
+      ${open ? [...es].sort((a, b) => (a.data.session ?? 0) - (b.data.session ?? 0)).map((e) => entryRowHtml(e, cx)).join('') : ''}`;
+  }).join('')}</section>`;
 }
 
 // Progress: the totals, each Testament and each part of the Bible.
@@ -152,7 +295,7 @@ const dayInTextH = (cx, iso) => { const l = cx.dayLabel(iso); return /^(Today|To
 function askHtml(a) {
   const e = a.entries[0], d = e.data;
   const what = `“${sd.entryTitle(d)}” (${sd.STUDY_KINDS[d.kind].toLowerCase()}${d.done ? ', ' + mdy(d.done) : ''})${a.entries.length > 1 ? ` and ${a.entries.length - 1} more` : ''}`;
-  const name = a.ch ? bible.chapterName(a.book, a.ch) : a.book;
+  const name = a.ch ? bible.chapterName(a.book, a.ch) + (a.v ? ':' + a.v : '') : a.book;
   return `<div class="note stack" role="alert"><p style="margin:0">${a.ch ? `${escH(name)} is part of` : `Parts of ${escH(name)} are in`} <strong>${escH(what)}</strong>.</p>
     <div class="row"><button class="btn2" data-act="sOpen" data-id="${escH(e.id)}">Open it</button><button class="btn2" data-act="sAskTake">${a.ch ? `Take ${escH(name)} off it` : `Clear ${escH(name)} anyway`}</button><button class="btn2" data-act="sAskNo">No thanks</button></div></div>`;
 }
@@ -164,7 +307,7 @@ export function newForm(kind, today) {
 }
 export function formFromEntry(e) {
   const d = e.data;
-  return { ...newForm(d.kind, d.done), ...d, id: e.id, session: d.session ?? '', sessions: d.sessions ?? '', given: d.given || '', done: d.done || '', passages: (d.passages || []).map((p) => ({ book: p.book, chapters: [...p.chapters] })), ui: { congText: '', spText: '', askCong: false, pick: null } };
+  return { ...newForm(d.kind, d.done), ...d, id: e.id, session: d.session ?? '', sessions: d.sessions ?? '', given: d.given || '', done: d.done || '', passages: (d.passages || []).map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), ui: { congText: '', spText: '', askCong: false, pick: null } };
 }
 
 // The suggestions under the Congregation box.
@@ -194,7 +337,7 @@ function speakerBoxHtml(f, cx) {
       ${f.ui.askCong ? whichCongHtml(f, cx) : ''}</div>`;
   }
   return `<label class="stack"><span class="label">${label} (optional)</span><input class="input" id="sSpText" value="${escH(f.ui.spText)}" autocomplete="off" placeholder="Type a first or last name"></label>
-    <div id="sSpList">${speakerListHtml(f, cx)}</div>`;
+    <div id="sSpList">${speakerListHtml(f, cx)}</div>${listNoteH('cogwa')}`;
 }
 // Speaker first: Which congregation? His congregations as chips.
 function whichCongHtml(f, cx) {
@@ -208,52 +351,62 @@ function congBoxHtml(f, cx) {
     <div id="sCongList">${congListHtml(f, cx)}</div>`;
 }
 
-// Books and chapters: what's on the entry, and the picker.
 // Books and chapters on the form: what's chosen, and a button to the picker (its own page).
 const chosenH = (f) => (f.passages.length ? `<div class="row">${sd.sortPassages(f.passages).map((x) => `<button class="chip" data-act="sPassOpen" data-b="${escH(x.book)}" aria-pressed="true">${escH(sd.passagesText([x]))}</button><button class="chip" data-act="sPassDel" data-b="${escH(x.book)}" aria-label="Take ${escH(x.book)} off">✕</button>`).join('')}</div>` : '<p class="muted small" style="margin:0">None yet.</p>');
 function passagesHtml(f) {
-  return `<div class="stack"><span class="label">Books and chapters</span>${chosenH(f)}<button class="btn2" data-act="sPickOpen">${icon('plus', 20)} ${f.passages.length ? 'Add or change' : 'Add books or chapters'}</button></div>`;
+  return `<div class="stack"><span class="label">Books, chapters and verses</span>${chosenH(f)}<button class="btn2" data-act="sPickOpen">${icon('plus', 20)} ${f.passages.length ? 'Add or change' : 'Add books or chapters'}</button></div>`;
 }
-// The picker: the parts of the Bible as strips, a part's books as tiles, a book's chapter grid.
+// The picker: the parts of the Bible as strips, a part's books as tiles, a book's chapter grid
+// with its verses under the tapped chapter's row.
 export function pickHtml(f) {
   const p = f.ui.pick || { testament: 'ot' };
-  const mk = Object.fromEntries(f.passages.map((x) => [x.book, { chapters: x.chapters }]));
+  const mk = Object.fromEntries(f.passages.map((x) => [x.book, x]));
   if (!p.book) {
     return `<main class="screen"><section class="card stack"><p class="label" style="margin:0">Chosen</p>${chosenH(f)}</section>
       <div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="sPickT" data-t="${id}" aria-pressed="${(p.testament || 'ot') === id}">${l}</button>`).join('')}</div>
       <section class="card">${bible.SECTIONS.filter((x) => x.testament === (p.testament || 'ot')).map((sec) => {
-        const tiles = `<div class="bookgrid">${sec.books.map(([b, c]) => bookTileH(b, c, mk, 'sPickBook', mk[b] ? sd.chaptersText(b, mk[b].chapters) : `${c} ch.`)).join('')}</div>`;
+        const tiles = `<div class="bookgrid">${sec.books.map(([b, c]) => bookTileH(b, c, mk, 'sPickBook', mk[b] ? sd.chaptersText(b, mk[b].chapters, mk[b].parts) : `${c} ch.`)).join('')}</div>`;
         if (sec.books.length === 1) return tiles;
         const open = p.section === sec.id;
         return `<button class="evrow" data-act="sPickSec" data-s="${sec.id}" aria-expanded="${open}"><span class="what">${escH(sec.name)}</span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>${open ? tiles : ''}`;
       }).join('')}</section>
       <button class="btn main" data-act="sPickDone">Done</button></main>`;
   }
-  const max = bible.chaptersOf(p.book), have = new Set(f.passages.find((x) => x.book === p.book)?.chapters || []);
-  return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="sPickBook" data-b="">‹ Books</button><div style="text-align:right;flex:1"><strong>${escH(p.book)}</strong><div class="muted small">${have.size} of ${max} chapters</div></div></div>
-    <button class="btn2" data-act="sPickWhole">${have.size === max ? 'Whole book ✓' : 'Whole book'}</button>
-    <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="sPickCh" data-c="${c}" aria-pressed="${have.has(c)}" aria-label="${escH(bible.chapterName(p.book, c))}">${c}</button>`).join('')}</div></section>
+  const max = bible.chaptersOf(p.book), mine = mk[p.book], whole = mine?.chapters.length || 0, part = new Set((mine?.parts || []).map((r) => r.ch)).size;
+  return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="sPickBook" data-b="">‹ Books</button><div style="text-align:right;flex:1"><strong>${escH(p.book)}</strong><div class="muted small">${whole} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
+    <button class="btn2" data-act="sPickWhole">${whole === max ? 'Whole book ✓' : 'Whole book'}</button>
+    ${chGridH({ book: p.book, have: (c) => sd.versesIn(f.passages, p.book, c), open: p.openCh, act: 'sPickCh', vAct: 'sPickV', allAct: 'sPickChAll', offAct: 'sPickChOff', canEdit: true })}
+    <p class="muted small" style="margin:0">Tap a chapter to add it; its verses open under its row. Tap a verse to take it off or put it back.</p></section>
     <button class="btn main" data-act="sPickDone">Done</button></main>`;
 }
 
 export function studyFormHtml(f, cx, msg = '') {
   const kinds = [['sermon', 'Sermon'], ['fi', 'FI class']]; // independent study has its own button, so no choice here
-  const doneLabel = f.kind === 'own' ? 'Studied on' : 'Watched on';
+  const doneLabel = f.ui.check ? 'When?' : f.kind === 'own' ? 'Studied on' : 'Watched on', planned = f.status === 'planned';
+  const doneBox = `<label class="stack"><span class="label">${doneLabel}</span><input class="input" type="date" data-sf="done" value="${escH(f.done)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>`;
+  // Check it and save (B3): I watched it on a planned one shows the same form, When? at the top.
+  const missing = f.ui.check ? [f.kind === 'fi' && !f.speaker ? 'No instructor yet.' : '', f.kind === 'fi' && !f.session ? 'No session number yet.' : '', !f.passages.length ? 'No verses yet.' : ''].filter(Boolean) : [];
   return `<main class="screen">
-    ${f.kind === 'own' ? '' : `<div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>`}
+    ${f.ui.check ? `<section class="card note stack" style="margin:0"><strong>Check it and save</strong><span>Change anything that’s wrong or missing, then Save as watched.</span>${missing.length ? `<span>${escH(missing.join(' '))} You can add it, or save without it.</span>` : ''}</section>${doneBox}` : ''}
+    ${f.kind === 'own' ? '' : `<div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>
+      ${f.ui.check ? '' : `<div class="row seg" role="group" aria-label="Watched or planned?"><button class="chip" data-act="sStatus" data-v="done" aria-pressed="${!planned}">I watched it</button><button class="chip" data-act="sStatus" data-v="planned" aria-pressed="${planned}">Planned</button></div>`}`}
+    ${f.kind === 'fi' ? (f.fi ? `<section class="card note stack" style="margin:0"><span>Filled in from FI’s list. Check it and change anything that’s wrong or missing.</span>${f.fi.sure === false ? '<strong>Worked out from the class description. Please check the verses.</strong>' : ''}<button class="btn2" data-act="fiOpen" data-from="form">Pick another class</button></section>`
+      : `<button class="btn2" data-act="fiOpen" data-from="form">${icon('cap', 22)} Pick from FI’s list</button>`) : ''}
     ${f.kind === 'sermon' ? `<label class="stack"><span class="label">Title (optional)</span><input class="input" data-sf="title" value="${escH(f.title)}" autocomplete="off" placeholder="For example The Book of Ruth"></label>
       ${congBoxHtml(f, cx)}${speakerBoxHtml(f, cx)}` : ''}
     ${f.kind === 'fi' ? `<label class="stack"><span class="label">Class title (optional)</span><input class="input" data-sf="course" value="${escH(f.course)}" autocomplete="off" placeholder="For example Fundamentals of Belief"></label>
       <div class="row" style="align-items:end;flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Session</span><input class="input" data-sf="session" type="number" inputmode="numeric" min="1" value="${escH(f.session)}" placeholder="3"></label><span style="padding-bottom:0.8rem">of</span><label class="stack" style="flex:1"><span class="label">How many (optional)</span><input class="input" data-sf="sessions" type="number" inputmode="numeric" min="1" value="${escH(f.sessions)}" placeholder="8"></label></div>
       ${speakerBoxHtml(f, cx)}` : ''}
     ${f.kind === 'own' ? `<label class="stack"><span class="label">Topic (optional)</span><input class="input" data-sf="topic" value="${escH(f.topic)}" autocomplete="off" placeholder="For example Faith"></label>` : ''}
-    <label class="stack"><span class="label">${doneLabel}</span><input class="input" type="date" data-sf="done" value="${escH(f.done)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>
+    ${planned || f.ui.check ? '' : doneBox}
     ${passagesHtml(f)}
     ${f.ui.more || f.given || f.note ? `${f.kind !== 'own' ? `<label class="stack"><span class="label">Given on (optional)</span><input class="input" type="date" data-sf="given" value="${escH(f.given)}" max="${cx.today}"><span class="muted small">The day it was given, if you know it. It can be years ago.</span></label>` : ''}
     <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-sf="note" rows="3" style="min-height:5.5rem;padding:0.6rem">${escH(f.note)}</textarea></label>`
       : `<button class="evrow" data-act="sMore" aria-expanded="false"><span class="what">${f.kind === 'own' ? 'Add a note' : 'Add a note or the day it was given'}</span><span class="chev" style="transform:rotate(90deg)">${icon('chevron')}</span></button>`}
     ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
-    <button class="btn main" data-act="sSave">Save</button>
+    ${planned && f.id && cx.canEdit ? `<button class="btn main" data-act="sCheck">${icon('check', 22)} I watched it</button><button class="btn2" data-act="sSave">Save to my plan</button>`
+      : `<button class="btn main" data-act="sSave">${f.ui.check ? 'Save as watched' : planned ? 'Save to my plan' : 'Save'}</button>`}
+    ${f.id && !planned && !f.ui.check && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
     ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
     <button class="btn2" data-act="sCancel">Cancel</button></main>`;
 }
@@ -342,7 +495,7 @@ export function speakersHtml(v, cx) {
     <div class="row seg" role="group" aria-label="Show">${[['speakers', 'Speakers'], ['congs', 'Congregations']].map(([id, l]) => `<button class="chip" data-act="spTab" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
     <label class="stack"><span class="label">Search</span><input class="input" id="spSearch" value="${escH(v.q || '')}" autocomplete="off" placeholder="${t === 'congs' ? 'A city or state' : 'A first or last name'}"></label>
     ${cx.canEdit ? `<button class="btn2" data-act="${t === 'congs' ? 'cgNew' : 'spNew'}">${icon('plus', 22)} Add a ${t === 'congs' ? 'congregation' : 'speaker'}</button>` : ''}
-    <section class="card" id="spFound">${speakersFoundHtml({ ...v, tab: t }, cx)}</section>
+    ${listNoteH('cogwa')}<section class="card" id="spFound">${speakersFoundHtml({ ...v, tab: t }, cx)}</section>
     <p class="muted small">COGWA’s ministers and congregations come with Lifehack. Add elders, deacons and anyone else as you hear them.</p></main>`;
 }
 
@@ -359,6 +512,8 @@ export function studyInput(e, io) {
   if (s.sSpk && t.id === 'spCongText') { s.sSpk.ui.congText = t.value; box('spCongList', spCongListHtml(s.sSpk, studyCx(io))); return true; }
   if (s.sCong && ds.cgf === 'state') { const out = t.value === '-'; s.sCong.state = out ? '' : t.value; s.sCong.country = out ? (s.sCong.country === 'US' ? '' : s.sCong.country) : 'US'; io.render(); return true; }
   if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
+  if (t.id === 'sSearch') { const v = (s.sv ||= {}), kind = { studySermons: 'sermon', studyClasses: 'fi' }[s.screen] || null; v[qKey({ kind })] = t.value; v.listN = 10; box('sFound', studyFoundHtml({ ...v, kind }, studyCx(io))); return true; }
+  if (t.id === 'fiSearch') { s.fiv.q = t.value; io.render(); document.getElementById('fiSearch')?.focus(); return true; }
   if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
   return false;
 }
@@ -369,27 +524,52 @@ async function saveQuick(io, book, chs) {
   const t = sd.quickTap(io.entries(), io.today(), book, chs);
   return io.save('study', t.id, t.data);
 }
-// Takes chapters off quick-tap entries and the Phase 6 record (her Earlier study), and,
-// when asked, off the entries she typed in too. Returns a function that puts it all back.
-async function takeOff(io, book, chs, kept = []) {
+// Takes chapters (or, with verses, some verses of one chapter) off quick-tap entries and her
+// Earlier study, and, when asked, off entries she typed in too, so it really is unmarked. An
+// Earlier study chapter that keeps some verses has them kept in a chapter-tap entry on the day it
+// was marked (the Phase 6 record holds whole chapters only); the record is emptied, never deleted.
+// Returns a function that puts it all back.
+async function takeOff(io, book, chs, verses = null, kept = []) {
   const back = [];
-  for (const e of io.entries().filter((x) => x.data.status !== 'planned' && chs.some((c) => sd.covers(x.data.passages, book, c)) && (!sd.isKept(x) || kept.includes(x.id)))) {
-    back.push(['study', e.id, e.data]);
-    const passages = sd.removeChapters(e.data.passages, book, chs);
-    if (!passages.length && !sd.isKept(e)) await io.remove('study', e.id);
-    else await io.save('study', e.id, { ...e.data, passages });
+  for (const ch of chs) {
+    const vs = verses || allV(book, ch);
+    for (const e of io.entries().filter((x) => x.data.status !== 'planned' && vs.some((v) => sd.covers(x.data.passages, book, ch, v)) && (!sd.isKept(x) || kept.includes(x.id)))) {
+      back.push(['study', e.id, e.data]);
+      const passages = sd.setVerses(e.data.passages, book, ch, [...sd.versesIn(e.data.passages, book, ch)].filter((v) => !vs.includes(v)));
+      if (!passages.length && !sd.isKept(e)) await io.remove('study', e.id);
+      else await io.save('study', e.id, { ...e.data, passages });
+    }
+    const mk = io.marks()[book];
+    if (mk?.chapters.includes(ch)) {
+      back.push(['mark', book, mk]);
+      await io.saveMark(book, bible.setChapters(mk, book, [ch], false, mk.last?.date || io.today()));
+      const rest = allV(book, ch).filter((v) => !vs.includes(v));
+      if (rest.length) {
+        const t = sd.quickVerses(io.entries(), mk.last?.date || io.today(), book, ch, rest);
+        const was = t.id ? io.entries().find((x) => x.id === t.id)?.data : null;
+        back.push(['study', await io.save('study', t.id, t.data), was]);
+      }
+    }
   }
-  const mk = io.marks()[book];
-  if (mk && mk.chapters.some((c) => chs.includes(c))) {
-    back.push(['mark', book, mk]);
-    await io.saveMark(book, bible.setChapters(mk, book, chs, false, mk.last?.date || io.today())); // emptied, never deleted
-  }
-  return async () => { for (const [k, id, d] of back) await (k === 'mark' ? io.saveMark(id, d) : io.save('study', id, d)); };
+  return async () => { for (const [k, id, d] of back.reverse()) await (k === 'mark' ? io.saveMark(id, d) : d ? io.save('study', id, d) : io.remove('study', id)); };
 }
+// Unmarking on a book's page: asked first when an entry she typed in has it.
+async function unmark(io, v, book, ch, verse) {
+  const h = sd.holders(io.entries(), io.marks(), book, ch, verse);
+  if (h.kept.length) { v.ask = { book, ch, v: verse, entries: h.kept }; io.render(); return; }
+  const undo = await takeOff(io, book, ch == null ? allChs(book) : [ch], verse ? [verse] : null);
+  if (ch != null && !verse) v.openCh = null;
+  io.render();
+  const name = ch == null ? book : bible.chapterName(book, ch) + (verse ? ':' + verse : '');
+  io.undo(ch == null ? `Cleared ${book}.` : `Unmarked ${name}.`, async () => { await undo(); io.render(); });
+}
+const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
+// Where a form goes back to: the page she opened it from.
+const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const studyEditTaps = ['bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove'];
+export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 export async function studyAct(act, d, io) {
@@ -398,50 +578,61 @@ export async function studyAct(act, d, io) {
   switch (act) {
     // The Bible study page.
     case 'bibleTestament': v.testament = d.t; v.section = null; v.ask = null; io.render(); return true;
-    case 'bibleBook': v.book = d.b || null; v.ask = null; if (d.b) v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; io.go(d.b ? 'bibleBook' : 'bibleBooks'); return true;
+    case 'bibleBook': {
+      // Back goes where she came from: Books, or an Earlier study tile on My study.
+      if (d.b) { v.bookBack = s.screen === 'studyList' ? 'studyList' : 'bibleBooks'; v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; }
+      const back = v.bookBack || 'bibleBooks';
+      v.book = d.b || null; v.ask = null; v.openCh = null; io.go(d.b ? 'bibleBook' : back); return true;
+    }
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
     case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;
     case 'studyEarlier': v.earlierOpen = !v.earlierOpen; io.render(); return true;
     case 'bibleCh': {
-      const book = v.book, ch = Number(d.c), on = !(sd.studied(io.entries(), io.marks())[book]?.chapters || []).includes(ch);
+      // A chapter with nothing yet: marked studied today, its verses open. One with something:
+      // its verses open (or close), and nothing changes.
+      const book = v.book, ch = Number(d.c), has = studiedVerses(sd.studied(io.entries(), io.marks()), book, ch).size;
       v.ask = null;
-      if (on) { await saveQuick(io, book, [ch]); io.render(); return true; }
-      const h = sd.holders(io.entries(), io.marks(), book, ch);
-      if (h.kept.length) { v.ask = { book, ch, entries: h.kept }; io.render(); return true; }
-      const undo = await takeOff(io, book, [ch]);
-      io.render();
-      io.undo(`Unmarked ${bible.chapterName(book, ch)}.`, async () => { await undo(); io.render(); });
-      return true;
+      if (!has && io.canEdit()) { await saveQuick(io, book, [ch]); v.openCh = ch; io.render(); return true; }
+      v.openCh = v.openCh === ch ? null : ch; io.render(); return true;
     }
+    case 'bibleV': {
+      const book = v.book, ch = Number(d.c), vv = Number(d.v);
+      v.ask = null;
+      if (!studiedVerses(sd.studied(io.entries(), io.marks()), book, ch).has(vv)) {
+        const t = sd.quickVerses(io.entries(), io.today(), book, ch, [vv]);
+        await io.save('study', t.id, t.data); io.render(); return true;
+      }
+      await unmark(io, v, book, ch, vv); return true;
+    }
+    case 'bibleChAll': await saveQuick(io, v.book, [Number(d.c)]); v.ask = null; io.render(); return true;
+    case 'bibleChOff': v.ask = null; await unmark(io, v, v.book, Number(d.c), null); return true;
     case 'bibleBookAll': {
-      const book = v.book, all = Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
-      await saveQuick(io, book, all); v.ask = null; io.render(); io.toast(`Marked all of ${book} studied today.`); return true;
+      const book = v.book;
+      await saveQuick(io, book, allChs(book)); v.ask = null; io.render(); io.toast(`Marked all of ${book} studied today.`); return true;
     }
-    case 'bibleBookClear': {
-      const book = v.book, h = sd.holders(io.entries(), io.marks(), book, null);
-      if (h.kept.length) { v.ask = { book, ch: null, entries: h.kept }; io.render(); return true; }
-      const all = Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
-      const undo = await takeOff(io, book, all);
-      io.render(); io.undo(`Cleared ${book}.`, async () => { await undo(); io.render(); });
-      return true;
-    }
+    case 'bibleBookClear': v.ask = null; await unmark(io, v, v.book, null, null); return true;
     case 'sAskTake': {
       const a = v.ask; if (!a) return true;
-      const chs = a.ch ? [a.ch] : Array.from({ length: bible.chaptersOf(a.book) }, (_, i) => i + 1);
-      const undo = await takeOff(io, a.book, chs, a.entries.map((e) => e.id));
-      v.ask = null; io.render();
-      io.undo(a.ch ? `Took ${bible.chapterName(a.book, a.ch)} off.` : `Cleared ${a.book}.`, async () => { await undo(); io.render(); });
+      const undo = await takeOff(io, a.book, a.ch ? [a.ch] : allChs(a.book), a.v ? [a.v] : null, a.entries.map((e) => e.id));
+      v.ask = null; if (a.ch && !a.v) v.openCh = null; io.render();
+      io.undo(a.ch ? `Took ${bible.chapterName(a.book, a.ch)}${a.v ? ':' + a.v : ''} off.` : `Cleared ${a.book}.`, async () => { await undo(); io.render(); });
       return true;
     }
     case 'sAskNo': v.ask = null; io.render(); return true;
     // A sermon, an FI class or her own study.
-    case 'sNew': s.sForm = { ...newForm(['own', 'fi'].includes(d.k) ? d.k : 'sermon', io.today()), back: ['studyList', 'studySermons', 'studyClasses'].includes(s.screen) ? s.screen : 'bible' };
+    case 'sNew': s.sForm = { ...newForm(['own', 'fi'].includes(d.k) ? d.k : 'sermon', io.today()), back: BACKS.includes(s.screen) ? s.screen : 'bible' };
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker'].includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
     }
+    // I watched it (Next up, or a planned entry's form): Check it and save, When? on today.
+    case 'sWatch': case 'sCheck': {
+      if (act === 'sWatch') { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; }
+      Object.assign(s.sForm, { status: 'done', done: io.today() }); s.sForm.ui.check = true; s.sMsg = ''; io.go('studyEdit'); return true;
+    }
+    case 'sStatus': f.status = d.v === 'planned' ? 'planned' : 'done'; if (f.status === 'done' && !f.done) f.done = io.today(); io.render(); return true;
     case 'sKind': f.kind = d.k; if (d.k !== 'sermon') f.ui.askCong = false; io.render(); return true;
     case 'sPickCong': {
       const c = congById(cx(), d.id); f.cong = sd.congRef(c); f.ui.congText = '';
@@ -468,15 +659,25 @@ export async function studyAct(act, d, io) {
     case 'sMore': f.ui.more = true; io.render(); return true;
     case 'sPickT': f.ui.pick.testament = d.t; f.ui.pick.section = null; io.render(); return true;
     case 'sPickSec': f.ui.pick.section = f.ui.pick.section === d.s ? null : d.s; io.render(); return true;
-    case 'sPickBook': f.ui.pick.book = d.b || null; io.render(); return true;
+    case 'sPickBook': f.ui.pick.book = d.b || null; f.ui.pick.openCh = null; io.render(); return true;
     case 'sPassOpen': f.ui.pick = { testament: bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot', book: d.b }; io.go('studyPick'); return true;
+    // A chapter with nothing: added whole, its verses open under its row (all highlighted).
+    // One already added: its verses open or close.
     case 'sPickCh': {
       const b = f.ui.pick.book, c = Number(d.c);
-      f.passages = sd.covers(f.passages, b, c) ? sd.removeChapters(f.passages, b, [c]) : sd.addChapters(f.passages, b, [c]);
+      if (!sd.versesIn(f.passages, b, c).size) { f.passages = sd.addChapters(f.passages, b, [c]); f.ui.pick.openCh = c; }
+      else f.ui.pick.openCh = f.ui.pick.openCh === c ? null : c;
       io.render(); return true;
     }
+    case 'sPickV': {
+      const b = f.ui.pick.book, c = Number(d.c), x = Number(d.v), have = sd.versesIn(f.passages, b, c);
+      if (have.has(x)) have.delete(x); else have.add(x);
+      f.passages = sd.setVerses(f.passages, b, c, [...have]); io.render(); return true;
+    }
+    case 'sPickChAll': f.passages = sd.addChapters(f.passages, f.ui.pick.book, [Number(d.c)]); io.render(); return true;
+    case 'sPickChOff': f.passages = sd.removeChapters(f.passages, f.ui.pick.book, [Number(d.c)]); f.ui.pick.openCh = null; io.render(); return true;
     case 'sPickWhole': {
-      const b = f.ui.pick.book, max = bible.chaptersOf(b), all = Array.from({ length: max }, (_, i) => i + 1);
+      const b = f.ui.pick.book, max = bible.chaptersOf(b), all = allChs(b);
       const have = f.passages.find((x) => x.book === b)?.chapters.length || 0;
       f.passages = have === max ? sd.removeChapters(f.passages, b, all) : sd.addChapters(f.passages, b, all);
       io.render(); return true;
@@ -489,13 +690,15 @@ export async function studyAct(act, d, io) {
       if (r.error) { s.sMsg = r.error; io.render(); return true; }
       let data = { ...r.entry, at: Date.now() }, id = f.id;
       if (before?.quick && f.kind === 'own') data.quick = true;
+      if (data.status === 'planned') data.order = before?.status === 'planned' && typeof before.order === 'number' ? before.order : sd.nextOrder(io.entries());
       // A new independent study with no topic or note joins that day's taps (one entry a day).
       if (!before && data.kind === 'own' && !data.topic && !data.note) ({ id, data } = sd.joinDay(io.entries(), data));
       const existed = id ? io.entries().find((x) => x.id === id)?.data : null;
       id = await io.save('study', id, data);
       const back = f.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back);
       const was = before || existed;
-      io.undo(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
+      const what = before?.status === 'planned' && data.status === 'done' ? `Watched: ${sd.entryTitle(data)}.` : before ? 'Saved your changes.' : data.status === 'planned' ? `Added to your plan: ${sd.entryTitle(data)}.` : `Saved: ${sd.entryTitle(data)}.`;
+      io.undo(what, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
       return true;
     }
     case 'sRemove': {
@@ -505,6 +708,52 @@ export async function studyAct(act, d, io) {
       return true;
     }
     case 'sCancel': { const back = f?.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back); return true; }
+    // Her plan (B2).
+    case 'sPlanNew': s.sForm = { ...newForm('sermon', io.today()), status: 'planned', done: '', back: s.screen === 'studyPlan' ? 'studyPlan' : 'bible' }; s.sMsg = ''; io.go('studyEdit'); return true;
+    case 'sUp': case 'sDown': {
+      const x = sd.moveInPlan(io.entries(), d.id, act === 'sUp' ? -1 : 1);
+      if (x) await io.save('study', x.id, x.data);
+      io.render(); return true;
+    }
+    // It was the wrong one: back to her plan, first, keeping everything but Watched on.
+    case 'sToPlan': {
+      const e = io.entries().find((x) => x.id === f?.id); if (!e) return true;
+      const was = e.data, data = { ...was, status: 'planned', done: null, order: sd.firstOrder(io.entries()), at: Date.now() };
+      await io.save('study', e.id, data);
+      s.sForm = null; io.go('studyPlan');
+      io.undo(`Moved ${sd.entryTitle(data)} back to your plan.`, async () => { await io.save('study', e.id, was); io.render(); });
+      return true;
+    }
+    case 'listRetry': failed[d.n] = false; io.render(); return true;
+    case 'planGroup': v.planOpen = v.planOpen === d.id ? null : d.id; io.render(); return true;
+    // FI's class list (B3).
+    case 'fiOpen': s.fiv = { from: d.from || 'list', testament: s.fiv?.testament || 'ot', q: '' }; io.go('studyFi'); return true;
+    case 'fiT': s.fiv.testament = d.t; io.render(); return true;
+    case 'fiCourse': s.fiv.course = d.id; io.go('studyFiCourse'); return true;
+    case 'fiPick': {
+      const c = fiList.find((x) => x.id === s.fiv.course), k = c?.classes.find((x) => x.n === Number(d.n)); if (!k) return true;
+      if (s.fiv.from !== 'form' || !s.sForm) {
+        const planned = s.fiv.from === 'plan';
+        s.sForm = { ...newForm('fi', io.today()), status: planned ? 'planned' : 'done', done: planned ? '' : io.today(), back: 'studyFiCourse' };
+      }
+      fillFromFi(s.sForm, c, k); s.sMsg = ''; io.go('studyEdit'); return true;
+    }
+    // Plan the whole course (Jen, Nov 30): every class she hasn't watched or planned goes into My
+    // plan, in the course's order, each filled in. One Undo takes them all back.
+    case 'fiPlanAll': {
+      const c = fiList.find((x) => x.id === d.id); if (!c) return true;
+      const left = fiLeft(studyCx(io), c); if (!left.length) return true;
+      let order = sd.nextOrder(io.entries());
+      const ids = [], now = Date.now();
+      for (const [i, k] of left.entries()) {
+        const f2 = newForm('fi', io.today()); fillFromFi(f2, c, k);
+        const r = sd.cleanEntry({ ...f2, status: 'planned' }, io.today());
+        ids.push(await io.save('study', null, { ...r.entry, order: order++, at: now + i }));
+      }
+      io.go('studyPlan');
+      io.undo(`Added ${left.length} ${c.title} class${left.length === 1 ? '' : 'es'} to your plan.`, async () => { for (const id of ids) await io.remove('study', id); io.render(); });
+      return true;
+    }
     // Speakers.
     case 'spTab': (s.spv ||= {}).tab = d.t; s.spv.q = ''; io.render(); return true;
     case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;

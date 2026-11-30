@@ -8,7 +8,7 @@
 // background; Today then shows "New version ready · Update".
 //
 // FILES is copied onto her phone at install, so Lifehack opens with no signal.
-// BIG are the photo and PDF readers (about 15 MB): copied the first time she uses them, and kept
+// BIG are the photo and PDF readers (about 15 MB) and the FI and COGWA lists: copied the first time she uses them, and kept
 // through updates until the file itself changes, so an update never downloads them again.
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -23,7 +23,9 @@ const END = '// ---- end of the made part ----';
 // Not part of the app on her phone: the prototype, Cloudflare's settings, licenses and notes,
 // and the service worker itself.
 const SKIP = [/^prototype\//, /^_headers$/, /^\.assetsignore$/, /^sw\.js$/, /\.(txt|md)$/];
-const BIG = [/^vendor\/pdfjs\//, /^vendor\/tesseract\//];
+// COGWA's ministers and FI's classes are here too (Jen, Nov 30): only a phone that opens a page
+// using them ever downloads them.
+const BIG = [/^vendor\/pdfjs\//, /^vendor\/tesseract\//, /^js\/core\/(fi|cogwa)\.js$/];
 // The pages are asked for by their address, as Cloudflare serves them (no .html).
 const URL_OF = { 'index.html': '/', 'check.html': '/check' };
 

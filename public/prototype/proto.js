@@ -177,6 +177,9 @@ const st = {
   study: [
     { id: 'st1', data: { kind: 'sermon', status: 'done', title: 'Songs of Ascent', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2026-03-12', done: '2026-11-28', passages: [{ book: 'Psalms', chapters: range1(23) }], note: 'Psalms 1 to 23 as songs for the journey.', at: 1 } },
     { id: 'st2', data: { kind: 'fi', status: 'done', course: 'Fundamentals of Belief', session: 3, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-04', done: '2026-12-02', passages: [{ book: 'Hebrews', chapters: [11] }], note: '', at: 2 } },
+    // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
+    { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
+    { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},
@@ -395,18 +398,23 @@ const studyIo = {
     if (table === 'congs') delete st.myCongs[id];
   },
   async saveMark(book, data) { st.bibleMarks[book] = data; },
+  // The prototype has both lists built in; the app fetches them the first time they're needed.
+  load: async (name) => (name === 'fi' ? { FI_COURSES } : { CONGS, SPEAKERS }),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso)), canEdit: () => true,
 };
 const bibleBar = () => bibleBarHtml(studyCx(studyIo));
 S.bible = () => shell('Bible study', 'book', bibleHtml(st.sv, studyCx(studyIo)), 'more');
 S.bibleBooks = () => shell('Books', 'book', booksHtml({ ...st.sv, book: null }, studyCx(studyIo)), 'bible');
-S.bibleBook = () => shell(st.sv.book || 'Books', 'book', booksHtml(st.sv, studyCx(studyIo)), 'bibleBooks');
+S.bibleBook = () => shell(st.sv.book || 'Books', 'book', booksHtml(st.sv, studyCx(studyIo)), st.sv.bookBack || 'bibleBooks');
 S.studyList = () => shell('My study', 'list', studyListHtml({ ...st.sv, kind: null }, studyCx(studyIo)), 'bible');
 S.studySermons = () => shell('Sermons', 'mic', studyListHtml({ ...st.sv, kind: 'sermon' }, studyCx(studyIo)), 'bible');
 S.studyClasses = () => shell('FI classes', 'cap', studyListHtml({ ...st.sv, kind: 'fi' }, studyCx(studyIo)), 'bible');
+S.studyFi = () => shell('FI’s classes', 'cap', fiListHtml(st.fiv || {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses');
+S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), 'studyFi');
+S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
-S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
+S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
 S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'studyEdit');
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
@@ -2685,7 +2693,7 @@ S.collBucket = () => {
 S.collItem = () => {
   const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
   const tags = liveTags(st.cTags), stores = pastStores(st.cItems).filter((s) => s !== d.from).slice(0, 5);
-  const photo = (k, label) => { const f = d.photos[k]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
+  const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
@@ -2880,7 +2888,7 @@ function collAct(act, d) {
     }
     case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
-    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast('In the app this opens the camera or your gallery. The photo is shrunk and locked on the phone, and a small copy is kept with the item.'); render(); return true; }
+    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
     case 'cTagPick': { keep(); const t = st.cDraft.tags, on = t.some((x) => tagRoot(st.cTags, x) === d.id); st.cDraft.tags = on ? t.filter((x) => tagRoot(st.cTags, x) !== d.id) : [...t, d.id]; render(); return true; }
     case 'cDone': keep(); st.cDraft.done = d.v ? (st.cDraft.done || TODAY) : ''; render(); return true;
@@ -3124,7 +3132,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', bibleProgress: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;

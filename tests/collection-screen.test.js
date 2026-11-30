@@ -118,3 +118,24 @@ test("A helper's phone that's only looking: no Add, no New bucket, no Tags; Prin
   assert.doesNotMatch(coll.bucketHtml(), /cBucketEdit|data-act="cNew"/);
   for (const a of ['cNew', 'cSave', 'cDelete', 'cbSave', 'cTagDelete']) assert.ok(coll.section.edits.includes(a), a);
 });
+
+test('A kit\'s photo box opens the camera straight away; the gallery is the small link under it (Jen, Nov 30)', async () => {
+  reset({ settings: { collectionStarted: true } });
+  st.cTags = (await import('../public/js/core/collection.js')).STARTING_TAGS.map((t) => ({ ...t }));
+  st.cBuckets = (await import('../public/js/core/collection.js')).STARTING_BUCKETS.map((b) => ({ ...b }));
+  await tap('cNew', { bucket: 'cbucket-book-nooks' });
+  const h = coll.itemHtml();
+  assert.match(h, /data-act="cPhoto" data-k="finished" data-src="camera">[\s\S]*Finished photo[\s\S]*Opens the camera[\s\S]*data-act="cPhoto" data-k="finished" data-src="gallery">Or pick one from the gallery/);
+  assert.doesNotMatch(h, /Camera or gallery/);
+  const asked = [];
+  const make = document.createElement;
+  document.createElement = () => {
+    const el = { attrs: {}, on: {}, setAttribute(k, v) { el.attrs[k] = v; }, addEventListener(k, f) { el.on[k] = f; }, click() { asked.push({ accept: el.accept, capture: el.attrs.capture }); el.on.cancel(); } };
+    return el;
+  };
+  try {
+    await tap('cPhoto', { k: 'finished', src: 'camera' });
+    await tap('cPhoto', { k: 'box', src: 'gallery' });
+  } finally { document.createElement = make; }
+  assert.deepEqual(asked, [{ accept: 'image/*', capture: 'environment' }, { accept: 'image/*', capture: undefined }]);
+});

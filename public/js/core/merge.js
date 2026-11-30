@@ -22,6 +22,9 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 function keyOf(path, list) {
   if (path[path.length - 1] === 'payments' && list.every((p) => isObj(p) && typeof p.due === 'string')) return (p) => p.due;
   if (path[path.length - 1] === 'passages' && list.every((p) => isObj(p) && typeof p.book === 'string')) return (p) => p.book;
+  // Verse ranges (B3): each range is its own item, so one phone's added range and the other's
+  // taken-off range are both kept.
+  if (path[path.length - 1] === 'parts' && list.every((p) => isObj(p) && typeof p.ch === 'number')) return (p) => `${p.ch}:${p.from}-${p.to}`;
   if (list.length && list.every((p) => isObj(p) && (typeof p.id === 'string' || typeof p.id === 'number'))) return (p) => String(p.id);
   return null;
 }

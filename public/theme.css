@@ -458,6 +458,8 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .searchrow .input { flex: 1; }
 .cphotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .cphoto { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; min-height: 8rem; justify-content: center; border: 2px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0.4rem; }
+.cphotobox { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.cgallery { align-self: center; text-align: center; min-height: 2.75rem; font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .cphoto img { width: 100%; height: 6.5rem; object-fit: cover; border-radius: 0.5rem; }
 .ctiles .tile { min-height: 5.4rem; gap: 0.2rem; }
 .ctiles .tile .small { font-weight: 400; color: var(--muted); }
@@ -469,3 +471,15 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
   .cprint .pitem { border-top: 1px solid #999; }
   .ctag { border: 1px solid #999; background: none; color: #000; }
 }
+
+/* Bible study verses (Jen, Nov 30): a chapter with only some verses is half filled; the tapped
+   chapter's verses open right under its row (the grid packs densely, so the chapters after it
+   fill out the row first). */
+.chgrid { grid-auto-flow: row dense; }
+.chgrid .chip.part { background: linear-gradient(135deg, var(--accent-soft) 0 50%, var(--surface) 50% 100%); border-color: var(--accent); color: var(--ink); }
+.chgrid .chip.open { outline: 3px solid var(--sun); outline-offset: 2px; }
+.vpanel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.5rem; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--radius-sm); padding: 0.6rem; }
+.vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.4rem; }
+.vgrid .chip { padding: 0; }
+/* Chapter and verse boxes: two-thirds the height of a square (Jen, Nov 30), still roomy for the number. */
+.chgrid .chip, .vgrid .chip { min-height: 2.15rem; line-height: 1.2; }
