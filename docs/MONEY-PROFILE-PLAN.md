@@ -147,7 +147,7 @@ Before 3b, "Paid it" for second tithe looked only at the money arriving in the s
 - **Where it came from:** money out of **any** of her paycheck accounts (any bank account linked to a paycheck account), the same amount within a cent, on the same day as the money in or up to 4 days before it. Nothing names one account as "the tithe one" (Jen, Nov 29). A same-day move is never left out: hers is Chime Checking to Chime Savings, which is instant. Moves between two banks take 1 to 3 business days.
 - **One rule for both halves:** the same amount within a cent, and a pending charge counts, as with checks (the bank's balance already takes it off). A rounded move within $1 of what was owed still marks it paid, as today, when the money in is found but no money out matches exactly. A half matched while pending stays matched when it posts (same amount, same account; the bank may give it a new id). Two paychecks' worth moved at once still counts, as today.
 - **On its way:** money out found, money in not yet: Tithes says "On its way: left Wells Fargo Tue 12/01." If nothing arrives within 4 days, it stops waiting: the note goes, and that paycheck shows **Paid it** as before.
-- **Each charge is used once.** Both halves are kept on the move (`tx` for the money in, `txOut` for the money out). Neither is offered as "Looks paid" for a bill, clears a check, counts as "Looks like it came" for a paycheck, or counts as "Looks like it came" for a paycheck.
+- **Each charge is used once.** Both halves are kept on the move (`tx` for the money in, `txOut` for the money out). Neither is offered as "Looks paid" for a bill, clears a check, or counts as "Looks like it came" for a paycheck.
 - **The Tithes calculator counts only paychecks** (Jen, Nov 29). Today it counts any money into a paycheck account within 2 days of payday, so a transfer would add 10% to her tithe due. Since 3b it counts only money her bank names as a **direct deposit** (payroll) or a **check deposited** ("Mobile deposit", "Check deposit", "Remote deposit"); transfers and anything else are never counted, matched or not. If her bank names her paycheck some other way and nothing is counted, the tithe due box still takes what she types, as now. Tests use common bank wordings ("PAYROLL", "DIRECT DEP", "MOBILE DEPOSIT"); the first time her real deposits come through, Claude checks the calculator lists them, and adds her banks' wording if not.
 - **For her:** Tithes says "Moved from Chime Checking to Chime Savings Tue 12/01".
 - Only her connected banks can be matched. If the account it came from isn't connected, only the money arriving is found, as today.
@@ -233,7 +233,7 @@ Each line taps through to its screen. This is the "connected financial profile" 
 
 ## Order to build (this plan and My Collection together)
 
-One list for both plans, so each session is a size that fits and nothing waits on something built later. Jen can swap the order of sessions 4–5 and 6–7. Session 3d can move later too: nothing after it waits on it.
+One list for both plans, so each session is a size that fits and nothing waits on something built later. Jen can swap the order of sessions 4–5 and 6–7, and of 6a and 6b. Session 3d can move later too: nothing after it waits on it.
 
 | Session | Builds | She can then |
 |---|---|---|
@@ -245,7 +245,8 @@ One list for both plans, so each session is a size that fits and nothing waits o
 | 3d (Nov 30, version 0.25.0, built) | My money places (A): its own write-up ([`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)), Jen OK'd Nov 30 | See all her accounts, cards and envelopes in one list |
 | 4 (Nov 30, version 0.26.0, built) | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets (Plain and Kit), tags, photos with small previews kept on the phone, search, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks with photos, make buckets, search in the store, even with no signal; print a bucket or save it as a PDF |
 | 5 (Nov 30, version 0.27.0, built) | My Collection, part 2: Scan and book lookup, Gifts on each birthday's page, Who is this? on birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
-| 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D, the rest), the rest of transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |
+| 6a (planned, [`PAYDAY-PLAN.md`](PAYDAY-PLAN.md), waiting for Jen's OK) | One paycheck from the bank (C): It came filled in from her bank, That's right / Not my paycheck / Change it, one rule for what counts as pay, each deposit used once, the calculator's Sent saving the real deposits (no more × 10) with her typed tithe kept beside them | Tap That's right on payday instead of typing; set aside a deposit that isn't pay; fix or remove a paycheck |
+| 6b (planned, same write-up) | Bills keep the bank charge that paid them (D, the rest), Paid on starting on the bank's day; moves between her own accounts and ATM cash into an envelope (E) | Mark a bill paid on the bank's day with that charge never offered for another bill; see "Moved to Truist savings"; put ATM cash in an envelope in one tap |
 | 7 | Shared Paid with (F), Money at a glance (G), the tidy-ups (H) | Pay a copay from an envelope; see her whole money picture at the top of Money |
 
 Each session: prototype first, then the app, in the same pull request, with tests. Any database change is done by the app itself, as the other features are.

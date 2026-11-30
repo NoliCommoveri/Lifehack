@@ -205,7 +205,8 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3d. All her accounts, cards and envelopes in one list, with what each is for (version 0.25.0, `docs/MONEY-PLACES-PLAN.md`).
   4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF (version 0.26.0).
   5. My Collection: scan a book, Given, Gifts on each birthday, and Who is this? on birthdays (version 0.27.0).
-  6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
+  6a. Her paycheck filled in from her bank: one tap, That's right, on payday (planned in `docs/PAYDAY-PLAN.md`, waiting for Jen's OK).
+  6b. Bills remember the bank charge that paid them; moves between her own accounts; ATM cash into an envelope (same write-up).
   7. Paid with on every expense; Money at a glance.
 - **Opening Bible study and Desserts without unlocking** (her setting, Fix 4's device key).
 - **Haiku or Sonnet for the deal search:** once the first live weeks of deals are in, Claude compares Haiku 5.5 with Sonnet 5.5 on the same week's ads (a few cents) and switches only if Haiku clearly misses deals (`DEALS_MODEL` in `wrangler.jsonc`).
