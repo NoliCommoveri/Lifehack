@@ -1,6 +1,6 @@
 # Bible study: sermons, FI classes and her own study (plan, Nov 30)
 
-Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0)**; B2 to B4 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
+Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0; FI's instructors added to the speakers in 0.31.1)**; B2 to B5 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
 
 ## What she'll be able to do
 
@@ -10,6 +10,8 @@ Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0)**; B2 to B4 plan
 - **Plan** sermons and classes she means to watch, in her own order. The first one is **Next up** on Bible study and on Today's bar, with **I watched it**.
 - **Correct anything** later: the dates, the speaker, the congregation, the chapters, or remove an entry.
 - **Add several at once** when she's catching up on a stack of past classes.
+- **Pick an FI class from FI's own list** and have the title, session, instructor and verses filled in, check and change anything, then log it or plan it (section 7a).
+- Record **part of a chapter** by verse ("Exodus 9:19–12:6").
 - **Print** her study, laid out by sections of the Bible, choosing Planned, Completed or Both.
 
 ---
@@ -223,14 +225,76 @@ It is laid out like a small booklet, not a list:
 
 ---
 
+## 7a. FI classes filled in for her, and verses (Jen, Nov 30)
+
+Jen: "she can plan or log an FI class and get everything filled out, with the ability to review and update anything incorrect or missing before marking done", and "you will need verse level".
+
+### FI's class list ships with the app
+
+`docs/FI-ONLINE-CLASSES.md` holds FI Online's course list, gathered from Jen's screenshots (the site shows it only to signed-in students): 26 courses, about 400 classes, each with its instructor, its verses and a one-line summary. `tools/build-fi.mjs` turns it into `core/fi.js`, the same for everyone, like `core/cogwa.js`:
+
+```
+FI_COURSES = [{ id: 'exodus', title: 'Exodus', instructor: 'cogwa-…' | 'fi-david-johnson' | …,
+  classes: [{ n: 5, about: 'The last three plagues; preparing for the Passover',
+    passages: [{ book: 'Exodus', from: [9, 19], to: [12, 6] }], sure: true }] }]
+```
+
+- `sure: false` for the ranges marked "~" in the doc (worked out from the description, not given by FI). Background and topic classes have no passages.
+- The instructors are on the speaker list: Mr. David Johnson, Mr. Jim Franks and Mr. Richard Thompson were added Nov 30 (version 0.31.1, no congregation, role Minister) beside Mr. Ralph Levy, Mr. Ken Giese, Mr. Joel Meeker and Mr. Doug Johnson, who come from the directory.
+- About 60 KB, loaded only when she opens an FI class (the rest of the app doesn't wait for it), and kept offline like the rest of the app.
+- Still to add when Jen sends them: Pastoral Epistles, Fundamental Beliefs, Modern Church History, and the few checks listed at the end of the doc. Claude adds them by rebuilding `core/fi.js`; nothing for Jen to do but merge.
+
+### Logging or planning an FI class
+
+1. **Log FI class or sermon** → **FI class** (or **+ Plan a sermon or class** → FI class). The form's first box is **Which class?** with **Pick from FI's list** and **Type it myself** (today's form). Nothing has to come from the list.
+2. **Pick from FI's list** opens its own page (tiles rule): the courses as strips by part of the Bible (the same parts as Books), each with how many of its classes she has watched ("Exodus · 4 of 19"). Tapping one lists its classes, each one row: "Class 5 · Exodus 9:19–12:6 · The last three plagues", a ✓ on the ones she has watched and **Next** on the first one she hasn't. A search box finds a course by name or a book ("Romans", "Psalms").
+3. Tapping a class fills in the form: class title, session and how many, instructor, the verses, and the summary as a starting note she can keep or clear. Watched on starts on today (or is empty when planning). At the top: **Filled in from FI's list. Check it and change anything that's wrong or missing.** A range FI didn't give says under it: **Worked out from the class description. Please check the verses.**
+4. She changes anything she likes (every box stays editable, chapters and verses included) and taps **Save** (logged) or **Save to my plan** (planned).
+
+**Plan a whole course** on a course's page puts all its classes she hasn't watched into My plan, in order, each filled in. One Undo takes them all back. It is offered, never asked.
+
+### Reviewing before it's marked done
+
+**I watched it**, on Next up or on a planned entry, doesn't save straight away. It opens **Check it and save**: the same form, filled in, with **When?** at the top (today, or an earlier day; never later) and **Save as watched** at the bottom. If anything is missing (no instructor, no verses on a class that has them, no session number), it is shown, not demanded: "No verses yet. Would you like to add them?" with **Add** and **No thanks**. Saving with gaps is fine.
+
+Her entry keeps its own copy of everything. A later fix to FI's list never changes what she saved, and nothing she saved is lost. If a rebuilt list has different verses for a class she logged, that class's row on the course page shows "FI's list now says …" with **Use these verses** and **Keep mine**, once.
+
+### Verses
+
+A passage can now be part of a chapter:
+
+```
+passages: [{ book, chapters: [whole chapters], parts: [{ ch, from, to }] }]
+```
+
+- Old entries have no `parts` and read exactly as before: no copying, no conversion, nothing for two phones to fight over. `parts` merge across two phones like chapters (`core/merge.js`), so a part added on one phone and a part taken off on the other are both kept.
+- `core/bible.js` gets the verse count of every chapter (`docs/bible-verse-counts.json`, KJV numbering, which FI uses: 1,189 chapters, 31,102 verses).
+- **A chapter counts as studied** when one entry has it whole, or when her done entries' parts together cover every verse. A chapter with only some verses shows half-filled on the grid ("Exodus 9 · 17 of 35 verses") and doesn't count toward chapters studied until it's full. The next-chapter rule skips only full chapters.
+- Shown as "Exodus 9:19–12:6"; a part that runs to the chapter's end and the whole chapters after it are joined into one range.
+- **Picking verses by hand:** on a book's page in the picker, under the chapter grid, **Only some verses** opens From (chapter, verse) and To (chapter, verse) as number boxes, with the chapter's verse count beside each box. Tapping a chapter on the grid still adds the whole chapter.
+- Unmarking and Clear book work on whole chapters as now. Unmarking a half-filled chapter asks the same way (**Open it** · **Take Exodus 9 off it** · **No thanks**).
+- The print (B4) shows a half-filled square for a part-studied chapter, and the verses in each entry's line.
+
+### Screens and links
+
+| Page | Opened from | Back arrow goes to |
+| --- | --- | --- |
+| FI's class list (courses) | Pick from FI's list on the form | the form |
+| A course's classes | a course strip; **Next: class 6** on the FI classes tile's course strip | FI's class list, or the FI classes page |
+| Check it and save | I watched it (Next up, a planned entry) | where she tapped it |
+| Only some verses | a book's page in the picker | that book's page |
+
+---
+
 ## 8. Sessions
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
 | **B1** (built, 0.31.0) | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
 | **B2** | Plan sermons and classes in order on the **My plan** tile, see **Next up** inside the Log card with **I watched it** (any earlier day), find anything in My study, Sermons and FI classes by typing, move a watched one back to her plan, and see earlier marks shown under a sermon that covers them. Today's bar shows Next up. | Prototype first. Merging is worked out when drawn, never written (section 4). `order` between neighbours. `studyPlan` and the back targets in the section 5 table. No database change. |
-| **B3** | Add several sermons or classes at once, with "Same as the row above". | |
-| **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
+| **B3** (Jen, Nov 30) | Pick an FI class from FI's list and have everything filled in (title, session, instructor, verses), check and change it, then log it or put it in her plan; **Plan a whole course**; **I watched it** opens **Check it and save**; record part of a chapter by verse, with part-studied chapters half-filled. | Prototype first. `core/fi.js` from `docs/FI-ONLINE-CLASSES.md` (`tools/build-fi.mjs`), loaded only on the FI pages; verse counts in `core/bible.js`; `parts` on passages, merged like chapters; old entries untouched. No database change. |
+| **B4** | Add several sermons or classes at once, with "Same as the row above". | (Plan a whole course in B3 covers the FI case.) |
+| **B5** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
 
 **B1 as built, with Jen's changes (Nov 30).** *Tiles, never a long page:* Bible study opens with **Log FI class or sermon** and **Log independent study**, one under the other (the one-tap "I studied Psalm 24" is gone: everything is one of the three kinds; Log independent study starts with the next chapter already picked), then tiles: **Books** (the parts of the Bible as strips, a part's books as tiles), **My study**, **Speakers**, **Progress**, and at the bottom **Sermons** and **FI classes** (Jen: her watched sermons, and her classes grouped by class with their sessions; section 5's My study filters come as these tiles). "My own study" is called **Independent study** everywhere. The chapter picker on the form is its own page; Given on and the note fold under **Add a note or the day it was given**. Speakers and Congregations list only the ones she has used or added until she types. A page with more than one section that doesn't read in about 1.5 phone screens is split this way (Jen's rule).
 Also as built: The pages and taps live in one file both the app and the prototype use (`public/js/screens/studyview.js`), so they can't drift; the app keeps her records (`screens/study.js`), the prototype keeps sample ones in memory. `prototype/build.mjs` now stops if a name is declared twice in the built prototype. The FI class form has no congregation. A name typed in small letters gets capitals ("jon smith" → Jon Smith). Thirteen directory places abroad whose country couldn't be confirmed show the city alone.
@@ -241,4 +305,4 @@ No database migration is needed: everything is encrypted records like the rest o
 
 1. **Bible order on the print.** The sections above use the usual order (Law, History, Poetry, Prophets…). COGWA often teaches the original order (the Law, the Prophets, the Writings, with the General Letters before Paul's). Which should the print use?
 2. ~~Speaker titles.~~ Answered (Jen, Nov 30): Mr. First Last, found by first or last name (section 2).
-3. **Verses (Jen, Nov 30: "you will need verse level").** Open to design, prototype first. A suggestion: a passage can be a chapter range or a verse range ("Exodus 9:19–12:6"); a chapter counts as studied when its verses are all covered by her entries, and a part-covered chapter shows half-filled on the grid. Picking an FI class and session could fill the verses in from `FI-ONLINE-CLASSES.md`.
+3. ~~Verses.~~ Answered (Jen, Nov 30): verse level is needed; planned in section 7a (session B3).

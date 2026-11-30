@@ -510,7 +510,7 @@ export async function studyAct(act, d, io) {
     case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;
     case 'spOpen': {
       const sp = speakerById(cx(), d.id); if (!sp) return true;
-      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sp.id.startsWith('cogwa-') };
+      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) };
       s.sMsg = ''; io.go('studySpeaker'); return true;
     }
     case 'spRole': {

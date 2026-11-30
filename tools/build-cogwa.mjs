@@ -33,6 +33,15 @@ const COUNTRY = {
 };
 const REGION = { Calgary: 'AB', Edmonton: 'AB', Montreal: 'QC', Toronto: 'ON' };
 
+// FI Online instructors who aren't in the directory (Jen, Nov 30): from the FI course list
+// (docs/FI-ONLINE-CLASSES.md). No congregation is listed for them, so the role stands alone.
+// Richard Thompson taught the Gospels classes and is retired or has died.
+export const FI_INSTRUCTORS = [
+  { id: 'fi-david-johnson', title: 'Mr.', first: 'David', last: 'Johnson', congs: [], role: 'Minister' },
+  { id: 'fi-jim-franks', title: 'Mr.', first: 'Jim', last: 'Franks', congs: [], role: 'Minister' },
+  { id: 'fi-richard-thompson', title: 'Mr.', first: 'Richard', last: 'Thompson', congs: [], role: 'Minister' },
+];
+
 const html = (s) => s.replace(/&#8217;|&#039;|&rsquo;/g, "'").replace(/&amp;/g, '&');
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -61,6 +70,7 @@ export function parse(page) {
     people.get(pid).congs.push({ id, role: d.person_label === 'Pastor' ? 'Minister' : '' });
   }
   congs.sort((a, b) => (a.country === 'US' ? 0 : 1) - (b.country === 'US' ? 0 : 1) || (a.city || a.country).localeCompare(b.city || b.country));
+  for (const p of FI_INSTRUCTORS) if (![...people.values()].some((x) => x.first === p.first && x.last === p.last)) people.set(p.id, p);
   const speakers = [...people.values()].sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first));
   return { congs, speakers };
 }
