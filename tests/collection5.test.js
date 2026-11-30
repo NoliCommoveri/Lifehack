@@ -89,7 +89,7 @@ test('gifts for a person: their name tag, For them, or given to them; the given 
   const g = c.giftsFor(list, tags, 'p1');
   assert.deepEqual(g.toGive.map((i) => i.id).sort(), ['for', 'tagged']);
   assert.deepEqual(g.given.map((i) => i.id), ['g2', 'g1']);
-  assert.deepEqual(c.giftsFor(list, tags, 'nobody'), { toGive: [], given: [] });
+  assert.deepEqual(c.giftsFor(list, tags, 'nobody'), { toGive: [], wish: [], given: [] });
   assert.deepEqual(c.contactsNamed([{ id: 'p1', data: { name: 'Mia Jones' } }, { id: 'p2', data: { name: 'Mia' } }], 'mia jones').map((x) => x.id), ['p1']);
   assert.deepEqual(c.contactsNamed([{ id: 'p1', data: { name: 'Cousin Beth' } }], 'Cousin Bet').map((x) => x.id), ['p1'], 'close enough');
 });
@@ -245,4 +245,74 @@ test('a birthday with no contact asks for one; on a helper phone the page opens 
   assert.match(h, /Pick who this is from your contacts/);
   assert.doesNotMatch(h, /Change this birthday|Add a gift/);
   assert.ok(rec.section.edits.includes('bdayChange'));
+});
+
+test('Wish list: added with no Bought, kept out of buckets, found by search and Scan, and I bought it moves it in', async () => {
+  reset({ cItems: [item('n1', { name: 'Sunny Town', tags: ['ctag-book-nook'], barcode: '036000291452' })] });
+  assert.match(coll.collHtml(), /data-act="cWish"[\s\S]*Wish list[\s\S]*0[\s\S]*Book Nooks/);
+  await tap('cWish');
+  assert.equal(st.screen, 'collWish');
+  assert.match(coll.wishHtml(), /Nothing on your Wish list yet[\s\S]*Add to my Wish list/);
+  await tap('cNew', { wish: '1' });
+  assert.equal(st.cDraft.wish, true);
+  let h = coll.itemHtml();
+  assert.match(h, /I bought it[\s\S]*aria-pressed="true">On my Wish list[\s\S]*Where to look \(optional\)/);
+  assert.doesNotMatch(h, /data-itf="bought"|Given away\?|Done\?/);
+  Object.assign(st.cDraft, { name: 'Magic Bookstore', tags: ['ctag-book-nook'], barcode: '4006381333931' });
+  await tap('cSave');
+  assert.equal(st.screen, 'collWish');
+  const w = st.cItems.find((i) => i.data.name === 'Magic Bookstore');
+  assert.deepEqual([w.data.wish, w.data.bought], [true, '']);
+  assert.match(coll.wishHtml(), /Magic Bookstore[\s\S]*On your Wish list[\s\S]*data-act="cBought"/);
+  assert.match(coll.collHtml(), /Wish list<\/span><span class="small">1</);
+  const bk = st.cBuckets[0];
+  assert.deepEqual(c.bucketItems(st.cItems, bk, st.cTags).map((i) => i.data.name), ['Sunny Town'], 'not in Book Nooks until she buys it');
+  // In the store: Scan says it's on her Wish list.
+  await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType');
+  assert.equal(st.cScan.status, 'wish');
+  assert.match(coll.scanHtml(), /It's on your Wish list[\s\S]*Magic Bookstore[\s\S]*I bought it/);
+  await tap('cBought', { id: w.id });
+  const now = st.cItems.find((i) => i.id === w.id).data;
+  assert.deepEqual([now.wish, now.bought], [false, T]);
+  assert.deepEqual(c.bucketItems(st.cItems, bk, st.cTags).map((i) => i.data.name).sort(), ['Magic Bookstore', 'Sunny Town']);
+  // A scan now says she bought it.
+  await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType');
+  assert.equal(st.cScan.status, 'have');
+});
+
+test('adding something that is on the Wish list asks "Did you find it?", and Yes moves the Wish list one in', async () => {
+  reset({ cItems: [item('w1', { name: 'Raptor Roar', wish: true, bought: '' })] });
+  await tap('cNew');
+  st.cDraft.name = 'Raptor Roar';
+  await tap('cSave');
+  assert.match(coll.itemHtml(), /Raptor Roar is on your Wish list\. Did you find it\?[\s\S]*Yes, I bought it[\s\S]*Add another/);
+  await tap('cBought', { id: 'w1', done: '1' });
+  assert.equal(st.screen, 'coll');
+  assert.equal(st.cItems.length, 1);
+  assert.deepEqual([st.cItems[0].data.wish, st.cItems[0].data.bought], [false, T]);
+});
+
+test('Completed: only once a kit is Done, and the day is optional', async () => {
+  reset();
+  await tap('cNew', { bucket: 'cbucket-book-nooks' });
+  st.cDraft.name = 'Cat Café Corner';
+  assert.doesNotMatch(coll.itemHtml(), /Completed/);
+  await tap('cDone', { v: '1' });
+  assert.match(coll.itemHtml(), /Completed \(optional\)[^>]*>[^<]*<input[^>]*data-itf="doneOn" value="\d{4}-/);
+  assert.equal(c.cleanCollItem({ name: 'x', done: 'yes' }, T).data.done, 'yes', 'done with the day left empty');
+  st.cDraft.done = 'yes';
+  await tap('cSave');
+  st.cSearch = 'cat';
+  let h = coll.foundHtml();
+  assert.match(h, /Done<\/span>/);
+  assert.doesNotMatch(h, /Completed/, 'no day, so no Completed line');
+  st.cItems[0].data.done = '2026-11-02';
+  h = coll.foundHtml();
+  assert.match(h, /Bought \d\d\/\d\d\/\d{4} · Completed 11\/02\/2026/);
+});
+
+test('a birthday\'s Gifts include what she\'s looking for for them, under Wish list', () => {
+  const tags = [{ id: 'mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }];
+  const g = c.giftsFor([item('a', { name: 'Lego set', tags: ['mia'], wish: true, bought: '' }), item('b', { name: 'Plushy', tags: ['mia'] })], tags, 'p1');
+  assert.deepEqual([g.toGive.map((i) => i.id), g.wish.map((i) => i.id)], [['b'], ['a']]);
 });

@@ -2,11 +2,12 @@
 // so in the store she can type a name and see whether she already has it. Plain math, no screen code.
 //
 // Records (encrypted and synced like everything else):
-//   'collection'          { name, tags: [tagId], bought: date, from: text (Purchased from), done: date | '',
+//   'collection'          { name, tags: [tagId], bought: date, from: text (Purchased from), done: date | 'yes' | '' (Completed),
 //                           photos: { finished: file | null, box: file | null }, preview: data URL | '',
 //                           forWho: tagId | '', price: number | null, note, author, isbn, barcode,
 //                           given: { to: tagId | '', on: date } | null, year, pages,
-//                           lookup: 'pending' | '' (saved by its ISBN with no signal; the title fills in later) }
+//                           lookup: 'pending' | '' (saved by its ISBN with no signal; the title fills in later),
+//                           wish: true when it's on her Wish list (looking for it, not bought yet; no Bought) }
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
 //   'collection_buckets'  { name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, hideGiven, color, order }
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
@@ -115,13 +116,14 @@ export function inBucket(item, bucket, tags) {
   return bucket.data.tags.some((id) => mine.has(tagRoot(tags, id)));
 }
 // A kit is an item a Kit bucket shows (Jen, Nov 30: Kit is a kind of bucket; Book Nooks is the first).
-export const isKit = (item, buckets, tags) => buckets.some((b) => b.data.kind === 'kit' && inBucket(item, b, tags));
+export const isKit = (item, buckets, tags) => !item.data.wish && buckets.some((b) => b.data.kind === 'kit' && inBucket(item, b, tags));
 // Newest first: by the day she bought it, then by name.
 export const newestFirst = (list) => [...list].sort((a, b) => (b.data.bought || '').localeCompare(a.data.bought || '') || a.data.name.localeCompare(b.data.name));
 // What a bucket shows. notDone: a Kit bucket's "Not done yet" (its own setting, or the switch on the page).
 // A bucket set to Hide given leaves out what she's given away (session 5).
+// Wish list items aren't hers yet, so buckets leave them out; they have their own Wish list.
 export function bucketItems(items, bucket, tags, { notDone = bucket.data.notDoneOnly, hideGiven = !!bucket.data.hideGiven } = {}) {
-  return newestFirst(items.filter((i) => inBucket(i, bucket, tags) && !(notDone && bucket.data.kind === 'kit' && i.data.done) && !(hideGiven && i.data.given)));
+  return newestFirst(items.filter((i) => !i.data.wish && inBucket(i, bucket, tags) && !(notDone && bucket.data.kind === 'kit' && i.data.done) && !(hideGiven && i.data.given)));
 }
 // What she typed for a bucket: { data } or { error }.
 export function cleanBucket(d, others = []) {
@@ -171,7 +173,7 @@ export function alreadyHave(items, cand, exceptId = null) {
 
 // ---- an item ----
 export function emptyItem(today, tags = []) {
-  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '' };
+  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -179,14 +181,16 @@ const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf
 export function cleanCollItem(d, today) {
   const name = String(d.name || '').trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
   if (!name) return { error: 'Type a name first, like Raptor Roar.' };
-  const bought = isDay(d.bought) ? d.bought : today;
+  const wish = !!d.wish;
+  const bought = wish ? '' : isDay(d.bought) ? d.bought : today;
   if (bought > today) return { error: 'The day she bought it can’t be after today.' };
+  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day she completed it can’t be after today.' };
   const p = String(d.price ?? '').trim().replace(/[$,\s]/g, '');
   const price = p === '' ? null : Number(p);
   if (price != null && !(Number.isFinite(price) && price >= 0 && price < 1e6)) return { error: 'Type the price in dollars, like 24.99, or leave it empty.' };
   const num = (v, max) => { const n = Math.round(Number(String(v ?? '').replace(/\D/g, ''))); return String(v ?? '').trim() && n > 0 && n <= max ? n : null; };
   let given = null;
-  if (d.given) {
+  if (d.given && !wish) {
     const on = isDay(d.given.on) ? d.given.on : today;
     if (on > today) return { error: 'The day she gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
@@ -195,10 +199,11 @@ export function cleanCollItem(d, today) {
   return {
     data: {
       name, tags: [...new Set(d.tags || [])], bought, from: String(d.from || '').trim().replace(/\s+/g, ' ').slice(0, 60),
-      done: isDay(d.done) ? d.done : '', photos: { finished: fileOf(d.photos?.finished), box: fileOf(d.photos?.box) }, preview,
+      // done: 'yes' is done with no Completed date (the date is optional, Jen, Nov 30).
+      done: wish ? '' : isDay(d.done) ? d.done : d.done === 'yes' || d.done === true ? 'yes' : '', photos: { finished: fileOf(d.photos?.finished), box: fileOf(d.photos?.box) }, preview,
       forWho: d.forWho || '', price: price == null ? null : Math.round(price * 100) / 100, note: String(d.note || '').trim().slice(0, 500),
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
-      given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '',
+      given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '', wish,
     },
   };
 }
@@ -261,13 +266,14 @@ export const pendingName = (isbn) => `Book ${isbn}`;
 // The live name tag tied to a contact, if any.
 export const personTag = (tags, contactId) => (contactId ? tags.find((t) => !t.data.mergedInto && t.data.contactId === contactId) || null : null);
 // What she has for someone: items with their name tag, For them, or given to them.
-// { toGive: [items], given: [items, newest given first] }
+// { toGive: [items], wish: [Wish list items for them], given: [items, newest given first] }
 export function giftsFor(items, tags, contactId) {
   const t = personTag(tags, contactId);
-  if (!t) return { toGive: [], given: [] };
+  if (!t) return { toGive: [], wish: [], given: [] };
   const theirs = items.filter((i) => itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id || (i.data.given?.to && tagRoot(tags, i.data.given.to) === t.id));
   return {
-    toGive: newestFirst(theirs.filter((i) => !i.data.given)),
+    toGive: newestFirst(theirs.filter((i) => !i.data.given && !i.data.wish)),
+    wish: theirs.filter((i) => i.data.wish && !i.data.given).sort((a, b) => a.data.name.localeCompare(b.data.name)),
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
 }
@@ -277,3 +283,9 @@ export function contactsNamed(contacts, name) {
   if (!n) return [];
   return contacts.filter((c) => c.data.name && (core(c.data.name) === n || closeEnough(c.data.name, name)));
 }
+
+// ---- Wish list (Jen, Nov 30) ----
+// What she's looking for and hasn't found yet, by name.
+export const wishList = (items) => items.filter((i) => i.data.wish).sort((a, b) => a.data.name.localeCompare(b.data.name));
+// "I bought it": off the Wish list and into her collection, bought today.
+export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });

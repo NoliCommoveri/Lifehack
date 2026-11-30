@@ -30,6 +30,8 @@ Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones
 - **Same book typed in by hand:** a looked-up title and author that match an item with no barcode show it as "You already bought it", with **Save it on …**.
 - **Codes:** an ISBN-10 is kept as its ISBN-13, and a 12-digit UPC as the same EAN-13 with a 0 in front, so the same box always matches. Typed numbers are checked (the last digit), with "Check the numbers again" when one is wrong.
 - **Year and pages** are saved on the item, shown under its name.
+- **Wish list** (Jen, Nov 30, same pull request): any item can be **On my Wish list** (`wish: true`, no Bought, "Where to look" in Purchased from's place), for gifts and for her own things alike. It has its own tile and page, is found by search and Scan ("It's on your Wish list"), is left out of buckets, and **I bought it** moves it in, bought today. A new item with the same name or code asks "Did you find it?". A birthday's Gifts lists them under Wish list.
+- **Completed** (Jen, Nov 30): the day a kit was finished, shown only once she marks it Done, and optional (`done: 'yes'` when it's done with no day). Rows and the print page say "Completed 05/02/2026".
 - An older app version that saves an item would drop Given; every phone updates by itself (the Update on Today), so this is only for a phone not opened since.
 
 Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **in the same pull request** (CLAUDE.md rule 3). There is no prototype-only session: Jen reads this plan to OK it, and the prototype and the app are built together.
