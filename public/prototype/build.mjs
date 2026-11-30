@@ -12,8 +12,25 @@ const strip = (src) => src.split('\n')
   .map((l) => l.replace(/^export (const|function|async function|let)/, '$1'))
   .join('\n');
 
-const core = ['js/core/dates.js', 'js/core/moves.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/icons.js']
-  .map((f) => `// ---- ${f} ----\n${strip(read(f))}`).join('\n');
+// What each file exports, so `import * as x from './y.js'` becomes an object of y's names.
+const exportsOf = (src) => [...src.matchAll(/^export (?:const|function|async function|let) (\w+)/gm)].map((m) => m[1]);
+const named = {};
+const inline = (f) => {
+  const src = read(f);
+  named[f.split('/').pop()] = exportsOf(src);
+  const spaces = [...src.matchAll(/^import \* as (\w+) from '[^']*\/([\w.-]+)';/gm)].map(([, as, file]) => `const ${as} = { ${(named[file] || []).join(', ')} };`);
+  return (spaces.length ? spaces.join('\n') + '\n' : '') + strip(src);
+};
+const core = ['js/core/dates.js', 'js/core/bible.js', 'js/core/cogwa.js', 'js/core/study.js', 'js/core/moves.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/icons.js', 'js/screens/studyview.js']
+  .map((f) => `// ---- ${f} ----\n${inline(f)}`).join('\n');
+// Everything is built into one scope: a name declared twice would quietly use the wrong one
+// (two functions) or fail to load (two consts), so stop here instead.
+{
+  const seen = new Map();
+  for (const [, name] of (core + '\n' + read('prototype/proto.js')).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) seen.set(name, (seen.get(name) || 0) + 1);
+  const twice = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
+  if (twice.length) throw new Error('Declared twice in the prototype: ' + twice.join(', '));
+}
 const theme = read('theme.css').replace(/@font-face[^\n]*\n/g, '');
 const css = read('prototype/proto.css');
 const app = read('prototype/proto.js');
