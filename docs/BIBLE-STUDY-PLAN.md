@@ -6,7 +6,7 @@ Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0)**; B2 to B4 plan
 
 - Record each **sermon** she watched: title, speaker, congregation, the day it was given, the day she watched it, a note, and the books or chapters it covered.
 - Record each **FI class** (Foundation Institute): the class title, the session number (one class can be several videos), the instructor, the day it was given, the day she watched it, a note, and the books or chapters.
-- Record her **own study**: an optional topic, a note, the books or chapters and the day.
+- Record her **independent study**: an optional topic, a note, the books or chapters and the day.
 - **Plan** sermons and classes she means to watch, in her own order. The first one is **Next up** on Bible study and on Today's bar, with **I watched it**.
 - **Correct anything** later: the dates, the speaker, the congregation, the chapters, or remove an entry.
 - **Add several at once** when she's catching up on a stack of past classes.
@@ -22,8 +22,8 @@ Every chapter she marks belongs to an entry. There are three kinds, plus one for
 | --- | --- |
 | **Sermon** | Title · Speaker · Congregation · Given on (the day it was recorded) · Watched on · Books and chapters · Note |
 | **FI class** | Class title · Session (a number; "Session 3 of 8" if she types the total) · Instructor · Given on · Watched on · Books and chapters · Note |
-| **My own study** | Topic · Studied on · Books and chapters · Note |
-| **Earlier study** | Made by the app, never added by her: the chapters she marked before this was built, or by tapping a chapter on its own (see 4) |
+| **Independent study** | Topic · Studied on · Books and chapters · Note |
+| **Earlier study** | Made by the app, never added by her: the chapters she marked before this was built (see 4) |
 
 - **Watched on** (or **Studied on**) is the "done" date. It starts on today, can't be later than today, and can be any earlier day. A planned entry has no Watched on yet.
 - **Given on** is the day the sermon or class was recorded, which can be years earlier. It is shown, printed and searchable, and never used to mark chapters.
@@ -58,7 +58,7 @@ Table `study`, encrypted and synced like everything else, one record per entry, 
 
 **Which chapters are studied** is now worked out: the chapters of every done entry, added together, plus the chapters still in the Phase 6 `bible-<book>` records.
 
-**Earlier study is read, never copied (no data loss).** The `bible-<book>` records stay exactly where they are and are shown as one Earlier study entry per book. Nothing is converted or rewritten when B1 ships, so two phones can't each make a copy, and nothing she marked can be dropped in a move. Unmarking an Earlier chapter, or merging it into a sermon (section 4), takes that chapter out of its `bible-<book>` record; the record itself is never deleted, only emptied. New taps after B1 save as `study` entries, never as `bible-<book>`.
+**Earlier study is read, never copied (no data loss).** The `bible-<book>` records stay exactly where they are and are shown as one Earlier study entry per book. Nothing is converted or rewritten when B1 ships, so two phones can't each make a copy, and nothing she marked can be dropped in a move. Unmarking an Earlier chapter takes that chapter out of its `bible-<book>` record; the record itself is never deleted, only emptied. Merging into a sermon (section 4) writes nothing. New taps after B1 save as `study` entries, never as `bible-<book>`.
 
 **Two phones changing the same entry (no data loss).** A quick-tap entry gathers a whole day's taps, so Jen's phone and Mom's can both add to it at once. `study` and `bible` join `speakers` on the merged list (`core/merge.js`, as bills are): chapters are merged book by book against the version each phone started from, so a chapter added on one phone and a chapter taken off on the other are both kept, and any other field changed on only one phone is kept. Only a field both phones changed differently falls back to the later edit.
 
@@ -124,47 +124,73 @@ Keeping city and state apart means later we can show things like "You've heard s
 
 ## 3. Planning and Next up
 
+*Rewritten in the B2 review (Nov 30) to fit B1 as built: tiles, never a long page; the two Log buttons stay; there is no one-tap "I studied Psalm 24".*
+
 ### Her plan
 
-Bible study gets a **My plan** card: her planned entries in order, each with ↑ ↓ to move it and a tap to open it. **+ Plan a sermon or class** adds one, with the same form as a done one, but with no Watched on.
+**My plan** is a tile on Bible study (first in the grid, "3 planned" or "Sermons and classes to watch"), opening its own page, never a list on the front page:
+
+- Her planned entries in order, each a row (title, kind, speaker, chapters) that opens it, with ↑ and ↓ beside it to move it (56 px each).
+- **+ Plan a sermon or class** at the top opens the same form as Log FI class or sermon, with **Planned** picked: no Watched on box.
+- Empty: "Nothing planned. Plan a sermon or class you'd like to watch, and it shows as Next up." Planning is an offer, never asked for.
+
+The form gets a two-chip toggle under Sermon · FI class: **I watched it** · **Planned**. Opening a planned entry shows the same form with **I watched it** as its main button, plus **Remove this** (Undo).
+
+**Order (two phones).** `order` is a number between its neighbours' (moving one entry writes only that entry, never renumbers the rest), and two entries with the same order sort by when they were saved. Two phones moving entries at once can't lose one; at worst two swap.
 
 ### Next up
 
-- On Bible study, the top card shows the first planned entry: **Next up: "The Book of Ruth" · Sermon · Mr. Jon Smith**, with the chapters it covers, and **I watched it**.
-- **I watched it** asks **When?** (today, already picked, or an earlier day) and saves. The entry moves to her done list and its chapters are marked. Undo is there.
-- Under it, smaller: **Or mark your own study: I studied Psalm 24**, the one-tap next chapter she has now (it becomes her own study; section 4).
-- With nothing planned, the card is the one she has today: **I studied Psalm 24**.
-- **Today's bar** says "Next up: The Book of Ruth (sermon)" when she has a plan, and "Last studied Psalm 23" as now when she doesn't.
+- On Bible study, Next up goes **inside the Log today's study card**, in place of its "Last:" line, never as a new card (the page is already 2 screens at large text): **Next up: "The Book of Ruth" · Sermon · Mr. Jon Smith**, with a small **I watched it** button. Tapping the words opens the entry (Change, Remove, move in My plan). The two Log buttons stay as they are below it.
+- **I watched it** asks **When?** (today, already picked, or an earlier day; never later than today) with **Save** and **Not now**, then saves. The entry leaves My plan, its chapters count as studied, and Undo is offered.
+- With nothing planned, the card is B1's: "Last: Hebrews 11" and the two Log buttons.
+- **Today's bar** says "Next up: The Book of Ruth (sermon)" when she has a plan and "Last studied Psalm 23" when she doesn't, and opens Bible study either way. Next up is never a reminder or a nag: no push, no "overdue", no count of days.
 
 ### Working out the next chapter
 
-The app's rule stays: the chapter after the last one she studied, skipping chapters already done, and Revelation goes back to Genesis. "Last studied" now means the latest Watched on or Studied on of any done entry. The prototype's own copy of this rule doesn't skip done chapters; session B1 makes it use the app's rule (`core/bible.js`) so they can't drift.
+The app's rule stays (`core/bible.js`, shared with the prototype since B1): the chapter after the last one she studied, skipping chapters already done, and Revelation goes back to Genesis. "Last studied" is the latest Watched on or Studied on of any done entry. Planned entries never count.
 
 ---
 
 ## 4. Quick taps, earlier marks and merging
 
-- **"I studied Psalm 24"** and tapping a chapter on a book's grid both save as **My own study** for that day. Taps on the same day go into the same entry ("My own study · Mon 11/30 · Psalm 24, 25"), so a morning of taps is one entry, not ten. She can open it later and add a topic or note, or change its day.
-- **Mark entire book** saves the whole book as one own-study entry for today; she can change the day.
-- **Chapters she marked before** this is built stay marked, as **Earlier study** (one entry per book, from the Phase 6 records, with the day she last marked a chapter in it).
-- **Merging (Jen, Nov 30).** When she saves a done sermon, class or own study that covers chapters already in an Earlier study or quick-tap entry, those chapters move into the new entry and take its date. A quick-tap entry left with no chapters goes away only if it has no topic or note; one with a topic or note stays, so nothing she typed is lost. An Earlier study book left with no chapters stops showing; its `bible-<book>` record is emptied, never deleted. Anything she doesn't enter that way stays as Earlier study. A sermon or class never takes chapters from another sermon or class; a chapter can belong to two of those.
-- **Unmarking a chapter on the grid:**
-  - If it's only in Earlier study or a quick-tap entry, it's unmarked, with Undo (as now).
-  - If a sermon, class or own study with a topic or note covers it, it asks: **Psalm 24 is part of "Songs of Ascent" (sermon, 3/12/2026).** **Open it** · **Take Psalm 24 off it** · **No thanks**.
-- **Clear book** works as now, and asks the same way first if a sermon or class covers any of the book.
+- Tapping a chapter on a book's grid saves as **Independent study** for that day; taps on the same day go into one entry ("Independent study · Mon 11/30 · Psalm 24, 25"). **Log independent study** with no topic or note joins it too. She can open it later and add a topic or note, or change its day. (Built in B1.)
+- **Mark entire book** saves the whole book into that day's entry; she can change the day. (Built in B1.)
+- **Chapters she marked before** stay marked as **Earlier study**, read from the Phase 6 records. (Built in B1.)
+- **Merging is worked out, never written (B2 review: no data loss).** When a done sermon, class or independent study with a topic or note covers a chapter that's also in Earlier study or a quick-tap entry, that chapter is *shown* under the sermon and not under Earlier study or the quick-tap entry. Nothing is moved, copied, emptied or deleted to do it. So:
+  - Removing the sermon, moving it back to My plan, or taking a chapter off it shows the chapter back where it was, with its old day. A sermon can never take a chapter with it.
+  - Two phones can't disagree about a move, because there isn't one.
+  - A quick-tap entry with every chapter shown elsewhere and no topic or note is left out of lists; one with a topic or note always shows. An Earlier study book with every chapter shown elsewhere stops showing in the Earlier study strip.
+  - A chapter takes the newest day of the entries that show it, for "Last studied"; a sermon backfilled to March never moves today's next chapter.
+  - A sermon or class never hides chapters of another sermon or class; a chapter can belong to two of those.
+  - *(This replaces "those chapters move into the new entry and take its date … its `bible-<book>` record is emptied": moving them meant a later Remove or Move back to my plan would leave them marked nowhere.)*
+- **Unmarking a chapter on the grid** (built in B1): if it's only in Earlier study or a quick-tap entry, it's unmarked, with Undo. If an entry she typed in covers it, it asks: **Psalm 24 is part of "Songs of Ascent" (sermon, 3/12/2026).** **Open it** · **Take Psalm 24 off it** · **No thanks**. Unmarking takes it off every place that holds it, so it really is unmarked.
+- **Clear book** works the same way.
 
 ---
 
 ## 5. Her history, and changing anything
 
-Bible study gets a **My study** button (beside the book list) that opens her done entries, newest Watched on first:
+Built in B1 as tiles: **My study** (everything, with Earlier study folded into one strip), **Sermons** and **FI classes** (grouped by class). B2 adds:
 
-- Toggle at the top: **All · Sermons · FI classes · My own · Earlier**.
-- Each row: the kind's icon, the title (or topic, or "Psalm 24, 25"), the speaker, the chapters and the day watched: "Watched Mon 11/30 · Given 3/12/2026".
-- Search by title, speaker, congregation, book or note.
-- Tapping a row opens it with **Change** and **Remove** (Undo). Change opens the same form with everything filled in: either date, the speaker, the congregation, the chapters, the note. Changing the chapters or the day updates what's marked straight away.
-- **Move back to my plan** on a done entry (it watched the wrong one).
-- On a book's page, under its chapter grid: **Studied in** lists the entries that covered that book, each tappable.
+- **Search** at the top of My study, Sermons and FI classes: title, speaker, congregation, book or note. It narrows the list on the same page; no new page.
+- Each row shows "Watched Mon 11/30 · Given 3/12/2026" (built).
+- An entry opens with **Change** and **Remove this** (Undo) (built), and in B2 **Move back to my plan** (Undo) for a done sermon or class (it was the wrong one). It keeps the entry's chapters, speaker and note, and clears only Watched on.
+- **Studied in** under a book's chapter grid lists the entries that cover that book (built); B2 makes it use section 4's rule, so Earlier study and quick-tap entries hidden under a sermon aren't listed twice.
+
+### Screens and links (B2)
+
+Every new page has a back arrow to the page she came from, and every row she can see opens to where she can change it.
+
+| Page | Opened from | Back arrow goes to |
+| --- | --- | --- |
+| My plan (new) | the My plan tile | Bible study |
+| A planned entry (the form) | a My plan row, the Next up words | where she tapped it (My plan or Bible study) |
+| + Plan a sermon or class (the form) | My plan | My plan |
+| When? (a sheet, not a page) | I watched it on Next up or on the form | closes in place |
+| A book's chapters | Books, or an Earlier study tile on My study | where she tapped it (Books or My study); B1 always went back to Books |
+| Bible study | Today's bar (with or without Next up) | Today |
+
+Each place that opens the form (`sNew`, `sOpen`) passes the page to come back to, including the new `studyPlan`; Save, Remove, Cancel and I watched it all go back there.
 
 ---
 
@@ -202,12 +228,12 @@ It is laid out like a small booklet, not a list:
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
 | **B1** (built, 0.31.0) | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
-| **B2** | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
+| **B2** | Plan sermons and classes in order on the **My plan** tile, see **Next up** inside the Log card with **I watched it** (any earlier day), find anything in My study, Sermons and FI classes by typing, move a watched one back to her plan, and see earlier marks shown under a sermon that covers them. Today's bar shows Next up. | Prototype first. Merging is worked out when drawn, never written (section 4). `order` between neighbours. `studyPlan` and the back targets in the section 5 table. No database change. |
 | **B3** | Add several sermons or classes at once, with "Same as the row above". | |
 | **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
 
 **B1 as built, with Jen's changes (Nov 30).** *Tiles, never a long page:* Bible study opens with **Log FI class or sermon** and **Log independent study**, one under the other (the one-tap "I studied Psalm 24" is gone: everything is one of the three kinds; Log independent study starts with the next chapter already picked), then tiles: **Books** (the parts of the Bible as strips, a part's books as tiles), **My study**, **Speakers**, **Progress**, and at the bottom **Sermons** and **FI classes** (Jen: her watched sermons, and her classes grouped by class with their sessions; section 5's My study filters come as these tiles). "My own study" is called **Independent study** everywhere. The chapter picker on the form is its own page; Given on and the note fold under **Add a note or the day it was given**. Speakers and Congregations list only the ones she has used or added until she types. A page with more than one section that doesn't read in about 1.5 phone screens is split this way (Jen's rule).
-Also as built: The pages and taps live in one file both the app and the prototype use (`public/js/screens/studyview.js`), so they can't drift; the app keeps her records (`screens/study.js`), the prototype keeps sample ones in memory. `prototype/build.mjs` now stops if a name is declared twice in the built prototype. Bible study shows **Recently recorded** (her last three, each opening to Change or Remove) so what she records is always reachable before B2's My study. The FI class form has no congregation. A name typed in small letters gets capitals ("jon smith" → Jon Smith). Thirteen directory places abroad whose country couldn't be confirmed show the city alone.
+Also as built: The pages and taps live in one file both the app and the prototype use (`public/js/screens/studyview.js`), so they can't drift; the app keeps her records (`screens/study.js`), the prototype keeps sample ones in memory. `prototype/build.mjs` now stops if a name is declared twice in the built prototype. The FI class form has no congregation. A name typed in small letters gets capitals ("jon smith" → Jon Smith). Thirteen directory places abroad whose country couldn't be confirmed show the city alone.
 
 No database migration is needed: everything is encrypted records like the rest of her information, and the ministers list ships with the app. Nothing for Jen to do but merge each pull request.
 
