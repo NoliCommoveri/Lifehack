@@ -8,7 +8,7 @@
 
 - **One paycheck record per payday already exists.** Each paycheck account's money is kept on it with its amount, and the total is filled in once every account's money is in ("Still waiting on Thursday's"). Money, Tithes and the calculator all read it.
 - **Three ways in:** **I got paid** (typed), the **It came** cards on Today and Money (with "Deposit found" when her bank shows it), and the **Tithes calculator** (its **Sent** saves the paycheck).
-- **The calculator's guess:** when she taps **Sent**, the paycheck is saved with a take-home of *tithe due × 10*. If she typed a different tithe due, the paycheck's take-home changes to match, so a typed number quietly rewrites her pay.
+- **The calculator's guess:** when she taps **Sent**, the paycheck is saved with a take-home of *tithe due × 10*, and that whole amount is marked sent. When she types a different number in the box, it's because she's sending part of it now (in chunks, as cash, or into another account), not because her tithe is different (Jen, Nov 30). Today the app takes her number as the whole tithe instead. Typing $80 saves her pay as $800, and the rest of what she owes disappears: first tithe left for the year comes out too low, and that paycheck's second tithe shows as fully moved.
 - **Two rules for "is this pay?":** the calculator counts only money her bank calls a direct deposit or a check deposit (session 3b). "Deposit found" goes by the amount alone, so $600 moved in from her savings on a Wednesday could look like Wednesday's $600 paycheck.
 - **"It came" is saved as today.** A deposit she marks a few days late is saved with today's date, not the day it came (the backfill rule, Nov 30).
 - **Bills:** "Payment found" already fills in the bank's amount when she taps **Mark paid** (since version 0.15.0). But the payment doesn't remember which charge it was, so once one $60 bill is paid, the same $60 charge can be offered for a second $60 bill. And the **Paid on** box starts on today, not on the day the bank shows.
@@ -31,10 +31,14 @@
 - **Nothing is saved without her tap** (recommended; question 1). Until she taps, the paycheck counts nowhere, just like today.
 - A deposit she marks without the bank (**Type it**, or an account that isn't connected) gets the same **Came on** box: it starts on today and can go back, never forward.
 
-**The Tithes calculator shows the same paycheck.** Its rows are the same deposits, with the same **Not my paycheck**. When she taps **Sent**:
+**The Tithes calculator shows the same paycheck.** Its rows are the same deposits, with the same **Not my paycheck**.
 
-- The paycheck is saved from the deposits themselves, never as tithe due × 10.
-- If she typed a different tithe due, that number is kept as **her tithe for this paycheck**, next to the real take-home. The tithe screens use her number, and the paycheck still shows what really came in: "Take-home $1,224.80 · tithe you set $120.00". **Use $122.48 from your bank** puts it back.
+- **What she owes never changes:** each tithe is 10% of what came in. The paycheck is saved from the deposits themselves, never as tithe due × 10. (With no bank and no paycheck saved, she types her take-home in I got paid, as today, and the tithe is 10% of that.)
+- **The box is what she's sending now.** It starts on what's still owed for that paycheck, and she can type less. **Sent** records that amount, on the day in **Sent on**:
+  - **First tithe:** "Sent $80.00 · $42.48 still to send". It also comes off what's left for the year, as today.
+  - **Second tithe:** "$40.00 to your second tithe account · $82.48 still to move", with **How:** **Into my second tithe account** (matched to her bank as today), **Cash** (it goes into her second tithe envelope as Put money in, with the note "Second tithe, Fri 12/11 paycheck"), or **Another account** (counted as moved; she picks which).
+- **In chunks:** she can tap **Sent** again later for the rest, as many times as it takes. The paycheck shows as done once the whole 10% is sent. Each chunk is listed under it with its day, how it went, and **Change** or **Remove**.
+- A chunk her bank shows arriving in her second tithe account is matched as it is today, by itself, for that chunk's amount.
 
 **Changing it later** (the "everything changeable" rule): **Money → I got paid** shows the latest paycheck with **Change** (the amount, the day, or Not my paycheck) and **Remove this paycheck**. Removing it puts back the It came card.
 
@@ -42,13 +46,13 @@
 
 - **One rule for "is this pay?",** used by both It came and the calculator: money into a bank account matched to that paycheck account, called a direct deposit or a check deposit by the bank, from 2 days before that account's day to 2 days after. A fixed amount still has to be within $1. A changing one no longer has to be within a quarter of last time's: being a direct deposit on the right day is enough, because she taps to confirm anyway.
 - **Each deposit is used once.** It's kept on the paycheck (`tx`, as 'account|charge', like a second tithe move), so it can't be offered for another payday, for "Looks paid", or for a check. Not my paycheck is kept too (a short list on her settings), so a set-aside deposit doesn't come back.
-- **Her typed tithe** is kept as `titheDue` on the paycheck, and the total stays the sum of the deposits. Tithes reads `titheDue` when it's there and 10% of the total when it isn't.
+- **The take-home is always the sum of the deposits,** and each tithe is 10% of it. First tithe is already counted for the year, so its chunks need nothing new. A second tithe move becomes a list of chunks per paycheck (`parts: [{ amount, on, how, tx }]`), and "still to move" is 10% less the chunks. An old move with one amount reads as one chunk, so nothing saved needs changing.
 - **Old paychecks saved as × 10** are left as they are. They're locked on her phones, so the server can't change them, and they match what she meant to tithe at the time. No database change is needed.
 - **A helper's phone** sees the saved paycheck, as today, but no bank deposits and no It came cards (bank information stays on her phones).
 
 ### She can then (6a)
 
-Tap **That's right** on payday instead of typing her paycheck; set aside a deposit that isn't pay; fix or remove a paycheck afterwards; see Tithes and Money agree on what came in.
+Tap **That's right** on payday instead of typing her paycheck; set aside a deposit that isn't pay; fix or remove a paycheck afterwards; send a tithe in chunks, as cash or to another account, and see what's still to send; see Tithes and Money agree on what came in.
 
 ## Session 6b: bills that remember their charge, and transfers
 
@@ -88,7 +92,7 @@ Mark a bill paid on the day her bank shows, with that charge never offered for a
 
 ## Tests (each session)
 
-- **6a:** a direct deposit fills It came with the bank's amount and day. A transfer of the same amount doesn't. Not my paycheck keeps that deposit away. A deposit used for one payday isn't offered for the next. Two paycheck accounts fill in on their own days. Sent saves the real deposits, not × 10. A typed tithe is kept beside the take-home, and **Use … from your bank** clears it. Came on can't go past today. Removing a paycheck puts the card back.
+- **6a:** a direct deposit fills It came with the bank's amount and day. A transfer of the same amount doesn't. Not my paycheck keeps that deposit away. A deposit used for one payday isn't offered for the next. Two paycheck accounts fill in on their own days. Sent saves the real deposits, not × 10. Sending less than owed leaves the rest still to send, for first and second tithe. Chunks add up, and the paycheck is done at the full 10%. Cash goes into the second tithe envelope. An old one-amount move reads as one chunk. Came on can't go past today. Removing a paycheck puts the card back.
 - **6b:** a payment keeps its charge, and the same charge isn't offered for a second bill of the same amount. Paid on starts on the bank's day. Undo frees the charge. A move pairs out and in up to 4 days apart, to the cent, pending or posted, and is never offered as a bill, a deposit or a check. Not a move undoes it. An ATM withdrawal goes into an envelope with its day and note, once, and Undo takes it out.
 
 Each session: prototype first, then the app, in the same pull request, with tests and a browser run-through at phone width. `/ops` gets nothing new: all of this happens on her phones, and her records are locked before they reach the Worker.
@@ -98,7 +102,7 @@ Each session: prototype first, then the app, in the same pull request, with test
 Each one has a recommended answer. Once you answer them, building can start:
 
 1. **Does a paycheck the bank shows save by itself, or wait for her tap?** *Recommended: her tap (That's right).* Saving it adds both tithes to what she owes, and bills are never marked paid without her tap. Second tithe moves are the one thing that marks itself.
-2. **When she types a different tithe due in the calculator, which number is her pay?** *Recommended: what the bank shows stays her pay, and her number is kept as her tithe for that paycheck.*
+2. ~~Which number is her pay?~~ **Answered (Jen, Nov 30):** a different number in Tithes means she's sending it in chunks, as cash or into another account. Her pay is what came in, the tithe is 10% of it, and the box is what she's sending now (above). *Still to OK: the three ways under How for second tithe.*
 3. **Where should moves between her accounts show?** *Recommended: on both charges, on Balances and on that account's page in My money places.* No new screen.
 4. **ATM cash: one envelope, or let her split it?** *Recommended: one envelope, with Split it for the times she needs it.*
 5. **Order:** 6a first, then 6b? *Recommended: yes.* 6a is what changes her paydays. Nothing in 6b waits on 6a, so they can swap.
