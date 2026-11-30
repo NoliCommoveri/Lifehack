@@ -156,5 +156,5 @@ Questions 1 and 2 below need answers before session 4 (the words on the screens 
 
 1. Her kits ("book books"): what are they called, so the words fit? Is "Finished photo" and "In the box photo" right?
 2. Which kids get a name tag, and which birthdays are theirs?
-3. Should a gift's **price** come out of a Gifts cash envelope (`MONEY-PROFILE-PLAN.md`), or stay a note?
+3. Should a gift's **price** come out of a Gifts cash envelope (`MONEY-PROFILE-PLAN.md`), or stay a note? **A note; no link to a Gifts envelope for now (Jen, Nov 30).**
 4. When she gives a gift away, should it leave the list or stay? **Planned: it stays, marked Given** (see Add or change an item). Jen can say otherwise.

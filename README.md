@@ -179,7 +179,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3a. Mark a bill or first tithe paid by check; cards matched to her bank by their last 4 numbers, one page per card; payoff from the real card balance (version 0.22.0).
   3b. Second tithe matched as it leaves one bank and arrives at the other; the tithe calculator counts only paychecks (version 0.23.0).
   3c. What she can spend in each account until its next money (version 0.24.0).
-  3d. All her accounts, cards and envelopes in one list (its screens for Jen to OK first).
+  3d. All her accounts, cards and envelopes in one list, with what each is for (`docs/MONEY-PLACES-PLAN.md`; its screens are in the prototype, waiting for Jen's OK).
   4. My Collection: items with photos, buckets, tags, search in the store.
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
