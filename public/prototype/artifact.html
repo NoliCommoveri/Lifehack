@@ -484,6 +484,8 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .vpanel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.5rem; background: var(--accent-soft); border: 2px solid var(--accent); border-radius: var(--radius-sm); padding: 0.6rem; }
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.4rem; }
 .vgrid .chip { padding: 0; }
+/* Chapter and verse boxes: two-thirds the height of a square (Jen, Nov 30), still roomy for the number. */
+.chgrid .chip, .vgrid .chip { min-height: 2.15rem; line-height: 1.2; }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
