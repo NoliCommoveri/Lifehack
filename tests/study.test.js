@@ -138,3 +138,15 @@ test('names typed in small letters get capitals; her own capitals are kept', () 
   assert.equal(sd.tidyName(' jon  smith '), 'Jon Smith');
   assert.equal(sd.tidyName('DeFuniak springs'), 'DeFuniak Springs');
 });
+
+test('an independent study saved with no topic or note joins that day’s taps', () => {
+  const day = '2026-11-30';
+  const q = sd.quickTap([], day, 'Psalms', [24], 1);
+  const j = sd.joinDay([rec('q1', q.data)], { kind: 'own', status: 'done', done: day, topic: '', note: '', passages: [{ book: 'Psalms', chapters: [25] }] });
+  assert.equal(j.id, 'q1');
+  assert.deepEqual(j.data.passages, [{ book: 'Psalms', chapters: [24, 25] }]);
+  assert.deepEqual(j.data.last, { book: 'Psalms', ch: 25 });
+  const other = sd.joinDay([rec('q1', q.data)], { kind: 'own', status: 'done', done: '2026-11-29', topic: '', note: '', passages: [{ book: 'Ruth', chapters: [1] }] });
+  assert.equal(other.id, null); assert.equal(other.data.quick, true);
+  assert.equal(sd.STUDY_KINDS.own, 'Independent study');
+});

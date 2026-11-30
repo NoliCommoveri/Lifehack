@@ -16,7 +16,7 @@
 import { BOOKS, chaptersOf, chapterName } from './bible.js';
 import { CONGS, SPEAKERS } from './cogwa.js';
 
-export const STUDY_KINDS = { sermon: 'Sermon', fi: 'FI class', own: 'My own study', earlier: 'Earlier study' };
+export const STUDY_KINDS = { sermon: 'Sermon', fi: 'FI class', own: 'Independent study', earlier: 'Earlier study' };
 export const ROLES = ['Minister', 'Associate minister', 'Elder', 'Deacon'];
 
 export const STATES = [['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming']];
@@ -137,6 +137,8 @@ function ranges(chs) {
   }
   return out.join(', ');
 }
+// Just the chapters of one book: "Whole book", "Ch. 1–3, 5".
+export const chaptersText = (book, chs) => (chs.length === chaptersOf(book) ? 'Whole book' : `Ch. ${ranges(chs)}`);
 // "Ruth · Matthew 5–7 · Psalm 24"
 export function passagesText(passages) {
   return sortPassages(passages || []).map(({ book, chapters }) => {
@@ -195,6 +197,17 @@ export function quickTap(entries, day, book, chs, at = Date.now()) {
   return { id: e?.id || null, data: { ...base, passages: addChapters(base.passages, book, good), last: good.length ? { book, ch: Math.max(...good) } : base.last, at } };
 }
 
+// A new independent study with no topic or note is the same as tapping its chapters: it joins
+// that day's quick entry. Returns { id (null for a new one), data }.
+export function joinDay(entries, entry, at = Date.now()) {
+  const e = entries.find((x) => x.data.kind === 'own' && x.data.quick && x.data.status === 'done' && x.data.done === entry.done);
+  const base = e?.data || { ...entry, quick: true, passages: [] };
+  let passages = base.passages;
+  for (const p of entry.passages) passages = addChapters(passages, p.book, p.chapters);
+  const lastP = sortPassages(entry.passages).at(-1);
+  return { id: e?.id || null, data: { ...base, passages, last: lastP ? { book: lastP.book, ch: lastP.chapters.at(-1) } : base.last, at } };
+}
+
 // An entry she typed something into (not just tapped): taking a chapter off it is asked first.
 export const isKept = (e) => !e.earlier && !(e.data.kind === 'own' && e.data.quick && !e.data.topic && !e.data.note);
 
@@ -208,14 +221,14 @@ export function holders(entries, marks, book, ch) {
 export function entryTitle(d) {
   if (d.kind === 'sermon') return d.title || 'Sermon';
   if (d.kind === 'fi') return [d.course || 'FI class', d.session ? `session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : ''].filter(Boolean).join(', ');
-  if (d.kind === 'own') return d.topic || passagesText(d.passages) || 'My own study';
+  if (d.kind === 'own') return d.topic || passagesText(d.passages) || 'Independent study';
   return 'Earlier study';
 }
 
 // Tidies a form into an entry, or { error }. today: the latest day allowed for Watched on.
 export function cleanEntry(f, today) {
   const kind = STUDY_KINDS[f.kind] && f.kind !== 'earlier' ? f.kind : null;
-  if (!kind) return { error: 'Pick Sermon, FI class or My own study.' };
+  if (!kind) return { error: 'Pick Sermon, FI class or Independent study.' };
   const t = (s) => String(s || '').trim().replace(/\s+/g, ' ');
   const okDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const done = f.status === 'planned' ? null : (f.done || today);
