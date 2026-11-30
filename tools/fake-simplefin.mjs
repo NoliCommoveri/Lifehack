@@ -13,6 +13,8 @@ export function fakeSimplefin({ now = () => Date.now(), savings = false } = {}) 
         { id: 't2', posted: sec(1), amount: '-70.00', description: 'COMCAST CABLE COMM 800-COMCAST' },
         { id: 't3', posted: sec(3), amount: '800.00', description: 'ACME CORP PAYROLL PPD ID: 1234567' },
         { id: 't4', posted: sec(2), amount: '-35.00', description: 'DISCOVER E-PAYMENT 4417' },
+        // FAKE_BANK=savings: second tithe moved to savings (session 3b), and money moved in from savings on payday.
+        ...(savings ? [{ id: 't9', posted: sec(1), amount: '-80.00', description: 'ONLINE TRANSFER TO CHIME SAVINGS' }, { id: 't10', posted: sec(3), amount: '300.00', description: 'ONLINE TRANSFER FROM CHIME SAVINGS' }] : []),
       ] },
     { id: 'ACT-ch1', name: 'Checking', conn_id: 'CON-ch', currency: 'USD', balance: '145.08', 'balance-date': sec(4),
       transactions: [{ id: 't5', posted: 0, transacted_at: sec(0), amount: '400.00', description: 'DIRECT DEP ACME', pending: true }] },
@@ -20,7 +22,7 @@ export function fakeSimplefin({ now = () => Date.now(), savings = false } = {}) 
       transactions: [{ id: 't6', posted: sec(0), amount: '-63.40', description: 'PUBLIX #1234 OOLTEWAH TN' }, { id: 't7', posted: sec(2), amount: '35.00', description: 'INTERNET PAYMENT - THANK YOU' }] },
     // FAKE_BANK=savings: a savings account too, to pick as her second tithe account.
     ...(savings ? [{ id: 'ACT-ch2', name: 'Savings Account (4002)', conn_id: 'CON-ch', currency: 'USD', balance: '1067.25', 'balance-date': sec(0),
-      transactions: [{ id: 't8', posted: sec(5), amount: '176.00', description: 'Transfer From Checking Account' }] }] : []),
+      transactions: [{ id: 't8', posted: sec(5), amount: '176.00', description: 'Transfer From Checking Account' }, { id: 't11', posted: sec(1), amount: '80.00', description: 'Transfer From Wells Fargo' }] }] : []),
   ];
   const fn = async (url, init = {}) => {
     const u = new URL(String(url));

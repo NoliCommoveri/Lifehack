@@ -10,8 +10,8 @@ import { txText } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { cashTileHtml } from './cash.js';
-import { secondTitheNow } from './tithes.js';
-import { helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
+import { secondTitheNow, titheStillToMove } from './tithes.js';
+import { spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
 import * as checks from '../core/checks.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -41,7 +41,7 @@ function accountPeriods(ahead = false) {
     const a = arrivals(s, d, t);
     if (!a.next) return null;
     const list = all.filter((p) => depositFor(s, p.record.accountId).id === d.id);
-    if (!ahead) return { d, from: t, end: addDays(a.next.day, -1), arrive: a.next, ...money.period(list, { from: t, end: addDays(a.next.day, -1), paidSince: a.last?.day || addDays(t, -14), current: true }) };
+    if (!ahead) return { d, list, from: t, end: addDays(a.next.day, -1), arrive: a.next, ...money.period(list, { from: t, end: addDays(a.next.day, -1), paidSince: a.last?.day || addDays(t, -14), current: true }) };
     const b = arrivals(s, d, a.next.day);
     return { d, from: a.next.day, end: addDays(b.next.day, -1), arrive: b.next, ...money.period(list, { from: a.next.day, end: addDays(b.next.day, -1), current: false }) };
   }).filter(Boolean);
@@ -75,10 +75,26 @@ function paidBarHtml(x) {
 // Money, tidied (Jen, Nov 29, MONEY-SCREEN-PLAN.md): Balances, then tiles two across, then each
 // account's bills with Mark paid. An account with every bill paid folds to one line.
 const tile = (attrs, ic, title, sub, cls = 't-green') => `<button class="tile ${cls}" ${attrs}>${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${sub}</span></button>`;
+// "About $412 to spend until Thursday" (session 3c): on her phones, once her bank is checked.
+const dollars = (v) => usd(Math.round(v));
+const spendWord = (s) => (s.short ? `${dollars(s.short)} short` : `about ${dollars(s.left)} to spend`);
+function spendHtml(x, s) {
+  if (!s) return '';
+  if (s.none) return '<p class="muted small" style="margin:0">Match this account on Balances to see what you can spend.</p>';
+  const key = x.d.id, open = st.spendOpen?.[key], until = shortDay(x.arrive.day).slice(0, 9);
+  const rows = s.lines.map((l) => `<div class="kv small"><span>${l.text === 'In the bank' ? `In ${esc(s.label)}` : esc(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${esc(usd2(Math.abs(l.amount)))}</span></div>`).join('');
+  return `<button class="foldrow" data-act="spendOpen" data-id="${esc(key)}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? dollars(s.short) : 'About ' + dollars(s.left)}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(until)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${open ? `<div>${rows}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${esc(usd2(s.short || s.left))}</span></div>
+      ${s.titheNote ? `<p class="muted small" style="margin:0">Second tithe still to move: <span class="money">${esc(usd2(s.titheNote))}</span>. Not taken off yet: Lifehack hasn't seen which account it leaves from.</p>` : ''}
+      ${s.lost ? `<p class="muted small" style="margin:0">${s.lost} check${s.lost === 1 ? '' : 's'} with no account yet, not counted.</p>` : ''}
+      <p class="muted small" style="margin:0">A bill your bank already shows paid isn't taken off again. Second tithe comes off the account your last move came out of.</p></div>` : ''}`;
+}
 function periodCardHtml(x, ahead) {
   const key = x.d?.id || 'all', allPaid = !ahead && x.rows.length && !x.still;
-  if (allPaid && !st.paidOpen?.[key]) return `<button class="card foldrow paidfold" data-act="paidFold" data-id="${esc(key)}" aria-expanded="false"><span>${x.d && multiAccounts() ? `<strong>${esc(x.d.name)}</strong> · all paid` : '<strong>All paid</strong>'} until ${esc(shortDay(x.arrive?.day || addDays(x.end, 1)))}</span><span class="chev">${icon('chevron')}</span></button>`;
+  const sp = ahead ? null : spendFor(x, x.list || [], titheStillToMove()), spOk = sp && !sp.none;
+  if (allPaid && !st.paidOpen?.[key]) return `<button class="card foldrow paidfold" data-act="paidFold" data-id="${esc(key)}" aria-expanded="false"><span>${x.d && multiAccounts() ? `<strong>${esc(x.d.name)}</strong> · all paid` : '<strong>All paid</strong>'} until ${esc(shortDay(x.arrive?.day || addDays(x.end, 1)))}${spOk ? ` · ${esc(spendWord(sp))}` : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
   return `<section class="card stack"><p class="label">${esc(periodTitle(x, ahead))}</p>
+      ${spendHtml(x, sp)}
       ${ahead ? `<div class="muted small">${esc(shortDay(x.from))} to ${esc(shortDay(x.end))}</div>` : ''}
       ${ahead ? `<div class="kv total"><span>Due</span><span class="money">${usd(x.due)}</span></div>` : paidBarHtml(x)}
       ${x.rows.length ? x.rows.map((r) => billRowHtml(r, { ahead })).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}
@@ -345,6 +361,7 @@ export async function moneyAction(act, b) {
   const d = b.dataset;
   switch (act) {
     case 'paidFold': (st.paidOpen ||= {})[d.id] = !st.paidOpen[d.id]; render(); return true;
+    case 'spendOpen': (st.spendOpen ||= {})[d.id] = !st.spendOpen[d.id]; render(); return true;
     case 'po': { const o = st.po; if (d.k === 'card') { o.card = d.v; o.amt = 'owed'; o.own = ''; } else { o[d.k] = d.v === 'owed' ? 'owed' : Number(d.v); if (d.k === 'amt') o.own = ''; } render(); return true; }
     case 'billPaid': {
       const p = payById(d.id);

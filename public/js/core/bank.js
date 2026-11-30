@@ -34,7 +34,11 @@ const KNOWN = [
   [/\bAT&T|\bATT\b/, 'AT&T'], [/VERIZON/, 'Verizon'], [/COMCAST|XFINITY/, 'Xfinity'], [/T-MOBILE/, 'T-Mobile'], [/EPB\b/, 'EPB'],
   [/PAYMENT.*THANK|THANK YOU.*PAYMENT|AUTOPAY PAYMENT|ONLINE PAYMENT|MOBILE PAYMENT/, 'Payment, thank you'],
   [/PAYROLL|DIRECT DEP|DIR DEP|\bSALARY\b/, 'Direct deposit'], [/INTEREST (PAID|PAYMENT|EARNED)/, 'Interest'],
+  [/MOBILE (CHECK )?DEP|REMOTE (CHECK )?DEP|E-?CHECK DEP|CHECK DEP|DEPOSIT(ED)? (OF )?CHECK|CHECK (ITEM )?DEPOSIT/, 'Check deposit'],
 ];
+// Money in that is a paycheck (Jen, Nov 29): a direct deposit, or a check she deposited. A move
+// between her own accounts, interest or anything else never counts for tithes.
+export const isPaycheckIn = (desc) => ['Direct deposit', 'Check deposit'].includes(cleanDescription(desc));
 const NOISE = /^(POS|DEBIT|CREDIT|CARD|PURCHASE|CHECKCARD|CHECK CARD|RECURRING|AUTHORIZED|ON|ACH|WEB|PPD|ID|TST\*?|SQ\s?\*|SP\s?\*|PAYPAL\s?\*|PP\*|DD\s?\*)$/;
 const STATES = /\s(A[LKZR]|C[AOT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/;
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
@@ -290,7 +294,7 @@ export function paydayEvents(snap, links, expected, { tz, today } = {}) {
     for (const a of snap.accounts.filter((y) => accts.includes(y.id))) {
       for (const t of a.tx) {
         const day = txDay(t, tz);
-        if (t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2)) continue;
+        if (t.amount <= 0 || day > today || day < addDays(x.day, -2) || day > addDays(x.day, 2) || !isPaycheckIn(t.desc)) continue;
         out.push({ depId: x.id, depName: x.name, bank: bankLabel(a), desc: cleanDescription(t.desc), day, amount: r2(t.amount), pending: !!t.pending, key: a.id + '|' + t.id });
       }
     }
@@ -299,14 +303,98 @@ export function paydayEvents(snap, links, expected, { tz, today } = {}) {
 }
 // Money into her second tithe account for a payday: the one already matched (`key`, from a
 // move), else the first one from 3 days before payday on that isn't used for another paycheck.
-export function titheEvent(snap, links, payday, { tz, today, key = null, used = [] } = {}) {
+// When `due` is given, one within $1 of it comes first (session 3b), so an older, different move
+// isn't taken for this paycheck's.
+export function titheEvent(snap, links, payday, { tz, today, key = null, used = [], due = 0 } = {}) {
   if (!snap) return null;
   const acct = Object.entries(links || {}).find(([, l]) => l.to === 'tithe' && !l.hidden)?.[0];
   const a = snap.accounts.find((x) => x.id === acct);
   if (!a) return null;
   const all = a.tx.filter((t) => t.amount > 0).map((t) => ({ t, day: txDay(t, tz), key: a.id + '|' + t.id }));
-  const hit = (key && all.find((x) => x.key === key)) || all.filter((x) => !used.includes(x.key) && x.day >= addDays(payday, -3) && x.day <= today).sort((x, y) => x.day.localeCompare(y.day))[0];
+  const open = all.filter((x) => !used.includes(x.key) && x.day >= addDays(payday, -3) && x.day <= today).sort((x, y) => x.day.localeCompare(y.day));
+  const hit = (key && all.find((x) => x.key === key)) || (due > 0 && open.find((x) => Math.abs(x.t.amount - due) <= 1)) || open[0];
   return hit ? { bank: bankLabel(a), desc: cleanDescription(hit.t.desc), day: hit.day, amount: r2(hit.t.amount), pending: !!hit.t.pending, key: hit.key } : null;
+}
+
+// ---- bills paid online, not at the bank yet (session 3c) ----
+// A payment she marked paid with no check counts in "to spend" until her bank shows money going
+// out for it, on or after the day she marked it (the same day counts, for autopay), or for 5 days
+// at most: out of one of `accts` by the amount within a cent or the statement name, or, for a
+// card, a payment on the card's own account. Each charge is used once; `skip` holds charges
+// already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), card,
+// cardAcct, accts }]. Returns the ids the bank shows.
+export function paymentsSeen(snap, list, { tz, skip = new Set() } = {}) {
+  const seen = new Set();
+  if (!snap) return seen;
+  const used = new Set(skip);
+  const tx = snap.accounts.flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })));
+  for (const p of [...list].sort((x, y) => x.paidOn.localeCompare(y.paidOn))) {
+    const name = squash(p.name);
+    const hit = tx.find((x) => {
+      if (used.has(x.key) || x.day < p.paidOn) return false;
+      if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
+      if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
+      return (name.length >= 3 && squash(x.t.desc).includes(name)) || Math.abs(-x.t.amount - p.amount) < 0.01;
+    });
+    if (hit) { used.add(hit.key); seen.add(p.id); }
+  }
+  return seen;
+}
+
+// ---- second tithe: where it came from (session 3b, Jen Nov 29) ----
+// Nothing names one account as the one that funds second tithe. Money out of any of her paycheck
+// accounts (a bank account matched to one) is where a move came from when it's the same amount
+// within a cent as the money that came in, on the same day or up to 4 days before.
+export const MOVE_DAYS = 4;
+const payAccts = (links, not = '') => Object.entries(links || {}).filter(([id, l]) => l.to?.startsWith('dep:') && !l.hidden && id !== not).map(([id]) => id);
+const acctOfKey = (snap, key) => snap?.accounts.find((a) => key?.startsWith(a.id + '|') && a.tx.some((t) => a.id + '|' + t.id === key));
+// inKey: the money in ('account|charge'). Returns { key, acct, amount, day, pending } or null.
+export function moveOutFor(snap, links, inKey, { tz, used = new Set() } = {}) {
+  const ia = acctOfKey(snap, inKey);
+  if (!ia) return null;
+  const it = ia.tx.find((t) => ia.id + '|' + t.id === inKey), inDay = txDay(it, tz);
+  const ids = payAccts(links, ia.id);
+  const hits = snap.accounts.filter((a) => ids.includes(a.id)).flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })))
+    .filter((x) => x.t.amount < 0 && !used.has(x.key) && Math.abs(-x.t.amount - it.amount) < 0.01 && x.day <= inDay && x.day >= addDays(inDay, -MOVE_DAYS))
+    .sort((x, y) => y.day.localeCompare(x.day));
+  const h = hits[0];
+  return h ? { key: h.key, acct: h.a.id, amount: r2(-h.t.amount), day: h.day, pending: !!h.t.pending } : null;
+}
+// The charges second tithe moves hold, as 'account|charge', so no bill, check or paycheck uses
+// them: the money in of every move (a turned-down one too, as before), and the money out of each
+// one not turned down. Money out matched while pending keeps the charge it becomes when it posts
+// (the bank may give it a new id): the same amount in the same account, from that day to 4 days
+// after (not later: next payday's move is often the same amount).
+// accounts: chargesOf(snap, tz).
+export function moveCharges(moves = {}, accounts = []) {
+  const held = new Set(), later = [];
+  for (const m of Object.values(moves || {})) {
+    if (m.tx) held.add(m.tx);
+    if (!m.txOut || m.undone) continue;
+    const a = accounts.find((x) => x.id === m.txOut.acct);
+    if (a?.tx.some((t) => a.id + '|' + t.id === m.txOut.key)) held.add(m.txOut.key);
+    else if (a) later.push([m.txOut, a]);
+  }
+  for (const [o, a] of later) {
+    const t = a.tx.find((x) => x.amount < 0 && !held.has(a.id + '|' + x.id) && Math.abs(-x.amount - o.amount) < 0.01 && x.day >= o.day && x.day <= addDays(o.day, MOVE_DAYS));
+    if (t) held.add(a.id + '|' + t.id);
+  }
+  return held;
+}
+// "On its way": second tithe still owed that has left one of her paycheck accounts in the last 4
+// days (within $1, so a rounded amount counts) but hasn't come into her second tithe account yet.
+// After 4 days it stops waiting. owed: [{ payday, amount }] oldest first.
+// Returns { [payday]: { acct, day, pending } }.
+export function onItsWay(snap, links, owed, { tz, today, used = new Set() } = {}) {
+  if (!snap || !owed?.length) return {};
+  const ids = payAccts(links), taken = new Set(used), out = {};
+  const outs = snap.accounts.filter((a) => ids.includes(a.id)).flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })))
+    .filter((x) => x.t.amount < 0 && x.day <= today && x.day >= addDays(today, -MOVE_DAYS)).sort((x, y) => x.day.localeCompare(y.day));
+  for (const p of owed) {
+    const h = outs.find((x) => !taken.has(x.key) && x.day >= addDays(p.payday, -3) && Math.abs(-x.t.amount - p.amount) <= 1);
+    if (h) { taken.add(h.key); out[p.payday] = { acct: h.a.id, day: h.day, pending: !!h.t.pending }; }
+  }
+  return out;
 }
 
 // "Paid it" for second tithe (Jen, Nov 29): money coming into her second tithe account that

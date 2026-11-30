@@ -268,3 +268,19 @@ export function bestText(ranked, today) {
   if (promoOther) return `${b.card.name}: the least interest, because ${promoOther.card.name}’s ${pct(promoOther.card.promoApr)} ends before it’s paid off.`;
   return `${b.card.name}: the lowest rate, so the least interest.`;
 }
+
+// ---- "About $412 to spend until Thursday" (session 3c, docs/MONEY-PROFILE-PLAN.md part B) ----
+// One paycheck account, until its next money: what's in the bank, less checks not taken out yet,
+// less each bill still due (a bill her bank already shows paid isn't here: that charge is already
+// off the balance), less each bill paid online that the bank doesn't show yet, less second tithe
+// still to leave this account. bills: [{ name, amount, date, online }]. Returns
+// { left, short, lines: [{ text, amount }] } (amount negative for what comes off).
+export const ONLINE_DAYS = 5;
+export function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
+  const lines = [{ text: 'In the bank', amount: round2(inBank), bank: true }];
+  if (checks >= 0.01) lines.push({ text: 'Checks not taken out yet', amount: -round2(checks) });
+  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso });
+  if (tithe >= 0.01) lines.push({ text: 'Second tithe still to move', amount: -round2(tithe) });
+  const left = round2(lines.reduce((t, l) => t + l.amount, 0));
+  return { left, short: left < 0 ? -left : 0, lines };
+}
