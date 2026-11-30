@@ -1,6 +1,6 @@
 # Bible study: sermons, FI classes and her own study (plan, Nov 30)
 
-Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0; FI's instructors added to the speakers in 0.31.1); B2, and B3's verses, FI list and Plan the whole course, built Nov 30 (version 0.32.0)**; B2 to B5 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
+Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0; FI's instructors added to the speakers in 0.31.1); B2, and B3's verses, FI list and Plan the whole course, built Nov 30 (version 0.32.0)**; B4 built Nov 30 (version 0.33.0); B5 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
 
 ## What she'll be able to do
 
@@ -196,16 +196,29 @@ Each place that opens the form (`sNew`, `sOpen`) passes the page to come back to
 
 ---
 
-## 6. Several at once
+## 6. Several at once (B4, reviewed Nov 30)
 
-**+ Add several** (on My study and on My plan) opens a sheet with rows, starting with three, and **+ Another row**:
+*Rewritten in the B4 review. The first draft was one sheet of rows, each row with every box (kind, title, speaker, congregation, Given on, Watched on, chapters), saved with one Save at the end. Three problems: (1) three rows of eight boxes is several phone screens at large text (tiles rule); (2) nothing was saved until the last Save, so if Android closed Lifehack while she switched apps to look up the next class, everything she had typed was gone (data loss); (3) each row needed its own copy of the speaker box, the Add a speaker sheet, the chapter picker and Pick from FI's list, which the single form already has. So each one is the ordinary form, saved as she goes.*
 
-- At the top: **These are…** **Done** (each row gets a Watched on) or **Planned** (in this order).
-- Each row: the kind (Sermon · FI class · Own), the title, the speaker (or instructor), the congregation (sermons), Given on, Watched on, and **Chapters**. The speaker box works exactly like the single form (section 2), including **Add "…"**.
-- **Same as the row above** copies the kind, the class title, the instructor and the next session number, so session 1 to 8 of one class is quick: she changes only the chapters and the day.
-- An empty row is skipped. One **Save** adds them all, merging chapters as in section 4, and shows "Added 6 entries" with Undo for all of them.
+**+ Add several** is on My study, Sermons, FI classes (each one starts as watched) and My plan (each one starts as planned). It opens the **Add several** page:
 
----
+- At the top: "Each one is saved as you go, so nothing is lost if you stop partway."
+- Nothing added yet: **Add the first one** opens the usual form (Sermon or FI class, as the page she came from; I watched it or Planned, which she can change).
+- Once she has added one: the ones added this time, newest first, each a row that opens to change it (the newest three; the rest fold into one strip, "4 more added"). Under them:
+  - **Add the next one** (the main button): the form, **filled in from the one above**, with a note saying so and **Start blank instead**. It copies the kind, I watched it or Planned, and Watched on (the same day); for a sermon the speaker and congregation; for an FI class the class title, how many sessions and the instructor, with the **next session number**. If the one above was picked from FI's list, the next class is filled in from FI's list too, verses and summary included. The title, chapters, Given on and note start empty.
+  - **Add a different one**: the form, blank.
+  - **Done** goes back to the page she came from: "Added 6 to your study." (or "to your plan") with **Undo**, which takes all of them back.
+- Saving the form goes back to the Add several page (a short "Saved." note, no Undo there; the row opens to Remove). Cancel on the form goes back too, saving nothing.
+
+**No data loss.**
+- Each one is saved the moment she taps Save, as its own record, exactly as the single form saves it. Stopping partway (a phone call, Android closing the app, the back arrow) loses nothing; only the "added this time" list is forgotten.
+- **Undo** after Done takes back only what this sitting saved and nothing since: an entry changed afterwards (on this phone through its row, which counts as part of the sitting, or on another phone) is kept as it is, and the Undo note says "Kept 1 you changed since." A planned one goes to the end of My plan in the order she added them (`order` after the last), so nothing else in her plan is renumbered.
+- No database change: they are ordinary `study` records.
+
+| Page | Opened from | Back arrow goes to |
+| --- | --- | --- |
+| Add several | + Add several on My study, Sermons, FI classes, My plan | where she tapped it |
+| The form (filled in from the one above, or blank) | Add the first one, Add the next one, Add a different one, a row on Add several | Add several |
 
 ## 7. The print
 
@@ -274,7 +287,7 @@ passages: [{ book, chapters: [whole chapters], parts: [{ ch, from, to }] }]
 - **Picking verses (Jen, Nov 30, replacing From and To boxes):** on the chapter grid (a book's page in Books, and the picker on the form), tapping a chapter with nothing marks it whole (highlighted) and opens its verses **directly under the row that chapter is on**, every verse already highlighted. Tapping a verse takes it off or puts it back; **Every verse** and **Take Ruth 2 off** sit under the verses. Tapping a chapter that already has something just opens or closes its verses, so nothing is unmarked by a stray tap. A chapter with only some verses is half-filled. The grid packs densely (`grid-auto-flow: dense`), so the chapters after the tapped one fill out its row and the verses sit under that row at any text size.
 - **Verses off a chapter marked before:** the Phase 6 record holds whole chapters, so taking a verse off one takes the chapter out of the record (emptied, never deleted) and keeps the other verses in a chapter-tap entry on the day the book was last marked. Undo puts it back.
 - Unmarking and Clear book work on whole chapters as now. Unmarking a half-filled chapter asks the same way (**Open it** · **Take Exodus 9 off it** · **No thanks**).
-- The print (B4) shows a half-filled square for a part-studied chapter, and the verses in each entry's line.
+- The print (B5) shows a half-filled square for a part-studied chapter, and the verses in each entry's line.
 
 ### Screens and links
 
@@ -294,7 +307,7 @@ passages: [{ book, chapters: [whole chapters], parts: [{ ch, from, to }] }]
 | **B1** (built, 0.31.0) | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
 | **B2** (built, 0.32.0) | Plan sermons and classes in order on the **My plan** tile, see **Next up** inside the Log card with **I watched it** (any earlier day), find anything in My study, Sermons and FI classes by typing, move a watched one back to her plan, and see earlier marks shown under a sermon that covers them. Today's bar shows Next up. | Prototype first. Merging is worked out when drawn, never written (section 4). `order` between neighbours. `studyPlan` and the back targets in the section 5 table. No database change. |
 | **B3** (Jen, Nov 30; most built 0.32.0) | Pick an FI class from FI's list and have everything filled in (title, session, instructor, verses), check and change it, then log it or put it in her plan; **Plan a whole course**; **I watched it** opens **Check it and save**; record part of a chapter by verse, with part-studied chapters half-filled. | Prototype first. `core/fi.js` from `docs/FI-ONLINE-CLASSES.md` (`tools/build-fi.mjs`), loaded only on the FI pages; verse counts in `core/bible.js`; `parts` on passages, merged like chapters; old entries untouched. No database change. |
-| **B4** | Add several sermons or classes at once, with "Same as the row above". | (Plan a whole course in B3 covers the FI case.) |
+| **B4** (reviewed Nov 30) | Add several sermons or classes in a row, each filled in from the one above (the next session of a class, the next class from FI's list, the same speaker and congregation), each saved as she goes, with one Undo for all. | Prototype first. One new page (`studyBatch`) using the ordinary form; no rows of boxes (section 6 review). No database change. |
 | **B5** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
 
 **B1 as built, with Jen's changes (Nov 30).** *Tiles, never a long page:* Bible study opens with **Log FI class or sermon** and **Log independent study**, one under the other (the one-tap "I studied Psalm 24" is gone: everything is one of the three kinds; Log independent study starts with the next chapter already picked), then tiles: **Books** (the parts of the Bible as strips, a part's books as tiles), **My study**, **Speakers**, **Progress**, and at the bottom **Sermons** and **FI classes** (Jen: her watched sermons, and her classes grouped by class with their sessions; section 5's My study filters come as these tiles). "My own study" is called **Independent study** everywhere. The chapter picker on the form is its own page; Given on and the note fold under **Add a note or the day it was given**. Speakers and Congregations list only the ones she has used or added until she types. A page with more than one section that doesn't read in about 1.5 phone screens is split this way (Jen's rule).
@@ -306,6 +319,6 @@ No database migration is needed: everything is encrypted records like the rest o
 
 ## Open questions for Jen
 
-1. **Bible order on the print.** The sections above use the usual order (Law, History, Poetry, Prophets…). COGWA often teaches the original order (the Law, the Prophets, the Writings, with the General Letters before Paul's). Which should the print use?
+1. ~~Bible order on the print.~~ Answered (Jen, Nov 30): the usual order (Law, History, Poetry and Wisdom, Major Prophets, Minor Prophets; Gospels, Acts, Paul's Letters, General Letters, Revelation), as section 7 has it.
 2. ~~Speaker titles.~~ Answered (Jen, Nov 30): Mr. First Last, found by first or last name (section 2).
 3. ~~Verses.~~ Answered (Jen, Nov 30): verse level is needed; planned in section 7a (session B3).

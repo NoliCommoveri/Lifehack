@@ -7,7 +7,7 @@
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, fiListHtml, fiCourseHtml, progressHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
@@ -65,6 +65,7 @@ export const section = {
     studySermons: { tab: 'more', draw: () => draw('Sermons', studyListHtml({ ...(st.sv ||= {}), kind: 'sermon' }, studyCx(studyIo)), 'bible') },
     studyClasses: { tab: 'more', draw: () => draw('FI classes', studyListHtml({ ...(st.sv ||= {}), kind: 'fi' }, studyCx(studyIo)), 'bible') },
     studyPlan: { tab: 'more', draw: () => draw('My plan', planHtml(st.sv ||= {}, studyCx(studyIo)), 'bible') },
+    studyBatch: { tab: 'more', draw: () => draw('Add several', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible') },
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
     studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), 'studyFi') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo)), 'bible') },

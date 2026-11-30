@@ -80,7 +80,8 @@ export function planHtml(v, cx) {
   const plan = sd.plannedEntries(cx.entries);
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn2" data-act="sPlanNew">${icon('plus', 22)} Plan a sermon or class</button>
-    <button class="btn2" data-act="fiOpen" data-from="plan">${icon('cap', 22)} Plan a whole FI course</button>` : ''}
+    <button class="btn2" data-act="fiOpen" data-from="plan">${icon('cap', 22)} Plan a whole FI course</button>
+    <button class="btn2" data-act="bStart" data-k="sermon" data-s="planned">${icon('plus', 22)} Add several</button>` : ''}
     ${plan.length ? `<section class="card">${planGroups(plan).map((g) => {
       const row = (e) => { const i = plan.indexOf(e); return `<div class="row" style="align-items:center;flex-wrap:nowrap;gap:0.4rem"><div style="flex:1;min-width:0">${i === 0 ? '<span class="ok small">Next up</span>' : ''}${entryRowHtml(e, cx)}</div>
       ${cx.canEdit ? `<div class="stack" style="flex:0 0 auto;gap:0.3rem"><button class="chip" data-act="sUp" data-id="${escH(e.id)}" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="chip" data-act="sDown" data-id="${escH(e.id)}" aria-label="Move down"${i === plan.length - 1 ? ' disabled' : ''}>↓</button></div>` : ''}</div>`; };
@@ -258,6 +259,7 @@ export function studyListHtml(v, cx) {
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} ${add}</button>` : ''}
     ${v.kind === 'fi' ? `<button class="btn2" data-act="fiOpen" data-from="list">${icon('cap', 22)} FI’s class list</button>` : ''}
+    ${cx.canEdit ? `<button class="btn2" data-act="bStart" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} Add several</button>` : ''}
     ${list.length > 3 || v[qKey(v)] ? `<label class="stack"><span class="label">Search</span><input class="input" id="sSearch" type="search" value="${escH(v[qKey(v)] || '')}" autocomplete="off" placeholder="A title, speaker, place, book or note"></label>` : ''}
     <div id="sFound">${studyFoundHtml(v, cx)}</div>
     ${earlier.length ? `<section class="card"><button class="evrow" data-act="studyEarlier" aria-expanded="${!!v.earlierOpen}"><span class="what">Earlier study<div class="muted small" style="font-weight:400">Chapters you marked before, in ${earlier.length} book${earlier.length === 1 ? '' : 's'}</div></span><span class="chev" style="transform:rotate(${v.earlierOpen ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
@@ -298,6 +300,59 @@ function askHtml(a) {
   const name = a.ch ? bible.chapterName(a.book, a.ch) + (a.v ? ':' + a.v : '') : a.book;
   return `<div class="note stack" role="alert"><p style="margin:0">${a.ch ? `${escH(name)} is part of` : `Parts of ${escH(name)} are in`} <strong>${escH(what)}</strong>.</p>
     <div class="row"><button class="btn2" data-act="sOpen" data-id="${escH(e.id)}">Open it</button><button class="btn2" data-act="sAskTake">${a.ch ? `Take ${escH(name)} off it` : `Clear ${escH(name)} anyway`}</button><button class="btn2" data-act="sAskNo">No thanks</button></div></div>`;
+}
+
+// ---------- Add several (B4, as the review reworked it) ----------
+// The ordinary form, one after another, each saved the moment she taps Save (so stopping partway
+// loses nothing), each filled in from the one above. io.st.batch: { back, status, kind, added:
+// [{ id, was, at }] } where was is what the record held before (null for a new one) and at is
+// what this sitting last saved, so Undo takes back only what nothing has changed since.
+const batchList = (b, cx) => b.added.map((a) => cx.entries.find((e) => e.id === a.id)).filter(Boolean).reverse();
+export function batchHtml(b, cx) {
+  if (!b) return '<main class="screen"><p class="muted">Nothing being added.</p><button class="btn main" data-act="bDone">Done</button></main>';
+  const list = batchList(b, cx), shown = b.open ? list : list.slice(0, 3);
+  return `<main class="screen">
+    <p class="muted" style="margin:0">Each one is saved as you go, so nothing is lost if you stop partway.</p>
+    ${list.length ? `<section class="card"><p class="label">${list.length} added</p>${shown.map((e) => entryRowHtml(e, cx)).join('')}
+      ${list.length > 3 ? `<button class="evrow" data-act="bOpenAll" aria-expanded="${!!b.open}"><span class="what">${b.open ? 'Show fewer' : `${list.length - 3} more added`}</span><span class="chev" style="transform:rotate(${b.open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>` : ''}</section>
+      <button class="btn main" data-act="bNext">${icon('plus', 22)} Add the next one</button>
+      <button class="btn2" data-act="bBlank">Add a different one</button>`
+    : `<button class="btn main" data-act="bBlank">${icon('plus', 22)} Add the first one</button>`}
+    <button class="btn2" data-act="bDone">Done</button></main>`;
+}
+// The form for the next one, filled in from the one above: the kind, watched or planned and the
+// day; a sermon's speaker and congregation; an FI class's title, sessions, instructor and the next
+// session (the next class from FI's list when the one above came from it). Title, chapters,
+// Given on and note start empty.
+export function nextFromAbove(prev, today) {
+  const f = newForm(prev.kind === 'own' ? 'own' : prev.kind, today);
+  f.status = prev.status === 'planned' ? 'planned' : 'done';
+  f.done = f.status === 'planned' ? '' : prev.done || today;
+  if (prev.kind === 'sermon') { f.speaker = prev.speaker ? { ...prev.speaker } : null; f.cong = prev.cong ? { ...prev.cong } : null; }
+  if (prev.kind === 'fi') {
+    const n = prev.session != null && prev.session !== '' ? Number(prev.session) + 1 : '';
+    Object.assign(f, { course: prev.course || '', sessions: prev.sessions ?? '', session: n === '' ? '' : String(n), speaker: prev.speaker ? { ...prev.speaker } : null });
+    const c = prev.fi && fiList?.find((x) => x.id === prev.fi.course), k = c?.classes.find((x) => x.n === prev.fi.n + 1);
+    if (k) fillFromFi(f, c, k);
+  }
+  f.ui.fromAbove = true;
+  return f;
+}
+function batchForm(io, b, fromAbove) {
+  const prev = fromAbove && batchList(b, studyCx(io))[0];
+  const f = prev ? nextFromAbove(prev.data, io.today()) : { ...newForm(b.kind, io.today()), status: b.status, done: b.status === 'planned' ? '' : io.today() };
+  return { ...f, back: 'studyBatch', batch: true };
+}
+// After Done: one Undo for all of them. An entry changed since this sitting saved it is kept.
+async function undoBatch(io, added) {
+  let kept = 0;
+  for (const a of [...added].reverse()) {
+    const now = io.entries().find((e) => e.id === a.id);
+    if (!now) continue; // already removed
+    if (now.data.at !== a.at) { kept++; continue; }
+    if (a.was) await io.save('study', a.id, a.was); else await io.remove('study', a.id);
+  }
+  if (kept) io.toast(`Kept ${kept} you changed since.`);
 }
 
 // ---------- A sermon, an FI class or her own study ----------
@@ -387,6 +442,7 @@ export function studyFormHtml(f, cx, msg = '') {
   // Check it and save (B3): I watched it on a planned one shows the same form, When? at the top.
   const missing = f.ui.check ? [f.kind === 'fi' && !f.speaker ? 'No instructor yet.' : '', f.kind === 'fi' && !f.session ? 'No session number yet.' : '', !f.passages.length ? 'No verses yet.' : ''].filter(Boolean) : [];
   return `<main class="screen">
+    ${f.ui.fromAbove ? '<section class="card note stack" style="margin:0"><span>Filled in from the one above. Change anything that’s different.</span><button class="btn2" data-act="bBlankForm">Start blank instead</button></section>' : ''}
     ${f.ui.check ? `<section class="card note stack" style="margin:0"><strong>Check it and save</strong><span>Change anything that’s wrong or missing, then Save as watched.</span>${missing.length ? `<span>${escH(missing.join(' '))} You can add it, or save without it.</span>` : ''}</section>${doneBox}` : ''}
     ${f.kind === 'own' ? '' : `<div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>
       ${f.ui.check ? '' : `<div class="row seg" role="group" aria-label="Watched or planned?"><button class="chip" data-act="sStatus" data-v="done" aria-pressed="${!planned}">I watched it</button><button class="chip" data-act="sStatus" data-v="planned" aria-pressed="${planned}">Planned</button></div>`}`}
@@ -565,11 +621,11 @@ async function unmark(io, v, book, ch, verse) {
 }
 const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
 // Where a form goes back to: the page she opened it from.
-const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse'];
+const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll'];
+export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 export async function studyAct(act, d, io) {
@@ -625,7 +681,7 @@ export async function studyAct(act, d, io) {
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible', batch: s.screen === 'studyBatch' && !!s.batch }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
     }
     // I watched it (Next up, or a planned entry's form): Check it and save, When? on today.
     case 'sWatch': case 'sCheck': {
@@ -695,8 +751,12 @@ export async function studyAct(act, d, io) {
       if (!before && data.kind === 'own' && !data.topic && !data.note) ({ id, data } = sd.joinDay(io.entries(), data));
       const existed = id ? io.entries().find((x) => x.id === id)?.data : null;
       id = await io.save('study', id, data);
-      const back = f.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back);
-      const was = before || existed;
+      const back = f.back || 'bible', was = before || existed;
+      // Add several: remembered in the sitting (before the page is drawn), a short note, no Undo.
+      const inBatch = f.batch && s.batch;
+      if (inBatch) { const a = s.batch.added.find((x) => x.id === id); if (a) a.at = data.at; else s.batch.added.push({ id, was: was || null, at: data.at }); }
+      s.sForm = null; s.sMsg = ''; io.go(back);
+      if (inBatch) { io.toast(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`); return true; }
       const what = before?.status === 'planned' && data.status === 'done' ? `Watched: ${sd.entryTitle(data)}.` : before ? 'Saved your changes.' : data.status === 'planned' ? `Added to your plan: ${sd.entryTitle(data)}.` : `Saved: ${sd.entryTitle(data)}.`;
       io.undo(what, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
       return true;
@@ -725,6 +785,20 @@ export async function studyAct(act, d, io) {
       return true;
     }
     case 'listRetry': failed[d.n] = false; io.render(); return true;
+    // Add several (B4).
+    case 'bStart': s.batch = { back: BACKS.includes(s.screen) ? s.screen : 'bible', kind: d.k === 'fi' ? 'fi' : 'sermon', status: d.s === 'planned' ? 'planned' : 'done', added: [] }; io.go('studyBatch'); return true;
+    case 'bNext': case 'bBlank': if (!s.batch) return true; s.sForm = batchForm(io, s.batch, act === 'bNext'); s.sMsg = ''; io.go('studyEdit'); return true;
+    case 'bBlankForm': {
+      const f2 = { ...newForm(f.kind, io.today()), status: f.status, done: f.status === 'planned' ? '' : f.done || io.today() };
+      s.sForm = { ...f2, back: f.back, batch: f.batch }; s.sMsg = ''; io.render(); return true;
+    }
+    case 'bOpenAll': if (s.batch) s.batch.open = !s.batch.open; io.render(); return true;
+    case 'bDone': {
+      const b = s.batch; s.batch = null; io.go(b?.back || 'bible');
+      const live = (b?.added || []).filter((a) => io.entries().some((e) => e.id === a.id));
+      if (live.length) io.undo(`Added ${live.length} to your ${b.status === 'planned' ? 'plan' : 'study'}.`, async () => { await undoBatch(io, live); io.render(); });
+      return true;
+    }
     case 'planGroup': v.planOpen = v.planOpen === d.id ? null : d.id; io.render(); return true;
     // FI's class list (B3).
     case 'fiOpen': s.fiv = { from: d.from || 'list', testament: s.fiv?.testament || 'ot', q: '' }; io.go('studyFi'); return true;
