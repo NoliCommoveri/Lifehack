@@ -20,7 +20,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | *(Esther to Jeremiah: gap in the screenshots)* | | | |
 | | Jeremiah | Ralph Levy | Yes | 17 (all) |
 | | Lamentations | Ralph Levy | Yes | 3 (all) |
-| | Ezekiel | Ralph Levy | Yes | 1–19, part of 20 (more may follow) |
+| | Ezekiel | Ralph Levy | Yes | 20 (all) |
 | | Daniel and Revelation (one course) | Joel Meeker | Yes | 14 (all) |
 | | Hosea | Ralph Levy (on the course list) | Yes | 8 (all) |
 | | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | 15 (all) |
@@ -29,9 +29,9 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Romans | David Johnson | **No** | 21 (all) |
 | | 1 Corinthians | David Johnson | **No** | 18 (all) |
 | | 2 Corinthians | David Johnson | **No** | 14 (all) |
-| | Galatians | David Johnson | **No** | not yet |
-| | Ephesians | David Johnson | **No** | not yet |
-| | Philippians | David Johnson | **No** | not yet |
+| | Galatians | David Johnson | **No** | 12 (all) |
+| | Ephesians | David Johnson | **No** | 11 seen (no verses on the site) |
+| | Philippians | David Johnson | **No** | 7 (all) |
 | | Colossians | David Johnson | **No** | not yet |
 | | 1 and 2 Thessalonians | David Johnson | **No** | not yet |
 | | *(Thessalonians to Philemon: gap; probably Pastoral Epistles, David Johnson, the current course)* | | | |
@@ -214,7 +214,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 17 | Ezekiel 40:1–42:20 | The future temple's "campus tour". Handout: John Hoole Ezekiel Temple |
 | 18 | Ezekiel 43:1–45:25 | God's glory returns; the prince and the priests |
 | 19 | Ezekiel 46:1–48:35 | The prince's worship, the healing river, the land divided. Handout: Apportionment of the Land |
-| 20 | ? | Zadok, the faithful high priest under David … (cut off; more classes may follow) |
+| 20 | none (a topic: the life of Zadok) | Zadok, the faithful high priest under David. The site names no scriptures for this class |
 
 ## Daniel and Revelation (Joel Meeker, 14 classes: one course, numbered straight through)
 
@@ -415,12 +415,58 @@ Classes 3–11 and 14 give no verses on the site; their ranges ("~") are worked 
 | 13 | 2 Corinthians 11:13–12:6 | Satan's servants as righteous; Paul's life as proof |
 | 14 | 2 Corinthians 12:7–13:14 | Examine me; Paul's love for them |
 
+## Galatians (David Johnson, 12 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (background) | History and background; a misunderstood book |
+| 2 | none (background) | Framing the questions about Galatians and God's law |
+| 3 | Galatians 1:1–1:15 | Unauthorized teachers, a different gospel |
+| 4 | Galatians 1:16–2:5 | Paul's gospel from Christ, affirmed in Jerusalem |
+| 5 | Galatians 2:6–2:16 | Paul confronts Peter in Antioch |
+| 6 | Galatians 2:16–3:2 | No law-keeping removes the penalty for sin |
+| 7 | Galatians 3:2–3:14 | The Spirit by faith, as with Abraham |
+| 8 | Galatians 3:15–3:22 | The promise to Abraham's Seed; what law was added |
+| 9 | Galatians 3:23–4:10 | The pedagogue; sons not yet grown |
+| 10 | Galatians 4:8–5:5 | Are the Sabbath and holy days abolished? |
+| 11 | Galatians 5:6–5:26 | Liberty, works of the flesh, fruit of the Spirit. Handout: Works of the Flesh vs Fruit of the Spirit |
+| 12 | Galatians 6:1–6:18 | Led by the Spirit; reaping what we sow |
+
+## Ephesians (David Johnson, 11 or more classes)
+
+The site gives no verses for Ephesians; every range ("~") is worked out from the descriptions, which follow the book in order.
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | ~Ephesians 1:1–1:3 | Background, the history of Ephesus, the opening verses. Handout: Study Tips for Ephesians |
+| 2 | ~Ephesians 1:4–1:14 | Predestination and adoption |
+| 3 | ~Ephesians 1:15–2:10 | God's promises; "you have been saved" |
+| 4 | ~Ephesians 2:11–2:18 | Jew and gentile, one Church; prejudices that divide |
+| 5 | ~Ephesians 2:19–3:12 | The one foundation; the mystery now revealed |
+| 6 | ~Ephesians 3:13–3:21 | "The final portion of chapter 3": Paul's commission, God's power |
+| 7 | ~Ephesians 4:1–4:11 | Humility and love; one body; Christ gave the Church servants |
+| 8 | ~Ephesians 4:12–4:24 | What ministers do, and how the Church builds unity |
+| 9 | ~Ephesians 4:25–5:21 | Applying the standards: speech, conduct, not compromising |
+| 10 | ~Ephesians 5:22–5:33 | The family and the great mystery |
+| 11 | ~Ephesians 6:1–6:24 | Roles in the family and beyond; the armor of God (send class 12 if there is one) |
+
+## Philippians (David Johnson, 7 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | Philippians 1:1–1:6 | Background; the second Prison Epistle; a promise to all Christians |
+| 2 | Philippians 1:7–1:20 | Paul's prayers; his imprisonment spreads the gospel |
+| 3 | Philippians 1:21–2:7 | Caring for one another; Jesus' example |
+| 4 | Philippians 2:7–2:13 | The mind of Christ |
+| 5 | Philippians 2:14–3:8 | Serving one another; Epaphroditus; spiritual over physical |
+| 6 | Philippians 3:9–3:21 | Not by our own strength; following faithful examples |
+| 7 | Philippians 4:1–4:23 | Be a good example; meditate on God's promises |
+
 ## Still needed
 
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
 - Genesis class 11's full description, and the end of Deuteronomy class 3's.
-- Ezekiel class 20 and anything after it.
 - Daniel and Revelation: class 9's real description (the site repeats class 8's), and which verses of Revelation 6–18 class 10 covers.
 - The "~" ranges checked, from each class's transcript or the start of the next class.
 - How verses show in Lifehack (Bible study plan, open question 3).
