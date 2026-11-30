@@ -1,6 +1,6 @@
 # Bible study: sermons, FI classes and her own study (plan, Nov 30)
 
-Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0; FI's instructors added to the speakers in 0.31.1); B2, and B3's verses, FI list and Plan the whole course, built Nov 30 (version 0.32.0)**; B4 built Nov 30 (version 0.33.0); B5 built Nov 30 (version 0.34.0); the last of B3 built Nov 30 (version 0.35.0). Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
+Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0; FI's instructors added to the speakers in 0.31.1); B2, and B3's verses, FI list and Plan the whole course, built Nov 30 (version 0.32.0)**; B4 built Nov 30 (version 0.33.0); B5 built Nov 30 (version 0.34.0); the last of B3 built Nov 30 (version 0.35.0); **Log whole course completed** added Nov 30 (version 0.36.0). Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
 
 ## What she'll be able to do
 

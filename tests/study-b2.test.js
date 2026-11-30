@@ -263,3 +263,33 @@ test('a whole course on My plan folds into one strip that opens to its sessions'
   h = sv.planHtml(io.st.sv, cx(io));
   assert.equal((h.match(/data-act="sUp"/g) || []).length, 19);
 });
+
+test('Log whole course completed: asks about days; No logs them as today, Yes takes a day for each; planned ones move off the plan; one Undo', async () => {
+  const io = makeIo({ study: [
+    { id: 'w', data: { kind: 'fi', status: 'done', course: 'Ruth', session: 2, fi: { course: 'ruth', n: 2 }, done: '2026-11-01', passages: [] } },
+    { id: 'p', data: { kind: 'fi', status: 'planned', course: 'Ruth', session: 3, fi: { course: 'ruth', n: 3 }, done: null, order: 1, passages: [] } },
+  ] });
+  await tap(io, 'fiOpen', { from: 'list' });
+  await tap(io, 'fiCourse', { id: 'ruth' });
+  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Log whole course completed[\s\S]*Marks the 2 classes you haven’t logged yet as watched/);
+  await tap(io, 'fiLogAll', { id: 'ruth' });
+  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Would you like to put in the day you finished each class\?[\s\S]*Yes, add the days[\s\S]*No, log them all as today/);
+  await tap(io, 'fiLogDays');
+  const h = sv.fiCourseHtml(io.st.fiv, cx(io));
+  assert.match(h, /data-fiday="1"[\s\S]*data-fiday="3"/);
+  assert.doesNotMatch(h, /data-fiday="2"/);
+  io.st.fiv.logDays[1] = '2026-10-05';
+  await tap(io, 'fiLogSave');
+  const done = io.study.filter((e) => e.data.status === 'done').map((e) => [e.data.session, e.data.done]).sort();
+  assert.deepEqual(done, [[1, '2026-10-05'], [2, '2026-11-01'], [3, T]]);
+  assert.equal(io.study.length, 3, 'the planned class is marked, not added twice');
+  assert.equal(sd.plannedEntries(io.study).length, 0);
+  assert.doesNotMatch(sv.fiCourseHtml(io.st.fiv, cx(io)), /Log whole course completed/);
+  await io.undos.at(-1)[1]();
+  assert.equal(io.study.length, 2);
+  assert.equal(sd.plannedEntries(io.study).length, 1);
+  // No: every class as today.
+  await tap(io, 'fiLogAll', { id: 'ruth' });
+  await tap(io, 'fiLogSave');
+  assert.deepEqual(io.study.filter((e) => e.data.session !== 2).map((e) => e.data.done), [T, T]);
+});
