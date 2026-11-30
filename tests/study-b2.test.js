@@ -222,7 +222,7 @@ test('FI’s list: every class read with its verses; a class fills in the form',
   assert.deepEqual([f.course, f.session, f.sessions, f.speaker.last], ['Exodus', '5', '19', 'Levy']);
   assert.match(sv.studyFormHtml(f, cx(io)), /Filled in from FI’s list\. Check it and change anything/);
   await tap(io, 'sSave');
-  assert.deepEqual(io.study[0].data.fi, { course: 'exodus', n: 5 });
+  assert.deepEqual(io.study[0].data.fi, { course: 'exodus', n: 5, v: 'Exodus 9:19–12:6' });
   io.st.fiv.course = 'exodus';
   assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Class 5 <span class="ok small">✓ Watched/);
 });

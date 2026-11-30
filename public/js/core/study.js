@@ -328,7 +328,7 @@ export function cleanEntry(f, today) {
     passages: sortPassages((f.passages || []).filter((p) => p.chapters?.length || p.parts?.length).map(tidyPassage)), note: String(f.note || '').trim(),
   };
   if (f.quick && kind === 'own') e.quick = true;
-  if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n };
+  if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n, ...(f.fi.v != null ? { v: f.fi.v } : {}), ...(f.fi.kept != null ? { kept: f.fi.kept } : {}) };
   if (f.last) e.last = f.last;
   return { entry: e };
 }
@@ -401,4 +401,91 @@ export function matchEntry(e, q) {
   const d = e.data;
   const w = nameWords([d.title, d.course, d.topic, speakerName(d.speaker), congName(d.cong), d.cong ? STATE_NAME[d.cong.state] : '', (d.passages || []).map((p) => p.book).join(' '), d.note, STUDY_KINDS[d.kind]].join(' '));
   return qs.every((t) => w.some((x) => x.startsWith(t)));
+}
+
+// ---------- FI's list changed (B3) ----------
+// An FI class she picked from FI's list keeps its own copy of the verses (fi.v: what FI's list
+// said when she picked it). When a rebuilt list says something else, her class's row offers
+// Use these verses or Keep mine, once (Keep mine is remembered as fi.kept). Her own changes to
+// the verses are never asked about: only a change in FI's list is. Returns FI's verses as text
+// ("Exodus 9:19–12:6"), or null when there's nothing to ask.
+export function fiChanged(d, fiPassages) {
+  if (d?.kind !== 'fi' || !d.fi) return null;
+  const now = passagesText(fiPassages), mine = passagesText(d.passages);
+  if (!now || mine === now || d.fi.kept === now) return null;
+  if (d.fi.v != null && d.fi.v === now) return null; // FI's list is as it was; the difference is hers
+  return now;
+}
+
+// ---------- The printed booklet (B5) ----------
+// What she prints, worked out from her records and never written: 'done' (Completed),
+// 'planned' or 'both'. from and to (optional) are Watched on / Studied on days; planned entries
+// have none, so the days never leave one out. Earlier study (chapters marked before B1, with no
+// day of their own) is in only when there's no From day.
+//   { what, from, to, first, last (the days her entries cover), studied, planned (in the shape
+//     studied() gives), books: { [book]: [{ e, text, planned }] }, noBook (entries with no
+//     chapters), totals, classes, speakers }
+export function booklet(entries, marks, { what = 'done', from = '', to = '' } = {}) {
+  if (!['done', 'planned', 'both'].includes(what)) what = 'done';
+  if (from && to && from > to) [from, to] = [to, from];
+  const inDays = (d) => (!from || (d.done || '') >= from) && (!to || (d.done || '') <= to);
+  const wantDone = what !== 'planned', wantPlan = what !== 'done';
+  const done = wantDone ? entries.filter((e) => e.data.status !== 'planned' && inDays(e.data)) : [];
+  const early = wantDone && !from ? marks || {} : {};
+  const shown = shownEntries(done, early).filter((e) => e.data.passages?.length || isKept(e))
+    .sort((a, b) => (a.data.done || '').localeCompare(b.data.done || '') || (a.data.at || 0) - (b.data.at || 0));
+  const plan = wantPlan ? plannedEntries(entries) : [];
+  const studiedMap = wantDone ? studied(done, early) : {};
+  const plannedMap = wantPlan ? studied(plan.map((e) => ({ ...e, data: { ...e.data, status: 'done' } })), {}) : {};
+  // Under each book: the entries that cover it, oldest first, then her plan in order.
+  const books = {};
+  for (const [book] of BOOKS) {
+    const rows = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))]
+      .map((r) => ({ ...r, p: (r.e.data.passages || []).find((p) => p.book === book) }))
+      .filter((r) => r.p && (r.p.chapters.length || r.p.parts?.length))
+      .map(({ e, planned, p }) => ({ e, planned, text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
+    if (rows.length) books[book] = rows;
+  }
+  // A sermon or class with no chapters given still prints, in its own short list.
+  const noBook = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => !(r.e.data.passages || []).length).map((r) => ({ ...r, text: '' }));
+  // The totals on the cover.
+  const heard = shown.filter((e) => e.data.kind === 'sermon' || e.data.kind === 'fi');
+  const spKey = (s) => s?.id || speakerName(s);
+  const places = new Set(heard.map((e) => e.data.cong).filter(Boolean).map((c) => (c.country && c.country !== 'US' ? c.country : c.state)).filter(Boolean));
+  const doneCh = Object.values(studiedMap).reduce((n, m) => n + m.chapters.length, 0);
+  const planCh = Object.entries(plannedMap).reduce((n, [b, m]) => n + m.chapters.filter((c) => !studiedMap[b]?.chapters.includes(c)).length, 0);
+  const totals = {
+    chapters: doneCh, books: BOOKS.filter(([b, c]) => (studiedMap[b]?.chapters.length || 0) >= c).length,
+    sermons: shown.filter((e) => e.data.kind === 'sermon').length, classes: shown.filter((e) => e.data.kind === 'fi').length,
+    own: shown.filter((e) => e.data.kind === 'own').length,
+    speakers: new Set(heard.map((e) => spKey(e.data.speaker)).filter(Boolean)).size, places: places.size,
+    planned: plan.length, plannedChapters: planCh,
+  };
+  // The last page: FI classes by class, sessions in order; the speakers she heard, most first.
+  const byCourse = new Map();
+  for (const r of [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => r.e.data.kind === 'fi')) {
+    const k = r.e.data.course || 'FI class';
+    if (!byCourse.has(k)) byCourse.set(k, []);
+    byCourse.get(k).push(r);
+  }
+  const classes = [...byCourse].map(([course, rows]) => ({ course, rows: rows.sort((a, b) => (a.e.data.session ?? 1e9) - (b.e.data.session ?? 1e9) || a.planned - b.planned) }))
+    .sort((a, b) => a.course.localeCompare(b.course));
+  const sp = new Map();
+  for (const e of heard) {
+    const k = spKey(e.data.speaker); if (!k) continue;
+    const s = sp.get(k) || { name: speakerName(e.data.speaker), last: e.data.speaker.last || '', congs: new Set(), times: 0 };
+    s.times++; if (e.data.kind === 'sermon' && e.data.cong) s.congs.add(congName(e.data.cong));
+    sp.set(k, s);
+  }
+  const speakers = [...sp.values()].map((s) => ({ name: s.name, congs: [...s.congs].filter(Boolean).sort(), times: s.times }))
+    .sort((a, b) => b.times - a.times || a.name.localeCompare(b.name));
+  const days = shown.map((e) => e.data.done).filter(Boolean).sort();
+  return { what, from, to, first: days[0] || '', last: days.at(-1) || '', studied: studiedMap, planned: plannedMap, books, noBook, totals, classes, speakers };
+}
+// One chapter's square on the booklet: 'done', 'part' (some verses), 'planned' or ''.
+export function bookletSquare(b, book, ch) {
+  if (b.studied[book]?.chapters.includes(ch)) return 'done';
+  if (b.studied[book]?.parts?.[ch]) return 'part';
+  if (b.planned[book]?.chapters.includes(ch) || b.planned[book]?.parts?.[ch]) return 'planned';
+  return '';
 }

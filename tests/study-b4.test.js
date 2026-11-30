@@ -75,7 +75,7 @@ test('an FI class: the next session, and the next class from FI’s list with it
   const f = io.st.sForm, k = ex.classes[1];
   assert.equal(f.session, String(k.n));
   assert.equal(f.course, ex.title);
-  assert.deepEqual(f.fi, { course: ex.id, n: k.n, sure: k.sure !== false });
+  assert.deepEqual(f.fi, { course: ex.id, n: k.n, sure: k.sure !== false, v: sd.passagesText(k.passages) });
   assert.equal(sd.passagesText(f.passages), sd.passagesText(k.passages));
 
   // Typed in by hand: the title, instructor and how many carry over; the session goes up one.
