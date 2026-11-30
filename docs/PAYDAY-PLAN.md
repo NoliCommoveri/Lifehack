@@ -2,6 +2,8 @@
 
 **Status:** written Nov 30; Jen answered every question the same day (at the end). Nothing here is in the prototype or the app yet. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
 
+**Nothing is required** (Jen, Nov 30). Lifehack is there to make her life easier, not to stress or frustrate her. Every card or question in this plan can be put away with a no-thanks, and nothing comes back to nag her about it.
+
 **Goal:** on most paydays she doesn't type her paycheck; she checks it with one tap. A bank charge is used for one thing only: one bill, one paycheck, one check, one move. Money moved between her own accounts, or taken out at the ATM into an envelope, is never mistaken for pay or for a bill.
 
 ## What's there today (checked against `main`, version 0.27.0)
@@ -23,13 +25,14 @@
 
 > **Wells Fargo checking: $612.40 came in Fri 12/11.**
 > For your Fri 12/11 paycheck · Direct deposit
-> **[That's right]**  [Not my paycheck]  [Change it]
+> **[That's right]**  [Not my paycheck]  [Change it]  [Not now]
 
 - **That's right** saves it with the bank's amount and the bank's day (not today), and remembers that bank deposit. One tap.
 - **Change it** opens today's I got paid pad with the amount in, and a **Came on** day box that starts on the bank's day.
 - **Not my paycheck** (a tax refund, money from a friend) sets that deposit aside. It's never offered for a paycheck again, and the card goes back to waiting.
 - With two paycheck accounts, each fills in on its own day. After the first, the card says "Still waiting on Chime checking (Thu 12/10)". When the last one comes in, she sees the whole paycheck with both tithes, as today.
-- **Nothing is saved without her tap** (recommended; question 1). Until she taps, the paycheck counts nowhere, just like today.
+- **Not now** puts the card away until tomorrow; it never comes back after that payday's tithes are figured. Friday's calculator lists the deposits either way.
+- **Nothing is saved without her tap** (Jen, Nov 30: question 1). Until she taps, the paycheck counts nowhere, just like today.
 - A deposit she marks without the bank (**Type it**, or an account that isn't connected) gets the same **Came on** box: it starts on today and can go back, never forward.
 
 **The Tithes calculator adds up her deposits; it doesn't police her** (Jen, Nov 30). Her real payday: the set $250 comes into one account Wednesday, the rest into the other Friday, and she sends nothing on Wednesday. On Friday she opens the calculator:
@@ -82,10 +85,11 @@ Tap **That's right** on payday instead of typing her paycheck; set aside a depos
 **Cash from the ATM** (Jen, Nov 30). She usually gets cash as cash back at the register, which her bank folds into the store's charge, so Lifehack can't see it; she adds it to an envelope herself, as today. She uses an ATM now and then, usually for a holy day offering or something that has to be paid in cash. When her bank shows an ATM withdrawal (the bank's wording for it, such as "ATM WITHDRAWAL" or "ATM W/D"), Money shows a card, like It came:
 
 > **$100.00 cash from the ATM, Tue 12/01** (Wells Fargo checking)
-> What's it for?
-> [Put some in envelopes]  [Used it to pay something]
+> Would you like to record what it was used for?
+> [Put some in envelopes]  [Used it to pay something]  [No thanks]
 
-- **Used it to pay something** closes the card right away, with an optional note ("Holy day offering"). Nothing goes into an envelope.
+- **No thanks** closes the card for good. Inside, it's treated as Used it to pay something, with no note, and dropped. Nothing goes into an envelope.
+- **Used it to pay something** closes the card the same way, with an optional note ("Holy day offering").
 - **Put some in envelopes** shows each envelope with an amount box, empty. She fills in one or several (say $60 in Groceries and $40 in Second tithe). Together they can be less than what she took out but never more. Below them: **Used to pay something: $40.00**, worked out from what's left, with an optional note.
 - **Save** adds **Put money in** to each envelope she filled, on the bank's day, with the note "From the ATM", and remembers that withdrawal, so it's never asked about again. Undo takes it all back out.
 - It shows for withdrawals from 14 days back, on her phones only (not a helper's).
