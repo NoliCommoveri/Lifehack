@@ -15,6 +15,7 @@ import { section as contacts } from './screens/contacts.js';
 import { section as money } from './screens/money.js';
 import { section as balances } from './screens/balances.js';
 import { section as cash } from './screens/cash.js';
+import { section as places } from './screens/places.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as food } from './screens/food.js';
@@ -35,7 +36,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, tithes, records, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, places, tithes, records, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));

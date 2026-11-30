@@ -138,6 +138,8 @@ export function fetchBank({ force = false } = {}) {
   })();
   return asking;
 }
+// Balances' lists (bank accounts, cards, totals) for My money places: her phones, once checked.
+export const bankView = () => (bankHere() && st.bankSnap ? view() : null);
 const view = () => bank.viewOf(st.bankSnap, st.bankLinks || {}, { deposits: depositsOf(st.settings?.pay), cards: st.cards || [] });
 
 // ---------- for Money ----------
@@ -287,19 +289,22 @@ function askHtml(x) {
   return `<section class="card note stack"><strong>What is this account? ${esc(x.label)}</strong>${kindHtml(x)}</section>`;
 }
 // What kind of bank account it is (Jen, Nov 30): one dropdown, with today's answer picked, then
-// only what that answer needs. A paycheck account that already has a bank account isn't offered.
+// only what that answer needs. Used on Balances and on an account's page in My money places.
+// Every paycheck account is offered (session 3d): one that already has another bank account says
+// so, and picking it moves it here (one bank account per paycheck account, matchDeposit).
 const kindNow = (x) => (x.role === 'pay' ? 'pay' : x.role === 'tithe' ? 'tithe' : x.link?.to === 'bank' ? 'bank' : '');
-function kindHtml(x) {
+export function kindHtml(x) {
   const s = st.settings?.pay, deps = depositsOf(s), split = !!s?.deposits?.length, groups = bank.groupsOf(st.bankLinks || {});
   const id = esc(x.a.id), naming = st.bankGroupFor === x.a.id, kind = st.bankKind?.acct === x.a.id ? st.bankKind.v : kindNow(x);
   const g = x.link?.group || '', tagged = kind === 'bank' && kindNow(x) === 'bank';
   const taken = new Set(Object.entries(st.bankLinks || {}).filter(([a, l]) => a !== x.a.id && !l.hidden && l.to?.startsWith('dep:')).map(([, l]) => l.to.slice(4)));
-  const free = deps.filter((d) => !taken.has(d.id));
+  const moving = deps.filter((d) => taken.has(d.id) && x.link?.to !== 'dep:' + d.id);
   const chip = (v, l, on) => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="" aria-pressed="${!!on}">${esc(l)}</button>`;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
   return `<label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
       <select class="input" id="bankKind" data-id="${id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
-    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => chip('dep:' + d.id, split ? d.name : 'My paycheck account', x.link?.to === 'dep:' + d.id)).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+    ${kind === 'pay' ? `<span>Which paycheck account?</span><div class="chips">${deps.map((d) => chip('dep:' + d.id, split ? d.name : 'My paycheck account', x.link?.to === 'dep:' + d.id)).join('')}</div>
+      ${moving.length ? `<span class="small">${esc(moving.map((d) => (split ? d.name : 'My paycheck account')).join(' and '))} ${moving.length === 1 ? 'is' : 'are'} on another bank account now. Picking ${moving.length === 1 ? 'it' : 'one'} moves it here.</span>` : ''}
       <button class="btn2" data-act="go" data-to="pay">${icon('plus', 20)} Add new paycheck account</button>` : ''}
     ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
       <select class="input" id="bankTag" data-id="${id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${groups.map((t) => opt(t, `Yes, tag it ${t}`, tagged && g === t && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
@@ -487,7 +492,7 @@ async function nameDeposit(acct, depId) {
   await store.saveSettings(st.settings);
 }
 // She said what a bank account is. More than one can be a second tithe account.
-async function matchAs(acct, to, group) {
+export async function matchAs(acct, to, group) {
   st.bankKind = null; st.kindOpen = null; st.cardLook = null;
   if (to.startsWith('dep:')) { await matchDeposit(acct, to.slice(4)); await nameDeposit(acct, to.slice(4)); st.bankAsk = null; toast('Saved.'); return render(); }
   const was = st.bankLinks[acct];

@@ -96,7 +96,7 @@ Today:
 - **Cash envelopes:** new.
 - Bills say "Paid from" a *paycheck account*, not a bank account.
 
-**Its own write-up: [`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)** (Nov 30), with prototype screens, waiting for Jen's OK before it's built. The review of Nov 30 changed three things below: no new `places` record (the list is built from what's already saved), "Paid from" stays a paycheck account, and "Gifts" is only an envelope's name.
+**Its own write-up: [`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)** (Nov 30), Jen OK'd it Nov 30; built in version 0.25.0. The review of Nov 30 changed three things below: no new `places` record (the list is built from what's already saved), "Paid from" stays a paycheck account, and "Gifts" is only an envelope's name.
 
 Proposal: **My money places**, one list on Money, where each place is a **bank account, card or envelope**, with what it's for as labels: "Paycheck goes here", "Second tithe", "Bills come out of here", or her own label (like Savings). Balances, Pay schedule and bills all point at the same place.
 
@@ -242,7 +242,7 @@ One list for both plans, so each session is a size that fits and nothing waits o
 | 3a (Nov 29, version 0.22.0, built) | Mark paid and First tithe Sent "by check" (part 1's last section). Cards matched to SimpleFIN by their last 4, added in one tap, one page per card, no copied balances (A2). Payoff from the real card balance (D's payoff part only) | Mark a bill or first tithe paid by check without typing it twice; have her cards connect to her bank by themselves, and add one the bank found in one tap; see each card's bank balance on its page; start the payoff calculator from what she really owes |
 | 3b (Nov 30, version 0.23.0, built) | Money out of one bank matched to money in at the other (where second tithe came from, On its way, each charge used once). The Tithes calculator counts only direct deposits and checks deposited | See her second tithe marked moved by itself, with where it came from, and "On its way" while it's between banks; have the tithe calculator never count money moved between her accounts |
 | 3c (Nov 30, version 0.24.0, built) | "About $412 to spend until Thursday" (B), with no bill counted twice, bills paid online counted until the bank shows them, and second tithe still to move | See what she can spend until her next money on each account, or how short she is |
-| 3d | My money places (A): its own write-up ([`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)) and prototype screens first (Nov 30, waiting for Jen's OK), then built | See all her accounts, cards and envelopes in one list |
+| 3d (Nov 30, version 0.25.0, built) | My money places (A): its own write-up ([`MONEY-PLACES-PLAN.md`](MONEY-PLACES-PLAN.md)), Jen OK'd Nov 30 | See all her accounts, cards and envelopes in one list |
 | 4 | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets, tags, photos with small previews kept on the phone, search, "already in your collection" | Put in her kits with photos, make buckets, and search in the store, even with no signal |
 | 5 | My Collection, part 2: Scan and book lookup, the Gifts line on Birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
 | 6 | One paycheck from the bank (C), bills keep the bank charge that paid them (D, the rest), the rest of transfers (E) | Have most paydays fill in by themselves; mark a bill paid with the bank's amount already in |

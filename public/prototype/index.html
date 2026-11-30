@@ -3824,7 +3824,7 @@ S.money = () => {
   </main>`, 'more');
 };
 
-// My money places (session 3d, docs/MONEY-PLACES-PLAN.md, for Jen to OK): every bank account,
+// My money places (session 3d, docs/MONEY-PLACES-PLAN.md, Jen OK'd Nov 30): every bank account,
 // card and envelope in one list, with what each one is for. Built each time from what's already
 // saved (the pay schedule, the bank links, her cards, her envelopes). Nothing is copied into a new
 // list, so it can't drift: "Paycheck goes here" set here, on Balances or on the pay schedule is
@@ -3833,14 +3833,16 @@ const placePill = (t, warn = false) => `<span class="small" style="display:block
 const placeHer = () => !st.placesHelper;
 const placeBanks = () => (placeHer() && st.bankOn ? bankShown().filter((a) => a.kind === 'bank') : []);
 const depOf = (a) => st.deposits.find((d) => d.name === linkTo(a));
-const billsFrom = (depId) => st.bills.filter((b) => b.acct === depId);
+const billsFrom = (depId) => st.bills.filter((b) => b.acct === depId).sort((x, y) => x.name.localeCompare(y.name));
 const billsPill = (depId) => { const n = billsFrom(depId).length; return n ? placePill(`${n} bill${n === 1 ? '' : 's'} come${n === 1 ? 's' : ''} out of here`) : ''; };
 function bankPills(a) {
   const dep = depOf(a), g = st.bankLink[a.id]?.group;
   return (dep ? placePill('Paycheck goes here') + billsPill(dep.id) : '') + (linkTo(a) === 'tithe' ? placePill('Second tithe') : '') + (g ? placePill(g) : '');
 }
+// The tile counts what the list shows: bank accounts (and paycheck accounts not connected), every card, envelopes.
 function placesSub() {
-  const n = placeBanks().length || st.deposits.length, c = st.bills.filter((b) => b.card).length, e = st.cash.length;
+  const banks = placeBanks(), notCon = st.deposits.filter((d) => !banks.some((x) => linkTo(x) === d.name));
+  const n = banks.length + notCon.length, c = st.bills.filter((b) => b.card).length + (placeHer() && st.bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)).length : 0), e = st.cash.length;
   return `${n} account${n === 1 ? '' : 's'} · ${c} card${c === 1 ? '' : 's'} · ${e} envelope${e === 1 ? '' : 's'}`;
 }
 const placeRow = (attrs, name, pills, right = '', sub = '') => `<button class="evrow" ${attrs}><span class="what" style="flex:1;min-width:0">${esc(name)}${sub ? `<div class="muted small" style="font-weight:400">${sub}</div>` : ''}${pills ? `<div style="margin-top:0.15rem">${pills}</div>` : ''}</span>${right ? `<span class="money" style="text-align:right">${right}</span>` : ''}<span class="chev">${icon('chevron')}</span></button>`;
@@ -3861,7 +3863,7 @@ S.places = () => {
   const bk = bankTotals();
   // Cards: hers, with what she owes from her bank (her phone) or what she typed (Jen's phone).
   const many = st.deposits.length > 1;
-  const cardRows = st.bills.filter((b) => b.card).map((b) => { const a = bankOn ? cardBank(b) : null;
+  const cardRows = st.bills.filter((b) => b.card).sort((x, y) => x.name.localeCompare(y.name)).map((b) => { const a = bankOn ? cardBank(b) : null;
     return placeRow(`data-act="cardPage" data-id="${b.id}" data-back="places"`, b.name + (b.last4 ? ` ••${b.last4}` : ''),
       (many ? placePill(`Paid from ${st.deposits.find((d) => d.id === b.acct)?.name || ''}`) : '') + (bankOn && !a ? placePill('No live balance linked', true) : ''),
       a ? `${usd2(a.bal)}<div class="muted small" style="font-weight:400">owed</div>` : '', a ? '' : `${esc(cardRate(b))} · due on the ${ordP(Number(b.due.slice(8)))}`);
@@ -3878,8 +3880,8 @@ S.places = () => {
       ${her ? (st.bankOn ? '' : `<p class="muted small" style="margin:0.4rem 0 0">Connect your banks to see every account here with its balance.</p><button class="btn2" data-go="balances" style="margin-top:0.4rem">Connect my banks</button>`) : '<p class="muted small" style="margin:0.4rem 0 0">Her other bank accounts and every balance show only on her own phones.</p>'}</section>
     <section class="card"><p class="label">Cards</p>${bankOn ? total('Owed on cards', bk.owed) : ''}${cardRows || '<p class="muted" style="margin:0">No cards yet.</p>'}${otherRows}</section>
     <section class="card"><p class="label">Cash envelopes</p>${st.cash.length ? total('Cash', cashTotalP()) : ''}${envRows || '<p class="muted" style="margin:0">No envelopes yet.</p>'}</section>
-    ${her ? `<div class="row"><button class="btn2" style="flex:1" data-act="cardNew">${icon('plus', 20)} Add a card</button><button class="btn2" style="flex:1" data-act="envOpen">${icon('plus', 20)} Add an envelope</button></div>` : ''}
-    <p class="muted small" style="margin:0">What each place is for is saved once. Change it here, on Balances or in your pay schedule, and it changes everywhere. Which account a bill is paid from is on the bill.</p>
+    ${her ? `<div class="row"><button class="btn2" style="flex:1" data-act="cardNew" data-back="places">${icon('plus', 20)} Add a card</button><button class="btn2" style="flex:1" data-act="envOpen" data-back="places">${icon('plus', 20)} Add an envelope</button></div>` : ''}
+    <p class="muted small" style="margin:0">${her ? 'What each place is for is saved once. Change it here, on Balances or in your pay schedule, and it changes everywhere. ' : ''}Which account a bill is paid from is on the bill.</p>
     <p class="muted small" style="margin:0">Prototype: <button class="link" style="min-height:0;padding:0 0.3rem" data-act="placesHelper">${her ? "See it as Jen's phone" : 'See it as her phone'}</button></p>
     <button class="btn2" data-go="money">Back</button>
   </main>`, 'money');
@@ -3906,11 +3908,11 @@ S.placeDep = () => {
   const d = st.deposits.find((x) => x.id === st.placeDepId);
   if (!d) return shell('My money places', 'money', '<main class="screen"><p>That account is gone.</p></main>', 'places');
   const bills = billsFrom(d.id), her = placeHer();
-  const free = her && st.bankOn ? bankShown().filter((a) => a.kind === 'bank' && !depOf(a)) : [];
+  const free = her && st.bankOn ? bankShown().filter((a) => a.kind === 'bank' && !depOf(a) && linkTo(a) !== 'tithe') : [];
   return shell(d.name, 'money', `<main class="screen">
     <section class="card stack"><p class="label" style="margin:0">Paycheck goes here</p>
       <div>${d.fixed != null ? `${usd0(d.fixed)} of each paycheck` : 'What\'s left of each paycheck'}${d.before ? `, ${d.before} day${d.before === 1 ? '' : 's'} before payday` : ', on payday'}</div>
-      <span class="muted small">Change it in Settings, under Pay schedule, Where it goes.</span></section>
+      <button class="btn2" data-go="paySetup">Change pay schedule</button></section>
     ${her ? (st.bankOn ? `<section class="card note stack"><strong>Which bank account is this?</strong><span class="small">Pick it, so Money can show what you have to spend until its money comes.</span>
       <div class="chips">${free.map((a) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="">${esc(a.name)}</button>`).join('') || '<span class="small">None of your bank accounts are free to pick.</span>'}</div></section>`
       : `<section class="card stack"><span>Connect your banks to see what's in it.</span><button class="btn2" data-go="balances">Connect my banks</button></section>`)
@@ -3982,7 +3984,7 @@ S.billEdit = () => {
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input"><option>None</option><option>City Power</option></select></label>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" value="${esc(d.stmt || '')}" placeholder="For example EPB"></label>
     <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2" placeholder="For example Pay online or by phone"></textarea></label>
-    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="bills">Cancel</button></main>`, 'bills');
+    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="${d.back || 'bills'}">Cancel</button></main>`, d.back || 'bills');
 };
 
 // One card, one page (session 3a): what the bank says (read from the latest check, never copied
@@ -4099,18 +4101,20 @@ const txLine = (t, kind) => {
   return `${plus ? '+' : ''}${usd(Math.abs(amt))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : shortDate(addDays(TODAY, -ago)).slice(0, 3))}`;
 };
 // "What kind of bank account is this?" (Jen, Nov 30): one dropdown, then only what that answer
-// needs. A paycheck account that already has its bank account isn't offered again. Used on Balances
+// needs. Every paycheck account is offered (session 3d): one already on another bank account says
+// so, and picking it moves it here (one bank account per paycheck account). Used on Balances
 // for a new account and on an account's page in My money places (with its answer picked).
 const ACCT_KINDS = [['pay', 'An account I get paychecks in'], ['tithe', 'An account for my second tithes'], ['bank', 'Another bank account'], ['card', "None; it's a credit card"]];
 const kindNow = (a) => (depOf(a) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : linkTo(a) === 'bank' ? 'bank' : '');
 function kindAsk(a) {
   const kind = st.bankKind?.acct === a.id ? st.bankKind.v : kindNow(a), g = st.bankLink[a.id]?.group || '', naming = st.bankGroupFor === a.id;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
-  const free = st.deposits.filter((d) => !BANKS.some((x) => x.id !== a.id && linkTo(x) === d.name && !st.bankHidden[x.id]));
+  const moving = st.deposits.filter((d) => BANKS.some((x) => x.id !== a.id && linkTo(x) === d.name && !st.bankHidden[x.id]));
   const tagged = kind === kindNow(a) && kind === 'bank';
   return `<label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
       <select class="input" id="bankKind" data-id="${a.id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
-    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="" aria-pressed="${linkTo(a) === d.name}">${esc(d.name)}</button>`).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+    ${kind === 'pay' ? `<span>Which paycheck account?</span><div class="chips">${st.deposits.map((d) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="" aria-pressed="${linkTo(a) === d.name}">${esc(d.name)}</button>`).join('')}</div>
+      ${moving.length ? `<span class="small">${esc(moving.map((d) => d.name).join(' and '))} ${moving.length === 1 ? 'is' : 'are'} on another bank account now. Picking ${moving.length === 1 ? 'it' : 'one'} moves it here.</span>` : ''}
       <button class="btn2" data-act="kindNewPay">${icon('plus', 20)} Add new paycheck account</button>` : ''}
     ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
       <select class="input" id="bankTag" data-id="${a.id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${bankGroups().map((x) => opt(x, `Yes, tag it ${x}`, tagged && g === x && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
@@ -4478,7 +4482,7 @@ S.envEdit = () => {
     ${d.msg ? `<p class="bad">${esc(d.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
-    <button class="btn2" ${d.id ? `data-act="envPage" data-id="${d.id}"` : 'data-go="cash"'}>Cancel</button></main>`, d.id ? 'envPage' : 'cash');
+    <button class="btn2" ${d.id ? `data-act="envPage" data-id="${d.id}"` : `data-go="${d.back || 'cash'}"`}>Cancel</button></main>`, d.id ? 'envPage' : d.back || 'cash');
 };
 // One envelope (Nov 29): how much is in it, Put money in, Take money out, and its history.
 S.envPage = () => {
@@ -4683,7 +4687,7 @@ function titheAct(act, d) {
       toast(`Saved. Your second tithe: ${usd2(tSum().balance)}.`); go('titheHistory'); return true;
     }
     case 'cashOpen': st.cashBack = d.back || 'money'; go('cash'); return true;
-    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false }; go('envEdit'); return true; }
+    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false, back: d.back || 'cash' }; go('envEdit'); return true; }
     // Checks not taken out yet (Nov 29).
     case 'ckAdd': st.ckDraft = { acct: d.acct, pad: '', to: '', checkNo: '', written: TODAY, note: '' }; go('ckAdd'); return true;
     case 'ckPad': case 'ckAcct': { const x = st.ckDraft, v = (id, k) => { x[k] = document.getElementById(id)?.value ?? x[k]; };
@@ -4752,7 +4756,7 @@ function titheAct(act, d) {
       st.cash = [...others, rec]; st.envDraft = null;
       if (!was && rec.amount) st.cashMoves.push(startMove(envRec(rec), st.cashMoves, TODAY)); // a new envelope's history starts with what she typed
       undoBar(`Saved ${name}${was ? '' : `: ${usd2(rec.amount)}`}.`, () => { st.cash = was ? st.cash.map((e) => (e.id === rec.id ? was : e)) : st.cash.filter((e) => e !== rec); });
-      if (was) { st.envId = rec.id; go('envPage'); } else go('cash'); return true;
+      if (was) { st.envId = rec.id; go('envPage'); } else go(x.back || 'cash'); return true;
     }
     case 'envRemove': { const e = st.cash.find((x) => x.id === st.envDraft.id), gone = st.cashMoves.filter((m) => m.data.env === e.id); st.cash = st.cash.filter((x) => x !== e); st.cashMoves = st.cashMoves.filter((m) => m.data.env !== e.id); st.envDraft = null; undoBar(`Removed ${e.name}.`, () => { st.cash.push(e); st.cashMoves.push(...gone); }); go('cash'); return true; }
     case 'texpNote': st.texp.noting = true; render(); return true;
@@ -5658,13 +5662,13 @@ root.addEventListener('click', (e) => {
     case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; return render();
     case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null) { st.got[dep.id] = true; toast(`${dep.name}: ${usd0(dep.fixed)} came in.`); return render(); } st.pad = d.amt || ''; return go('paycheck'); }
     case 'gotPaid': st.pad = ''; return go('paycheck');
-    case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b' }; return go('billEdit');
-    case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id) }; return go('billEdit');
+    case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b', back: d.back || 'bills' }; return go('billEdit');
+    case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id), back: d.back || 'bills' }; return go('billEdit');
     case 'bVaries': st.bdraft.varies = !st.bdraft.varies; return render();
     case 'bEvery': st.bdraft.every = d.v; return render();
     case 'bAcct': st.bdraft.acct = d.v; return render();
-    case 'billSave': toast('Saved. (Sample only.)'); return go('bills');
-    case 'cardNew': st.kdraft = { name: '', acct: 'b' }; return go('cardEdit');
+    case 'billSave': toast('Saved. (Sample only.)'); return go(st.bdraft?.back || 'bills');
+    case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
     case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
@@ -5700,7 +5704,7 @@ root.addEventListener('click', (e) => {
         st.bills.push(b); st.bankLink[k.fromBank] = { to: name }; st.kdraft = null;
         toast(`${name} added and connected to your bank. Its payment shows with your bills.`); return go(k.back || 'balances'); // back where she came from (Jen, Nov 30)
       }
-      toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : 'bills');
+      toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : k.back || 'bills');
     }
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; return render();
     case 'bankCheck': if (st.bankChecked) return toast('Checked a minute ago. You can check again in 15 minutes.'); st.bankChecked = 'just now'; toast('Checked your banks. Everything is up to date.'); return render();

@@ -1,6 +1,6 @@
 # My money places (session 3d, plan, Nov 30)
 
-**Status:** written up with prototype screens, **waiting for Jen's OK**. Nothing is built in the app yet. It's part A of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md), session 3d of its build order.
+**Status:** Jen OK'd it Nov 30; **built in version 0.25.0**, in the prototype and the app. It's part A of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md), session 3d of its build order.
 
 **Goal:** one list on Money with every bank account, card and cash envelope she has, and what each one is for. She can see everything in one place and change what an account is for from there.
 
@@ -32,10 +32,10 @@ At the bottom: **Add a card** and **Add an envelope** (the same forms as today).
 
 - **A bank account** opens its page:
   - what's in it, and what's left after checks not taken out yet
-  - **What it's for:** the same question Balances asks (Jen, Nov 30): the **What kind of bank account is this?** dropdown with its answer picked, then only what that answer needs (which paycheck account, or **Do you want to add it to a filtered list?**). A paycheck account that already has another bank account isn't offered.
+  - **What it's for:** the same question Balances asks (Jen, Nov 30): the **What kind of bank account is this?** dropdown with its answer picked, then only what that answer needs (which paycheck account, or **Do you want to add it to a filtered list?**). Every paycheck account is offered; one that already has another bank account says "Wells Fargo checking is on another bank account now. Picking it moves it here." (Fixed Nov 30: the plan first left those out, so she couldn't move one without undoing it first.)
   - **Bills that come out of here** (paycheck accounts), each opening its bill or card. "To move a bill to another account, open it and change Paid from."
   - **See its charges and checks** opens it on Balances.
-- **A paycheck account not connected** opens a page with how much of each paycheck goes there and when, **Which bank account is this?** (her free bank accounts as buttons), and its bills.
+- **A paycheck account not connected** opens a page with how much of each paycheck goes there and when, a **Change pay schedule** button (fixed Nov 30: it was words only, with no way to get there), **Which bank account is this?** (her bank accounts that aren't a paycheck or second tithe account, as buttons), and its bills.
 - **A card** opens its card page (session 3a). Back returns to the list.
 - **An envelope** opens its envelope page (session 1). Back returns to the list.
 - **A card that needs a credit limit and due date** opens **Add credit limit and due date**.
@@ -80,5 +80,5 @@ Opens My money places, finds her Chime account, her Discover card and her Feast 
 
 ## Questions for Jen
 
-1. Is a wide tile on Money the right door, or should the list replace the Balances card at the top?
-2. Should Balances' own "What is this account?" choices stay, now that the list has them too? **Planned: they stay** (they're the same saved answer, and Balances is where a new account first appears).
+1. Is a wide tile on Money the right door, or should the list replace the Balances card at the top? **Built: a wide tile**; Jen can say otherwise.
+2. Should Balances' own "What is this account?" choices stay, now that the list has them too? **Built: they stay** (they're the same saved answer, and Balances is where a new account first appears).
