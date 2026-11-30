@@ -7,7 +7,10 @@
 // merged record is saved again.
 
 // Records merged this way. Everything else keeps "the newer edit wins".
-export const MERGED = new Set(['bills', 'accounts', 'work']);
+// Bible study (B1): a day's quick taps and a book's Phase 6 marks can be changed on two phones
+// at once, so chapters are merged book by book: one phone's added chapter and the other's
+// taken-off chapter are both kept.
+export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers']);
 export const isMerged = (table) => MERGED.has(table);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -18,6 +21,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 // one value each.
 function keyOf(path, list) {
   if (path[path.length - 1] === 'payments' && list.every((p) => isObj(p) && typeof p.due === 'string')) return (p) => p.due;
+  if (path[path.length - 1] === 'passages' && list.every((p) => isObj(p) && typeof p.book === 'string')) return (p) => p.book;
   if (list.length && list.every((p) => isObj(p) && (typeof p.id === 'string' || typeof p.id === 'number'))) return (p) => String(p.id);
   return null;
 }
@@ -50,6 +54,12 @@ export function merge3(base, ours, theirs, path = [], known = base !== undefined
   }
   if (Array.isArray(ours) && Array.isArray(theirs)) {
     const b = Array.isArray(base) ? base : [];
+    // Chapters: a set. What either phone added is in, what either took off is out.
+    if (path[path.length - 1] === 'chapters' && [...b, ...ours, ...theirs].every((c) => typeof c === 'number')) {
+      const has = (list, c) => list.includes(c);
+      const all = new Set([...b, ...ours, ...theirs]);
+      return [...all].filter((c) => (known ? (has(ours, c) || !has(b, c)) && (has(theirs, c) || !has(b, c)) && (has(ours, c) || has(theirs, c)) : true)).sort((x, y) => x - y);
+    }
     const key = keyOf(path, [...b, ...ours, ...theirs]);
     if (key) {
       const byKey = (list) => new Map(list.map((x) => [key(x), x]));

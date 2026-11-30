@@ -1,6 +1,6 @@
 # Bible study: sermons, FI classes and her own study (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here, not built yet. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
+Jen's asks (Nov 30). **Session B1 built Nov 30 (version 0.31.0)**; B2 to B4 planned. Phase 11 in the roadmap (`PROPOSED-FIXES.md`, Fix 14). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold everywhere: nothing feels required (every question has a No thanks), every "done" date can be set to an earlier day, and everything she sees can be changed or removed.
 
 ## What she'll be able to do
 
@@ -201,10 +201,12 @@ It is laid out like a small booklet, not a list:
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **B1** | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
+| **B1** (built, 0.31.0) | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
 | **B2** | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
 | **B3** | Add several sermons or classes at once, with "Same as the row above". | |
 | **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
+
+**B1 as built.** The pages and taps live in one file both the app and the prototype use (`public/js/screens/studyview.js`), so they can't drift; the app keeps her records (`screens/study.js`), the prototype keeps sample ones in memory. `prototype/build.mjs` now stops if a name is declared twice in the built prototype. Bible study shows **Recently recorded** (her last three, each opening to Change or Remove) so what she records is always reachable before B2's My study. The FI class form has no congregation. A name typed in small letters gets capitals ("jon smith" → Jon Smith). Thirteen directory places abroad whose country couldn't be confirmed show the city alone.
 
 No database migration is needed: everything is encrypted records like the rest of her information, and the ministers list ships with the app. Nothing for Jen to do but merge each pull request.
 

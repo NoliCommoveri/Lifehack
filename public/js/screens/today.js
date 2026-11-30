@@ -12,7 +12,7 @@ import { herSummaryHtml } from './settings.js';
 import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
 import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
-import { bibleBarHtml } from './records.js';
+import { bibleBarHtml } from './study.js';
 import { readingWhen } from './health.js';
 import { breaksOn, holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
 import { render, withMenu } from './ui.js';

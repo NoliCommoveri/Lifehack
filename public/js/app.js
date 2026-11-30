@@ -20,6 +20,8 @@ import { section as collection } from './screens/collection.js';
 import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
+import { section as study } from './screens/study.js';
+import { studyTyped } from './screens/study.js';
 import { bdayWhoHtml } from './screens/records.js';
 import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
@@ -40,7 +42,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, places, collection, tithes, records, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, places, collection, tithes, records, study, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -119,6 +121,7 @@ root.addEventListener('pointerup', dragEnd);
 root.addEventListener('pointercancel', dragEnd);
 // Typed text is kept as she types, so a message or re-render doesn't erase it.
 root.addEventListener('input', (e) => {
+  if (studyTyped(e)) return; // Bible study: a sermon, a speaker, a congregation, Speakers' search
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due
   if (e.target.id === 'code') st.codeText = e.target.value;

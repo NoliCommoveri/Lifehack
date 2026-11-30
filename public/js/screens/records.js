@@ -1,10 +1,9 @@
-// Birthdays, Bible study, expenses on calendar items, desserts.
+// Birthdays, expenses on calendar items, desserts (Bible study is screens/study.js).
 // Part of the screens (public/js/app.js is the router).
 import * as store from '../core/store.js';
 import * as desserts from '../core/desserts.js';
 import * as birthdays from '../core/birthdays.js';
 import { icon } from '../icons.js';
-import * as bible from '../core/bible.js';
 import * as expenses from '../core/expenses.js';
 import * as tithes from '../core/tithes.js';
 import { daysBetween, addDays } from '../core/dates.js';
@@ -28,8 +27,6 @@ import { spendFrom } from '../core/cash.js';
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
 export async function loadRecords() {
   st.bdays = await store.all('birthdays');
-  st.bibleMarks = {};
-  for (const r of await store.all('bible')) st.bibleMarks[r.data.book] = r.data;
   st.expenses = await store.all('expenses');
   const dl = (await store.get(DESSERTS_ID))?.data;
   st.dessertList = dl?.names || null;
@@ -95,45 +92,6 @@ export function bdayEditHtml() {
     <button class="btn main" data-act="bdaySave">Save birthday</button>
     ${d.id ? '<button class="btn2" data-act="bdayDelete">Delete this birthday</button>' : ''}
     <button class="btn2" data-act="go" data-to="${esc(d.back || 'birthdays')}">Cancel</button></main>`;
-}
-// ---- Bible study ----
-const bibleRecId = (book) => bible.bookId(book);
-const commas = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-export function bibleBarHtml() {
-  const last = bible.lastStudied(st.bibleMarks || {});
-  return `<button class="icard biblebar" data-act="go" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
-    <div>${last ? `Last studied <strong>${esc(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? esc(dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
-}
-export function bibleHtml() {
-  const m = st.bibleMarks || {}, n = bible.nextChapter(m), last = bible.lastStudied(m), tot = bible.totals(m);
-  const pct = (a, b) => (b ? (a / b * 100).toFixed(1) : 0);
-  let body;
-  const cur = st.bibleBook;
-  if (cur) {
-    const set = new Set(m[cur]?.chapters || []), max = bible.chaptersOf(cur);
-    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ All books</button><div style="text-align:right;flex:1"><strong>${esc(cur)}</strong><div class="muted small">${set.size} of ${max} chapters</div></div></div>
-      <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="bibleCh" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="${esc(bible.chapterName(cur, c))}">${c}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">Tap a chapter to mark it studied. Tap again to unmark.</p>
-      ${canEdit() ? '<div class="row"><button class="btn2" data-act="bibleBookAll">Mark entire book</button><button class="btn2" data-act="bibleBookClear">Clear book</button></div>' : ''}</section>`;
-  } else {
-    const t = st.bibleTestament || 'ot', list = t === 'ot' ? bible.OT : bible.NT;
-    body = `<div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="bibleTestament" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
-      <section class="card">${list.map(([b, c]) => { const d = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${esc(b)}"><span class="what">${esc(b)}<div class="progress" style="margin-top:0.35rem"><span style="width:${pct(d, c)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
-  }
-  return `<main class="screen">
-    <section class="card stack"><p class="label">Log today’s study</p>
-      ${last ? `<div class="muted">Last: <strong>${esc(bible.chapterName(last.book, last.ch))}</strong>, ${esc(dayInText(last.date))}</div>` : ''}
-      ${canEdit() ? `<button class="btn main" data-act="bibleNext" data-b="${esc(n.book)}" data-c="${n.ch}">I studied ${esc(bible.chapterName(n.book, n.ch))}</button>
-      <p class="muted small" style="margin:0">Studied something else? Pick the book below and tap its chapters.</p>` : ''}</section>
-    <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commas(tot.chapters)} of ${commas(bible.TOTAL_CHAPTERS)}</strong></div>
-      <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pct(tot.ot, tot.otAll)}%"></span></div>
-      <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pct(tot.nt, tot.ntAll)}%"></span></div></section>
-    ${body}</main>`;
-}
-async function markBible(book, chs, on) {
-  const data = bible.setChapters(st.bibleMarks[book], book, chs, on, today());
-  await store.put('bible', data, { id: bibleRecId(book) });
-  st.bibleMarks[book] = data;
 }
 // ---- Expenses on a calendar item, with a receipt photo ----
 export function eventExpensesHtml(eventId, date, title) {
@@ -262,26 +220,6 @@ export async function recordsAction(act, b) {
       offerUndo(`Deleted ${r.data.name}’s birthday.`, async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
       return true;
     }
-    // Bible study
-    case 'bibleTestament': st.bibleTestament = d.t; render(); return true;
-    case 'bibleBook': st.bibleBook = d.b || null; render(); if (d.b) document.querySelector('.chgrid')?.closest('.card')?.scrollIntoView({ block: 'start' }); return true;
-    case 'bibleNext': {
-      const book = d.b, ch = Number(d.c);
-      await markBible(book, [ch], true);
-      offerUndo(`Marked ${bible.chapterName(book, ch)} studied.`, async () => { await markBible(book, [ch], false); });
-      return true;
-    }
-    case 'bibleCh': {
-      const book = st.bibleBook, ch = Number(d.c), on = !(st.bibleMarks[book]?.chapters || []).includes(ch);
-      await markBible(book, [ch], on); render(); return true;
-    }
-    case 'bibleBookAll': await markBible(st.bibleBook, Array.from({ length: bible.chaptersOf(st.bibleBook) }, (_, i) => i + 1), true); toast(`Marked all of ${st.bibleBook} studied.`); render(); return true;
-    case 'bibleBookClear': {
-      const book = st.bibleBook, before = st.bibleMarks[book];
-      await markBible(book, before?.chapters || [], false);
-      offerUndo(`Cleared ${book}.`, async () => { if (before) { await store.put('bible', before, { id: bibleRecId(book) }); st.bibleMarks[book] = before; } });
-      return true;
-    }
     // Expenses
     case 'expNew': {
       const ev = evById(d.id)?.data;
@@ -377,7 +315,6 @@ export const section = {
     birthdays: { tab: 'more', draw: () => withMenu('Birthdays', 'gift', birthdaysHtml(), 'more') },
     bdayEdit: { tab: 'more', draw: () => withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
     bday: { tab: 'more', draw: () => withMenu(((st.bdays || []).find((x) => x.id === st.bdayId)?.data.name || 'Birthday') + '’s birthday', 'gift', bdayHtml(), 'birthdays') },
-    bible: { tab: 'more', draw: () => withMenu('Bible study', 'book', bibleHtml(), 'more') },
     desserts: { tab: 'more', draw: () => withMenu('Desserts', 'cake', dessertsHtml(), 'more') },
     dessertLog: { tab: 'more', draw: () => withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts') },
     spending: { tab: 'more', draw: () => withMenu('Spending by event', 'money', spendingHtml(), 'money') },
@@ -386,5 +323,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: recordsAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
+  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
 };

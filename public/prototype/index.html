@@ -601,6 +601,622 @@ function localToUtc(iso, hhmm, timeZone) {
   return wall - zoneOffsetMs(first, timeZone);
 }
 
+// ---- js/core/bible.js ----
+// Bible study (Phase 6): which chapters she has studied, book by book, and what's next.
+// One record per book she has started, so two phones marking different books never clash.
+//
+// bible 'bible-<slug>': { book, chapters: [1, 2, …], last: { ch, date, at } }
+const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
+const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
+const BOOKS = OT.concat(NT);
+const TOTAL_CHAPTERS = BOOKS.reduce((n, [, c]) => n + c, 0); // 1,189
+
+const bookId = (book) => 'bible-' + book.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const chapterName = (book, ch) => `${book === 'Psalms' ? 'Psalm' : book} ${ch}`;
+const chaptersOf = (book) => BOOKS.find(([b]) => b === book)?.[1] ?? 0;
+
+// marks: { [book]: data } from the records.
+const doneIn = (marks, book) => (marks[book]?.chapters || []).length;
+const isDone = (marks, book) => doneIn(marks, book) >= chaptersOf(book);
+
+// The chapter she studied most recently: { book, ch, date } or null.
+function lastStudied(marks) {
+  let best = null;
+  for (const m of Object.values(marks)) if (m?.last && (!best || m.last.at > best.at)) best = { book: m.book, ...m.last };
+  return best ? { book: best.book, ch: best.ch, date: best.date } : null;
+}
+
+// What comes next: the chapter after the last one she studied, or the next book's first.
+// Chapters already studied are skipped; Genesis 1 if she hasn't started.
+function nextChapter(marks) {
+  const last = lastStudied(marks);
+  let i = last ? BOOKS.findIndex(([b]) => b === last.book) : 0, ch = last ? last.ch + 1 : 1;
+  for (let n = 0; n <= TOTAL_CHAPTERS; n++) {
+    if (ch > BOOKS[i][1]) { i = (i + 1) % BOOKS.length; ch = 1; continue; }
+    if (!(marks[BOOKS[i][0]]?.chapters || []).includes(ch)) return { book: BOOKS[i][0], ch };
+    ch++;
+  }
+  return last ? { book: last.book, ch: last.ch } : { book: 'Genesis', ch: 1 }; // every chapter is studied
+}
+
+// Marks or unmarks chapters in one book's record. Returns the new record data.
+function setChapters(data, book, chs, on, date, at = Date.now()) {
+  const max = chaptersOf(book);
+  const set = new Set(data?.chapters || []);
+  for (const c of chs) if (c >= 1 && c <= max) (on ? set.add(c) : set.delete(c));
+  const chapters = [...set].sort((a, b) => a - b);
+  let last = data?.last || null;
+  if (on && chs.length) last = { ch: Math.max(...chs.filter((c) => c >= 1 && c <= max)), date, at };
+  if (!on && last && !set.has(last.ch)) last = chapters.length ? { ch: chapters[chapters.length - 1], date: last.date, at: last.at } : null;
+  return { book, chapters, last };
+}
+
+function totals(marks) {
+  const sum = (list) => list.reduce((n, [b]) => n + doneIn(marks, b), 0);
+  return {
+    books: BOOKS.filter(([b]) => isDone(marks, b)).length,
+    chapters: sum(BOOKS), ot: sum(OT), nt: sum(NT),
+    otAll: OT.reduce((n, [, c]) => n + c, 0), ntAll: NT.reduce((n, [, c]) => n + c, 0),
+  };
+}
+
+// ---- js/core/cogwa.js ----
+// COGWA's ministers and congregations (Bible study B1), built by tools/build-cogwa.mjs from the
+// public congregation directory (cogwa.org/congregations). The same for everyone; her own
+// speakers and congregations, and her changes to these, are her records and win over this list.
+// Do not edit by hand: run the tool again. Built 2026-11-30.
+// Congregation: { id, city, state, country }. Speaker: { id, title, first, last, congs: [{ id, role }] }.
+const BUILT = '2026-11-30';
+const CONGS = [
+  {"id":"c-akron-canton-oh","city":"Akron-Canton","state":"OH","country":"US"},
+  {"id":"c-asheville-nc","city":"Asheville","state":"NC","country":"US"},
+  {"id":"c-athens-parkersburg-oh","city":"Athens-Parkersburg","state":"OH","country":"US"},
+  {"id":"c-atlanta-ga","city":"Atlanta","state":"GA","country":"US"},
+  {"id":"c-augusta-ga","city":"Augusta","state":"GA","country":"US"},
+  {"id":"c-austin-tx","city":"Austin","state":"TX","country":"US"},
+  {"id":"c-bedford-pa","city":"Bedford","state":"PA","country":"US"},
+  {"id":"c-beloit-wi","city":"Beloit","state":"WI","country":"US"},
+  {"id":"c-bentonville-ar","city":"Bentonville","state":"AR","country":"US"},
+  {"id":"c-birmingham-al","city":"Birmingham","state":"AL","country":"US"},
+  {"id":"c-buffalo-ny","city":"Buffalo","state":"NY","country":"US"},
+  {"id":"c-castle-rock-co","city":"Castle Rock","state":"CO","country":"US"},
+  {"id":"c-central-new-jersey-nj","city":"Central New Jersey","state":"NJ","country":"US"},
+  {"id":"c-charleston-wv","city":"Charleston","state":"WV","country":"US"},
+  {"id":"c-cincinnati-dayton-oh","city":"Cincinnati-Dayton","state":"OH","country":"US"},
+  {"id":"c-cleveland-oh","city":"Cleveland","state":"OH","country":"US"},
+  {"id":"c-columbia-mo","city":"Columbia","state":"MO","country":"US"},
+  {"id":"c-columbia-sc","city":"Columbia","state":"SC","country":"US"},
+  {"id":"c-columbus-cambridge-oh","city":"Columbus-Cambridge","state":"OH","country":"US"},
+  {"id":"c-corpus-christi-tx","city":"Corpus Christi","state":"TX","country":"US"},
+  {"id":"c-dallas-tx","city":"Dallas","state":"TX","country":"US"},
+  {"id":"c-defuniak-springs-fl","city":"DeFuniak Springs","state":"FL","country":"US"},
+  {"id":"c-east-texas-tx","city":"East Texas","state":"TX","country":"US"},
+  {"id":"c-eau-claire-wi","city":"Eau Claire","state":"WI","country":"US"},
+  {"id":"c-eugene-or","city":"Eugene","state":"OR","country":"US"},
+  {"id":"c-evansville-in","city":"Evansville","state":"IN","country":"US"},
+  {"id":"c-fargo-nd","city":"Fargo","state":"ND","country":"US"},
+  {"id":"c-florence-sc","city":"Florence","state":"SC","country":"US"},
+  {"id":"c-fort-myers-fl","city":"Fort Myers","state":"FL","country":"US"},
+  {"id":"c-fort-worth-tx","city":"Fort Worth","state":"TX","country":"US"},
+  {"id":"c-frederick-md","city":"Frederick","state":"MD","country":"US"},
+  {"id":"c-gainesville-ga","city":"Gainesville","state":"GA","country":"US"},
+  {"id":"c-grand-junction-co","city":"Grand Junction","state":"CO","country":"US"},
+  {"id":"c-greensboro-nc","city":"Greensboro","state":"NC","country":"US"},
+  {"id":"c-harlingen-tx","city":"Harlingen","state":"TX","country":"US"},
+  {"id":"c-harrison-ar","city":"Harrison","state":"AR","country":"US"},
+  {"id":"c-hickory-nc","city":"Hickory","state":"NC","country":"US"},
+  {"id":"c-homer-ak","city":"Homer","state":"AK","country":"US"},
+  {"id":"c-houston-north-tx","city":"Houston North","state":"TX","country":"US"},
+  {"id":"c-houston-south-tx","city":"Houston South","state":"TX","country":"US"},
+  {"id":"c-indianapolis-in","city":"Indianapolis","state":"IN","country":"US"},
+  {"id":"c-joplin-mo","city":"Joplin","state":"MO","country":"US"},
+  {"id":"c-kansas-city-ks","city":"Kansas City","state":"KS","country":"US"},
+  {"id":"c-knoxville-tn","city":"Knoxville","state":"TN","country":"US"},
+  {"id":"c-leicester-ma","city":"Leicester","state":"MA","country":"US"},
+  {"id":"c-little-rock-ar","city":"Little Rock","state":"AR","country":"US"},
+  {"id":"c-london-ky","city":"London","state":"KY","country":"US"},
+  {"id":"c-los-angeles-ca","city":"Los Angeles","state":"CA","country":"US"},
+  {"id":"c-louisville-ky","city":"Louisville","state":"KY","country":"US"},
+  {"id":"c-macon-ga","city":"Macon","state":"GA","country":"US"},
+  {"id":"c-marshalltown-ia","city":"Marshalltown","state":"IA","country":"US"},
+  {"id":"c-memphis-tn","city":"Memphis","state":"TN","country":"US"},
+  {"id":"c-mena-ar","city":"Mena","state":"AR","country":"US"},
+  {"id":"c-meridian-ms","city":"Meridian","state":"MS","country":"US"},
+  {"id":"c-miami-fl","city":"Miami","state":"FL","country":"US"},
+  {"id":"c-mobile-al","city":"Mobile","state":"AL","country":"US"},
+  {"id":"c-morgantown-wv","city":"Morgantown","state":"WV","country":"US"},
+  {"id":"c-nashville-tn","city":"Nashville","state":"TN","country":"US"},
+  {"id":"c-new-orleans-la","city":"New Orleans","state":"LA","country":"US"},
+  {"id":"c-north-front-range-co","city":"North Front Range","state":"CO","country":"US"},
+  {"id":"c-ocala-fl","city":"Ocala","state":"FL","country":"US"},
+  {"id":"c-orlando-fl","city":"Orlando","state":"FL","country":"US"},
+  {"id":"c-phoenix-az","city":"Phoenix","state":"AZ","country":"US"},
+  {"id":"c-pittsburgh-pa","city":"Pittsburgh","state":"PA","country":"US"},
+  {"id":"c-portland-or","city":"Portland","state":"OR","country":"US"},
+  {"id":"c-prescott-valley-az","city":"Prescott Valley","state":"AZ","country":"US"},
+  {"id":"c-quakertown-pa","city":"Quakertown","state":"PA","country":"US"},
+  {"id":"c-queens-ny","city":"Queens","state":"NY","country":"US"},
+  {"id":"c-raleigh-nc","city":"Raleigh","state":"NC","country":"US"},
+  {"id":"c-redding-ca","city":"Redding","state":"CA","country":"US"},
+  {"id":"c-reno-nv","city":"Reno","state":"NV","country":"US"},
+  {"id":"c-roanoke-va","city":"Roanoke","state":"VA","country":"US"},
+  {"id":"c-rolla-mo","city":"Rolla","state":"MO","country":"US"},
+  {"id":"c-ruston-la","city":"Ruston","state":"LA","country":"US"},
+  {"id":"c-salisbury-md","city":"Salisbury","state":"MD","country":"US"},
+  {"id":"c-salt-lake-city-ut","city":"Salt Lake City","state":"UT","country":"US"},
+  {"id":"c-san-antonio-tx","city":"San Antonio","state":"TX","country":"US"},
+  {"id":"c-seattle-tacoma-wa","city":"Seattle-Tacoma","state":"WA","country":"US"},
+  {"id":"c-sedgwick-ar","city":"Sedgwick","state":"AR","country":"US"},
+  {"id":"c-sherman-tx","city":"Sherman","state":"TX","country":"US"},
+  {"id":"c-spokane-wa","city":"Spokane","state":"WA","country":"US"},
+  {"id":"c-springfield-mo","city":"Springfield","state":"MO","country":"US"},
+  {"id":"c-st-cloud-mn","city":"St. Cloud","state":"MN","country":"US"},
+  {"id":"c-st-louis-mo","city":"St. Louis","state":"MO","country":"US"},
+  {"id":"c-st-petersburg-fl","city":"St. Petersburg","state":"FL","country":"US"},
+  {"id":"c-stockton-ca","city":"Stockton","state":"CA","country":"US"},
+  {"id":"c-tallahassee-fl","city":"Tallahassee","state":"FL","country":"US"},
+  {"id":"c-temple-tx","city":"Temple","state":"TX","country":"US"},
+  {"id":"c-trenton-ga","city":"Trenton","state":"GA","country":"US"},
+  {"id":"c-tucson-az","city":"Tucson","state":"AZ","country":"US"},
+  {"id":"c-tulsa-ok","city":"Tulsa","state":"OK","country":"US"},
+  {"id":"c-twin-cities-mn","city":"Twin Cities","state":"MN","country":"US"},
+  {"id":"c-van-buren-ar","city":"Van Buren","state":"AR","country":"US"},
+  {"id":"c-victoria-tx","city":"Victoria","state":"TX","country":"US"},
+  {"id":"c-west-michigan-mi","city":"West Michigan","state":"MI","country":"US"},
+  {"id":"c-west-palm-beach-fl","city":"West Palm Beach","state":"FL","country":"US"},
+  {"id":"c-wheeling-wv","city":"Wheeling","state":"WV","country":"US"},
+  {"id":"c-wichita-ks","city":"Wichita","state":"KS","country":"US"},
+  {"id":"c-williamsburg-va","city":"Williamsburg","state":"VA","country":"US"},
+  {"id":"c-york-pa","city":"York","state":"PA","country":"US"},
+  {"id":"c-youngstown-oh","city":"Youngstown","state":"OH","country":"US"},
+  {"id":"c-abdijan-cote-d-ivoire","city":"Abdijan","state":"","country":"Côte d'Ivoire"},
+  {"id":"c-abuja-nigeria","city":"Abuja","state":"","country":"Nigeria"},
+  {"id":"c-acapulco-mexico","city":"Acapulco","state":"","country":"Mexico"},
+  {"id":"c-accra-ghana","city":"Accra","state":"","country":"Ghana"},
+  {"id":"c-akim-oda-ghana","city":"Akim-Oda","state":"","country":"Ghana"},
+  {"id":"c-arequipa-peru","city":"Arequipa","state":"","country":"Peru"},
+  {"id":"c-auckland-new-zealand","city":"Auckland","state":"","country":"New Zealand"},
+  {"id":"c-awaruwaunawa-guyana","city":"Awaruwaunawa","state":"","country":"Guyana"},
+  {"id":"c-bacolod-city-philippines","city":"Bacolod City","state":"","country":"Philippines"},
+  {"id":"c-baguio-city-philippines","city":"Baguio City","state":"","country":"Philippines"},
+  {"id":"c-bahia-blanca-argentina","city":"Bahia Blanca","state":"","country":"Argentina"},
+  {"id":"c-barillas-guatemala","city":"Barillas","state":"","country":"Guatemala"},
+  {"id":"c-batam-indonesia","city":"Batam","state":"","country":"Indonesia"},
+  {"id":"c-bathurst-australia","city":"Bathurst","state":"","country":"Australia"},
+  {"id":"c-benin-city-nigeria","city":"Benin City","state":"","country":"Nigeria"},
+  {"id":"c-blantyre-malawi","city":"Blantyre","state":"","country":"Malawi"},
+  {"id":"c-bogota-colombia","city":"Bogota","state":"","country":"Colombia"},
+  {"id":"c-bridgetown-barbados","city":"Bridgetown","state":"","country":"Barbados"},
+  {"id":"c-brisbane-australia","city":"Brisbane","state":"","country":"Australia"},
+  {"id":"c-buenos-aires-argentina","city":"Buenos Aires","state":"","country":"Argentina"},
+  {"id":"c-bulawayo-zimbabwe","city":"Bulawayo","state":"","country":"Zimbabwe"},
+  {"id":"c-bunawan-philippines","city":"Bunawan","state":"","country":"Philippines"},
+  {"id":"c-butuan-city-philippines","city":"Butuan City","state":"","country":"Philippines"},
+  {"id":"c-buzeruko-burundi","city":"Buzeruko","state":"","country":"Burundi"},
+  {"id":"c-cafayate-argentina","city":"Cafayate","state":"","country":"Argentina"},
+  {"id":"c-cagayan-de-oro-philippines","city":"Cagayan de Oro","state":"","country":"Philippines"},
+  {"id":"c-calgary-ab-canada","city":"Calgary","state":"AB","country":"Canada"},
+  {"id":"c-cali-colombia","city":"Cali","state":"","country":"Colombia"},
+  {"id":"c-cape-town-south-africa","city":"Cape Town","state":"","country":"South Africa"},
+  {"id":"c-carlos-paz-argentina","city":"Carlos Paz","state":"","country":"Argentina"},
+  {"id":"c-cartagena","city":"Cartagena","state":"","country":""},
+  {"id":"c-chihuahua-mexico","city":"Chihuahua","state":"","country":"Mexico"},
+  {"id":"c-chilpancingo-mexico","city":"Chilpancingo","state":"","country":"Mexico"},
+  {"id":"c-ciudad-juarez-mexico","city":"Ciudad Juárez","state":"","country":"Mexico"},
+  {"id":"c-ciudad-victoria-mexico","city":"Ciudad Victoria","state":"","country":"Mexico"},
+  {"id":"c-cuenca-ecuador","city":"Cuenca","state":"","country":"Ecuador"},
+  {"id":"c-dagupan-philippines","city":"Dagupan","state":"","country":"Philippines"},
+  {"id":"c-davao-city-philippines","city":"Davao City","state":"","country":"Philippines"},
+  {"id":"c-ducos-martinique","city":"Ducos","state":"","country":"Martinique"},
+  {"id":"c-durban-south-africa","city":"Durban","state":"","country":"South Africa"},
+  {"id":"c-eastern-cape-south-africa","city":"Eastern Cape","state":"","country":"South Africa"},
+  {"id":"c-edmonton-ab-canada","city":"Edmonton","state":"AB","country":"Canada"},
+  {"id":"c-el-estor-guatemala","city":"El Estor","state":"","country":"Guatemala"},
+  {"id":"c-elmina-ghana","city":"Elmina","state":"","country":"Ghana"},
+  {"id":"c-freeport-bahamas","city":"Freeport","state":"","country":"Bahamas"},
+  {"id":"c-geneva-switzerland","city":"Geneva","state":"","country":"Switzerland"},
+  {"id":"c-georgetown-guyana","city":"Georgetown","state":"","country":"Guyana"},
+  {"id":"c-giti","city":"Giti","state":"","country":""},
+  {"id":"c-gomez-palacio-mexico","city":"Gómez Palacio","state":"","country":"Mexico"},
+  {"id":"c-grenada","city":"","state":"","country":"Grenada"},
+  {"id":"c-guadalajara-mexico","city":"Guadalajara","state":"","country":"Mexico"},
+  {"id":"c-guatemala-city-guatemala","city":"Guatemala City","state":"","country":"Guatemala"},
+  {"id":"c-harare-zimbabwe","city":"Harare","state":"","country":"Zimbabwe"},
+  {"id":"c-huaraz-peru","city":"Huaraz","state":"","country":"Peru"},
+  {"id":"c-india","city":"","state":"","country":"India"},
+  {"id":"c-jalpa-de-mendez-mexico","city":"Jalpa de Méndez","state":"","country":"Mexico"},
+  {"id":"c-johannesburg-south-africa","city":"Johannesburg","state":"","country":"South Africa"},
+  {"id":"c-jutiapa-guatemala","city":"Jutiapa","state":"","country":"Guatemala"},
+  {"id":"c-kanyenzi","city":"Kanyenzi","state":"","country":""},
+  {"id":"c-kasumpa-zambia","city":"Kasumpa","state":"","country":"Zambia"},
+  {"id":"c-kiara-philippines","city":"Kiara","state":"","country":"Philippines"},
+  {"id":"c-kingston-jamaica","city":"Kingston","state":"","country":"Jamaica"},
+  {"id":"c-kinshasa-dr-congo","city":"Kinshasa","state":"","country":"DR Congo"},
+  {"id":"c-kuala-lumpur-malaysia","city":"Kuala Lumpur","state":"","country":"Malaysia"},
+  {"id":"c-kumasi-ghana","city":"Kumasi","state":"","country":"Ghana"},
+  {"id":"c-kuntanase-ghana","city":"Kuntanase","state":"","country":"Ghana"},
+  {"id":"c-la-me-cote-d-ivoire","city":"La Mé","state":"","country":"Côte d'Ivoire"},
+  {"id":"c-lagos-nigeria","city":"Lagos","state":"","country":"Nigeria"},
+  {"id":"c-leon-mexico","city":"León","state":"","country":"Mexico"},
+  {"id":"c-lima-peru","city":"Lima","state":"","country":"Peru"},
+  {"id":"c-lome-togo","city":"Lomé","state":"","country":"Togo"},
+  {"id":"c-london-united-kingdom","city":"London","state":"","country":"United Kingdom"},
+  {"id":"c-lusaka-zambia","city":"Lusaka","state":"","country":"Zambia"},
+  {"id":"c-makango","city":"Makango","state":"","country":""},
+  {"id":"c-man-cote-d-ivoire","city":"Man","state":"","country":"Côte d'Ivoire"},
+  {"id":"c-manila-philippines","city":"Manila","state":"","country":"Philippines"},
+  {"id":"c-mapoko","city":"Mapoko","state":"","country":""},
+  {"id":"c-masango","city":"Masango","state":"","country":""},
+  {"id":"c-medellin-colombia","city":"Medellín","state":"","country":"Colombia"},
+  {"id":"c-melbourne-australia","city":"Melbourne","state":"","country":"Australia"},
+  {"id":"c-mexico-city-mexico","city":"México City","state":"","country":"Mexico"},
+  {"id":"c-migori-kenya","city":"Migori","state":"","country":"Kenya"},
+  {"id":"c-monterrey-mexico","city":"Monterrey","state":"","country":"Mexico"},
+  {"id":"c-montevideo-uruguay","city":"Montevideo","state":"","country":"Uruguay"},
+  {"id":"c-montreal-qc-canada","city":"Montreal","state":"QC","country":"Canada"},
+  {"id":"c-mt-lavinia-sri-lanka","city":"Mt. Lavinia","state":"","country":"Sri Lanka"},
+  {"id":"c-muhanga-rwanda","city":"Muhanga","state":"","country":"Rwanda"},
+  {"id":"c-nadi-fiji","city":"Nadi","state":"","country":"Fiji"},
+  {"id":"c-naga-philippines","city":"Naga","state":"","country":"Philippines"},
+  {"id":"c-nalubanda-central","city":"Nalubanda Central","state":"","country":""},
+  {"id":"c-nalubanda-north","city":"Nalubanda North","state":"","country":""},
+  {"id":"c-nassau-bahamas","city":"Nassau","state":"","country":"Bahamas"},
+  {"id":"c-navojoa-mexico","city":"Navojoa","state":"","country":"Mexico"},
+  {"id":"c-nuku-alofa-tonga","city":"Nuku'alofa","state":"","country":"Tonga"},
+  {"id":"c-ocho-rios-jamaica","city":"Ocho Rios","state":"","country":"Jamaica"},
+  {"id":"c-ochuna","city":"Ochuna","state":"","country":""},
+  {"id":"c-osorno-chile","city":"Osorno","state":"","country":"Chile"},
+  {"id":"c-paris-france","city":"Paris","state":"","country":"France"},
+  {"id":"c-port-louis-mauritius","city":"Port-Louis","state":"","country":"Mauritius"},
+  {"id":"c-quetzaltenango-guatemala","city":"Quetzaltenango","state":"","country":"Guatemala"},
+  {"id":"c-quito-ecuador","city":"Quito","state":"","country":"Ecuador"},
+  {"id":"c-reynosa-mexico","city":"Reynosa","state":"","country":"Mexico"},
+  {"id":"c-rupununi-guyana","city":"Rupununi","state":"","country":"Guyana"},
+  {"id":"c-ruziba-burundi","city":"Ruziba","state":"","country":"Burundi"},
+  {"id":"c-san-benito","city":"San Benito","state":"","country":""},
+  {"id":"c-san-carlos","city":"San Carlos","state":"","country":""},
+  {"id":"c-san-luis-potosi-mexico","city":"San Luis Potosí","state":"","country":"Mexico"},
+  {"id":"c-san-sebastian","city":"San Sebastián","state":"","country":""},
+  {"id":"c-santa-cruz","city":"Santa Cruz","state":"","country":""},
+  {"id":"c-santiago-chile","city":"Santiago","state":"","country":"Chile"},
+  {"id":"c-santo-domingo-dominican-republic","city":"Santo Domingo","state":"","country":"Dominican Republic"},
+  {"id":"c-singapore","city":"","state":"","country":"Singapore"},
+  {"id":"c-st-christine-philippines","city":"St. Christine","state":"","country":"Philippines"},
+  {"id":"c-st-kitts-nevis","city":"","state":"","country":"St. Kitts & Nevis"},
+  {"id":"c-st-lucia","city":"","state":"","country":"St. Lucia"},
+  {"id":"c-suva-fiji","city":"Suva","state":"","country":"Fiji"},
+  {"id":"c-tacloban-philippines","city":"Tacloban","state":"","country":"Philippines"},
+  {"id":"c-takoradi-ghana","city":"Takoradi","state":"","country":"Ghana"},
+  {"id":"c-talca-chile","city":"Talca","state":"","country":"Chile"},
+  {"id":"c-temuco-chile","city":"Temuco","state":"","country":"Chile"},
+  {"id":"c-tepic-mexico","city":"Tepic","state":"","country":"Mexico"},
+  {"id":"c-toronto-on-canada","city":"Toronto","state":"ON","country":"Canada"},
+  {"id":"c-trinidad-tobago","city":"","state":"","country":"Trinidad & Tobago"},
+  {"id":"c-trujillo-peru","city":"Trujillo","state":"","country":"Peru"},
+  {"id":"c-winneba-ghana","city":"Winnéba","state":"","country":"Ghana"},
+  {"id":"c-yeji-ghana","city":"Yeji","state":"","country":"Ghana"},
+];
+const SPEAKERS = [
+  {"id":"cogwa-21631","title":"Mr.","first":"Justin","last":"Adkins","congs":[{"id":"c-little-rock-ar","role":"Minister"},{"id":"c-memphis-tn","role":"Minister"},{"id":"c-sedgwick-ar","role":"Minister"}]},
+  {"id":"cogwa-21634","title":"Mr.","first":"Guy","last":"Ahialegbedzi","congs":[{"id":"c-lome-togo","role":"Minister"}]},
+  {"id":"cogwa-21638","title":"Mr.","first":"Alfredo","last":"Arboleas","congs":[{"id":"c-bahia-blanca-argentina","role":"Minister"},{"id":"c-buenos-aires-argentina","role":"Minister"},{"id":"c-cafayate-argentina","role":"Minister"},{"id":"c-carlos-paz-argentina","role":"Minister"}]},
+  {"id":"cogwa-21642","title":"Mr.","first":"Eleodoro","last":"Ávila","congs":[{"id":"c-san-sebastian","role":"Minister"}]},
+  {"id":"cogwa-21643","title":"Mr.","first":"Joseph","last":"Baah","congs":[{"id":"c-accra-ghana","role":"Minister"},{"id":"c-akim-oda-ghana","role":"Minister"},{"id":"c-kuntanase-ghana","role":"Minister"},{"id":"c-winneba-ghana","role":"Minister"}]},
+  {"id":"cogwa-21646","title":"Mr.","first":"David","last":"Baker","congs":[{"id":"c-batam-indonesia","role":"Minister"},{"id":"c-india","role":"Minister"},{"id":"c-kuala-lumpur-malaysia","role":"Minister"},{"id":"c-mt-lavinia-sri-lanka","role":"Minister"},{"id":"c-singapore","role":"Minister"}]},
+  {"id":"cogwa-21647","title":"Mr.","first":"Kambani","last":"Banda","congs":[{"id":"c-kasumpa-zambia","role":"Minister"},{"id":"c-lusaka-zambia","role":"Minister"},{"id":"c-mapoko","role":"Minister"},{"id":"c-nalubanda-central","role":"Minister"},{"id":"c-nalubanda-north","role":"Minister"}]},
+  {"id":"cogwa-21648","title":"Mr.","first":"Steve","last":"Basant","congs":[{"id":"c-trinidad-tobago","role":"Minister"}]},
+  {"id":"cogwa-21653","title":"Mr.","first":"Gary","last":"Black","congs":[{"id":"c-houston-north-tx","role":"Minister"}]},
+  {"id":"cogwa-21656","title":"Mr.","first":"Adonijah","last":"Blay-Miezah","congs":[{"id":"c-kumasi-ghana","role":"Minister"},{"id":"c-makango","role":"Minister"},{"id":"c-yeji-ghana","role":"Minister"}]},
+  {"id":"cogwa-21660","title":"Mr.","first":"Andy","last":"Burnett","congs":[{"id":"c-phoenix-az","role":"Minister"},{"id":"c-prescott-valley-az","role":"Minister"},{"id":"c-tucson-az","role":"Minister"}]},
+  {"id":"cogwa-21662","title":"Mr.","first":"Tom","last":"Burrows","congs":[{"id":"c-charleston-wv","role":"Minister"},{"id":"c-roanoke-va","role":"Minister"},{"id":"c-williamsburg-va","role":"Minister"}]},
+  {"id":"cogwa-21664","title":"Mr.","first":"James","last":"Capo","congs":[{"id":"c-homer-ak","role":"Minister"},{"id":"c-los-angeles-ca","role":"Minister"}]},
+  {"id":"cogwa-21666","title":"Mr.","first":"Paul","last":"Carter","congs":[{"id":"c-abuja-nigeria","role":"Minister"},{"id":"c-benin-city-nigeria","role":"Minister"},{"id":"c-lagos-nigeria","role":"Minister"},{"id":"c-london-united-kingdom","role":"Minister"}]},
+  {"id":"cogwa-21672","title":"Mr.","first":"Tom","last":"Clark","congs":[{"id":"c-bentonville-ar","role":"Minister"},{"id":"c-mena-ar","role":"Minister"},{"id":"c-van-buren-ar","role":"Minister"}]},
+  {"id":"cogwa-21673","title":"Mr.","first":"Wes","last":"Cohron","congs":[{"id":"c-defuniak-springs-fl","role":"Minister"},{"id":"c-mobile-al","role":"Minister"},{"id":"c-tallahassee-fl","role":"Minister"}]},
+  {"id":"cogwa-21685","title":"Mr.","first":"Réuel","last":"Dima","congs":[{"id":"c-elmina-ghana","role":"Minister"},{"id":"c-takoradi-ghana","role":"Minister"}]},
+  {"id":"cogwa-21686","title":"Mr.","first":"Pablo","last":"Dimakis","congs":[{"id":"c-chihuahua-mexico","role":"Minister"},{"id":"c-ciudad-juarez-mexico","role":"Minister"}]},
+  {"id":"cogwa-21688","title":"Mr.","first":"Osmonde","last":"Douglas","congs":[{"id":"c-bridgetown-barbados","role":"Minister"},{"id":"c-grenada","role":"Minister"}]},
+  {"id":"cogwa-21690","title":"Mr.","first":"James","last":"Ellis","congs":[{"id":"c-houston-south-tx","role":"Minister"},{"id":"c-victoria-tx","role":"Minister"}]},
+  {"id":"cogwa-21692","title":"Mr.","first":"Kevin","last":"Epps","congs":[{"id":"c-central-new-jersey-nj","role":"Minister"},{"id":"c-quakertown-pa","role":"Minister"},{"id":"c-queens-ny","role":"Minister"}]},
+  {"id":"cogwa-21694","title":"Mr.","first":"Eric","last":"Evans","congs":[{"id":"c-beloit-wi","role":"Minister"},{"id":"c-west-michigan-mi","role":"Minister"}]},
+  {"id":"cogwa-21699","title":"Mr.","first":"Herchial","last":"Fisher","congs":[{"id":"c-kingston-jamaica","role":"Minister"},{"id":"c-ocho-rios-jamaica","role":"Minister"}]},
+  {"id":"cogwa-21702","title":"Mr.","first":"Caleb","last":"Froedge","congs":[{"id":"c-kansas-city-ks","role":"Minister"},{"id":"c-wichita-ks","role":"Minister"}]},
+  {"id":"cogwa-21703","title":"Mr.","first":"Dennis","last":"Fultz","congs":[{"id":"c-dallas-tx","role":"Minister"},{"id":"c-sherman-tx","role":"Minister"}]},
+  {"id":"cogwa-21705","title":"Mr.","first":"Elbert","last":"Gargar","congs":[{"id":"c-bunawan-philippines","role":"Minister"},{"id":"c-butuan-city-philippines","role":"Minister"},{"id":"c-cagayan-de-oro-philippines","role":"Minister"},{"id":"c-davao-city-philippines","role":"Minister"},{"id":"c-kiara-philippines","role":"Minister"},{"id":"c-st-christine-philippines","role":"Minister"}]},
+  {"id":"cogwa-21708","title":"Mr.","first":"David","last":"Gatley","congs":[{"id":"c-castle-rock-co","role":"Minister"},{"id":"c-grand-junction-co","role":"Minister"},{"id":"c-north-front-range-co","role":"Minister"},{"id":"c-salt-lake-city-ut","role":"Minister"}]},
+  {"id":"cogwa-21709","title":"Mr.","first":"Ken","last":"Giese","congs":[{"id":"c-fort-worth-tx","role":"Minister"},{"id":"c-tulsa-ok","role":"Minister"}]},
+  {"id":"cogwa-21712","title":"Mr.","first":"Alberto","last":"González","congs":[{"id":"c-mexico-city-mexico","role":"Minister"}]},
+  {"id":"cogwa-21720","title":"Mr.","first":"Arnold","last":"Hampton","congs":[{"id":"c-awaruwaunawa-guyana","role":"Minister"},{"id":"c-freeport-bahamas","role":"Minister"},{"id":"c-georgetown-guyana","role":"Minister"},{"id":"c-nassau-bahamas","role":"Minister"},{"id":"c-rupununi-guyana","role":"Minister"}]},
+  {"id":"cogwa-21724","title":"Mr.","first":"Daniel","last":"Harper","congs":[{"id":"c-montreal-qc-canada","role":"Minister"},{"id":"c-toronto-on-canada","role":"Minister"}]},
+  {"id":"cogwa-21735","title":"Mr.","first":"Eduardo","last":"Hernandez","congs":[{"id":"c-bogota-colombia","role":"Minister"},{"id":"c-cali-colombia","role":"Minister"},{"id":"c-cuenca-ecuador","role":"Minister"},{"id":"c-medellin-colombia","role":"Minister"},{"id":"c-quito-ecuador","role":"Minister"}]},
+  {"id":"cogwa-21736","title":"Mr.","first":"Harris","last":"Hlazo","congs":[{"id":"c-harare-zimbabwe","role":"Minister"}]},
+  {"id":"cogwa-21740","title":"Mr.","first":"Jason","last":"Hyde","congs":[{"id":"c-evansville-in","role":"Minister"},{"id":"c-louisville-ky","role":"Minister"},{"id":"c-nashville-tn","role":"Minister"}]},
+  {"id":"cogwa-21741","title":"Mr.","first":"David","last":"Jackson","congs":[{"id":"c-miami-fl","role":"Minister"},{"id":"c-west-palm-beach-fl","role":"Minister"}]},
+  {"id":"cogwa-21748","title":"Mr.","first":"Doug","last":"Johnson","congs":[{"id":"c-cleveland-oh","role":"Minister"},{"id":"c-youngstown-oh","role":"Minister"}]},
+  {"id":"cogwa-21751","title":"Mr.","first":"Ron","last":"Kelley","congs":[{"id":"c-cincinnati-dayton-oh","role":"Minister"},{"id":"c-indianapolis-in","role":"Minister"}]},
+  {"id":"cogwa-21763","title":"Mr.","first":"Larry","last":"Lambert","congs":[{"id":"c-eugene-or","role":"Minister"},{"id":"c-portland-or","role":"Minister"},{"id":"c-seattle-tacoma-wa","role":"Minister"},{"id":"c-spokane-wa","role":"Minister"}]},
+  {"id":"cogwa-21765","title":"Mr.","first":"Adán","last":"Langarica","congs":[{"id":"c-guadalajara-mexico","role":"Minister"},{"id":"c-leon-mexico","role":"Minister"},{"id":"c-navojoa-mexico","role":"Minister"},{"id":"c-san-luis-potosi-mexico","role":"Minister"},{"id":"c-tepic-mexico","role":"Minister"}]},
+  {"id":"cogwa-21764","title":"Mr.","first":"Saúl","last":"Langarica","congs":[{"id":"c-cartagena","role":"Minister"},{"id":"c-montevideo-uruguay","role":"Minister"},{"id":"c-osorno-chile","role":"Minister"},{"id":"c-san-carlos","role":"Minister"},{"id":"c-santa-cruz","role":"Minister"},{"id":"c-santiago-chile","role":"Minister"},{"id":"c-temuco-chile","role":"Minister"}]},
+  {"id":"cogwa-21768","title":"Mr.","first":"Ralph","last":"Levy","congs":[{"id":"c-santo-domingo-dominican-republic","role":"Minister"}]},
+  {"id":"cogwa-21769","title":"Mr.","first":"Michael","last":"Lindenberg","congs":[{"id":"c-redding-ca","role":"Minister"},{"id":"c-reno-nv","role":"Minister"},{"id":"c-stockton-ca","role":"Minister"}]},
+  {"id":"cogwa-21771","title":"Mr.","first":"Scott","last":"Lord","congs":[{"id":"c-bedford-pa","role":"Minister"},{"id":"c-frederick-md","role":"Minister"},{"id":"c-salisbury-md","role":"Minister"},{"id":"c-york-pa","role":"Minister"}]},
+  {"id":"cogwa-21772","title":"Mr.","first":"Paul","last":"Luecke","congs":[{"id":"c-birmingham-al","role":"Minister"},{"id":"c-trenton-ga","role":"Minister"}]},
+  {"id":"cogwa-21780","title":"Mr.","first":"Álvaro","last":"Matamala","congs":[{"id":"c-talca-chile","role":"Minister"}]},
+  {"id":"cogwa-21792","title":"Mr.","first":"Joel","last":"Meeker","congs":[{"id":"c-abdijan-cote-d-ivoire","role":"Minister"},{"id":"c-ducos-martinique","role":"Minister"},{"id":"c-giti","role":"Minister"},{"id":"c-kanyenzi","role":"Minister"},{"id":"c-kinshasa-dr-congo","role":"Minister"},{"id":"c-la-me-cote-d-ivoire","role":"Minister"},{"id":"c-man-cote-d-ivoire","role":"Minister"},{"id":"c-muhanga-rwanda","role":"Minister"},{"id":"c-port-louis-mauritius","role":"Minister"}]},
+  {"id":"cogwa-21794","title":"Mr.","first":"Arnold","last":"Mendez","congs":[{"id":"c-harlingen-tx","role":"Minister"}]},
+  {"id":"cogwa-21795","title":"Mr.","first":"Chad","last":"Messerly","congs":[{"id":"c-akron-canton-oh","role":"Minister"},{"id":"c-buffalo-ny","role":"Minister"},{"id":"c-columbus-cambridge-oh","role":"Minister"}]},
+  {"id":"cogwa-21797","title":"Mr.","first":"Marty","last":"Miller","congs":[{"id":"c-asheville-nc","role":"Minister"},{"id":"c-knoxville-tn","role":"Minister"},{"id":"c-london-ky","role":"Minister"}]},
+  {"id":"cogwa-21802","title":"Mr.","first":"Steven","last":"Moody","congs":[{"id":"c-corpus-christi-tx","role":"Minister"},{"id":"c-san-antonio-tx","role":"Minister"}]},
+  {"id":"cogwa-21805","title":"Mr.","first":"James","last":"Muir","congs":[{"id":"c-geneva-switzerland","role":"Minister"},{"id":"c-paris-france","role":"Minister"}]},
+  {"id":"cogwa-21806","title":"Mr.","first":"Nathan","last":"Mukeshimana","congs":[{"id":"c-buzeruko-burundi","role":"Minister"},{"id":"c-masango","role":"Minister"},{"id":"c-ruziba-burundi","role":"Minister"}]},
+  {"id":"cogwa-21808","title":"Mr.","first":"Luis","last":"Mundo","congs":[{"id":"c-barillas-guatemala","role":"Minister"},{"id":"c-el-estor-guatemala","role":"Minister"},{"id":"c-guatemala-city-guatemala","role":"Minister"},{"id":"c-jutiapa-guatemala","role":"Minister"},{"id":"c-quetzaltenango-guatemala","role":"Minister"},{"id":"c-san-benito","role":"Minister"}]},
+  {"id":"cogwa-22579","title":"Mr.","first":"Anthony","last":"Philgence","congs":[{"id":"c-st-lucia","role":""}]},
+  {"id":"cogwa-21826","title":"Mr.","first":"Jon","last":"Pinelli","congs":[{"id":"c-auckland-new-zealand","role":"Minister"},{"id":"c-bathurst-australia","role":"Minister"},{"id":"c-brisbane-australia","role":"Minister"},{"id":"c-melbourne-australia","role":"Minister"},{"id":"c-nadi-fiji","role":"Minister"},{"id":"c-nuku-alofa-tonga","role":"Minister"},{"id":"c-suva-fiji","role":"Minister"}]},
+  {"id":"cogwa-21832","title":"Mr.","first":"David","last":"Rand","congs":[{"id":"c-leicester-ma","role":"Minister"}]},
+  {"id":"cogwa-21837","title":"Mr.","first":"Tim","last":"Rickard","congs":[{"id":"c-ocala-fl","role":"Minister"},{"id":"c-orlando-fl","role":"Minister"}]},
+  {"id":"cogwa-21841","title":"Mr.","first":"Lauro","last":"Roybal","congs":[{"id":"c-acapulco-mexico","role":"Minister"},{"id":"c-chilpancingo-mexico","role":"Minister"},{"id":"c-ciudad-victoria-mexico","role":"Minister"},{"id":"c-gomez-palacio-mexico","role":"Minister"},{"id":"c-jalpa-de-mendez-mexico","role":"Minister"},{"id":"c-monterrey-mexico","role":"Minister"},{"id":"c-reynosa-mexico","role":"Minister"}]},
+  {"id":"cogwa-21842","title":"Mr.","first":"Carlos","last":"Saavedra","congs":[{"id":"c-arequipa-peru","role":"Minister"},{"id":"c-huaraz-peru","role":"Minister"},{"id":"c-lima-peru","role":"Minister"},{"id":"c-trujillo-peru","role":"Minister"}]},
+  {"id":"cogwa-21843","title":"Mr.","first":"Elifazi","last":"Salawila","congs":[{"id":"c-blantyre-malawi","role":"Minister"}]},
+  {"id":"cogwa-21850","title":"Mr.","first":"Tom","last":"Schultz","congs":[{"id":"c-greensboro-nc","role":"Minister"},{"id":"c-hickory-nc","role":"Minister"},{"id":"c-raleigh-nc","role":"Minister"}]},
+  {"id":"cogwa-21854","title":"Mr.","first":"Don","last":"Simpson","congs":[{"id":"c-st-kitts-nevis","role":"Minister"}]},
+  {"id":"cogwa-21856","title":"Mr.","first":"Chuck","last":"Sinon","congs":[{"id":"c-fort-myers-fl","role":"Minister"},{"id":"c-st-petersburg-fl","role":"Minister"}]},
+  {"id":"cogwa-21855","title":"Mr.","first":"Pat","last":"Sinon","congs":[{"id":"c-meridian-ms","role":"Minister"},{"id":"c-new-orleans-la","role":"Minister"}]},
+  {"id":"cogwa-21858","title":"Mr.","first":"Andrei","last":"Siopan","congs":[{"id":"c-baguio-city-philippines","role":"Minister"},{"id":"c-dagupan-philippines","role":"Minister"},{"id":"c-manila-philippines","role":"Minister"},{"id":"c-naga-philippines","role":"Minister"}]},
+  {"id":"cogwa-21859","title":"Mr.","first":"Beltran","last":"Sison","congs":[{"id":"c-bacolod-city-philippines","role":"Minister"},{"id":"c-tacloban-philippines","role":"Minister"}]},
+  {"id":"cogwa-21861","title":"Mr.","first":"Nick","last":"Slaughter","congs":[{"id":"c-austin-tx","role":"Minister"},{"id":"c-temple-tx","role":"Minister"}]},
+  {"id":"cogwa-21863","title":"Mr.","first":"Neville","last":"Smith","congs":[{"id":"c-durban-south-africa","role":"Minister"},{"id":"c-eastern-cape-south-africa","role":"Minister"}]},
+  {"id":"cogwa-21862","title":"Mr.","first":"Zach","last":"Smith","congs":[{"id":"c-pittsburgh-pa","role":"Minister"},{"id":"c-wheeling-wv","role":"Minister"}]},
+  {"id":"cogwa-21866","title":"Mr.","first":"Larry","last":"Solomon","congs":[{"id":"c-eau-claire-wi","role":"Minister"},{"id":"c-fargo-nd","role":"Minister"},{"id":"c-marshalltown-ia","role":"Minister"},{"id":"c-st-cloud-mn","role":"Minister"},{"id":"c-twin-cities-mn","role":"Minister"}]},
+  {"id":"cogwa-21868","title":"Mr.","first":"Blaney","last":"Sproul","congs":[{"id":"c-athens-parkersburg-oh","role":"Minister"},{"id":"c-morgantown-wv","role":"Minister"}]},
+  {"id":"cogwa-21880","title":"Mr.","first":"Drew","last":"Tranquada","congs":[{"id":"c-augusta-ga","role":"Minister"},{"id":"c-columbia-sc","role":"Minister"},{"id":"c-florence-sc","role":"Minister"}]},
+  {"id":"cogwa-21881","title":"Mr.","first":"Ken","last":"Treybig","congs":[{"id":"c-east-texas-tx","role":"Minister"},{"id":"c-ruston-la","role":"Minister"}]},
+  {"id":"cogwa-21884","title":"Mr.","first":"Stephen","last":"Tshabalala","congs":[{"id":"c-bulawayo-zimbabwe","role":"Minister"}]},
+  {"id":"cogwa-21891","title":"Mr.","first":"Tim","last":"Waddle","congs":[{"id":"c-cape-town-south-africa","role":"Minister"},{"id":"c-johannesburg-south-africa","role":"Minister"},{"id":"c-migori-kenya","role":"Minister"},{"id":"c-ochuna","role":"Minister"}]},
+  {"id":"cogwa-21901","title":"Mr.","first":"Mark","last":"Whynaucht","congs":[{"id":"c-calgary-ab-canada","role":"Minister"},{"id":"c-columbia-mo","role":"Minister"},{"id":"c-edmonton-ab-canada","role":"Minister"},{"id":"c-rolla-mo","role":"Minister"},{"id":"c-st-louis-mo","role":"Minister"}]},
+  {"id":"cogwa-21903","title":"Mr.","first":"Nathan","last":"Willoughby","congs":[{"id":"c-harrison-ar","role":"Minister"},{"id":"c-joplin-mo","role":"Minister"},{"id":"c-springfield-mo","role":"Minister"}]},
+  {"id":"cogwa-21904","title":"Mr.","first":"Mark","last":"Winner","congs":[{"id":"c-atlanta-ga","role":"Minister"},{"id":"c-gainesville-ga","role":"Minister"},{"id":"c-macon-ga","role":"Minister"}]},
+];
+
+// ---- js/core/study.js ----
+// Bible study, deeper (Phase 11, session B1; docs/BIBLE-STUDY-PLAN.md): sermons, FI classes
+// and her own study, each with its books and chapters, and the speakers and congregations
+// they came from.
+//
+// study '<id>': { kind: 'sermon' | 'fi' | 'own', status: 'done' | 'planned',
+//   title, course (FI class title), session, sessions, topic (own study),
+//   speaker: { id, title, first, last } | null, cong: { id, city, state, country } | null,
+//   given, done (dates), passages: [{ book, chapters }], note,
+//   quick: true (made by quick taps), last: { book, ch } (the last chapter tapped), at (ms) }
+// speakers '<id>': { title, first, last, congs: [{ id, role }], role, mine: true }
+//   (her own speakers, and her changes to COGWA's by the same id; hers win)
+// congs '<id>': { city, state, country, mine: true }
+//
+// Earlier study is never stored: it is read from the Phase 6 'bible-<book>' records, which
+// stay where they are (no copying, so nothing she marked can be lost or doubled).
+
+const STUDY_KINDS = { sermon: 'Sermon', fi: 'FI class', own: 'My own study', earlier: 'Earlier study' };
+const ROLES = ['Minister', 'Associate minister', 'Elder', 'Deacon'];
+
+const STATES = [['AL', 'Alabama'], ['AK', 'Alaska'], ['AZ', 'Arizona'], ['AR', 'Arkansas'], ['CA', 'California'], ['CO', 'Colorado'], ['CT', 'Connecticut'], ['DE', 'Delaware'], ['DC', 'District of Columbia'], ['FL', 'Florida'], ['GA', 'Georgia'], ['HI', 'Hawaii'], ['ID', 'Idaho'], ['IL', 'Illinois'], ['IN', 'Indiana'], ['IA', 'Iowa'], ['KS', 'Kansas'], ['KY', 'Kentucky'], ['LA', 'Louisiana'], ['ME', 'Maine'], ['MD', 'Maryland'], ['MA', 'Massachusetts'], ['MI', 'Michigan'], ['MN', 'Minnesota'], ['MS', 'Mississippi'], ['MO', 'Missouri'], ['MT', 'Montana'], ['NE', 'Nebraska'], ['NV', 'Nevada'], ['NH', 'New Hampshire'], ['NJ', 'New Jersey'], ['NM', 'New Mexico'], ['NY', 'New York'], ['NC', 'North Carolina'], ['ND', 'North Dakota'], ['OH', 'Ohio'], ['OK', 'Oklahoma'], ['OR', 'Oregon'], ['PA', 'Pennsylvania'], ['RI', 'Rhode Island'], ['SC', 'South Carolina'], ['SD', 'South Dakota'], ['TN', 'Tennessee'], ['TX', 'Texas'], ['UT', 'Utah'], ['VT', 'Vermont'], ['VA', 'Virginia'], ['WA', 'Washington'], ['WV', 'West Virginia'], ['WI', 'Wisconsin'], ['WY', 'Wyoming']];
+const STATE_NAME = Object.fromEntries(STATES);
+
+// "Jon" and "jón" match alike.
+const foldText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const nameWords = (s) => foldText(s).split(/[^a-z0-9]+/).filter(Boolean);
+const idSlug = (s) => nameWords(s).join('-');
+
+// ---------- Speakers and congregations ----------
+
+// Her records win over the shipped list, by id. mine: { [id]: data }.
+function allCongs(mine = {}) {
+  const out = new Map(CONGS.map((c) => [c.id, { ...c }]));
+  for (const [id, c] of Object.entries(mine)) out.set(id, { ...out.get(id), ...c, id });
+  return [...out.values()];
+}
+function allSpeakers(mine = {}) {
+  const out = new Map(SPEAKERS.map((s) => [s.id, { ...s, congs: s.congs.map((c) => ({ ...c })) }]));
+  for (const [id, s] of Object.entries(mine)) out.set(id, { ...out.get(id), ...s, id });
+  return [...out.values()];
+}
+
+// "Akron-Canton, OH", "Calgary, AB", "Cape Town, South Africa", "Singapore".
+function congName(c) {
+  if (!c) return '';
+  if (c.country === 'US' || (!c.country && c.state)) return [c.city, c.state].filter(Boolean).join(', ');
+  if (c.country === 'Canada') return [c.city, c.state].filter(Boolean).join(', ') || 'Canada';
+  return [c.city, c.country].filter(Boolean).join(', ');
+}
+// "Mr. Jon Smith"
+const speakerName = (s) => (s ? [s.title, s.first, s.last].filter(Boolean).join(' ') : '');
+
+// What each speaker or congregation was used on, most first, so hers sort to the top.
+function usage(entries) {
+  const sp = {}, cg = {};
+  for (const e of entries) {
+    if (e.data.speaker?.id) sp[e.data.speaker.id] = (sp[e.data.speaker.id] || 0) + 1;
+    if (e.data.cong?.id) cg[e.data.cong.id] = (cg[e.data.cong.id] || 0) + 1;
+  }
+  return { sp, cg };
+}
+
+// Typing narrows by the start of the first or last name: "jon" and "smi" both find Mr. Jon Smith.
+function findSpeakers(list, q, used = {}) {
+  const qs = nameWords(q);
+  const hit = (s) => { const w = nameWords(`${s.first} ${s.last}`); return qs.every((t) => w.some((x) => x.startsWith(t))); };
+  return list.filter((s) => !qs.length || hit(s))
+    .sort((a, b) => (used[b.id] || 0) - (used[a.id] || 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || foldText(a.last).localeCompare(foldText(b.last)) || foldText(a.first).localeCompare(foldText(b.first)));
+}
+// Typing narrows by the start of the city, the state (OH or Ohio) or the country.
+function findCongs(list, q, used = {}) {
+  const qs = nameWords(q);
+  const hit = (c) => { const w = nameWords(`${c.city} ${c.state} ${STATE_NAME[c.state] || ''} ${c.country === 'US' ? '' : c.country}`); return qs.every((t) => w.some((x) => x.startsWith(t))); };
+  return list.filter((c) => !qs.length || hit(c))
+    .sort((a, b) => (used[b.id] || 0) - (used[a.id] || 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (a.country === 'US' ? 0 : 1) - (b.country === 'US' ? 0 : 1) || foldText(congName(a)).localeCompare(foldText(congName(b))));
+}
+
+// Everyone at a congregation, with his role there: the minister first, then the rest.
+const ROLE_ORDER = (r) => { const i = ROLES.indexOf(r); return i < 0 ? ROLES.length : i; };
+function speakersAt(list, congId) {
+  return list.flatMap((s) => (s.congs || []).filter((c) => c.id === congId).map((c) => ({ speaker: s, role: c.role || '' })))
+    .sort((a, b) => ROLE_ORDER(a.role) - ROLE_ORDER(b.role) || foldText(a.speaker.last).localeCompare(foldText(b.speaker.last)));
+}
+// The one minister of a congregation, or null when there are none or two (she picks then).
+function ministerOf(list, congId) {
+  const m = speakersAt(list, congId).filter((x) => x.role === 'Minister');
+  return m.length === 1 ? m[0].speaker : null;
+}
+function roleAt(s, congId) { return (s?.congs || []).find((c) => c.id === congId)?.role || ''; }
+
+// A name typed all in small letters gets capitals ("jon smith" → "Jon Smith"); anything
+// she capitalized herself ("McAllen", "DeFuniak") is kept as she typed it.
+const tidyName = (s) => String(s || '').trim().replace(/\s+/g, ' ').split(' ').map((w) => (w && w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
+
+// "Jon Smith" → { first: 'Jon', last: 'Smith' }; one word is a last name.
+function splitName(text) {
+  const parts = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length && /^(mr|mrs|ms|dr)\.?$/i.test(parts[0])) parts.shift();
+  const last = parts.pop() || '';
+  return { first: parts.join(' '), last };
+}
+const newSpeakerId = (first, last, taken) => { let id = 's-' + idSlug(`${first} ${last}`), n = 2; while (taken.has(id)) id = 's-' + idSlug(`${first} ${last}`) + '-' + n++; return id; };
+const newCongId = (city, state, country, taken) => { let id = 'c-' + idSlug([city, state, country === 'US' ? '' : country].join(' ')), n = 2; while (taken.has(id)) id = 'c-' + idSlug([city, state, country === 'US' ? '' : country].join(' ')) + '-' + n++; return id; };
+
+// What an entry keeps of a speaker or congregation: enough to read right if it's removed later.
+const speakerRef = (s) => (s ? { id: s.id, title: s.title || '', first: s.first || '', last: s.last || '' } : null);
+const congRef = (c) => (c ? { id: c.id, city: c.city || '', state: c.state || '', country: c.country || '' } : null);
+
+// ---------- Books and chapters ----------
+
+// Chapters added to a list of passages, in book order.
+function addChapters(passages, book, chs) {
+  const max = chaptersOf(book);
+  const out = (passages || []).map((p) => ({ book: p.book, chapters: [...p.chapters] }));
+  let p = out.find((x) => x.book === book);
+  if (!p) { p = { book, chapters: [] }; out.push(p); }
+  p.chapters = [...new Set([...p.chapters, ...chs.filter((c) => c >= 1 && c <= max)])].sort((a, b) => a - b);
+  return sortPassages(out.filter((x) => x.chapters.length));
+}
+function removeChapters(passages, book, chs) {
+  const drop = new Set(chs);
+  return (passages || []).map((p) => (p.book === book ? { book, chapters: p.chapters.filter((c) => !drop.has(c)) } : p)).filter((p) => p.chapters.length);
+}
+const bookIndex = (b) => BOOKS.findIndex(([n]) => n === b);
+const sortPassages = (ps) => [...ps].sort((a, b) => bookIndex(a.book) - bookIndex(b.book));
+const covers = (passages, book, ch) => (passages || []).some((p) => p.book === book && (ch == null || p.chapters.includes(ch)));
+
+// "1–4, 7"
+function ranges(chs) {
+  const out = [];
+  for (let i = 0; i < chs.length; i++) {
+    let j = i;
+    while (j + 1 < chs.length && chs[j + 1] === chs[j] + 1) j++;
+    out.push(i === j ? `${chs[i]}` : `${chs[i]}–${chs[j]}`);
+    i = j;
+  }
+  return out.join(', ');
+}
+// "Ruth · Matthew 5–7 · Psalm 24"
+function passagesText(passages) {
+  return sortPassages(passages || []).map(({ book, chapters }) => {
+    if (chapters.length === chaptersOf(book) && chapters.length > 1) return book;
+    if (chapters.length === 1) return chapterName(book, chapters[0]);
+    return `${book} ${ranges(chapters)}`;
+  }).join(' · ');
+}
+
+// ---------- Entries ----------
+
+// Earlier study: one entry per book from the Phase 6 records, read, never stored.
+function earlierEntries(marks) {
+  return Object.values(marks || {}).filter((m) => m?.chapters?.length).map((m) => ({
+    id: 'earlier-' + m.book, earlier: true,
+    data: { kind: 'earlier', status: 'done', passages: [{ book: m.book, chapters: [...m.chapters] }], done: m.last?.date || '', at: m.last?.at || 0, last: m.last ? { book: m.book, ch: m.last.ch } : null },
+  }));
+}
+// Every done entry, hers and Earlier study, newest first.
+function doneEntries(entries, marks) {
+  return [...entries.filter((e) => e.data.status !== 'planned'), ...earlierEntries(marks)]
+    .sort((a, b) => (b.data.done || '').localeCompare(a.data.done || '') || (b.data.at || 0) - (a.data.at || 0));
+}
+
+// Which chapters are studied: every done entry's chapters, added together, by book, in the
+// shape bible.js already reads ({ [book]: { book, chapters, last } }).
+function studied(entries, marks) {
+  const out = {};
+  for (const e of doneEntries(entries, marks)) for (const p of e.data.passages || []) {
+    const m = out[p.book] || (out[p.book] = { book: p.book, chapters: [] });
+    m.chapters = [...new Set([...m.chapters, ...p.chapters])].sort((a, b) => a - b);
+  }
+  const last = lastEntryStudied(entries, marks);
+  if (last && out[last.book]) out[last.book].last = { ch: last.ch, date: last.date, at: 1 };
+  return out;
+}
+
+// The chapter she studied most recently: the done entry with the latest Watched on (or
+// Studied on), and on the same day the one saved last. A sermon backfilled to March never
+// moves today's next chapter.
+function lastEntryStudied(entries, marks) {
+  const best = doneEntries(entries, marks).find((e) => e.data.passages?.length);
+  if (!best) return null;
+  const d = best.data;
+  let ch = d.last && covers(d.passages, d.last.book, d.last.ch) ? d.last : null;
+  if (!ch) { const p = sortPassages(d.passages).at(-1); ch = { book: p.book, ch: p.chapters.at(-1) }; }
+  return { book: ch.book, ch: ch.ch, date: d.done || '' };
+}
+
+// A quick tap ("I studied Psalm 24", a chapter on the grid, Mark entire book) goes into that
+// day's quick own-study entry, so a morning of taps is one entry. Returns { id, data } to save.
+function quickTap(entries, day, book, chs, at = Date.now()) {
+  const e = entries.find((x) => x.data.kind === 'own' && x.data.quick && x.data.status === 'done' && x.data.done === day);
+  const base = e?.data || { kind: 'own', status: 'done', quick: true, topic: '', note: '', done: day, passages: [] };
+  const good = chs.filter((c) => c >= 1 && c <= chaptersOf(book));
+  return { id: e?.id || null, data: { ...base, passages: addChapters(base.passages, book, good), last: good.length ? { book, ch: Math.max(...good) } : base.last, at } };
+}
+
+// An entry she typed something into (not just tapped): taking a chapter off it is asked first.
+const isKept = (e) => !e.earlier && !(e.data.kind === 'own' && e.data.quick && !e.data.topic && !e.data.note);
+
+// Who holds a chapter: { kept: entries she'd be asked about, loose: quick-tap entries, earlier: bool }.
+function holders(entries, marks, book, ch) {
+  const hit = entries.filter((e) => e.data.status !== 'planned' && covers(e.data.passages, book, ch));
+  return { kept: hit.filter(isKept), loose: hit.filter((e) => !isKept(e)), earlier: (marks?.[book]?.chapters || []).some((c) => ch == null || c === ch) };
+}
+
+// How an entry reads in a list or a question: "“The Book of Ruth” (sermon, 3/12/2026)".
+function entryTitle(d) {
+  if (d.kind === 'sermon') return d.title || 'Sermon';
+  if (d.kind === 'fi') return [d.course || 'FI class', d.session ? `session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : ''].filter(Boolean).join(', ');
+  if (d.kind === 'own') return d.topic || passagesText(d.passages) || 'My own study';
+  return 'Earlier study';
+}
+
+// Tidies a form into an entry, or { error }. today: the latest day allowed for Watched on.
+function cleanEntry(f, today) {
+  const kind = STUDY_KINDS[f.kind] && f.kind !== 'earlier' ? f.kind : null;
+  if (!kind) return { error: 'Pick Sermon, FI class or My own study.' };
+  const t = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+  const okDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const done = f.status === 'planned' ? null : (f.done || today);
+  if (done && !okDay(done)) return { error: 'Pick the day you watched it.' };
+  if (done && done > today) return { error: 'The day you watched it can’t be later than today.' };
+  if (f.given && !okDay(f.given)) return { error: 'Pick the day it was given, or leave it empty.' };
+  const session = f.session === '' || f.session == null ? null : Math.round(Number(f.session));
+  const sessions = f.sessions === '' || f.sessions == null ? null : Math.round(Number(f.sessions));
+  if (kind === 'fi' && session != null && !(session >= 1)) return { error: 'The session is a number, like 3.' };
+  const e = {
+    kind, status: f.status === 'planned' ? 'planned' : 'done',
+    title: kind === 'sermon' ? t(f.title) : '', course: kind === 'fi' ? t(f.course) : '',
+    session: kind === 'fi' ? session : null, sessions: kind === 'fi' && sessions >= 1 ? sessions : null,
+    topic: kind === 'own' ? t(f.topic) : '',
+    speaker: kind === 'own' ? null : f.speaker || null, cong: kind === 'sermon' ? f.cong || null : null,
+    given: kind === 'own' ? null : f.given || null, done,
+    passages: sortPassages((f.passages || []).filter((p) => p.chapters?.length)), note: String(f.note || '').trim(),
+  };
+  if (f.quick && kind === 'own') e.quick = true;
+  if (f.last) e.last = f.last;
+  return { entry: e };
+}
+
 // ---- js/core/moves.js ----
 // Money session 6b (docs/PAYDAY-PLAN.md): bank charges that are already spoken for. A bill's
 // payment keeps its charge, money moved between her own bank accounts is labeled as a move, and
@@ -3259,6 +3875,493 @@ function icon(name, size = 24) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name] || ''}</svg>`;
 }
 
+// ---- js/screens/studyview.js ----
+const sd = { STUDY_KINDS, ROLES, STATES, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, addChapters, removeChapters, sortPassages, covers, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, isKept, holders, entryTitle, cleanEntry };
+const bible = { OT, NT, BOOKS, TOTAL_CHAPTERS, bookId, chapterName, chaptersOf, doneIn, isDone, lastStudied, nextChapter, setChapters, totals };
+// Bible study screens (Phase 11, session B1), shared word for word by the app and the
+// prototype so the two can't drift: the Bible study page, a sermon, FI class or her own study,
+// the speaker and congregation boxes, Speakers, and what each tap does.
+//
+// Everything here is plain: it draws from what it's given and changes only the state object
+// and the records through `io`, which the app (screens/records.js) and the prototype
+// (prototype/proto.js) each supply:
+//   io.st          the screen state (sv: the Bible study page; sForm, sSpk, sCong: the forms)
+//   io.entries()   study records [{ id, data }]      io.marks()   { [book]: Phase 6 record }
+//   io.mySpeakers(), io.myCongs()  her records as { [id]: data }
+//   io.save(table, id, data) → id   io.remove(table, id)   io.saveMark(book, data)
+//   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()
+//   io.dayLabel(iso) ("Today", "Mon 11/30")   io.canEdit()
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash with
+// the other files it builds in.
+
+const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const commasH = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const pctH = (a, b) => (b ? (a / b * 100).toFixed(1) : 0);
+const SHOW = 6; // suggestions shown under a box
+
+// What the screens read, worked out once per draw.
+function studyCx(io) {
+  const entries = io.entries(), marks = io.marks();
+  const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
+  return { entries, marks, speakers, congs, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
+}
+const congById = (cx, id) => cx.congs.find((c) => c.id === id);
+const speakerById = (cx, id) => cx.speakers.find((s) => s.id === id);
+
+// ---------- Today's bar and the Bible study page ----------
+
+function bibleBarHtml(cx) {
+  const last = bible.lastStudied(cx.studied);
+  return `<button class="icard biblebar" data-act="go" data-go="bible" data-to="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
+    <div>${last ? `Last studied <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? escH(cx.dayLabel(last.date)) + ' · ' : ''}Tap to log today’s study</div></div><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// One entry as a row: "“The Book of Ruth” · Sermon", the speaker and congregation, the
+// chapters, and the days.
+function entryRowHtml(e, cx) {
+  const d = e.data;
+  const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
+  const days = [d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
+  const title = d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d);
+  return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}"><span class="what">${escH(title)} <span class="muted small" style="font-weight:400">· ${escH(sd.STUDY_KINDS[d.kind])}</span>
+    ${who ? `<div class="muted small" style="font-weight:400">${escH(who)}</div>` : ''}
+    <div class="small" style="font-weight:400">${escH(sd.passagesText(d.passages) || 'No chapters yet')}</div>
+    ${days ? `<div class="muted small" style="font-weight:400">${escH(days)}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+function bibleHtml(v, cx) {
+  const m = cx.studied, n = bible.nextChapter(m), last = bible.lastStudied(m), tot = bible.totals(m);
+  const cur = v.book;
+  let body;
+  if (cur) {
+    const set = new Set(m[cur]?.chapters || []), max = bible.chaptersOf(cur);
+    const ins = cx.entries.filter((e) => e.data.status !== 'planned' && sd.isKept(e) && sd.covers(e.data.passages, cur));
+    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ All books</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${set.size} of ${max} chapters</div></div></div>
+      ${v.ask ? askHtml(v.ask) : ''}
+      <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="bibleCh" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="${escH(bible.chapterName(cur, c))}">${c}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Tap a chapter to mark it studied today. Tap again to unmark.</p>
+      ${cx.canEdit ? '<div class="row"><button class="btn2" data-act="bibleBookAll">Mark entire book</button><button class="btn2" data-act="bibleBookClear">Clear book</button></div>' : ''}</section>
+      ${ins.length ? `<section class="card"><p class="label">Studied in</p>${ins.map((e) => entryRowHtml(e, cx)).join('')}</section>` : ''}`;
+  } else {
+    const t = v.testament || 'ot', list = t === 'ot' ? bible.OT : bible.NT;
+    body = `<div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="bibleTestament" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
+      <section class="card">${list.map(([b, c]) => { const d = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${escH(b)}"><span class="what">${escH(b)}<div class="progress" style="margin-top:0.35rem"><span style="width:${pctH(d, c)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
+  }
+  const recent = sd.doneEntries(cx.entries, {}).slice(0, 3);
+  return `<main class="screen">
+    <section class="card stack"><p class="label">Log today’s study</p>
+      ${last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
+      ${cx.canEdit ? `<button class="btn main" data-act="bibleNext" data-b="${escH(n.book)}" data-c="${n.ch}">I studied ${escH(bible.chapterName(n.book, n.ch))}</button>
+      <button class="btn2" data-act="sNew">${icon('plus', 22)} Record a sermon, class or study</button>` : ''}
+      <p class="muted small" style="margin:0">Studied something else on your own? Pick the book below and tap its chapters.</p></section>
+    ${recent.length ? `<section class="card"><p class="label">Recently recorded</p>${recent.map((e) => entryRowHtml(e, cx)).join('')}</section>` : ''}
+    <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)}</strong></div>
+      <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
+      <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
+    <button class="btn2" data-act="go" data-go="studySpeakers" data-to="studySpeakers">Speakers and congregations</button>
+    ${body}</main>`;
+}
+const dayInTextH = (cx, iso) => { const l = cx.dayLabel(iso); return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l; };
+
+// Taking a chapter (or a book) off something she typed in is asked first.
+function askHtml(a) {
+  const e = a.entries[0], d = e.data;
+  const what = `“${sd.entryTitle(d)}” (${sd.STUDY_KINDS[d.kind].toLowerCase()}${d.done ? ', ' + mdy(d.done) : ''})${a.entries.length > 1 ? ` and ${a.entries.length - 1} more` : ''}`;
+  const name = a.ch ? bible.chapterName(a.book, a.ch) : a.book;
+  return `<div class="note stack" role="alert"><p style="margin:0">${a.ch ? `${escH(name)} is part of` : `Parts of ${escH(name)} are in`} <strong>${escH(what)}</strong>.</p>
+    <div class="row"><button class="btn2" data-act="sOpen" data-id="${escH(e.id)}">Open it</button><button class="btn2" data-act="sAskTake">${a.ch ? `Take ${escH(name)} off it` : `Clear ${escH(name)} anyway`}</button><button class="btn2" data-act="sAskNo">No thanks</button></div></div>`;
+}
+
+// ---------- A sermon, an FI class or her own study ----------
+
+function newForm(kind, today) {
+  return { id: null, kind, status: 'done', title: '', course: '', session: '', sessions: '', topic: '', speaker: null, cong: null, given: '', done: today, passages: [], note: '', ui: { congText: '', spText: '', askCong: false, pick: null } };
+}
+function formFromEntry(e) {
+  const d = e.data;
+  return { ...newForm(d.kind, d.done), ...d, id: e.id, session: d.session ?? '', sessions: d.sessions ?? '', given: d.given || '', done: d.done || '', passages: (d.passages || []).map((p) => ({ book: p.book, chapters: [...p.chapters] })), ui: { congText: '', spText: '', askCong: false, pick: null } };
+}
+
+// The suggestions under the Congregation box.
+function congListHtml(f, cx) {
+  const q = f.ui.congText.trim();
+  if (!q) return '';
+  const found = sd.findCongs(cx.congs, q, cx.used.cg).slice(0, SHOW);
+  return `${found.map((c) => { const m = sd.ministerOf(cx.speakers, c.id); return `<button class="evrow" data-act="sPickCong" data-id="${escH(c.id)}"><span class="what">${escH(sd.congName(c))}${m ? `<div class="muted small" style="font-weight:400">${escH(sd.speakerName(m))}, Minister</div>` : ''}</span></button>`; }).join('')}
+    <button class="evrow" data-act="sCongNew"><span class="what">${icon('plus', 20)} Add “${escH(q)}”</span></button>`;
+}
+// The suggestions under the Speaker (or Instructor) box: the congregation's speakers first.
+function speakerListHtml(f, cx) {
+  const q = f.ui.spText.trim();
+  const at = f.cong && f.kind === 'sermon' ? sd.speakersAt(cx.speakers, f.cong.id) : [];
+  const atIds = new Set(at.map((x) => x.speaker.id));
+  const line = (s, role) => `<button class="evrow" data-act="sPickSp" data-id="${escH(s.id)}"><span class="what">${escH(sd.speakerName(s))}<div class="muted small" style="font-weight:400">${escH(role || (s.congs || []).map((c) => sd.congName(congById(cx, c.id))).filter(Boolean).join(' · ') || s.role || '')}</div></span></button>`;
+  const here = at.filter((x) => !q || sd.findSpeakers([x.speaker], q).length).map((x) => line(x.speaker, `${x.role || 'Speaker'} at ${sd.congName(f.cong)}`));
+  const rest = q ? sd.findSpeakers(cx.speakers, q, cx.used.sp).filter((s) => !atIds.has(s.id)).slice(0, SHOW).map((s) => line(s)) : [];
+  return here.join('') + rest.join('') + (q ? `<button class="evrow" data-act="sSpNew"><span class="what">${icon('plus', 20)} Add “${escH(q)}”</span></button>` : '');
+}
+
+function speakerBoxHtml(f, cx) {
+  const label = f.kind === 'fi' ? 'Instructor' : 'Speaker';
+  if (f.speaker) {
+    const role = f.kind === 'sermon' && f.cong ? sd.roleAt(speakerById(cx, f.speaker.id), f.cong.id) : '';
+    return `<div class="stack"><span class="label">${label}</span><div class="row" style="align-items:center;flex-wrap:nowrap"><strong style="flex:1">${escH(sd.speakerName(f.speaker))}${role ? `<span class="muted small" style="font-weight:400"> · ${escH(role)}</span>` : ''}</strong><button class="btn2" style="flex:0 0 auto" data-act="sSpClear">Change</button></div>
+      ${f.ui.askCong ? whichCongHtml(f, cx) : ''}</div>`;
+  }
+  return `<label class="stack"><span class="label">${label} (optional)</span><input class="input" id="sSpText" value="${escH(f.ui.spText)}" autocomplete="off" placeholder="Type a first or last name"></label>
+    <div id="sSpList">${speakerListHtml(f, cx)}</div>`;
+}
+// Speaker first: Which congregation? His congregations as chips.
+function whichCongHtml(f, cx) {
+  const s = speakerById(cx, f.speaker.id);
+  return `<div class="note stack"><p style="margin:0"><strong>Which congregation?</strong></p><div class="row">${(s?.congs || []).map((c) => congById(cx, c.id)).filter(Boolean).map((c) => `<button class="chip" data-act="sWhich" data-id="${escH(c.id)}">${escH(sd.congName(c))}</button>`).join('')}</div>
+    <div class="row"><button class="btn2" data-act="sWhichOther">Another one</button><button class="btn2" data-act="sWhichNo">Not sure</button></div></div>`;
+}
+function congBoxHtml(f, cx) {
+  if (f.cong) return `<div class="stack"><span class="label">Congregation</span><div class="row" style="align-items:center;flex-wrap:nowrap"><strong style="flex:1">${escH(sd.congName(f.cong))}</strong><button class="btn2" style="flex:0 0 auto" data-act="sCongClear">Change</button></div></div>`;
+  return `<label class="stack"><span class="label">Congregation (optional)</span><input class="input" id="sCongText" value="${escH(f.ui.congText)}" autocomplete="off" placeholder="Type a city or state"></label>
+    <div id="sCongList">${congListHtml(f, cx)}</div>`;
+}
+
+// Books and chapters: what's on the entry, and the picker.
+function passagesHtml(f) {
+  const p = f.ui.pick;
+  const list = f.passages.length ? `<div class="row">${sd.sortPassages(f.passages).map((x) => `<button class="chip" data-act="sPassOpen" data-b="${escH(x.book)}" aria-pressed="true">${escH(sd.passagesText([x]))}</button><button class="chip" data-act="sPassDel" data-b="${escH(x.book)}" aria-label="Take ${escH(x.book)} off">✕</button>`).join('')}</div>` : '<p class="muted small" style="margin:0">None yet.</p>';
+  if (!p) return `<div class="stack"><span class="label">Books and chapters</span>${list}<button class="btn2" data-act="sPickOpen">${icon('plus', 20)} Add books or chapters</button></div>`;
+  if (!p.book) {
+    const books = p.testament === 'nt' ? bible.NT : bible.OT;
+    return `<section class="card stack"><p class="label">Books and chapters</p>${list}
+      <div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="sPickT" data-t="${id}" aria-pressed="${(p.testament || 'ot') === id}">${l}</button>`).join('')}</div>
+      <div class="row">${books.map(([b]) => `<button class="chip" data-act="sPickBook" data-b="${escH(b)}" aria-pressed="${f.passages.some((x) => x.book === b)}">${escH(b)}</button>`).join('')}</div>
+      <button class="btn2" data-act="sPickDone">Done</button></section>`;
+  }
+  const max = bible.chaptersOf(p.book), have = new Set(f.passages.find((x) => x.book === p.book)?.chapters || []);
+  return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="sPickBook" data-b="">‹ Books</button><div style="text-align:right;flex:1"><strong>${escH(p.book)}</strong><div class="muted small">${have.size} of ${max} chapters</div></div></div>
+    <button class="btn2" data-act="sPickWhole">${have.size === max ? 'Whole book ✓' : 'Whole book'}</button>
+    <div class="chgrid">${Array.from({ length: max }, (_, i) => i + 1).map((c) => `<button class="chip" data-act="sPickCh" data-c="${c}" aria-pressed="${have.has(c)}" aria-label="${escH(bible.chapterName(p.book, c))}">${c}</button>`).join('')}</div>
+    <button class="btn main" data-act="sPickDone">Done</button></section>`;
+}
+
+function studyFormHtml(f, cx, msg = '') {
+  const kinds = [['sermon', 'Sermon'], ['fi', 'FI class'], ['own', 'My own study']];
+  const doneLabel = f.kind === 'own' ? 'Studied on' : 'Watched on';
+  return `<main class="screen">
+    <div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>
+    ${f.kind === 'sermon' ? `<label class="stack"><span class="label">Title (optional)</span><input class="input" data-sf="title" value="${escH(f.title)}" autocomplete="off" placeholder="For example The Book of Ruth"></label>
+      ${congBoxHtml(f, cx)}${speakerBoxHtml(f, cx)}` : ''}
+    ${f.kind === 'fi' ? `<label class="stack"><span class="label">Class title (optional)</span><input class="input" data-sf="course" value="${escH(f.course)}" autocomplete="off" placeholder="For example Fundamentals of Belief"></label>
+      <div class="row" style="align-items:end;flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Session</span><input class="input" data-sf="session" type="number" inputmode="numeric" min="1" value="${escH(f.session)}" placeholder="3"></label><span style="padding-bottom:0.8rem">of</span><label class="stack" style="flex:1"><span class="label">How many (optional)</span><input class="input" data-sf="sessions" type="number" inputmode="numeric" min="1" value="${escH(f.sessions)}" placeholder="8"></label></div>
+      ${speakerBoxHtml(f, cx)}` : ''}
+    ${f.kind === 'own' ? `<label class="stack"><span class="label">Topic (optional)</span><input class="input" data-sf="topic" value="${escH(f.topic)}" autocomplete="off" placeholder="For example Faith"></label>` : ''}
+    ${f.kind !== 'own' ? `<label class="stack"><span class="label">Given on (optional)</span><input class="input" type="date" data-sf="given" value="${escH(f.given)}" max="${cx.today}"><span class="muted small">The day it was given, if you know it. It can be years ago.</span></label>` : ''}
+    <label class="stack"><span class="label">${doneLabel}</span><input class="input" type="date" data-sf="done" value="${escH(f.done)}" max="${cx.today}"><span class="muted small">Today, or an earlier day.</span></label>
+    ${passagesHtml(f)}
+    <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-sf="note" rows="3" style="min-height:5.5rem;padding:0.6rem">${escH(f.note)}</textarea></label>
+    ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
+    <button class="btn main" data-act="sSave">Save</button>
+    ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
+    <button class="btn2" data-act="sCancel">Cancel</button></main>`;
+}
+
+// ---------- A speaker ----------
+
+const ROLE_CHIPS = [...sd.ROLES, 'Other'];
+// Other: her own word, like Evangelist ('\u0000' while she hasn't typed it yet).
+function roleChipsHtml(role, act, i) {
+  const other = !!role && !sd.ROLES.includes(role);
+  return `<div class="row">${ROLE_CHIPS.map((r) => `<button class="chip" data-act="${act}" data-i="${i}" data-r="${escH(r)}" aria-pressed="${r === 'Other' ? other : role === r}">${escH(r)}</button>`).join('')}</div>
+    ${other ? `<input class="input" data-spf="other" data-i="${i}" value="${escH(role === '\u0000' ? '' : role)}" autocomplete="off" placeholder="For example Evangelist">` : ''}`;
+}
+function newSpeakerForm(text, back, congId) {
+  const { first, last } = sd.splitName(text);
+  return { id: null, title: 'Mr.', first, last, congs: congId ? [{ id: congId, role: '' }] : [], role: '', back, ui: { congText: '' } };
+}
+function speakerFormFrom(s, back) {
+  return { id: s.id, mine: !!s.mine, title: s.title || '', first: s.first || '', last: s.last || '', congs: (s.congs || []).map((c) => ({ ...c })), role: s.role || '', back, ui: { congText: '' } };
+}
+function spCongListHtml(a, cx) {
+  const q = a.ui.congText.trim();
+  if (!q) return '';
+  const found = sd.findCongs(cx.congs, q, cx.used.cg).filter((c) => !a.congs.some((x) => x.id === c.id)).slice(0, SHOW);
+  return found.map((c) => `<button class="evrow" data-act="spCongAdd" data-id="${escH(c.id)}"><span class="what">${escH(sd.congName(c))}</span></button>`).join('')
+    + `<button class="evrow" data-act="sCongNew" data-for="speaker"><span class="what">${icon('plus', 20)} Add “${escH(q)}”</span></button>`;
+}
+function speakerFormHtml(a, cx, msg = '') {
+  const heard = a.id ? cx.entries.filter((e) => e.data.speaker?.id === a.id) : [];
+  return `<main class="screen">
+    <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:0 0 5.5rem"><span class="label">Title</span><input class="input" data-spf="title" value="${escH(a.title)}" autocomplete="off"></label>
+      <label class="stack" style="flex:1"><span class="label">First name</span><input class="input" data-spf="first" value="${escH(a.first)}" autocomplete="off"></label></div>
+    <label class="stack"><span class="label">Last name</span><input class="input" data-spf="last" value="${escH(a.last)}" autocomplete="off"></label>
+    <section class="card stack"><p class="label" style="margin:0">Congregations (if you know them)</p>
+      ${a.congs.map((c, i) => { const cg = congById(cx, c.id); return `<div class="stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><strong style="flex:1">${escH(sd.congName(cg) || 'A removed congregation')}</strong><button class="chip" data-act="spCongDel" data-i="${i}" aria-label="Take ${escH(sd.congName(cg))} off">✕</button></div>
+        <span class="muted small">He’s a…</span>${roleChipsHtml(c.role, 'spRole', i)}</div>`; }).join('')}
+      <label class="stack"><span class="muted small">${a.congs.length ? 'Another congregation' : 'Type a city or state. “Don’t know” is fine: leave it empty.'}</span><input class="input" id="spCongText" value="${escH(a.ui.congText)}" autocomplete="off" placeholder="Type a city or state"></label>
+      <div id="spCongList">${spCongListHtml(a, cx)}</div></section>
+    ${a.congs.length ? '' : `<section class="card stack"><p class="label" style="margin:0">He’s a… (optional)</p>${roleChipsHtml(a.role, 'spRole', -1)}</section>`}
+    ${heard.length ? `<section class="card"><p class="label">You have from him</p>${heard.slice(0, 10).map((e) => entryRowHtml(e, cx)).join('')}</section>` : ''}
+    ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
+    <button class="btn main" data-act="spSave">Save</button>
+    ${a.id && a.mine && !a.shipped ? '<button class="btn2" data-act="spRemove">Remove this speaker</button>' : ''}
+    <button class="btn2" data-act="spCancel">Cancel</button></main>`;
+}
+
+// ---------- A congregation ----------
+
+function newCongForm(text, back) {
+  const m = String(text || '').match(/^(.*?),?\s+([A-Za-z]{2})$/);
+  const st = m && sd.STATES.some(([c]) => c === m[2].toUpperCase()) ? m[2].toUpperCase() : '';
+  return { id: null, city: (st ? m[1] : String(text || '')).trim(), state: st, country: 'US', back };
+}
+function congFormHtml(c, cx, msg = '') {
+  const us = c.country === 'US';
+  const at = c.id ? sd.speakersAt(cx.speakers, c.id) : [];
+  return `<main class="screen">
+    <label class="stack"><span class="label">City or area</span><input class="input" data-cgf="city" value="${escH(c.city)}" autocomplete="off" placeholder="For example Rome"></label>
+    <label class="stack"><span class="label">State</span><select class="input" data-cgf="state">${us && !c.state ? '<option value="" selected>Pick a state</option>' : ''}${sd.STATES.map(([code, name]) => `<option value="${code}"${us && c.state === code ? ' selected' : ''}>${escH(name)}</option>`).join('')}<option value="-"${us ? '' : ' selected'}>Outside the US</option></select></label>
+    ${us ? '' : `<label class="stack"><span class="label">Country</span><input class="input" data-cgf="country" value="${escH(c.country)}" autocomplete="off" placeholder="For example Canada"></label>`}
+    ${at.length ? `<section class="card"><p class="label">Speakers here</p>${at.map((x) => `<button class="evrow" data-act="spOpen" data-id="${escH(x.speaker.id)}"><span class="what">${escH(sd.speakerName(x.speaker))}<div class="muted small" style="font-weight:400">${escH(x.role || 'Speaker')}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
+    ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
+    <button class="btn main" data-act="cgSave">Save</button>
+    ${c.id && c.mine ? '<button class="btn2" data-act="cgRemove">Remove this congregation</button>' : ''}
+    <button class="btn2" data-act="cgCancel">Cancel</button></main>`;
+}
+
+// ---------- Speakers and congregations ----------
+
+function speakersFoundHtml(v, cx) {
+  if (v.tab === 'congs') return sd.findCongs(cx.congs, v.q || '', cx.used.cg).slice(0, 60).map((c) => { const n = sd.speakersAt(cx.speakers, c.id).length; return `<button class="evrow" data-act="cgOpen" data-id="${escH(c.id)}"><span class="what">${escH(sd.congName(c))}<div class="muted small" style="font-weight:400">${n} speaker${n === 1 ? '' : 's'}${c.mine ? ' · added by you' : ''}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('') || '<p class="muted" style="margin:0">None found.</p>';
+  return sd.findSpeakers(cx.speakers, v.q || '', cx.used.sp).slice(0, 60).map((s) => `<button class="evrow" data-act="spOpen" data-id="${escH(s.id)}"><span class="what">${escH(sd.speakerName(s))}<div class="muted small" style="font-weight:400">${escH((s.congs || []).map((c) => [sd.congName(congById(cx, c.id)), c.role].filter(Boolean).join(', ')).filter(Boolean).join(' · ') || s.role || '')}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') || '<p class="muted" style="margin:0">None found.</p>';
+}
+function speakersHtml(v, cx) {
+  const t = v.tab || 'speakers';
+  return `<main class="screen">
+    <div class="row seg" role="group" aria-label="Show">${[['speakers', 'Speakers'], ['congs', 'Congregations']].map(([id, l]) => `<button class="chip" data-act="spTab" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
+    <label class="stack"><span class="label">Search</span><input class="input" id="spSearch" value="${escH(v.q || '')}" autocomplete="off" placeholder="${t === 'congs' ? 'A city or state' : 'A first or last name'}"></label>
+    ${cx.canEdit ? `<button class="btn2" data-act="${t === 'congs' ? 'cgNew' : 'spNew'}">${icon('plus', 22)} Add a ${t === 'congs' ? 'congregation' : 'speaker'}</button>` : ''}
+    <section class="card" id="spFound">${speakersFoundHtml({ ...v, tab: t }, cx)}</section>
+    <p class="muted small">COGWA’s ministers and congregations come with Lifehack. Add elders, deacons and anyone else as you hear them.</p></main>`;
+}
+
+// ---------- Typing ----------
+
+// Typed text is kept as she types, and the suggestions under a box update. True if handled.
+function studyInput(e, io) {
+  const t = e.target, s = io.st, ds = t.dataset;
+  const box = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  if (s.sForm && ds.sf) { s.sForm[ds.sf] = t.value; return true; }
+  if (s.sForm && t.id === 'sCongText') { s.sForm.ui.congText = t.value; box('sCongList', congListHtml(s.sForm, studyCx(io))); return true; }
+  if (s.sForm && t.id === 'sSpText') { s.sForm.ui.spText = t.value; box('sSpList', speakerListHtml(s.sForm, studyCx(io))); return true; }
+  if (s.sSpk && ds.spf) { if (ds.spf === 'other') { const i = Number(ds.i); if (i < 0) s.sSpk.role = t.value; else s.sSpk.congs[i].role = t.value; } else s.sSpk[ds.spf] = t.value; return true; }
+  if (s.sSpk && t.id === 'spCongText') { s.sSpk.ui.congText = t.value; box('spCongList', spCongListHtml(s.sSpk, studyCx(io))); return true; }
+  if (s.sCong && ds.cgf === 'state') { const out = t.value === '-'; s.sCong.state = out ? '' : t.value; s.sCong.country = out ? (s.sCong.country === 'US' ? '' : s.sCong.country) : 'US'; io.render(); return true; }
+  if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
+  if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
+  return false;
+}
+
+// ---------- Taps ----------
+
+async function saveQuick(io, book, chs) {
+  const t = sd.quickTap(io.entries(), io.today(), book, chs);
+  return io.save('study', t.id, t.data);
+}
+// Takes chapters off quick-tap entries and the Phase 6 record (her Earlier study), and,
+// when asked, off the entries she typed in too. Returns a function that puts it all back.
+async function takeOff(io, book, chs, kept = []) {
+  const back = [];
+  for (const e of io.entries().filter((x) => x.data.status !== 'planned' && chs.some((c) => sd.covers(x.data.passages, book, c)) && (!sd.isKept(x) || kept.includes(x.id)))) {
+    back.push(['study', e.id, e.data]);
+    const passages = sd.removeChapters(e.data.passages, book, chs);
+    if (!passages.length && !sd.isKept(e)) await io.remove('study', e.id);
+    else await io.save('study', e.id, { ...e.data, passages });
+  }
+  const mk = io.marks()[book];
+  if (mk && mk.chapters.some((c) => chs.includes(c))) {
+    back.push(['mark', book, mk]);
+    await io.saveMark(book, bible.setChapters(mk, book, chs, false, mk.last?.date || io.today())); // emptied, never deleted
+  }
+  return async () => { for (const [k, id, d] of back) await (k === 'mark' ? io.saveMark(id, d) : io.save('study', id, d)); };
+}
+
+const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel'];
+// The taps that change her information (a helper's phone that's only looking can't).
+const studyEditTaps = ['bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove'];
+
+// One tap. d: the button's data-* values. Returns true when it was one of these.
+async function studyAct(act, d, io) {
+  const s = io.st, v = (s.sv ||= { testament: 'ot', book: null, ask: null }), f = s.sForm;
+  const cx = () => studyCx(io);
+  switch (act) {
+    // The Bible study page.
+    case 'bibleTestament': v.testament = d.t; v.ask = null; io.render(); return true;
+    case 'bibleBook': v.book = d.b || null; v.ask = null; io.render(); if (d.b) document.querySelector('.chgrid')?.closest('.card')?.scrollIntoView({ block: 'start' }); return true;
+    case 'bibleNext': {
+      const book = d.b, ch = Number(d.c);
+      const id = await saveQuick(io, book, [ch]);
+      io.render();
+      io.undo(`Marked ${bible.chapterName(book, ch)} studied.`, async () => { await takeOff(io, book, [ch], [id]); io.render(); });
+      return true;
+    }
+    case 'bibleCh': {
+      const book = v.book, ch = Number(d.c), on = !(sd.studied(io.entries(), io.marks())[book]?.chapters || []).includes(ch);
+      v.ask = null;
+      if (on) { await saveQuick(io, book, [ch]); io.render(); return true; }
+      const h = sd.holders(io.entries(), io.marks(), book, ch);
+      if (h.kept.length) { v.ask = { book, ch, entries: h.kept }; io.render(); return true; }
+      const undo = await takeOff(io, book, [ch]);
+      io.render();
+      io.undo(`Unmarked ${bible.chapterName(book, ch)}.`, async () => { await undo(); io.render(); });
+      return true;
+    }
+    case 'bibleBookAll': {
+      const book = v.book, all = Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
+      await saveQuick(io, book, all); v.ask = null; io.render(); io.toast(`Marked all of ${book} studied today.`); return true;
+    }
+    case 'bibleBookClear': {
+      const book = v.book, h = sd.holders(io.entries(), io.marks(), book, null);
+      if (h.kept.length) { v.ask = { book, ch: null, entries: h.kept }; io.render(); return true; }
+      const all = Array.from({ length: bible.chaptersOf(book) }, (_, i) => i + 1);
+      const undo = await takeOff(io, book, all);
+      io.render(); io.undo(`Cleared ${book}.`, async () => { await undo(); io.render(); });
+      return true;
+    }
+    case 'sAskTake': {
+      const a = v.ask; if (!a) return true;
+      const chs = a.ch ? [a.ch] : Array.from({ length: bible.chaptersOf(a.book) }, (_, i) => i + 1);
+      const undo = await takeOff(io, a.book, chs, a.entries.map((e) => e.id));
+      v.ask = null; io.render();
+      io.undo(a.ch ? `Took ${bible.chapterName(a.book, a.ch)} off.` : `Cleared ${a.book}.`, async () => { await undo(); io.render(); });
+      return true;
+    }
+    case 'sAskNo': v.ask = null; io.render(); return true;
+    // A sermon, an FI class or her own study.
+    case 'sNew': s.sForm = newForm('sermon', io.today()); s.sMsg = ''; io.go('studyEdit'); return true;
+    case 'sOpen': {
+      const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
+      s.sForm = formFromEntry(e); s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+    }
+    case 'sKind': f.kind = d.k; if (d.k !== 'sermon') f.ui.askCong = false; io.render(); return true;
+    case 'sPickCong': {
+      const c = congById(cx(), d.id); f.cong = sd.congRef(c); f.ui.congText = '';
+      if (!f.speaker) { const m = sd.ministerOf(cx().speakers, c.id); if (m) f.speaker = sd.speakerRef(m); }
+      f.ui.askCong = false; io.render(); return true;
+    }
+    case 'sCongClear': f.cong = null; io.render(); document.getElementById('sCongText')?.focus(); return true;
+    case 'sPickSp': {
+      const sp = speakerById(cx(), d.id); f.speaker = sd.speakerRef(sp); f.ui.spText = '';
+      if (f.kind === 'sermon' && !f.cong) {
+        const cs = (sp.congs || []).filter((c) => congById(cx(), c.id));
+        if (cs.length === 1) f.cong = sd.congRef(congById(cx(), cs[0].id));
+        else if (cs.length > 1) f.ui.askCong = true;
+      }
+      io.render(); return true;
+    }
+    case 'sSpClear': f.speaker = null; f.ui.askCong = false; io.render(); document.getElementById('sSpText')?.focus(); return true;
+    case 'sWhich': f.cong = sd.congRef(congById(cx(), d.id)); f.ui.askCong = false; io.render(); return true;
+    case 'sWhichOther': f.ui.askCong = false; io.render(); document.getElementById('sCongText')?.focus(); return true;
+    case 'sWhichNo': f.ui.askCong = false; io.render(); return true;
+    case 'sSpNew': s.sSpk = newSpeakerForm(f.ui.spText, 'studyEdit', f.kind === 'sermon' ? f.cong?.id : null); s.sMsg = ''; io.go('studySpeaker'); return true;
+    case 'sCongNew': s.sCong = newCongForm(d.for === 'speaker' ? s.sSpk.ui.congText : f.ui.congText, d.for === 'speaker' ? 'studySpeaker' : 'studyEdit'); s.sMsg = ''; io.go('studyCong'); return true;
+    case 'sPickOpen': f.ui.pick = { testament: 'ot', book: null }; io.render(); return true;
+    case 'sPickT': f.ui.pick.testament = d.t; io.render(); return true;
+    case 'sPickBook': f.ui.pick.book = d.b || null; io.render(); return true;
+    case 'sPassOpen': f.ui.pick = { testament: bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot', book: d.b }; io.render(); return true;
+    case 'sPickCh': {
+      const b = f.ui.pick.book, c = Number(d.c);
+      f.passages = sd.covers(f.passages, b, c) ? sd.removeChapters(f.passages, b, [c]) : sd.addChapters(f.passages, b, [c]);
+      io.render(); return true;
+    }
+    case 'sPickWhole': {
+      const b = f.ui.pick.book, max = bible.chaptersOf(b), all = Array.from({ length: max }, (_, i) => i + 1);
+      const have = f.passages.find((x) => x.book === b)?.chapters.length || 0;
+      f.passages = have === max ? sd.removeChapters(f.passages, b, all) : sd.addChapters(f.passages, b, all);
+      io.render(); return true;
+    }
+    case 'sPickDone': f.ui.pick = null; io.render(); return true;
+    case 'sPassDel': f.passages = f.passages.filter((x) => x.book !== d.b); io.render(); return true;
+    case 'sSave': {
+      const before = f.id ? io.entries().find((x) => x.id === f.id)?.data : null;
+      const r = sd.cleanEntry({ ...before, ...f }, io.today());
+      if (r.error) { s.sMsg = r.error; io.render(); return true; }
+      const data = { ...r.entry, at: Date.now() };
+      if (before?.quick && f.kind === 'own') data.quick = true;
+      const id = await io.save('study', f.id, data);
+      s.sForm = null; s.sMsg = ''; io.go('bible');
+      io.undo(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`, async () => { if (before) await io.save('study', id, before); else await io.remove('study', id); io.render(); });
+      return true;
+    }
+    case 'sRemove': {
+      const e = io.entries().find((x) => x.id === f.id); if (!e) return true;
+      await io.remove('study', e.id); s.sForm = null; io.go('bible');
+      io.undo(`Removed ${sd.entryTitle(e.data)}.`, async () => { await io.save('study', e.id, e.data); io.render(); });
+      return true;
+    }
+    case 'sCancel': s.sForm = null; s.sMsg = ''; io.go('bible'); return true;
+    // Speakers.
+    case 'spTab': (s.spv ||= {}).tab = d.t; s.spv.q = ''; io.render(); return true;
+    case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;
+    case 'spOpen': {
+      const sp = speakerById(cx(), d.id); if (!sp) return true;
+      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sp.id.startsWith('cogwa-') };
+      s.sMsg = ''; io.go('studySpeaker'); return true;
+    }
+    case 'spRole': {
+      const a = s.sSpk, i = Number(d.i), r = d.r === 'Other' ? '\u0000' : d.r;
+      if (i < 0) a.role = a.role === r ? '' : r; else a.congs[i].role = a.congs[i].role === r ? '' : r;
+      io.render(); return true;
+    }
+    case 'spCongAdd': s.sSpk.congs.push({ id: d.id, role: '' }); s.sSpk.ui.congText = ''; io.render(); return true;
+    case 'spCongDel': s.sSpk.congs.splice(Number(d.i), 1); io.render(); return true;
+    case 'spSave': {
+      const a = s.sSpk, clean = (x) => String(x || '').trim().replace(/\s+/g, ' ');
+      if (!clean(a.first) && !clean(a.last)) { s.sMsg = 'Type his name.'; io.render(); return true; }
+      const role = (r) => (r === '\u0000' ? '' : clean(r));
+      const data = { title: clean(a.title), first: sd.tidyName(a.first), last: sd.tidyName(a.last), congs: a.congs.map((c) => ({ id: c.id, role: role(c.role) })), role: a.congs.length ? '' : role(a.role), mine: true };
+      const taken = new Set(cx().speakers.map((x) => x.id));
+      const id = await io.save('speakers', a.id || sd.newSpeakerId(data.first, data.last, taken), data);
+      s.sSpk = null; s.sMsg = '';
+      if (a.back === 'studyEdit' && s.sForm) { s.sForm.speaker = sd.speakerRef({ id, ...data }); s.sForm.ui.spText = ''; if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length === 1) s.sForm.cong = sd.congRef(congById(cx(), data.congs[0].id)); else if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length > 1) s.sForm.ui.askCong = true; }
+      io.go(a.back || 'studySpeakers'); io.toast(`Saved ${sd.speakerName(data)}.`);
+      return true;
+    }
+    case 'spRemove': {
+      const a = s.sSpk, before = io.mySpeakers()[a.id];
+      await io.remove('speakers', a.id); s.sSpk = null; io.go('studySpeakers');
+      io.undo(`Removed ${sd.speakerName(before)}. What you recorded from him keeps his name.`, async () => { await io.save('speakers', a.id, before); io.render(); });
+      return true;
+    }
+    case 'spCancel': { const back = s.sSpk?.back || 'studySpeakers'; s.sSpk = null; s.sMsg = ''; io.go(back); return true; }
+    // Congregations.
+    case 'cgNew': s.sCong = newCongForm('', 'studySpeakers'); s.sMsg = ''; io.go('studyCong'); return true;
+    case 'cgOpen': {
+      const c = congById(cx(), d.id); if (!c) return true;
+      s.sCong = { id: c.id, mine: !!io.myCongs()[c.id] && !sd.allCongs().some((x) => x.id === c.id), city: c.city, state: c.state, country: c.country, back: 'studySpeakers' };
+      s.sMsg = ''; io.go('studyCong'); return true;
+    }
+    case 'cgSave': {
+      const c = s.sCong, city = sd.tidyName(c.city);
+      const country = c.state ? 'US' : sd.tidyName(c.country);
+      if (!city && (!country || country === 'US')) { s.sMsg = 'Type the city or area.'; io.render(); return true; }
+      if (country === 'US' && !c.state) { s.sMsg = 'Pick the state, or Outside the US.'; io.render(); return true; }
+      const data = { city, state: c.state || '', country, mine: true };
+      const id = await io.save('congs', c.id || sd.newCongId(city, data.state, country, new Set(cx().congs.map((x) => x.id))), data);
+      s.sCong = null; s.sMsg = '';
+      if (c.back === 'studyEdit' && s.sForm) { s.sForm.cong = sd.congRef({ id, ...data }); s.sForm.ui.congText = ''; }
+      if (c.back === 'studySpeaker' && s.sSpk) { s.sSpk.congs.push({ id, role: '' }); s.sSpk.ui.congText = ''; }
+      io.go(c.back || 'studySpeakers'); io.toast(`Saved ${sd.congName(data)}.`);
+      return true;
+    }
+    case 'cgRemove': {
+      const c = s.sCong, before = io.myCongs()[c.id];
+      await io.remove('congs', c.id); s.sCong = null; io.go('studySpeakers');
+      io.undo(`Removed ${sd.congName(before)}. What you recorded there keeps its name.`, async () => { await io.save('congs', c.id, before); io.render(); });
+      return true;
+    }
+    case 'cgCancel': { const back = s.sCong?.back || 'studySpeakers'; s.sCong = null; s.sMsg = ''; io.go(back); return true; }
+  }
+  return false;
+}
+
 // Lifehack clickable prototype. Sample data only; nothing is saved.
 // Uses the app's real core logic (sunset, schedules, repeats, calendar items, contacts, bill math) via build.mjs.
 // A Friday, so winter Fridays show. The banner's See Saturday switches to the next day.
@@ -3309,10 +4412,7 @@ const TYPES = [
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
   { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
 ];
-// Bible study: every book with its chapter count.
-const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
-const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
-const BOOKS = OT.concat(NT);
+// Bible study: the books, chapters and next-chapter rule are the app's own (js/core/bible.js, built in).
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
 // Groceries: a sample week of deals from each store's weekly ad, as the Worker saves them.
 // There are no regular prices: an item with no deal goes to her usual store.
@@ -3436,9 +4536,15 @@ const st = {
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', where: 'Memorial Endoscopy Center', when: '2022-03' }, { what: 'Gallbladder removal', who: 'General surgeon', where: 'Erlanger Hospital', when: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', where: '', when: '2015' }],
   winterFridays: false, winterAsked: false, weekTpl: 'D',
-  bible: { testament: 'ot', book: null,
-    marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
-    log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
+  // Bible study (B1): her Phase 6 marks (shown as Earlier study), and a few things she recorded.
+  bibleMarks: Object.fromEntries([['Genesis', 50, '2026-10-02'], ['Ruth', 4, '2026-10-20'], ['Jonah', 4, '2026-10-24'], ['Mark', 16, '2026-11-08'], ['James', 5, '2026-11-12'], ['John', 10, '2026-11-20'], ['Proverbs', 5, '2026-12-01']].map(([b, n, date]) => [b, { book: b, chapters: range1(n), last: { ch: n, date, at: Date.parse(date) } }])),
+  study: [
+    { id: 'st1', data: { kind: 'sermon', status: 'done', title: 'Songs of Ascent', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2026-03-12', done: '2026-11-28', passages: [{ book: 'Psalms', chapters: range1(23) }], note: 'Psalms 1 to 23 as songs for the journey.', at: 1 } },
+    { id: 'st2', data: { kind: 'fi', status: 'done', course: 'Fundamentals of Belief', session: 3, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-04', done: '2026-12-02', passages: [{ book: 'Hebrews', chapters: [11] }], note: '', at: 2 } },
+  ],
+  mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
+  myCongs: {},
+  sv: { testament: 'ot', book: null, ask: null }, sForm: null, sSpk: null, sCong: null, sMsg: '', spv: { tab: 'speakers', q: '' },
   foodTab: 'groc', gText: '', gSearched: false, gFewer: false, rSearch: '', gItemId: null, gStoreId: null, recipeId: null, rPicked: [], rDraft: null,
   gItems: [gRec('Chicken thighs', { qty: '2 lb', timesBought: 4 }), gRec('Bananas', { timesBought: 6 }), gRec('Milk', { qty: '1 gallon', timesBought: 9 }), gRec('Eggs', { qty: '1 dozen', timesBought: 5 }), gRec('Cereal', { note: 'the store brand' }), gRec('Pasta sauce'),
     gRec('Bread', { status: 'past', timesBought: 7, lastBought: '2026-11-27' }), gRec('Coffee', { status: 'past', timesBought: 4, qty: '1 can' }), gRec('Butter', { status: 'past', timesBought: 3 }), gRec('Mustard', { status: 'past', timesBought: 1 })],
@@ -3636,55 +4742,32 @@ function winterAsk() {
 }
 
 // ---------- Bible study ----------
-const doneOf = (name) => (st.bible.marks[name] || []).length;
-const chName = (book, ch) => `${book === 'Psalms' ? 'Psalm' : book} ${ch}`;
-function nextChapter() {
-  const last = st.bible.log[st.bible.log.length - 1];
-  if (!last) return { book: 'Genesis', ch: 1 };
-  const i = BOOKS.findIndex(([b]) => b === last.book);
-  if (last.ch < BOOKS[i][1]) return { book: last.book, ch: last.ch + 1 };
-  const nb = BOOKS[(i + 1) % BOOKS.length];
-  return { book: nb[0], ch: 1 };
-}
-// The bar at the bottom of Today: what she studied last; tap to log the next.
-function bibleBar() {
-  const last = st.bible.log[st.bible.log.length - 1];
-  return `<button class="icard biblebar" data-go="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
-    <div>${last ? `Last studied <strong>${esc(chName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? esc(last.date === TODAY ? 'Today' : dayName(last.date)) + ' · ' : ''}Tap to log today's study</div></div><span class="chev">${icon('chevron')}</span></button>`;
-}
-
-S.bible = () => {
-  const b = st.bible, n = nextChapter(), last = b.log[b.log.length - 1];
-  const sum = (list) => list.reduce((a, [nm]) => a + doneOf(nm), 0), all = (list) => list.reduce((a, [, c]) => a + c, 0);
-  const booksDone = BOOKS.filter(([nm, c]) => doneOf(nm) === c).length;
-  const cur = b.book ? BOOKS.find(([nm]) => nm === b.book) : null;
-  let body;
-  if (cur) {
-    const set = new Set(b.marks[cur[0]] || []);
-    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="bookClose">‹ All books</button><div style="text-align:right"><strong>${esc(cur[0])}</strong><div class="muted small">${set.size} of ${cur[1]} chapters</div></div></div>
-      <div class="chgrid">${range1(cur[1]).map((c) => `<button class="chip" data-act="chToggle" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="Chapter ${c}">${c}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">Tap a chapter to mark it studied. Tap again to unmark.</p>
-      <div class="row"><button class="btn2" data-act="bookAll">Mark entire book</button><button class="btn2" data-act="bookClear">Clear book</button></div></section>`;
-  } else {
-    const list = b.testament === 'ot' ? OT : NT;
-    body = `<div class="row" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="testament" data-t="${id}" aria-pressed="${b.testament === id}">${l}</button>`).join('')}</div>
-      <section class="card">${list.map(([nm, c]) => { const d = doneOf(nm); return `<button class="evrow" data-act="bookOpen" data-b="${esc(nm)}"><span class="what">${esc(nm)}<div class="progress" style="margin-top:0.35rem"><span style="width:${(d / c * 100).toFixed(1)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
-  }
-  return shell('Bible study', 'book', `<main class="screen">
-    <section class="card stack"><p class="label">Log today's study</p>
-      ${last ? `<div class="muted">Last: <strong>${esc(chName(last.book, last.ch))}</strong>, ${esc(last.date === TODAY ? 'today' : dayName(last.date))}</div>` : ''}
-      <button class="btn main" data-act="logNext">I studied ${esc(chName(n.book, n.ch))}</button>
-      <p class="muted small" style="margin:0">Studied something else? Pick the book below and tap its chapters.</p></section>
-    <section class="card"><div class="kv"><span>Books finished</span><strong>${booksDone} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${(sum(OT) + sum(NT)).toLocaleString('en-US')} of 1,189</strong></div>
-      <div class="kv"><span>Old Testament</span><span>${sum(OT)} of ${all(OT)} ch.</span></div><div class="progress"><span style="width:${(sum(OT) / all(OT) * 100).toFixed(1)}%"></span></div>
-      <div class="kv"><span>New Testament</span><span>${sum(NT)} of ${all(NT)} ch.</span></div><div class="progress"><span style="width:${(sum(NT) / all(NT) * 100).toFixed(1)}%"></span></div></section>
-    ${body}</main>`, 'more');
+// The pages and taps are the app's own (js/screens/studyview.js, built in); this is where
+// the prototype keeps what she saves, in memory.
+const studyIo = {
+  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs,
+  async save(table, id, data) {
+    id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6);
+    if (table === 'study') { const e = st.study.find((x) => x.id === id); if (e) e.data = data; else st.study.push({ id, data }); }
+    if (table === 'speakers') st.mySpeakers[id] = data;
+    if (table === 'congs') st.myCongs[id] = data;
+    return id;
+  },
+  async remove(table, id) {
+    if (table === 'study') st.study = st.study.filter((x) => x.id !== id);
+    if (table === 'speakers') delete st.mySpeakers[id];
+    if (table === 'congs') delete st.myCongs[id];
+  },
+  async saveMark(book, data) { st.bibleMarks[book] = data; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso)), canEdit: () => true,
 };
-function markChapter(book, ch, on) {
-  const set = new Set(st.bible.marks[book] || []);
-  if (on) { set.add(ch); st.bible.log.push({ date: TODAY, book, ch }); } else { set.delete(ch); st.bible.log = st.bible.log.filter((l) => !(l.book === book && l.ch === ch)); }
-  st.bible.marks[book] = [...set].sort((a, b) => a - b);
-}
+const bibleBar = () => bibleBarHtml(studyCx(studyIo));
+S.bible = () => shell('Bible study', 'book', bibleHtml(st.sv, studyCx(studyIo)), 'more');
+S.studyEdit = () => shell(st.sForm?.id ? 'Change' : 'Record a study', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), 'bible');
+S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
+S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
+S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
 
 // ---------- Food: Groceries | Recipe box (a toggle at the top, like Health) ----------
 // The store plan, matching, the list rules and the recipe parsing are the app's own
@@ -6398,7 +7481,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', studyEdit: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -6408,6 +7491,7 @@ function render() {
 }
 
 root.addEventListener('input', (e) => {
+  if (studyInput(e, studyIo)) return;
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -6443,6 +7527,7 @@ root.addEventListener('click', (e) => {
   if (!b) return;
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
+  if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
@@ -6476,13 +7561,6 @@ root.addEventListener('click', (e) => {
     case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
     case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go(st.firstRun ? st.setupAt : 'today', { locked: false }); } return render(); }
     case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
-    case 'testament': st.bible.testament = d.t; return render();
-    case 'bookOpen': st.bible.book = d.b; window.scrollTo(0, 0); return render();
-    case 'bookClose': st.bible.book = null; return render();
-    case 'chToggle': { const c = Number(d.c), on = !(st.bible.marks[st.bible.book] || []).includes(c); markChapter(st.bible.book, c, on); return render(); }
-    case 'bookAll': { const [nm, n] = BOOKS.find(([b]) => b === st.bible.book); st.bible.marks[nm] = range1(n); st.bible.log.push({ date: TODAY, book: nm, ch: n }); toast(`${nm} marked studied.`); return render(); }
-    case 'bookClear': st.bible.marks[st.bible.book] = []; st.bible.log = st.bible.log.filter((l) => l.book !== st.bible.book); return render();
-    case 'logNext': { const n = nextChapter(); markChapter(n.book, n.ch, true); undoBar(`Logged ${chName(n.book, n.ch)} for today.`, () => markChapter(n.book, n.ch, false)); return render(); }
     case 'foodTab': st.foodTab = d.t; return render();
     case 'gAdd': {
       const out = addToList(st.gItems, { name: document.getElementById('gItem')?.value });

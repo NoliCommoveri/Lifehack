@@ -48,10 +48,7 @@ const TYPES = [
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
   { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
 ];
-// Bible study: every book with its chapter count.
-const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
-const NT = [['Matthew', 28], ['Mark', 16], ['Luke', 24], ['John', 21], ['Acts', 28], ['Romans', 16], ['1 Corinthians', 16], ['2 Corinthians', 13], ['Galatians', 6], ['Ephesians', 6], ['Philippians', 4], ['Colossians', 4], ['1 Thessalonians', 5], ['2 Thessalonians', 3], ['1 Timothy', 6], ['2 Timothy', 4], ['Titus', 3], ['Philemon', 1], ['Hebrews', 13], ['James', 5], ['1 Peter', 5], ['2 Peter', 3], ['1 John', 5], ['2 John', 1], ['3 John', 1], ['Jude', 1], ['Revelation', 22]];
-const BOOKS = OT.concat(NT);
+// Bible study: the books, chapters and next-chapter rule are the app's own (js/core/bible.js, built in).
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
 // Groceries: a sample week of deals from each store's weekly ad, as the Worker saves them.
 // There are no regular prices: an item with no deal goes to her usual store.
@@ -175,9 +172,15 @@ const st = {
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', where: 'Memorial Endoscopy Center', when: '2022-03' }, { what: 'Gallbladder removal', who: 'General surgeon', where: 'Erlanger Hospital', when: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', where: '', when: '2015' }],
   winterFridays: false, winterAsked: false, weekTpl: 'D',
-  bible: { testament: 'ot', book: null,
-    marks: { Genesis: range1(50), Ruth: range1(4), Jonah: range1(4), Mark: range1(16), James: range1(5), John: range1(10), Psalms: range1(23), Proverbs: range1(5) },
-    log: [{ date: '2026-12-01', book: 'Proverbs', ch: 5 }, { date: '2026-12-03', book: 'Psalms', ch: 23 }] },
+  // Bible study (B1): her Phase 6 marks (shown as Earlier study), and a few things she recorded.
+  bibleMarks: Object.fromEntries([['Genesis', 50, '2026-10-02'], ['Ruth', 4, '2026-10-20'], ['Jonah', 4, '2026-10-24'], ['Mark', 16, '2026-11-08'], ['James', 5, '2026-11-12'], ['John', 10, '2026-11-20'], ['Proverbs', 5, '2026-12-01']].map(([b, n, date]) => [b, { book: b, chapters: range1(n), last: { ch: n, date, at: Date.parse(date) } }])),
+  study: [
+    { id: 'st1', data: { kind: 'sermon', status: 'done', title: 'Songs of Ascent', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2026-03-12', done: '2026-11-28', passages: [{ book: 'Psalms', chapters: range1(23) }], note: 'Psalms 1 to 23 as songs for the journey.', at: 1 } },
+    { id: 'st2', data: { kind: 'fi', status: 'done', course: 'Fundamentals of Belief', session: 3, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-04', done: '2026-12-02', passages: [{ book: 'Hebrews', chapters: [11] }], note: '', at: 2 } },
+  ],
+  mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
+  myCongs: {},
+  sv: { testament: 'ot', book: null, ask: null }, sForm: null, sSpk: null, sCong: null, sMsg: '', spv: { tab: 'speakers', q: '' },
   foodTab: 'groc', gText: '', gSearched: false, gFewer: false, rSearch: '', gItemId: null, gStoreId: null, recipeId: null, rPicked: [], rDraft: null,
   gItems: [gRec('Chicken thighs', { qty: '2 lb', timesBought: 4 }), gRec('Bananas', { timesBought: 6 }), gRec('Milk', { qty: '1 gallon', timesBought: 9 }), gRec('Eggs', { qty: '1 dozen', timesBought: 5 }), gRec('Cereal', { note: 'the store brand' }), gRec('Pasta sauce'),
     gRec('Bread', { status: 'past', timesBought: 7, lastBought: '2026-11-27' }), gRec('Coffee', { status: 'past', timesBought: 4, qty: '1 can' }), gRec('Butter', { status: 'past', timesBought: 3 }), gRec('Mustard', { status: 'past', timesBought: 1 })],
@@ -375,55 +378,32 @@ function winterAsk() {
 }
 
 // ---------- Bible study ----------
-const doneOf = (name) => (st.bible.marks[name] || []).length;
-const chName = (book, ch) => `${book === 'Psalms' ? 'Psalm' : book} ${ch}`;
-function nextChapter() {
-  const last = st.bible.log[st.bible.log.length - 1];
-  if (!last) return { book: 'Genesis', ch: 1 };
-  const i = BOOKS.findIndex(([b]) => b === last.book);
-  if (last.ch < BOOKS[i][1]) return { book: last.book, ch: last.ch + 1 };
-  const nb = BOOKS[(i + 1) % BOOKS.length];
-  return { book: nb[0], ch: 1 };
-}
-// The bar at the bottom of Today: what she studied last; tap to log the next.
-function bibleBar() {
-  const last = st.bible.log[st.bible.log.length - 1];
-  return `<button class="icard biblebar" data-go="bible">${icon('book', 30)}<div class="body"><div class="title">Bible study</div>
-    <div>${last ? `Last studied <strong>${esc(chName(last.book, last.ch))}</strong>` : 'Nothing logged yet'}</div><div class="muted">${last ? esc(last.date === TODAY ? 'Today' : dayName(last.date)) + ' · ' : ''}Tap to log today's study</div></div><span class="chev">${icon('chevron')}</span></button>`;
-}
-
-S.bible = () => {
-  const b = st.bible, n = nextChapter(), last = b.log[b.log.length - 1];
-  const sum = (list) => list.reduce((a, [nm]) => a + doneOf(nm), 0), all = (list) => list.reduce((a, [, c]) => a + c, 0);
-  const booksDone = BOOKS.filter(([nm, c]) => doneOf(nm) === c).length;
-  const cur = b.book ? BOOKS.find(([nm]) => nm === b.book) : null;
-  let body;
-  if (cur) {
-    const set = new Set(b.marks[cur[0]] || []);
-    body = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0" data-act="bookClose">‹ All books</button><div style="text-align:right"><strong>${esc(cur[0])}</strong><div class="muted small">${set.size} of ${cur[1]} chapters</div></div></div>
-      <div class="chgrid">${range1(cur[1]).map((c) => `<button class="chip" data-act="chToggle" data-c="${c}" aria-pressed="${set.has(c)}" aria-label="Chapter ${c}">${c}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">Tap a chapter to mark it studied. Tap again to unmark.</p>
-      <div class="row"><button class="btn2" data-act="bookAll">Mark entire book</button><button class="btn2" data-act="bookClear">Clear book</button></div></section>`;
-  } else {
-    const list = b.testament === 'ot' ? OT : NT;
-    body = `<div class="row" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="testament" data-t="${id}" aria-pressed="${b.testament === id}">${l}</button>`).join('')}</div>
-      <section class="card">${list.map(([nm, c]) => { const d = doneOf(nm); return `<button class="evrow" data-act="bookOpen" data-b="${esc(nm)}"><span class="what">${esc(nm)}<div class="progress" style="margin-top:0.35rem"><span style="width:${(d / c * 100).toFixed(1)}%"></span></div></span><span class="${d === c ? 'ok' : 'muted'}" style="min-width:4.5rem;text-align:right">${d === c ? 'Done' : d ? `${d} of ${c}` : `${c} ch.`}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section>`;
-  }
-  return shell('Bible study', 'book', `<main class="screen">
-    <section class="card stack"><p class="label">Log today's study</p>
-      ${last ? `<div class="muted">Last: <strong>${esc(chName(last.book, last.ch))}</strong>, ${esc(last.date === TODAY ? 'today' : dayName(last.date))}</div>` : ''}
-      <button class="btn main" data-act="logNext">I studied ${esc(chName(n.book, n.ch))}</button>
-      <p class="muted small" style="margin:0">Studied something else? Pick the book below and tap its chapters.</p></section>
-    <section class="card"><div class="kv"><span>Books finished</span><strong>${booksDone} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${(sum(OT) + sum(NT)).toLocaleString('en-US')} of 1,189</strong></div>
-      <div class="kv"><span>Old Testament</span><span>${sum(OT)} of ${all(OT)} ch.</span></div><div class="progress"><span style="width:${(sum(OT) / all(OT) * 100).toFixed(1)}%"></span></div>
-      <div class="kv"><span>New Testament</span><span>${sum(NT)} of ${all(NT)} ch.</span></div><div class="progress"><span style="width:${(sum(NT) / all(NT) * 100).toFixed(1)}%"></span></div></section>
-    ${body}</main>`, 'more');
+// The pages and taps are the app's own (js/screens/studyview.js, built in); this is where
+// the prototype keeps what she saves, in memory.
+const studyIo = {
+  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs,
+  async save(table, id, data) {
+    id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6);
+    if (table === 'study') { const e = st.study.find((x) => x.id === id); if (e) e.data = data; else st.study.push({ id, data }); }
+    if (table === 'speakers') st.mySpeakers[id] = data;
+    if (table === 'congs') st.myCongs[id] = data;
+    return id;
+  },
+  async remove(table, id) {
+    if (table === 'study') st.study = st.study.filter((x) => x.id !== id);
+    if (table === 'speakers') delete st.mySpeakers[id];
+    if (table === 'congs') delete st.myCongs[id];
+  },
+  async saveMark(book, data) { st.bibleMarks[book] = data; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso)), canEdit: () => true,
 };
-function markChapter(book, ch, on) {
-  const set = new Set(st.bible.marks[book] || []);
-  if (on) { set.add(ch); st.bible.log.push({ date: TODAY, book, ch }); } else { set.delete(ch); st.bible.log = st.bible.log.filter((l) => !(l.book === book && l.ch === ch)); }
-  st.bible.marks[book] = [...set].sort((a, b) => a - b);
-}
+const bibleBar = () => bibleBarHtml(studyCx(studyIo));
+S.bible = () => shell('Bible study', 'book', bibleHtml(st.sv, studyCx(studyIo)), 'more');
+S.studyEdit = () => shell(st.sForm?.id ? 'Change' : 'Record a study', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), 'bible');
+S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
+S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
+S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
 
 // ---------- Food: Groceries | Recipe box (a toggle at the top, like Health) ----------
 // The store plan, matching, the list rules and the recipe parsing are the app's own
@@ -3137,7 +3117,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', studyEdit: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3147,6 +3127,7 @@ function render() {
 }
 
 root.addEventListener('input', (e) => {
+  if (studyInput(e, studyIo)) return;
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -3182,6 +3163,7 @@ root.addEventListener('click', (e) => {
   if (!b) return;
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
+  if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
@@ -3215,13 +3197,6 @@ root.addEventListener('click', (e) => {
     case 'pinMode': st.pinMode = !!d.on; st.pin = ''; return render();
     case 'pinKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pinMode = false; st.pin = ''; return go(st.firstRun ? st.setupAt : 'today', { locked: false }); } return render(); }
     case 'winterAnswer': st.winterAsked = true; if (d.v === 'yes') { st.winterFridays = true; undoBar('Winter Fridays are on.', () => { st.winterFridays = false; st.winterAsked = false; }); } return render();
-    case 'testament': st.bible.testament = d.t; return render();
-    case 'bookOpen': st.bible.book = d.b; window.scrollTo(0, 0); return render();
-    case 'bookClose': st.bible.book = null; return render();
-    case 'chToggle': { const c = Number(d.c), on = !(st.bible.marks[st.bible.book] || []).includes(c); markChapter(st.bible.book, c, on); return render(); }
-    case 'bookAll': { const [nm, n] = BOOKS.find(([b]) => b === st.bible.book); st.bible.marks[nm] = range1(n); st.bible.log.push({ date: TODAY, book: nm, ch: n }); toast(`${nm} marked studied.`); return render(); }
-    case 'bookClear': st.bible.marks[st.bible.book] = []; st.bible.log = st.bible.log.filter((l) => l.book !== st.bible.book); return render();
-    case 'logNext': { const n = nextChapter(); markChapter(n.book, n.ch, true); undoBar(`Logged ${chName(n.book, n.ch)} for today.`, () => markChapter(n.book, n.ch, false)); return render(); }
     case 'foodTab': st.foodTab = d.t; return render();
     case 'gAdd': {
       const out = addToList(st.gItems, { name: document.getElementById('gItem')?.value });
