@@ -242,7 +242,7 @@ function rowHtml(x) {
   const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
   return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${esc(x.a.id)}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
     <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : owe >= 0.01 ? `${esc(usd2(checks.toSpend(x.balance, owe)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
-    ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} at the bank · ${esc(usd2(owe))} in checks not taken out yet</div>` : ''}
+    ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} available · ${esc(usd2(owe))} in checks written</div>` : ''}
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div>${limitBar(x)}
     ${x.kind === 'card' && x.matched && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>

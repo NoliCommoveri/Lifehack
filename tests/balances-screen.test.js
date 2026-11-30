@@ -99,7 +99,7 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   const chk = st.bankSnap.accounts.find((a) => a.id === 'chk'); chk.balance = 900; chk.available = undefined; chk.tx = [];
   let h = balancesHtml();
   assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
-  assert.match(h, /\$900\.00 at the bank · \$150\.00 in checks not taken out yet/);
+  assert.match(h, /\$900\.00 available · \$150\.00 in checks written/);
   assert.match(h, /<span>After checks<\/span>/);
   st.bankOpen = 'chk';
   h = balancesHtml();
