@@ -27,7 +27,7 @@ const SHOW = 6; // suggestions shown under a box
 // The two big lists load only when a page needs them (Jen, Nov 30), so nobody downloads FI's
 // classes or COGWA's ministers until they open a page that uses them. After the first time the
 // phone keeps them for offline (sw.js, like the photo readers).
-const NEEDS = { cogwa: ['studyEdit', 'studyPick', 'studySpeaker', 'studyCong', 'studySpeakers'], fi: ['studyFi', 'studyFiCourse'] };
+const NEEDS = { cogwa: ['studyEdit', 'studyPick', 'studySpeaker', 'studyCong', 'studySpeakers'], fi: ['studyFi', 'studyFiCourse', 'studyClasses'] };
 let fiList = null;
 const loading = {}, failed = {};
 export function useFi(m) { fiList = m.FI_COURSES; }
@@ -138,11 +138,18 @@ export function fiCourseHtml(v, cx) {
       ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}</section>
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
-      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section></main>`;
+      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
+}
+// FI's list now says … (B3): under the class's row, once, with Use these verses and Keep mine.
+function fiChangedH(e, k) {
+  const now = sd.fiChanged(e.data, k.passages);
+  if (!now) return '';
+  return `<div class="note stack" style="margin:0 0 0.6rem"><span>FI’s list now says <strong>${escH(now)}</strong> for this class. Yours ${e.data.status === 'planned' ? '(in your plan) ' : ''}says ${escH(sd.passagesText(e.data.passages) || 'no verses')}.</span>
+    <div class="row"><button class="btn2" data-act="fiUse" data-id="${escH(e.id)}">Use these verses</button><button class="btn2" data-act="fiKeep" data-id="${escH(e.id)}">Keep mine</button></div></div>`;
 }
 // Fills the form from one class; everything stays hers to change.
 function fillFromFi(f, c, k) {
-  Object.assign(f, { kind: 'fi', course: c.title, session: String(k.n), sessions: String(c.classes.length), speaker: { ...c.instructor }, passages: k.passages.map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), note: f.note || k.about, fi: { course: c.id, n: k.n, sure: k.sure !== false } });
+  Object.assign(f, { kind: 'fi', course: c.title, session: String(k.n), sessions: String(c.classes.length), speaker: { ...c.instructor }, passages: k.passages.map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), note: f.note || k.about, fi: { course: c.id, n: k.n, sure: k.sure !== false, v: sd.passagesText(k.passages) } });
 }
 
 // One entry as a row: "“The Book of Ruth” · Sermon", the speaker and congregation, the
@@ -269,6 +276,15 @@ export function studyListHtml(v, cx) {
 // Earlier study books still shown (a chapter a sermon covers shows under the sermon instead).
 const shownEarlier = (cx) => sd.shownEntries(cx.entries, cx.marks).filter((e) => e.earlier);
 
+// Next: class 6 (B3), under a course's strip on FI classes, when it's one of FI's courses and
+// she hasn't watched them all: opens that course's page (FI's list loads for this page too).
+function fiNextH(cx, es) {
+  if (!fiList) return '';
+  const id = es.find((e) => e.data.fi?.course)?.data.fi.course;
+  const c = fiList.find((x) => x.id === id) || fiList.find((x) => x.title.toLowerCase() === String(es[0].data.course || '').toLowerCase());
+  const k = c && c.classes.find((x) => !fiStatus(cx, c, x.n).done);
+  return k ? `<button class="btn2" style="margin:0 0 0.6rem" data-act="fiNext" data-id="${escH(c.id)}">Next: class ${k.n} ${icon('chevron', 18)}</button>` : '';
+}
 // FI classes: each class one strip ("Fundamentals of Belief · sessions 1 to 4"), opening to its sessions.
 function classGroupsH(v, cx, list, q) {
   const groups = new Map();
@@ -278,6 +294,7 @@ function classGroupsH(v, cx, list, q) {
   return `<section class="card">${[...groups].map(([course, es]) => {
     const open = v.courseOpen === course || (q && groups.size === 1);
     return `<button class="evrow" data-act="studyCourse" data-c="${escH(course)}" aria-expanded="${!!open}"><span class="what">${escH(course)}<div class="muted small" style="font-weight:400">${escH(sess(es))} · last ${escH(dayInTextH(cx, es[0].data.done))}</div></span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
+      ${fiNextH(cx, es)}
       ${open ? [...es].sort((a, b) => (a.data.session ?? 0) - (b.data.session ?? 0)).map((e) => entryRowHtml(e, cx)).join('') : ''}`;
   }).join('')}</section>`;
 }
@@ -699,9 +716,9 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank'];
+export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 export async function studyAct(act, d, io) {
@@ -882,7 +899,21 @@ export async function studyAct(act, d, io) {
     // FI's class list (B3).
     case 'fiOpen': s.fiv = { from: d.from || 'list', testament: s.fiv?.testament || 'ot', q: '' }; io.go('studyFi'); return true;
     case 'fiT': s.fiv.testament = d.t; io.render(); return true;
-    case 'fiCourse': s.fiv.course = d.id; io.go('studyFiCourse'); return true;
+    case 'fiCourse': s.fiv.course = d.id; s.fiv.back = null; io.go('studyFiCourse'); return true;
+    // Next: class 6 on FI classes: the course's page, its back arrow to FI classes.
+    case 'fiNext': s.fiv = { from: 'list', testament: s.fiv?.testament || 'ot', q: '', course: d.id, back: 'studyClasses' }; io.go('studyFiCourse'); return true;
+    // FI's list now says … : Use these verses (with Undo), or Keep mine (never asked again for these).
+    case 'fiUse': case 'fiKeep': {
+      const e = io.entries().find((x) => x.id === d.id), c = fiList?.find((x) => x.id === e?.data.fi?.course), k = c?.classes.find((x) => x.n === e.data.fi.n);
+      if (!k) return true;
+      const was = e.data, now = sd.passagesText(k.passages);
+      if (act === 'fiKeep') { await io.save('study', e.id, { ...was, fi: { ...was.fi, kept: now } }); io.render(); return true; }
+      const { kept, ...fi } = was.fi;
+      await io.save('study', e.id, { ...was, passages: k.passages.map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), fi: { ...fi, v: now } });
+      io.render();
+      io.undo(`Class ${k.n} now has ${now}.`, async () => { await io.save('study', e.id, was); io.render(); });
+      return true;
+    }
     case 'fiPick': {
       const c = fiList.find((x) => x.id === s.fiv.course), k = c?.classes.find((x) => x.n === Number(d.n)); if (!k) return true;
       if (s.fiv.from !== 'form' || !s.sForm) {

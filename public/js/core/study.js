@@ -328,7 +328,7 @@ export function cleanEntry(f, today) {
     passages: sortPassages((f.passages || []).filter((p) => p.chapters?.length || p.parts?.length).map(tidyPassage)), note: String(f.note || '').trim(),
   };
   if (f.quick && kind === 'own') e.quick = true;
-  if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n };
+  if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n, ...(f.fi.v != null ? { v: f.fi.v } : {}), ...(f.fi.kept != null ? { kept: f.fi.kept } : {}) };
   if (f.last) e.last = f.last;
   return { entry: e };
 }
@@ -401,6 +401,20 @@ export function matchEntry(e, q) {
   const d = e.data;
   const w = nameWords([d.title, d.course, d.topic, speakerName(d.speaker), congName(d.cong), d.cong ? STATE_NAME[d.cong.state] : '', (d.passages || []).map((p) => p.book).join(' '), d.note, STUDY_KINDS[d.kind]].join(' '));
   return qs.every((t) => w.some((x) => x.startsWith(t)));
+}
+
+// ---------- FI's list changed (B3) ----------
+// An FI class she picked from FI's list keeps its own copy of the verses (fi.v: what FI's list
+// said when she picked it). When a rebuilt list says something else, her class's row offers
+// Use these verses or Keep mine, once (Keep mine is remembered as fi.kept). Her own changes to
+// the verses are never asked about: only a change in FI's list is. Returns FI's verses as text
+// ("Exodus 9:19–12:6"), or null when there's nothing to ask.
+export function fiChanged(d, fiPassages) {
+  if (d?.kind !== 'fi' || !d.fi) return null;
+  const now = passagesText(fiPassages), mine = passagesText(d.passages);
+  if (!now || mine === now || d.fi.kept === now) return null;
+  if (d.fi.v != null && d.fi.v === now) return null; // FI's list is as it was; the difference is hers
+  return now;
 }
 
 // ---------- The printed booklet (B5) ----------

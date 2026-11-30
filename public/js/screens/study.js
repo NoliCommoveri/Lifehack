@@ -67,7 +67,7 @@ export const section = {
     studyPlan: { tab: 'more', draw: () => draw('My plan', planHtml(st.sv ||= {}, studyCx(studyIo)), 'bible') },
     studyBatch: { tab: 'more', draw: () => draw('Add several', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible') },
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
-    studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), 'studyFi') },
+    studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), st.fiv?.back || 'studyFi') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo)), 'bible') },
     studyPrint: { tab: 'more', draw: () => draw('Print my study', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible') },
     studyBooklet: { tab: 'more', draw: () => draw('My Bible Study', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint') },

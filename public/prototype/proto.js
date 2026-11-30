@@ -177,6 +177,9 @@ const st = {
   study: [
     { id: 'st1', data: { kind: 'sermon', status: 'done', title: 'Songs of Ascent', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2026-03-12', done: '2026-11-28', passages: [{ book: 'Psalms', chapters: range1(23) }], note: 'Psalms 1 to 23 as songs for the journey.', at: 1 } },
     { id: 'st2', data: { kind: 'fi', status: 'done', course: 'Fundamentals of Belief', session: 3, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-04', done: '2026-12-02', passages: [{ book: 'Hebrews', chapters: [11] }], note: '', at: 2 } },
+    // B3: two Exodus classes picked from FI's list. Class 5 was picked when the list said 9:19–12:5; it now says 12:6, so its row on the course page offers Use these verses or Keep mine.
+    { id: 'st5', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 4, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-24', passages: [{ book: 'Exodus', chapters: [7, 8], parts: [{ ch: 9, from: 1, to: 18 }] }], note: '', fi: { course: 'exodus', n: 4, v: 'Exodus 7:1–9:18' }, at: 3 } },
+    { id: 'st6', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 5, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-26', passages: [{ book: 'Exodus', chapters: [10, 11], parts: [{ ch: 9, from: 19, to: 35 }, { ch: 12, from: 1, to: 5 }] }], note: '', fi: { course: 'exodus', n: 5, v: 'Exodus 9:19–12:5' }, at: 4 } },
     // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
     { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
     { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
@@ -411,7 +414,7 @@ S.studyList = () => shell('My study', 'list', studyListHtml({ ...st.sv, kind: nu
 S.studySermons = () => shell('Sermons', 'mic', studyListHtml({ ...st.sv, kind: 'sermon' }, studyCx(studyIo)), 'bible');
 S.studyClasses = () => shell('FI classes', 'cap', studyListHtml({ ...st.sv, kind: 'fi' }, studyCx(studyIo)), 'bible');
 S.studyFi = () => shell('FI’s classes', 'cap', fiListHtml(st.fiv || {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses');
-S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), 'studyFi');
+S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), st.fiv?.back || 'studyFi');
 S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.studyBatch = () => shell('Add several', 'list', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible');
 S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
