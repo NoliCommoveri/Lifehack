@@ -107,8 +107,8 @@ Each session: prototype first, then the app, in the same pull request, with test
 
 Each one has a recommended answer. Once you answer them, building can start:
 
-1. **Does a paycheck the bank shows save by itself, or wait for her tap?** *Recommended: her tap (That's right) on It came.* Bills are never marked paid without her tap. Either way, the Friday calculator lists the deposits as soon as the bank shows them.
+1. **Does a paycheck the bank shows save by itself, or wait for her tap?** **Answered (Jen, Nov 30): her tap** (That's right on It came). The Friday calculator still lists the deposits as soon as the bank shows them.
 2. ~~Which number is her pay?~~ **Answered (Jen, Nov 30):** her pay is her direct deposits. The tithe box is for a wrong amount or income the app can't see, and never changes her pay. Second tithe within $1 marks itself; further off, she's asked once whether to add the difference to her second tithe cash, and once she answers or dismisses it, that's the end of it. Her second tithe available is her second tithe account plus her second tithe envelope.
-3. **Where should moves between her accounts show?** *Recommended: on both charges, on Balances and on that account's page in My money places.* No new screen.
-4. **ATM cash: one envelope, or let her split it?** *Recommended: one envelope, with Split it for the times she needs it.*
-5. **Order:** 6a first, then 6b? *Recommended: yes.* 6a is what changes her paydays. Nothing in 6b waits on 6a, so they can swap.
+3. **Where moves between her accounts show:** decided, not a question. The label goes on the two charges themselves, wherever charges already show (Balances, and the account's page in My money places). No new screen.
+4. **Cash (asked again, Nov 30):** how does she usually get cash: an ATM, cash back at the register, or both? An ATM withdrawal is its own line at the bank, so Lifehack can ask "Put this in an envelope?". Cash back is folded into the store's charge ("Publix $142.50" with $40 of it cash), so Lifehack can't see the cash part; she'd add it to an envelope herself, as today. If she takes $100 at the ATM, should she be able to split it across two envelopes?
+5. **Order:** **Answered (Jen, Nov 30): 6a first**, then 6b, once question 4 is answered.
