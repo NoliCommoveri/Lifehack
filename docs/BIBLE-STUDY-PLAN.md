@@ -38,7 +38,7 @@ Every chapter she marks belongs to an entry. There are three kinds, plus one for
 
 She can add more than one book. The entry shows them as "Ruth 1–4 · Matthew 5–7".
 
-Chapters are the smallest unit; there are no verses.
+Chapters are the smallest unit; there are no verses. **Jen (Nov 30): verse level is needed**, because FI classes start and end mid-chapter (Exodus 9:19–12:6). How it shows is open question 3; the verse counts are in `docs/bible-verse-counts.json` and the FI classes in `docs/FI-ONLINE-CLASSES.md`.
 
 ### Records
 
@@ -241,3 +241,4 @@ No database migration is needed: everything is encrypted records like the rest o
 
 1. **Bible order on the print.** The sections above use the usual order (Law, History, Poetry, Prophets…). COGWA often teaches the original order (the Law, the Prophets, the Writings, with the General Letters before Paul's). Which should the print use?
 2. ~~Speaker titles.~~ Answered (Jen, Nov 30): Mr. First Last, found by first or last name (section 2).
+3. **Verses (Jen, Nov 30: "you will need verse level").** Open to design, prototype first. A suggestion: a passage can be a chapter range or a verse range ("Exodus 9:19–12:6"); a chapter counts as studied when its verses are all covered by her entries, and a part-covered chapter shows half-filled on the grid. Picking an FI class and session could fill the verses in from `FI-ONLINE-CLASSES.md`.

@@ -2,7 +2,9 @@
 
 The Foundation Institute's online classes, gathered from Jen's screenshots of foundationinstitute.org/online. The site lists them only to signed-in students. This is a working list: each course fills in as more screenshots come. Later it could let Mom pick a class and session and have its chapters filled in for her (not planned or built yet).
 
-How to read the chapters: **plain** means the site gives the chapters or verses. **~ (tilde)** means I worked them out from the class's description, so they need checking. "?" means unknown.
+**Verses (Jen, Nov 30: verse level is needed).** Every class has a verse range in KJV numbering, the numbering FI uses (its Exodus 22:31 and Deuteronomy 15:23 match). `bible-verse-counts.json` (beside this file) holds the number of verses in every chapter of the Bible (1,189 chapters, 31,102 verses), so a range like "chapters 12–20" becomes 12:1–20:9 exactly.
+
+How to read the ranges: **plain** means the site gives them (a site that gives only chapters runs from verse 1 to the chapter's last verse). **~ (tilde)** means I worked them out from the class's description, so they need checking against the transcript. "?" means unknown.
 
 ## Courses and instructors
 
@@ -11,8 +13,8 @@ How to read the chapters: **plain** means the site gives the chapters or verses.
 | Old Testament | Genesis | Ralph Levy | Yes | 19 (all) |
 | | Exodus | Ralph Levy | Yes | 19 (all) |
 | | Deuteronomy | Ralph Levy | Yes | 14 (all) |
-| | Joshua and Judges | Ken Giese | Yes | not yet |
-| | Ruth | Ralph Levy | Yes | not yet |
+| | Joshua and Judges ("The Conquest of Canaan") | Ken Giese | Yes | 15 (all) |
+| | Ruth | Ralph Levy | Yes | 3 (all) |
 | | Ezra-Nehemiah | Ralph Levy | Yes | not yet |
 | | Esther | Ralph Levy | Yes | not yet |
 | | *(Esther to Jeremiah: gap in the screenshots)* | | | |
@@ -44,73 +46,103 @@ How to read the chapters: **plain** means the site gives the chapters or verses.
 
 ## Genesis (Ralph Levy, 19 classes)
 
-| Class | Chapters | About |
+| Class | Verses | About |
 | --- | --- | --- |
-| 1 | 1 | Creation and re-creation, the gap between 1:1 and 1:2, the six days, man and woman |
-| 2 | 2 | Adam, Eve from his rib, "helper meet" |
-| 3 | 3 | The serpent, the tree of the knowledge of good and evil |
-| 4 | 4–6 | Cain and Abel, Cain's and Seth's lines, Lamech, "sons of God" |
-| 5 | ~6–9 | The Flood, Noah's covenant |
-| 6 | ~10–12 | Table of the Nations, Babel, the calling of Abram |
-| 7 | ~13–15 | Abram and Lot, Sodom, Melchizedek and the tithe, God's covenant and promise |
-| 8 | ~16–18 | Hagar and Ishmael, Abram becomes Abraham, circumcision, Abraham intercedes for Sodom |
-| 9 | ~19–21 | Lot leaves Sodom, Sarah as "sister", Isaac born, Ishmael cast out |
-| 10 | ~22–24 | Isaac offered, Sarah dies, the burial plot, a wife for Isaac |
-| 11 | ~25–27? | Keturah, Abraham's death, Ishmael's genealogy … (the description is cut off) |
-| 12 | ~28–30 | The covenant confirmed to Jacob; Leah, Rachel, Bilhah, Zilpah; 11 sons |
-| 13 | ~31–33 | Jacob leaves Laban, wrestles with God, meets Esau |
-| 14 | ~34–35 (36?) | Dinah and Shechem, Bethel, Rachel dies, Benjamin |
-| 15 | ~37–39 | Joseph's dreams, sold into slavery, Judah and Tamar, Potiphar's wife, prison |
-| 16 | ~40–42 | Joseph forgotten in prison, Pharaoh's dream, the brothers come for grain |
-| 17 | ~42–45 | Simeon held, Benjamin comes, Judah's speech, Joseph makes himself known |
-| 18 | ~45–48 | The family goes to Egypt; Jacob blesses Joseph's sons (ch. 48). Handout: How Many Went Down to Egypt |
-| 19 | 49–50 | Jacob's prophecies over his 12 sons; the deaths of Jacob and Joseph |
+| 1 | Genesis 1:1–1:31 | Creation and re-creation, the gap between 1:1 and 1:2, the six days, man and woman |
+| 2 | Genesis 2:1–2:25 | Adam, Eve from his rib, "helper meet" |
+| 3 | Genesis 3:1–3:24 | The serpent, the tree of the knowledge of good and evil |
+| 4 | Genesis 4:1–6:22 | Cain and Abel, Cain's and Seth's lines, Lamech, "sons of God" |
+| 5 | ~Genesis 7:1–9:29 (it may start in chapter 6) | The Flood, Noah's covenant |
+| 6 | ~Genesis 10:1–12:20 | Table of the Nations, Babel, the calling of Abram |
+| 7 | ~Genesis 13:1–15:21 | Abram and Lot, Sodom, Melchizedek and the tithe, God's covenant and promise |
+| 8 | ~Genesis 16:1–18:33 | Hagar and Ishmael, Abram becomes Abraham, circumcision, Abraham intercedes for Sodom |
+| 9 | ~Genesis 19:1–21:34 | Lot leaves Sodom, Sarah as "sister", Isaac born, Ishmael cast out |
+| 10 | ~Genesis 22:1–24:67 | Isaac offered, Sarah dies, the burial plot, a wife for Isaac |
+| 11 | ~Genesis 25:1–27:46 | Keturah, Abraham's death, Ishmael's genealogy … (the description is cut off) |
+| 12 | ~Genesis 28:1–30:43 | The covenant confirmed to Jacob; Leah, Rachel, Bilhah, Zilpah; 11 sons |
+| 13 | ~Genesis 31:1–33:20 | Jacob leaves Laban, wrestles with God, meets Esau |
+| 14 | ~Genesis 34:1–36:43 | Dinah and Shechem, Bethel, Rachel dies, Benjamin (chapter 36 is a guess) |
+| 15 | ~Genesis 37:1–39:23 | Joseph's dreams, sold into slavery, Judah and Tamar, Potiphar's wife, prison |
+| 16 | ~Genesis 40:1–42:? | Joseph forgotten in prison, Pharaoh's dream, the brothers come for grain |
+| 17 | ~Genesis 42:?–45:? | Simeon held, Benjamin comes, Judah's speech, Joseph makes himself known |
+| 18 | ~Genesis 45:?–48:22 | The family goes to Egypt; Jacob blesses Joseph's sons (ch. 48). Handout: How Many Went Down to Egypt |
+| 19 | ~Genesis 49:1–50:26 | Jacob's prophecies over his 12 sons; the deaths of Jacob and Joseph (ch. 50) |
 
 ## Exodus (Ralph Levy, 19 classes)
 
-| Class | Chapters | About |
+| Class | Verses | About |
 | --- | --- | --- |
-| 1 | ~1 (1:1–8) | Background: the date and route of the Exodus, where Mount Sinai was. Handout: Outline of Exodus |
-| 2 | 1:9–3:22 | Bondage, Moses' birth, the burning bush |
-| 3 | 4:1–6:30 | Moses tries to avoid his calling; the contest begins |
-| 4 | 7:1–9:18 | The first seven plagues |
-| 5 | 9:19–12:6 | The last three plagues; preparing for the Passover |
-| 6 | 12:7–13:22 | The Passover; setting aside the firstborn |
-| 7 | 14:1–16:15 | The Red Sea; manna |
-| 8 | 16:16–36 | The Sabbath law repeated |
-| 9 | 17:1–19:25 | Water from the rock, Amalek, Jethro, Sinai |
-| 10 | 20:1–11 | The first four Commandments. Handout: Third Commandment |
-| 11 | 20:12–26 | The last six Commandments |
-| 12 | 21:1–22:31 | The Book of the Covenant. Handouts: What is "the Law"; Which Laws of the Old Testament Are in Force Today? |
-| 13 | 23:1–24:18 | More laws; the covenant accepted. Also: The Tabernacle video |
-| 14 | 25:1–27:21 | Building the tabernacle |
-| 15 | 28:1–29:46 | The priests' clothes, food and consecration |
-| 16 | 30:1–32:14 | More on the tabernacle, the craftsmen, the Sabbath covenant, the golden calf |
-| 17 | 32:15–34:7 | After the golden calf; Moses intercedes; the second tablets |
-| 18 | 34:8–37:29 | Idolatry warning, feasts and Sabbath, Moses' shining face, building begins |
-| 19 | 38:1–40:38 | The tabernacle finished and set up; God's glory fills it |
+| 1 | ~Exodus 1:1–1:8 | Background: the date and route of the Exodus, where Mount Sinai was (class 2 starts at 1:9). Handout: Outline of Exodus |
+| 2 | Exodus 1:9–3:22 | Bondage, Moses' birth, the burning bush |
+| 3 | Exodus 4:1–6:30 | Moses tries to avoid his calling; the contest begins |
+| 4 | Exodus 7:1–9:18 | The first seven plagues |
+| 5 | Exodus 9:19–12:6 | The last three plagues; preparing for the Passover |
+| 6 | Exodus 12:7–13:22 | The Passover; setting aside the firstborn |
+| 7 | Exodus 14:1–16:15 | The Red Sea; manna |
+| 8 | Exodus 16:16–16:36 | The Sabbath law repeated |
+| 9 | Exodus 17:1–19:25 | Water from the rock, Amalek, Jethro, Sinai |
+| 10 | Exodus 20:1–20:11 | The first four Commandments. Handout: Third Commandment |
+| 11 | Exodus 20:12–20:26 | The last six Commandments |
+| 12 | Exodus 21:1–22:31 | The Book of the Covenant. Handouts: What is "the Law"; Which Laws of the Old Testament Are in Force Today? |
+| 13 | Exodus 23:1–24:18 | More laws; the covenant accepted. Also: The Tabernacle video |
+| 14 | Exodus 25:1–27:21 | Building the tabernacle |
+| 15 | Exodus 28:1–29:46 | The priests' clothes, food and consecration |
+| 16 | Exodus 30:1–32:14 | More on the tabernacle, the craftsmen, the Sabbath covenant, the golden calf |
+| 17 | Exodus 32:15–34:7 | After the golden calf; Moses intercedes; the second tablets |
+| 18 | Exodus 34:8–37:29 | Idolatry warning, feasts and Sabbath, Moses' shining face, building begins |
+| 19 | Exodus 38:1–40:38 | The tabernacle finished and set up; God's glory fills it |
 
 ## Deuteronomy (Ralph Levy, 14 classes)
 
-| Class | Chapters | About |
+| Class | Verses | About |
 | --- | --- | --- |
-| 1 | 1 | Introduction: how the book fits, its name, where and when Moses spoke it |
-| 2 | 2:1–4:43 | Israel's history reviewed, covenant duties, cities of refuge |
-| 3 | 5 (~5–6) | The Ten Commandments repeated, and why the wording differs from Exodus 20 (the description is cut off) |
-| 4 | 7:1–9:29 | Separate from the Canaanites; the history from the Exodus |
-| 5 | 10:1–12:32 | The broken tablets, the Levites, blessing and curse, one place of worship |
-| 6 | 13:1–15:23 | A test for false prophets, clean and unclean, the festival tithe, the sabbatical year |
-| 7 | 16:1–18:8 | The three pilgrim festivals; laws for a future king |
-| 8 | 18:9–20:20 | Spiritism forbidden, the Prophet to come, the second test, cities of refuge |
-| 9 | 21:1–23:25 | The slain, the disobedient son, the innocent wife, exclusions, vows |
-| 10 | 24:1–26:19 | Divorce, forty stripes, levirate marriage, Amalek, firstfruits, the third tithe prayer |
-| 11 | 27:1–28:68 | Gerizim and Ebal; the curses of the covenant |
-| 12 | 29:1–31:13 | Review; blessings and curses; repentance; choose and commit |
-| 13 | 31:14–32:52 | The warning of apostasy, the Song of Moses, Joshua, Mount Nebo |
-| 14 | 33:1–34:12 | Moses' blessings on the tribes (compared with Genesis 49); his death |
+| 1 | Deuteronomy 1:1–1:46 | Introduction: how the book fits, its name, where and when Moses spoke it |
+| 2 | Deuteronomy 2:1–4:43 | Israel's history reviewed, covenant duties, cities of refuge |
+| 3 | ~Deuteronomy 4:44–6:25 | The Ten Commandments repeated (ch. 5), and why the wording differs from Exodus 20 (the description is cut off; class 2 ends at 4:43 and class 4 starts at 7:1) |
+| 4 | Deuteronomy 7:1–9:29 | Separate from the Canaanites; the history from the Exodus |
+| 5 | Deuteronomy 10:1–12:32 | The broken tablets, the Levites, blessing and curse, one place of worship |
+| 6 | Deuteronomy 13:1–15:23 | A test for false prophets, clean and unclean, the festival tithe, the sabbatical year |
+| 7 | Deuteronomy 16:1–18:8 | The three pilgrim festivals; laws for a future king |
+| 8 | Deuteronomy 18:9–20:20 | Spiritism forbidden, the Prophet to come, the second test, cities of refuge |
+| 9 | Deuteronomy 21:1–23:25 | The slain, the disobedient son, the innocent wife, exclusions, vows |
+| 10 | Deuteronomy 24:1–26:19 | Divorce, forty stripes, levirate marriage, Amalek, firstfruits, the third tithe prayer |
+| 11 | Deuteronomy 27:1–28:68 | Gerizim and Ebal; the curses of the covenant |
+| 12 | Deuteronomy 29:1–31:13 | Review; blessings and curses; repentance; choose and commit |
+| 13 | Deuteronomy 31:14–32:52 | The warning of apostasy, the Song of Moses, Joshua, Mount Nebo |
+| 14 | Deuteronomy 33:1–34:12 | Moses' blessings on the tribes (compared with Genesis 49); his death |
+
+## Joshua and Judges, "The Conquest of Canaan" (Ken Giese, 15 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | The Former Prophets (Joshua to 2 Kings) and the background of Joshua |
+| 2 | Joshua 1:1–4:24 | Joshua replaces Moses, crossing the Jordan, "be strong and of good courage" |
+| 3 | Joshua 5:1–7:11 | Jericho's battle plan and the seven seals and trumpets |
+| 4 | Joshua 7:12–12:1 | Achan; Ai taken |
+| 5 | Joshua 12:1–20:9 | The kings conquered, the land divided by lot, cities of refuge, the tabernacle to Shiloh (the site gives chapters 12–20, so 12:1 is in class 4 too) |
+| 6 | Joshua 21:1–24:33 | Levites' cities, Israel's history, warning against idolatry, Joshua dies |
+| 7 | Judges 1:1–2:23 | "The Book of Failure", the Five-S Cycle, events before Joshua's death (the site says chapters 1–2, but class 8 starts at 2:14, so it may end at 2:13) |
+| 8 | Judges 2:14–4:24 | Othniel, Ehud, Shamgar, Deborah and Barak |
+| 9 | Judges 5:1–7:12 | The Song of Deborah, Gideon and his 300 |
+| 10 | Judges 7:13–10:8 | Gideon's victory, Abimelech, Tola and Jair |
+| 11 | Judges 10:9–13:25 | Jephthah and his vow, three judges, Samson's birth |
+| 12 | Judges 14:1–15:20 | Samson, his Philistine wife, the jawbone |
+| 13 | Judges 16:1–17:13 | Samson and Delilah, the temple of Dagon, Micah's idols |
+| 14 | Judges 18:1–19:30 | The Danites take Laish, the Levite and his concubine |
+| 15 | Judges 20:1–21:25 | War on Gibeah, wives for Benjamin |
+
+## Ruth (Ralph Levy, 3 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Moab and Israel, levirate marriage, land redemption. Handouts: Outline of Ruth; Steps in the Harvesting Process |
+| 2 | Ruth 1:1–2:23 | The famine, three widows, Ruth's commitment, Boaz provides |
+| 3 | Ruth 3:1–4:22 | Boaz marries Ruth, buys Elimelech's land, Obed, the line to David |
 
 ## Still needed
 
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
 - Genesis class 11's full description, and the end of Deuteronomy class 3's.
+- The "~" ranges checked, from each class's transcript or the start of the next class.
+- How verses show in Lifehack (Bible study plan, open question 3).
