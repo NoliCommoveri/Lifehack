@@ -483,3 +483,42 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .vgrid .chip { padding: 0; }
 /* Chapter and verse boxes: two-thirds the height of a square (Jen, Nov 30), still roomy for the number. */
 .chgrid .chip, .vgrid .chip { min-height: 2.15rem; line-height: 1.2; }
+
+/* Bible study B5: the printed booklet. One section per part of the Bible with a heading band,
+   a row of small squares per book (filled: studied; half: some verses; outlined: planned), and
+   the entries under it. Printed black on white with the one accent colour, a book never split
+   across pages, the New Testament on a new page, and page numbers. */
+.booklet { display: grid; gap: 0.9rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.bkcover { display: grid; gap: 0.5rem; padding-bottom: 0.8rem; border-bottom: 3px solid var(--accent); }
+.bkcover h2 { margin: 0; font-size: 1.6rem; }
+.bkstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.4rem 0.8rem; }
+.bkstats div { display: flex; flex-direction: column; }
+.bkstats strong { font-size: 1.3rem; color: var(--accent-deep); }
+.bkstats span { font-size: var(--text-sm); }
+.bksec { display: grid; gap: 0.7rem; }
+.bksec h3 { margin: 0; padding: 0.3rem 0.6rem; background: var(--accent-soft); border-left: 6px solid var(--accent); border-radius: var(--radius-sm); font-size: 1.1rem; }
+.bkbook { display: grid; gap: 0.35rem; break-inside: avoid; page-break-inside: avoid; }
+.bkhead { display: flex; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; align-items: baseline; }
+.bkhead span { font-size: var(--text-sm); color: var(--muted); }
+.bksq { display: flex; flex-wrap: wrap; gap: 3px; }
+.bksq i { width: 0.75rem; height: 0.75rem; border: 1px solid var(--muted); border-radius: 2px; box-sizing: border-box; }
+.bksq i.done { background: var(--accent); border-color: var(--accent); }
+.bksq i.part { background: linear-gradient(135deg, var(--accent) 0 50%, transparent 50% 100%); border-color: var(--accent); }
+.bksq i.planned { border: 2px solid var(--accent); background: var(--accent-soft); }
+.bkrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.bkrows li { display: flex; gap: 0.4rem; align-items: flex-start; font-size: var(--text-sm); line-height: 1.35; }
+.bkrows li svg { flex: 0 0 auto; margin-top: 0.15rem; color: var(--accent-deep); }
+.bkrows li.pl { color: var(--muted); }
+.bktag { color: var(--accent-deep); }
+.bknote { font-size: 0.85em; color: var(--muted); font-style: italic; }
+.bknot { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+@page booklet { margin: 0.55in 0.5in; @bottom-center { content: "Page " counter(page); font-size: 9pt; color: #555; } }
+@media print {
+  .booklet { page: booklet; border: 0; padding: 0; background: #fff; color: #000; --muted: #444; --ink: #000; --line: #999; --accent: #1F6F6B; --accent-soft: #EEF5F4; --accent-deep: #174F4C; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .booklet .bkbook, .booklet .bkrows li { color: #000; }
+  .booklet .bknt, .booklet .bklast { break-before: page; page-break-before: always; }
+  .booklet .bksec h3 { break-after: avoid; page-break-after: avoid; }
+  body:has(.booklet) .screen { padding: 0; }
+  body:has(.booklet) .demo { display: none; }
+  body:has(.booklet), body:has(.booklet) .app { background: #fff; box-shadow: none; }
+}

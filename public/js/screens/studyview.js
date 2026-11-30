@@ -182,6 +182,7 @@ export function bibleHtml(v, cx) {
       ${tileH('bibleProgress', 'check', 'Progress', `${tot.books} of 66 books`, 't-green')}
       ${tileH('studySermons', 'mic', 'Sermons', count('sermon') ? `${count('sermon')} watched` : 'None yet', 't-purple')}
       ${tileH('studyClasses', 'cap', 'FI classes', count('fi') ? `${count('fi')} watched` : 'None yet', 't-teal')}
+      ${tileH('studyPrint', 'print', 'Print', 'A booklet of your study', 't-green')}
     </div></main>`;
 }
 
@@ -290,6 +291,80 @@ export function progressHtml(cx) {
       <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
       <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
     <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div></section></main>`;
+}
+// ---------- Print (B5) ----------
+// Print on Bible study asks What would you like to print? and (optional) which days, then opens
+// the booklet: a cover, one section per part of the Bible with a square per chapter, and a last
+// page of FI classes and speakers. Android's print screen prints it or saves it as a PDF.
+const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, in order'], ['both', 'Both', 'Everything, with what’s left in each part']];
+export function printChoiceHtml(p, cx) {
+  const what = p.what || 'done';
+  return `<main class="screen">
+    <section class="card stack"><p class="label">What would you like to print?</p>
+      ${PRINT_WHAT.map(([id, l, sub]) => `<button class="chip" style="justify-content:flex-start;text-align:left" data-act="prWhat" data-w="${id}" aria-pressed="${what === id}"><span><strong>${l}</strong><br><span class="small">${sub}</span></span></button>`).join('')}</section>
+    ${what === 'planned' ? '' : `<section class="card stack"><p class="label">Which days? <span class="muted small" style="font-weight:400">(you can leave these empty)</span></p>
+      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1;min-width:0"><span class="small">From</span><input class="input" type="date" id="prFrom" max="${escH(cx.today)}" value="${escH(p.from || '')}"></label>
+      <label class="stack" style="flex:1;min-width:0"><span class="small">To</span><input class="input" type="date" id="prTo" max="${escH(cx.today)}" value="${escH(p.to || '')}"></label></div>
+      <span class="muted small">The days you watched or studied it. Empty prints everything.</span>
+      ${p.from || p.to ? '<button class="btn2" data-act="prClear">Every day</button>' : ''}</section>`}
+    <button class="btn main" data-act="go" data-go="studyBooklet" data-to="studyBooklet">${icon('print', 22)} Show my booklet</button></main>`;
+}
+const KIND_ICON = { sermon: 'mic', fi: 'cap', own: 'book', earlier: 'book' };
+// "Ruth 1–4 · “The Book of Ruth” · Mr. Jon Smith, Akron, OH · given 3/12/2026 · watched 11/30/2026"
+function bookletRowH(r) {
+  const d = r.e.data;
+  const what = d.kind === 'sermon' ? (d.title ? `“${d.title}”` : 'Sermon') : d.kind === 'fi' ? sd.entryTitle(d) : d.kind === 'own' ? d.topic || 'Independent study' : 'Marked earlier';
+  const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
+  const when = r.planned ? '' : d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'studied' : 'watched'} ${mdy(d.done)}` : '';
+  const line = [r.text, what, who, d.given ? `given ${mdy(d.given)}` : '', when].filter(Boolean).join(' · ');
+  return `<li class="${r.planned ? 'pl' : ''}">${icon(KIND_ICON[d.kind] || 'book', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : ''}${escH(line)}${d.note ? `<div class="bknote">${escH(d.note)}</div>` : ''}</div></li>`;
+}
+function bookletBookH(b, book, max) {
+  const m = b.studied[book], pm = b.planned[book];
+  const full = m?.chapters.length || 0, part = Object.keys(m?.parts || {}).length;
+  const plan = (pm?.chapters || []).filter((c) => !m?.chapters.includes(c)).length;
+  const count = b.what === 'planned' ? `${plan} of ${max} chapter${max === 1 ? '' : 's'} planned`
+    : [`${full} of ${max} chapter${max === 1 ? '' : 's'}`, part ? `${part} in part` : '', b.what === 'both' && plan ? `${plan} more planned` : ''].filter(Boolean).join(' · ');
+  const sqs = Array.from({ length: max }, (_, i) => { const q = sd.bookletSquare(b, book, i + 1); return q ? `<i class="${q}"></i>` : "<i></i>"; }).join('');
+  return `<div class="bkbook"><div class="bkhead"><strong>${escH(book)}</strong><span>${count}</span></div>
+    <div class="bksq" aria-hidden="true">${sqs}</div>
+    ${b.books[book] ? `<ul class="bkrows">${b.books[book].map(bookletRowH).join('')}</ul>` : ''}</div>`;
+}
+export function bookletHtml(p, cx) {
+  const b = sd.booklet(cx.entries, cx.marks, p), t = b.totals, what = PRINT_WHAT.find(([id]) => id === b.what)[1];
+  const has = (book) => b.books[book] || b.studied[book]?.chapters.length || Object.keys(b.studied[book]?.parts || {}).length || b.planned[book]?.chapters.length || Object.keys(b.planned[book]?.parts || {}).length;
+  const days = b.from && b.to ? `${mdy(b.from)} to ${mdy(b.to)}` : b.from ? `From ${mdy(b.from)}` : b.to ? `Up to ${mdy(b.to)}` : b.first ? (b.first === b.last ? mdy(b.first) : `${mdy(b.first)} to ${mdy(b.last)}`) : '';
+  const stat = (n, l) => `<div><strong>${n}</strong><span>${l}</span></div>`;
+  const plural = (n, one, many) => `${n === 1 ? one : many}`;
+  const stats = [
+    ...(b.what !== 'planned' ? [stat(`${commasH(t.chapters)}`, `of ${commasH(bible.TOTAL_CHAPTERS)} chapters studied`), stat(t.books, plural(t.books, 'book finished', 'books finished')), stat(t.sermons, plural(t.sermons, 'sermon', 'sermons')), stat(t.classes, plural(t.classes, 'FI class', 'FI classes')),
+      ...(t.own ? [stat(t.own, 'independent study')] : []), stat(t.speakers, plural(t.speakers, 'speaker heard', 'speakers heard')), ...(t.places ? [stat(t.places, plural(t.places, 'state they came from', 'states they came from'))] : [])] : []),
+    ...(b.what !== 'done' ? [stat(t.planned, plural(t.planned, 'planned', 'planned')), stat(t.plannedChapters, plural(t.plannedChapters, 'chapter planned', 'chapters planned'))] : []),
+  ].join('');
+  let ntStarted = false;
+  const secs = bible.SECTIONS.map((sec) => {
+    const shown = sec.books.filter(([bk]) => has(bk)), notYet = sec.books.filter(([bk]) => !has(bk)).map(([bk]) => bk);
+    if (!shown.length && b.what !== 'both') return '';
+    const nt = sec.testament === 'nt' && !ntStarted; if (nt) ntStarted = true;
+    return `<section class="bksec${nt ? ' bknt' : ''}"><h3>${escH(sec.name)}</h3>
+      ${shown.map(([bk, c]) => bookletBookH(b, bk, c)).join('')}
+      ${b.what === 'both' && notYet.length ? `<p class="bknot">Not yet: ${escH(notYet.length === sec.books.length && notYet.length > 2 ? `all of ${sec.name}` : notYet.join(', '))}</p>` : ''}</section>`;
+  }).join('');
+  const anything = secs.trim() && (Object.keys(b.books).length || Object.keys(b.studied).length || Object.keys(b.planned).length);
+  const sessH = (r) => { const d = r.e.data; return `<li class="${r.planned ? 'pl' : ''}">${icon('cap', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : ''}${escH([d.session != null ? `Session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : 'Session not given', sd.passagesText(d.passages), sd.speakerName(d.speaker), r.planned ? '' : d.done ? `watched ${mdy(d.done)}` : ''].filter(Boolean).join(' · '))}</div></li>`; };
+  const runOf = (rows) => { const n = rows.filter((r) => !r.planned).map((r) => r.e.data.session).filter((x) => x != null).sort((a, z) => a - z); return n.length ? (n.length === 1 ? `session ${n[0]}` : n.at(-1) - n[0] === n.length - 1 ? `sessions ${n[0]} to ${n.at(-1)}` : `sessions ${n.join(', ')}`) : ''; };
+  const lastPage = b.classes.length || b.speakers.length ? `<section class="bksec bklast">
+      ${b.classes.length ? `<h3>FI classes</h3>${b.classes.map((c) => `<div class="bkbook"><div class="bkhead"><strong>${escH(c.course)}</strong><span>${escH(runOf(c.rows))}</span></div><ul class="bkrows">${c.rows.map(sessH).join('')}</ul></div>`).join('')}` : ''}
+      ${b.speakers.length ? `<h3>Speakers you heard</h3><ul class="bkrows">${b.speakers.map((x) => `<li>${icon('mic', 16)}<div>${escH([x.name, x.congs.join('; '), `${x.times} time${x.times === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div></li>`).join('')}</ul>` : ''}</section>` : '';
+  return `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">${icon('print', 22)} Print or save as PDF</button><p class="small muted" style="margin:0">Your phone’s print screen can also save it as a PDF to keep or send.</p>
+      <button class="btn2" data-act="go" data-go="studyPrint" data-to="studyPrint">Change what’s printed</button></div>
+    <article class="booklet">
+      <header class="bkcover"><h2>My Bible Study</h2><div>${escH([what, days].filter(Boolean).join(' · '))}</div><div class="bkstats">${stats}</div><div class="small">Printed ${escH(mdy(cx.today))} · From Lifehack</div></header>
+      ${anything ? secs : `<p class="muted">${b.what === 'planned' ? 'Nothing planned yet.' : 'Nothing studied on these days yet.'}</p>`}
+      ${b.noBook.length ? `<section class="bksec"><h3>No chapters given</h3><ul class="bkrows">${b.noBook.map(bookletRowH).join('')}</ul></section>` : ''}
+      ${lastPage}
+    </article></main>`;
 }
 const dayInTextH = (cx, iso) => { const l = cx.dayLabel(iso); return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l; };
 
@@ -569,6 +644,7 @@ export function studyInput(e, io) {
   if (s.sCong && ds.cgf === 'state') { const out = t.value === '-'; s.sCong.state = out ? '' : t.value; s.sCong.country = out ? (s.sCong.country === 'US' ? '' : s.sCong.country) : 'US'; io.render(); return true; }
   if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
   if (t.id === 'sSearch') { const v = (s.sv ||= {}), kind = { studySermons: 'sermon', studyClasses: 'fi' }[s.screen] || null; v[qKey({ kind })] = t.value; v.listN = 10; box('sFound', studyFoundHtml({ ...v, kind }, studyCx(io))); return true; }
+  if (t.id === 'prFrom' || t.id === 'prTo') { (s.prv ||= {})[t.id === 'prFrom' ? 'from' : 'to'] = t.value; return true; }
   if (t.id === 'fiSearch') { s.fiv.q = t.value; io.render(); document.getElementById('fiSearch')?.focus(); return true; }
   if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
   return false;
@@ -623,7 +699,7 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank'];
 
@@ -640,6 +716,9 @@ export async function studyAct(act, d, io) {
       const back = v.bookBack || 'bibleBooks';
       v.book = d.b || null; v.ask = null; v.openCh = null; io.go(d.b ? 'bibleBook' : back); return true;
     }
+    // Print (B5): what to print, and which days.
+    case 'prWhat': (s.prv ||= {}).what = ['done', 'planned', 'both'].includes(d.w) ? d.w : 'done'; io.render(); return true;
+    case 'prClear': Object.assign((s.prv ||= {}), { from: '', to: '' }); io.render(); return true;
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
     case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;

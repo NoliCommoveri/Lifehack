@@ -7,7 +7,7 @@
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
@@ -69,6 +69,8 @@ export const section = {
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
     studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), 'studyFi') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo)), 'bible') },
+    studyPrint: { tab: 'more', draw: () => draw('Print my study', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible') },
+    studyBooklet: { tab: 'more', draw: () => draw('My Bible Study', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint') },
     studyEdit: { tab: 'more', draw: () => (st.sForm ? draw(st.sForm.id ? 'Change' : st.sForm.status === 'planned' ? 'Plan a sermon or class' : st.sForm.kind === 'own' ? 'Independent study' : 'FI class or sermon', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm.back || 'bible') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },
     studyPick: { tab: 'more', draw: () => (st.sForm ? draw('Books and chapters', pickHtml(st.sForm), 'studyEdit') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },
     studySpeaker: { tab: 'more', draw: () => (st.sSpk ? draw(st.sSpk.id ? 'Speaker' : 'Add a speaker', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },

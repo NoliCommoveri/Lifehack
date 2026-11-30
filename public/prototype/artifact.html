@@ -487,6 +487,45 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 /* Chapter and verse boxes: two-thirds the height of a square (Jen, Nov 30), still roomy for the number. */
 .chgrid .chip, .vgrid .chip { min-height: 2.15rem; line-height: 1.2; }
 
+/* Bible study B5: the printed booklet. One section per part of the Bible with a heading band,
+   a row of small squares per book (filled: studied; half: some verses; outlined: planned), and
+   the entries under it. Printed black on white with the one accent colour, a book never split
+   across pages, the New Testament on a new page, and page numbers. */
+.booklet { display: grid; gap: 0.9rem; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.bkcover { display: grid; gap: 0.5rem; padding-bottom: 0.8rem; border-bottom: 3px solid var(--accent); }
+.bkcover h2 { margin: 0; font-size: 1.6rem; }
+.bkstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.4rem 0.8rem; }
+.bkstats div { display: flex; flex-direction: column; }
+.bkstats strong { font-size: 1.3rem; color: var(--accent-deep); }
+.bkstats span { font-size: var(--text-sm); }
+.bksec { display: grid; gap: 0.7rem; }
+.bksec h3 { margin: 0; padding: 0.3rem 0.6rem; background: var(--accent-soft); border-left: 6px solid var(--accent); border-radius: var(--radius-sm); font-size: 1.1rem; }
+.bkbook { display: grid; gap: 0.35rem; break-inside: avoid; page-break-inside: avoid; }
+.bkhead { display: flex; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; align-items: baseline; }
+.bkhead span { font-size: var(--text-sm); color: var(--muted); }
+.bksq { display: flex; flex-wrap: wrap; gap: 3px; }
+.bksq i { width: 0.75rem; height: 0.75rem; border: 1px solid var(--muted); border-radius: 2px; box-sizing: border-box; }
+.bksq i.done { background: var(--accent); border-color: var(--accent); }
+.bksq i.part { background: linear-gradient(135deg, var(--accent) 0 50%, transparent 50% 100%); border-color: var(--accent); }
+.bksq i.planned { border: 2px solid var(--accent); background: var(--accent-soft); }
+.bkrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.bkrows li { display: flex; gap: 0.4rem; align-items: flex-start; font-size: var(--text-sm); line-height: 1.35; }
+.bkrows li svg { flex: 0 0 auto; margin-top: 0.15rem; color: var(--accent-deep); }
+.bkrows li.pl { color: var(--muted); }
+.bktag { color: var(--accent-deep); }
+.bknote { font-size: 0.85em; color: var(--muted); font-style: italic; }
+.bknot { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+@page booklet { margin: 0.55in 0.5in; @bottom-center { content: "Page " counter(page); font-size: 9pt; color: #555; } }
+@media print {
+  .booklet { page: booklet; border: 0; padding: 0; background: #fff; color: #000; --muted: #444; --ink: #000; --line: #999; --accent: #1F6F6B; --accent-soft: #EEF5F4; --accent-deep: #174F4C; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .booklet .bkbook, .booklet .bkrows li { color: #000; }
+  .booklet .bknt, .booklet .bklast { break-before: page; page-break-before: always; }
+  .booklet .bksec h3 { break-after: avoid; page-break-after: avoid; }
+  body:has(.booklet) .screen { padding: 0; }
+  body:has(.booklet) .demo { display: none; }
+  body:has(.booklet), body:has(.booklet) .app { background: #fff; box-shadow: none; }
+}
+
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -1478,6 +1517,79 @@ function matchEntry(e, q) {
   const d = e.data;
   const w = nameWords([d.title, d.course, d.topic, speakerName(d.speaker), congName(d.cong), d.cong ? STATE_NAME[d.cong.state] : '', (d.passages || []).map((p) => p.book).join(' '), d.note, STUDY_KINDS[d.kind]].join(' '));
   return qs.every((t) => w.some((x) => x.startsWith(t)));
+}
+
+// ---------- The printed booklet (B5) ----------
+// What she prints, worked out from her records and never written: 'done' (Completed),
+// 'planned' or 'both'. from and to (optional) are Watched on / Studied on days; planned entries
+// have none, so the days never leave one out. Earlier study (chapters marked before B1, with no
+// day of their own) is in only when there's no From day.
+//   { what, from, to, first, last (the days her entries cover), studied, planned (in the shape
+//     studied() gives), books: { [book]: [{ e, text, planned }] }, noBook (entries with no
+//     chapters), totals, classes, speakers }
+function booklet(entries, marks, { what = 'done', from = '', to = '' } = {}) {
+  if (!['done', 'planned', 'both'].includes(what)) what = 'done';
+  if (from && to && from > to) [from, to] = [to, from];
+  const inDays = (d) => (!from || (d.done || '') >= from) && (!to || (d.done || '') <= to);
+  const wantDone = what !== 'planned', wantPlan = what !== 'done';
+  const done = wantDone ? entries.filter((e) => e.data.status !== 'planned' && inDays(e.data)) : [];
+  const early = wantDone && !from ? marks || {} : {};
+  const shown = shownEntries(done, early).filter((e) => e.data.passages?.length || isKept(e))
+    .sort((a, b) => (a.data.done || '').localeCompare(b.data.done || '') || (a.data.at || 0) - (b.data.at || 0));
+  const plan = wantPlan ? plannedEntries(entries) : [];
+  const studiedMap = wantDone ? studied(done, early) : {};
+  const plannedMap = wantPlan ? studied(plan.map((e) => ({ ...e, data: { ...e.data, status: 'done' } })), {}) : {};
+  // Under each book: the entries that cover it, oldest first, then her plan in order.
+  const books = {};
+  for (const [book] of BOOKS) {
+    const rows = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))]
+      .map((r) => ({ ...r, p: (r.e.data.passages || []).find((p) => p.book === book) }))
+      .filter((r) => r.p && (r.p.chapters.length || r.p.parts?.length))
+      .map(({ e, planned, p }) => ({ e, planned, text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
+    if (rows.length) books[book] = rows;
+  }
+  // A sermon or class with no chapters given still prints, in its own short list.
+  const noBook = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => !(r.e.data.passages || []).length).map((r) => ({ ...r, text: '' }));
+  // The totals on the cover.
+  const heard = shown.filter((e) => e.data.kind === 'sermon' || e.data.kind === 'fi');
+  const spKey = (s) => s?.id || speakerName(s);
+  const places = new Set(heard.map((e) => e.data.cong).filter(Boolean).map((c) => (c.country && c.country !== 'US' ? c.country : c.state)).filter(Boolean));
+  const doneCh = Object.values(studiedMap).reduce((n, m) => n + m.chapters.length, 0);
+  const planCh = Object.entries(plannedMap).reduce((n, [b, m]) => n + m.chapters.filter((c) => !studiedMap[b]?.chapters.includes(c)).length, 0);
+  const totals = {
+    chapters: doneCh, books: BOOKS.filter(([b, c]) => (studiedMap[b]?.chapters.length || 0) >= c).length,
+    sermons: shown.filter((e) => e.data.kind === 'sermon').length, classes: shown.filter((e) => e.data.kind === 'fi').length,
+    own: shown.filter((e) => e.data.kind === 'own').length,
+    speakers: new Set(heard.map((e) => spKey(e.data.speaker)).filter(Boolean)).size, places: places.size,
+    planned: plan.length, plannedChapters: planCh,
+  };
+  // The last page: FI classes by class, sessions in order; the speakers she heard, most first.
+  const byCourse = new Map();
+  for (const r of [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => r.e.data.kind === 'fi')) {
+    const k = r.e.data.course || 'FI class';
+    if (!byCourse.has(k)) byCourse.set(k, []);
+    byCourse.get(k).push(r);
+  }
+  const classes = [...byCourse].map(([course, rows]) => ({ course, rows: rows.sort((a, b) => (a.e.data.session ?? 1e9) - (b.e.data.session ?? 1e9) || a.planned - b.planned) }))
+    .sort((a, b) => a.course.localeCompare(b.course));
+  const sp = new Map();
+  for (const e of heard) {
+    const k = spKey(e.data.speaker); if (!k) continue;
+    const s = sp.get(k) || { name: speakerName(e.data.speaker), last: e.data.speaker.last || '', congs: new Set(), times: 0 };
+    s.times++; if (e.data.kind === 'sermon' && e.data.cong) s.congs.add(congName(e.data.cong));
+    sp.set(k, s);
+  }
+  const speakers = [...sp.values()].map((s) => ({ name: s.name, congs: [...s.congs].filter(Boolean).sort(), times: s.times }))
+    .sort((a, b) => b.times - a.times || a.name.localeCompare(b.name));
+  const days = shown.map((e) => e.data.done).filter(Boolean).sort();
+  return { what, from, to, first: days[0] || '', last: days.at(-1) || '', studied: studiedMap, planned: plannedMap, books, noBook, totals, classes, speakers };
+}
+// One chapter's square on the booklet: 'done', 'part' (some verses), 'planned' or ''.
+function bookletSquare(b, book, ch) {
+  if (b.studied[book]?.chapters.includes(ch)) return 'done';
+  if (b.studied[book]?.parts?.[ch]) return 'part';
+  if (b.planned[book]?.chapters.includes(ch) || b.planned[book]?.parts?.[ch]) return 'planned';
+  return '';
 }
 
 // ---- js/core/fi.js ----
@@ -4175,7 +4287,7 @@ function icon(name, size = 24) {
 }
 
 // ---- js/screens/studyview.js ----
-const sd = { STUDY_KINDS, ROLES, STATES, useCogwa, cogwaLoaded, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, versesIn, setVerses, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, quickVerses, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, firstOrder, shownEntries, matchEntry };
+const sd = { STUDY_KINDS, ROLES, STATES, useCogwa, cogwaLoaded, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, versesIn, setVerses, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, quickVerses, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, firstOrder, shownEntries, matchEntry, booklet, bookletSquare };
 const bible = { OT, NT, BOOKS, SECTIONS, TOTAL_CHAPTERS, bookId, chapterName, chaptersOf, doneIn, isDone, lastStudied, nextChapter, setChapters, totals, VERSES, versesOf };
 // Bible study screens (Phase 11, session B1), shared word for word by the app and the
 // prototype so the two can't drift: the Bible study page, a sermon, FI class or her own study,
@@ -4357,6 +4469,7 @@ function bibleHtml(v, cx) {
       ${tileH('bibleProgress', 'check', 'Progress', `${tot.books} of 66 books`, 't-green')}
       ${tileH('studySermons', 'mic', 'Sermons', count('sermon') ? `${count('sermon')} watched` : 'None yet', 't-purple')}
       ${tileH('studyClasses', 'cap', 'FI classes', count('fi') ? `${count('fi')} watched` : 'None yet', 't-teal')}
+      ${tileH('studyPrint', 'print', 'Print', 'A booklet of your study', 't-green')}
     </div></main>`;
 }
 
@@ -4465,6 +4578,80 @@ function progressHtml(cx) {
       <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
       <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
     <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div></section></main>`;
+}
+// ---------- Print (B5) ----------
+// Print on Bible study asks What would you like to print? and (optional) which days, then opens
+// the booklet: a cover, one section per part of the Bible with a square per chapter, and a last
+// page of FI classes and speakers. Android's print screen prints it or saves it as a PDF.
+const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, in order'], ['both', 'Both', 'Everything, with what’s left in each part']];
+function printChoiceHtml(p, cx) {
+  const what = p.what || 'done';
+  return `<main class="screen">
+    <section class="card stack"><p class="label">What would you like to print?</p>
+      ${PRINT_WHAT.map(([id, l, sub]) => `<button class="chip" style="justify-content:flex-start;text-align:left" data-act="prWhat" data-w="${id}" aria-pressed="${what === id}"><span><strong>${l}</strong><br><span class="small">${sub}</span></span></button>`).join('')}</section>
+    ${what === 'planned' ? '' : `<section class="card stack"><p class="label">Which days? <span class="muted small" style="font-weight:400">(you can leave these empty)</span></p>
+      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1;min-width:0"><span class="small">From</span><input class="input" type="date" id="prFrom" max="${escH(cx.today)}" value="${escH(p.from || '')}"></label>
+      <label class="stack" style="flex:1;min-width:0"><span class="small">To</span><input class="input" type="date" id="prTo" max="${escH(cx.today)}" value="${escH(p.to || '')}"></label></div>
+      <span class="muted small">The days you watched or studied it. Empty prints everything.</span>
+      ${p.from || p.to ? '<button class="btn2" data-act="prClear">Every day</button>' : ''}</section>`}
+    <button class="btn main" data-act="go" data-go="studyBooklet" data-to="studyBooklet">${icon('print', 22)} Show my booklet</button></main>`;
+}
+const KIND_ICON = { sermon: 'mic', fi: 'cap', own: 'book', earlier: 'book' };
+// "Ruth 1–4 · “The Book of Ruth” · Mr. Jon Smith, Akron, OH · given 3/12/2026 · watched 11/30/2026"
+function bookletRowH(r) {
+  const d = r.e.data;
+  const what = d.kind === 'sermon' ? (d.title ? `“${d.title}”` : 'Sermon') : d.kind === 'fi' ? sd.entryTitle(d) : d.kind === 'own' ? d.topic || 'Independent study' : 'Marked earlier';
+  const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
+  const when = r.planned ? '' : d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'studied' : 'watched'} ${mdy(d.done)}` : '';
+  const line = [r.text, what, who, d.given ? `given ${mdy(d.given)}` : '', when].filter(Boolean).join(' · ');
+  return `<li class="${r.planned ? 'pl' : ''}">${icon(KIND_ICON[d.kind] || 'book', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : ''}${escH(line)}${d.note ? `<div class="bknote">${escH(d.note)}</div>` : ''}</div></li>`;
+}
+function bookletBookH(b, book, max) {
+  const m = b.studied[book], pm = b.planned[book];
+  const full = m?.chapters.length || 0, part = Object.keys(m?.parts || {}).length;
+  const plan = (pm?.chapters || []).filter((c) => !m?.chapters.includes(c)).length;
+  const count = b.what === 'planned' ? `${plan} of ${max} chapter${max === 1 ? '' : 's'} planned`
+    : [`${full} of ${max} chapter${max === 1 ? '' : 's'}`, part ? `${part} in part` : '', b.what === 'both' && plan ? `${plan} more planned` : ''].filter(Boolean).join(' · ');
+  const sqs = Array.from({ length: max }, (_, i) => { const q = sd.bookletSquare(b, book, i + 1); return q ? `<i class="${q}"></i>` : "<i></i>"; }).join('');
+  return `<div class="bkbook"><div class="bkhead"><strong>${escH(book)}</strong><span>${count}</span></div>
+    <div class="bksq" aria-hidden="true">${sqs}</div>
+    ${b.books[book] ? `<ul class="bkrows">${b.books[book].map(bookletRowH).join('')}</ul>` : ''}</div>`;
+}
+function bookletHtml(p, cx) {
+  const b = sd.booklet(cx.entries, cx.marks, p), t = b.totals, what = PRINT_WHAT.find(([id]) => id === b.what)[1];
+  const has = (book) => b.books[book] || b.studied[book]?.chapters.length || Object.keys(b.studied[book]?.parts || {}).length || b.planned[book]?.chapters.length || Object.keys(b.planned[book]?.parts || {}).length;
+  const days = b.from && b.to ? `${mdy(b.from)} to ${mdy(b.to)}` : b.from ? `From ${mdy(b.from)}` : b.to ? `Up to ${mdy(b.to)}` : b.first ? (b.first === b.last ? mdy(b.first) : `${mdy(b.first)} to ${mdy(b.last)}`) : '';
+  const stat = (n, l) => `<div><strong>${n}</strong><span>${l}</span></div>`;
+  const plural = (n, one, many) => `${n === 1 ? one : many}`;
+  const stats = [
+    ...(b.what !== 'planned' ? [stat(`${commasH(t.chapters)}`, `of ${commasH(bible.TOTAL_CHAPTERS)} chapters studied`), stat(t.books, plural(t.books, 'book finished', 'books finished')), stat(t.sermons, plural(t.sermons, 'sermon', 'sermons')), stat(t.classes, plural(t.classes, 'FI class', 'FI classes')),
+      ...(t.own ? [stat(t.own, 'independent study')] : []), stat(t.speakers, plural(t.speakers, 'speaker heard', 'speakers heard')), ...(t.places ? [stat(t.places, plural(t.places, 'state they came from', 'states they came from'))] : [])] : []),
+    ...(b.what !== 'done' ? [stat(t.planned, plural(t.planned, 'planned', 'planned')), stat(t.plannedChapters, plural(t.plannedChapters, 'chapter planned', 'chapters planned'))] : []),
+  ].join('');
+  let ntStarted = false;
+  const secs = bible.SECTIONS.map((sec) => {
+    const shown = sec.books.filter(([bk]) => has(bk)), notYet = sec.books.filter(([bk]) => !has(bk)).map(([bk]) => bk);
+    if (!shown.length && b.what !== 'both') return '';
+    const nt = sec.testament === 'nt' && !ntStarted; if (nt) ntStarted = true;
+    return `<section class="bksec${nt ? ' bknt' : ''}"><h3>${escH(sec.name)}</h3>
+      ${shown.map(([bk, c]) => bookletBookH(b, bk, c)).join('')}
+      ${b.what === 'both' && notYet.length ? `<p class="bknot">Not yet: ${escH(notYet.length === sec.books.length && notYet.length > 2 ? `all of ${sec.name}` : notYet.join(', '))}</p>` : ''}</section>`;
+  }).join('');
+  const anything = secs.trim() && (Object.keys(b.books).length || Object.keys(b.studied).length || Object.keys(b.planned).length);
+  const sessH = (r) => { const d = r.e.data; return `<li class="${r.planned ? 'pl' : ''}">${icon('cap', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : ''}${escH([d.session != null ? `Session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : 'Session not given', sd.passagesText(d.passages), sd.speakerName(d.speaker), r.planned ? '' : d.done ? `watched ${mdy(d.done)}` : ''].filter(Boolean).join(' · '))}</div></li>`; };
+  const runOf = (rows) => { const n = rows.filter((r) => !r.planned).map((r) => r.e.data.session).filter((x) => x != null).sort((a, z) => a - z); return n.length ? (n.length === 1 ? `session ${n[0]}` : n.at(-1) - n[0] === n.length - 1 ? `sessions ${n[0]} to ${n.at(-1)}` : `sessions ${n.join(', ')}`) : ''; };
+  const lastPage = b.classes.length || b.speakers.length ? `<section class="bksec bklast">
+      ${b.classes.length ? `<h3>FI classes</h3>${b.classes.map((c) => `<div class="bkbook"><div class="bkhead"><strong>${escH(c.course)}</strong><span>${escH(runOf(c.rows))}</span></div><ul class="bkrows">${c.rows.map(sessH).join('')}</ul></div>`).join('')}` : ''}
+      ${b.speakers.length ? `<h3>Speakers you heard</h3><ul class="bkrows">${b.speakers.map((x) => `<li>${icon('mic', 16)}<div>${escH([x.name, x.congs.join('; '), `${x.times} time${x.times === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div></li>`).join('')}</ul>` : ''}</section>` : '';
+  return `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">${icon('print', 22)} Print or save as PDF</button><p class="small muted" style="margin:0">Your phone’s print screen can also save it as a PDF to keep or send.</p>
+      <button class="btn2" data-act="go" data-go="studyPrint" data-to="studyPrint">Change what’s printed</button></div>
+    <article class="booklet">
+      <header class="bkcover"><h2>My Bible Study</h2><div>${escH([what, days].filter(Boolean).join(' · '))}</div><div class="bkstats">${stats}</div><div class="small">Printed ${escH(mdy(cx.today))} · From Lifehack</div></header>
+      ${anything ? secs : `<p class="muted">${b.what === 'planned' ? 'Nothing planned yet.' : 'Nothing studied on these days yet.'}</p>`}
+      ${b.noBook.length ? `<section class="bksec"><h3>No chapters given</h3><ul class="bkrows">${b.noBook.map(bookletRowH).join('')}</ul></section>` : ''}
+      ${lastPage}
+    </article></main>`;
 }
 const dayInTextH = (cx, iso) => { const l = cx.dayLabel(iso); return /^(Today|Tomorrow|Yesterday)$/.test(l) ? l.toLowerCase() : l; };
 
@@ -4744,6 +4931,7 @@ function studyInput(e, io) {
   if (s.sCong && ds.cgf === 'state') { const out = t.value === '-'; s.sCong.state = out ? '' : t.value; s.sCong.country = out ? (s.sCong.country === 'US' ? '' : s.sCong.country) : 'US'; io.render(); return true; }
   if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
   if (t.id === 'sSearch') { const v = (s.sv ||= {}), kind = { studySermons: 'sermon', studyClasses: 'fi' }[s.screen] || null; v[qKey({ kind })] = t.value; v.listN = 10; box('sFound', studyFoundHtml({ ...v, kind }, studyCx(io))); return true; }
+  if (t.id === 'prFrom' || t.id === 'prTo') { (s.prv ||= {})[t.id === 'prFrom' ? 'from' : 'to'] = t.value; return true; }
   if (t.id === 'fiSearch') { s.fiv.q = t.value; io.render(); document.getElementById('fiSearch')?.focus(); return true; }
   if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
   return false;
@@ -4798,7 +4986,7 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank'];
 
@@ -4815,6 +5003,9 @@ async function studyAct(act, d, io) {
       const back = v.bookBack || 'bibleBooks';
       v.book = d.b || null; v.ask = null; v.openCh = null; io.go(d.b ? 'bibleBook' : back); return true;
     }
+    // Print (B5): what to print, and which days.
+    case 'prWhat': (s.prv ||= {}).what = ['done', 'planned', 'both'].includes(d.w) ? d.w : 'done'; io.render(); return true;
+    case 'prClear': Object.assign((s.prv ||= {}), { from: '', to: '' }); io.render(); return true;
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
     case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;
@@ -5485,6 +5676,8 @@ S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, stu
 S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.studyBatch = () => shell('Add several', 'list', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible');
 S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
+S.studyPrint = () => shell('Print my study', 'print', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible');
+S.studyBooklet = () => shell('My Bible Study', 'print', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint');
 S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
 S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'studyEdit');
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
@@ -8203,7 +8396,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
