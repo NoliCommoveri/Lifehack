@@ -72,6 +72,10 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
   - **Today** says **Time off today** on a full day off, **2 hours off today** under her hours on a partial one, and names a company holiday. The calendar's week view shows them too.
 - **Holy days** come from COGWA's published festival calendar (2026 to 2028). Later years are worked out from the Hebrew calendar and marked "estimated" until COGWA publishes them; the tests check that this gives COGWA's dates for every published year.
 
+### Earlier days (version 0.27.0, Jen, Nov 30)
+
+She can fill in something she did on an earlier day, not only today: **Paid on** when she marks a bill paid (a check is written that day too), **Day** and **Time** on a blood sugar reading, **Filled on another day** under **Filled today** on a medicine, **Sent on** under First and Second tithe (and **Written on** for a check), **Paid on** for moving second tithe to its account, and **Day** on a second tithe expense. Each starts on today (or now), and a day after today can't be picked. Envelope lines, checks, lab results, dessert deliveries, birthdays and My Collection already had their own day.
+
 ### Phase 3 (meds, blood sugar, Help and helper edits)
 
 - **Health** opens with one row of four tabs at the top: **Sugar**, **Meds**, **Labs** and **History** (Phase 6).

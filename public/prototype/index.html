@@ -3340,6 +3340,9 @@ st.readings.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 
 // ---------- helpers ----------
 let toastTimer;
+// A day for something she did earlier (Jen, Nov 30): today unless she picks an earlier day.
+const pDay = (id) => { const v = document.getElementById(id)?.value ?? st[id]; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v <= TODAY ? v : TODAY; };
+const pDayBox = (id, label) => `<label class="stack"><span class="label">${label}</span><input class="input" type="date" id="${id}" value="${esc(st[id] || TODAY)}" max="${TODAY}"><span class="muted small">Today unless you change it, for one you did earlier.</span></label>`;
 function toast(text) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
@@ -4301,7 +4304,8 @@ S.billPay = () => {
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" id="bpNo" inputmode="numeric" maxlength="8" placeholder="For example 1044" value="${esc(st.bpNo || '')}"></label>
         ${accts.length ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${a.id}" aria-pressed="${st.bpAcct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">Added to this account's outstanding checks. It clears when your bank shows it.</p>` : ''}</section>
-    <button class="btn main" data-act="bpSave">Paid today</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    ${pDayBox('bpOn', 'Paid on')}
+    <button class="btn main" data-act="bpSave">Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
 };
 
 S.billEdit = () => {
@@ -4719,6 +4723,7 @@ function titheMoveCard() {
   if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(a.name)}. Nothing to move right now.</p>${done}${bal}</section>`;
   return `<section class="card stack"><p class="label">Move to ${esc(a.name)}</p><div class="amount money" style="text-align:left">${usd2(total)}</div>
     ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDate(p.payday))} paycheck${onItsWay(p) ? `<br><span class="muted small">${esc(onItsWay(p))}</span>` : ''}</span><span style="text-align:right"><span class="money">${usd2(p.amount)}</span><br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${p.payday}" data-amt="${p.amount}">Paid it</button></span></div>`).join('')}
+    ${pDayBox('tMoveOn', 'Paid on')}
     ${done}${bal}<p class="muted small" style="margin:0">When your bank shows the money come into ${esc(a.name)}, Lifehack marks it paid by itself.</p></section>`;
 }
 // On its way (session 3b): the amount left one of her paycheck accounts in the last 4 days, and
@@ -4746,7 +4751,8 @@ function titheCalc() {
     <div class="grid2 tithepair">
       <section class="card stack"><p class="label" style="margin:0">First tithe</p>${st.tcFirst ? `<div class="big money">${usd2(st.tcFirst)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(TODAY))}</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcFirstUndo">Undo</button>` : `<div class="big money">${usd2(due)}</div><button class="btn" style="margin-top:auto" data-act="tcFirstSent" data-amt="${due}">Sent</button><button class="btn2" data-act="tcFirstCheck" data-amt="${due}">By check</button>`}</section>
       <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${!move && TODAY !== FRIDAY && a && !st.tcNot ? `<div class="big money">${usd2(120)}</div><span class="small">Moved from Wells Fargo checking to ${esc(a.name)} ${esc(shortDate(TODAY))}</span><span class="pill paid" style="align-self:flex-start">Matches</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcNotThis">Not this one</button>` : move ? `<div class="big money">${usd2(move.amount)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(move.on))}</span>` : `<div class="big money">${usd2(due)}</div>${onItsWay({ amount: due }) ? `<span class="small">${esc(onItsWay({ amount: due }))}</span>` : a ? `<span class="small muted">To ${esc(a.name)}</span>` : ''}<button class="btn" style="margin-top:auto" data-act="tMovePaid" data-p="${TC_P}" data-amt="${due}">Sent</button>`}</section>
-    </div>`;
+    </div>
+    ${st.tcFirst && move ? '' : pDayBox('tcOn', 'Sent on')}`;
 }
 // First tithe Sent by check (session 3a): it always asks which account, starting on the last one used.
 S.tcCheck = () => {
@@ -4756,6 +4762,7 @@ S.tcCheck = () => {
     <label class="stack"><span class="label">Check number (optional)</span><input class="input" id="tcNo" inputmode="numeric" maxlength="8" placeholder="For example 1044" value="${esc(x.checkNo)}"></label>
     ${accts.length ? `<section class="card stack"><p class="label" style="margin:0">Which account is the check from?</p><div class="chips">${accts.map((a) => `<button class="chip" data-act="tcCkAcct" data-v="${a.id}" aria-pressed="${x.acct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></section>` : ''}
     <p class="muted small" style="margin:0">Added to this account's outstanding checks. It clears when your bank shows it.</p>
+    ${pDayBox('tcCkOn', 'Written on')}
     <button class="btn main" data-act="tcCkSave">Save</button><button class="btn2" data-go="tithes">Cancel</button></main>`, 'tithes');
 };
 S.tithes = () => {
@@ -4901,6 +4908,7 @@ S.titheExp = () => {
       ${sp.over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${esc(usd2(sp.over))} more than your second tithe left. That ${esc(usd2(sp.over))} is saved as from your own money.</p>`
         : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${esc(usd2(amt ? sp.leftAfter : sum.balance))}</span></p>`}</section>
     ${x.noting ? `<label class="stack"><span class="label">Note (optional)</span><input class="input" id="texpNote" value="${esc(x.note || '')}" placeholder="For example Hotel deposit"></label>` : ''}
+    ${pDayBox('texpOn', 'Day')}
     <button class="btn main" data-act="texpSave" ${amt > 0 ? '' : 'disabled'}>Save</button>
     ${x.noting ? '' : '<button class="link" data-act="texpNote">+ Add a note</button>'}
     ${x.receipt ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="texpReceipt">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
@@ -5000,15 +5008,15 @@ function titheAct(act, d) {
     case 'texpDay': st.texp.holyDayId = d.h; st.texp.picking = false; st.texp.catId = d.h.endsWith('-tabernacles') ? 'food' : ''; render(); return true;
     case 'texpCat': st.texp.catId = d.c; render(); return true;
     case 'texpEnv': st.texp.env = d.e || ''; render(); return true;
-    case 'tcFirstSent': { const a = Number(d.amt); st.tcFirst = a; st.titheFirst.push({ date: TODAY, amount: a, note: 'For your 11/27 paycheck' }); undoBar(`First tithe: ${usd2(a)} sent.`, () => { st.tcFirst = null; st.titheFirst.pop(); }); render(); return true; }
+    case 'tcFirstSent': { const a = Number(d.amt); st.tcFirst = a; st.titheFirst.push({ date: pDay('tcOn'), amount: a, note: 'For your 11/27 paycheck' }); undoBar(`First tithe: ${usd2(a)} sent.`, () => { st.tcFirst = null; st.titheFirst.pop(); }); render(); return true; }
     case 'tcFirstUndo': st.tcFirst = null; st.titheFirst.pop(); st.checks = st.checks.filter((c) => !c.data.from?.firstTithe); render(); return true;
-    case 'tcFirstCheck': { const last = [...st.checks].reverse().find((c) => c.data.from?.firstTithe && c.data.acct); st.tcCheck = { amount: Number(d.amt), checkNo: '', acct: last?.data.acct || 'wf' }; go('tcCheck'); return true; }
+    case 'tcFirstCheck': { const last = [...st.checks].reverse().find((c) => c.data.from?.firstTithe && c.data.acct); st.tcCkOn = pDay('tcOn'); st.tcCheck = { amount: Number(d.amt), checkNo: '', acct: last?.data.acct || 'wf' }; go('tcCheck'); return true; }
     case 'tcCkAcct': st.tcCheck.checkNo = document.getElementById('tcNo')?.value ?? st.tcCheck.checkNo; st.tcCheck.acct = d.v; render(); return true;
     case 'tcCkSave': {
-      const x = st.tcCheck, no = document.getElementById('tcNo')?.value ?? x.checkNo, fid = 'tf' + Date.now();
-      const { data } = cleanCheck({ acct: x.acct, amount: x.amount, to: 'First tithe', checkNo: no, written: TODAY, from: { firstTithe: fid } }, TODAY, { noAcct: true });
+      const x = st.tcCheck, no = document.getElementById('tcNo')?.value ?? x.checkNo, fid = 'tf' + Date.now(), on = pDay('tcCkOn');
+      const { data } = cleanCheck({ acct: x.acct, amount: x.amount, to: 'First tithe', checkNo: no, written: on, from: { firstTithe: fid } }, TODAY, { noAcct: true });
       const rec = { id: 'k' + Date.now(), data }; st.checks.push(rec);
-      const tf = { id: fid, date: TODAY, amount: x.amount, note: `By ${checkTitle(data).split(' · ')[0].toLowerCase()}`, check: rec.id }; st.titheFirst.push(tf); st.tcFirst = x.amount; st.tcCheck = null;
+      const tf = { id: fid, date: on, amount: x.amount, note: `By ${checkTitle(data).split(' · ')[0].toLowerCase()}`, check: rec.id }; st.titheFirst.push(tf); st.tcFirst = x.amount; st.tcCheck = null;
       undoBar(`First tithe: ${usd2(x.amount)} sent by check.`, () => { st.tcFirst = null; st.titheFirst = st.titheFirst.filter((t) => t !== tf); st.checks = st.checks.filter((c) => c !== rec); });
       go('tithes'); return true;
     }
@@ -5095,7 +5103,7 @@ function titheAct(act, d) {
     case 'texpReceipt': st.texp.receipt = true; toast('In the app, the camera opens. The photo is shrunk and locked on her phone, then sent on Wi-Fi.'); render(); return true;
     case 'texpPad': st.texp.pad = padPress(st.texp.pad, d.k); render(); return true;
     case 'texpSave': {
-      const x = st.texp, { record } = cleanExpense({ date: tToday(), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, tSum().balance);
+      const x = st.texp, { record } = cleanExpense({ date: pDay('texpOn') === TODAY ? tToday() : pDay('texpOn'), holyDayId: x.holyDayId, catId: x.catId, amount: x.pad, note: x.note }, tSum().balance);
       // Paid with second tithe cash: a line comes out of that envelope (never below $0).
       const env = x.env ? st.cash.find((e) => e.id === x.env) : null;
       const plan = tPlan(Number(record.holyDayId.slice(0, 4)));
@@ -5186,7 +5194,9 @@ function medsHtml() {
     <div class="muted">${esc(m.how)}${m.for ? ' · for ' + esc(m.for) : ''}</div>
     <div>Runs out about <strong>${esc(shortDate(out))}</strong> · ${left} ${left === 1 ? 'day' : 'days'} left</div>
     <div class="muted small">Last filled ${esc(shortDate(m.last))}, ${m.qty}${m.from ? ` · From ${esc(m.from)} · Walgreens` : ''}</div>
-    <div class="row"><button class="btn2" data-act="filled" data-i="${i}">Filled today</button><button class="btn2" data-act="medAdd">Change</button></div></section>`; }).join('')
+    <div class="row"><button class="btn2" data-act="filled" data-i="${i}">Filled today</button><button class="btn2" data-act="medAdd">Change</button></div>
+    ${st.fillFor === i ? `<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="stack"><span class="label">Filled on</span><input class="input" type="date" id="fillDate" max="${TODAY}" value="${TODAY}"></label><button class="btn" style="flex:0" data-act="filled" data-i="${i}" data-pick="1">Save</button></div>`
+      : `<button class="link" style="align-self:flex-start;min-height:2.6rem;padding:0" data-act="fillOther" data-i="${i}">Filled on another day</button>`}</section>`; }).join('')
     + `<section class="card"><div class="kv"><span>Allergies</span><strong>Penicillin</strong></div></section>
     <button class="btn2" data-act="print" data-what="your medicine list, with your allergies, what each is for, who prescribed it and your pharmacy">Print my list</button>
     <p class="muted small">Refill reminders only, never reminders to take a dose. They say just "A refill is coming up", so the medicine's name never shows on your lock screen.</p>`;
@@ -5510,6 +5520,9 @@ S.reading = () => {
     <div class="amount">${esc(st.pad || '–')} <span class="muted" style="font-size:var(--text)">mg/dL</span></div>
     <div class="numpad">${keys.map((k) => k ? `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<span></span>').join('')}</div>
     <div class="chips">${tags.map((t) => `<button class="chip" data-act="tag" data-t="${t}" aria-pressed="${st.tag === t}">${t}</button>`).join('')}</div>
+    <div class="row"><label class="stack"><span class="label">Day</span><input class="input" type="date" id="readDate" value="${esc(st.readDate || TODAY)}" max="${TODAY}"></label>
+      <label class="stack"><span class="label">Time</span><input class="input" type="time" id="readTime" value="${esc(st.readTime || '08:00')}"></label></div>
+    <span class="muted small" style="margin-top:-0.4rem">Now unless you change it, for a reading you took earlier.</span>
     <button class="btn main" data-act="saveReading" ${st.pad ? '' : 'disabled'}>Save</button></main>`, 'health');
 };
 
@@ -6117,6 +6130,7 @@ function render() {
 
 root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
+  if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
@@ -6421,14 +6435,14 @@ root.addEventListener('click', (e) => {
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; return go('billPay'); }
     case 'bpHow': case 'bpAcct': st.bpNo = document.getElementById('bpNo')?.value ?? st.bpNo; if (d.act === 'bpHow') st.bpHow = d.v; else st.bpAcct = d.v; return render();
     case 'bpSave': {
-      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check }, amt = Number(st.pad || bill.amt);
+      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check }, amt = Number(st.pad || bill.amt), on = pDay('bpOn'); st.bpOn = '';
       let rec = null;
       if (st.bpHow === 'check') {
         const no = document.getElementById('bpNo')?.value ?? st.bpNo;
-        const { data } = cleanCheck({ acct: st.bpAcct, amount: amt, to: bill.name.replace(/ card$/, ''), checkNo: no, written: TODAY, from: { bill: bill.id } }, TODAY, { noAcct: true });
+        const { data } = cleanCheck({ acct: st.bpAcct, amount: amt, to: bill.name.replace(/ card$/, ''), checkNo: no, written: on, from: { bill: bill.id } }, TODAY, { noAcct: true });
         rec = { id: 'k' + Date.now(), data }; st.checks.push(rec);
       }
-      bill.paid = TODAY; bill.amt = amt; bill.check = rec?.id || null; st.pad = '';
+      bill.paid = on; bill.amt = amt; bill.check = rec?.id || null; st.pad = '';
       const a = rec && BANKS.find((x) => x.id === rec.data.acct);
       undoBar(rec ? `${bill.name} paid by ${checkTitle(rec.data).split(' · ')[0].toLowerCase()}${a ? `. It's outstanding on ${bankLabel(a)}` : ''}.` : `${bill.name} paid.`, () => { Object.assign(bill, before); if (rec) st.checks = st.checks.filter((c) => c !== rec); });
       return go('money');
@@ -6509,7 +6523,7 @@ root.addEventListener('click', (e) => {
     case 'bankRelink': st.kindOpen = st.kindOpen === d.id ? null : d.id; st.bankKind = null; st.bankGroupFor = null; return render();
     case 'cardLook': st.cardLook = d.id; return render();
     case 'cardLinkBank': { const b = st.bills.find((x) => x.id === d.c); st.bankLink[d.id] = { to: b.name }; st.cardLook = null; toast(`Linked to ${b.name}.`); return render(); }
-    case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: TODAY, auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
+    case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: pDay(document.getElementById('tMoveOn') ? 'tMoveOn' : 'tcOn'), auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
     case 'spendOpen': (st.spendOpen ||= {})[d.id] = !st.spendOpen[d.id]; return render();
     case 'tcNotThis': st.tcNot = true; undoBar('OK. It shows as still to move.', () => { st.tcNot = false; }); return render();
     case 'tMoveNot': { const m = st.titheMoves[d.p]; delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = m; }); return render(); }
@@ -6565,8 +6579,9 @@ root.addEventListener('click', (e) => {
     case 'vFilter': st.vFilter = d.f; return render();
     case 'print': return toast(`In the app, this prints ${d.what || 'this page'}, or saves it as a PDF.`);
     case 'addProc': return go('procEdit');
-    case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: TODAY, time: '08:00', v, tag: st.tag }); st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
-    case 'filled': { const m = st.meds[Number(d.i)]; m.last = TODAY; toast(`${m.name.split(' ')[0]} filled today. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
+    case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: pDay('readDate'), time: document.getElementById('readTime')?.value || st.readTime || '08:00', v, tag: st.tag }); st.readDate = ''; st.readTime = ''; st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
+    case 'fillOther': st.fillFor = st.fillFor === Number(d.i) ? null : Number(d.i); return render();
+    case 'filled': { const m = st.meds[Number(d.i)], on = d.pick ? pDay('fillDate') : TODAY; m.last = on; st.fillFor = null; toast(`${m.name.split(' ')[0]} filled ${on === TODAY ? 'today' : shortDate(on)}. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
     case 'madeToday': st.add = { step: 2, taps: 1, type: 'Dessert delivered', who: 'Joan next door', day: TODAY }; toast('Joan and today are filled in. Tap which dessert.'); return go('add');
   }
 });

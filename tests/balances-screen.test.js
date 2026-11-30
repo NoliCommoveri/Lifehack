@@ -79,6 +79,7 @@ test('Tithes: the calculator on top, then First and Second tithe; older paycheck
     assert.match(h, /id="tcDue"[^>]*value="80\.00"/);
     assert.match(h, /data-act="tcFirstSent"/);
     assert.match(h, /data-act="tcSecondSent"/);
+    assert.match(h, /Sent on[\s\S]*id="tcOn"/, 'a day for Sent, today unless she changes it (Jen, Nov 30)');
     // Money came into the second tithe account, $5 short of her number: it shows, with a warning.
     t2.tx = [{ id: 'm1', amount: 75, desc: 'TRANSFER FROM CHECKING', at: at('2026-11-28') }];
     st.tcalc = {};
@@ -90,7 +91,7 @@ test('Tithes: the calculator on top, then First and Second tithe; older paycheck
   }
   // The 11/13 paycheck's second tithe is still owed: it shows below, to move.
   st.tcalc = {}; t2.tx = [];
-  assert.match(tithesHtml(), /Move to Bank Tithe savings[\s\S]*data-act="tMovePaid" data-p="2026-11-13"/);
+  assert.match(tithesHtml(), /Move to Bank Tithe savings[\s\S]*data-act="tMovePaid" data-p="2026-11-13"[\s\S]*Paid on[\s\S]*id="tMoveOn"/);
 });
 
 test('Checks not taken out yet: to spend on the account, after checks on the total, the register, a helper sees the list', async () => {

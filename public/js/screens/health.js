@@ -97,8 +97,10 @@ export function readingHtml() {
     <div class="numpad">${keys.map((k) => (k ? `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<span></span>')).join('')}</div>
     <div class="grid2" role="group" aria-label="When">${sugar.TAGS.map((t) => `<button class="chip" data-act="readTag" data-t="${esc(t)}" aria-pressed="${st.readTag === t}">${esc(t)}</button>`).join('')}</div>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="readingSave" ${st.pad ? '' : 'disabled'}>Save</button>
-    <p class="small muted">Saved for ${esc(longDate(today()))} at ${esc(t12(nowHHMM()))}.</p></main>`;
+    <div class="row"><label class="stack"><span class="label">Day</span><input class="input" type="date" id="readDate" value="${esc(st.readDate || today())}" max="${esc(today())}"></label>
+      <label class="stack"><span class="label">Time</span><input class="input" type="time" id="readTime" value="${esc(st.readTime || nowHHMM())}"></label></div>
+    <span class="muted small" style="margin-top:-0.4rem">Now unless you change it, for a reading you took earlier.</span>
+    <button class="btn main" data-act="readingSave" ${st.pad ? '' : 'disabled'}>Save</button></main>`;
 }
 const nowHHMM = () => new Intl.DateTimeFormat('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 export function healthSetupHtml() {
@@ -129,7 +131,9 @@ function medCardHtml(r) {
     <div>${when}</div>
     ${lf ? `<div class="muted small">Last filled ${esc(shortDate(lf.date))}, ${esc(lf.qty)}</div>` : ''}
     ${who ? `<div class="muted small">${esc(who)}</div>` : ''}
-    ${canEdit() ? `<div class="row">${m.stopped ? '' : `<button class="btn2" data-act="medFilled" data-id="${esc(r.id)}">Filled today</button>`}<button class="btn2" data-act="medEdit" data-id="${esc(r.id)}">Change</button></div>` : ''}</section>`;
+    ${canEdit() ? `<div class="row">${m.stopped ? '' : `<button class="btn2" data-act="medFilled" data-id="${esc(r.id)}">Filled today</button>`}<button class="btn2" data-act="medEdit" data-id="${esc(r.id)}">Change</button></div>
+    ${m.stopped ? '' : st.fillFor === r.id ? `<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="stack"><span class="label">Filled on</span><input class="input" type="date" id="fillDate" max="${esc(today())}" value="${esc(today())}"></label><button class="btn" style="flex:0" data-act="medFilled" data-id="${esc(r.id)}" data-pick="1">Save</button></div>`
+      : `<button class="link" style="align-self:flex-start;min-height:2.6rem;padding:0" data-act="medFillOther" data-id="${esc(r.id)}">Filled on another day</button>`}` : ''}</section>`;
 }
 function medsHtml() {
   const list = meds.medOrder(st.meds, today());
@@ -193,15 +197,20 @@ export async function healthAction(act, b) {
   switch (act) {
     case 'htab': st.htab = d.t; render(); return true;
     case 'sugarTag': st.sugarTag = d.t; render(); return true;
-    case 'readingStart': st.pad = ''; set({ screen: 'reading', msg: '' }); return true;
+    case 'readingStart': st.pad = ''; st.readDate = ''; st.readTime = ''; set({ screen: 'reading', msg: '' }); return true;
     case 'pad': {
       if (d.k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 3 && !(st.pad === '' && d.k === '0')) st.pad += d.k;
       st.msg = ''; render(); return true;
     }
     case 'readTag': st.readTag = d.t; render(); return true;
     case 'readingSave': {
-      const { reading, error } = sugar.cleanReading({ value: st.pad, date: today(), time: nowHHMM(), tag: st.readTag });
+      // A reading taken earlier (Jen, Nov 30): her day and time, never after now.
+      const field = (id, keep) => (typeof document === 'undefined' ? null : document.getElementById(id)?.value) || keep;
+      const date = field('readDate', st.readDate) || today(), time = field('readTime', st.readTime) || nowHHMM();
+      if (date > today() || (date === today() && time > nowHHMM())) { set({ msg: 'That time hasn’t happened yet. Pick when you took it.' }); return true; }
+      const { reading, error } = sugar.cleanReading({ value: st.pad, date, time, tag: st.readTag });
       if (error) { set({ msg: error }); return true; }
+      st.readDate = ''; st.readTime = '';
       const id = await store.put('sugar', reading, { date: reading.date });
       st.sugar.push({ id, ...reading });
       st.pad = ''; st.htab = 'sugar';
@@ -260,13 +269,18 @@ export async function healthAction(act, b) {
       offerUndo(`Deleted ${r.data.name}.`, async () => { await store.put('meds', r.data, { id: r.id }); st.meds.push(r); remindersChanged(); });
       set({ screen: 'health', htab: 'meds', msg: '' }); return true;
     }
+    case 'medFillOther': st.fillFor = st.fillFor === d.id ? null : d.id; render(); return true;
     case 'medFilled': {
       const r = medById(d.id);
       if (!r) return true;
-      const before = r.data, after = meds.addFill(before, today());
+      // Filled on another day (Jen, Nov 30): the day she picked, never after today.
+      const picked = d.pick ? ((typeof document === 'undefined' ? null : document.getElementById('fillDate')?.value) ?? st.fillDate) : '';
+      const on = /^\d{4}-\d{2}-\d{2}$/.test(picked || '') && picked <= today() ? picked : today();
+      const before = r.data, after = meds.addFill(before, on);
+      st.fillFor = null;
       await store.put('meds', after, { id: r.id }); r.data = after; remindersChanged();
       const out = meds.runsOut(after);
-      offerUndo(`Filled today.${out ? ` Runs out about ${shortDate(out)}.` : ''}`, async () => { await store.put('meds', before, { id: r.id }); r.data = before; remindersChanged(); });
+      offerUndo(`Filled ${on === today() ? 'today' : shortDate(on)}.${out ? ` Runs out about ${shortDate(out)}.` : ''}`, async () => { await store.put('meds', before, { id: r.id }); r.data = before; remindersChanged(); });
       render(); return true;
     }
   }
@@ -657,5 +671,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: async (act, b) => (await healthAction(act, b)) || historyAction(act, b),
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['labSaveKeep', 'readingStart', 'readingSave', 'sugarDelete', 'healthSetupOpen', 'healthSetupSave', 'medNew', 'medEdit', 'medSave', 'medDelete', 'medFilled', 'procNew', 'procOpen', 'procSave', 'procDelete', 'labAddOpen', 'labSave', 'labDelete', 'labDeleteAll', 'labDeleteFile', 'labReadKept'],
+  edits: ['labSaveKeep', 'readingStart', 'readingSave', 'sugarDelete', 'healthSetupOpen', 'healthSetupSave', 'medNew', 'medEdit', 'medSave', 'medDelete', 'medFilled', 'medFillOther', 'procNew', 'procOpen', 'procSave', 'procDelete', 'labAddOpen', 'labSave', 'labDelete', 'labDeleteAll', 'labDeleteFile', 'labReadKept'],
 };

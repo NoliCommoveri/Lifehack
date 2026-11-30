@@ -321,3 +321,45 @@ test('First tithe: By check asks which account, with the last one picked, and go
   await st.undo.fn();
   assert.equal(st.titheFirst.length, 1);
 });
+
+// ---- Earlier days (Jen, Nov 30): "she needs to be able to backfill a previous date on basically everything" ----
+test('Mark paid: Paid on starts today and can be an earlier day; a check is written that day', async () => {
+  reset({ bills: [billRec('b1', 'Internet', 70)] });
+  await moneyS.section.act('billPaid', { dataset: { id: 'b1' } });
+  const T = ui.today(), earlier = addDays(T, -6);
+  assert.match(moneyS.billPayHtml(), new RegExp(`Paid on[\\s\\S]*type="date" data-bpf="on" value="${T}" max="${T}"[\\s\\S]*>Save<`));
+  st.bpay.on = earlier;
+  await moneyS.section.act('bpHow', { dataset: { v: 'check' } });
+  await moneyS.section.act('bpSave', { dataset: {} });
+  assert.equal(st.bills[0].data.payments[0].paidOn, earlier);
+  assert.equal(st.checks[0].data.written, earlier);
+  // A day after today can't be picked; if one comes in anyway, today is used.
+  reset({ bills: [billRec('b1', 'Water', 40)] });
+  await moneyS.section.act('billPaid', { dataset: { id: 'b1' } });
+  st.bpay.on = addDays(T, 3);
+  await moneyS.section.act('bpSave', { dataset: {} });
+  assert.equal(st.bills[0].data.payments[0].paidOn, T);
+});
+
+test('Health: a reading taken earlier keeps its day and time; Filled on another day', async () => {
+  const health = await import('../public/js/screens/health.js');
+  const T = ui.today();
+  reset({ screen: 'reading', sugar: [], healthSetup: { alert: null }, meds: [{ id: 'm1', table: 'meds', data: { name: 'Metformin', supply: 30, fills: [], stopped: false } }] });
+  st.pad = '128'; st.readTag = 'Fasting';
+  assert.match(health.readingHtml(), /id="readDate"[\s\S]*id="readTime"/);
+  st.readDate = addDays(T, -2); st.readTime = '07:15';
+  await health.section.act('readingSave', { dataset: {} });
+  assert.deepEqual([st.sugar[0].date, st.sugar[0].time, st.sugar[0].value], [addDays(T, -2), '07:15', 128]);
+  st.pad = '130'; st.readDate = addDays(T, 1); st.readTime = '07:00';
+  await health.section.act('readingSave', { dataset: {} });
+  assert.match(st.msg, /hasn’t happened yet/);
+  assert.equal(st.sugar.length, 1);
+  // A refill picked up earlier.
+  await health.section.act('medFillOther', { dataset: { id: 'm1' } });
+  assert.equal(st.fillFor, 'm1');
+  st.fillDate = addDays(T, -10);
+  await health.section.act('medFilled', { dataset: { id: 'm1', pick: '1' } });
+  assert.equal(st.meds[0].data.fills[0].date, addDays(T, -10));
+  await health.section.act('medFilled', { dataset: { id: 'm1' } });
+  assert.equal(st.meds[0].data.fills[1].date, T, 'Filled today is still one tap');
+});

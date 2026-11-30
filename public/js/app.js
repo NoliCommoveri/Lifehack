@@ -147,6 +147,10 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
   if (e.target.dataset.tcf && st.tcat) st.tcat[e.target.dataset.tcf] = e.target.value;
   if (e.target.id === 'poOwn' && st.po) st.po.own = e.target.value.replace(/[^\d.]/g, '');
+  // Days and times she picked for something done earlier (Jen, Nov 30), kept while the keypad redraws the screen.
+  if (['tcOn', 'tMoveOn', 'readDate', 'readTime', 'fillDate'].includes(e.target.id)) st[e.target.id] = e.target.value;
+  if (e.target.id === 'texpOn' && st.texp) st.texp.date = e.target.value;
+  if (e.target.id === 'tcCkOn' && st.tcCheck) st.tcCheck.on = e.target.value;
   const ds = e.target.dataset;
   if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
   // A birthday's name: contacts with the same name come first under Who is this?

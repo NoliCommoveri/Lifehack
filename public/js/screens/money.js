@@ -233,6 +233,9 @@ export function paycheckHtml() {
 // Not taken out yet, so it's never typed twice. With no bank account to pick (a helper's phone,
 // or banks not connected), the check waits for its account on her phone.
 const needsPad = (p) => p.varies || p.card;
+// A day she picked for something she did (paid, sent, came): today, or an earlier day (Jen, Nov 30:
+// she needs to fill in past days on almost everything). Never a day after today.
+export const pastDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') && v <= today() ? v : today());
 export function billPayHtml() {
   const bp = st.bpay, p = payById(bp.id);
   if (!p) return '<main class="screen"><p>Deleted.</p></main>';
@@ -247,8 +250,9 @@ export function billPayHtml() {
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" data-bpf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1044" value="${esc(bp.checkNo || '')}"></label>
         ${accts.length > 1 || (accts.length && !bp.acct) ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${esc(a.id)}" aria-pressed="${bp.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : bankHere() ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>` : ''}</section>
+    <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-bpf="on" value="${esc(bp.on || today())}" max="${esc(today())}"><span class="muted small">Today unless you change it, for a bill you paid earlier.</span></label>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="bpSave" ${!pad || (Number(bp.pad) >= 0 && bp.pad !== '') ? '' : 'disabled'}>Paid today</button>
+    <button class="btn main" data-act="bpSave" ${!pad || (Number(bp.pad) >= 0 && bp.pad !== '') ? '' : 'disabled'}>Save</button>
     <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
 }
 // ---- payoff calculator and which card ----
@@ -364,7 +368,7 @@ export async function moneyAction(act, b) {
       const p = payById(d.id);
       if (!p) return true;
       const last = money.lastPayment(p), acct = bankForBill(depositFor(st.settings.pay, p.record.accountId).id) || (bankChoices().length === 1 ? bankChoices()[0].id : '');
-      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount), how: 'online', checkNo: '', acct };
+      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount), how: 'online', checkNo: '', acct, on: today() };
       set({ screen: 'billPay', msg: '' }); return true;
     }
     case 'bpPad': st.bpay.pad = money.padPress(st.bpay.pad, d.k); render(); return true;
@@ -376,11 +380,11 @@ export async function moneyAction(act, b) {
       const amount = needsPad(p) ? Number(bp.pad) : p.amount;
       if (bp.how === 'check') {
         if (!bp.acct && bankChoices().length) { set({ msg: 'Pick the account the check comes out of.' }); return true; }
-        const { data, error } = checks.cleanCheck({ acct: bp.acct, amount, to: p.name, checkNo: bp.checkNo, written: today(), from: p.card ? { card: p.id } : { bill: p.id } }, today(), { noAcct: true });
+        const { data, error } = checks.cleanCheck({ acct: bp.acct, amount, to: p.name, checkNo: bp.checkNo, written: pastDay(bp.on), from: p.card ? { card: p.id } : { bill: p.id } }, today(), { noAcct: true });
         if (error) { set({ msg: error }); return true; }
         const cid = await putCheck(null, data);
-        await payBill(p, amount, { check: cid, data });
-      } else await payBill(p, amount);
+        await payBill(p, amount, { check: cid, data }, pastDay(bp.on));
+      } else await payBill(p, amount, null, pastDay(bp.on));
       st.bpay = null; set({ screen: 'money', msg: '' }); return true;
     }
     case 'depositCame': {
@@ -479,9 +483,9 @@ export async function moneyAction(act, b) {
   return false;
 }
 // by: { check: its record id, data } when she paid by check. Undo takes back both.
-async function payBill(p, amount, by = null) {
+async function payBill(p, amount, by = null, paidOn = today()) {
   const list = p.card ? st.cards : st.bills, r = list.find((x) => x.id === p.id), before = r.data;
-  const after = money.markPaid(before, p.rule, today(), amount, by ? { check: by.check } : {});
+  const after = money.markPaid(before, p.rule, paidOn, amount, by ? { check: by.check } : {});
   await store.put(p.table, after, { id: r.id }); r.data = after;
   const acct = by?.data.acct && bankChoices().find((a) => a.id === by.data.acct);
   const how = by ? ` by ${checks.checkTitle(by.data).split(' · ')[0].toLowerCase()}${acct ? `. It's outstanding on ${acct.label}` : ''}` : '';
