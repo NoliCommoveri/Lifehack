@@ -75,11 +75,13 @@ Claude builds the list from COGWA's congregation directory (cogwa.org) and ships
 - **Congregations**: each one has its city and state kept apart, `{ id, city, state, country }`, like Akron, OH or West Palm Beach, FL. Countries other than the US keep their country and a region instead of a state.
 - **Speakers**: `{ id, title: 'Mr.', first, last, congs: [{ id, role }], role }` (the last `role` only for a speaker with no congregation).
 
-**Speakers and congregations are many to many (Jen, Nov 30).** A pastor usually serves several congregations, and one congregation has several speakers: its pastor, sometimes an associate pastor, and elders and deacons. So the role belongs to the link, not the person: each speaker's `congs` lists each congregation with his role there (Pastor, Associate pastor, Elder, Deacon, Minister, or her own word). "Speakers at Akron, OH" is everyone whose list holds Akron; its pastor is the one whose role there is Pastor.
+**Speakers and congregations are many to many (Jen, Nov 30).** A minister usually serves several congregations, and one congregation has several speakers: its minister, sometimes an associate minister, and elders and deacons. So the role belongs to the link, not the person: each speaker's `congs` lists each congregation with his role there (Minister, Associate minister, Elder, Deacon, or her own word). "Speakers at Akron, OH" is everyone whose list holds Akron; its minister is the one whose role there is Minister.
 
-What the directory gives (checked Nov 30): 227 congregations and 78 pastors, one pastor per congregation. 150 of them have no state field, so city and state are read from the name ("Bedford, Pennsylvania" → Bedford, PA), and places abroad give only a city ("Abuja"), so their country is added by hand. The directory lists pastors' phone numbers; the shipped list leaves them out (name, role and congregations only).
+**Minister, not pastor (Jen, Nov 30).** The two words mean the same here, so Lifehack only ever says **Minister**. The directory's "Pastor" is saved as Minister.
 
-Claude refreshes the list from the directory now and then (a session task, written in README's "Still to come"), so a pastor who moves shows up right. Her own additions and changes are never overwritten by a refresh.
+What the directory gives (checked Nov 30): 227 congregations and 78 ministers (the directory calls them pastors), one per congregation. 150 of them have no state field, so city and state are read from the name ("Bedford, Pennsylvania" → Bedford, PA), and places abroad give only a city ("Abuja"), so their country is added by hand. The directory lists ministers' phone numbers; the shipped list leaves them out (name, role and congregations only).
+
+Claude refreshes the list from the directory now and then (a session task, written in README's "Still to come"), so a minister who moves shows up right. Her own additions and changes are never overwritten by a refresh.
 
 Elders and deacons aren't in the public directory; she adds them as she meets them.
 
@@ -94,8 +96,8 @@ Table `speakers` (encrypted, synced): the speakers she adds, and her changes to 
 She can start with either box (Jen, Nov 30).
 
 **Congregation first**
-1. **Congregation**: she starts typing ("akr…") and the list narrows by city or state as she types: "Akron, OH". Tapping one fills in **Speaker** with that congregation's pastor.
-2. **Speaker**: already filled in, and she can change it. Tapping the box first lists that congregation's other speakers (associate pastor, elders, deacons, each with his role), then everyone else as she types. With two pastors (or none), nothing is filled in and the congregation's speakers are listed for her to pick.
+1. **Congregation**: she starts typing ("akr…") and the list narrows by city or state as she types: "Akron, OH". Tapping one fills in **Speaker** with that congregation's minister.
+2. **Speaker**: already filled in, and she can change it. Tapping the box first lists that congregation's other speakers (associate minister, elders, deacons, each with his role), then everyone else as she types. With two ministers (or none), nothing is filled in and the congregation's speakers are listed for her to pick.
 
 **Speaker first**
 1. **Speaker**: she types a first or last name and the list narrows, each speaker with his congregations under the name: "Mr. Jon Smith · Akron, OH · Canton, OH".
@@ -104,7 +106,7 @@ She can start with either box (Jen, Nov 30).
 **Either way**
 3. A name that isn't on the list shows **Add "Jon Smith"**. Tapping it opens a small sheet:
    - **Congregations (if you know them)**: the same as-you-type box, as many as she likes, each with an ✕ to take it off. "Don't know" is fine. The congregation on the sermon she's recording is already there.
-   - **He's a…** for each congregation: Pastor · Associate pastor · Elder · Deacon · Minister · Other (chips; Other lets her type a word, like "Evangelist"). She can skip it. With no congregation, the role is kept on its own.
+   - **He's a…** for each congregation: Minister · Associate minister · Elder · Deacon · Other (chips; Other lets her type a word, like "Evangelist"). She can skip it. With no congregation, the role is kept on its own.
    - A congregation that isn't on the list: **Add "Rome, GA"** takes a city and a state (the state from a list).
    - She types the name as First Last; the title starts as Mr. and she can change it.
    - **Save** adds him to her list and puts him on the entry.
@@ -199,7 +201,7 @@ It is laid out like a small booklet, not a list:
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **B1** | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its pastor; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
+| **B1** | Pick from the COGWA list of speakers and congregations, starting with either (a congregation fills in its minister; a speaker asks which congregation), shown as Mr. First Last and found by first or last name, add her own with a label and any number of congregations, and record a done sermon, FI class or her own study with both dates, chapters and a note. Quick taps save as her own study; earlier marks show as Earlier study. | Prototype first. `core/cogwa.js` built from the directory (states read from names, no phone numbers); `study`, `speakers`, `congs` tables; `study`, `bible` and `speakers` on the merged list; Earlier study read from the Phase 6 records, never copied; Activity wording for the new tables; the prototype's next-chapter rule switched to the app's (`build.mjs` adds `core/bible.js`, and the prototype's own `BOOKS` and `nextChapter` are deleted) |
 | **B2** | Plan sermons and classes in order, see **Next up** with **I watched it** (any earlier day), see My study, change or remove anything, and have chapters merge from earlier marks. Today's bar shows Next up. | Merging and "Studied in" on a book's page |
 | **B3** | Add several sermons or classes at once, with "Same as the row above". | |
 | **B4** | Print her study as a booklet by sections of the Bible: Completed, Planned or Both, with dates. | |
