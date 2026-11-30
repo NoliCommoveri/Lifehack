@@ -21,9 +21,9 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Jeremiah | Ralph Levy | Yes | 17 (all) |
 | | Lamentations | Ralph Levy | Yes | 3 (all) |
 | | Ezekiel | Ralph Levy | Yes | 1–19, part of 20 (more may follow) |
-| | Daniel | Joel Meeker | Yes | not yet |
-| | Hosea | Ralph Levy | Yes | not yet |
-| | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | not yet |
+| | Daniel and Revelation (one course) | Joel Meeker | Yes | 14 (all) |
+| | Hosea | Ralph Levy (on the course list) | Yes | 8 (all) |
+| | Postexilic Prophets: Haggai, Zechariah and Malachi | Ralph Levy | Yes | 15 (all) |
 | New Testament | The Gospels: Matthew, Mark, Luke and John | Richard Thompson | **No** | not yet |
 | | Acts | David Johnson | **No** | not yet |
 | | Romans | David Johnson | **No** | not yet |
@@ -38,7 +38,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Philemon | David Johnson | **No** | not yet |
 | | Hebrews | David Johnson | **No** | not yet |
 | | General Epistles: James, 1 and 2 Peter, 1, 2 and 3 John, Jude | David Johnson | **No** | not yet |
-| | Revelation | Joel Meeker | Yes | not yet |
+| | Revelation | Joel Meeker | Yes | see Daniel and Revelation |
 | Other | Fundamental Beliefs | Jim Franks | **No** | not yet (not chapter-based) |
 | | Modern Church History | Doug Johnson | Yes | not yet (not chapter-based) |
 
@@ -216,11 +216,64 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 19 | Ezekiel 46:1–48:35 | The prince's worship, the healing river, the land divided. Handout: Apportionment of the Land |
 | 20 | ? | Zadok, the faithful high priest under David … (cut off; more classes may follow) |
 
+## Daniel and Revelation (Joel Meeker, 14 classes: one course, numbered straight through)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Why study Daniel and Revelation together; their backgrounds |
+| 2 | Daniel 1:1–3:30 | Daniel, Shadrach, Meshach and Abed-Nego; four empires |
+| 3 | Daniel 4:1–6:28 | Nebuchadnezzar humbled, the 2,520 years, Babylon falls, the lions' den |
+| 4 | Daniel 7:1–8:27 | The four beasts; ten iterations of the Roman Empire … (cut off) |
+| 5 | Daniel 9:1–10:21 | The 70 weeks; the spirit world behind the scenes |
+| 6 | Daniel 11:1–11:45 | The longest continuous prophecy … (cut off) |
+| 7 | Daniel 12:1–12:13; Revelation 1:1–2:29 | Petra; Daniel 12 and the end time; Revelation's introduction and the first churches |
+| 8 | Revelation 3:1–5:14 | The last churches; the throne room; the three series of sevens |
+| 9 | ? (same description as class 8) | The site shows class 9 with class 8's description, word for word; its real subject is unknown |
+| 10 | Revelation 6–18 (passages) | The story line: seals, trumpets and plagues, skipping the in-between chapters (it doesn't say which verses; class 11 and 12 come back to 7 and 10–15, 17) |
+| 11 | Revelation 7:1–7:17; Revelation 10:1–12:17 | The 144,000 and the multitude, the two witnesses, the Church in the wilderness |
+| 12 | Revelation 13:1–15:8; Revelation 17:1–17:18 | The two beasts, the throne room, the prostitute |
+| 13 | Revelation 18:1–20:15 | Babylon falls, Christ returns, the three resurrections |
+| 14 | Revelation 21:1–22:21 | The new heavens, new earth and New Jerusalem … (cut off) |
+
+## Hosea (Ralph Levy, 8 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 01 | none (introduction) | Introduction to Bible prophecy: duality, key phrases and symbols. Handouts: OT Overview; Prophets and Rulers; Key Places; Outline; Bibliography |
+| 02 | none (background) | Historical background to the Minor Prophets, from the divided kingdom to Malachi |
+| 03 | Hosea 1:1–2:23 | Hosea's private life as a picture of God and Israel |
+| 04 | Hosea 3:1–5:12 | Hosea's life continued; God's accusation and withdrawal |
+| 05 | Hosea 5:13–8:14 | Ephraim the "silly dove"; sowing the wind, reaping the whirlwind |
+| 06 | Hosea 9:1–11:7 | Punishment approaches; break up your fallow ground |
+| 07 | Hosea 11:8–13:16 | God's love (ch. 11), the charge against Jacob (12), punishment (13) |
+| 08 | Hosea 14:1–14:9 | Hope: Ephraim returns in repentance |
+
+## Postexilic Prophets: Haggai, Zechariah and Malachi (Ralph Levy, 15 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Background from Cyrus to 520 BC; the prophet Haggai. Handouts: Study Notes for Haggai; Outline of the Book of Haggai |
+| 2 | Haggai 1:1–1:15 | The stir-to-action speech (message 1) |
+| 3 | Haggai 2:1–2:19 | Comparison with Solomon's temple; is holiness contagious? (messages 2 and 3). Handout: Haggai 2:7 |
+| 4 | Haggai 2:20–2:23 | Zerubbabel the signet and the link to Christ (message 4) |
+| 5 | Zechariah 1:1–1:21 | Introduction to Zechariah; vision 1, the horses, horns and craftsmen. Handout: Outline of the Book of Zechariah |
+| 6 | Zechariah 2:1–3:10 | Visions 2 and 3: the measuring line; Joshua the high priest restored. Handout: Messianic Thread in Zechariah |
+| 7 | Zechariah 4:1–6:15 | The two olive trees, the woman in the basket, the four chariots |
+| 8 | Zechariah 7:1–8:23 | Fasting and repentance; blessings restored to Zion. Handout: Zechariah's References to Fasting |
+| 9 | Zechariah 9:1–10:12 | Resistance against the Greeks; false shepherds |
+| 10 | Zechariah 11:1–12:14 | Resistance against the Romans; Beauty and Bonds broken; Jerusalem defended |
+| 11 | Zechariah 13:1–14:21 | The land cleansed; the Feast of Tabernacles established |
+| 12 | Malachi 1:1–1:14 | Introduction to Malachi; the Levites' sloppy offerings. Handouts: Background to the Book of Malachi; Outline of Malachi and the Five Messengers |
+| 13 | Malachi 2:1–2:17 | Priestly abuse, intermarriage, God hates divorce |
+| 14 | Malachi 3:1–3:18 | Refiner's fire, robbing God in tithes and offerings, the book of remembrance |
+| 15 | Malachi 4:1–4:6 | The Elijah prophecy and its fulfillments |
+
 ## Still needed
 
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
 - Genesis class 11's full description, and the end of Deuteronomy class 3's.
 - Ezekiel class 20 and anything after it.
+- Daniel and Revelation: class 9's real description (the site repeats class 8's), and which verses of Revelation 6–18 class 10 covers.
 - The "~" ranges checked, from each class's transcript or the start of the next class.
 - How verses show in Lifehack (Bible study plan, open question 3).
