@@ -32,11 +32,11 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | Galatians | David Johnson | **No** | 12 (all) |
 | | Ephesians | David Johnson | **No** | 11 seen (no verses on the site) |
 | | Philippians | David Johnson | **No** | 7 (all) |
-| | Colossians | David Johnson | **No** | not yet |
-| | 1 and 2 Thessalonians | David Johnson | **No** | not yet |
+| | Colossians | David Johnson | **No** | 8 (all) |
+| | 1 and 2 Thessalonians | David Johnson | **No** | 14 (all) |
 | | *(Thessalonians to Philemon: gap; probably Pastoral Epistles, David Johnson, the current course)* | | | |
-| | Philemon | David Johnson | **No** | not yet |
-| | Hebrews | David Johnson | **No** | not yet |
+| | Philemon | David Johnson | **No** | 1 (all) |
+| | Hebrews | David Johnson | **No** | 12 seen (no verses on the site) |
 | | General Epistles: James, 1 and 2 Peter, 1, 2 and 3 John, Jude | David Johnson | **No** | not yet |
 | | Revelation | Joel Meeker | Yes | see Daniel and Revelation |
 | Other | Fundamental Beliefs | Jim Franks | **No** | not yet (not chapter-based) |
@@ -461,6 +461,65 @@ The site gives no verses for Ephesians; every range ("~") is worked out from the
 | 5 | Philippians 2:14–3:8 | Serving one another; Epaphroditus; spiritual over physical |
 | 6 | Philippians 3:9–3:21 | Not by our own strength; following faithful examples |
 | 7 | Philippians 4:1–4:23 | Be a good example; meditate on God's promises |
+
+## Colossians (David Johnson, 8 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 01 | none (background) | Pagan worship, Stoicism and libertinism in the first-century world |
+| 02 | Colossians 1:1–1:10 | More background: libertine and gnostic ideas |
+| 03 | Colossians 1:11–1:20 | Gnosticism vs truth revealed through Christ |
+| 04 | Colossians 1:21–2:7 | Jesus, God's unique Servant; no secret knowledge |
+| 05 | Colossians 2:8–2:14 | Human reasonings; is the law blotted out? |
+| 06 | Colossians 2:15–3:8 | Criticized for Sabbaths and holy days; practical living |
+| 07 | Colossians 3:9–3:25 | Husbands and wives, parents and children, servants |
+| 08 | Colossians 4:1–4:18 | Greetings; Hierapolis, Laodicea and Colosse |
+
+## 1 and 2 Thessalonians (David Johnson, 14 classes)
+
+The course opens with two classes introducing all of Paul's epistles.
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | Introduction to the Epistles of Paul, part 1: the syllabus |
+| 2 | none (introduction) | Introduction to the Epistles of Paul, part 2: Paul's life and world |
+| 3 | none (introduction) | Introduction to 1 Thessalonians (the description is cut off; it may name verses) |
+| 4 | 1 Thessalonians 1:1–1:5 | Paul's greetings and key words |
+| 5 | 1 Thessalonians 1:6–2:6 | Their example; accused of duplicity |
+| 6 | 1 Thessalonians 2:7–2:14 | How Paul conducted himself among them |
+| 7 | 1 Thessalonians 2:15–3:13 | Why he hadn't returned; Timothy's report |
+| 8 | 1 Thessalonians 4:1–4:6 | Sexual immorality in the Gentile world |
+| 9 | 1 Thessalonians 4:7–4:13 | Treating those outside the faith righteously |
+| 10 | 1 Thessalonians 4:14–5:2 | Those who died before Christ's return |
+| 11 | 1 Thessalonians 5:3–5:28 | Living diligently in light of His return |
+| 12 | 2 Thessalonians 1:1–1:8 | Background of 2 Thessalonians |
+| 13 | 2 Thessalonians 1:9–2:3 | Had the tribulation begun? What comes first |
+| 14 | 2 Thessalonians 2:4–3:18 | The man of sin; staying safe in deception |
+
+## Philemon (David Johnson, 1 class)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 01 | ~Philemon 1:1–1:25 | Onesimus the runaway slave and his believing owner (the site names no verses; one class on a one-chapter book is taken as the whole book) |
+
+## Hebrews (David Johnson, 12 classes seen)
+
+The site gives no verses for Hebrews; every range ("~") is worked out from the descriptions, which follow the book in order.
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | History and authorship |
+| 2 | ~Hebrews 1:1–1:14 | Jesus superior to all God's servants, angels included |
+| 3 | ~Hebrews 2:1–2:18 | "How much more should we listen"; qualified as High Priest |
+| 4 | ~Hebrews 3:1–4:16 | Greater than Moses; Israel's failure; confidence, not fear |
+| 5 | ~Hebrews 5:1–6:20 | A unique High Priest; Melchizedek; growing dull, falling away |
+| 6 | ~Hebrews 7:1–7:28 | Why Melchizedek is greater; not of Aaron |
+| 7 | ~Hebrews 8:1–9:10 | Why a New Covenant; symbols replaced by reality |
+| 8 | ~Hebrews 9:11–10:18 | Through our eternal High Priest; Jeremiah's promises |
+| 9 | ~Hebrews 10:19–10:39 | Never draw back; never grow weary |
+| 10 | ~Hebrews 11:1–11:6 | What faith is, and its foundation |
+| 11 | ~Hebrews 11:7–11:40 | The lives of the faithful |
+| 12 | ~Hebrews 12:1–13:25 | Those gone before; correction; not swept about (if there's a class 13, this one may stop in chapter 13) |
 
 ## Still needed
 
