@@ -27,7 +27,7 @@ Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones
 - **Gifts** lists items with the person's name tag or For them, then **Given** ones (given to them), newest given first. **Add a gift** makes their name tag from the contact the first time, and starts the item For them, tagged with them and Gift.
 - **Given** stays a field on the item: `given: { to: person tag | '' (Someone else), on }`. A bucket's **Hide the ones given away** is off unless she turns it on, so a check in the store always finds what she gave away.
 - **Saved by its number with no signal:** the item's name is "Book 978…" and `lookup: 'pending'`; the first time My Collection opens with a signal, it's looked up once and filled in, and the item has **Look it up now**.
-- **Same book typed in by hand:** a looked-up title and author that match an item with no barcode show it as "It's in your collection", with **Save it on …**.
+- **Same book typed in by hand:** a looked-up title and author that match an item with no barcode show it as "You already bought it", with **Save it on …**.
 - **Codes:** an ISBN-10 is kept as its ISBN-13, and a 12-digit UPC as the same EAN-13 with a 0 in front, so the same box always matches. Typed numbers are checked (the last digit), with "Check the numbers again" when one is wrong.
 - **Year and pages** are saved on the item, shown under its name.
 - An older app version that saves an item would drop Given; every phone updates by itself (the Update on Today), so this is only for a phone not opened since.
@@ -102,7 +102,7 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
 ### Scan: books and anything with a barcode
 
 1. **Scan** opens the camera, the same as scanning a recovery sheet's QR code. It reads the ISBN barcode on a book's back (the one starting 978 or 979) and the UPC on a toy's box. If the phone can't scan, she can **type the ISBN** instead. (Chrome on her Samsung can scan. Safari on an iPhone can't, so on an iPhone the Scan button opens the typing box.)
-2. **Already have it** (same ISBN or barcode, or for a book the same title and author): a big answer, **"It's in your collection"**, with its photo, when she bought it and its buckets.
+2. **Already have it** (same ISBN or barcode, or for a book the same title and author): a big answer, **"You already bought it"**, with its photo, when she bought it and its buckets.
 3. **A book she doesn't have:** Lifehack looks the ISBN up and shows:
    - the cover,
    - the **title**,
@@ -111,7 +111,7 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
    - the number of pages.
 
    Then **"Not in your collection yet." Add it**: the name, author, ISBN and cover are already in, the Book tag is on, and she picks the rest (For Kid A, the Books bucket). The cover is saved as its in the box photo, so it shows offline later.
-4. **A toy she doesn't have:** a toy barcode can't be looked up for free reliably, so Lifehack asks her to **name it and take a photo**. The barcode is saved, so the next time she scans the same box it says **"It's in your collection"**.
+4. **A toy she doesn't have:** a toy barcode can't be looked up for free reliably, so Lifehack asks her to **name it and take a photo**. The barcode is saved, so the next time she scans the same box it says **"You already bought it"**.
 5. **No signal in the store:** scanning still finds things she already has (saved on the phone). Looking up a new book's title waits for a signal; she can save it by its ISBN and the title fills in later.
 
 ### Tags
@@ -140,7 +140,7 @@ How they connect:
 
 - Collection items point at tags. Buckets are saved searches of tags. That's what lets one thing show in many tiles. The rest of the app's way of syncing works as is: one record per thing.
 - Photos use the photo path that receipts and lab reports already use: shrunk on the phone, locked, stored in R2 and sent on Wi-Fi. They're kept on the phone up to the same 60 MB limit and fetched again when opened. `photos.filesOf` learns the new table, so Undo and Delete keep and remove the right files.
-- **Small previews are kept in the item itself**, not as a file: about 160 pixels wide, around 8 KB (a record can be up to 64 KB). They sync with the item, so the list and "It's in your collection" always show a picture, offline in the store, even for a photo Jen added on her phone that hasn't gone up over Wi-Fi yet. "See photos" opens the full photos, which need a signal if they aren't on the phone. This preview is new work; nothing else in the app has one yet.
+- **Small previews are kept in the item itself**, not as a file: about 160 pixels wide, around 8 KB (a record can be up to 64 KB). They sync with the item, so the list and "You already bought it" always show a picture, offline in the store, even for a photo Jen added on her phone that hasn't gone up over Wi-Fi yet. "See photos" opens the full photos, which need a signal if they aren't on the phone. This preview is new work; nothing else in the app has one yet.
 - The math lives in `core/collection.js`:
   - search (accents and case ignored, matching word starts first),
   - "already have it" (same barcode → same ISBN → same title + author → name close enough). **"Close enough"** means: after dropping case, accents, punctuation and the words "the", "a", "an", the names are the same, or one is the other with one letter changed, added or left out (for names of 5 letters or more). Tests list names that must and mustn't match.
@@ -174,7 +174,7 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 | Session | Builds | She can then |
 |---|---|---|
 | 4 (Nov 30, version 0.26.0, built) | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
-| 5 (Nov 30, version 0.27.0, built) | Prototype and app together: Scan and book lookup, "It's in your collection", Gifts on a birthday's page, Who is this? on birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in; see and add gifts on each birthday; mark a gift given |
+| 5 (Nov 30, version 0.27.0, built) | Prototype and app together: Scan and book lookup, "You already bought it", Gifts on a birthday's page, Who is this? on birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in; see and add gifts on each birthday; mark a gift given |
 
 Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
 

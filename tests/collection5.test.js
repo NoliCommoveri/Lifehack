@@ -94,7 +94,7 @@ test('gifts for a person: their name tag, For them, or given to them; the given 
   assert.deepEqual(c.contactsNamed([{ id: 'p1', data: { name: 'Cousin Beth' } }], 'Cousin Bet').map((x) => x.id), ['p1'], 'close enough');
 });
 
-test('Scan on My Collection; a typed number she already has: "It\'s in your collection", with its buckets', async () => {
+test('Scan on My Collection; a typed number she already has: "You already bought it", with its buckets', async () => {
   reset({ cItems: [item('n1', { name: 'Sunny Town', tags: ['ctag-book-nook'], barcode: '036000291452' })] });
   assert.match(coll.collHtml(), /placeholder="Type a name"[\s\S]*data-act="cScan"[^>]*>[\s\S]*Scan/);
   await tap('cScan'); // no camera here: the typing box is the way in
@@ -105,7 +105,7 @@ test('Scan on My Collection; a typed number she already has: "It\'s in your coll
   await tap('cScanType');
   assert.equal(st.cScan.status, 'have');
   assert.equal(asked.length, 0, 'what she has is found on the phone, with no signal');
-  assert.match(coll.scanHtml(), /It's in your collection[\s\S]*Sunny Town[\s\S]*In Book Nooks/);
+  assert.match(coll.scanHtml(), /You already bought it[\s\S]*Sunny Town[\s\S]*In Book Nooks/);
 });
 
 test('a book she doesn\'t have: looked up, then Add it has the title, author, ISBN and Book tag in', async () => {

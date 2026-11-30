@@ -234,11 +234,11 @@ export function scanHtml() {
   const add = (label) => (canEdit() ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>` : '');
   let out = '';
   if (s.status === 'looking') out = '<section class="card"><p style="margin:0">Looking it up…</p></section>';
-  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">It's in your collection</h2>${book}${have(s.have)}</section>
+  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
     ${s.noCode?.length && canEdit() ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${esc(r.id)}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
   else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
   else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
-  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says it's in your collection.</p></section>${add('Add it')}`;
+  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
   else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
   return `<main class="screen">
     ${out}
