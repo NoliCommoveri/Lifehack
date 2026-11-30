@@ -935,6 +935,7 @@ const SPEAKERS = [
   {"id":"cogwa-21692","title":"Mr.","first":"Kevin","last":"Epps","congs":[{"id":"c-central-new-jersey-nj","role":"Minister"},{"id":"c-quakertown-pa","role":"Minister"},{"id":"c-queens-ny","role":"Minister"}]},
   {"id":"cogwa-21694","title":"Mr.","first":"Eric","last":"Evans","congs":[{"id":"c-beloit-wi","role":"Minister"},{"id":"c-west-michigan-mi","role":"Minister"}]},
   {"id":"cogwa-21699","title":"Mr.","first":"Herchial","last":"Fisher","congs":[{"id":"c-kingston-jamaica","role":"Minister"},{"id":"c-ocho-rios-jamaica","role":"Minister"}]},
+  {"id":"fi-jim-franks","title":"Mr.","first":"Jim","last":"Franks","congs":[],"role":"Minister"},
   {"id":"cogwa-21702","title":"Mr.","first":"Caleb","last":"Froedge","congs":[{"id":"c-kansas-city-ks","role":"Minister"},{"id":"c-wichita-ks","role":"Minister"}]},
   {"id":"cogwa-21703","title":"Mr.","first":"Dennis","last":"Fultz","congs":[{"id":"c-dallas-tx","role":"Minister"},{"id":"c-sherman-tx","role":"Minister"}]},
   {"id":"cogwa-21705","title":"Mr.","first":"Elbert","last":"Gargar","congs":[{"id":"c-bunawan-philippines","role":"Minister"},{"id":"c-butuan-city-philippines","role":"Minister"},{"id":"c-cagayan-de-oro-philippines","role":"Minister"},{"id":"c-davao-city-philippines","role":"Minister"},{"id":"c-kiara-philippines","role":"Minister"},{"id":"c-st-christine-philippines","role":"Minister"}]},
@@ -947,6 +948,7 @@ const SPEAKERS = [
   {"id":"cogwa-21736","title":"Mr.","first":"Harris","last":"Hlazo","congs":[{"id":"c-harare-zimbabwe","role":"Minister"}]},
   {"id":"cogwa-21740","title":"Mr.","first":"Jason","last":"Hyde","congs":[{"id":"c-evansville-in","role":"Minister"},{"id":"c-louisville-ky","role":"Minister"},{"id":"c-nashville-tn","role":"Minister"}]},
   {"id":"cogwa-21741","title":"Mr.","first":"David","last":"Jackson","congs":[{"id":"c-miami-fl","role":"Minister"},{"id":"c-west-palm-beach-fl","role":"Minister"}]},
+  {"id":"fi-david-johnson","title":"Mr.","first":"David","last":"Johnson","congs":[],"role":"Minister"},
   {"id":"cogwa-21748","title":"Mr.","first":"Doug","last":"Johnson","congs":[{"id":"c-cleveland-oh","role":"Minister"},{"id":"c-youngstown-oh","role":"Minister"}]},
   {"id":"cogwa-21751","title":"Mr.","first":"Ron","last":"Kelley","congs":[{"id":"c-cincinnati-dayton-oh","role":"Minister"},{"id":"c-indianapolis-in","role":"Minister"}]},
   {"id":"cogwa-21763","title":"Mr.","first":"Larry","last":"Lambert","congs":[{"id":"c-eugene-or","role":"Minister"},{"id":"c-portland-or","role":"Minister"},{"id":"c-seattle-tacoma-wa","role":"Minister"},{"id":"c-spokane-wa","role":"Minister"}]},
@@ -983,6 +985,7 @@ const SPEAKERS = [
   {"id":"cogwa-21862","title":"Mr.","first":"Zach","last":"Smith","congs":[{"id":"c-pittsburgh-pa","role":"Minister"},{"id":"c-wheeling-wv","role":"Minister"}]},
   {"id":"cogwa-21866","title":"Mr.","first":"Larry","last":"Solomon","congs":[{"id":"c-eau-claire-wi","role":"Minister"},{"id":"c-fargo-nd","role":"Minister"},{"id":"c-marshalltown-ia","role":"Minister"},{"id":"c-st-cloud-mn","role":"Minister"},{"id":"c-twin-cities-mn","role":"Minister"}]},
   {"id":"cogwa-21868","title":"Mr.","first":"Blaney","last":"Sproul","congs":[{"id":"c-athens-parkersburg-oh","role":"Minister"},{"id":"c-morgantown-wv","role":"Minister"}]},
+  {"id":"fi-richard-thompson","title":"Mr.","first":"Richard","last":"Thompson","congs":[],"role":"Minister"},
   {"id":"cogwa-21880","title":"Mr.","first":"Drew","last":"Tranquada","congs":[{"id":"c-augusta-ga","role":"Minister"},{"id":"c-columbia-sc","role":"Minister"},{"id":"c-florence-sc","role":"Minister"}]},
   {"id":"cogwa-21881","title":"Mr.","first":"Ken","last":"Treybig","congs":[{"id":"c-east-texas-tx","role":"Minister"},{"id":"c-ruston-la","role":"Minister"}]},
   {"id":"cogwa-21884","title":"Mr.","first":"Stephen","last":"Tshabalala","congs":[{"id":"c-bulawayo-zimbabwe","role":"Minister"}]},
@@ -4416,7 +4419,7 @@ async function studyAct(act, d, io) {
     case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;
     case 'spOpen': {
       const sp = speakerById(cx(), d.id); if (!sp) return true;
-      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sp.id.startsWith('cogwa-') };
+      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) };
       s.sMsg = ''; io.go('studySpeaker'); return true;
     }
     case 'spRole': {
