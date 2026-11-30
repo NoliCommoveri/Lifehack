@@ -316,6 +316,31 @@ export function titheEvent(snap, links, payday, { tz, today, key = null, used = 
   return hit ? { bank: bankLabel(a), desc: cleanDescription(hit.t.desc), day: hit.day, amount: r2(hit.t.amount), pending: !!hit.t.pending, key: hit.key } : null;
 }
 
+// ---- bills paid online, not at the bank yet (session 3c) ----
+// A payment she marked paid with no check counts in "to spend" until her bank shows money going
+// out for it, on or after the day she marked it (the same day counts, for autopay), or for 5 days
+// at most: out of one of `accts` by the amount within a cent or the statement name, or, for a
+// card, a payment on the card's own account. Each charge is used once; `skip` holds charges
+// already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), card,
+// cardAcct, accts }]. Returns the ids the bank shows.
+export function paymentsSeen(snap, list, { tz, skip = new Set() } = {}) {
+  const seen = new Set();
+  if (!snap) return seen;
+  const used = new Set(skip);
+  const tx = snap.accounts.flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })));
+  for (const p of [...list].sort((x, y) => x.paidOn.localeCompare(y.paidOn))) {
+    const name = squash(p.name);
+    const hit = tx.find((x) => {
+      if (used.has(x.key) || x.day < p.paidOn) return false;
+      if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
+      if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
+      return (name.length >= 3 && squash(x.t.desc).includes(name)) || Math.abs(-x.t.amount - p.amount) < 0.01;
+    });
+    if (hit) { used.add(hit.key); seen.add(p.id); }
+  }
+  return seen;
+}
+
 // ---- second tithe: where it came from (session 3b, Jen Nov 29) ----
 // Nothing names one account as the one that funds second tithe. Money out of any of her paycheck
 // accounts (a bank account matched to one) is where a move came from when it's the same amount
@@ -338,7 +363,8 @@ export function moveOutFor(snap, links, inKey, { tz, used = new Set() } = {}) {
 // The charges second tithe moves hold, as 'account|charge', so no bill, check or paycheck uses
 // them: the money in of every move (a turned-down one too, as before), and the money out of each
 // one not turned down. Money out matched while pending keeps the charge it becomes when it posts
-// (the bank may give it a new id): the same amount in the same account, on or after that day.
+// (the bank may give it a new id): the same amount in the same account, from that day to 4 days
+// after (not later: next payday's move is often the same amount).
 // accounts: chargesOf(snap, tz).
 export function moveCharges(moves = {}, accounts = []) {
   const held = new Set(), later = [];
@@ -350,7 +376,7 @@ export function moveCharges(moves = {}, accounts = []) {
     else if (a) later.push([m.txOut, a]);
   }
   for (const [o, a] of later) {
-    const t = a.tx.find((x) => x.amount < 0 && !held.has(a.id + '|' + x.id) && Math.abs(-x.amount - o.amount) < 0.01 && x.day >= o.day);
+    const t = a.tx.find((x) => x.amount < 0 && !held.has(a.id + '|' + x.id) && Math.abs(-x.amount - o.amount) < 0.01 && x.day >= o.day && x.day <= addDays(o.day, MOVE_DAYS));
     if (t) held.add(a.id + '|' + t.id);
   }
   return held;

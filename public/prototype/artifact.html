@@ -2187,6 +2187,22 @@ function bestText(ranked, today) {
   return `${b.card.name}: the lowest rate, so the least interest.`;
 }
 
+// ---- "About $412 to spend until Thursday" (session 3c, docs/MONEY-PROFILE-PLAN.md part B) ----
+// One paycheck account, until its next money: what's in the bank, less checks not taken out yet,
+// less each bill still due (a bill her bank already shows paid isn't here: that charge is already
+// off the balance), less each bill paid online that the bank doesn't show yet, less second tithe
+// still to leave this account. bills: [{ name, amount, date, online }]. Returns
+// { left, short, lines: [{ text, amount }] } (amount negative for what comes off).
+const ONLINE_DAYS = 5;
+function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
+  const lines = [{ text: 'In the bank', amount: round2(inBank), bank: true }];
+  if (checks >= 0.01) lines.push({ text: 'Checks not taken out yet', amount: -round2(checks) });
+  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso });
+  if (tithe >= 0.01) lines.push({ text: 'Second tithe still to move', amount: -round2(tithe) });
+  const left = round2(lines.reduce((t, l) => t + l.amount, 0));
+  return { left, short: left < 0 ? -left : 0, lines };
+}
+
 // ---- js/core/cash.js ----
 // Cash envelopes (Jen, Nov 29): cash she keeps at home for different things, like an emergency
 // fund or gifts, each with how much is in it. One can be for second tithe; then it counts in
@@ -3710,6 +3726,31 @@ function billRowP(r, ahead = false) {
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Looks paid:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}. Mark paid?</div>` : ''}</div>
     ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}"` : ''}>Mark paid</button>`}</div>`;
 }
+// "About $412 to spend until Thursday" (session 3c): the bank account her paycheck account is
+// matched to, less checks not taken out yet, bills still due before its money comes (not one the
+// bank already shows paid), bills paid online the bank doesn't show yet (5 days at most), and
+// second tithe still to leave this account (the one the last move came out of).
+function spendP(v) {
+  const a = st.bankOn ? BANKS.find((x) => x.id === v.d.acct && !st.bankHidden[x.id]) : null;
+  if (!a) return null;
+  const bills = v.rows.filter((r) => r.state !== 'paid' && !billHint(r.b)).map((r) => ({ name: r.b.name, amount: r.b.amt, date: shortDate(r.b.due).slice(0, 9) }));
+  for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && x.paid >= addDays(TODAY, -5))) {
+    const own = b.card ? cardBank(b) : null, days = daysBetween(b.paid, TODAY);
+    const seen = (own && own.tx.some((x) => x[1] > 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && x[2].toLowerCase().includes(b.stmt.toLowerCase()))));
+    if (!seen) bills.push({ name: b.name, amount: b.amt, online: true });
+  }
+  const last = Object.values(st.titheMoves).filter((m) => m.from).sort((x, y) => y.on.localeCompare(x.on))[0];
+  const tithe = last?.from === a.id ? titheOwed().filter((p) => !onItsWay(p)).reduce((t, p) => t + p.amount, 0) : 0;
+  return { a, ...spendUntil({ inBank: a.bal, checks: ckOn(a.id), bills, tithe }), untilDay: shortDate(v.arrive).slice(0, 9) };
+}
+function spendHtml(v) {
+  const s = spendP(v);
+  if (!s) return st.bankOn ? '<p class="muted small" style="margin:0">Match this account on Balances to see what you can spend.</p>' : '';
+  const open = st.spendOpen?.[v.d.id];
+  return `<button class="foldrow" data-act="spendOpen" data-id="${v.d.id}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? usd0(Math.round(s.short)) : 'About ' + usd0(Math.round(s.left))}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(s.untilDay)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${open ? `<div>${s.lines.map((l) => `<div class="kv small"><span>${l.bank ? `In ${esc(s.a.name)}` : esc(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${usd2(Math.abs(l.amount))}</span></div>`).join('')}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${usd2(s.short || s.left)}</span></div>
+      <p class="muted small" style="margin:0">A bill your bank already shows paid isn't taken off again. Second tithe comes off the account your last move came out of.</p></div>` : ''}`;
+}
 // Money's tiles (Jen, Nov 29): two across, or one under the other as wide rows with big text.
 const mTile = (attrs, ic, title, sub, cls = 't-green') => `<button class="tile ${cls}" ${attrs}>${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${sub}</span></button>`;
 // Money, tidied (Jen, Nov 29): Balances, then tiles, then each account's bills with Mark paid.
@@ -3719,8 +3760,10 @@ S.money = () => {
   const cards = views.map((v) => {
     const title = `${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))} (${daysBetween(TODAY, v.arrive)} days)`;
     const allPaid = v.rows.length && !v.still;
-    if (allPaid && !st.paidOpen[v.d.id]) return `<button class="card foldrow paidfold" data-act="paidFold" data-id="${v.d.id}" aria-expanded="false"><span><strong>${esc(v.d.name)}</strong> · all paid until ${esc(shortDate(v.arrive))}</span><span class="chev">${icon('chevron')}</span></button>`;
+    const sp = spendP(v);
+    if (allPaid && !st.paidOpen[v.d.id]) return `<button class="card foldrow paidfold" data-act="paidFold" data-id="${v.d.id}" aria-expanded="false"><span><strong>${esc(v.d.name)}</strong> · all paid until ${esc(shortDate(v.arrive))}${sp ? ` · ${sp.short ? `${usd0(Math.round(sp.short))} short` : `about ${usd0(Math.round(sp.left))} to spend`}` : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
     return `<section class="card stack"><p class="label">${title}</p>
+      ${spendHtml(v)}
       ${paidBar(v)}
       ${v.rows.length ? v.rows.map((r) => billRowP(r)).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}
       ${allPaid ? `<button class="btn2" data-act="paidFold" data-id="${v.d.id}">Fold it up</button>` : ''}</section>`;
@@ -5530,6 +5573,7 @@ root.addEventListener('click', (e) => {
       st.bankLink[d.id] = { ...(st.bankLink[d.id] || { to: 'card' }), limit: t ? n : undefined }; st.bankLimitText = null; toast(t ? `Limit saved: ${usd0(n)}.` : 'Limit taken off.'); return render(); }
     case 'bankRelink': st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: '', group: undefined }; st.bankAsk = d.id; st.bankOpen = null; return render();
     case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: TODAY, auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
+    case 'spendOpen': (st.spendOpen ||= {})[d.id] = !st.spendOpen[d.id]; return render();
     case 'tcNotThis': st.tcNot = true; undoBar('OK. It shows as still to move.', () => { st.tcNot = false; }); return render();
     case 'tMoveNot': { const m = st.titheMoves[d.p]; delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = m; }); return render(); }
     case 'bankHide': st.bankHidden[d.id] = true; st.bankOpen = null; toast('Hidden. It\'s at the bottom if you want it back.'); return render();

@@ -168,3 +168,9 @@ test('Tithes calculator: a different amount into her tithe account shows, but on
   assert.match(h, /data-act="tcSecondSent"/);
   assert.equal(st.titheMoves[P], undefined, 'not marked paid by itself');
 });
+
+test("a move's money out that's gone from the bank's list isn't matched to next payday's move of the same amount", () => {
+  const m = { payday: '2026-11-13', amount: 120, on: '2026-11-14', auto: true, tx: 'sav|in0', txOut: { key: 'chk|old', acct: 'chk', amount: 120, day: '2026-11-14', pending: false } };
+  const accounts = [{ id: 'chk', tx: [{ id: 'new', amount: -120, day: '2026-11-28' }] }];
+  assert.deepEqual([...bank.moveCharges({ x: m }, accounts)], ['sav|in0']);
+});

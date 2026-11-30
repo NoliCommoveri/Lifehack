@@ -11,6 +11,8 @@ import * as store from '../core/store.js';
 import * as account from '../core/account.js';
 import { openBankSnapshot } from '../core/crypto.js';
 import { depositsOf } from '../core/pay.js';
+import { addDays } from '../core/dates.js';
+import * as money from '../core/money.js';
 import { padPress, unpay, usd, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
 import { busy, canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
@@ -163,6 +165,24 @@ export function moveOutFor(inKey) {
 export function onItsWayFor(owed) {
   if (!bankHere() || !st.bankSnap) return {};
   return bank.onItsWay(st.bankSnap, st.bankLinks || {}, owed, { tz: zone(), today: today(), used: held() });
+}
+// "About $412 to spend until Thursday" (session 3c) for one paycheck account's pay period `x`
+// (from Money): the bank account matched to it, less checks not taken out yet, bills still due
+// (not one her bank already shows paid), bills paid online the bank doesn't show yet (5 days at
+// most), and second tithe still to leave it. tithe: { amount, acct } from Tithes. Null on a
+// helper's phone, before a check, or when no bank account is matched to this paycheck account.
+export function spendFor(x, list, tithe = null) {
+  if (!bankHere() || !st.bankSnap || !x.d) return null;
+  const acct = bankForDeposit(x.d.id), b = acct && view().banks.find((y) => y.a.id === acct);
+  if (!b) return { none: true };
+  const hints = st.billHints || {};
+  const due = x.rows.filter((r) => r.state !== 'paid' && !(hints[r.p.id] && r.date === r.p.nextDue));
+  const since = addDays(today(), -money.ONLINE_DAYS);
+  const online = list.flatMap((p) => p.payments.filter((pay) => !pay.check && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
+  const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.amount, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), card: !!o.p.card, cardAcct: o.p.card ? bank.bankCardOf(st.bankLinks, o.p.id) : '', accts: [acct] })), { tz: zone(), skip: held() });
+  const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true }))];
+  const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
+  return { ...s, label: b.label, lost: checks.lostChecks(st.checks || [], bankChoices().map((c) => c.id)).length, titheNote: tithe && !tithe.acct && tithe.amount >= 0.01 ? tithe.amount : 0 };
 }
 export const bankName = (acct) => bankChoices().find((a) => a.id === acct)?.label || '';
 // Her second tithe accounts (Jen, Nov 29: she can mark more than one): each one's link, and (on

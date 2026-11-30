@@ -69,6 +69,16 @@ export async function autoMarkMoves() {
   if (changed) render();
 }
 afterSnapshot.push(autoMarkMoves);
+// Second tithe still to move (session 3c), for Money's "to spend": what's owed and hasn't left
+// yet, and the bank account the last move came out of ('' before Lifehack has seen one: then it
+// isn't taken off any account). Nothing is fixed as the account it comes from (Jen, Nov 29).
+export function titheStillToMove() {
+  if (!st.titheSetup || !titheAccount()) return null;
+  const owed = owedNow(), way = onItsWayFor(owed);
+  const amount = Math.round(owed.filter((p) => !way[p.payday]).reduce((t, p) => t + p.amount, 0) * 100) / 100;
+  const last = Object.values(st.titheMoves || {}).filter((m) => !m.undone && m.txOut).sort((a, b) => b.on.localeCompare(a.on))[0];
+  return { amount, acct: last?.txOut.acct || '' };
+}
 function moveCardHtml(skip = '') {
   const acct = titheAccount();
   if (!acct) return '';
