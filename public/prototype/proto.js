@@ -1059,12 +1059,12 @@ S.places = () => {
   const many = st.deposits.length > 1;
   const cardRows = st.bills.filter((b) => b.card).map((b) => { const a = bankOn ? cardBank(b) : null;
     return placeRow(`data-act="cardPage" data-id="${b.id}" data-back="places"`, b.name + (b.last4 ? ` ••${b.last4}` : ''),
-      (many ? placePill(`Paid from ${st.deposits.find((d) => d.id === b.acct)?.name || ''}`) : '') + (bankOn && !a ? placePill('Not connected to your bank', true) : ''),
+      (many ? placePill(`Paid from ${st.deposits.find((d) => d.id === b.acct)?.name || ''}`) : '') + (bankOn && !a ? placePill('No live balance linked', true) : ''),
       a ? `${usd2(a.bal)}<div class="muted small" style="font-weight:400">owed</div>` : '', a ? '' : `${esc(cardRate(b))} · due on the ${ordP(Number(b.due.slice(8)))}`);
   }).join('');
-  const others = bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)) : [];
-  const othersOpen = !!st.bankFolds['p:othercards'];
-  const otherRows = others.length ? `<button class="foldrow" data-act="bankFold" data-k="p:othercards" aria-expanded="${othersOpen}"><span><span class="title">Your bank's other cards</span><div class="muted small">${others.length} not one of your cards yet</div></span><span class="chev ${othersOpen ? 'up' : ''}">${icon('chevron')}</span></button>${othersOpen ? others.sort(byBal).map((a) => placeRow(`data-act="placeBal" data-id="${a.id}"`, a.name, placePill('Not one of your cards yet', true), usd2(a.bal))).join('') : ''}` : '';
+  // Cards her bank found that she hasn't added yet sit in the same list: to her it's one list of cards.
+  const others = bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)).sort(byBal) : [];
+  const otherRows = others.map((a) => placeRow(`data-act="cardFromBank" data-id="${a.id}"`, a.name, placePill('Needs credit limit and due date', true), usd2(a.bal))).join('');
   // Cash envelopes, second tithe first.
   const envRows = [...st.cash].sort((a, b) => (b.tithe ? 1 : 0) - (a.tithe ? 1 : 0) || a.name.localeCompare(b.name)).map((e) => placeRow(`data-act="envPage" data-id="${e.id}" data-back="places"`, e.name, e.tithe ? placePill('Second tithe') : '', usd2(envAmt(e)))).join('');
   const total = (label, v) => `<div class="kv total"><span>${label}</span><span class="money">${usd2(v)}</span></div>`;
@@ -1137,7 +1137,7 @@ S.nextPeriod = () => {
 
 // Money → Bills and cards: every bill and card, to change, or add one.
 S.bills = () => {
-  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}${b.last4 ? ` ···${esc(b.last4)}` : ''}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">Not connected to your bank</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}${b.last4 ? ` ···${esc(b.last4)}` : ''}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return shell('My bills and cards', 'bill', `<main class="screen">
     <section class="card">${mine}</section>
     <button class="btn main" data-act="billNew">${icon('plus', 24)} Add a bill</button>
@@ -1200,7 +1200,7 @@ S.cardPage = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], 'card')}` : 'No charges in the last 10 days'}</div>
       ${lim ? `<div class="progress"><span style="width:${Math.min(100, Math.round((a.bal / lim) * 100))}%"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div>` : ''}
       <span class="muted small">${esc(a.name)}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
-    : st.bankOn ? `<section class="card note stack"><strong>Not connected to your bank</strong><span class="small">Pick it from your bank's cards, so this page shows what you owe and Money can tell when its payment looks paid.</span>${pick}</section>` : ''}
+    : st.bankOn ? `<section class="card note stack"><strong>No live balance linked</strong><span class="small">Link it to your bank's card, so this page shows what you owe and Money can tell when its payment looks paid.</span>${st.cardRelink ? pick : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
       ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}
       <p class="muted small" style="margin:0.4rem 0 0">Your bank doesn't send these, so they're yours to type.</p></section>
@@ -1211,8 +1211,8 @@ S.cardPage = () => {
 
 S.cardEdit = () => {
   const c = st.kdraft;
-  return shell(c.id ? 'Change card' : 'Add a card', 'money', `<main class="screen">
-    ${c.fromBank ? '<div class="note" style="margin:0">From your bank: its name and last 4 numbers are filled in. Add the rate, due day and minimum from your statement.</div>' : ''}
+  return shell(c.id ? 'Change card' : c.fromBank ? 'Add credit limit and due date' : 'Add a card', 'money', `<main class="screen">
+    ${c.fromBank ? '<div class="note" style="margin:0">From your bank: its name and last 4 numbers are filled in. Add the credit limit, due day, rate and minimum from your statement.</div>' : ''}
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Card name</span><input class="input" id="kName" value="${esc(c.name)}" placeholder="For example Discover"></label><label class="stack" style="max-width:8rem"><span class="label">Last 4 numbers</span><input class="input" id="kLast4" inputmode="numeric" maxlength="4" value="${esc(c.last4 || '')}"></label></div>
     <p class="small muted" style="margin:0">Only the last 4 numbers, never the whole card number.</p>
     <label class="stack"><span class="label">Interest rate (APR %)</span><input class="input" inputmode="decimal" value="${c.apr ?? ''}" placeholder="For example 24.99"></label>
@@ -1224,7 +1224,7 @@ S.cardEdit = () => {
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"><span class="small muted">It's on your statement. Your bank doesn't send it.</span></label>
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" placeholder="For example DISCOVER E-PAYMENT"><span class="small muted">How the payment shows in your bank. Once the card is matched in Balances, its own payments count too.</span></label>
-    <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="${c.id ? 'cardPage' : c.fromBank ? 'balances' : 'bills'}">Cancel</button></main>`, c.id ? 'cardPage' : 'bills');
+    <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="${c.id ? 'cardPage' : c.back || (c.fromBank ? 'balances' : 'bills')}">Cancel</button></main>`, c.id ? 'cardPage' : 'bills');
 };
 
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
@@ -1326,13 +1326,13 @@ S.balances = () => {
       ${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(a.bal)} at the bank · ${usd2(ckOn(a.id))} in checks not taken out yet</div>` : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}
-      ${a.kind === 'card' && linkTo(a) && !mineC ? '<div class="small" style="color:var(--amber)">Not one of your cards yet</div>' : ''}</button>
+      ${a.kind === 'card' && linkTo(a) && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Fix it</button></div>` : ''}
       ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
         ${a.kind === 'card' && mineC ? `<p class="muted small" style="margin:0.5rem 0 0">${st.bankLink[a.id]?.auto ? `Matched to your ${esc(mineC.name)} by its last 4 numbers. ` : ''}Its rate, due day, minimum and credit limit are on its page.</p>
           <button class="btn2" data-act="cardPage" data-id="${mineC.id}" style="margin-top:0.4rem">Open ${esc(mineC.name)}</button>`
-        : a.kind === 'card' ? `<button class="btn" data-act="cardFromBank" data-id="${a.id}" style="margin-top:0.5rem">${icon('plus', 20)} Add it to my cards</button>
-          <p class="muted small" style="margin:0.3rem 0 0">Its name and last 4 numbers are filled in. You add the rate, due day and minimum.</p>
+        : a.kind === 'card' ? `<button class="btn" data-act="cardFromBank" data-id="${a.id}" style="margin-top:0.5rem">${icon('plus', 20)} Add credit limit and due date</button>
+          <p class="muted small" style="margin:0.3rem 0 0">Its name and last 4 numbers are filled in. You add the credit limit, due day, rate and minimum.</p>
           <label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
           <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (lim ? String(lim) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${a.id}">Save</button></div>
           <span class="muted small">Your bank doesn't send it, so type it from your statement. Leave it empty to take it off. It moves to the card when you add it to your cards.</span></label>` : ''}
@@ -1349,7 +1349,7 @@ S.balances = () => {
     <span class="money">${usd(total)}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to match</span>` : ''}</button>`;
   const chip = (id, v, l, g = '') => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="${esc(g)}">${esc(l)}</button>`;
   const askCard = !ask ? '' : ask.kind === 'card' ? `<section class="card note stack"><strong>Which card is this? ${esc(ask.name)}</strong><span class="small">Pick it once. Then Money can tell when its payment looks paid.</span>
-      <div class="chips">${st.bills.filter((b) => b.card && !cardBank(b)).map((b) => chip(ask.id, b.name, b.name)).join('')}<button class="chip" data-act="cardFromBank" data-id="${ask.id}">+ Add it to my cards</button>${chip(ask.id, 'card', 'Not one of my cards')}${chip(ask.id, 'bank', "It's a bank account")}</div>
+      <div class="chips">${st.bills.filter((b) => b.card && !cardBank(b)).map((b) => chip(ask.id, b.name, b.name)).join('')}<button class="chip" data-act="cardFromBank" data-id="${ask.id}">+ Add credit limit and due date</button>${chip(ask.id, 'card', 'Not one of my cards')}${chip(ask.id, 'bank', "It's a bank account")}</div>
       <span class="small muted">Cards whose last 4 numbers match one of yours are matched by themselves, with no question.</span></section>`
     : `<section class="card note stack"><strong>What is this account? ${esc(ask.name)}</strong>
       <p class="label" style="margin:0">My paycheck goes here</p><div class="chips">${st.deposits.map((d) => chip(ask.id, d.name, d.name)).join('')}</div>
@@ -2870,10 +2870,10 @@ root.addEventListener('click', (e) => {
       const b = st.bills.find((x) => x.id === st.cardId), was = cardBank(b);
       if (was) st.bankLink[was.id] = { to: 'card' };
       if (d.a) st.bankLink[d.a] = { to: b.name };
-      st.cardRelink = false; toast(d.a ? `Connected to ${BANKS.find((x) => x.id === d.a).name}.` : 'Not connected to your bank now.'); return render();
+      st.cardRelink = false; toast(d.a ? `Connected to ${BANKS.find((x) => x.id === d.a).name}.` : 'No live balance linked now.'); return render();
     }
     // Add it to my cards (session 3a): the bank's name and last 4 filled in, its limit carried over.
-    case 'cardFromBank': { const a = BANKS.find((x) => x.id === d.id); st.kdraft = { name: a.name.replace(/\s*••\d{4}$/, ''), last4: (/(\d{4})$/.exec(a.name) || [])[1] || '', limit: st.bankLink[a.id]?.limit, acct: 'b', fromBank: a.id }; return go('cardEdit'); }
+    case 'cardFromBank': { const a = BANKS.find((x) => x.id === d.id); st.kdraft = { name: a.name.replace(/\s*••\d{4}$/, ''), last4: (/(\d{4})$/.exec(a.name) || [])[1] || '', limit: st.bankLink[a.id]?.limit, acct: 'b', fromBank: a.id, back: st.screen === 'places' ? 'places' : null }; return go('cardEdit'); }
     case 'kAcct': st.kdraft.acct = d.v; return render();
     case 'kSave': {
       const k = st.kdraft;

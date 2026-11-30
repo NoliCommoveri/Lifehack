@@ -138,7 +138,7 @@ export function billsHtml() {
   const s = st.settings.pay;
   const mine = [...(st.bills || []).map((r) => ({ r, t: 'bill' })), ...(st.cards || []).map((r) => ({ r, t: 'card' }))].sort((a, b) => a.r.data.name.localeCompare(b.r.data.name));
   return `<main class="screen">
-    <section class="card">${mine.length ? mine.map(({ r, t }) => { const d = r.data, row = t === 'card' ? bankCardRow(r.id) : null; return `<button class="evrow" data-act="${t === 'bill' ? 'billEdit' : 'cardPage'}" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${t === 'card' && d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${t === 'bill' ? `${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}` : `Card · ${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}`}${multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : ''}</div>${t === 'card' && bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">Not connected to your bank</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
+    <section class="card">${mine.length ? mine.map(({ r, t }) => { const d = r.data, row = t === 'card' ? bankCardRow(r.id) : null; return `<button class="evrow" data-act="${t === 'bill' ? 'billEdit' : 'cardPage'}" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${t === 'card' && d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${t === 'bill' ? `${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}` : `Card · ${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}`}${multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : ''}</div>${t === 'card' && bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
       : '<p class="muted" style="margin:0">No bills yet.</p>'}</section>
     ${canEdit() ? `<button class="btn main" data-act="billNew">${icon('plus', 24)} Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button>` : ''}
     <p class="muted small">Add each one once, with when it's due, and Lifehack keeps the next due date.</p></main>`;
@@ -160,7 +160,7 @@ export function cardPageHtml() {
       <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}`)(txText(x.last, 'card')) : 'No charges in the last 10 days'}</div>
       ${lim ? `<div class="progress" role="img" aria-label="${Math.min(100, Math.round((owed / lim) * 100))}% of the limit used"><span style="width:${Math.min(100, Math.round((owed / lim) * 100))}%"></span></div><div class="muted small">${esc(usd(owed))} of ${esc(usd(lim))} · ${lim - owed >= 0 ? `${esc(usd(lim - owed))} left` : `${esc(usd(owed - lim))} over`}</div>` : ''}
       <span class="muted small">${esc(x.label)}${x.link?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
-    : bankHere() && st.bankSnap ? `<section class="card note stack"><strong>Not connected to your bank</strong><span class="small">Pick it from your bank's cards, so this page shows what you owe and Money can tell when its payment looks paid.</span>${free.length ? pick : '<span class="small">None of your bank\'s cards are free to pick.</span>'}</section>` : ''}
+    : bankHere() && st.bankSnap ? `<section class="card note stack"><strong>No live balance linked</strong><span class="small">Link it to your bank's card, so this page shows what you owe and Money can tell when its payment looks paid.</span>${st.cardRelink ? (free.length ? pick : '<span class="small">None of your bank\'s cards are free to pick.</span>') : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
       ${kv('Interest rate', esc(money.rateText(c)))}${kv('Payment due', `on the ${esc(c.dueDay === -1 ? 'last day' : ordinal(c.dueDay))}`)}${kv('Minimum', esc(usd(c.minPayment)))}${c.plannedPayment != null ? kv('You plan to pay', esc(usd(c.plannedPayment))) : ''}${kv('Credit limit', lim ? esc(usd(lim)) : '<span class="muted">Not typed in</span>')}${multiAccounts() ? kv('Paid from', esc(depositFor(s, c.accountId).name)) : ''}
       <p class="muted small" style="margin:0.4rem 0 0">Your bank doesn't send these, so they're yours to type.</p></section>
@@ -307,7 +307,7 @@ export function cardEditHtml() {
   const field = (k, label, attrs = '') => `<label class="stack" style="flex:1"><span class="label">${label}</span><input class="input" data-kf="${k}" value="${esc(d[k] ?? '')}" autocomplete="off" ${attrs}></label>`;
   const dayOpts = Array.from({ length: 28 }, (_, i) => i + 1).concat([-1]).map((n) => `<option value="${n}" ${n === Number(d.dueDay) ? 'selected' : ''}>${n === -1 ? 'Last day of the month' : 'The ' + ordinal(n)}</option>`).join('');
   return `<main class="screen">
-    ${d.fromBank ? '<div class="note" style="margin:0">From your bank: its name and last 4 numbers are filled in. Add the rate, due day and minimum from your statement.</div>' : ''}
+    ${d.fromBank ? '<div class="note" style="margin:0">From your bank: its name and last 4 numbers are filled in. Add the credit limit, due day, rate and minimum from your statement.</div>' : ''}
     <div class="row" style="flex-wrap:nowrap">${field('name', 'Card name', 'placeholder="For example Discover"')}${field('last4', 'Last 4 numbers', 'inputmode="numeric" maxlength="4" style="max-width:8rem"')}</div>
     <p class="small muted" style="margin:0">Only the last 4 numbers, never the whole card number.</p>
     ${field('apr', 'Interest rate (APR %)', 'inputmode="decimal" placeholder="For example 24.99"')}
@@ -466,7 +466,7 @@ export async function moneyAction(act, b) {
     case 'cardLink': {
       await linkCard(st.cardId, d.v || '');
       st.cardRelink = false;
-      toast(d.v ? `Connected to ${freeBankCards(st.cardId).find((a) => a.id === d.v)?.label || 'that card'}.` : 'Not connected to your bank now.');
+      toast(d.v ? `Connected to ${freeBankCards(st.cardId).find((a) => a.id === d.v)?.label || 'that card'}.` : 'No live balance linked now.');
       render(); return true;
     }
     case 'cardDelete': {
@@ -500,7 +500,7 @@ export const section = {
     paycheck: { tab: 'more', draw: () => withMenu('I got paid', 'money', paycheckHtml(), st.pcBack || 'money') },
     billPay: { tab: 'more', draw: () => withMenu('Paid', 'bill', billPayHtml(), 'money') },
     billEdit: { tab: 'more', draw: () => withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), 'bills') },
-    cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : 'Add a card', 'money', cardEditHtml(), cardBack()) },
+    cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : st.kdraft?.fromBank ? 'Add credit limit and due date' : 'Add a card', 'money', cardEditHtml(), cardBack()) },
     cardPage: { tab: 'more', draw: () => withMenu((st.cards || []).find((x) => x.id === st.cardId)?.data.name || 'Card', 'bill', cardPageHtml(), 'bills') },
     bills: { tab: 'more', draw: () => withMenu('My bills and cards', 'bill', billsHtml(), 'money') },
     payoff: { tab: 'more', draw: () => withMenu('Payoff', 'card', payoffPageHtml(), 'money') },

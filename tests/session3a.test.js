@@ -188,7 +188,16 @@ test('My bills and cards: each card opens its page, with the bank\'s numbers nex
   reset({ cards: [k, v], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1', auto: true } } });
   const list = moneyS.billsHtml();
   assert.match(list, /data-act="cardPage" data-id="k1"[\s\S]*\$1,273(\.80)?<\/span> owed/, 'pending charges count in what she owes, as on Balances');
-  assert.match(list, /data-act="cardPage" data-id="k2"[\s\S]*Not connected to your bank/);
+  assert.match(list, /data-act="cardPage" data-id="k2"[\s\S]*No live balance linked/);
+  // Jen, Nov 30: her card with no live balance says so on its page, with Link live balance; the
+  // bank's cards to pick from show only after she taps it.
+  st.cardId = 'k2'; st.cardRelink = false;
+  const k2 = moneyS.cardPageHtml();
+  assert.match(k2, /No live balance linked[\s\S]*data-act="cardRelink"[^>]*>Link live balance/);
+  assert.doesNotMatch(k2, /data-act="cardLink"/);
+  st.cardRelink = true;
+  assert.match(moneyS.cardPageHtml(), /data-act="cardLink"/);
+  st.cardRelink = false;
   st.cardId = 'k1';
   const h = moneyS.cardPageHtml().replace(/\s+/g, ' ');
   assert.match(h, /From your bank[\s\S]*Owed<\/span><span class="money">\$1,273\.80/);
@@ -200,7 +209,7 @@ test('My bills and cards: each card opens its page, with the bank\'s numbers nex
   // A helper's phone: what she typed only.
   st.helper = true; st.bankSnap = null;
   const hh = moneyS.cardPageHtml();
-  assert.doesNotMatch(hh, /From your bank|Not connected/);
+  assert.doesNotMatch(hh, /From your bank|No live balance/);
   assert.match(hh, /Your details/);
 });
 
@@ -211,7 +220,8 @@ test('Balances: a bank card that matches by its last 4 is linked with no questio
   assert.equal(st.bankLinks.dc.auto, true);
   st.bankOpen = 'co';
   const h = balancesS.balancesHtml();
-  assert.match(h, /Not one of your cards yet/);
+  assert.match(h, /Needs credit limit and due date/);
+  assert.match(h, /Add credit limit and due date/);
   assert.match(h, /data-act="cardFromBank" data-id="co"/);
   st.bankOpen = 'dc';
   assert.match(balancesS.balancesHtml(), /Matched to your Discover by its last 4 numbers[\s\S]*data-act="cardPage" data-id="k1"/);

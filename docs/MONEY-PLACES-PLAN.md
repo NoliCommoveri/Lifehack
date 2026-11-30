@@ -20,8 +20,8 @@
 
 **Cards:**
 - "Owed on cards" total.
-- Her cards, each with what she owes from her bank, and **Paid from Wells Fargo checking** when her pay goes to more than one account. A card not matched to her bank says **Not connected to your bank**, with its rate and due day instead.
-- **Your bank's other cards** folds away at the bottom: cards her bank found that aren't hers yet, each **Not one of your cards yet**.
+- One list of cards. Each shows what she owes from her bank, and **Paid from Wells Fargo checking** when her pay goes to more than one account. A card with no live balance linked says **No live balance linked**, with its rate and due day instead.
+- A card her bank found that she hasn't added yet is in the same list, saying **Needs credit limit and due date** (Jen, Nov 30: she shouldn't have to know there are two lists behind it). Tapping it opens **Add credit limit and due date**, with its name and last 4 filled in.
 
 **Cash envelopes:**
 - "Cash" total, then each envelope with what's in it, second tithe first, marked **Second tithe**.
@@ -38,7 +38,8 @@ At the bottom: **Add a card** and **Add an envelope** (the same forms as today).
 - **A paycheck account not connected** opens a page with how much of each paycheck goes there and when, **Which bank account is this?** (her free bank accounts as buttons), and its bills.
 - **A card** opens its card page (session 3a). Back returns to the list.
 - **An envelope** opens its envelope page (session 1). Back returns to the list.
-- **One of your bank's other cards** opens it on Balances, where **Add it to my cards** already is.
+- **A card that needs a credit limit and due date** opens **Add credit limit and due date**.
+- On a card's page, **No live balance linked** has **Link live balance** (her banks connected only).
 
 ## How it's saved: nothing new
 
@@ -49,7 +50,7 @@ Every label the list shows is already saved somewhere, so the list is put togeth
 | Her paycheck accounts, their amount and day | The pay schedule (Where it goes) |
 | Paycheck goes here, Second tithe, her own labels | The bank link for that bank account (the same one Balances writes) |
 | Bills come out of here | Each bill's and card's Paid from |
-| Her cards and which bank card each one is | Her cards, and the bank link (session 3a) |
+| Her cards, which live balance each one has, and the ones needing a credit limit and due date | Her cards, and the bank link (session 3a) |
 | Envelopes, their cash, Second tithe | The envelopes and their history (session 1) |
 | Balances | The latest bank check, kept in memory only |
 

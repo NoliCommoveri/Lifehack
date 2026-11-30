@@ -239,14 +239,14 @@ function rowHtml(x) {
     ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} at the bank · ${esc(usd2(owe))} in checks not taken out yet</div>` : ''}
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div>${limitBar(x)}
-    ${x.kind === 'card' && x.matched && !x.card ? '<div class="small" style="color:var(--amber)">Not one of your cards yet</div>' : ''}</button>
+    ${x.kind === 'card' && x.matched && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'This bank needs a look.')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Fix it</button></div>` : ''}
     ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
       ${x.kind === 'card' && x.card ? `<p class="muted small" style="margin:0.5rem 0 0">${x.link?.auto ? `Matched to your ${esc(x.card.data.name)} by its last 4 numbers. ` : ''}Its rate, due day, minimum and credit limit are on its page.</p>
         <button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}" style="margin-top:0.4rem">Open ${esc(x.card.data.name)}</button>`
-      : x.kind === 'card' ? `${canEdit() ? `<button class="btn" data-act="cardFromBank" data-id="${esc(x.a.id)}" style="margin-top:0.5rem">${icon('plus', 20)} Add it to my cards</button>
-        <p class="muted small" style="margin:0.3rem 0 0">Its name and last 4 numbers are filled in. You add the rate, due day and minimum.</p>` : ''}
+      : x.kind === 'card' ? `${canEdit() ? `<button class="btn" data-act="cardFromBank" data-id="${esc(x.a.id)}" style="margin-top:0.5rem">${icon('plus', 20)} Add credit limit and due date</button>
+        <p class="muted small" style="margin:0.3rem 0 0">Its name and last 4 numbers are filled in. You add the credit limit, due day, rate and minimum.</p>` : ''}
         <label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
         <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" autocomplete="off" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (x.limit ? String(x.limit) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${esc(x.a.id)}">Save</button></div>
         <span class="muted small">Your bank doesn't send it, so type it from your statement. Leave it empty to take it off. It moves to the card when you add it to your cards.</span></label>` : ''}
@@ -268,7 +268,7 @@ function askHtml(x) {
   if (x.kind === 'card') {
     return `<section class="card note stack"><strong>Which card is this? ${esc(x.label)}</strong>
       <span class="small">Pick it once. Then Money can tell when its payment looks paid.</span>
-      <div class="chips">${cards.filter((c) => !bank.bankCardOf(st.bankLinks, c.id)).map((c) => chip('card:' + c.id, c.data.name + (c.data.last4 ? ` ··· ${c.data.last4}` : ''))).join('')}${canEdit() ? `<button class="chip" data-act="cardFromBank" data-id="${esc(x.a.id)}">+ Add it to my cards</button>` : ''}${chip('card', 'Not one of my cards')}${chip('bank', "It's a bank account")}</div>
+      <div class="chips">${cards.filter((c) => !bank.bankCardOf(st.bankLinks, c.id)).map((c) => chip('card:' + c.id, c.data.name + (c.data.last4 ? ` ··· ${c.data.last4}` : ''))).join('')}${canEdit() ? `<button class="chip" data-act="cardFromBank" data-id="${esc(x.a.id)}">+ Add credit limit and due date</button>` : ''}${chip('card', 'Not one of my cards')}${chip('bank', "It's a bank account")}</div>
       <span class="small muted">Cards whose last 4 numbers match one of yours are matched by themselves, with no question.</span></section>`;
   }
   const naming = st.bankGroupFor === x.a.id;
