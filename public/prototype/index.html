@@ -4444,9 +4444,27 @@ function fiCourseHtml(v, cx) {
   return `<main class="screen">
     <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div></div>
       ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
-      ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}</section>
+      ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}
+      ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
       return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
+}
+// Log whole course completed (Jen, Nov 30): asks once whether she wants to put in the day she
+// finished each class; No logs them all as today. Classes she already logged stay as they are.
+const fiUnwatched = (cx, course) => course.classes.filter((k) => !fiStatus(cx, course, k.n).done);
+function fiLogAllH(v, c, cx) {
+  const todo = fiUnwatched(cx, c), n = todo.length;
+  if (!n) return '';
+  const cls = (x) => `${x} class${x === 1 ? '' : 'es'}`;
+  if (!v.logAll) return `<button class="btn2" data-act="fiLogAll" data-id="${escH(c.id)}">${icon('check', 20)} Log whole course completed</button><span class="muted small">Marks the ${n === c.classes.length ? cls(n) : `${cls(n)} you haven’t logged yet`} as watched.</span>`;
+  if (v.logAll === 'ask') return `<div class="note stack" style="margin:0"><strong>Would you like to put in the day you finished each class?</strong>
+    <button class="btn2" data-act="fiLogDays">Yes, add the days</button><button class="btn2" data-act="fiLogSave">No, log them all as today</button><button class="btn2" data-act="fiLogCancel">Cancel</button></div>`;
+  const days = v.logDays || {};
+  return `<div class="note stack" style="margin:0"><strong>The day you finished each class</strong>
+    ${todo.map((k) => `<label class="stack"><span class="label">Class ${k.n} · ${escH(sd.passagesText(k.passages) || 'Background')}</span><input class="input" type="date" data-fiday="${k.n}" value="${escH(days[k.n] || cx.today)}" max="${escH(cx.today)}"></label>`).join('')}
+    <span class="muted small">Today, or an earlier day.</span>
+    ${v.logMsg ? `<p class="bad" style="margin:0">${escH(v.logMsg)}</p>` : ''}
+    <button class="btn main" data-act="fiLogSave">${icon('check', 22)} Log ${cls(n)}</button><button class="btn2" data-act="fiLogCancel">Cancel</button></div>`;
 }
 // FI's list now says … (B3): under the class's row, once, with Use these verses and Keep mine.
 function fiChangedH(e, k) {
@@ -4970,6 +4988,7 @@ function studyInput(e, io) {
   if (s.sCong && ds.cgf) { s.sCong[ds.cgf] = t.value; return true; }
   if (t.id === 'sSearch') { const v = (s.sv ||= {}), kind = { studySermons: 'sermon', studyClasses: 'fi' }[s.screen] || null; v[qKey({ kind })] = t.value; v.listN = 10; box('sFound', studyFoundHtml({ ...v, kind }, studyCx(io))); return true; }
   if (t.id === 'prFrom' || t.id === 'prTo') { (s.prv ||= {})[t.id === 'prFrom' ? 'from' : 'to'] = t.value; return true; }
+  if (ds.fiday && s.fiv?.logDays) { s.fiv.logDays[ds.fiday] = t.value; return true; }
   if (t.id === 'fiSearch') { s.fiv.q = t.value; io.render(); document.getElementById('fiSearch')?.focus(); return true; }
   if (t.id === 'spSearch') { (s.spv ||= {}).q = t.value; box('spFound', speakersFoundHtml({ tab: s.spv.tab || 'speakers', q: t.value }, studyCx(io))); return true; }
   return false;
@@ -5024,9 +5043,9 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep'];
+const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 async function studyAct(act, d, io) {
@@ -5207,7 +5226,7 @@ async function studyAct(act, d, io) {
     // FI's class list (B3).
     case 'fiOpen': s.fiv = { from: d.from || 'list', testament: s.fiv?.testament || 'ot', q: '' }; io.go('studyFi'); return true;
     case 'fiT': s.fiv.testament = d.t; io.render(); return true;
-    case 'fiCourse': s.fiv.course = d.id; s.fiv.back = null; io.go('studyFiCourse'); return true;
+    case 'fiCourse': s.fiv.course = d.id; s.fiv.back = null; s.fiv.logAll = null; io.go('studyFiCourse'); return true;
     // Next: class 6 on FI classes: the course's page, its back arrow to FI classes.
     case 'fiNext': s.fiv = { from: 'list', testament: s.fiv?.testament || 'ot', q: '', course: d.id, back: 'studyClasses' }; io.go('studyFiCourse'); return true;
     // FI's list now says … : Use these verses (with Undo), or Keep mine (never asked again for these).
@@ -5244,6 +5263,32 @@ async function studyAct(act, d, io) {
       }
       io.go('studyPlan');
       io.undo(`Added ${left.length} ${c.title} class${left.length === 1 ? '' : 'es'} to your plan.`, async () => { for (const id of ids) await io.remove('study', id); io.render(); });
+      return true;
+    }
+    // Log whole course completed: ask about days, then every class she hasn't logged is marked
+    // watched (a planned one moves off her plan). One Undo puts it all back.
+    case 'fiLogAll': Object.assign(s.fiv, { logAll: 'ask', logDays: {}, logMsg: '' }); io.render(); return true;
+    case 'fiLogDays': s.fiv.logAll = 'days'; io.render(); return true;
+    case 'fiLogCancel': Object.assign(s.fiv, { logAll: null, logDays: {}, logMsg: '' }); io.render(); return true;
+    case 'fiLogSave': {
+      const c = fiList.find((x) => x.id === s.fiv.course); if (!c) return true;
+      const todo = fiUnwatched(studyCx(io), c); if (!todo.length) return true;
+      const asked = s.fiv.logAll === 'days', days = s.fiv.logDays || {}, now = Date.now(), out = [];
+      for (const k of todo) {
+        const day = (asked && days[k.n]) || io.today(), plan = fiStatus(studyCx(io), c, k.n).planned;
+        const f2 = plan ? { ...formFromEntry(plan), status: 'done', done: day } : (() => { const x = newForm('fi', io.today()); fillFromFi(x, c, k); return { ...x, status: 'done', done: day }; })();
+        const r = sd.cleanEntry(f2, io.today());
+        if (r.error) { s.fiv.logMsg = `Class ${k.n}: ${r.error}`; io.render(); return true; }
+        out.push([plan, plan ? { ...plan.data, ...r.entry } : { ...r.entry, at: now + k.n }]);
+      }
+      const back = [];
+      for (const [plan, data] of out) back.push([plan && { id: plan.id, data: plan.data }, await io.save('study', plan?.id || null, data)]);
+      Object.assign(s.fiv, { logAll: null, logDays: {}, logMsg: '' });
+      io.render();
+      io.undo(`Logged ${todo.length} ${c.title} class${todo.length === 1 ? '' : 'es'} as watched.`, async () => {
+        for (const [plan, id] of back) { if (plan) await io.save('study', plan.id, plan.data); else await io.remove('study', id); }
+        io.render();
+      });
       return true;
     }
     // Speakers.
