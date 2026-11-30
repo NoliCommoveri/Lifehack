@@ -97,6 +97,8 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **My bills and cards** (Money → **Bills and cards**): every bill and card, tap a bill to change it, or **Add a bill** and **+ Add a card**. Saving or deleting a bill comes back to this list.
 - **No payment due on a card she owes nothing on** (version 0.24.2, Jen, Nov 30): when her bank says a card's balance is $0 (or a credit), its minimum doesn't show as a bill on Money, the calendar or "to spend", and its page says **No payment due**. Owing less than the minimum, the payment shown is what she owes. A due date that passes while she owes nothing moves to next month by itself, so it never comes back as past due. On a helper's phone, or a card with no live balance linked, the minimum shows as before.
 - **Bills she marks paid after the bank already took them out** (version 0.24.2, Jen, Nov 30): "paid online, not at the bank yet" now finds a payment that left her bank up to 10 days before she marked it, so catching up never counts a bill twice in "to spend".
+- **My money places** (version 0.25.0, Jen OK'd Nov 30): a wide tile on Money ("5 accounts · 3 cards · 2 envelopes") opens one list of every bank account, card and cash envelope, with what each is for: **Paycheck goes here** and how many bills come out of it, **Second tithe**, or her label (Savings, Not in use…), with **In the bank**, **Owed on cards** and **Cash** totals. A paycheck account with no bank account matched says **Not connected to your bank**; tap it for **Which bank account is this?**, its bills and **Change pay schedule**. Tap a bank account for what's in it, **What kind of bank account is this?** (the same answer Balances and the pay schedule show), the bills that come out of it, and **See its charges and checks**. Tap a card or envelope for its own page; Back comes back to the list. Cards her bank found that she hasn't added say **Needs credit limit and due date**. **Add a card** and **Add an envelope** at the bottom. On Jen's phone: her paycheck accounts, what she typed for her cards, and her envelopes, never a balance.
+- **Moving a paycheck account to another bank account** (version 0.25.0): **An account I get paychecks in** lists every paycheck account. One already on another bank account says so, and picking it moves it there (one bank account per paycheck account).
 - **Money's words** (version 0.24.1, Jen, Nov 30): plain banking words (Outstanding and Cleared checks, Account, Payment found, Deposit found, Change account type, Link to app record, Reconnect, Count cash, Edit envelope, Collapse), no instructions on what to tap and no explanations of the obvious; one line at the bottom of Money: "Estimates for planning, not financial advice."
 - **My bills and cards in two lists** (version 0.24.1, Jen, Nov 30): **Bills** with **Add a bill**, then **Cards** with **Add a card**. With her banks connected, a card her bank found that she hasn't added is in the Cards list, saying **Needs credit limit and due date**. After she adds its details she goes back to the screen she came from (My bills and cards or Balances).
 - **One card, one page** (version 0.22.0): tapping a card opens its page: what her bank says (owed, pending, last charge, how much of the limit is used), read from the latest check and never copied onto the card, next to what she typed (rate, due day, minimum, **credit limit**, which now lives on the card). **Change details** and **Change which bank card this is**. With her banks connected, a card with no live balance linked says **No live balance linked** in My bills and cards, and its page has **Link live balance** (version 0.24.1, Jen, Nov 30).
@@ -156,6 +158,15 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **Desserts for next door:** each dessert in **Desserts I make** can **Link a recipe**, then shows **See the recipe**.
 - A helper's phone in **Make changes** can add to her list, change stores and add recipes; each change shows in her Activity.
 
+### My Collection (version 0.26.0, `docs/COLLECTION-PLAN.md`, Jen, Nov 29 and 30)
+
+- **More → My Collection:** everything she owns, by name, with photos, so in the store she can check whether she already has something. It's saved on her phones, so it works with no signal.
+- **Search:** type a name at the top and the list narrows as she types, by name, tag, where she bought it or note. Each row has a small picture, its tags, "Bought 03/12/2026 · Hobby Lobby", Done or Not done yet for kits, and **See photos**. Nothing found says **Not in your collection yet** with **Add it**, the name already in.
+- **Add something** (also **Add → Something I bought**): a name, a **Finished photo** and an **In the box photo** (camera or gallery, both optional), **Bought** (today unless changed), **Purchased from** (optional, with places she's typed before one tap away), tags, and under **More**: For, Price and Note. Kits also have **Done?** with the day she finished. Saving something with the same or nearly the same name asks first: "Raptor Roar is already in your collection (bought 11/20/2026). Add another anyway?" Save and Delete have Undo.
+- **Buckets:** tiles with how many are in each. A bucket shows everything with any of its tags, so one thing can be in several buckets and changing it once changes it everywhere. A bucket is **Plain** or **Kit**; Kit buckets have Done and **Not done yet**. **Book Nooks** is there from the start. **New bucket** and **Change bucket**: name, kind, tags, color, and Move earlier or later.
+- **Tags:** Book, Book Nook, Toy, Electronic, Plushy, Dinosaur, Minecraft and Gift to start. **New tag** suggests names from her Contacts; a name tag from a contact follows that contact's name. Rename, merge two, or delete one (it comes off everything).
+- **Print this bucket:** what she's looking at in a bucket (Not done yet, or what she searched), one block per thing with its small picture and details, then **Print or save as PDF**.
+
 ### Phase 9 (bank balances)
 
 Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances" below); until it's there, Balances says "Bank balances aren't set up yet."
@@ -183,8 +194,8 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3a. Mark a bill or first tithe paid by check; cards matched to her bank by their last 4 numbers, one page per card; payoff from the real card balance (version 0.22.0).
   3b. Second tithe matched as it leaves one bank and arrives at the other; the tithe calculator counts only paychecks (version 0.23.0).
   3c. What she can spend in each account until its next money (version 0.24.0).
-  3d. All her accounts, cards and envelopes in one list, with what each is for (`docs/MONEY-PLACES-PLAN.md`; its screens are in the prototype, waiting for Jen's OK).
-  4. My Collection: items with photos, buckets, tags, search in the store.
+  3d. All her accounts, cards and envelopes in one list, with what each is for (version 0.25.0, `docs/MONEY-PLACES-PLAN.md`).
+  4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF (version 0.26.0).
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
   7. Paid with on every expense; Money at a glance.
@@ -196,7 +207,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 30, version 0.24.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 30, version 0.26.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
 
 ## Tests
 

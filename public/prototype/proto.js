@@ -46,6 +46,7 @@ const TYPES = [
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
   { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
+  { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
 ];
 // Bible study: every book with its chapter count.
 const OT = [['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4], ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13], ['Esther', 10], ['Job', 42], ['Psalms', 150], ['Proverbs', 31], ['Ecclesiastes', 12], ['Song of Solomon', 8], ['Isaiah', 66], ['Jeremiah', 52], ['Lamentations', 5], ['Ezekiel', 48], ['Daniel', 12], ['Hosea', 14], ['Joel', 3], ['Amos', 9], ['Obadiah', 1], ['Jonah', 4], ['Micah', 7], ['Nahum', 3], ['Habakkuk', 3], ['Zephaniah', 3], ['Haggai', 2], ['Zechariah', 14], ['Malachi', 4]];
@@ -1022,7 +1023,7 @@ S.money = () => {
   </main>`, 'more');
 };
 
-// My money places (session 3d, docs/MONEY-PLACES-PLAN.md, for Jen to OK): every bank account,
+// My money places (session 3d, docs/MONEY-PLACES-PLAN.md, Jen OK'd Nov 30): every bank account,
 // card and envelope in one list, with what each one is for. Built each time from what's already
 // saved (the pay schedule, the bank links, her cards, her envelopes). Nothing is copied into a new
 // list, so it can't drift: "Paycheck goes here" set here, on Balances or on the pay schedule is
@@ -1031,14 +1032,16 @@ const placePill = (t, warn = false) => `<span class="small" style="display:block
 const placeHer = () => !st.placesHelper;
 const placeBanks = () => (placeHer() && st.bankOn ? bankShown().filter((a) => a.kind === 'bank') : []);
 const depOf = (a) => st.deposits.find((d) => d.name === linkTo(a));
-const billsFrom = (depId) => st.bills.filter((b) => b.acct === depId);
+const billsFrom = (depId) => st.bills.filter((b) => b.acct === depId).sort((x, y) => x.name.localeCompare(y.name));
 const billsPill = (depId) => { const n = billsFrom(depId).length; return n ? placePill(`${n} bill${n === 1 ? '' : 's'} come${n === 1 ? 's' : ''} out of here`) : ''; };
 function bankPills(a) {
   const dep = depOf(a), g = st.bankLink[a.id]?.group;
   return (dep ? placePill('Paycheck goes here') + billsPill(dep.id) : '') + (linkTo(a) === 'tithe' ? placePill('Second tithe') : '') + (g ? placePill(g) : '');
 }
+// The tile counts what the list shows: bank accounts (and paycheck accounts not connected), every card, envelopes.
 function placesSub() {
-  const n = placeBanks().length || st.deposits.length, c = st.bills.filter((b) => b.card).length, e = st.cash.length;
+  const banks = placeBanks(), notCon = st.deposits.filter((d) => !banks.some((x) => linkTo(x) === d.name));
+  const n = banks.length + notCon.length, c = st.bills.filter((b) => b.card).length + (placeHer() && st.bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)).length : 0), e = st.cash.length;
   return `${n} account${n === 1 ? '' : 's'} · ${c} card${c === 1 ? '' : 's'} · ${e} envelope${e === 1 ? '' : 's'}`;
 }
 const placeRow = (attrs, name, pills, right = '', sub = '') => `<button class="evrow" ${attrs}><span class="what" style="flex:1;min-width:0">${esc(name)}${sub ? `<div class="muted small" style="font-weight:400">${sub}</div>` : ''}${pills ? `<div style="margin-top:0.15rem">${pills}</div>` : ''}</span>${right ? `<span class="money" style="text-align:right">${right}</span>` : ''}<span class="chev">${icon('chevron')}</span></button>`;
@@ -1059,7 +1062,7 @@ S.places = () => {
   const bk = bankTotals();
   // Cards: hers, with what she owes from her bank (her phone) or what she typed (Jen's phone).
   const many = st.deposits.length > 1;
-  const cardRows = st.bills.filter((b) => b.card).map((b) => { const a = bankOn ? cardBank(b) : null;
+  const cardRows = st.bills.filter((b) => b.card).sort((x, y) => x.name.localeCompare(y.name)).map((b) => { const a = bankOn ? cardBank(b) : null;
     return placeRow(`data-act="cardPage" data-id="${b.id}" data-back="places"`, b.name + (b.last4 ? ` ••${b.last4}` : ''),
       (many ? placePill(`Paid from ${st.deposits.find((d) => d.id === b.acct)?.name || ''}`) : '') + (bankOn && !a ? placePill('No live balance linked', true) : ''),
       a ? `${usd2(a.bal)}<div class="muted small" style="font-weight:400">owed</div>` : '', a ? '' : `${esc(cardRate(b))} · due on the ${ordP(Number(b.due.slice(8)))}`);
@@ -1076,8 +1079,8 @@ S.places = () => {
       ${her ? (st.bankOn ? '' : `<p class="muted small" style="margin:0.4rem 0 0">Connect your banks to see every account here with its balance.</p><button class="btn2" data-go="balances" style="margin-top:0.4rem">Connect my banks</button>`) : '<p class="muted small" style="margin:0.4rem 0 0">Her other bank accounts and every balance show only on her own phones.</p>'}</section>
     <section class="card"><p class="label">Cards</p>${bankOn ? total('Owed on cards', bk.owed) : ''}${cardRows || '<p class="muted" style="margin:0">No cards yet.</p>'}${otherRows}</section>
     <section class="card"><p class="label">Cash envelopes</p>${st.cash.length ? total('Cash', cashTotalP()) : ''}${envRows || '<p class="muted" style="margin:0">No envelopes yet.</p>'}</section>
-    ${her ? `<div class="row"><button class="btn2" style="flex:1" data-act="cardNew">${icon('plus', 20)} Add a card</button><button class="btn2" style="flex:1" data-act="envOpen">${icon('plus', 20)} Add an envelope</button></div>` : ''}
-    <p class="muted small" style="margin:0">What each place is for is saved once. Change it here, on Balances or in your pay schedule, and it changes everywhere. Which account a bill is paid from is on the bill.</p>
+    ${her ? `<div class="row"><button class="btn2" style="flex:1" data-act="cardNew" data-back="places">${icon('plus', 20)} Add a card</button><button class="btn2" style="flex:1" data-act="envOpen" data-back="places">${icon('plus', 20)} Add an envelope</button></div>` : ''}
+    <p class="muted small" style="margin:0">${her ? 'What each place is for is saved once. Change it here, on Balances or in your pay schedule, and it changes everywhere. ' : ''}Which account a bill is paid from is on the bill.</p>
     <p class="muted small" style="margin:0">Prototype: <button class="link" style="min-height:0;padding:0 0.3rem" data-act="placesHelper">${her ? "See it as Jen's phone" : 'See it as her phone'}</button></p>
     <button class="btn2" data-go="money">Back</button>
   </main>`, 'money');
@@ -1104,11 +1107,11 @@ S.placeDep = () => {
   const d = st.deposits.find((x) => x.id === st.placeDepId);
   if (!d) return shell('My money places', 'money', '<main class="screen"><p>That account is gone.</p></main>', 'places');
   const bills = billsFrom(d.id), her = placeHer();
-  const free = her && st.bankOn ? bankShown().filter((a) => a.kind === 'bank' && !depOf(a)) : [];
+  const free = her && st.bankOn ? bankShown().filter((a) => a.kind === 'bank' && !depOf(a) && linkTo(a) !== 'tithe') : [];
   return shell(d.name, 'money', `<main class="screen">
     <section class="card stack"><p class="label" style="margin:0">Paycheck goes here</p>
       <div>${d.fixed != null ? `${usd0(d.fixed)} of each paycheck` : 'What\'s left of each paycheck'}${d.before ? `, ${d.before} day${d.before === 1 ? '' : 's'} before payday` : ', on payday'}</div>
-      <span class="muted small">Change it in Settings, under Pay schedule, Where it goes.</span></section>
+      <button class="btn2" data-go="paySetup">Change pay schedule</button></section>
     ${her ? (st.bankOn ? `<section class="card note stack"><strong>Which bank account is this?</strong><span class="small">Pick it, so Money can show what you have to spend until its money comes.</span>
       <div class="chips">${free.map((a) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="">${esc(a.name)}</button>`).join('') || '<span class="small">None of your bank accounts are free to pick.</span>'}</div></section>`
       : `<section class="card stack"><span>Connect your banks to see what's in it.</span><button class="btn2" data-go="balances">Connect my banks</button></section>`)
@@ -1180,7 +1183,7 @@ S.billEdit = () => {
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input"><option>None</option><option>City Power</option></select></label>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" value="${esc(d.stmt || '')}" placeholder="For example EPB"></label>
     <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2" placeholder="For example Pay online or by phone"></textarea></label>
-    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="bills">Cancel</button></main>`, 'bills');
+    <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="${d.back || 'bills'}">Cancel</button></main>`, d.back || 'bills');
 };
 
 // One card, one page (session 3a): what the bank says (read from the latest check, never copied
@@ -1297,18 +1300,20 @@ const txLine = (t, kind) => {
   return `${plus ? '+' : ''}${usd(Math.abs(amt))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : shortDate(addDays(TODAY, -ago)).slice(0, 3))}`;
 };
 // "What kind of bank account is this?" (Jen, Nov 30): one dropdown, then only what that answer
-// needs. A paycheck account that already has its bank account isn't offered again. Used on Balances
+// needs. Every paycheck account is offered (session 3d): one already on another bank account says
+// so, and picking it moves it here (one bank account per paycheck account). Used on Balances
 // for a new account and on an account's page in My money places (with its answer picked).
 const ACCT_KINDS = [['pay', 'An account I get paychecks in'], ['tithe', 'An account for my second tithes'], ['bank', 'Another bank account'], ['card', "None; it's a credit card"]];
 const kindNow = (a) => (depOf(a) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : linkTo(a) === 'bank' ? 'bank' : '');
 function kindAsk(a) {
   const kind = st.bankKind?.acct === a.id ? st.bankKind.v : kindNow(a), g = st.bankLink[a.id]?.group || '', naming = st.bankGroupFor === a.id;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
-  const free = st.deposits.filter((d) => !BANKS.some((x) => x.id !== a.id && linkTo(x) === d.name && !st.bankHidden[x.id]));
+  const moving = st.deposits.filter((d) => BANKS.some((x) => x.id !== a.id && linkTo(x) === d.name && !st.bankHidden[x.id]));
   const tagged = kind === kindNow(a) && kind === 'bank';
   return `<label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
       <select class="input" id="bankKind" data-id="${a.id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
-    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="" aria-pressed="${linkTo(a) === d.name}">${esc(d.name)}</button>`).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+    ${kind === 'pay' ? `<span>Which paycheck account?</span><div class="chips">${st.deposits.map((d) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="" aria-pressed="${linkTo(a) === d.name}">${esc(d.name)}</button>`).join('')}</div>
+      ${moving.length ? `<span class="small">${esc(moving.map((d) => d.name).join(' and '))} ${moving.length === 1 ? 'is' : 'are'} on another bank account now. Picking ${moving.length === 1 ? 'it' : 'one'} moves it here.</span>` : ''}
       <button class="btn2" data-act="kindNewPay">${icon('plus', 20)} Add new paycheck account</button>` : ''}
     ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
       <select class="input" id="bankTag" data-id="${a.id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${bankGroups().map((x) => opt(x, `Yes, tag it ${x}`, tagged && g === x && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
@@ -1676,7 +1681,7 @@ S.envEdit = () => {
     ${d.msg ? `<p class="bad">${esc(d.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
-    <button class="btn2" ${d.id ? `data-act="envPage" data-id="${d.id}"` : 'data-go="cash"'}>Cancel</button></main>`, d.id ? 'envPage' : 'cash');
+    <button class="btn2" ${d.id ? `data-act="envPage" data-id="${d.id}"` : `data-go="${d.back || 'cash'}"`}>Cancel</button></main>`, d.id ? 'envPage' : d.back || 'cash');
 };
 // One envelope (Nov 29): how much is in it, Put money in, Take money out, and its history.
 S.envPage = () => {
@@ -1881,7 +1886,7 @@ function titheAct(act, d) {
       toast(`Saved. Your second tithe: ${usd2(tSum().balance)}.`); go('titheHistory'); return true;
     }
     case 'cashOpen': st.cashBack = d.back || 'money'; go('cash'); return true;
-    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false }; go('envEdit'); return true; }
+    case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false, back: d.back || 'cash' }; go('envEdit'); return true; }
     // Checks not taken out yet (Nov 29).
     case 'ckAdd': st.ckDraft = { acct: d.acct, pad: '', to: '', checkNo: '', written: TODAY, note: '' }; go('ckAdd'); return true;
     case 'ckPad': case 'ckAcct': { const x = st.ckDraft, v = (id, k) => { x[k] = document.getElementById(id)?.value ?? x[k]; };
@@ -1950,7 +1955,7 @@ function titheAct(act, d) {
       st.cash = [...others, rec]; st.envDraft = null;
       if (!was && rec.amount) st.cashMoves.push(startMove(envRec(rec), st.cashMoves, TODAY)); // a new envelope's history starts with what she typed
       undoBar(`Saved ${name}${was ? '' : `: ${usd2(rec.amount)}`}.`, () => { st.cash = was ? st.cash.map((e) => (e.id === rec.id ? was : e)) : st.cash.filter((e) => e !== rec); });
-      if (was) { st.envId = rec.id; go('envPage'); } else go('cash'); return true;
+      if (was) { st.envId = rec.id; go('envPage'); } else go(x.back || 'cash'); return true;
     }
     case 'envRemove': { const e = st.cash.find((x) => x.id === st.envDraft.id), gone = st.cashMoves.filter((m) => m.data.env === e.id); st.cash = st.cash.filter((x) => x !== e); st.cashMoves = st.cashMoves.filter((m) => m.data.env !== e.id); st.envDraft = null; undoBar(`Removed ${e.name}.`, () => { st.cash.push(e); st.cashMoves.push(...gone); }); go('cash'); return true; }
     case 'texpNote': st.texp.noting = true; render(); return true;
@@ -2379,7 +2384,7 @@ S.reading = () => {
 S.more = () => shell('More', 'grid', `<main class="screen">
   <div class="tiles">
     ${[['work', 'briefcase', 'Work', 't-teal'], ['money', 'money', 'Money', 't-green'], ['food', 'cart', 'Food', 't-yellow'], ['contacts', 'phone', 'Contacts', 't-teal'],
-      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['birthdays', 'gift', 'Birthdays', 't-yellow']]
+      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['birthdays', 'gift', 'Birthdays', 't-yellow'], ['coll', 'box', 'My Collection', 't-green']]
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
@@ -2411,6 +2416,279 @@ S.desserts = () => {
       <div class="row" style="flex-wrap:nowrap"><input id="dNew" class="input" placeholder="New dessert" aria-label="New dessert" autocomplete="off"><button class="btn" style="flex:0" data-act="dAdd">Add</button></div></section>
   </main>`, 'more');
 };
+
+// ---------- My Collection (session 4, docs/COLLECTION-PLAN.md) ----------
+// Everything she owns, by name, with photos, so in the store she can type a name and see whether
+// she already has it. Buckets are saved searches of tags; Kit is a kind of bucket (Book Nooks is
+// the first, Jen, Nov 30). The math (search, "already in your collection", buckets, tags) is the
+// app's own core/collection.js.
+const samplePic = (label, hue) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="hsl(${hue},45%,78%)"/><rect x="34" y="40" width="92" height="80" rx="8" fill="hsl(${hue},40%,58%)"/><text x="80" y="92" font-family="sans-serif" font-size="30" font-weight="700" text-anchor="middle" fill="#fff">${label}</text></svg>`);
+Object.assign(st, {
+  cTags: [...STARTING_TAGS.map((t) => ({ id: t.id, data: { ...t.data } })), { id: 'ctag-beth', data: { name: 'Cousin Beth', kind: 'person', contactId: 'c:Cousin Beth' } }],
+  cBuckets: [...STARTING_BUCKETS.map((b) => ({ id: b.id, data: { ...b.data, tags: [...b.data.tags] } })),
+    { id: 'cb-dinos', data: { name: 'Dinosaurs', kind: 'plain', tags: ['ctag-dinosaur'], notDoneOnly: false, color: 't-green', order: 1 } },
+    { id: 'cb-books', data: { name: 'Books', kind: 'plain', tags: ['ctag-book'], notDoneOnly: false, color: 't-yellow', order: 2 } },
+    { id: 'cb-beth', data: { name: 'Gifts for Cousin Beth', kind: 'plain', tags: ['ctag-beth'], notDoneOnly: false, color: 't-teal', order: 3 } }],
+  cItems: [
+    { id: 'ci1', data: { ...emptyItem('2026-03-12'), name: 'Sunny Town Book Nook', tags: ['ctag-book-nook'], from: 'Hobby Lobby', done: '2026-05-02', price: 39.99, preview: samplePic('ST', 40), photos: { finished: { id: 's1', kind: 'photo' }, box: { id: 's2', kind: 'photo' } } } },
+    { id: 'ci2', data: { ...emptyItem('2026-10-18'), name: 'Magic Bookstore', tags: ['ctag-book-nook'], from: 'Amazon', preview: samplePic('MB', 270), photos: { finished: null, box: { id: 's3', kind: 'photo' } } } },
+    { id: 'ci3', data: { ...emptyItem('2026-11-02'), name: 'Cat Café Corner', tags: ['ctag-book-nook'], from: 'Hobby Lobby', preview: samplePic('CC', 15), photos: { finished: null, box: { id: 's4', kind: 'photo' } } } },
+    { id: 'ci4', data: { ...emptyItem('2026-11-20'), name: 'Raptor Roar', tags: ['ctag-dinosaur', 'ctag-electronic', 'ctag-gift', 'ctag-beth'], from: 'Target', note: 'Makes a loud roar', forWho: 'ctag-beth', preview: samplePic('RR', 120), photos: { finished: null, box: { id: 's5', kind: 'photo' } } } },
+    { id: 'ci5', data: { ...emptyItem('2026-08-30'), name: 'Wonder', author: 'R. J. Palacio', tags: ['ctag-book'], from: 'Books-A-Million', preview: samplePic('W', 200), photos: { finished: null, box: { id: 's6', kind: 'photo' } } } },
+  ],
+  cSearch: '', cbSearch: '', cNotDone: false,
+});
+const cContacts = () => Object.entries(CONTACTS).map(([name, c]) => ({ id: 'c:' + name, data: { name, kind: c.kind === 'Family' ? 'person' : 'other' } }));
+const cTag = (id) => st.cTags.find((t) => t.id === tagRoot(st.cTags, id));
+const cTagName = (id) => tagName(cTag(id), cContacts());
+const cBucket = () => st.cBuckets.find((b) => b.id === st.cBucketId);
+const cDay = (iso) => mdy(iso);
+// One row: its picture, name, tags, Bought · Purchased from, Done or Not done yet for kits, See photos.
+function cRow(r, back) {
+  const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), has = d.photos?.finished || d.photos?.box;
+  const tags = itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('');
+  return `<div class="citem"><button class="open" data-act="cOpen" data-id="${r.id}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 28)}</span>`}
+    <span class="what"><span class="name">${esc(d.name)}</span>${tags ? `<span class="ctags">${tags}${kit ? `<span class="ctag ${d.done ? '' : 'todo'}">${d.done ? 'Done' : 'Not done yet'}</span>` : ''}</span>` : ''}
+      <span class="muted small">Bought ${esc(cDay(d.bought))}${d.from ? ` · ${esc(d.from)}` : ''}</span></span></button>
+    ${has ? `<button class="btn2" data-act="cPhotos" data-id="${r.id}" data-back="${back}">${icon('camera', 20)} See photos</button>` : ''}</div>`;
+}
+const cFound = () => {
+  const q = st.cSearch.trim(), list = searchItems(st.cItems, q, { tags: st.cTags, contacts: cContacts() });
+  if (!q) return '';
+  return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.map((r) => cRow(r, 'coll')).join('')}
+    ${list.length ? '' : `<p style="margin:0 0 0.6rem"><strong>Not in your collection yet.</strong></p>`}<button class="btn2" data-act="cNew" data-name="${esc(q)}" style="width:100%">${icon('plus', 20)} Add ${list.length ? 'another' : 'it'}</button></section>`;
+};
+S.coll = () => {
+  const tiles = sortBuckets(st.cBuckets).map((b) => { const n = bucketItems(st.cItems, b, st.cTags, { notDone: false }).length, todo = b.data.kind === 'kit' ? bucketItems(st.cItems, b, st.cTags, { notDone: true }).length : 0;
+    return `<button class="tile ${b.data.color}" data-act="cBucket" data-id="${b.id}">${icon(b.data.kind === 'kit' ? 'box' : 'tag', 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`; }).join('');
+  return shell('My Collection', 'box', `<main class="screen">
+    <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch)}"></div>
+    <div id="cFound">${cFound()}</div>
+    <div class="tiles ctiles">${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
+    <button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
+    <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
+    <p class="muted small" style="margin:0">${st.cItems.length} thing${st.cItems.length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
+  </main>`, 'more');
+};
+S.collBucket = () => {
+  const b = cBucket(); if (!b) return S.coll();
+  const kit = b.data.kind === 'kit', notDone = kit && (st.cNotDone || b.data.notDoneOnly);
+  const all = bucketItems(st.cItems, b, st.cTags, { notDone }), list = st.cbSearch.trim() ? searchItems(all, st.cbSearch, { tags: st.cTags, contacts: cContacts() }) : all;
+  return shell(b.data.name, 'box', `<main class="screen">
+    <div class="searchrow"><input id="cbSearch" class="input" type="search" placeholder="Search ${esc(b.data.name)}" aria-label="Search ${esc(b.data.name)}" autocomplete="off" value="${esc(st.cbSearch)}"></div>
+    <button class="link" style="min-height:0;align-self:flex-start;padding:0" data-act="cEverything">Search everything</button>
+    ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
+    <section class="card">${list.length ? list.map((r) => cRow(r, 'collBucket')).join('') : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
+    <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
+    <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
+  </main>`, 'coll');
+};
+// Add or change an item.
+S.collItem = () => {
+  const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
+  const tags = liveTags(st.cTags), stores = pastStores(st.cItems).filter((s) => s !== d.from).slice(0, 5);
+  const photo = (k, label) => { const f = d.photos[k]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
+  const dup = st.cDup;
+  return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" data-itf="name" value="${esc(d.name)}" placeholder="For example Raptor Roar" autocomplete="off"></label>
+    <div class="cphotos">${photo('finished', 'Finished photo')}${photo('box', 'In the box photo')}</div>
+    <label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${TODAY}"></label>
+    <label class="stack"><span class="label">Purchased from (optional)</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off"></label>
+    ${stores.length ? `<div class="chips">${stores.map((s) => `<button class="chip" data-act="cFrom" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+    <section class="card stack"><p class="label" style="margin:0">Tags</p><div class="chips">${tags.map((t) => `<button class="chip" data-act="cTagPick" data-id="${t.id}" aria-pressed="${d.tags.some((x) => tagRoot(st.cTags, x) === t.id)}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
+      ${cNewTagHtml('item')}</section>
+    ${kit ? `<section class="card stack"><p class="label" style="margin:0">Done?</p><div class="chips"><button class="chip" data-act="cDone" data-v="" aria-pressed="${!d.done}">Not done yet</button><button class="chip" data-act="cDone" data-v="1" aria-pressed="${!!d.done}">Done</button></div>
+      ${d.done ? `<label class="stack"><span class="label">The day she finished</span><input class="input" type="date" data-itf="done" value="${esc(d.done)}" max="${TODAY}"></label>` : ''}</section>` : ''}
+    <button class="foldrow" data-act="cMore" aria-expanded="${!!st.cMore}"><span><strong>More</strong> <span class="muted small">For, Price, Note</span></span><span class="chev ${st.cMore ? 'up' : ''}">${icon('chevron')}</span></button>
+    ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${t.id}" aria-pressed="${d.forWho === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Price (optional)</span><input class="input" data-itf="price" inputmode="decimal" value="${esc(d.price ?? '')}" placeholder="For example 24.99"></label>
+      <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2">${esc(d.note)}</textarea></label></section>` : ''}
+    ${dup ? `<section class="card note stack"><strong>${esc(dup.name)} is already in your collection (bought ${esc(cDay(dup.bought))}). Add another anyway?</strong>
+      <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${dup.id}" data-back="collItem">See photos</button></div></section>` : ''}
+    ${st.cMsg ? `<p class="bad" role="alert">${esc(st.cMsg)}</p>` : ''}
+    <button class="btn main" data-act="cSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="cDelete">Delete</button>' : ''}
+    <button class="btn2" data-go="${d.back || 'coll'}">Cancel</button>
+  </main>`, d.back || 'coll');
+};
+// + New tag, typed inline, with her contacts' names suggested (Jen, Nov 30).
+function cNewTagHtml(where) {
+  if (st.cTagNew !== where) return `<button class="btn2" data-act="cTagNew" data-w="${where}">${icon('plus', 20)} New tag</button>`;
+  const sug = contactSuggestions(cContacts(), st.cTags, st.cTagText);
+  return `<div class="stack" style="gap:0.5rem"><div class="row" style="flex-wrap:nowrap"><input id="cTagText" class="input" maxlength="30" placeholder="A name or a kind, like Plushy" value="${esc(st.cTagText)}" autocomplete="off"><button class="btn" style="flex:0" data-act="cTagAdd" data-w="${where}">Add</button></div>
+    <div id="cTagSug">${cTagSug(where)}</div></div>`;
+}
+function cTagSug(where) {
+  const sug = contactSuggestions(cContacts(), st.cTags, st.cTagText);
+  return sug.length ? `<span class="muted small">From your contacts:</span><div class="chips" style="margin-top:0.3rem">${sug.map((c) => `<button class="chip" data-act="cTagContact" data-id="${esc(c.id)}" data-w="${where}">${icon('phone', 18)} ${esc(c.name)}</button>`).join('')}</div>` : '';
+}
+// Photos, big: swipe between finished and in the box (one after the other here).
+S.collPhotos = () => {
+  const r = st.cItems.find((x) => x.id === st.cPhotoId) || (st.cDraft?.id === st.cPhotoId ? { data: st.cDraft } : null);
+  if (!r) return S.coll();
+  const ph = [['finished', 'Finished photo'], ['box', 'In the box photo']].filter(([k]) => r.data.photos?.[k]);
+  return shell(r.data.name, 'camera', `<main class="screen">${ph.map(([k, l]) => `<figure style="margin:0"><img class="docimg" src="${esc(r.data.photos[k].pic || r.data.preview)}" alt="${esc(l)}"><figcaption class="muted small">${esc(l)}</figcaption></figure>`).join('') || '<p class="muted">No photos yet.</p>'}
+    <p class="muted small" style="margin:0">In the app the full photos open here; with no signal, the small one shows until they come.</p>
+    <button class="btn2" data-go="${st.cPhotoBack || 'coll'}">Back</button></main>`, st.cPhotoBack || 'coll');
+};
+// A bucket: its name, Plain or Kit, its tags, its color, its place on the page.
+S.collBucketEdit = () => {
+  const d = st.cbDraft, tags = liveTags(st.cTags);
+  return shell(d.id ? 'Change bucket' : 'New bucket', 'box', `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" data-bkf="name" value="${esc(d.name)}" placeholder="For example Book Nooks" autocomplete="off"></label>
+    <section class="card stack"><p class="label" style="margin:0">What kind of bucket?</p><div class="chips"><button class="chip" data-act="cbKind" data-v="plain" aria-pressed="${d.kind !== 'kit'}">Plain</button><button class="chip" data-act="cbKind" data-v="kit" aria-pressed="${d.kind === 'kit'}">Kit</button></div>
+      <span class="muted small">${d.kind === 'kit' ? 'Kits have Done, a finished photo and an in the box photo.' : 'Anything with its tags shows here.'}</span>
+      ${d.kind === 'kit' ? `<label class="row check"><input type="checkbox" data-act="cbNotDone" ${d.notDoneOnly ? 'checked' : ''}> <span>Show only the ones not done yet</span></label>` : ''}</section>
+    <section class="card stack"><p class="label" style="margin:0">Shows everything tagged</p><div class="chips">${tags.map((t) => `<button class="chip" data-act="cbTag" data-id="${t.id}" aria-pressed="${d.tags.includes(t.id)}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>${cNewTagHtml('bucket')}</section>
+    <section class="card stack"><p class="label" style="margin:0">Color</p><div class="chips">${COLORS.map((c) => `<button class="chip ${c}" style="min-width:3.2rem" data-act="cbColor" data-v="${c}" aria-pressed="${d.color === c}" aria-label="${c.slice(2)}">${d.color === c ? icon('check', 20) : ''}</button>`).join('')}</div></section>
+    ${d.id ? `<div class="row"><button class="btn2" data-act="cbMove" data-v="-1">Move earlier</button><button class="btn2" data-act="cbMove" data-v="1">Move later</button></div>` : ''}
+    ${st.cMsg ? `<p class="bad" role="alert">${esc(st.cMsg)}</p>` : ''}
+    <button class="btn main" data-act="cbSave">Save</button>
+    ${d.id ? '<button class="btn2" data-act="cbDelete">Delete bucket</button><p class="muted small" style="margin:0">Deleting a bucket keeps everything in it.</p>' : ''}
+    <button class="btn2" data-go="${d.id ? 'collBucket' : 'coll'}">Cancel</button>
+  </main>`, d.id ? 'collBucket' : 'coll');
+};
+// Tags: add, rename, merge two, delete.
+S.collTags = () => {
+  const tags = liveTags(st.cTags), t = st.cTagOpen && tags.find((x) => x.id === st.cTagOpen);
+  const count = (id) => st.cItems.filter((i) => itemTagIds(i, st.cTags).includes(id)).length;
+  return shell('Tags', 'tag', `<main class="screen">
+    <section class="card">${tags.map((x) => `<button class="evrow" data-act="cTagOpen" data-id="${x.id}"><span class="what">${esc(tagName(x, cContacts()))}<div class="muted small" style="font-weight:400">${count(x.id)} thing${count(x.id) === 1 ? '' : 's'}${x.data.contactId ? ' · from your contacts' : ''}</div></span><span class="chev">${icon('chevron')}</span></button>
+      ${t && t.id === x.id ? `<div class="stack" style="padding:0 0 0.8rem">
+        ${x.data.contactId ? '<span class="muted small">Its name is the contact’s name. Change it in Contacts.</span>' : `<div class="row" style="flex-wrap:nowrap"><input id="cTagRename" class="input" maxlength="30" value="${esc(x.data.name)}" aria-label="New name"><button class="btn" style="flex:0" data-act="cTagRename" data-id="${x.id}">Rename</button></div>`}
+        <label class="stack"><span class="label">Merge into another tag</span><select class="input" id="cTagMerge" data-id="${x.id}"><option value="">Pick a tag</option>${tags.filter((y) => y.id !== x.id).map((y) => `<option value="${y.id}">${esc(tagName(y, cContacts()))}</option>`).join('')}</select></label>
+        <button class="btn2" data-act="cTagDelete" data-id="${x.id}">Delete tag</button></div>` : ''}`).join('')}</section>
+    ${cNewTagHtml('tags')}
+    <button class="btn2" data-go="coll">Back</button></main>`, 'coll');
+};
+// Print this bucket (Jen, Nov 30): what she's looking at, for paper or a PDF.
+S.collPrint = () => {
+  const b = cBucket(); if (!b) return S.coll();
+  const notDone = b.data.kind === 'kit' && (st.cNotDone || b.data.notDoneOnly), all = bucketItems(st.cItems, b, st.cTags, { notDone: false });
+  const shown = bucketItems(st.cItems, b, st.cTags, { notDone }), list = st.cbSearch.trim() ? searchItems(shown, st.cbSearch, { tags: st.cTags, contacts: cContacts() }) : shown;
+  const head = [b.data.name, notDone ? 'Not done yet' : '', st.cbSearch.trim() ? `“${st.cbSearch.trim()}”` : '', list.length === all.length ? `${all.length} thing${all.length === 1 ? '' : 's'}` : `${list.length} of ${all.length}`].filter(Boolean).join(' · ');
+  return shell('Print ' + b.data.name, 'print', `<main class="screen">
+    <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
+    <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(TODAY))}</div>
+      ${list.map((r) => cPrintRow(r)).join('') || '<p class="muted">Nothing to print.</p>'}
+      <p class="small muted" style="margin:0">From Lifehack.</p></section>
+    <button class="btn2 noprint" data-go="collBucket">Back</button></main>`, 'collBucket');
+};
+function cPrintRow(r) {
+  const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), line = (k, v) => (v ? `<div><strong>${k}:</strong> ${esc(v)}</div>` : '');
+  return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
+    ${line('Tags', itemTagIds(r, st.cTags).map(cTagName).join(', '))}${line('Bought', cDay(d.bought))}${line('Purchased from', d.from)}${kit ? line('Done', d.done ? cDay(d.done) : 'Not done yet') : ''}
+    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${line('Author', d.author)}${line('Note', d.note)}</div></div>`;
+}
+function cAddTag(name, contactId) {
+  const { name: n, error } = contactId ? { name } : cleanTag(name, st.cTags, cContacts());
+  if (error) { toast(error); return null; }
+  const id = 'ct' + Date.now();
+  st.cTags.push({ id, data: { name: n, kind: contactId ? 'person' : 'plain', ...(contactId ? { contactId } : {}) } });
+  st.cTagText = ''; st.cTagNew = null;
+  return id;
+}
+function collAct(act, d) {
+  const keep = () => { for (const el of document.querySelectorAll('[data-itf]')) st.cDraft[el.dataset.itf] = el.value; };
+  const keepB = () => { for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
+  switch (act) {
+    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; go('collBucket'); return true;
+    case 'cEverything': st.cSearch = st.cbSearch; go('coll'); return true;
+    case 'cNotDone': st.cNotDone = !!d.v; render(); return true;
+    case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; go('collTags'); return true;
+    case 'cNew': {
+      const b = d.bucket ? st.cBuckets.find((x) => x.id === d.bucket) : null;
+      st.cDraft = { ...emptyItem(TODAY, b ? b.data.tags : []), id: null, name: d.name || '', back: b ? 'collBucket' : 'coll' };
+      st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; go('collItem'); return true;
+    }
+    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cTagNew = null; go('collItem'); return true; }
+    case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
+    case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast('In the app this opens the camera or your gallery. The photo is shrunk and locked on the phone, and a small copy is kept with the item.'); render(); return true; }
+    case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
+    case 'cTagPick': { keep(); const t = st.cDraft.tags, on = t.some((x) => tagRoot(st.cTags, x) === d.id); st.cDraft.tags = on ? t.filter((x) => tagRoot(st.cTags, x) !== d.id) : [...t, d.id]; render(); return true; }
+    case 'cDone': keep(); st.cDraft.done = d.v ? (st.cDraft.done || TODAY) : ''; render(); return true;
+    case 'cMore': keep(); st.cMore = !st.cMore; render(); return true;
+    case 'cFor': keep(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
+    case 'cTagNew': if (st.screen === 'collItem') keep(); if (st.screen === 'collBucketEdit') keepB(); st.cTagNew = d.w; st.cTagText = ''; render(); document.getElementById('cTagText')?.focus(); return true;
+    case 'cTagAdd': case 'cTagContact': {
+      if (st.screen === 'collItem') keep(); if (st.screen === 'collBucketEdit') keepB();
+      const c = act === 'cTagContact' ? cContacts().find((x) => x.id === d.id) : null;
+      const id = cAddTag(c ? c.data.name : document.getElementById('cTagText')?.value || st.cTagText, c?.id);
+      if (!id) return true;
+      if (d.w === 'item') st.cDraft.tags.push(id); if (d.w === 'bucket') st.cbDraft.tags.push(id);
+      toast(`Tag added: ${cTagName(id)}.`); render(); return true;
+    }
+    case 'cSave': {
+      keep();
+      const x = st.cDraft, { data, error } = cleanCollItem(x, TODAY);
+      if (error) { st.cMsg = error; render(); return true; }
+      data.photos = x.photos; // the prototype keeps its sample pictures
+      const dup = alreadyHave(st.cItems, data, x.id)[0];
+      if (dup && !d.anyway && !x.id) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought }; st.cMsg = ''; render(); return true; }
+      const was = x.id ? st.cItems.find((r) => r.id === x.id) : null, id = x.id || 'ci' + Date.now();
+      if (was) was.data = data; else st.cItems.push({ id, data });
+      st.cDup = null; st.cDraft = null;
+      undoBar(`Saved ${data.name}.`, () => { if (was) { st.cItems = st.cItems.map((r) => (r.id === id ? { id, data: structuredClone(was.data) } : r)); } else st.cItems = st.cItems.filter((r) => r.id !== id); });
+      go(x.back || 'coll'); return true;
+    }
+    case 'cDelete': {
+      const x = st.cDraft, r = st.cItems.find((y) => y.id === x.id);
+      if (!confirm(`Delete ${r.data.name} and its photos?`)) return true;
+      st.cItems = st.cItems.filter((y) => y !== r); st.cDraft = null;
+      undoBar(`Deleted ${r.data.name}.`, () => { st.cItems.push(r); }); go(x.back || 'coll'); return true;
+    }
+    case 'cBucketNew': st.cbDraft = { id: null, name: '', kind: 'plain', tags: [], notDoneOnly: false, color: COLORS[st.cBuckets.length % COLORS.length], order: st.cBuckets.length }; st.cMsg = ''; st.cTagNew = null; go('collBucketEdit'); return true;
+    case 'cBucketEdit': { const b = cBucket(); st.cbDraft = { id: b.id, ...structuredClone(b.data) }; st.cMsg = ''; st.cTagNew = null; go('collBucketEdit'); return true; }
+    case 'cbKind': keepB(); st.cbDraft.kind = d.v; render(); return true;
+    case 'cbNotDone': keepB(); st.cbDraft.notDoneOnly = !st.cbDraft.notDoneOnly; render(); return true;
+    case 'cbTag': keepB(); st.cbDraft.tags = st.cbDraft.tags.includes(d.id) ? st.cbDraft.tags.filter((x) => x !== d.id) : [...st.cbDraft.tags, d.id]; render(); return true;
+    case 'cbColor': keepB(); st.cbDraft.color = d.v; render(); return true;
+    case 'cbMove': {
+      keepB(); const list = sortBuckets(st.cBuckets), i = list.findIndex((b) => b.id === st.cbDraft.id), j = i + Number(d.v);
+      if (j < 0 || j >= list.length) return true;
+      [list[i], list[j]] = [list[j], list[i]]; list.forEach((b, n) => { b.data.order = n; }); st.cbDraft.order = list[j].data.order;
+      toast(`Moved ${Number(d.v) < 0 ? 'earlier' : 'later'} on My Collection.`); return true;
+    }
+    case 'cbSave': {
+      keepB(); const x = st.cbDraft, { data, error } = cleanBucket(x, st.cBuckets.filter((b) => b.id !== x.id));
+      if (error) { st.cMsg = error; render(); return true; }
+      const was = st.cBuckets.find((b) => b.id === x.id);
+      if (was) was.data = data; else { const id = 'cb' + Date.now(); st.cBuckets.push({ id, data }); st.cBucketId = id; }
+      toast(`Saved ${data.name}.`); st.cbSearch = ''; go('collBucket'); return true;
+    }
+    case 'cbDelete': {
+      const b = cBucket(); if (!confirm(`Delete the ${b.data.name} bucket? Everything in it stays in your collection.`)) return true;
+      st.cBuckets = st.cBuckets.filter((x) => x !== b); undoBar(`Deleted the ${b.data.name} bucket.`, () => st.cBuckets.push(b)); go('coll'); return true;
+    }
+    case 'cTagOpen': st.cTagOpen = st.cTagOpen === d.id ? null : d.id; render(); return true;
+    case 'cTagRename': {
+      const t = st.cTags.find((x) => x.id === d.id), { name, error } = cleanTag(document.getElementById('cTagRename')?.value, st.cTags.filter((x) => x.id !== d.id), cContacts());
+      if (error) { toast(error); return true; }
+      t.data.name = name; st.cTagOpen = null; toast(`Renamed: ${name}. It changed everywhere.`); render(); return true;
+    }
+    case 'cTagDelete': {
+      const t = st.cTags.find((x) => x.id === d.id), n = tagName(t, cContacts());
+      if (!confirm(`Delete the ${n} tag? It comes off everything that has it.`)) return true;
+      const out = dropTag(st.cItems, st.cBuckets, st.cTags, d.id);
+      for (const x of out.items) st.cItems.find((i) => i.id === x.id).data = x.data;
+      for (const x of out.buckets) st.cBuckets.find((b) => b.id === x.id).data = x.data;
+      st.cTags = st.cTags.filter((x) => x.id !== d.id); st.cTagOpen = null;
+      if (out.empty.length) { st.cBucketId = out.empty[0]; const b = cBucket(); st.cbDraft = { id: b.id, ...structuredClone(b.data) }; st.cMsg = `${b.data.name} has no tags now. Pick one for it.`; go('collBucketEdit'); return true; }
+      toast(`Deleted the ${n} tag.`); render(); return true;
+    }
+  }
+  return false;
+}
+// Merge into another tag: the dropdown on the Tags page.
+function collMergePicked(from, into) {
+  if (!into) return;
+  const a = tagName(st.cTags.find((x) => x.id === from), cContacts()), b = tagName(st.cTags.find((x) => x.id === into), cContacts());
+  if (!confirm(`Merge ${a} into ${b}? Everything tagged ${a} is tagged ${b} instead.`)) return render();
+  const m = mergeTag(st.cTags, st.cBuckets, from, into);
+  st.cTags.find((x) => x.id === from).data = m.tag;
+  for (const x of m.buckets) st.cBuckets.find((y) => y.id === x.id).data = x.data;
+  st.cTagOpen = null; toast(`Merged ${a} into ${b}.`); render();
+}
 
 // ---------- contacts (Fix 11c) ----------
 S.contacts = () => {
@@ -2543,7 +2821,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -2554,6 +2832,9 @@ function render() {
 
 root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
+  if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
+  if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
+  if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = cTagSug(st.cTagNew); return; }
   if (e.target.id === 'bankGroupName') { st.bankGroupText = e.target.value; return; }
   if (e.target.id === 'tcDue') { st.tcDue = e.target.value; return; } // Tithes calculator: her own tithe due
   if (e.target.id === 'bankLimit') { st.bankLimitText = e.target.value; return; }
@@ -2580,6 +2861,7 @@ root.addEventListener('click', (e) => {
   if (!b) return;
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
+  if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
     case 'setupDemo': return go('setupPay', { locked: false, firstRun: true, setupAt: 'setupPay', payPick: null, payBack: 0 });
@@ -2761,7 +3043,7 @@ root.addEventListener('click', (e) => {
     case 'receiptView': return go('receipt', { receiptOf: d.what });
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
     case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); if (v('prYear') && !/^\d{4}$/.test(v('prYear'))) return toast('Type the year, like 2019.'); if (v('prMonth') && !v('prYear')) return toast('Type the year too, or leave the month empty.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', where: v('prWhere') || '', when: v('prYear') ? v('prYear') + (v('prMonth') ? '-' + v('prMonth') : '') : '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
-    case 'addType': if (d.t === 'Birthday') { st.bdayForm = true; return go('birthdays'); } addTap(); a.type = d.t; a.step = 1; return render();
+    case 'addType': if (d.t === 'Birthday') { st.bdayForm = true; return go('birthdays'); } if (d.t === 'Something I bought') { collAct('cNew', {}); return; } addTap(); a.type = d.t; a.step = 1; return render();
     case 'ownRepeat': addTap(); a.repeat = d.r; a.title = document.getElementById('ownTitle')?.value || a.title; return render();
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
@@ -2856,13 +3138,13 @@ root.addEventListener('click', (e) => {
     case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; return render();
     case 'depCame': { const dep = st.deposits.find((x) => x.id === d.d); if (dep.fixed != null) { st.got[dep.id] = true; toast(`${dep.name}: ${usd0(dep.fixed)} came in.`); return render(); } st.pad = d.amt || ''; return go('paycheck'); }
     case 'gotPaid': st.pad = ''; return go('paycheck');
-    case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b' }; return go('billEdit');
-    case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id) }; return go('billEdit');
+    case 'billNew': st.bdraft = { name: '', amt: '', every: 'Every month', due: TODAY, acct: 'b', back: d.back || 'bills' }; return go('billEdit');
+    case 'billEdit': st.bdraft = { ...st.bills.find((x) => x.id === d.id), back: d.back || 'bills' }; return go('billEdit');
     case 'bVaries': st.bdraft.varies = !st.bdraft.varies; return render();
     case 'bEvery': st.bdraft.every = d.v; return render();
     case 'bAcct': st.bdraft.acct = d.v; return render();
-    case 'billSave': toast('Saved. (Sample only.)'); return go('bills');
-    case 'cardNew': st.kdraft = { name: '', acct: 'b' }; return go('cardEdit');
+    case 'billSave': toast('Saved. (Sample only.)'); return go(st.bdraft?.back || 'bills');
+    case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
     case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
@@ -2898,7 +3180,7 @@ root.addEventListener('click', (e) => {
         st.bills.push(b); st.bankLink[k.fromBank] = { to: name }; st.kdraft = null;
         toast(`${name} added and connected to your bank. Its payment shows with your bills.`); return go(k.back || 'balances'); // back where she came from (Jen, Nov 30)
       }
-      toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : 'bills');
+      toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : k.back || 'bills');
     }
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; return render();
     case 'bankCheck': if (st.bankChecked) return toast('Checked a minute ago. You can check again in 15 minutes.'); st.bankChecked = 'just now'; toast('Checked your banks. Everything is up to date.'); return render();
@@ -2982,7 +3264,7 @@ root.addEventListener('click', (e) => {
     case 'labPick': st[d.k] = Number(d.i); st.labAsk = null; return render();
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();
-    case 'print': return toast(`In the app, this prints ${d.what} on one page, or saves it as a PDF.`);
+    case 'print': return toast(`In the app, this prints ${d.what || 'this page'}, or saves it as a PDF.`);
     case 'addProc': return go('procEdit');
     case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: TODAY, time: '08:00', v, tag: st.tag }); st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
     case 'filled': { const m = st.meds[Number(d.i)]; m.last = TODAY; toast(`${m.name.split(' ')[0]} filled today. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
@@ -3028,6 +3310,7 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
   if (e.target.id === 'bankKind') {
     const v = e.target.value, a = BANKS.find((x) => x.id === ds.id); st.bankGroupFor = null;

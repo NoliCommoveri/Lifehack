@@ -8,11 +8,18 @@ Jen's ask (Nov 29), planned here, not built yet:
 
 Three uses so far:
 
-- **Her kits** ("book books"): she buys them and forgets which ones she has and which she hasn't done. Each has a **finished photo** and an **in the box photo** (both optional) and a **bought** date.
+- **Her kits:** she buys them and forgets which ones she has and which she hasn't done. The kind she does most is **Book Nooks** (Jen, Nov 30). Each has a **finished photo** and an **in the box photo** (both optional) and a **bought** date.
 - **Gifts for Jen's kids:** dinosaurs for one, Minecraft things for another, books for a third.
 - **Books:** photograph the ISBN barcode, get the title and author, and hear whether she already has it, or add it.
 
 Plus **tags**: names (each kid), Toy, Electronic, Plushy… She can add new ones. The same thing can have several tags, so a noisemaker dinosaur is in both "Dinosaurs" and "Electronic".
+
+**Jen's answers (Nov 30):**
+- **Kit is a kind of bucket**, not a tag. Her first one is **Book Nooks**. Because it's a kind, she can make another kit bucket later (another craft she buys and finishes), and its items get Done and the two photos too.
+- **Every item has an optional Purchased from** (the store or website), right under Bought.
+- **Name tags come from her Contacts**, the same people Birthdays links to. When she adds a tag, Lifehack suggests the names of her contacts; picking one makes a name tag tied to that contact.
+
+**Status:** session 4 is built (version 0.26.0, Nov 30); session 5 is next.
 
 Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **in the same pull request** (CLAUDE.md rule 3). There is no prototype-only session: Jen reads this plan to OK it, and the prototype and the app are built together.
 
@@ -24,7 +31,7 @@ Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **
 
 - **More → My Collection** is a new tile.
 - **Add → Something I bought** is a shortcut.
-- **On a birthday** (More → Birthdays → a person), a **Gifts** line lists the items tagged with that person's name and **+ Add a gift**. My Collection uses the birthday names, so the kids' tags come from there.
+- **On a birthday** (More → Birthdays → a person), a **Gifts** line lists the items tagged with that person and **+ Add a gift**. A birthday and a name tag meet through the contact they're both tied to (Jen, Nov 30).
 - **Helper phones:** My Collection isn't bank data, so it syncs like everything else. Jen's phone can check "do we already have this dinosaur?" in the store too. With **Make changes** on, Jen can add items too.
 
 ## The screens
@@ -33,12 +40,12 @@ Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **
 
 1. **A search box at the top**, ready to type: "Type a name, or scan".
    - Next to it, **Scan** (camera icon) reads a book's ISBN or any barcode.
-2. **Buckets as tiles** under it, like More and Tithes, each with its count: "Book books 23", "Dinos (for Kid A) 11", "Minecraft 8", "Books 31", "Electronic 6". Then **+ New bucket**.
-3. Typing filters as she types, across her whole collection: by name, author, tag or note. Each row shows:
+2. **Buckets as tiles** under it, like More and Tithes, each with its count: "Book Nooks 23", "Dinos (for Kid A) 11", "Minecraft 8", "Books 31", "Electronic 6". Then **+ New bucket**.
+3. Typing filters as she types, across her whole collection: by name, author, tag, Purchased from or note. Each row shows:
    - a small photo,
    - the name,
    - its tags as small labels,
-   - "Bought 3/12/2026",
+   - "Bought 3/12/2026 · Hobby Lobby" (Purchased from, when she typed one),
    - "Done" or "Not done yet" for kits,
    - a big **See photos** button. It opens the photos full screen, swipe between finished and in the box, the same viewer as lab reports.
 4. When nothing matches: **"Not in your collection yet." + Add it** (the name she typed is already filled in).
@@ -50,8 +57,13 @@ Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **
   - "Electronic" shows everything tagged Electronic.
   - "Gifts for Kid A" shows everything tagged Kid A.
   - The noisemaker dinosaur, tagged Dinosaur + Electronic + Kid A, shows in all three tiles, but it's **one item**. Changing it once changes it everywhere.
-- A bucket can also filter **Not done yet**, for kits to do.
-- **Change bucket:** name, its tags, its color, and its order on the page.
+- **What kind of bucket:** **Plain** or **Kit** (Jen, Nov 30). A Kit bucket's items have **Done?** and the finished photo, and the bucket can show **Not done yet** only, for kits to do. Book Nooks starts as a Kit bucket; **+ New bucket** asks which kind, so she can add another kind of kit later.
+- **Change bucket:** name, its kind, its tags, its color, and its order on the page.
+- **Print this bucket** (Jen, Nov 30): a button at the bottom of a bucket opens a page made for paper, the same way **Print my list** works for her medicines. **Print or save as PDF** opens the phone's print screen, where Chrome on her Samsung can save it as a PDF to keep or send.
+  - At the top: the bucket's name, how many items, and the day it was printed.
+  - One block per item, in the bucket's order (newest first): its small picture, the name, its tags, Bought and Purchased from, and whichever she filled in of Done (for kits), Given to, For, Price, Author and Note.
+  - What she's looking at is what prints: if she typed in the bucket's search box or turned on **Not done yet**, only those print, and the top says so ("Book Nooks · Not done yet · 9 of 23").
+  - It uses the small pictures saved in each item, so it prints with no signal and fits many items to a page.
 
 ### Add or change an item
 
@@ -60,15 +72,15 @@ Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **
   - **Finished photo**
   - **In the box photo**
 - **Bought** (date, today unless changed)
+- **Purchased from** (optional, on every item, Jen, Nov 30): the store or website. It suggests the places she's typed before, so "Hobby Lobby" is one tap the second time.
 - **Tags:**
   - chips for her tags, tap to add;
   - **+ New tag** types a new one inline;
   - opening Add from inside a bucket starts with that bucket's tags.
-- For kits: **Done?** with the day she finished. **An item is a kit when it has the Kit tag** (or a tag she has marked "these are kits" under Tags), so Done shows only there.
+- For kits: **Done?** with the day she finished. **An item is a kit when it's in a Kit bucket** (it has one of that bucket's tags, like Book Nook), so Done shows only there.
 - **Given** (for gifts): **Given to** (a person) and the day. A given item stays in her collection, marked **Given to Kid A 12/25**, so she never buys it again; buckets can hide given ones.
 - Optional, under **More**:
   - **For** (a person: their name tag)
-  - **Where** (store)
   - **Price**
   - **Note**
   - **Barcode / ISBN** (filled when scanned)
@@ -99,7 +111,9 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
   - merge two ("Dino" into "Dinosaur"),
   - delete (it comes off every item; a bucket left with no tags asks for one).
   - **Merging keeps the old tag as a pointer** (`mergedInto: <tag id>`) instead of deleting it. Another phone may add an item with the old tag before it syncs; everywhere tags are read, a merged tag counts as the one it was merged into, so nothing is lost.
-- Starting tags she can keep or delete: Book, Kit, Toy, Electronic, Plushy, Dinosaur, Minecraft, Gift. **The kids' names come from Birthdays.** Jen tells Claude which birthdays to start with; Claude never guesses names.
+- Starting tags she can keep or delete: Book, Book Nook, Toy, Electronic, Plushy, Dinosaur, Minecraft, Gift.
+- **Name tags come from her Contacts** (Jen, Nov 30), the same people Birthdays links to. **+ New tag** suggests her contacts' names as she types (people first, then places); picking one makes a name tag tied to that contact, so renaming the contact renames the tag. She can still type a name that isn't a contact. No name tags are made for her: she picks them, and Claude never guesses names.
+- Starting bucket: **Book Nooks**, a Kit bucket showing the Book Nook tag.
 
 ## How it's built (for Claude)
 
@@ -107,9 +121,9 @@ Before saving, Lifehack checks for **same name or same barcode**: "*Raptor Roar*
 
 All encrypted and synced, like everything else:
 
-- `collection`: `{ name, tags: [tagId], bought: date, done: date | null, given: { to: tagId, on: date } | null, photos: { finished: file | null, box: file | null }, preview: small picture | null, isbn, barcode, author, year, pages, forWho: tagId | null, store, price, note }`
-- `collection_tags`: `{ name, kind: 'person' | 'plain', kits: true?, birthdayId?, mergedInto?: tagId }`
-- `collection_buckets`: `{ name, tags: [tagId], notDoneOnly, color, order }`
+- `collection`: `{ name, tags: [tagId], bought: date, from: text | '' (Purchased from), done: date | null, given: { to: tagId, on: date } | null, photos: { finished: file | null, box: file | null }, preview: small picture | null, isbn, barcode, author, year, pages, forWho: tagId | null, price, note }`
+- `collection_tags`: `{ name, kind: 'person' | 'plain', contactId?, mergedInto?: tagId }`. A person tag with a `contactId` shows that contact's name now (renaming the contact renames it); the Gifts line on a birthday finds the tag through the birthday's own `contactId`.
+- `collection_buckets`: `{ name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, color, order }`. An item is a kit when any Kit bucket shows it.
 
 How they connect:
 
@@ -123,6 +137,7 @@ How they connect:
   - tag merge.
 
   Each with tests.
+- The print page is drawn from the same bucket contents the screen shows, with the app's print rules (as the medicine list does): no menu, no buttons, items not split across pages.
 
 ### Book lookup
 
@@ -147,14 +162,14 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 | Session | Builds | She can then |
 |---|---|---|
-| 4 | Prototype and app together: My Collection, buckets, tags, photos with small previews, search, Add and Change, "already in your collection" | Put in her kits with photos, make buckets, search in the store and see the photos, even with no signal |
+| 4 (Nov 30, version 0.26.0, built) | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
 | 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
 
-Questions 1 and 2 below need answers before session 4 (the words on the screens and which name tags to start with).
+Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
 
 ## Questions for Jen
 
-1. Her kits ("book books"): what are they called, so the words fit? Is "Finished photo" and "In the box photo" right?
-2. Which kids get a name tag, and which birthdays are theirs?
+1. Her kits: what are they called, so the words fit? Is "Finished photo" and "In the box photo" right? **Kit is a kind of bucket; her first is Book Nooks; every item gets an optional Purchased from (Jen, Nov 30).** The photo words stay "Finished photo" and "In the box photo" unless Jen says otherwise.
+2. Which kids get a name tag, and which birthdays are theirs? **Name tags are suggested from her Contacts, the same people Birthdays uses (Jen, Nov 30).**
 3. Should a gift's **price** come out of a Gifts cash envelope (`MONEY-PROFILE-PLAN.md`), or stay a note? **A note; no link to a Gifts envelope for now (Jen, Nov 30).**
 4. When she gives a gift away, should it leave the list or stay? **Planned: it stays, marked Given** (see Add or change an item). Jen can say otherwise.

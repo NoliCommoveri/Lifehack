@@ -12,7 +12,7 @@ const strip = (src) => src.split('\n')
   .map((l) => l.replace(/^export (const|function|async function|let)/, '$1'))
   .join('\n');
 
-const core = ['js/core/dates.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/icons.js']
+const core = ['js/core/dates.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/icons.js']
   .map((f) => `// ---- ${f} ----\n${strip(read(f))}`).join('\n');
 const theme = read('theme.css').replace(/@font-face[^\n]*\n/g, '');
 const css = read('prototype/proto.css');

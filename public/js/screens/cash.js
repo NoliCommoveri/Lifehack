@@ -83,7 +83,7 @@ export function envPageHtml() {
     <section class="card"><p class="label">History</p>${lines.length ? lines.map(row).join('') : old ? `<div class="kv"><span>Starting amount</span><span class="money">${esc(usd2(r.data.amount))}</span></div>` : '<p class="muted" style="margin:0">No activity</p>'}</section>
     ${canEdit() ? `<button class="btn2" data-act="envCount">Count cash</button>
     <button class="btn2" data-act="envOpen" data-id="${esc(r.id)}">Edit envelope</button>` : ''}
-    <button class="btn2" data-act="go" data-to="cash">Back</button></main>`;
+    <button class="btn2" data-act="go" data-to="${esc(st.envBack || 'cash')}">Back</button></main>`;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
@@ -135,18 +135,19 @@ export function envEditHtml() {
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="envSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="envRemove">Remove this envelope</button>' : ''}
-    <button class="btn2" data-act="${d.id ? 'envPage' : 'go'}" data-id="${esc(d.id || '')}" data-to="cash">Cancel</button></main>`;
+    <button class="btn2" data-act="${d.id ? 'envPage' : 'go'}" data-id="${esc(d.id || '')}" data-to="${esc(d.back || 'cash')}">Cancel</button></main>`;
 }
 
 export async function cashAction(act, b) {
   const d = b.dataset;
   switch (act) {
     case 'cashOpen': st.cashBack = d.back || 'money'; set({ screen: 'cash', msg: '' }); return true;
-    case 'envPage': st.envId = d.id; st.envMv = null; set({ screen: 'envPage', msg: '' }); return true;
+    // Back goes where she came from: Cash, or My money places (session 3d). Its own pages keep it.
+    case 'envPage': st.envId = d.id; st.envMv = null; st.envBack = d.back || (/^env/.test(st.screen) ? st.envBack : 'cash'); set({ screen: 'envPage', msg: '' }); return true;
     case 'envOpen': {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
       const r = (st.cash || []).find((x) => x.id === d.id);
-      st.envDraft = r ? { id: r.id, name: r.data.name, amount: String(envAmount(r)), tithe: !!r.data.tithe } : { id: null, name: '', amount: '', tithe: false };
+      st.envDraft = r ? { id: r.id, name: r.data.name, amount: String(envAmount(r)), tithe: !!r.data.tithe } : { id: null, name: '', amount: '', tithe: false, back: d.back || 'cash' };
       set({ screen: 'envEdit', msg: '' }); return true;
     }
     case 'envTithe': st.envDraft.tithe = !!d.v; set({}); return true;
@@ -160,8 +161,9 @@ export async function cashAction(act, b) {
       st.cash = [...(st.cash || []).filter((r) => r.id !== id), rec];
       // A new envelope's history starts with the cash she typed.
       if (!was && data.amount) { const s = cash.startMove(rec, moves(), today()); await store.put('cash_moves', s.data, { id: s.id, date: s.data.date }); keep({ ...s, table: 'cash_moves', date: s.data.date }); }
+      const back = x.back || 'cash';
       st.envDraft = null; st.envId = id;
-      set({ screen: was ? 'envPage' : 'cash', msg: '' });
+      set({ screen: was ? 'envPage' : back, msg: '' });
       offerUndo(`Saved ${data.name}${was ? '' : `: ${usd2(data.amount)}`}.`, async () => {
         if (was) { await store.put('cash', was.data, { id }); st.cash = st.cash.map((r) => (r.id === id ? was : r)); }
         else { await store.remove(id); st.cash = st.cash.filter((r) => r.id !== id); await removeMove(cash.startId(id)); }
@@ -175,7 +177,7 @@ export async function cashAction(act, b) {
       await store.remove(r.id); st.cash = st.cash.filter((x) => x.id !== r.id); st.envDraft = null;
       for (const m of gone) await store.remove(m.id);
       st.cashMoves = moves().filter((m) => m.data.env !== r.id);
-      set({ screen: 'cash', msg: '' });
+      set({ screen: st.envBack === 'places' ? 'places' : 'cash', msg: '' });
       offerUndo(`Removed ${r.data.name}.`, async () => { await store.put('cash', r.data, { id: r.id }); st.cash = [...st.cash, r]; for (const m of gone) await restoreMove(m); });
       return true;
     }
@@ -237,11 +239,11 @@ export const section = {
   load: loadCash,
   screens: {
     cash: { tab: 'more', draw: () => withMenu('Cash', 'money', cashHtml(), st.cashBack || 'money') },
-    envPage: { tab: 'more', draw: () => withMenu(envName(), 'money', envPageHtml(), 'cash') },
+    envPage: { tab: 'more', draw: () => withMenu(envName(), 'money', envPageHtml(), st.envBack || 'cash') },
     envMove: { tab: 'more', draw: () => withMenu(st.envMv?.dir === 'in' ? 'Put money in' : 'Take money out', 'money', envMoveHtml(), 'envPage') },
     envCount: { tab: 'more', draw: () => withMenu('Count cash', 'money', envCountHtml(), 'envPage') },
     envLine: { tab: 'more', draw: () => withMenu(envName(), 'money', envLineHtml(), 'envPage') },
-    envEdit: { tab: 'more', draw: () => withMenu(st.envDraft?.id ? 'Change envelope' : 'Add an envelope', 'money', envEditHtml(), st.envDraft?.id ? 'envPage' : 'cash') },
+    envEdit: { tab: 'more', draw: () => withMenu(st.envDraft?.id ? 'Change envelope' : 'Add an envelope', 'money', envEditHtml(), st.envDraft?.id ? 'envPage' : st.envDraft?.back || 'cash') },
   },
   act: cashAction,
   edits: ['envSave', 'envRemove', 'envTithe', 'envMove', 'envCount', 'envMoveSave', 'envCountSave', 'envLineSave', 'envLineDelete'],

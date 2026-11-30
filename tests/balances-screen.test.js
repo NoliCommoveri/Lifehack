@@ -43,11 +43,13 @@ test('What is this account? (Jen, Nov 30): one dropdown, then only what that ans
   assert.match(h, /What kind of bank account is this\?[\s\S]*<select class="input" id="bankKind" data-id="new">/);
   for (const w of ['An account I get paychecks in', 'An account for my second tithes', 'Another bank account', 'None; it&#39;s a credit card|None; it\'s a credit card']) assert.match(h, new RegExp(w));
   assert.doesNotMatch(h, /Just show it|data-act="bankMatch"/, 'no wall of buttons before she answers');
-  // Paycheck: only paycheck accounts with no bank account yet (Checking has one), and Add new.
+  // Paycheck: every paycheck account (session 3d). Checking already has its bank account, so it
+  // says so, and picking it moves it here. And Add new.
   st.bankKind = { acct: 'new', v: 'pay' };
   const p = balancesHtml();
   assert.match(p, /data-act="bankMatch" data-id="new" data-v="dep:a"/);
-  assert.doesNotMatch(p, /data-v="dep:b"/, 'Checking already has its bank account');
+  assert.match(p, /data-act="bankMatch" data-id="new" data-v="dep:b"/);
+  assert.match(p, /Checking is on another bank account now\. Picking it moves it here\./);
   assert.match(p, /Add new paycheck account/);
   // Another bank account: the filtered-list question.
   st.bankKind = { acct: 'new', v: 'bank' };

@@ -15,6 +15,9 @@ import { section as contacts } from './screens/contacts.js';
 import { section as money } from './screens/money.js';
 import { section as balances } from './screens/balances.js';
 import { section as cash } from './screens/cash.js';
+import { section as places } from './screens/places.js';
+import { section as collection } from './screens/collection.js';
+import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as food } from './screens/food.js';
@@ -35,7 +38,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, tithes, records, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, health, money, balances, cash, places, collection, tithes, records, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -159,6 +162,10 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'rSearch') { st.rSearch = e.target.value; const box = document.getElementById('rList'); if (box) box.innerHTML = recipeListHtml(recipes.searchRecipes(st.recipes || [], st.rSearch)); }
   if (e.target.id === 'rUrl' && st.rDraft) st.rDraft.url = e.target.value;
   if (ds.rf && st.rDraft) st.rDraft[ds.rf] = e.target.value;
+  // My Collection: the search boxes and + New tag's contact suggestions update as she types.
+  if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = collFoundHtml(); }
+  if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const box = document.getElementById('cbList'); if (box) box.innerHTML = collBucketList(); }
+  if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = collTagSug(); }
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 // Enter in Add an item adds it, like tapping Add.
@@ -176,6 +183,7 @@ root.addEventListener('change', async (e) => {
     return render();
   }
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
+  if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }
