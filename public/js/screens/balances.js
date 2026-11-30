@@ -27,7 +27,9 @@ export async function loadLinks() {
 
 // ---------- checks and charges not taken out yet (docs/MONEY-PROFILE-PLAN.md part 1) ----------
 const charges = () => bank.chargesOf(st.bankSnap, zone());
-const held = () => (st.bankSnap ? checks.heldCharges(st.checks || [], charges()) : new Set());
+// Charges already used: by cleared checks, and by second tithe moves (both halves, session 3b),
+// so a move between her accounts is never "Looks paid" for a bill or a check taken out.
+const held = () => (st.bankSnap ? new Set([...checks.heldCharges(st.checks || [], charges()), ...bank.moveCharges(st.titheMoves, charges())]) : new Set());
 const pendingOn = (acct) => checks.pendingTotal(st.checks || [], acct);
 export async function putCheck(id, data) {
   const rid = await store.put('checks', data, { id: id || undefined, date: data.written });
@@ -153,6 +155,16 @@ export function titheMoveHintsFor(owed, used) {
   if (!bankHere() || !st.bankSnap) return {};
   return bank.titheMoveHints(st.bankSnap, st.bankLinks || {}, owed, { today: today(), tz: zone(), used });
 }
+// Where a second tithe move came from (session 3b): money out of one of her paycheck accounts.
+export function moveOutFor(inKey) {
+  if (!bankHere() || !st.bankSnap || !inKey) return null;
+  return bank.moveOutFor(st.bankSnap, st.bankLinks || {}, inKey, { tz: zone(), used: held() });
+}
+export function onItsWayFor(owed) {
+  if (!bankHere() || !st.bankSnap) return {};
+  return bank.onItsWay(st.bankSnap, st.bankLinks || {}, owed, { tz: zone(), today: today(), used: held() });
+}
+export const bankName = (acct) => bankChoices().find((a) => a.id === acct)?.label || '';
 // Her second tithe accounts (Jen, Nov 29: she can mark more than one): each one's link, and (on
 // her phones, once checked) its name and balance. The first one marked is where each paycheck's
 // second tithe is moved to.

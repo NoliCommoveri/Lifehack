@@ -2879,7 +2879,8 @@ const st = {
     dc: { to: 'Discover card', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'Visa card', auto: true }, ax: { to: 'card' }, ko: { to: 'card' }, tg: { to: 'card' },
   }, bankHidden: {}, bankToken: '', bankFolds: {}, bankAsk: null, bankGroupFor: null, bankGroupText: '', bankLimitText: null,
   // Second tithe moved to its account: by her tap, or when her bank shows it come in (Jen, Nov 29).
-  titheMoves: { '2026-11-13': { amount: 120, on: '2026-11-14', auto: true } },
+  // Session 3b: where it came from, when her bank shows the same amount leave a paycheck account.
+  titheMoves: { '2026-11-13': { amount: 120, on: '2026-11-14', auto: true, from: 'wf' } },
   // Tithes (Phase 5): what she had when she started, her recorded paychecks, the plan and expenses.
   titheSetup: { since: '2026-10-10', secondNow: 310, firstPaid: 0, counted: [] },
   paychecks: [{ payday: '2026-10-16', total: 1200 }, { payday: '2026-10-30', total: 1200 }, { payday: '2026-11-13', total: 1200 }, { payday: '2026-11-27', total: 1200 }],
@@ -3860,7 +3861,7 @@ S.cardEdit = () => {
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [4, -23.5, 'Shell']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[6, 0.21, 'Interest']] },
@@ -4189,13 +4190,24 @@ function titheCard() {
 function titheMoveCard() {
   const a = titheAcct();
   if (!a) return '';
-  const owed = titheOwed(), total = owed.reduce((t, p) => t + p.amount, 0);
-  const done = Object.entries(st.titheMoves).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 3).map(([p, m]) => `<div class="kv small"><span>Paid ${usd2(m.amount)} from your ${esc(shortDate(p))} paycheck<br><span class="muted">${m.auto ? `Your bank showed it come in ${esc(shortDate(m.on))}` : 'You marked it today'}</span></span>${m.auto ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${p}">Not this one</button>` : ''}</div>`).join('');
+  // Like the app: the calculator above shows the latest paycheck, so it isn't listed again here.
+  const owed = titheOwed().filter((p) => p.payday !== TC_P), total = owed.reduce((t, p) => t + p.amount, 0);
+  const done = Object.entries(st.titheMoves).filter(([, m]) => m.on >= addDays(TODAY, -14)).sort((x, y) => y[0].localeCompare(x[0])).slice(0, 3).map(([p, m]) => `<div class="kv small"><span>Paid ${usd2(m.amount)} from your ${esc(shortDate(p))} paycheck<br><span class="muted">${m.auto ? (m.from ? `Moved from ${esc(BANKS.find((x) => x.id === m.from).name)} to ${esc(a.name)} ${esc(shortDate(m.on))}` : `Your bank showed it come in ${esc(shortDate(m.on))}`) : 'You marked it today'}</span></span>${m.auto ? `<button class="link" style="white-space:nowrap" data-act="tMoveNot" data-p="${p}">Not this one</button>` : ''}</div>`).join('');
   const bal = `<p class="muted small" style="margin:0">${esc(a.name)} has <span class="money">${usd2(a.bal)}</span> now.</p>`;
+  if (!owed.length && titheOwed().length) return done ? `<section class="card stack"><p class="label">Moved to ${esc(a.name)}</p>${done}${bal}</section>` : '';
   if (!owed.length) return `<section class="card stack"><p class="label">Second tithe account</p><p style="margin:0">All moved to ${esc(a.name)}. Nothing to move right now.</p>${done}${bal}</section>`;
   return `<section class="card stack"><p class="label">Move to ${esc(a.name)}</p><div class="amount money" style="text-align:left">${usd2(total)}</div>
-    ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDate(p.payday))} paycheck</span><span style="text-align:right"><span class="money">${usd2(p.amount)}</span><br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${p.payday}" data-amt="${p.amount}">Paid it</button></span></div>`).join('')}
+    ${owed.map((p) => `<div class="kv"><span>Second tithe from your ${esc(shortDate(p.payday))} paycheck${onItsWay(p) ? `<br><span class="muted small">${esc(onItsWay(p))}</span>` : ''}</span><span style="text-align:right"><span class="money">${usd2(p.amount)}</span><br><button class="btn2 small" style="white-space:nowrap" data-act="tMovePaid" data-p="${p.payday}" data-amt="${p.amount}">Paid it</button></span></div>`).join('')}
     ${done}${bal}<p class="muted small" style="margin:0">When your bank shows the money come into ${esc(a.name)}, Lifehack marks it paid by itself.</p></section>`;
+}
+// On its way (session 3b): the amount left one of her paycheck accounts in the last 4 days, and
+// hasn't come into her second tithe account yet.
+function onItsWay(p) {
+  if (TODAY !== FRIDAY) return ''; // the sample money arrives Saturday
+  for (const d of st.deposits) { const a = BANKS.find((x) => x.id === d.acct);
+    const t = a?.tx.find((x) => x[1] < 0 && x[0] <= 4 && Math.abs(-x[1] - p.amount) <= 1);
+    if (t) return `On its way: left ${a.name} ${agoDay(t[0])}${t[3] ? ' (pending)' : ''}.`; }
+  return '';
 }
 // The Tithes calculator (as the app, Jen Nov 29): what came into each paycheck account for the
 // latest payday with its 10%, the tithe due (she can change it), then First and Second tithe side
@@ -4208,10 +4220,11 @@ function titheCalc() {
   const move = st.titheMoves[TC_P], a = titheAccts()[0];
   return `<section class="card stack"><p style="margin:0"><strong>For ${md(TC_P)} payday, your direct deposit events appeared.</strong></p>
       ${TC_EVENTS.map((e) => `<div class="kv"><span>${esc(e.desc)}<br><span class="muted small">${esc(shortDate(e.day))} · ${esc(e.bank)}</span></span><span style="text-align:right"><span class="money">+${usd2(e.amount)}</span><br><span class="muted small money">10%: ${usd2(titheOf(e.amount))}</span></span></div>`).join('')}
+      <p class="muted small" style="margin:0">Only direct deposits and checks you deposit count. Money moved between your accounts doesn't.</p>
       <label class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Tithe due (10% each)</span><input class="input money" id="tcDue" inputmode="decimal" value="${esc(st.tcDue ?? from.toFixed(2))}"></label></section>
     <div class="grid2 tithepair">
       <section class="card stack"><p class="label" style="margin:0">First tithe</p>${st.tcFirst ? `<div class="big money">${usd2(st.tcFirst)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(TODAY))}</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcFirstUndo">Undo</button>` : `<div class="big money">${usd2(due)}</div><button class="btn" style="margin-top:auto" data-act="tcFirstSent" data-amt="${due}">Sent</button><button class="btn2" data-act="tcFirstCheck" data-amt="${due}">By check</button>`}</section>
-      <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${move ? `<div class="big money">${usd2(move.amount)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(move.on))}</span>` : `<div class="big money">${usd2(due)}</div>${a ? `<span class="small muted">To ${esc(a.name)}</span>` : ''}<button class="btn" style="margin-top:auto" data-act="tMovePaid" data-p="${TC_P}" data-amt="${due}">Sent</button>`}</section>
+      <section class="card stack"><p class="label" style="margin:0">Second tithe</p>${!move && TODAY !== FRIDAY && a && !st.tcNot ? `<div class="big money">${usd2(120)}</div><span class="small">Moved from Wells Fargo checking to ${esc(a.name)} ${esc(shortDate(TODAY))}</span><span class="pill paid" style="align-self:flex-start">Matches</span><button class="link" style="min-height:0;align-self:flex-start" data-act="tcNotThis">Not this one</button>` : move ? `<div class="big money">${usd2(move.amount)}</div><span class="pill paid" style="align-self:flex-start">Sent ${esc(shortDate(move.on))}</span>` : `<div class="big money">${usd2(due)}</div>${onItsWay({ amount: due }) ? `<span class="small">${esc(onItsWay({ amount: due }))}</span>` : a ? `<span class="small muted">To ${esc(a.name)}</span>` : ''}<button class="btn" style="margin-top:auto" data-act="tMovePaid" data-p="${TC_P}" data-amt="${due}">Sent</button>`}</section>
     </div>`;
 }
 // First tithe Sent by check (session 3a): it always asks which account, starting on the last one used.
@@ -5517,7 +5530,8 @@ root.addEventListener('click', (e) => {
       st.bankLink[d.id] = { ...(st.bankLink[d.id] || { to: 'card' }), limit: t ? n : undefined }; st.bankLimitText = null; toast(t ? `Limit saved: ${usd0(n)}.` : 'Limit taken off.'); return render(); }
     case 'bankRelink': st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: '', group: undefined }; st.bankAsk = d.id; st.bankOpen = null; return render();
     case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: TODAY, auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
-    case 'tMoveNot': delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = { amount: 120, on: '2026-11-14', auto: true }; }); return render();
+    case 'tcNotThis': st.tcNot = true; undoBar('OK. It shows as still to move.', () => { st.tcNot = false; }); return render();
+    case 'tMoveNot': { const m = st.titheMoves[d.p]; delete st.titheMoves[d.p]; undoBar('OK. It shows as still to move.', () => { st.titheMoves[d.p] = m; }); return render(); }
     case 'bankHide': st.bankHidden[d.id] = true; st.bankOpen = null; toast('Hidden. It\'s at the bottom if you want it back.'); return render();
     case 'bankShow': delete st.bankHidden[d.id]; return render();
     case 'bankStop': if (!confirm('Stop checking your banks? Lifehack forgets the connection and your balances. Your SimpleFIN subscription stays until you cancel it on their site.')) return; st.bankOn = false; toast('Stopped. To stop paying SimpleFIN too, cancel it at bridge.simplefin.org, under your account.'); return go('money');

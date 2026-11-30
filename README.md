@@ -117,6 +117,8 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **At the Feast** (from 2 days before through the Last Great Day), Tithes shows **Second tithe left** with each category's spent of planned, and Today says "Feast, day 3 · $612 left".
 - **Holy days on the calendar:** each holy day, and each day of the Feast and of Unleavened Bread, on the month, the week, the day list and Coming up.
 - **Move to your second tithe account** (version 0.17.0, Jen, Nov 29): once she picks her second tithe account in Balances, Tithes shows how much to move there: the second tithe from each paycheck she records (from 2 weeks before she picked it), each with **Paid it** (Undo). When her bank shows a matching deposit come into that account (within $1 of one paycheck's second tithe, or of all that's owed), it's marked paid by itself, with **Not this one** to take that back. Her phone also shows that account's balance there. I got paid says "Move $120.00 to …" too.
+- **Where it came from** (version 0.23.0, Jen, Nov 30): when the same amount (within a cent) left either of her paycheck accounts the same day or up to 4 days before it arrived, the move says "Moved from Wells Fargo checking to Chime Savings". No account is set as the one second tithe comes from. While it has left one bank and not reached the other, it says "On its way: left Wells Fargo today" (for up to 4 days). Both halves are used once: neither is offered as "Looks paid" for a bill or clears a check. At the top of Tithes, the latest paycheck's Second tithe is marked paid by itself only when the right amount (within $1 of the tithe due) comes in; a different amount shows with its warning and **Sent**. **Not this one** is there too.
+- **The tithe calculator counts only paychecks** (version 0.23.0, Jen, Nov 30): only money her bank calls a direct deposit (payroll) or a check she deposited. Money moved between her own accounts, interest and anything else never count; it says so under the deposits.
 - **Holy-day evenings** (Fix 11): up to a week ahead, if work the evening before a holy day ends after her stop time, Today and Work ask "Use your earliest schedule that day?" Yes changes only that day.
 
 ### Phase 6 (records and extras)
@@ -170,12 +172,13 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **Money as one picture, a tidier Money screen, and My Collection, in 9 sessions** (Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
+- **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
   1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29, version 0.20.0).
   2. The Money screen tidied: tiles two across above the bills due and Mark paid, big-text fixes (version 0.21.0).
   3a. Mark a bill or first tithe paid by check; cards matched to her bank by their last 4 numbers, one page per card; payoff from the real card balance (version 0.22.0).
-  3b. What she can spend in each account until its next money; second tithe matched as it leaves one bank and arrives at the other.
-  3c. All her accounts, cards and envelopes in one list (its screens for Jen to OK first).
+  3b. Second tithe matched as it leaves one bank and arrives at the other; the tithe calculator counts only paychecks (version 0.23.0).
+  3c. What she can spend in each account until its next money.
+  3d. All her accounts, cards and envelopes in one list (its screens for Jen to OK first).
   4. My Collection: items with photos, buckets, tags, search in the store.
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
@@ -188,7 +191,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 29, version 0.22.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc (from Nov 30, version 0.23.0; it shows the prototype on the branch being worked on, before its pull request is merged). The earlier links (https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts and are no longer updated. Claude rebuilds it when the app changes.
 
 ## Tests
 
