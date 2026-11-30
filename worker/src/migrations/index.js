@@ -17,6 +17,7 @@ import helpRequests from './0005_help_requests.js';
 import files from './0006_files.js';
 import groceries from './0007_groceries.js';
 import bank from './0008_bank.js';
+import books from './0009_books.js';
 
 export const MIGRATIONS = [
   { id: '0001', name: 'schema', sql: schema },
@@ -27,4 +28,5 @@ export const MIGRATIONS = [
   { id: '0006', name: 'files', sql: files },
   { id: '0007', name: 'groceries', sql: groceries },
   { id: '0008', name: 'bank', sql: bank },
+  { id: '0009', name: 'books', sql: books },
 ];

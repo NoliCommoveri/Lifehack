@@ -340,9 +340,11 @@ async function resolveHost(host, fetchFn) {
   }
   return out;
 }
-async function checkUrl(raw, fetchFn, resolveFn) {
+async function checkUrl(raw, fetchFn, resolveFn, hosts) {
   let u;
   try { u = new URL(raw); } catch { throw blocked('bad_url'); }
+  // Only these named sites (and their subdomains), when given: book covers (book.js).
+  if (hosts && !hosts.some((h) => u.hostname.toLowerCase() === h || u.hostname.toLowerCase().endsWith('.' + h))) throw blocked('bad_url');
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw blocked('bad_url');
   if (u.username || u.password) throw blocked('bad_url');
   if (u.port && !((u.protocol === 'https:' && u.port === '443') || (u.protocol === 'http:' && u.port === '80'))) throw blocked('bad_url');
@@ -354,12 +356,13 @@ async function checkUrl(raw, fetchFn, resolveFn) {
   return u;
 }
 // GET a public address: checked, at most 3 redirects (each checked), 2 MB and 10 seconds.
-export async function safeFetch(raw, { fetchFn = fetch, resolveFn, maxBytes = IMPORT_MAX, timeoutMs = 10000, accept = 'text/html' } = {}) {
+// hosts: when given, every hop must be one of these sites.
+export async function safeFetch(raw, { fetchFn = fetch, resolveFn, maxBytes = IMPORT_MAX, timeoutMs = 10000, accept = 'text/html', hosts = null } = {}) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let url = raw;
     for (let hop = 0; hop <= 3; hop++) {
-      const u = await checkUrl(url, fetchFn, resolveFn);
+      const u = await checkUrl(url, fetchFn, resolveFn, hosts);
       const res = await fetchFn(u.href, { redirect: 'manual', signal: ctl.signal, headers: { accept, 'user-agent': 'Mozilla/5.0 (compatible; LifehackRecipeReader/1.0)' } });
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         if (hop === 3) throw new Error('too_many_redirects');

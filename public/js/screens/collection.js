@@ -13,8 +13,10 @@ import { usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
 import { canEdit, esc, offerUndo, render, set, st, toast, today, VIEW_ONLY, withMenu } from './ui.js';
 import { longDate } from '../core/dates.js';
-import { addFile, sendFilesNow } from './files.js';
+import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
+import * as account from '../core/account.js';
+import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -28,6 +30,11 @@ const contacts = () => st.contacts || [];
 const tagLabel = (id) => c.tagName(tags().find((t) => t.id === c.tagRoot(tags(), id)), contacts());
 const day = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y ? `${m}/${d}/${y}` : ''; };
 const bucket = () => buckets().find((b) => b.id === st.cBucketId) || null;
+// "Bought 03/12/2026 · Completed 05/02/2026 · Hobby Lobby", or "On your Wish list · Hobby Lobby".
+// Completed shows only on a kit she marked done with a day (the day is optional, Jen, Nov 30).
+const whenLine = (d, kit) => [d.wish ? 'On your Wish list' : `Bought ${day(d.bought)}`, kit && /^\d{4}-/.test(d.done || '') ? `Completed ${day(d.done)}` : '', d.from].filter(Boolean).join(' · ');
+// "Given to Cousin Beth 12/25" (the year only when it isn't this year).
+export const givenText = (g) => { const [y, m, dd] = String(g.on || '').split('-'); return `Given${g.to ? ` to ${tagLabel(g.to)}` : ''}${y ? ` ${m}/${dd}${y === today().slice(0, 4) ? '' : '/' + y}` : ''}`; };
 const saveRec = async (table, list, id, data) => {
   const rid = await store.put(table, data, id ? { id } : {});
   return [...list.filter((r) => r.id !== rid), { id: rid, table, data }];
@@ -47,10 +54,11 @@ async function start() {
 // One row: its picture, name, tags, Bought · Purchased from, Done or Not done yet for kits, See photos.
 function row(r, back) {
   const d = r.data, kit = c.isKit(r, buckets(), tags()), has = d.photos?.finished || d.photos?.box;
-  const tl = c.itemTagIds(r, tags()).map((id) => `<span class="ctag">${esc(tagLabel(id))}</span>`).join('');
+  const tl = c.itemTagIds(r, tags()).map((id) => `<span class="ctag">${esc(tagLabel(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(givenText(d.given))}</span>` : '');
   return `<div class="citem"><button class="open" data-act="cOpen" data-id="${esc(r.id)}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 28)}</span>`}
     <span class="what"><span class="name">${esc(d.name)}</span>${tl ? `<span class="ctags">${tl}${kit ? `<span class="ctag ${d.done ? '' : 'todo'}">${d.done ? 'Done' : 'Not done yet'}</span>` : ''}</span>` : ''}
-      <span class="muted small">Bought ${esc(day(d.bought))}${d.from ? ` · ${esc(d.from)}` : ''}</span></span></button>
+      <span class="muted small">${esc(whenLine(d, kit))}</span></span></button>
+    ${d.wish && canEdit() ? `<button class="btn2" data-act="cBought" data-id="${esc(r.id)}">${icon('check', 20)} I bought it</button>` : ''}
     ${has ? `<button class="btn2" data-act="cPhotos" data-id="${esc(r.id)}" data-back="${back}">${icon('camera', 20)} See photos</button>` : ''}</div>`;
 }
 export function foundHtml() {
@@ -62,15 +70,16 @@ export function foundHtml() {
 }
 export function collHtml() {
   start().catch(() => {});
+  fillPending().catch(() => {});
   const tiles = c.sortBuckets(buckets()).map((b) => {
     const n = c.bucketItems(items(), b, tags(), { notDone: false }).length, todo = b.data.kind === 'kit' ? c.bucketItems(items(), b, tags(), { notDone: true }).length : 0;
     return `<button class="tile ${esc(b.data.color)}" data-act="cBucket" data-id="${esc(b.id)}">${icon(b.data.kind === 'kit' ? 'box' : 'tag', 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`;
   }).join('');
-  const n = items().length;
+  const n = items().filter((i) => !i.data.wish).length, w = c.wishList(items()).length;
   return `<main class="screen">
-    <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch || '')}"></div>
+    <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch || '')}"><button class="btn2 scanbtn" data-act="cScan">${icon('camera', 22)} Scan</button></div>
     <div id="cFound">${foundHtml()}</div>
-    <div class="tiles ctiles">${tiles}${canEdit() ? `<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button>` : ''}</div>
+    <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${w}</span></button>${tiles}${canEdit() ? `<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button>` : ''}</div>
     ${canEdit() ? `<button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>` : ''}
     <p class="muted small" style="margin:0">${n} thing${n === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
@@ -106,21 +115,31 @@ export function itemHtml() {
   const kit = c.isKit({ data: d }, buckets(), tags()), live = c.liveTags(tags()), stores = c.pastStores(items()).filter((s) => s !== d.from).slice(0, 5);
   const photo = (k, label) => { const f = d.photos[k], url = st.cPics?.[f?.id]; return `<button class="cphoto" data-act="cPhoto" data-k="${k}">${f ? `${url || d.preview ? `<img src="${esc(url || d.preview)}" alt="">` : icon('camera', 30)}${esc(label)} · Change` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Camera or gallery</span>`}</button>`; };
   const dup = st.cDup;
+  const wish = !!d.wish;
   return `<main class="screen">
+    <div class="chips"><button class="chip" data-act="cWishSet" data-v="" aria-pressed="${!wish}">I bought it</button><button class="chip" data-act="cWishSet" data-v="1" aria-pressed="${wish}">On my Wish list</button></div>
     <label class="stack"><span class="label">Name</span><input class="input" data-itf="name" value="${esc(d.name)}" placeholder="For example Raptor Roar" autocomplete="off" maxlength="${c.MAX_NAME}"></label>
+    ${d.lookup === 'pending' ? `<section class="card note stack"><span>Saved by its number (${esc(d.isbn)}). The title fills in by itself when there's a signal.</span><button class="btn2" data-act="cLookNow">Look it up now</button></section>` : ''}
+    ${d.author || d.year || d.pages ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     <div class="cphotos">${photo('finished', 'Finished photo')}${photo('box', 'In the box photo')}</div>
-    <label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${esc(today())}"></label>
-    <label class="stack"><span class="label">Purchased from (optional)</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off" maxlength="60"></label>
+    ${wish ? '' : `<label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${esc(today())}"></label>`}
+    <label class="stack"><span class="label">${wish ? 'Where to look (optional)' : 'Purchased from (optional)'}</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off" maxlength="60"></label>
     ${stores.length ? `<div class="chips">${stores.map((s) => `<button class="chip" data-act="cFrom" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Tags</p><div class="chips">${live.map((t) => `<button class="chip" data-act="cTagPick" data-id="${esc(t.id)}" aria-pressed="${d.tags.some((x) => c.tagRoot(tags(), x) === t.id)}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>
       ${newTagHtml('item')}</section>
     ${kit ? `<section class="card stack"><p class="label" style="margin:0">Done?</p><div class="chips"><button class="chip" data-act="cDone" data-v="" aria-pressed="${!d.done}">Not done yet</button><button class="chip" data-act="cDone" data-v="1" aria-pressed="${!!d.done}">Done</button></div>
-      ${d.done ? `<label class="stack"><span class="label">The day she finished</span><input class="input" type="date" data-itf="done" value="${esc(d.done)}" max="${esc(today())}"></label>` : ''}</section>` : ''}
+      ${d.done ? `<label class="stack"><span class="label">Completed (optional)</span><input class="input" type="date" data-itf="doneOn" value="${esc(/^\d{4}-/.test(d.done) ? d.done : '')}" max="${esc(today())}"></label>` : ''}</section>` : ''}
+    ${wish ? '' : `<section class="card stack"><p class="label" style="margin:0">Given away?</p><div class="chips"><button class="chip" data-act="cGiven" data-v="" aria-pressed="${!d.given}">Not given</button><button class="chip" data-act="cGiven" data-v="1" aria-pressed="${!!d.given}">Given</button></div>
+      ${d.given ? `<span class="label">Given to</span><div class="chips">${live.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cGivenTo" data-v="${esc(t.id)}" aria-pressed="${c.tagRoot(tags(), d.given.to) === t.id}">${esc(c.tagName(t, contacts()))}</button>`).join('')}<button class="chip" data-act="cGivenTo" data-v="" aria-pressed="${!d.given.to}">Someone else</button></div>
+      <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${esc(today())}"></label>
+      <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
     <button class="foldrow" data-act="cMore" aria-expanded="${!!st.cMore}"><span><strong>More</strong> <span class="muted small">For, Price, Note</span></span><span class="chev ${st.cMore ? 'up' : ''}">${icon('chevron')}</span></button>
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${live.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${esc(t.id)}" aria-pressed="${d.forWho === t.id}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>
       <label class="stack"><span class="label">Price (optional)</span><input class="input" data-itf="price" inputmode="decimal" value="${esc(d.price ?? '')}" placeholder="For example 24.99"></label>
       <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2" maxlength="500">${esc(d.note)}</textarea></label></section>` : ''}
-    ${dup ? `<section class="card note stack"><strong>${esc(dup.name)} is already in your collection (bought ${esc(day(dup.bought))}). Add another anyway?</strong>
+    ${dup?.wish && !wish ? `<section class="card note stack"><strong>${esc(dup.name)} is on your Wish list. Did you find it?</strong>
+      <div class="row"><button class="btn" data-act="cBought" data-id="${esc(dup.id)}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`
+    : dup ? `<section class="card note stack"><strong>${esc(dup.name)} is ${dup.wish ? 'already on your Wish list' : `already in your collection (bought ${esc(day(dup.bought))})`}. Add another anyway?</strong>
       <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${esc(dup.id)}" data-back="collItem">See photos</button></div></section>` : ''}
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="cSave" ${st.busy ? 'disabled' : ''}>Save</button>
@@ -167,7 +186,9 @@ export function bucketEditHtml() {
     <label class="stack"><span class="label">Name</span><input class="input" data-bkf="name" value="${esc(d.name)}" placeholder="For example Book Nooks" autocomplete="off" maxlength="30"></label>
     <section class="card stack"><p class="label" style="margin:0">What kind of bucket?</p><div class="chips"><button class="chip" data-act="cbKind" data-v="plain" aria-pressed="${d.kind !== 'kit'}">Plain</button><button class="chip" data-act="cbKind" data-v="kit" aria-pressed="${d.kind === 'kit'}">Kit</button></div>
       <span class="muted small">${d.kind === 'kit' ? 'Kits have Done, a finished photo and an in the box photo.' : 'Anything with its tags shows here.'}</span>
-      ${d.kind === 'kit' ? `<label class="row check"><input type="checkbox" data-act="cbNotDone" ${d.notDoneOnly ? 'checked' : ''}> <span>Show only the ones not done yet</span></label>` : ''}</section>
+      ${d.kind === 'kit' ? `<label class="row check"><input type="checkbox" data-act="cbNotDone" ${d.notDoneOnly ? 'checked' : ''}> <span>Show only the ones not done yet</span></label>` : ''}
+      <label class="row check"><input type="checkbox" data-act="cbHideGiven" ${d.hideGiven ? 'checked' : ''}> <span>Hide the ones given away</span></label>
+      <span class="muted small">Searching everything still finds them.</span></section>
     <section class="card stack"><p class="label" style="margin:0">Shows everything tagged</p><div class="chips">${live.map((t) => `<button class="chip" data-act="cbTag" data-id="${esc(t.id)}" aria-pressed="${d.tags.includes(t.id)}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>${newTagHtml('bucket')}</section>
     <section class="card stack"><p class="label" style="margin:0">Color</p><div class="chips">${c.COLORS.map((k) => `<button class="chip ${k}" style="min-width:3.2rem" data-act="cbColor" data-v="${k}" aria-pressed="${d.color === k}" aria-label="${k.slice(2)}">${d.color === k ? icon('check', 20) : ''}</button>`).join('')}</div></section>
     ${d.id ? '<div class="row"><button class="btn2" data-act="cbMove" data-v="-1">Move earlier</button><button class="btn2" data-act="cbMove" data-v="1">Move later</button></div>' : ''}
@@ -206,8 +227,119 @@ export function printHtml() {
 function printRow(r) {
   const d = r.data, kit = c.isKit(r, buckets(), tags()), line = (k, v) => (v ? `<div><strong>${k}:</strong> ${esc(v)}</div>` : '');
   return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
-    ${line('Tags', c.itemTagIds(r, tags()).map(tagLabel).join(', '))}${line('Bought', day(d.bought))}${line('Purchased from', d.from)}${kit ? line('Done', d.done ? day(d.done) : 'Not done yet') : ''}
-    ${line('For', d.forWho ? tagLabel(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${line('Author', d.author)}${line('Note', d.note)}</div></div>`;
+    ${line('Tags', c.itemTagIds(r, tags()).map(tagLabel).join(', '))}${line('Bought', day(d.bought))}${line('Purchased from', d.from)}${kit ? line(d.done ? 'Completed' : 'Done', d.done ? (/^\d{4}-/.test(d.done) ? day(d.done) : 'Yes') : 'Not done yet') : ''}
+    ${line('For', d.forWho ? tagLabel(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${line('Author', d.author)}${d.given ? `<div>${esc(givenText(d.given))}</div>` : ''}${line('Note', d.note)}</div></div>`;
+}
+
+// ---------- Wish list (Jen, Nov 30) ----------
+// What she's looking for and hasn't found yet, for a quick look when she's out.
+export function wishHtml() {
+  const list = c.wishList(items());
+  return `<main class="screen">
+    <section class="card">${list.map((r) => row(r, 'collWish')).join('') || '<p class="muted" style="margin:0">Nothing on your Wish list yet. Add things you\'re looking for, and check here when you\'re out.</p>'}</section>
+    ${canEdit() ? `<button class="btn main" data-act="cNew" data-wish="1">${icon('plus', 24)} Add to my Wish list</button>` : ''}
+    <p class="muted small" style="margin:0">When you find one, tap I bought it, and it moves into your collection. Searching and Scan find these too.</p>
+    <button class="btn2" data-act="go" data-to="coll">Back</button></main>`;
+}
+
+// ---------- Scan (session 5) ----------
+// The buckets an item is in, by name.
+const bucketNames = (r) => c.sortBuckets(buckets()).filter((b) => c.inBucket(r, b, tags())).map((b) => b.data.name);
+export function scanHtml() {
+  const s = st.cScan || { typed: '', status: '' };
+  const have = (list) => list.map((r) => `${row(r, 'collScan')}${bucketNames(r).length ? `<p class="muted small" style="margin:-0.3rem 0 0.6rem">In ${esc(bucketNames(r).join(', '))}</p>` : ''}`).join('');
+  const book = s.book ? `<div class="cbook">${s.cover ? `<img class="cpic" src="data:image/jpeg;base64,${esc(s.cover)}" alt="Cover">` : `<span class="cpic">${icon('book', 32)}</span>`}
+    <div class="lines"><strong>${esc(s.book.title)}</strong>${s.book.author ? `<div>${esc(s.book.author)}</div>` : ''}<div class="muted small">${esc([s.book.year, s.book.pages ? `${s.book.pages} pages` : ''].filter(Boolean).join(' · '))}</div></div></div>` : '';
+  const add = (label) => (canEdit() ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>` : '');
+  let out = '';
+  if (s.status === 'looking') out = '<section class="card"><p style="margin:0">Looking it up…</p></section>';
+  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
+    ${s.noCode?.length && canEdit() ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${esc(r.id)}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
+  else if (s.status === 'wish') out = `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${book}${have(s.have)}</section>
+    ${s.noCode?.length && canEdit() ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${esc(r.id)}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
+  else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
+  else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
+  else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+  return `<main class="screen">
+    ${out}
+    ${s.code ? `<button class="btn2" data-act="cScanAgain">${icon('camera', 20)} Scan another</button>` : ''}
+    <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
+      ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
+      <button class="btn2" data-act="cScanType">Check it</button></section>
+    <button class="btn2" data-act="go" data-to="coll">Back</button></main>`;
+}
+// What Lifehack knows about an ISBN, through the Worker. { ok, found, book, cover } or { ok: false, offline }.
+async function lookup(isbn) {
+  try {
+    const r = await account.api('/api/book/lookup', { method: 'POST', body: { isbn }, token: await store.getMeta('token') });
+    return { ok: true, found: !!r.found, book: r.book, cover: r.cover || '' };
+  } catch (e) { return { ok: false, offline: e.code === 'offline' }; }
+}
+// A scanned or typed code: already hers, or looked up.
+async function checkCode(raw) {
+  const code = c.readCode(raw);
+  if (code.error) { st.cScan = { ...st.cScan, error: code.error, status: '' }; return render(); }
+  const s = st.cScan = { typed: st.cScan?.typed || '', code, status: '', error: '' };
+  const all = c.findByCode(items(), code), have = all.filter((i) => !i.data.wish);
+  if (have.length) { s.status = 'have'; s.have = have; return render(); }
+  if (all.length) { s.status = 'wish'; s.have = all; return render(); }
+  if (!code.isbn) { s.status = 'toy'; return render(); }
+  s.status = 'looking'; render();
+  const r = await lookup(code.isbn);
+  if (st.cScan !== s) return;
+  if (!r.ok) { s.status = 'offline'; s.down = !r.offline; return render(); }
+  if (!r.found) { s.status = 'none'; return render(); }
+  s.book = r.book; s.cover = r.cover;
+  const same = c.alreadyHave(items(), { name: r.book.title, author: r.book.author }).filter((x) => x.why === 'title').map((x) => x.item);
+  if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = c.sameBookNoCode(s.have, r.book); return render(); }
+  s.status = 'book'; render();
+}
+// A looked-up book into a draft: title, author, year, pages, and the cover as its in the box photo.
+async function applyBook(x, r) {
+  if (!x.name || x.name === c.pendingName(x.isbn)) x.name = r.book.title.slice(0, c.MAX_NAME);
+  x.author = x.author || r.book.author || ''; x.year = x.year || r.book.year || ''; x.pages = x.pages || r.book.pages || ''; x.lookup = '';
+  if (r.cover && !x.photos?.box) {
+    try {
+      const raw = Uint8Array.from(atob(r.cover), (ch) => ch.charCodeAt(0));
+      const bytes = await shrinkPhoto(new Blob([raw]));
+      const id = await store.putFile(bytes);
+      x.photos = { ...x.photos, box: { id, kind: 'photo' } }; x.added = [...(x.added || []), id];
+      (st.cPics ||= {})[id] = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+      if (!x.photos.finished) x.preview = await previewOf(bytes).catch(() => x.preview);
+    } catch { /* no cover: she can take a photo */ }
+  }
+}
+// Books saved by their number with no signal: looked up once a session, when the phone can.
+async function fillPending() {
+  if (!canEdit() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  st.cLookTried ||= new Set();
+  for (const r of items().filter((i) => i.data.lookup === 'pending' && i.data.isbn && !st.cLookTried.has(i.id))) {
+    st.cLookTried.add(r.id);
+    const got = await lookup(r.data.isbn);
+    if (!got.ok) return;
+    const cur = items().find((i) => i.id === r.id);
+    if (!cur || cur.data.lookup !== 'pending') continue;
+    const x = structuredClone(cur.data);
+    if (got.found) await applyBook(x, got); else x.lookup = '';
+    delete x.added;
+    st.cItems = await saveRec('collection', items(), r.id, x);
+    if (got.found) toast(`The title came in: ${x.name}.`);
+    render();
+  }
+  sendFilesNow(await store.getMeta('token'));
+}
+
+// ---------- gifts for a birthday (records.js draws the page) ----------
+// The Gifts card: what she has for them, then what she's given them. contactId: the birthday's contact.
+export function giftsHtml(contactId, back) {
+  if (!contactId) return `<section class="card stack"><p class="label" style="margin:0">Gifts</p><p class="muted" style="margin:0">Pick who this is from your contacts (Change), and the gifts you keep for them show here.</p></section>`;
+  const g = c.giftsFor(items(), tags(), contactId);
+  return `<section class="card stack"><p class="label" style="margin:0">Gifts</p>
+    ${g.toGive.map((r) => row(r, back)).join('') || (g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>')}
+    ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => row(r, back)).join('')}` : ''}
+    ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => row(r, back)).join('')}` : ''}
+    ${canEdit() ? `<button class="btn2" data-act="cGift" data-contact="${esc(contactId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>` : ''}</section>`;
 }
 
 // ---------- photos ----------
@@ -224,7 +356,14 @@ async function previewOf(bytes) {
 }
 
 // ---------- taps ----------
-const keepItem = () => { if (typeof document === 'undefined') return; for (const el of document.querySelectorAll('[data-itf]')) st.cDraft[el.dataset.itf] = el.value; };
+const keepItem = () => {
+  if (typeof document === 'undefined') return;
+  for (const el of document.querySelectorAll('[data-itf]')) {
+    if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; }
+    else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; }
+    else st.cDraft[el.dataset.itf] = el.value;
+  }
+};
 const keepBucket = () => { if (typeof document === 'undefined') return; for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
 const keepAny = () => { if (st.screen === 'collItem' && st.cDraft) keepItem(); if (st.screen === 'collBucketEdit' && st.cbDraft) keepBucket(); };
 async function addTag(name, contactId) {
@@ -250,7 +389,7 @@ export async function collAction(act, b) {
     case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; set({ screen: 'collTags', msg: '' }); return true;
     case 'cNew': {
       const bk = d.bucket ? buckets().find((x) => x.id === d.bucket) : null;
-      st.cDraft = { ...c.emptyItem(today(), bk ? bk.data.tags : []), id: null, name: d.name || '', back: bk ? 'collBucket' : 'coll', added: [] };
+      st.cDraft = { ...c.emptyItem(today(), bk ? bk.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : bk ? 'collBucket' : 'coll', added: [], wish: !!d.wish };
       st.cDup = null; st.cMore = false; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
     }
     case 'cOpen': {
@@ -284,6 +423,77 @@ export async function collAction(act, b) {
     case 'cTagPick': { keepItem(); const t = st.cDraft.tags, on = t.some((x) => c.tagRoot(tags(), x) === d.id); st.cDraft.tags = on ? t.filter((x) => c.tagRoot(tags(), x) !== d.id) : [...t, d.id]; render(); return true; }
     case 'cDone': keepItem(); st.cDraft.done = d.v ? (st.cDraft.done || today()) : ''; render(); return true;
     case 'cMore': keepItem(); st.cMore = !st.cMore; render(); return true;
+    case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;
+    case 'cWish': set({ screen: 'collWish', msg: '' }); return true;
+    case 'cBought': {
+      // "I bought it": off the Wish list and into her collection, bought today, with Undo.
+      const r = items().find((y) => y.id === d.id);
+      if (!r || !r.data.wish) return true;
+      const was = r.data, data = c.boughtNow(was, today());
+      st.cItems = await saveRec('collection', items(), r.id, data);
+      if (d.done) { if (st.cDraft) await dropUnsaved(st.cDraft); st.cDraft = null; st.cDup = null; set({ screen: 'coll', msg: '' }); } else render();
+      offerUndo(`${data.name} is in your collection now, bought today.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); });
+      return true;
+    }
+    case 'cGiven': keepItem(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: today() }) : null; render(); return true;
+    case 'cGivenTo': keepItem(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
+    case 'cLookNow': {
+      keepItem();
+      const x = st.cDraft, r = await lookup(x.isbn);
+      if (!r.ok) { toast(r.offline ? 'No signal yet. It fills in by itself later.' : 'The book sites didn’t answer. It tries again later.'); return true; }
+      if (!r.found) { x.lookup = ''; toast('Neither book site knows that number. Type the name yourself.'); if (x.name === c.pendingName(x.isbn)) x.name = ''; render(); return true; }
+      await applyBook(x, r);
+      toast(`Found it: ${r.book.title}.`); render(); return true;
+    }
+    case 'cScan': {
+      st.cScan = { typed: '', status: '', error: '' }; set({ screen: 'collScan', msg: '' });
+      if (await canScanBarcodes()) {
+        let raw = null;
+        try { raw = await scanQr('Point the camera at the barcode on the back.', BARCODES); } catch { /* camera refused: the typing box is there */ }
+        if (raw) await checkCode(raw);
+      }
+      return true;
+    }
+    case 'cScanType': {
+      const typed = (typeof document === 'undefined' ? null : document.getElementById('cScanText')?.value) ?? st.cScan?.typed ?? '';
+      st.cScan = { typed: typed || '', status: '', error: '' };
+      await checkCode(typed); return true;
+    }
+    case 'cScanAgain': return collAction('cScan', b);
+    case 'cScanAdd': {
+      const s = st.cScan;
+      if (!s?.code) return true;
+      const bookTag = c.liveTags(tags()).find((t) => t.id === 'ctag-book') || c.liveTags(tags()).find((t) => c.plain(t.data.name) === 'book');
+      const x = { ...c.emptyItem(today(), s.code.isbn && bookTag ? [bookTag.id] : []), id: null, back: 'coll', added: [] };
+      if (s.code.isbn) {
+        x.isbn = s.code.isbn;
+        if (s.status === 'book') await applyBook(x, s);
+        else if (s.status === 'offline') { x.name = c.pendingName(s.code.isbn); x.lookup = 'pending'; }
+      } else x.barcode = s.code.barcode;
+      st.cDraft = x; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null;
+      set({ screen: 'collItem', msg: '' }); return true;
+    }
+    case 'cScanKeep': {
+      // A book she added by hand: its barcode saved on it, so a scan finds it even with no signal.
+      const s = st.cScan, r = items().find((y) => y.id === d.id);
+      if (!r || !s?.code) return true;
+      const was = r.data, data = { ...was, isbn: s.code.isbn || was.isbn, barcode: s.code.barcode || was.barcode, author: was.author || s.book?.author || '', year: was.year || s.book?.year || null, pages: was.pages || s.book?.pages || null };
+      st.cItems = await saveRec('collection', items(), r.id, data);
+      s.noCode = s.noCode.filter((y) => y.id !== r.id);
+      render();
+      offerUndo(`Saved the barcode on ${data.name}.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); });
+      return true;
+    }
+    case 'cGift': {
+      // + Add a gift on a birthday: their name tag (made from the contact the first time), and For them.
+      const k = contacts().find((x) => x.id === d.contact);
+      if (!k) return true;
+      const t = c.personTag(tags(), k.id)?.id || await addTag(k.data.name, k.id);
+      if (!t) return true;
+      const gift = c.liveTags(tags()).find((x) => x.id === 'ctag-gift');
+      st.cDraft = { ...c.emptyItem(today(), [t, ...(gift ? [gift.id] : [])]), id: null, forWho: t, back: d.back || 'bday', added: [] };
+      st.cDup = null; st.cMore = true; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
+    }
     case 'cFor': keepItem(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
     case 'cTagNew': keepAny(); st.cTagNew = d.w; st.cTagText = ''; render(); document.getElementById?.('cTagText')?.focus(); return true;
     case 'cTagAdd': case 'cTagContact': {
@@ -301,7 +511,7 @@ export async function collAction(act, b) {
       const x = st.cDraft, { data, error } = c.cleanCollItem(x, today());
       if (error) { set({ msg: error }); return true; }
       const dup = c.alreadyHave(items(), data, x.id)[0];
-      if (dup && !d.anyway && !x.id) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought }; set({ msg: '' }); return true; }
+      if (dup && !d.anyway && !x.id) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; set({ msg: '' }); return true; }
       const was = x.id ? items().find((r) => r.id === x.id) : null;
       st.cItems = await saveRec('collection', items(), x.id, data);
       const id = x.id || st.cItems[st.cItems.length - 1].id;
@@ -330,6 +540,7 @@ export async function collAction(act, b) {
     case 'cBucketEdit': { const bk = bucket(); if (!bk) return true; st.cbDraft = { id: bk.id, ...structuredClone(bk.data) }; st.cTagNew = null; set({ screen: 'collBucketEdit', msg: '' }); return true; }
     case 'cbKind': keepBucket(); st.cbDraft.kind = d.v; render(); return true;
     case 'cbNotDone': keepBucket(); st.cbDraft.notDoneOnly = !st.cbDraft.notDoneOnly; render(); return true;
+    case 'cbHideGiven': keepBucket(); st.cbDraft.hideGiven = !st.cbDraft.hideGiven; render(); return true;
     case 'cbTag': keepBucket(); st.cbDraft.tags = st.cbDraft.tags.includes(d.id) ? st.cbDraft.tags.filter((x) => x !== d.id) : [...st.cbDraft.tags, d.id]; render(); return true;
     case 'cbColor': keepBucket(); st.cbDraft.color = d.v; render(); return true;
     case 'cbMove': {
@@ -405,7 +616,9 @@ export const section = {
     collBucketEdit: { tab: 'more', draw: () => withMenu(st.cbDraft?.id ? 'Change bucket' : 'New bucket', 'box', bucketEditHtml(), st.cbDraft?.id ? 'collBucket' : 'coll') },
     collTags: { tab: 'more', draw: () => withMenu('Tags', 'tag', tagsHtml(), 'coll') },
     collPrint: { tab: 'more', draw: () => withMenu('Print ' + (bucket()?.data.name || ''), 'print', printHtml(), 'collBucket') },
+    collWish: { tab: 'more', draw: () => withMenu('Wish list', 'list', wishHtml(), 'coll') },
+    collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
   },
   act: collAction,
-  edits: ['cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
+  edits: ['cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
 };

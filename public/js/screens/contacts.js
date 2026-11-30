@@ -132,7 +132,7 @@ export function setDraftField(path, value) {
 }
 export async function contactAction(act, b) {
   switch (act) {
-    case 'openContact': st.contactId = b.dataset.id; st.contactBack = st.screen === 'event' ? 'event' : st.screen === 'health' ? 'health' : 'contacts'; set({ screen: 'contact' }); return true;
+    case 'openContact': st.contactId = b.dataset.id; st.contactBack = ['event', 'health', 'bday'].includes(st.screen) ? st.screen : 'contacts'; set({ screen: 'contact' }); return true;
     case 'newContact': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
       const r = contactById(st.contactId);

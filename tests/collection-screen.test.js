@@ -71,7 +71,7 @@ test('Add something: name, Bought, Purchased from, tags, a kit\'s Done; then "al
 
 test('Search: finds it by name or where she bought it; nothing found offers Add it with the name in', async () => {
   st.cSearch = 'hobby';
-  assert.match(coll.foundHtml(), /1 in your collection[\s\S]*Sunny Town[\s\S]*Bought \d\d\/\d\d\/\d{4} · Hobby Lobby/);
+  assert.match(coll.foundHtml(), /1 in your collection[\s\S]*Sunny Town[\s\S]*Bought \d\d\/\d\d\/\d{4} · Completed \d\d\/\d\d\/\d{4} · Hobby Lobby/);
   st.cSearch = 'zebra';
   assert.match(coll.foundHtml(), /Not in your collection yet\.[\s\S]*data-act="cNew" data-name="zebra"/);
   st.cSearch = '';
