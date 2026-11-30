@@ -11,7 +11,7 @@ import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { cashTileHtml } from './cash.js';
 import { secondTitheNow, titheStillToMove } from './tithes.js';
-import { spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
+import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
 import * as checks from '../core/checks.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -133,14 +133,21 @@ export function nextPeriodHtml() {
     <p class="muted small">You mark these paid on Money once they're in this pay period.</p>
     <button class="btn2" data-act="go" data-to="money">Back to Money</button></main>`;
 }
-// Money → My bills and cards: every bill and card, to change, or add one.
+// Money → My bills and cards: bills and cards in two lists (Jen, Nov 30), to change, or add one.
+// Cards her bank found that she hasn't added yet are in the Cards list, needing a credit limit and due date.
 export function billsHtml() {
-  const s = st.settings.pay;
-  const mine = [...(st.bills || []).map((r) => ({ r, t: 'bill' })), ...(st.cards || []).map((r) => ({ r, t: 'card' }))].sort((a, b) => a.r.data.name.localeCompare(b.r.data.name));
+  const s = st.settings.pay, by = (a, b) => a.data.name.localeCompare(b.data.name);
+  const who = (d) => (multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : '');
+  const billRows = [...(st.bills || [])].sort(by).map((r) => { const d = r.data;
+    return `<button class="evrow" data-act="billEdit" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}<div class="muted small" style="font-weight:400">${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}${who(d)}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('');
+  const cardRows = [...(st.cards || [])].sort(by).map((r) => { const d = r.data, row = bankCardRow(r.id);
+    return `<button class="evrow" data-act="cardPage" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}${who(d)}</div>${bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('');
+  const needRows = needsDetailsCards().map((x) => `<button class="evrow" data-act="cardFromBank" data-id="${esc(x.id)}" data-back="bills"><span class="what">${esc(x.label)}<div class="small" style="color:var(--amber);font-weight:400">Needs credit limit and due date</div></span><span class="money">${esc(usd(Math.max(0, x.balance)))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return `<main class="screen">
-    <section class="card">${mine.length ? mine.map(({ r, t }) => { const d = r.data, row = t === 'card' ? bankCardRow(r.id) : null; return `<button class="evrow" data-act="${t === 'bill' ? 'billEdit' : 'cardPage'}" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${t === 'card' && d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${t === 'bill' ? `${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}` : `Card · ${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}`}${multiAccounts() ? ` · ${esc(depositFor(s, d.accountId).name)}` : ''}</div>${t === 'card' && bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
-      : '<p class="muted" style="margin:0">No bills yet.</p>'}</section>
-    ${canEdit() ? `<button class="btn main" data-act="billNew">${icon('plus', 24)} Add a bill</button><button class="btn2" data-act="cardNew">+ Add a card</button>` : ''}
+    <section class="card"><p class="label">Bills</p>${billRows || '<p class="muted" style="margin:0">No bills yet.</p>'}
+      ${canEdit() ? `<button class="btn2" data-act="billNew" style="margin-top:0.6rem;width:100%">${icon('plus', 20)} Add a bill</button>` : ''}</section>
+    <section class="card"><p class="label">Cards</p>${cardRows + needRows || '<p class="muted" style="margin:0">No cards yet.</p>'}
+      ${canEdit() ? `<button class="btn2" data-act="cardNew" style="margin-top:0.6rem;width:100%">${icon('plus', 20)} Add a card</button>` : ''}</section>
     <p class="muted small">Add each one once, with when it's due, and Lifehack keeps the next due date.</p></main>`;
 }
 // One card, one page (session 3a, Jen, Nov 29): what the bank says, read from the latest check and
@@ -328,7 +335,8 @@ export function cardEditHtml() {
     <button class="btn2" data-act="go" data-to="${cardBack()}">Cancel</button></main>`;
 }
 // Where the card form goes back to: the card's page, Balances (Add it to my cards), or the list.
-const cardBack = () => (st.kdraft?.id ? 'cardPage' : st.kdraft?.fromBank ? 'balances' : 'bills');
+// Back from the card form: where she came from (Jen, Nov 30), never a screen she didn't open.
+const cardBack = () => (st.kdraft?.id ? 'cardPage' : st.kdraft?.fromBank ? st.kdraft.back || 'balances' : 'bills');
 export async function savePaycheck(payday, depId, amount) {
   const pc = st.paychecks[payday] || { payday, deposits: {} };
   const before = st.paychecks[payday] ? structuredClone(st.paychecks[payday]) : null;
@@ -458,7 +466,7 @@ export async function moneyAction(act, b) {
       await matchCards();
       st.kdraft = null; st.cardId = id; st.cardRelink = false;
       toast(m.fromBank ? `${record.name} added and connected to your bank. Its payment shows with your bills.` : `${record.name} saved. Its payment shows with your bills.`);
-      set({ screen: m.id || m.fromBank ? 'cardPage' : 'bills', msg: '' }); return true;
+      set({ screen: m.id ? 'cardPage' : m.fromBank ? m.back || 'balances' : 'bills', msg: '' }); return true;
     }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; set({ screen: 'cardPage', msg: '' }); return true;

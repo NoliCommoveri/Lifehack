@@ -183,6 +183,18 @@ test('Cancel this check on a check for a bill: the bill goes back to Due, and Un
   assert.equal(st.bills[0].data.payments.length, 1);
 });
 
+test('My bills and cards: bills and cards in two lists; a bank card she hasn\'t added is with the cards and comes back here (Jen, Nov 30)', async () => {
+  const k = cardRec('k1', 'Discover', '4417');
+  reset({ cards: [k], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1', auto: true }, co: { acct: 'co', to: 'card', limit: 1000 } } });
+  const h = moneyS.billsHtml();
+  assert.match(h, /<p class="label">Bills<\/p>[\s\S]*Add a bill[\s\S]*<p class="label">Cards<\/p>[\s\S]*data-id="k1"[\s\S]*data-act="cardFromBank" data-id="co" data-back="bills"[\s\S]*Needs credit limit and due date[\s\S]*Add a card/);
+  await balancesS.section.act('cardFromBank', { dataset: { id: 'co', back: 'bills' } });
+  assert.equal(st.screen, 'cardEdit');
+  Object.assign(st.kdraft, { apr: '29.99', minPayment: '25' });
+  await moneyS.section.act('cardSave', { dataset: {} });
+  assert.equal(st.screen, 'bills');
+});
+
 test('My bills and cards: each card opens its page, with the bank\'s numbers next to hers', async () => {
   const k = cardRec('k1', 'Discover', '4417', { limit: '3000' }), v = cardRec('k2', 'Visa', '7721');
   reset({ cards: [k, v], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1', auto: true } } });
@@ -235,7 +247,7 @@ test('Balances: a bank card that matches by its last 4 is linked with no questio
   assert.equal(added.data.limit, 1000);
   assert.equal(st.bankLinks.co.to, 'card:' + added.id);
   assert.equal(st.bankLinks.co.limit, undefined, 'the limit moved onto the card');
-  assert.equal(st.screen, 'cardPage');
+  assert.equal(st.screen, 'balances', 'back where she came from (Jen, Nov 30)');
   // She says a card isn't hers: it stays that way.
   await balancesS.section.act('bankMatch', { dataset: { id: 'dc', v: 'card', g: '' } });
   await balancesS.matchCards();

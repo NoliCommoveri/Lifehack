@@ -79,6 +79,12 @@ export function freeBankCards(cardId) {
   if (!bankHere() || !st.bankSnap) return [];
   return (view()?.cards || []).filter((x) => !x.card || x.card.id === cardId).map((x) => ({ id: x.a.id, label: bank.bankLabel(x.a) }));
 }
+// Cards her bank found that she hasn't added yet (not hidden), for the Cards list in My bills and
+// cards (Jen, Nov 30): to her it's one list of cards. Her phones only.
+export function needsDetailsCards() {
+  if (!bankHere() || !st.bankSnap) return [];
+  return (view()?.cards || []).filter((x) => !x.card).map((x) => ({ id: x.a.id, label: bank.bankLabel(x.a), balance: x.balance }));
+}
 // One of her cards picked for a bank card (or none): one bank card per card of hers.
 export async function linkCard(cardId, acct) {
   for (const [id, l] of Object.entries(st.bankLinks || {})) if (l.to === 'card:' + cardId && id !== acct) await saveLink(id, { to: 'card', auto: null, notMine: true });
@@ -516,7 +522,7 @@ export async function balancesAction(act, b) {
       const a = st.bankSnap?.accounts.find((x) => x.id === d.id);
       if (!a) return true;
       const { name, last4 } = bank.cardDraftOf(a), lim = st.bankLinks?.[a.id]?.limit;
-      st.kdraft = { kind: 'card', name, last4, apr: '', promoApr: '', promoEnds: '', dueDay: 1, minPayment: '', plannedPayment: '', limit: lim ? String(lim) : '', nextDue: '', notes: '', statementName: '', payments: [], id: null, accountId: '', fromBank: a.id };
+      st.kdraft = { kind: 'card', name, last4, apr: '', promoApr: '', promoEnds: '', dueDay: 1, minPayment: '', plannedPayment: '', limit: lim ? String(lim) : '', nextDue: '', notes: '', statementName: '', payments: [], id: null, accountId: '', fromBank: a.id, back: d.back || 'balances' };
       set({ screen: 'cardEdit', msg: '' }); return true;
     }
     case 'bankReload': st.bankErr = ''; st.bankAt = 0; fetchBank({ force: true }); render(); return true;

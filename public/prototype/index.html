@@ -3918,11 +3918,17 @@ S.nextPeriod = () => {
 
 // Money → Bills and cards: every bill and card, to change, or add one.
 S.bills = () => {
-  const mine = [...st.bills].sort((x, y) => x.name.localeCompare(y.name)).map((b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}${b.last4 ? ` ···${esc(b.last4)}` : ''}<div class="muted small" style="font-weight:400">${b.card ? `Card · ${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  // Bills and cards in two lists (Jen, Nov 30). Cards her bank found that she hasn't added are with
+  // the cards, needing a credit limit and due date.
+  const row = (b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}${b.last4 ? ` ···${esc(b.last4)}` : ''}<div class="muted small" style="font-weight:400">${b.card ? `${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
+  const by = (x, y) => x.name.localeCompare(y.name);
+  const need = st.bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)).sort((x, y) => y.bal - x.bal) : [];
+  const needRows = need.map((a) => `<button class="evrow" data-act="cardFromBank" data-id="${a.id}" data-back="bills"><span class="what">${esc(a.name)}<div class="small" style="color:var(--amber);font-weight:400">Needs credit limit and due date</div></span><span class="money">${usd(a.bal)}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return shell('My bills and cards', 'bill', `<main class="screen">
-    <section class="card">${mine}</section>
-    <button class="btn main" data-act="billNew">${icon('plus', 24)} Add a bill</button>
-    <button class="btn2" data-act="cardNew">+ Add a card</button>
+    <section class="card"><p class="label">Bills</p>${st.bills.filter((b) => !b.card).sort(by).map(row).join('') || '<p class="muted" style="margin:0">No bills yet.</p>'}
+      <button class="btn2" data-act="billNew" style="margin-top:0.6rem;width:100%">${icon('plus', 20)} Add a bill</button></section>
+    <section class="card"><p class="label">Cards</p>${st.bills.filter((b) => b.card).sort(by).map(row).join('') + needRows || '<p class="muted" style="margin:0">No cards yet.</p>'}
+      <button class="btn2" data-act="cardNew" style="margin-top:0.6rem;width:100%">${icon('plus', 20)} Add a card</button></section>
     <p class="muted small">Add each one once, with when it's due, and Lifehack keeps the next due date.</p></main>`, 'money');
 };
 
@@ -5669,7 +5675,7 @@ root.addEventListener('click', (e) => {
       st.cardRelink = false; toast(d.a ? `Connected to ${BANKS.find((x) => x.id === d.a).name}.` : 'No live balance linked now.'); return render();
     }
     // Add it to my cards (session 3a): the bank's name and last 4 filled in, its limit carried over.
-    case 'cardFromBank': { const a = BANKS.find((x) => x.id === d.id); st.kdraft = { name: a.name.replace(/\s*••\d{4}$/, ''), last4: (/(\d{4})$/.exec(a.name) || [])[1] || '', limit: st.bankLink[a.id]?.limit, acct: 'b', fromBank: a.id, back: st.screen === 'places' ? 'places' : null }; return go('cardEdit'); }
+    case 'cardFromBank': { const a = BANKS.find((x) => x.id === d.id); st.kdraft = { name: a.name.replace(/\s*••\d{4}$/, ''), last4: (/(\d{4})$/.exec(a.name) || [])[1] || '', limit: st.bankLink[a.id]?.limit, acct: 'b', fromBank: a.id, back: d.back || (st.screen === 'places' ? 'places' : 'balances') }; return go('cardEdit'); }
     case 'kAcct': st.kdraft.acct = d.v; return render();
     case 'kSave': {
       const k = st.kdraft;
@@ -5677,7 +5683,7 @@ root.addEventListener('click', (e) => {
         const name = withCard((document.getElementById('kName')?.value || k.name).trim()), lim = Number(String(document.getElementById('kLimit')?.value ?? '').replace(/[$,\s]/g, '')) || undefined;
         const b = { id: 'b' + Date.now(), name, due: '2026-12-15', amt: 25, card: true, paid: null, acct: k.acct || 'b', last4: document.getElementById('kLast4')?.value || k.last4, limit: lim, apr: 24.99 };
         st.bills.push(b); st.bankLink[k.fromBank] = { to: name }; st.kdraft = null;
-        toast(`${name} added and connected to your bank. Its payment shows with your bills.`); st.cardId = b.id; st.cardRelink = false; return go('cardPage');
+        toast(`${name} added and connected to your bank. Its payment shows with your bills.`); return go(k.back || 'balances'); // back where she came from (Jen, Nov 30)
       }
       toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : 'bills');
     }
