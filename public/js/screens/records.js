@@ -21,6 +21,8 @@ import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
+import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
+import { spendFrom } from '../core/cash.js';
 // ---------- Phase 6: records and extras ----------
 // Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
@@ -137,8 +139,8 @@ async function markBible(book, chs, on) {
 export function eventExpensesHtml(eventId, date, title) {
   const list = expenses.expensesOn(st.expenses || [], eventId, date);
   return `<section class="card"><p class="label">What it cost</p>
-    ${list.length ? list.map((r) => `<div class="kv"><span>${esc(r.data.kind)}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}${r.data.file ? `<br>${fileBtn(r.data.file, 'event', `${r.data.kind}, ${title}`, 'Receipt')}` : ''}</span>
-      <span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${canEdit() ? `<br><button class="link" data-act="expDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('')
+    ${list.length ? list.map((r) => `<div class="kv"><span>${esc(r.data.kind)}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}${r.data.env ? `<br><span class="muted small">Paid with ${esc((st.cash || []).find((e) => e.id === r.data.env)?.data.name || 'cash')}</span>` : ''}${r.data.file ? `<br>${fileBtn(r.data.file, 'event', `${r.data.kind}, ${title}`, 'Receipt')}` : ''}</span>
+      <span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${canEdit() ? `<br><button class="link" data-act="expChange" data-id="${esc(r.id)}">Change</button> <button class="link" data-act="expDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('')
       + (list.length > 1 ? `<div class="kv total"><span>Total</span><span class="money">${esc(usd2(expenses.total(list)))}</span></div>` : '') : '<p class="muted" style="margin:0">Nothing yet.</p>'}
     ${canEdit() ? `<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="expNew" data-id="${esc(eventId)}" data-d="${date}">+ Add an expense</button>` : ''}</section>`;
 }
@@ -148,11 +150,25 @@ export function expAddHtml() {
     <div class="chips" role="group" aria-label="What for">${expenses.EXPENSE_KINDS.map((k) => `<button class="chip" data-act="expKind" data-k="${k}" aria-pressed="${x.kind === k}">${k}</button>`).join('')}</div>
     <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>
       <div class="numpad">${keys.map((k) => `<button data-act="expPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${paidWithHtml(allEnvelopes(), x.env, Number(x.pad || 0), 'expEnv', x.id ? expBack(x) : 0)}
     ${x.file ? `<p class="ok" style="margin:0">Receipt photo added.</p>` : `<button class="btn2 linkbtn" data-act="expPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <label class="stack"><span class="label">Note (optional)</span><input class="input" data-ef="note" value="${esc(x.note || '')}" placeholder="For example Paid at the front desk" autocomplete="off"></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="expSave" ${Number(x.pad) > 0 ? '' : 'disabled'}>Save</button>
     <button class="btn2" data-act="expCancel">Cancel</button></main>`;
+}
+// Changing an expense paid from an envelope: the cash its line already took out of the envelope
+// being picked, counted as back in it (the line is replaced on Save).
+function expBack(x) {
+  const line = (st.cashMoves || []).find((m) => m.id === expenses.expMoveId(x.id));
+  return line && line.data.env === x.env ? Math.abs(line.data.amount) : 0;
+}
+// Paid with an envelope (session 7): a take-out line on the expense's day, never below $0.
+async function expLine(id, data) {
+  const env = data.env ? (st.cash || []).find((r) => r.id === data.env) : null;
+  if (!env) return;
+  const used = spendFrom({ amount: envAmount(env) }, data.amount).used;
+  if (used) await addMove(env, { env: env.id, date: data.date, at: Date.now(), amount: -used, note: expenses.lineNote(data.title, data.kind), from: { expense: id } }, { id: expenses.expMoveId(id) });
 }
 // Money → Spending by event: each item's expenses, and second tithe by holy day.
 export function spendingHtml() {
@@ -274,6 +290,14 @@ export async function recordsAction(act, b) {
       set({ screen: 'expAdd', msg: '' }); return true;
     }
     case 'expKind': st.exp.kind = d.k; render(); return true;
+    case 'expEnv': st.exp.env = d.e || ''; render(); return true;
+    // Change an expense (session 7, "everything changeable"): the same form, filled in.
+    case 'expChange': {
+      const r = st.expenses.find((x) => x.id === d.id);
+      if (!r) return true;
+      st.exp = { id: r.id, eventId: r.data.eventId, date: r.data.date, title: r.data.title, kind: r.data.kind, pad: String(r.data.amount), note: r.data.note || '', file: r.data.file || null, origFile: r.data.file?.id || null, env: r.data.env || '' };
+      set({ screen: 'expAdd', msg: '' }); return true;
+    }
     case 'expPad': {
       const x = st.exp, k = d.k;
       if (k === '⌫') x.pad = x.pad.slice(0, -1);
@@ -282,22 +306,31 @@ export async function recordsAction(act, b) {
       render(); return true;
     }
     case 'expPhoto': { const f = await addFile('camera'); if (f) { st.exp.file = { id: f.id, kind: f.kind }; render(); } return true; }
-    case 'expCancel': if (st.exp?.file) await store.removeFile(st.exp.file.id); st.exp = null; set({ screen: 'calendar' }); return true;
+    case 'expCancel': if (st.exp?.file && st.exp.file.id !== st.exp.origFile) await store.removeFile(st.exp.file.id); st.exp = null; set({ screen: 'calendar' }); return true;
     case 'expSave': {
       const x = st.exp, { expense, error } = expenses.cleanExpense({ amount: x.pad, kind: x.kind, note: x.note });
       if (error) { set({ msg: error }); return true; }
-      const data = { ...expense, eventId: x.eventId, date: x.date, title: x.title, file: x.file || null };
-      const id = await store.put('expenses', data, { date: x.date });
-      st.expenses.push({ id, table: 'expenses', date: x.date, data });
+      const env = x.env && (st.cash || []).find((r) => r.id === x.env);
+      const data = { ...expense, eventId: x.eventId, date: x.date, title: x.title, file: x.file || null, ...(env ? { env: env.id } : {}) };
+      const was = x.id ? st.expenses.find((r) => r.id === x.id) : null;
+      // Changing one: its envelope line comes off first, then goes back as the new one says.
+      const oldLine = was ? await removeMove(expenses.expMoveId(was.id)) : null;
+      const id = await store.put('expenses', data, { id: was?.id, date: x.date });
+      st.expenses = [...st.expenses.filter((r) => r.id !== id), { id, table: 'expenses', date: x.date, data }];
+      await expLine(id, data);
       st.exp = null; set({ screen: 'calendar', msg: '' });
-      offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}.`, async () => { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); for (const f of photos.filesOf('expenses', data)) await store.removeFile(f); });
+      const from = env ? ` from ${env.data.name}` : '';
+      if (was) offerUndo(`Changed to ${usd2(data.amount)} ${data.kind.toLowerCase()}${from}.`, async () => { await removeMove(expenses.expMoveId(id)); await store.put('expenses', was.data, { id, date: was.data.date }); st.expenses = [...st.expenses.filter((r) => r.id !== id), was]; if (oldLine) await restoreMove(oldLine); });
+      else offerUndo(`Saved ${usd2(data.amount)} ${data.kind.toLowerCase()}${from}.`, async () => { await removeMove(expenses.expMoveId(id)); await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); for (const f of photos.filesOf('expenses', data)) await store.removeFile(f); });
       return true;
     }
     case 'expDelete': {
       const r = st.expenses.find((x) => x.id === d.id);
       if (!r) return true;
       await store.remove(r.id); st.expenses = st.expenses.filter((x) => x.id !== r.id);
-      offerUndo(`Deleted the ${usd2(r.data.amount)} ${r.data.kind.toLowerCase()}.`, async () => { await store.put('expenses', r.data, { id: r.id, date: r.data.date }); st.expenses.push(r); }, { files: photos.filesOf('expenses', r.data) });
+      const line = await removeMove(expenses.expMoveId(r.id)); // paid with an envelope: the cash is back in it
+      const env = line && (st.cash || []).find((e) => e.id === line.data.env);
+      offerUndo(`Deleted the ${usd2(r.data.amount)} ${r.data.kind.toLowerCase()}.${env ? ` ${usd2(Math.abs(line.data.amount))} went back in ${env.data.name}.` : ''}`, async () => { await store.put('expenses', r.data, { id: r.id, date: r.data.date }); st.expenses.push(r); if (line) await restoreMove(line); }, { files: photos.filesOf('expenses', r.data) });
       return true;
     }
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; render(); return true;
@@ -348,10 +381,10 @@ export const section = {
     desserts: { tab: 'more', draw: () => withMenu('Desserts', 'cake', dessertsHtml(), 'more') },
     dessertLog: { tab: 'more', draw: () => withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts') },
     spending: { tab: 'more', draw: () => withMenu('Spending by event', 'money', spendingHtml(), 'money') },
-    expAdd: { tab: 'calendar', draw: () => withMenu('Add an expense', 'money', expAddHtml(), null) },
+    expAdd: { tab: 'calendar', draw: () => withMenu(st.exp?.id ? 'Change expense' : 'Add an expense', 'money', expAddHtml(), null) },
   },
   // Its other taps: true when one was handled.
   act: recordsAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
+  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'bibleNext', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
 };

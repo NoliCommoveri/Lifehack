@@ -12,9 +12,10 @@
 // `amount` as its "Starting amount"; the first new move writes that as a move with the fixed id
 // startId(envelope id), so two phones doing it at once write the same record, never two.
 // The envelope's `amount` is kept up to date too, for a phone still on an older version.
+import { readAmount } from './money.js';
 export const MAX_ENVELOPES = 12;
 const cashR2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
-const cashNum = (v) => Number(String(v ?? '').replace(/[$,\s]/g, ''));
+const cashNum = (v) => readAmount(v); // core/money.js: one way to read an amount (session 7)
 
 // What she typed for one envelope: { data } or { error } in her words.
 // others: the other envelopes' records, so two don't share a name.

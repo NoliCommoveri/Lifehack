@@ -10,11 +10,11 @@ import { txText } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
-import { secondTitheNow, titheStillToMove } from './tithes.js';
-import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName } from './balances.js';
+import { secondTitheNow, titheStillToMove, firstTitheLeft } from './tithes.js';
+import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
 import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
-import { addMove, removeMove, envAmount, cashTileHtml } from './cash.js';
+import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
 import * as checks from '../core/checks.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -103,6 +103,29 @@ function periodCardHtml(x, ahead) {
       ${x.rows.length ? x.rows.map((r) => billRowHtml(r, { ahead })).join('') : '<p class="muted" style="margin:0">No bills due.</p>'}
       ${allPaid ? `<button class="btn2" data-act="paidFold" data-id="${esc(key)}">Collapse</button>` : ''}</section>`;
 }
+// Money at a glance (session 7, docs/MONEY-PROFILE-PLAN.md part G): her whole money picture in
+// one card at the top of Money, each line a tap to its screen. Her bank's lines only on her phones
+// once it's checked; a helper's phone shows the rest. Nothing on it needs doing.
+function glanceHtml(periods) {
+  const b = bankGlance(), cashNow = (st.cash || []).length ? cashTotal() : null, second = secondTitheNow(), first = firstTitheLeft();
+  const sps = b ? periods.map((x) => spendFor(x, x.list || [], titheStillToMove())).filter((sp) => sp && !sp.none) : [];
+  const left = sps.reduce((t, sp) => t + (sp.short ? -sp.short : sp.left), 0);
+  const line = (to, label, value, extra = '') => `<button class="kv" ${to === 'cash' ? 'data-act="cashOpen" data-back="money"' : `data-act="go" data-to="${to}"`} ${extra} style="width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:var(--tap)"><span>${label}</span><strong class="money">${value}</strong></button>`;
+  const rows = [
+    sps.length ? line('balances', 'To spend until payday', left < 0 ? `${usd(Math.round(-left))} short` : `about ${usd(Math.round(left))}`) : '',
+    b ? line('balances', 'In the bank', usd(b.inBank), 'data-tab="bank"') : '',
+    b && b.after != null ? line('balances', 'After outstanding checks', usd(b.after), 'data-tab="bank"') : '',
+    b ? line('balances', 'Owed on cards', usd(b.owed), 'data-tab="card"') : '',
+    cashNow != null ? line('cash', 'Cash', usd(cashNow)) : '',
+    second != null ? line('tithes', 'Second tithe', usd(second)) : '',
+    first >= 0.01 ? line('titheFirst', 'First tithe still to pay', usd(first)) : '',
+    st.settings.pay || periods.some((x) => x.rows.length) ? line('bills', 'Bills before payday', `${usd(stillDue(periods))} due`) : '',
+  ].filter(Boolean);
+  const connect = bankHere() && st.bankState && !st.bankState.connected ? moneyCardHtml() : '';
+  if (!rows.length) return connect || moneyCardHtml();
+  return `${connect}<section class="card stack" style="gap:0"><p class="label">Money at a glance${b?.at ? ` · checked ${esc(when(b.at))}` : ''}</p>${rows.join('')}
+    ${b?.note ? `<div class="note">${esc(b.note)}</div>` : ''}${b?.unmatched ? `<button class="note" data-act="go" data-to="balances" style="border:0;width:100%;text-align:left;font:inherit;cursor:pointer">${b.unmatched} new account${b.unmatched === 1 ? '' : 's'} to set up</button>` : ''}</section>`;
+}
 export function moneyHtml() {
   st.billHints = billHintsFor(payList());
   const s = st.settings.pay, periods = accountPeriods(false);
@@ -111,7 +134,7 @@ export function moneyHtml() {
   return `<main class="screen">
     ${depositPromptsHtml()}
     ${atmCardsHtml()}
-    ${moneyCardHtml()}
+    ${glanceHtml(periods)}
     ${s ? '' : `<button class="icard warn" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Set your pay schedule</div></div><span class="chev">${icon('chevron')}</span></button>`}
     <div class="tiles moneytiles">
       ${cashTileHtml()}

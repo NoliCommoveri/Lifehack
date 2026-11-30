@@ -43,7 +43,11 @@ export function nextOnDay(from, day) {
 }
 
 // ---- cleaning what the forms send. Each returns { record } or { error } in her words. ----
-const money = (v) => { const t = String(v ?? '').replace(/[$,\s]/g, ''); const n = t === '' ? NaN : Number(t); return Number.isFinite(n) ? round2(n) : NaN; };
+// One way to read a typed amount on every money form (session 7, tidy-up H): "$1,200.50",
+// "1200.5" and " 40 " all read the same. An empty box reads as 0; anything else that isn't a
+// number reads as NaN.
+export const readAmount = (v) => Number(String(v ?? '').replace(/[$,\s]/g, ''));
+const money = (v) => { const n = String(v ?? '').trim() === '' ? NaN : readAmount(v); return Number.isFinite(n) ? round2(n) : NaN; };
 const text = (v, max) => String(v || '').trim().slice(0, max);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)

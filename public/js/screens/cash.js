@@ -19,6 +19,18 @@ const list = () => cash.withAmounts(st.cash || [], moves());
 export const cashTotal = () => cash.cashTotal(list());
 // Her second tithe envelopes, for Tithes: [{ id, name, tithe, amount }]
 export const titheEnvelopes = () => list().filter((e) => e.tithe);
+// Every envelope, for Paid with on a calendar item's expense (session 7): [{ id, name, tithe, amount }]
+export const allEnvelopes = () => cash.sortEnvelopes(st.cash || []).map((r) => ({ id: r.id, name: r.data.name, tithe: !!r.data.tithe, amount: envAmount(r) }));
+// Paid with (session 7, shared by a second tithe expense and a calendar item's expense): Card or
+// bank (picked to start), or an envelope, which a line then comes out of. `act` is the form's tap
+// name (data-e holds the envelope id, '' for Card or bank); `back` is cash already in the envelope
+// from this same expense (when changing one), so "now" counts it.
+export function paidWithHtml(envs, picked, amount, act, back = 0) {
+  if (!envs.length) return '';
+  const env = envs.find((e) => e.id === picked) || null, have = env ? env.amount + back : 0;
+  return `<section class="card stack"><p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="${act}" data-e="" aria-pressed="${!env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="${act}" data-e="${esc(e.id)}" aria-pressed="${env?.id === e.id}">${esc(e.name)}</button>`).join('')}</div>
+    ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${esc(usd2(have))} now.${amount > have + 0.004 ? ` That's ${esc(usd2(amount - have))} more than is in it.` : ''}</p>` : ''}</section>`;
+}
 const dayText = (iso) => shortDay(iso).slice(0, 9); // "Tue 12/01"
 
 // ---- writing lines (Tithes uses these too) ----

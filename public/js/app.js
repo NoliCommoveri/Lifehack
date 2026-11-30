@@ -62,6 +62,7 @@ root.addEventListener('click', async (e) => {
       if (b.dataset.to === 'add') st.addDate = null;
       if (b.dataset.to === 'contacts') st.contactSearch = '';
       if (b.dataset.htab) st.htab = b.dataset.htab;
+      if (b.dataset.tab && b.dataset.to === 'balances') st.bankTab = b.dataset.tab; // Money at a glance: Owed on cards opens Cards
       if (b.dataset.mode) st.printMode = b.dataset.mode;
       if (st.screen === 'fileView' && st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
       if (['reading', 'healthSetup', 'medEdit'].includes(st.screen)) { st.mdraft = null; st.gdraft = null; st.pad = ''; }

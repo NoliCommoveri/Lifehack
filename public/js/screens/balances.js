@@ -204,6 +204,16 @@ export function moneyCardHtml() {
     ${statusNote(s) ? `<div class="note" style="margin:0">${esc(statusNote(s))}</div>` : v?.problems ? `<div class="note" style="margin:0">${v.problems} account${v.problems === 1 ? ' needs' : 's need'} reconnecting.</div>` : ''}
     ${v?.unmatched.length ? `<div class="note" style="margin:0">${v.unmatched.length} new account${v.unmatched.length === 1 ? '' : 's'} to set up</div>` : ''}</button>`;
 }
+// Money at a glance (session 7): the bank's lines, on her phones once her bank is checked.
+// Null when there's nothing to show yet (not connected, or the first check hasn't come).
+export function bankGlance() {
+  if (!bankHere() || !st.bankState?.connected) return null;
+  const v = view();
+  if (!v) return null;
+  const s = st.bankState;
+  const note = statusNote(s) || (v.problems ? `${v.problems} account${v.problems === 1 ? ' needs' : 's need'} reconnecting.` : '');
+  return { inBank: v.inBank, after: afterChecks(v), owed: v.owed, at: st.bankSnap?.fetchedAt, note, unmatched: v.unmatched.length };
+}
 // In the bank after checks not taken out yet, or null when there are none.
 function afterChecks(v) {
   const ids = v.banks.map((x) => x.a.id), p = checks.pendingTotal((st.checks || []).filter((c) => ids.includes(c.data.acct)));
@@ -408,7 +418,9 @@ function checksNotes(v) {
 const bankAccts = () => (st.bankSnap ? bankChoices() : []);
 export function ckAddHtml() {
   const x = st.ckDraft, accts = bankAccts();
-  const names = [...new Set([...(st.bills || []).map((r) => r.data.name), ...(st.checks || []).map((c) => c.data.to).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  // Suggestions for To: her bills, earlier checks, and her payees in Contacts (session 7, tidy-up H).
+  const payees = (st.contacts || []).filter((c) => c.data?.kind && c.data.kind !== 'person').map((c) => c.data.name);
+  const names = [...new Set([...(st.bills || []).map((r) => r.data.name), ...(st.checks || []).map((c) => c.data.to), ...payees].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   return `<main class="screen">
     <section class="card stack"><p class="label" style="margin:0">How much</p><div class="amount money" aria-live="polite">${esc(usd2(Number(x.pad || 0)))}</div>
