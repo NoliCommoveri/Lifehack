@@ -16,7 +16,6 @@
 // Earlier study is never stored: it is read from the Phase 6 'bible-<book>' records, which
 // stay where they are (no copying, so nothing she marked can be lost or doubled).
 import { BOOKS, chaptersOf, chapterName, versesOf } from './bible.js';
-import { CONGS, SPEAKERS } from './cogwa.js';
 
 export const STUDY_KINDS = { sermon: 'Sermon', fi: 'FI class', own: 'Independent study', earlier: 'Earlier study' };
 export const ROLES = ['Minister', 'Associate minister', 'Elder', 'Deacon'];
@@ -31,14 +30,20 @@ const idSlug = (s) => nameWords(s).join('-');
 
 // ---------- Speakers and congregations ----------
 
+// COGWA's ministers and congregations load only when a page needs them (Jen, Nov 30: the forms
+// and Speakers; screens/studyview.js asks for them). Until then the lists are just hers.
+let SHIPPED = { CONGS: [], SPEAKERS: [] };
+export function useCogwa(m) { SHIPPED = { CONGS: m.CONGS, SPEAKERS: m.SPEAKERS }; }
+export const cogwaLoaded = () => SHIPPED.SPEAKERS.length > 0;
+
 // Her records win over the shipped list, by id. mine: { [id]: data }.
 export function allCongs(mine = {}) {
-  const out = new Map(CONGS.map((c) => [c.id, { ...c }]));
+  const out = new Map(SHIPPED.CONGS.map((c) => [c.id, { ...c }]));
   for (const [id, c] of Object.entries(mine)) out.set(id, { ...out.get(id), ...c, id });
   return [...out.values()];
 }
 export function allSpeakers(mine = {}) {
-  const out = new Map(SPEAKERS.map((s) => [s.id, { ...s, congs: s.congs.map((c) => ({ ...c })) }]));
+  const out = new Map(SHIPPED.SPEAKERS.map((s) => [s.id, { ...s, congs: s.congs.map((c) => ({ ...c })) }]));
   for (const [id, s] of Object.entries(mine)) out.set(id, { ...out.get(id), ...s, id });
   return [...out.values()];
 }

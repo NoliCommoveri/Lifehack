@@ -45,6 +45,8 @@ export const studyIo = {
   today: () => today(),
   dayLabel: (iso) => dayLabel(iso),
   canEdit: () => canEdit(),
+  // COGWA's ministers and FI's classes: fetched the first time a page needs them.
+  load: (name) => (name === 'fi' ? import('../core/fi.js') : import('../core/cogwa.js')),
 };
 
 // Today's bar.

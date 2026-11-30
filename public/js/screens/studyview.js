@@ -11,12 +11,12 @@
 //   io.save(table, id, data) → id   io.remove(table, id)   io.saveMark(book, data)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()
 //   io.dayLabel(iso) ("Today", "Mon 11/30")   io.canEdit()
+//   io.load(name)  'cogwa' or 'fi': the module (the app fetches it the first time; the prototype has it built in)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with
 // the other files it builds in.
 import * as sd from '../core/study.js';
 import * as bible from '../core/bible.js';
 import { mdy } from '../core/dates.js';
-import { FI_COURSES } from '../core/fi.js';
 import { icon } from '../icons.js';
 
 const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -24,8 +24,29 @@ const commasH = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 const pctH = (a, b) => (b ? (a / b * 100).toFixed(1) : 0);
 const SHOW = 6; // suggestions shown under a box
 
+// The two big lists load only when a page needs them (Jen, Nov 30), so nobody downloads FI's
+// classes or COGWA's ministers until they open a page that uses them. After the first time the
+// phone keeps them for offline (sw.js, like the photo readers).
+const NEEDS = { cogwa: ['studyEdit', 'studyPick', 'studySpeaker', 'studyCong', 'studySpeakers'], fi: ['studyFi', 'studyFiCourse'] };
+let fiList = null;
+const loading = {}, failed = {};
+export function useFi(m) { fiList = m.FI_COURSES; }
+const listReady = (name) => (name === 'fi' ? !!fiList : sd.cogwaLoaded());
+function loadLists(io) {
+  for (const [name, screens] of Object.entries(NEEDS)) {
+    if (!screens.includes(io.st.screen) || listReady(name) || loading[name] || failed[name] || !io.load) continue;
+    loading[name] = Promise.resolve().then(() => io.load(name))
+      .then((m) => { if (name === 'fi') useFi(m); else sd.useCogwa(m); })
+      .catch(() => { failed[name] = true; })
+      .finally(() => { loading[name] = null; io.render(); });
+  }
+}
+// No signal the first time: said once, with Try again (never retried by itself).
+const listNoteH = (name) => (failed[name] && !listReady(name) ? `<div class="note stack" style="margin:0"><span>${name === 'fi' ? 'FI’s class list' : 'COGWA’s ministers and congregations'} need a signal the first time. After that they’re kept on your phone.</span><button class="btn2" data-act="listRetry" data-n="${name}">Try again</button></div>` : '');
+
 // What the screens read, worked out once per draw.
 export function studyCx(io) {
+  loadLists(io);
   const entries = io.entries(), marks = io.marks();
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
   return { entries, marks, speakers, congs, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
@@ -94,9 +115,11 @@ function fiStatus(cx, course, n) {
 const fiLeft = (cx, course) => course.classes.filter((k) => { const s = fiStatus(cx, course, k.n); return !s.done && !s.planned; });
 
 // The courses, Old or New Testament, each one row with how many she has watched; a search box.
+const fiWaitH = () => `<main class="screen">${listNoteH('fi') || '<p class="muted">Getting FI’s class list…</p>'}</main>`;
 export function fiListHtml(v, cx) {
+  if (!fiList) return fiWaitH();
   const t = v.testament || 'ot', q = (v.q || '').trim().toLowerCase();
-  const list = FI_COURSES.filter((c) => (q ? c.title.toLowerCase().includes(q) || c.classes.some((k) => k.passages.some((p) => p.book.toLowerCase().startsWith(q))) : fiTestament(c) === t));
+  const list = fiList.filter((c) => (q ? c.title.toLowerCase().includes(q) || c.classes.some((k) => k.passages.some((p) => p.book.toLowerCase().startsWith(q))) : fiTestament(c) === t));
   return `<main class="screen">
     <label class="stack"><span class="label">Find a course</span><input class="input" id="fiSearch" type="search" value="${escH(v.q || '')}" autocomplete="off" placeholder="A course or a book, like Romans"></label>
     ${q ? '' : `<div class="row seg" role="group" aria-label="Testament">${[['ot', 'Old Testament'], ['nt', 'New Testament']].map(([id, l]) => `<button class="chip" data-act="fiT" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>`}
@@ -105,7 +128,8 @@ export function fiListHtml(v, cx) {
 }
 // One course: Plan the whole course, then its classes in order, ✓ on the ones she watched.
 export function fiCourseHtml(v, cx) {
-  const c = FI_COURSES.find((x) => x.id === v.course);
+  if (!fiList) return fiWaitH();
+  const c = fiList.find((x) => x.id === v.course);
   if (!c) return '<main class="screen"><p class="muted">Not found.</p></main>';
   const left = fiLeft(cx, c), next = c.classes.find((k) => !fiStatus(cx, c, k.n).done);
   return `<main class="screen">
@@ -313,7 +337,7 @@ function speakerBoxHtml(f, cx) {
       ${f.ui.askCong ? whichCongHtml(f, cx) : ''}</div>`;
   }
   return `<label class="stack"><span class="label">${label} (optional)</span><input class="input" id="sSpText" value="${escH(f.ui.spText)}" autocomplete="off" placeholder="Type a first or last name"></label>
-    <div id="sSpList">${speakerListHtml(f, cx)}</div>`;
+    <div id="sSpList">${speakerListHtml(f, cx)}</div>${listNoteH('cogwa')}`;
 }
 // Speaker first: Which congregation? His congregations as chips.
 function whichCongHtml(f, cx) {
@@ -471,7 +495,7 @@ export function speakersHtml(v, cx) {
     <div class="row seg" role="group" aria-label="Show">${[['speakers', 'Speakers'], ['congs', 'Congregations']].map(([id, l]) => `<button class="chip" data-act="spTab" data-t="${id}" aria-pressed="${t === id}">${l}</button>`).join('')}</div>
     <label class="stack"><span class="label">Search</span><input class="input" id="spSearch" value="${escH(v.q || '')}" autocomplete="off" placeholder="${t === 'congs' ? 'A city or state' : 'A first or last name'}"></label>
     ${cx.canEdit ? `<button class="btn2" data-act="${t === 'congs' ? 'cgNew' : 'spNew'}">${icon('plus', 22)} Add a ${t === 'congs' ? 'congregation' : 'speaker'}</button>` : ''}
-    <section class="card" id="spFound">${speakersFoundHtml({ ...v, tab: t }, cx)}</section>
+    ${listNoteH('cogwa')}<section class="card" id="spFound">${speakersFoundHtml({ ...v, tab: t }, cx)}</section>
     <p class="muted small">COGWA’s ministers and congregations come with Lifehack. Add elders, deacons and anyone else as you hear them.</p></main>`;
 }
 
@@ -543,7 +567,7 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll'];
 
@@ -700,13 +724,14 @@ export async function studyAct(act, d, io) {
       io.undo(`Moved ${sd.entryTitle(data)} back to your plan.`, async () => { await io.save('study', e.id, was); io.render(); });
       return true;
     }
+    case 'listRetry': failed[d.n] = false; io.render(); return true;
     case 'planGroup': v.planOpen = v.planOpen === d.id ? null : d.id; io.render(); return true;
     // FI's class list (B3).
     case 'fiOpen': s.fiv = { from: d.from || 'list', testament: s.fiv?.testament || 'ot', q: '' }; io.go('studyFi'); return true;
     case 'fiT': s.fiv.testament = d.t; io.render(); return true;
     case 'fiCourse': s.fiv.course = d.id; io.go('studyFiCourse'); return true;
     case 'fiPick': {
-      const c = FI_COURSES.find((x) => x.id === s.fiv.course), k = c?.classes.find((x) => x.n === Number(d.n)); if (!k) return true;
+      const c = fiList.find((x) => x.id === s.fiv.course), k = c?.classes.find((x) => x.n === Number(d.n)); if (!k) return true;
       if (s.fiv.from !== 'form' || !s.sForm) {
         const planned = s.fiv.from === 'plan';
         s.sForm = { ...newForm('fi', io.today()), status: planned ? 'planned' : 'done', done: planned ? '' : io.today(), back: 'studyFiCourse' };
@@ -716,7 +741,7 @@ export async function studyAct(act, d, io) {
     // Plan the whole course (Jen, Nov 30): every class she hasn't watched or planned goes into My
     // plan, in the course's order, each filled in. One Undo takes them all back.
     case 'fiPlanAll': {
-      const c = FI_COURSES.find((x) => x.id === d.id); if (!c) return true;
+      const c = fiList.find((x) => x.id === d.id); if (!c) return true;
       const left = fiLeft(studyCx(io), c); if (!left.length) return true;
       let order = sd.nextOrder(io.entries());
       const ids = [], now = Date.now();

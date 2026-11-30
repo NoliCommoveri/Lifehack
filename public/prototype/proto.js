@@ -398,6 +398,8 @@ const studyIo = {
     if (table === 'congs') delete st.myCongs[id];
   },
   async saveMark(book, data) { st.bibleMarks[book] = data; },
+  // The prototype has both lists built in; the app fetches them the first time they're needed.
+  load: async (name) => (name === 'fi' ? { FI_COURSES } : { CONGS, SPEAKERS }),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso)), canEdit: () => true,
 };

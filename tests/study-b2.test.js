@@ -11,6 +11,8 @@ import { merge3 } from '../public/js/core/merge.js';
 
 globalThis.document ||= { getElementById: () => null };
 const sv = await import('../public/js/screens/studyview.js');
+sd.useCogwa(await import('../public/js/core/cogwa.js'));
+sv.useFi({ FI_COURSES });
 
 const T = '2026-11-30';
 function makeIo({ study = [], marks = {} } = {}) {
