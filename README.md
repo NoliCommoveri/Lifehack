@@ -186,7 +186,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
   3b. Second tithe matched as it leaves one bank and arrives at the other; the tithe calculator counts only paychecks (version 0.23.0).
   3c. What she can spend in each account until its next money (version 0.24.0).
   3d. All her accounts, cards and envelopes in one list, with what each is for (version 0.25.0, `docs/MONEY-PLACES-PLAN.md`).
-  4. My Collection: items with photos, buckets, tags, search in the store.
+  4. My Collection: items with photos, buckets, tags, search in the store, print a bucket or save it as a PDF.
   5. My Collection: scan a book, the Gifts line on Birthdays, Given.
   6. Paydays filled from the bank; bills keep the bank's amount; moves between her own accounts.
   7. Paid with on every expense; Money at a glance.

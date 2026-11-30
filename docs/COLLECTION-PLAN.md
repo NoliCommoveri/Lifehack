@@ -57,6 +57,11 @@ Jen OK'd it Nov 29. Each session goes into the prototype first, then the app, **
   - The noisemaker dinosaur, tagged Dinosaur + Electronic + Kid A, shows in all three tiles, but it's **one item**. Changing it once changes it everywhere.
 - **What kind of bucket:** **Plain** or **Kit** (Jen, Nov 30). A Kit bucket's items have **Done?** and the finished photo, and the bucket can show **Not done yet** only, for kits to do. Book Nooks starts as a Kit bucket; **+ New bucket** asks which kind, so she can add another kind of kit later.
 - **Change bucket:** name, its kind, its tags, its color, and its order on the page.
+- **Print this bucket** (Jen, Nov 30): a button at the bottom of a bucket opens a page made for paper, the same way **Print my list** works for her medicines. **Print or save as PDF** opens the phone's print screen, where Chrome on her Samsung can save it as a PDF to keep or send.
+  - At the top: the bucket's name, how many items, and the day it was printed.
+  - One block per item, in the bucket's order (newest first): its small picture, the name, its tags, Bought and Purchased from, and whichever she filled in of Done (for kits), Given to, For, Price, Author and Note.
+  - What she's looking at is what prints: if she typed in the bucket's search box or turned on **Not done yet**, only those print, and the top says so ("Book Nooks · Not done yet · 9 of 23").
+  - It uses the small pictures saved in each item, so it prints with no signal and fits many items to a page.
 
 ### Add or change an item
 
@@ -130,6 +135,7 @@ How they connect:
   - tag merge.
 
   Each with tests.
+- The print page is drawn from the same bucket contents the screen shows, with the app's print rules (as the medicine list does): no menu, no buttons, items not split across pages.
 
 ### Book lookup
 
@@ -154,7 +160,7 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 | Session | Builds | She can then |
 |---|---|---|
-| 4 | Prototype and app together: My Collection, buckets, tags, photos with small previews, search, Add and Change, "already in your collection" | Put in her kits with photos, make buckets, search in the store and see the photos, even with no signal |
+| 4 | Prototype and app together: My Collection, buckets (Plain and Kit), tags, photos with small previews, search, Add and Change, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks and other things with photos, make buckets, search in the store and see the photos, even with no signal; print a bucket or save it as a PDF |
 | 5 | Prototype and app together: Scan and book lookup, "It's in your collection", the Gifts line on Birthdays, Given | Scan a book's barcode and know if she has it, or add it with the title already in |
 
 Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
