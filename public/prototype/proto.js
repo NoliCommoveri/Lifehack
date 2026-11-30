@@ -1090,13 +1090,8 @@ S.placeBank = () => {
   return shell(bankLabel(a), 'money', `<main class="screen">
     <section class="card stack" style="text-align:center"><p class="label" style="margin:0">In it now · checked today ${st.bankChecked || BANK_TIME}</p><div class="amount money">${usd2(a.bal)}</div>
       ${ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(toSpend(a.bal, ckOn(a.id)))} after checks not taken out yet</div>` : ''}</section>
-    <section class="card stack"><p class="label" style="margin:0">What it's for</p>
-      <p class="small" style="margin:0">My paycheck goes here</p><div class="chips">${st.deposits.map((d) => chip(d.name, d.name)).join('')}</div>
-      <p class="small" style="margin:0">Or</p><div class="chips">${chip('tithe', 'My second tithe account')}${chip('bank', 'Just show it')}</div>
-      <p class="small" style="margin:0">Or put it away under a label</p>
-      <div class="chips">${bankGroups().map((gg) => chip('bank', gg, gg)).join('')}<button class="chip" data-act="bankGroupNew" data-id="${a.id}" aria-pressed="${st.bankGroupFor === a.id}">+ New label</button></div>
-      ${st.bankGroupFor === a.id ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" placeholder="For example Old accounts" value="${esc(st.bankGroupText)}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${a.id}">Save</button></div>` : ''}
-      <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer. One bank account per paycheck account: picking this one moves it off any other.</p></section>
+    <section class="card stack"><p class="label" style="margin:0">What it's for</p>${kindAsk(a)}
+      <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer.</p></section>
     ${dep ? `<section class="card"><p class="label">Bills that come out of here</p>${bills.length ? bills.map((b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}" data-back="placeBank"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${esc(b.card ? 'Card payment' : b.every || '')}</div></span><span class="money">${b.varies ? 'About ' : ''}${usd0(b.amt)}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">None yet.</p>'}
       <p class="muted small" style="margin:0.4rem 0 0">To move a bill to another account, open it and change Paid from.</p></section>` : ''}
     <button class="btn2" data-act="placeBal" data-id="${a.id}">See its charges and checks</button>
@@ -1260,7 +1255,7 @@ function bankTotals() {
   return { bank: sum('bank'), owed: sum('card'), stale: bankShown().filter((a) => a.stale).length };
 }
 // "Which of your accounts is this?": her paycheck accounts and her cards, or neither.
-const BANK_GROUPS = ['Savings', 'Not in use'];
+const BANK_GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen, Nov 30
 const bankGroups = () => [...BANK_GROUPS, ...[...new Set(Object.values(st.bankLink).map((l) => l.group).filter((g) => g && !BANK_GROUPS.includes(g)))].sort()];
 const linkTo = (a) => st.bankLink[a.id]?.to || '';
 // The bank's own name. A paycheck account takes it too, so it never shows "Account 1" (Jen, Nov 29).
@@ -1298,6 +1293,26 @@ const txLine = (t, kind) => {
   const [ago, amt, desc, pending] = t, plus = kind === 'bank' ? amt > 0 : amt < 0;
   return `${plus ? '+' : ''}${usd(Math.abs(amt))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : shortDate(addDays(TODAY, -ago)).slice(0, 3))}`;
 };
+// "What kind of bank account is this?" (Jen, Nov 30): one dropdown, then only what that answer
+// needs. A paycheck account that already has its bank account isn't offered again. Used on Balances
+// for a new account and on an account's page in My money places (with its answer picked).
+const ACCT_KINDS = [['pay', 'An account I get paychecks in'], ['tithe', 'An account for my second tithes'], ['bank', 'Another bank account'], ['card', "None; it's a credit card"]];
+const kindNow = (a) => (depOf(a) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : linkTo(a) === 'bank' ? 'bank' : '');
+function kindAsk(a) {
+  const kind = st.bankKind?.acct === a.id ? st.bankKind.v : kindNow(a), g = st.bankLink[a.id]?.group || '', naming = st.bankGroupFor === a.id;
+  const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+  const free = st.deposits.filter((d) => !BANKS.some((x) => x.id !== a.id && linkTo(x) === d.name && !st.bankHidden[x.id]));
+  const tagged = kind === kindNow(a) && kind === 'bank';
+  return `<label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
+      <select class="input" id="bankKind" data-id="${a.id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
+    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(d.name)}" data-g="" aria-pressed="${linkTo(a) === d.name}">${esc(d.name)}</button>`).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+      <button class="btn2" data-act="kindNewPay">${icon('plus', 20)} Add new paycheck account</button>
+      <span class="small muted">That's in Settings, under Pay schedule, Where it goes. Then it shows here.</span>` : ''}
+    ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
+      <select class="input" id="bankTag" data-id="${a.id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${bankGroups().map((x) => opt(x, `Yes, tag it ${x}`, tagged && g === x && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
+      ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" placeholder="For example Old accounts" value="${esc(st.bankGroupText)}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${a.id}">Save</button></div>` : ''}
+      <span class="small muted">Tagged accounts fold away at the bottom, so the ones you use stay on top. They still count in the total.</span>` : ''}`;
+}
 S.balances = () => {
   // Not connected yet: paste the setup token from SimpleFIN. On her phone only; a helper's
   // phone has no Balances at all (Jen, Nov 29), so Money there shows bills only.
@@ -1351,14 +1366,7 @@ S.balances = () => {
   const askCard = !ask ? '' : ask.kind === 'card' ? `<section class="card note stack"><strong>Which card is this? ${esc(ask.name)}</strong><span class="small">Pick it once. Then Money can tell when its payment looks paid.</span>
       <div class="chips">${st.bills.filter((b) => b.card && !cardBank(b)).map((b) => chip(ask.id, b.name, b.name)).join('')}<button class="chip" data-act="cardFromBank" data-id="${ask.id}">+ Add credit limit and due date</button>${chip(ask.id, 'card', 'Not one of my cards')}${chip(ask.id, 'bank', "It's a bank account")}</div>
       <span class="small muted">Cards whose last 4 numbers match one of yours are matched by themselves, with no question.</span></section>`
-    : `<section class="card note stack"><strong>What is this account? ${esc(ask.name)}</strong>
-      <p class="label" style="margin:0">My paycheck goes here</p><div class="chips">${st.deposits.map((d) => chip(ask.id, d.name, d.name)).join('')}</div>
-      <p class="label" style="margin:0">Or</p><div class="chips">${chip(ask.id, 'tithe', 'My second tithe account')}${chip(ask.id, 'bank', 'Just show it')}${chip(ask.id, 'card', "It's a card")}</div>
-      <p class="label" style="margin:0">Or put it away under a label</p>
-      <div class="chips">${bankGroups().map((g) => chip(ask.id, 'bank', g, g)).join('')}<button class="chip" data-act="bankGroupNew" data-id="${ask.id}" aria-pressed="${st.bankGroupFor === ask.id}">+ New label</button></div>
-      ${st.bankGroupFor === ask.id ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" placeholder="For example Old accounts" value="${esc(st.bankGroupText)}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${ask.id}">Save</button></div>` : ''}
-      <span class="small muted">Accounts under a label fold away at the bottom, so the ones you use stay on top. They still count in the total.</span>
-      <span class="small muted">If her paycheck went to only one account, this says "Yes, my paycheck goes here" with a button to set up the split in Settings.</span></section>`;
+    : `<section class="card note stack"><strong>What is this account? ${esc(ask.name)}</strong>${kindAsk(ask)}</section>`;
   return shell('Balances', 'money', `<main class="screen">
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
@@ -2859,7 +2867,9 @@ root.addEventListener('click', (e) => {
     case 'placeBank': st.placeId = d.id; st.bankGroupFor = null; return go('placeBank');
     case 'placeDep': st.placeDepId = d.id; return go('placeDep');
     case 'placeBal': { const a = BANKS.find((x) => x.id === d.id); st.bankTab = a.kind; st.bankOpen = a.id; return go('balances'); }
+    case 'kindNewPay': st.bankKind = null; return go('paySetup');
     case 'placeFor': {
+      st.bankAsk = null; st.bankKind = null;
       if (st.deposits.some((x) => x.name === d.v)) for (const [id, l] of Object.entries(st.bankLink)) if (id !== d.id && l.to === d.v) st.bankLink[id] = { to: 'bank' };
       st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: d.v, group: d.g || undefined }; st.bankGroupFor = null;
       const dep = st.deposits.find((x) => x.name === d.v); if (dep) dep.acct = d.id;
@@ -2903,7 +2913,7 @@ root.addEventListener('click', (e) => {
       toast(d.v === 'tithe' ? 'Saved. It counts in your second tithe now.' : d.g ? `Saved under ${d.g}.` : 'Saved.'); return render();
     }
     case 'bankGroupNew': st.bankGroupFor = st.bankGroupFor === d.id ? null : d.id; st.bankGroupText = ''; return render();
-    case 'bankGroupSave': { const g = st.bankGroupText.trim(); if (!g) return toast('Type a name for the label first, like Old accounts.'); st.bankLink[d.id] = { to: 'bank', group: g.slice(0, 24) }; st.bankGroupFor = null; st.bankAsk = null; toast(`Saved under ${g}.`); return render(); }
+    case 'bankGroupSave': { st.bankKind = null; const g = st.bankGroupText.trim(); if (!g) return toast('Type a name for the label first, like Old accounts.'); st.bankLink[d.id] = { to: 'bank', group: g.slice(0, 24) }; st.bankGroupFor = null; st.bankAsk = null; toast(`Saved under ${g}.`); return render(); }
     case 'bankTab': st.bankTab = d.k; st.bankOpen = null; st.bankLimitText = null; return render();
     case 'bankFold': st.bankFolds[d.k] = !st.bankFolds[d.k]; return render();
     case 'bankLimit': { const t = String(st.bankLimitText ?? document.getElementById('bankLimit')?.value ?? '').replace(/[$,\s]/g, ''); const n = Number(t);
@@ -3010,6 +3020,19 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
+  if (e.target.id === 'bankKind') {
+    const v = e.target.value, a = BANKS.find((x) => x.id === ds.id); st.bankGroupFor = null;
+    if (v === 'tithe' || v === 'card') { st.bankKind = null; st.bankAsk = null; st.bankLink[a.id] = { to: v }; toast(v === 'tithe' ? 'Saved. It counts in your second tithe now.' : 'Saved. It shows with your cards.'); return render(); }
+    st.bankKind = v ? { acct: a.id, v } : null; return render();
+  }
+  if (e.target.id === 'bankTag') {
+    const v = e.target.value;
+    if (v === '+') { st.bankGroupFor = ds.id; st.bankGroupText = ''; return render(); }
+    st.bankGroupFor = null; if (!v) return render();
+    st.bankKind = null; st.bankAsk = null; st.bankLink[ds.id] = { to: 'bank', group: v === '-' ? undefined : v };
+    toast(v === '-' ? 'Saved.' : `Saved. Tagged ${v}.`); return render();
+  }
   if (ds.bt != null) {
     const bl = breaksOn(ds.day), after = afterAt(shiftOn(ds.day), e.target.value, bl[Number(ds.bt)].len);
     if (after == null) { toast('That time is outside work that day.'); return render(); }

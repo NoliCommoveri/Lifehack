@@ -259,8 +259,8 @@ function foldHtml(key, title, list, total, kind) {
     <div class="muted small">${list.length} ${kind === 'card' ? 'card' : 'account'}${list.length === 1 ? '' : 's'}${kind === 'card' ? '' : ` · ${esc(usd2(total))}`}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? list.map(rowHtml).join('') : ''}`;
 }
-// "Which of your accounts is this?": for a bank, the accounts her paycheck goes into, her second
-// tithe account, or a label to put it behind; for a card, her cards.
+// "What is this account?": for a bank, what kind of account it is (a dropdown), then the paycheck
+// account it is or a tag to file it under; for a card, her cards.
 function askHtml(x) {
   const s = st.settings?.pay, deps = depositsOf(s), split = !!s?.deposits?.length, cards = st.cards || [];
   const groups = bank.groupsOf(st.bankLinks || {});
@@ -271,18 +271,37 @@ function askHtml(x) {
       <div class="chips">${cards.filter((c) => !bank.bankCardOf(st.bankLinks, c.id)).map((c) => chip('card:' + c.id, c.data.name + (c.data.last4 ? ` ··· ${c.data.last4}` : ''))).join('')}${canEdit() ? `<button class="chip" data-act="cardFromBank" data-id="${esc(x.a.id)}">+ Add credit limit and due date</button>` : ''}${chip('card', 'Not one of my cards')}${chip('bank', "It's a bank account")}</div>
       <span class="small muted">Cards whose last 4 numbers match one of yours are matched by themselves, with no question.</span></section>`;
   }
-  const naming = st.bankGroupFor === x.a.id;
+  // A bank account (Jen, Nov 30): one question as a dropdown, then only what that answer needs.
+  // A paycheck account that already has its bank account isn't offered again.
+  const id = esc(x.a.id), naming = st.bankGroupFor === x.a.id, kind = st.bankKind?.acct === x.a.id ? st.bankKind.v : '';
+  const taken = new Set(Object.entries(st.bankLinks || {}).filter(([a, l]) => a !== x.a.id && !l.hidden && l.to?.startsWith('dep:')).map(([, l]) => l.to.slice(4)));
+  const free = deps.filter((d) => !taken.has(d.id));
+  const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
   return `<section class="card note stack"><strong>What is this account? ${esc(x.label)}</strong>
-    <p class="label" style="margin:0">My paycheck goes here</p>
-    <div class="chips">${split ? deps.map((d) => chip('dep:' + d.id, d.name)).join('') : chip('dep:' + deps[0].id, 'Yes, my paycheck goes here')}</div>
-    ${split ? '' : `<span class="small">Is your paycheck split between two accounts? Set that up first in Settings, under Pay schedule, Where it goes. Then both show here.</span>
-      <button class="btn2" data-act="go" data-to="pay">Set up where my paycheck goes</button>`}
-    <p class="label" style="margin:0">Or</p>
-    <div class="chips">${chip('tithe', 'My second tithe account')}${chip('bank', 'Just show it')}${chip('card', "It's a card")}</div>
-    <p class="label" style="margin:0">Or put it away under a label</p>
-    <div class="chips">${groups.map((g) => chip('bank', g, g)).join('')}<button class="chip" data-act="bankGroupNew" data-id="${esc(x.a.id)}" aria-pressed="${naming}">+ New label</button></div>
-    ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" autocomplete="off" placeholder="For example Old accounts" value="${esc(st.bankGroupText || '')}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${esc(x.a.id)}">Save</button></div>` : ''}
-    <span class="small muted">Accounts under a label fold away at the bottom, so the ones you use stay on top. They still count in the total.</span></section>`;
+    <label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
+      <select class="input" id="bankKind" data-id="${id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
+    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => chip('dep:' + d.id, split ? d.name : 'My paycheck account')).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+      <button class="btn2" data-act="go" data-to="pay">${icon('plus', 20)} Add new paycheck account</button>
+      <span class="small muted">That's in Settings, under Pay schedule, Where it goes. Then it shows here.</span>` : ''}
+    ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
+      <select class="input" id="bankTag" data-id="${id}">${opt('', 'Pick one', !naming)}${opt('-', 'No thanks')}${groups.map((g) => opt(g, `Yes, tag it ${g}`)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
+      ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" autocomplete="off" placeholder="For example Old accounts" value="${esc(st.bankGroupText || '')}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${id}">Save</button></div>` : ''}
+      <span class="small muted">Tagged accounts fold away at the bottom, so the ones you use stay on top. They still count in the total.</span>` : ''}</section>`;
+}
+const ACCT_KINDS = [['pay', 'An account I get paychecks in'], ['tithe', 'An account for my second tithes'], ['bank', 'Another bank account'], ['card', "None; it's a credit card"]];
+// The two dropdowns (app.js sends their 'change' here). Second tithe and credit card save at once.
+export async function bankKindPicked(acct, v) {
+  if (!canEdit()) { toast(VIEW_ONLY); return render(); }
+  st.bankGroupFor = null; st.bankGroupText = '';
+  if (v === 'tithe' || v === 'card') return matchAs(acct, v, '');
+  st.bankKind = v ? { acct, v } : null; render();
+}
+export async function bankTagPicked(acct, v) {
+  if (!canEdit()) { toast(VIEW_ONLY); return render(); }
+  if (v === '+') { st.bankGroupFor = acct; st.bankGroupText = ''; return render(); }
+  st.bankGroupFor = null;
+  if (!v) return render();
+  return matchAs(acct, 'bank', v === '-' ? '' : v);
 }
 // Checks written over 60 days ago and still not taken out, and checks on an account this phone
 // doesn't know any more (a bank connected again gives its accounts new ids).
@@ -437,6 +456,7 @@ async function nameDeposit(acct, depId) {
 }
 // She said what a bank account is. More than one can be a second tithe account.
 async function matchAs(acct, to, group) {
+  st.bankKind = null;
   if (to.startsWith('dep:')) { await matchDeposit(acct, to.slice(4)); await nameDeposit(acct, to.slice(4)); st.bankAsk = null; toast('Saved.'); return render(); }
   const was = st.bankLinks[acct];
   await saveLink(acct, { to, auto: null, notMine: to === 'card' || null, group: to === 'bank' ? group || null : null, since: to === 'tithe' ? (was?.to === 'tithe' && was.since) || today() : null });

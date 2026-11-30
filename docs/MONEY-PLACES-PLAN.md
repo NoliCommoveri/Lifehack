@@ -10,7 +10,7 @@
 
 **Bank accounts** (her phones, with her banks connected):
 - "In the bank" total at the top, the same number as Balances.
-- Her paycheck accounts first, in the pay schedule's order, then her second tithe account, then the rest by balance. Accounts she put under a label (Savings, Not in use, her own) fold away at the bottom, as on Balances.
+- Her paycheck accounts first, in the pay schedule's order, then her second tithe account, then the rest by balance. Accounts she put under a label (Savings, Not in use, Retirement, her own) fold away at the bottom, as on Balances.
 - Each row: the bank's name, the balance, and what it's for in green, one per line:
   - **Paycheck goes here**
   - **4 bills come out of here** (the bills and card payments whose Paid from is that paycheck account)
@@ -32,7 +32,7 @@ At the bottom: **Add a card** and **Add an envelope** (the same forms as today).
 
 - **A bank account** opens its page:
   - what's in it, and what's left after checks not taken out yet
-  - **What it's for:** the same choices Balances asks today: one of her paycheck accounts ("My paycheck goes here"), **My second tithe account**, **Just show it**, or a label, with **+ New label**
+  - **What it's for:** the same question Balances asks (Jen, Nov 30): the **What kind of bank account is this?** dropdown with its answer picked, then only what that answer needs (which paycheck account, or **Do you want to add it to a filtered list?**). A paycheck account that already has another bank account isn't offered.
   - **Bills that come out of here** (paycheck accounts), each opening its bill or card. "To move a bill to another account, open it and change Paid from."
   - **See its charges and checks** opens it on Balances.
 - **A paycheck account not connected** opens a page with how much of each paycheck goes there and when, **Which bank account is this?** (her free bank accounts as buttons), and its bills.
