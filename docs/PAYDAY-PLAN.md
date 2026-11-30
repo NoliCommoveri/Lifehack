@@ -33,7 +33,7 @@
 
 **The Tithes calculator shows the same paycheck.** Its rows are the same deposits, with the same **Not my paycheck**.
 
-- **What she owes never changes:** each tithe is 10% of what came in. The paycheck is saved from the deposits themselves, never as tithe due × 10. (With no bank and no paycheck saved, she types her take-home in I got paid, as today, and the tithe is 10% of that.)
+- **Her pay is her direct deposits, nothing else** (Jen, Nov 30): the two deposits into her two paycheck accounts. **What she owes never changes:** each tithe is 10% of that. The paycheck is saved from the deposits themselves, never as tithe due × 10. (With no bank and no paycheck saved, she types her take-home in I got paid, as today, and the tithe is 10% of that.)
 - **The box is what she's sending now.** It starts on what's still owed for that paycheck, and she can type less. **Sent** records that amount, on the day in **Sent on**:
   - **First tithe:** "Sent $80.00 · $42.48 still to send". It also comes off what's left for the year, as today.
   - **Second tithe:** "$40.00 to your second tithe account · $82.48 still to move", with **How:** **Into my second tithe account** (matched to her bank as today), **Cash** (it goes into her second tithe envelope as Put money in, with the note "Second tithe, Fri 12/11 paycheck"), or **Another account** (counted as moved; she picks which).
@@ -47,7 +47,7 @@
 - **One rule for "is this pay?",** used by both It came and the calculator: money into a bank account matched to that paycheck account, called a direct deposit or a check deposit by the bank, from 2 days before that account's day to 2 days after. A fixed amount still has to be within $1. A changing one no longer has to be within a quarter of last time's: being a direct deposit on the right day is enough, because she taps to confirm anyway.
 - **Each deposit is used once.** It's kept on the paycheck (`tx`, as 'account|charge', like a second tithe move), so it can't be offered for another payday, for "Looks paid", or for a check. Not my paycheck is kept too (a short list on her settings), so a set-aside deposit doesn't come back.
 - **The take-home is always the sum of the deposits,** and each tithe is 10% of it. First tithe is already counted for the year, so its chunks need nothing new. A second tithe move becomes a list of chunks per paycheck (`parts: [{ amount, on, how, tx }]`), and "still to move" is 10% less the chunks. An old move with one amount reads as one chunk, so nothing saved needs changing.
-- **Old paychecks saved as × 10** are left as they are. They're locked on her phones, so the server can't change them, and they match what she meant to tithe at the time. No database change is needed.
+- **Paychecks already saved the × 10 way** (marked `fromCalc`) may be wrong: if she typed a partial amount, her pay was saved as 10 times it. On her phone, 6a checks each one against the direct deposits her bank still shows for that payday (about the last 90 days). Where they differ, Tithes shows "Your 11/27 paycheck was saved as $800.00; your bank shows $1,224.80. Fix it?" and one tap fixes it. Older ones her bank no longer shows stay as they are, and she can change them by hand. No database change is needed.
 - **A helper's phone** sees the saved paycheck, as today, but no bank deposits and no It came cards (bank information stays on her phones).
 
 ### She can then (6a)
