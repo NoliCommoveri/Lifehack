@@ -244,7 +244,7 @@ export function billHints(snap, links, payables, { today, tz, cards = [], skip =
   const used = new Set(), out = {};
   const kinds = new Map(snap.accounts.map((a) => [a.id, kindOf(a, links[a.id])]));
   const tx = snap.accounts.flatMap((a) => a.tx.map((t) => ({ t, a, kind: kinds.get(a.id), day: txDay(t, tz) })));
-  const due = payables.filter((p) => p.nextDue && p.nextDue <= addDays(today, 7)).sort((x, y) => x.nextDue.localeCompare(y.nextDue));
+  const due = payables.filter((p) => p.nextDue && !p.owesNothing && p.nextDue <= addDays(today, 7)).sort((x, y) => x.nextDue.localeCompare(y.nextDue));
   for (const p of due) {
     const lastPaid = p.payments?.length ? p.payments[p.payments.length - 1].paidOn : '';
     const from = [addDays(p.nextDue, -10), lastPaid ? addDays(lastPaid, 1) : ''].sort().pop();
@@ -323,15 +323,21 @@ export function titheEvent(snap, links, payday, { tz, today, key = null, used = 
 // card, a payment on the card's own account. Each charge is used once; `skip` holds charges
 // already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), card,
 // cardAcct, accts }]. Returns the ids the bank shows.
+// A payment she marks paid after the bank already took it out (catching up, or a "Looks paid" she
+// tapped later) is found too: charges from up to PAID_BACK days before the day she marked it, the
+// bank's whole list. Ones on or after that day are tried first (Jen, Nov 30: on first use, bills
+// already out of her balance were counted again as "not at the bank yet").
+export const PAID_BACK = 10;
 export function paymentsSeen(snap, list, { tz, skip = new Set() } = {}) {
   const seen = new Set();
   if (!snap) return seen;
   const used = new Set(skip);
-  const tx = snap.accounts.flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })));
+  const all = snap.accounts.flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })));
   for (const p of [...list].sort((x, y) => x.paidOn.localeCompare(y.paidOn))) {
-    const name = squash(p.name);
+    const name = squash(p.name), from = addDays(p.paidOn, -PAID_BACK);
+    const tx = [...all.filter((x) => x.day >= p.paidOn), ...all.filter((x) => x.day < p.paidOn).sort((x, y) => y.day.localeCompare(x.day))];
     const hit = tx.find((x) => {
-      if (used.has(x.key) || x.day < p.paidOn) return false;
+      if (used.has(x.key) || x.day < from) return false;
       if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
       if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
       return (name.length >= 3 && squash(x.t.desc).includes(name)) || Math.abs(-x.t.amount - p.amount) < 0.01;

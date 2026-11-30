@@ -171,3 +171,38 @@ test('the best card can still be the one whose special rate ends partway', () =>
   const cards = [{ id: 'd', data: { name: 'Discover', apr: 24.99, promoApr: null, promoEnds: '' } }, { id: 's', data: { name: 'Store card', apr: 29.99, promoApr: 0, promoEnds: '2027-03-31' } }];
   assert.equal(bestText(rankCards(cards, 1000, 6, '2026-11-28'), '2026-11-28'), 'Store card: the least interest, even after its 0% ends in March 2027.');
 });
+
+// Jen, Nov 30: no minimum payment due on a card her bank says she owes nothing on.
+import { dueDates, skipPastDue } from '../public/js/core/money.js';
+import { billHints } from '../public/js/core/bank.js';
+test('a card she owes nothing on has no payment due; owing less, the payment is what she owes', () => {
+  const kohls = card('k', { name: "Kohl's", apr: 29.99, dueDay: 3, minPayment: 25 });
+  const visa = card('v', { name: 'Visa', apr: 19.99, dueDay: 21, minPayment: 40, plannedPayment: 100 });
+  const water = bill('w', { name: 'Water', amount: 40, nextDue: '2026-12-15' });
+  const list = payables([water], [kohls, visa], { k: 0, v: 62.5 });
+  const [, k, v] = list;
+  assert.equal(k.owesNothing, true);
+  assert.deepEqual(dueDates(k, '2027-06-01'), []);
+  assert.equal(v.amount, 62.5); // less than the planned $100
+  const r = period(list, { from: '2026-11-28', end: '2026-12-31' });
+  assert.deepEqual(r.rows.map((x) => x.p.name), ['Water', 'Visa card']);
+  assert.equal(r.still, 102.5);
+  assert.deepEqual(afterPeriod(list, [], '2026-11-30').map((p) => p.name), ['Water', 'Visa card']);
+  assert.deepEqual(Object.keys(dueByDay(list, '2026-11-28', '2026-12-31')).sort(), ['2026-12-15', '2026-12-21']);
+  // A credit counts as owing nothing; no bank number (Jen's phone, or not linked) keeps the minimum.
+  assert.equal(payables([], [kohls], { k: -12 })[0].owesNothing, true);
+  assert.equal(payables([], [kohls])[0].amount, 25);
+  assert.equal(payables([], [kohls])[0].owesNothing, undefined);
+  // It's never offered as "Looks paid".
+  const snap = { accounts: [{ id: 'chk', name: 'Checking', balance: '500', tx: [{ id: 't1', amount: -25, posted: Date.parse('2026-12-01T12:00:00Z') / 1000, description: "KOHLS PAYMENT" }] }] };
+  assert.deepEqual(billHints(snap, { chk: { to: 'bank' } }, payables([], [kohls], { k: 0 }), { today: '2026-12-02', tz: 'America/New_York' }), {});
+});
+
+test('a due date that passed while she owed nothing moves to the next one, with no payment added', () => {
+  const k = card('k', { name: "Kohl's", apr: 29.99, dueDay: 3, minPayment: 25 }).data; // next due 12/03
+  const rule = { freq: 'monthly', byMonthDay: 3, anchor: k.nextDue };
+  assert.equal(skipPastDue(k, rule, '2026-12-03'), null); // due today: not passed yet
+  const after = skipPastDue(k, rule, '2027-02-10');
+  assert.equal(after.nextDue, '2027-03-03');
+  assert.deepEqual(after.payments, []);
+});

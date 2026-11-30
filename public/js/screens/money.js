@@ -11,7 +11,7 @@ import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { cashTileHtml } from './cash.js';
 import { secondTitheNow, titheStillToMove } from './tithes.js';
-import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
+import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
 import * as checks from '../core/checks.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -27,7 +27,7 @@ export async function loadMoney() {
   st.paychecks = {};
   for (const r of await store.all('paychecks')) st.paychecks[r.data.payday] = r.data;
 }
-export const payList = () => money.payables(st.bills || [], st.cards || []);
+export const payList = () => money.payables(st.bills || [], st.cards || [], cardOwed());
 const payById = (id) => payList().find((p) => p.id === id);
 const multiAccounts = () => depositsOf(st.settings.pay).length > 1;
 // Each account's pay period: from today to the day before its next money (or the one after).
@@ -160,6 +160,7 @@ export function cardPageHtml() {
   return `<main class="screen">
     ${x ? `<section class="card stack"><p class="label" style="margin:0">From your bank · checked ${esc(when(st.bankSnap.fetchedAt))}</p>
       <div class="kv total" style="border:0;padding:0"><span>${x.balance < 0 ? 'Credit' : 'Owed'}</span><span class="money">${esc(usd2(Math.abs(x.balance)))}</span></div>
+      ${x.balance < 0.01 && !x.problem ? '<div class="small">No payment due.</div>' : ''}
       ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
       <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}`)(txText(x.last, 'card')) : 'No charges in the last 10 days'}</div>
       ${lim ? `<div class="progress" role="img" aria-label="${Math.min(100, Math.round((owed / lim) * 100))}% of the limit used"><span style="width:${Math.min(100, Math.round((owed / lim) * 100))}%"></span></div><div class="muted small">${esc(usd(owed))} of ${esc(usd(lim))} · ${lim - owed >= 0 ? `${esc(usd(lim - owed))} left` : `${esc(usd(owed - lim))} over`}</div>` : ''}

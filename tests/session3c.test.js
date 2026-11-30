@@ -23,13 +23,17 @@ test('to spend: the bank, less checks, bills, bills paid online and second tithe
   assert.deepEqual(money.spendUntil({ inBank: 300 }).lines.length, 1, 'nothing else: no lines for zero');
 });
 
-test('paid online: seen once the bank shows it, on or after the day she paid, by amount or statement name', () => {
+test('paid online: seen once the bank shows it, by amount or statement name, even if it came out before she marked it', () => {
   const snap = (list, card = []) => ({ accounts: [{ id: 'chk', name: 'Checking', tx: list }, { id: 'dc', name: 'Discover', tx: card }] });
   const p = (x = {}) => ({ id: 'ph', amount: 65, paidOn: '2026-12-01', name: '', card: false, cardAcct: '', accts: ['chk'], ...x });
   const seen = (s, list = [p()], skip) => [...bank.paymentsSeen(s, list, { tz: TZ, skip })];
   assert.deepEqual(seen(snap([])), [], 'not at the bank yet');
   assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-12-01')])), ['ph'], 'the same day counts, for autopay');
-  assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-11-30')])), [], 'before she paid it is something else');
+  // Jen, Nov 30: marked paid after the bank already took it out (catching up on first use).
+  assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-11-30')])), ['ph'], 'out before she marked it');
+  assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-11-21')])), ['ph'], 'up to 10 days before');
+  assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-11-20')])), [], 'older than the bank\'s list is something else');
+  assert.deepEqual(seen(snap([tx('a', -65, 'X', '2026-11-28'), tx('b', -65, 'X', '2026-12-02')]), [p(), p({ id: 'two', paidOn: '2026-11-27' })]).sort(), ['ph', 'two'], 'each finds its own');
   assert.deepEqual(seen(snap([tx('a', -64.5, 'VERIZON WIRELESS', '2026-12-02', { pending: true })]), [p({ name: 'VERIZON' })]), ['ph'], 'by statement name, pending too');
   assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-12-02')]), [p()], new Set(['chk|a'])), [], 'a charge used by a check or a move');
   assert.deepEqual(seen(snap([tx('a', -65, 'X', '2026-12-02')]), [p(), p({ id: 'two' })]), ['ph'], 'each charge once');

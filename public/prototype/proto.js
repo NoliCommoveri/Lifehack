@@ -119,7 +119,7 @@ const st = {
     wf: { to: 'Wells Fargo checking' }, ch: { to: 'Chime' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' },
     ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' },
     // Her cards matched by their last 4 numbers (session 3a); their limits are on the cards now. Capital One isn't one of her cards yet.
-    dc: { to: 'Discover card', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'Visa card', auto: true }, ax: { to: 'card' }, ko: { to: 'card' }, tg: { to: 'card' },
+    dc: { to: 'Discover card', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'Visa card', auto: true }, ax: { to: 'card' }, ko: { to: "Kohl's card", auto: true }, tg: { to: 'card' },
   }, bankHidden: {}, bankToken: '', bankFolds: {}, bankAsk: null, bankGroupFor: null, bankGroupText: '', bankLimitText: null,
   // Second tithe moved to its account: by her tap, or when her bank shows it come in (Jen, Nov 29).
   // Session 3b: where it came from, when her bank shows the same amount leave a paycheck account.
@@ -231,7 +231,7 @@ function itemsOn(iso) {
   for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e)].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length && !(o.swaps || []).includes(iso) && !(o.skips || []).includes(iso)) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own', own: o, iso });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
-  for (const b of st.bills) if (!b.paid && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
+  for (const b of st.bills) if (!b.paid && !owesNothing(b) && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
@@ -263,8 +263,10 @@ function acctWindow(d, ahead = false) {
   const after = depDay(addDays(st.pay.next, st.pay.every), d);
   return { from: nextMoney, end: addDays(after, -1), arrive: after, since: null };
 }
+// A card her bank says she owes nothing on has no payment due (Jen, Nov 30: no minimum on a $0 balance).
+const owesNothing = (b) => { const a = b.card && !b.paid ? cardBank(b) : null; return !!a && a.bal < 0.01; };
 function acctView(d, ahead = false) {
-  const w = acctWindow(d, ahead), mine = st.bills.filter((b) => b.acct === d.id);
+  const w = acctWindow(d, ahead), mine = st.bills.filter((b) => b.acct === d.id && !owesNothing(b));
   const rows = [];
   for (const b of mine) {
     if (!ahead && b.paid && b.paid >= w.since) rows.push({ b, state: 'paid', date: b.paid });
@@ -1119,7 +1121,7 @@ S.placeDep = () => {
 S.nextPeriod = () => {
   const next = st.deposits.map((d) => acctView(d, true));
   const shown = new Set([...st.deposits.map((d) => acctView(d)), ...next].flatMap((v) => v.rows.map((r) => r.b.id)));
-  const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid).sort((x, y) => x.due.localeCompare(y.due));
+  const later = st.bills.filter((b) => !shown.has(b.id) && !b.paid && !owesNothing(b)).sort((x, y) => x.due.localeCompare(y.due));
   return shell('Next pay period', 'calendar', `<main class="screen">
     ${next.map((v) => `<section class="card stack"><p class="label">${esc(v.d.name)} · until its money comes ${esc(dayName(v.arrive))}</p>
       <div class="muted small">${esc(dayName(v.from))} to ${esc(dayName(v.end))}</div>
@@ -1195,6 +1197,7 @@ S.cardPage = () => {
   return shell(b.name, 'bill', `<main class="screen">
     ${a ? `<section class="card stack"><p class="label" style="margin:0">From your bank · checked today ${st.bankChecked || BANK_TIME}</p>
       <div class="kv total" style="border:0;padding:0"><span>Owed</span><span class="money">${usd2(a.bal)}</span></div>
+      ${a.bal < 0.01 ? '<div class="small">No payment due.</div>' : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], 'card')}` : 'No charges in the last 10 days'}</div>
       ${lim ? `<div class="progress"><span style="width:${Math.min(100, Math.round((a.bal / lim) * 100))}%"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div>` : ''}

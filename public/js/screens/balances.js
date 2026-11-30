@@ -52,6 +52,7 @@ async function autoClear() {
 export const afterSnapshot = [];
 afterSnapshot.push(() => autoClear());
 afterSnapshot.push(() => matchCards());
+afterSnapshot.push(() => skipPaidOffCards());
 // ---------- her cards and the bank's cards (session 3a) ----------
 // Cards whose last 4 numbers match are linked with no question, and a limit typed on Balances
 // before moves onto her card (it lives on the card now). Her phones only, after each new
@@ -64,6 +65,27 @@ export async function matchCards() {
     const c = (st.cards || []).find((x) => x.id === m.card);
     if (m.limit && c) { c.data = { ...c.data, limit: m.limit }; await store.put('accounts', c.data, { id: c.id }); }
     await saveLink(m.acct, { limit: null }); changed = true;
+  }
+  if (changed) render();
+}
+// What her bank says she owes on each of her linked cards now: { card id: dollars }. Her phones
+// only, and only from a bank that's up to date, so an old balance never hides a payment.
+export function cardOwed() {
+  if (!bankHere() || !st.bankSnap) return {};
+  const out = {};
+  for (const x of view()?.cards || []) if (x.card && !x.problem) out[x.card.id] = x.balance;
+  return out;
+}
+// A card she owed nothing on when its due date passed moves to its next due date, with no
+// payment added, so it doesn't come back as past due when she uses the card again (Jen, Nov 30).
+// Two phones doing it at once write the same thing.
+async function skipPaidOffCards() {
+  const owed = cardOwed();
+  let changed = false;
+  for (const c of st.cards || []) {
+    if (!(typeof owed[c.id] === 'number' && owed[c.id] < 0.01)) continue;
+    const next = money.skipPastDue(c.data, { freq: 'monthly', byMonthDay: c.data.dueDay, anchor: c.data.nextDue }, today());
+    if (next) { c.data = next; await store.put('accounts', next, { id: c.id }); changed = true; }
   }
   if (changed) render();
 }

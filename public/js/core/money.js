@@ -98,8 +98,11 @@ export function cleanCard(c, today) {
 }
 
 // ---- bills and card payments as one list ----
-// payable = { id, table, card, name, amount, varies, nextDue, rule, payments, record }
-export function payables(bills, cards) {
+// payable = { id, table, card, name, amount, varies, nextDue, rule, payments, record, owesNothing }
+// owed (optional): card id -> what her bank says she owes on it now (her phones only, when the
+// card is linked and its bank is up to date). Owing nothing, the card has no payment due (Jen,
+// Nov 30: no minimum on a $0 balance); owing less than the payment, the payment is what she owes.
+export function payables(bills, cards, owed = {}) {
   const out = [];
   for (const r of bills) {
     const b = r.data;
@@ -108,7 +111,9 @@ export function payables(bills, cards) {
   for (const r of cards) {
     const c = r.data;
     if (c.kind !== 'card' || !c.nextDue) continue;
-    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: c.plannedPayment ?? c.minPayment, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: c.payments || [], record: c });
+    const pay = c.plannedPayment ?? c.minPayment, o = owed[r.id];
+    const known = typeof o === 'number', nothing = known && o < 0.01;
+    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: known && !nothing ? Math.min(pay, round2(o)) : pay, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: c.payments || [], record: c, ...(nothing ? { owesNothing: true } : {}) });
   }
   return out;
 }
@@ -122,10 +127,21 @@ export function expected(p) {
 }
 
 // The due dates of a bill from its next due date on, up to `to` (at most 60).
+// A card she owes nothing on has none.
 export function dueDates(p, to) {
   const out = [];
+  if (p.owesNothing) return out;
   for (let d = p.nextDue, i = 0; d && d <= to && i < 60; d = nextAfter(p.rule, d), i++) out.push(d);
   return out;
+}
+
+// A card she owed nothing on when its due date passed: the next due date after today, with no
+// payment added (nothing was paid; nothing was owed). Null when it doesn't need moving.
+export function skipPastDue(record, rule, todayISO) {
+  if (!record.nextDue || record.nextDue >= todayISO) return null;
+  let d = record.nextDue;
+  for (let i = 0; d && d < todayISO && i < 60; i++) d = nextAfter(rule, d) || addMonths(d, 1);
+  return d && d !== record.nextDue ? { ...record, nextDue: d } : null;
 }
 
 // Marks the current due date paid. Returns the new record; never changes the old one.
@@ -169,7 +185,7 @@ export function period(list, { from, end, paidSince = from, current = true }) {
 // Bills whose next due date comes after the period, for the "After payday" list.
 export function afterPeriod(list, rows, end) {
   const shown = new Set(rows.map((r) => r.p.id));
-  return list.filter((p) => p.nextDue > end && !shown.has(p.id)).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+  return list.filter((p) => p.nextDue > end && !shown.has(p.id) && !p.owesNothing).sort((a, b) => a.nextDue.localeCompare(b.nextDue));
 }
 
 // Bills due on each day from..to, for the calendar: { 'YYYY-MM-DD': [payable] }.
