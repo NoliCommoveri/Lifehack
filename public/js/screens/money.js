@@ -9,10 +9,12 @@ import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, t
 import { txText } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
-import { cashTileHtml } from './cash.js';
 import { placesTileHtml } from './places.js';
 import { secondTitheNow, titheStillToMove } from './tithes.js';
-import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere } from './balances.js';
+import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName } from './balances.js';
+import * as moves from '../core/moves.js';
+import { sortEnvelopes } from '../core/cash.js';
+import { addMove, removeMove, envAmount, cashTileHtml } from './cash.js';
 import * as checks from '../core/checks.js';
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
@@ -58,7 +60,8 @@ function billRowHtml(r, { ahead = false } = {}) {
   const h = canPay ? st.billHints?.[p.id] : null;
   return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}</div><div>${pill}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${esc(usd2(h.amount))} ${esc(h.desc)}${h.pending ? ' (pending)' : ''}, ${esc(dayInText(h.day))}.</div>` : ''}</div>
-    ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}" ${h ? `data-amt="${h.amount}"` : ''}>Mark paid</button>` : ''}</div>`;
+    ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}" ${h ? `data-amt="${h.amount}"` : ''}>Mark paid</button>` : ''}
+    ${r.state === 'paid' && !ahead && canEdit() ? `<button class="btn2" data-act="payChange" data-id="${esc(p.id)}" data-on="${esc(r.date)}" data-due="${esc(r.due)}">Change</button>` : ''}</div>`;
 }
 function periodTitle(x, ahead) {
   if (!x.d) return 'Next 2 weeks';
@@ -107,6 +110,7 @@ export function moneyHtml() {
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return `<main class="screen">
     ${depositPromptsHtml()}
+    ${atmCardsHtml()}
     ${moneyCardHtml()}
     ${s ? '' : `<button class="icard warn" data-act="go" data-to="pay">${icon('money', 28)}<div class="body"><div class="title">Set your pay schedule</div></div><span class="chev">${icon('chevron')}</span></button>`}
     <div class="tiles moneytiles">
@@ -302,6 +306,60 @@ export function billPayHtml() {
     <button class="btn main" data-act="bpSave" ${!pad || (Number(bp.pad) >= 0 && bp.pad !== '') ? '' : 'disabled'}>Save</button>
     <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
 }
+// Change a payment (session 6b): its amount and Paid on, or Remove this payment. One paid by check
+// is changed from the check on Balances, where cancelling it already takes the payment off.
+export function payEditHtml() {
+  const e = st.payEdit, p = e && payById(e.id), pay = p?.payments?.[e.i];
+  if (!pay || pay.due !== e.due) return '<main class="screen"><p>This payment was removed.</p><button class="btn2" data-act="go" data-to="money">Back to Money</button></main>';
+  const head = `<section class="card stack"><p class="label" style="margin:0">${esc(p.name)} · due ${esc(shortDay(pay.due))}</p><div class="kv"><span>Paid ${esc(shortDay(pay.paidOn))}</span><strong class="money">${esc(usd2(pay.amount))}</strong></div>
+    ${pay.tx ? `<p class="muted small" style="margin:0">Matched to your bank: ${esc(usd2(Math.abs(pay.tx.amount)))}, ${esc(dayInText(pay.tx.day))}.</p>` : ''}</section>`;
+  if (pay.check) {
+    const c = (st.checks || []).find((x) => x.id === pay.check);
+    return `<main class="screen">${head}<p>Paid by ${esc(c ? checks.checkTitle(c.data).split(' · ')[0].toLowerCase() : 'check')}. To change it, open the check${bankHere() ? ' on Balances' : ''}; cancelling the check takes this payment off.</p>
+      ${bankHere() ? '<button class="btn main" data-act="go" data-to="balances">Open Balances</button>' : ''}<button class="btn2" data-act="go" data-to="money">Back to Money</button></main>`;
+  }
+  return `<main class="screen">${head}
+    <label class="stack"><span class="label">Amount paid</span><input class="input" data-pef="amount" inputmode="decimal" autocomplete="off" value="${esc(e.amount)}"></label>
+    <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-pef="on" value="${esc(e.on)}" max="${esc(today())}"></label>
+    ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="payEditSave">Save</button>
+    <button class="btn2" data-act="payRemove">Remove this payment</button>
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+// Cash from the ATM (session 6b, Jen Nov 30): asked once, on her phones, for each withdrawal her
+// bank shows in the last 10 days. Every answer can be put away; nothing comes back to nag her.
+function atmCardsHtml() {
+  if (!canEdit()) return '';
+  return atmAsksFor().slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(usd2(x.amount))} cash from the ATM, ${esc(shortDay(x.day))}</strong>
+      <div class="small">${esc(bankName(x.acct) || 'Your bank')}${x.pending ? ' · pending' : ''}</div></div>
+    <p style="margin:0">Would you like to record what it was used for?</p>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="atmOpen" data-k="${esc(x.key)}" data-v="split">Put some in envelopes</button><button class="btn2" data-act="atmOpen" data-k="${esc(x.key)}" data-v="used">Used it to pay something</button></div>
+    <div class="row"><button class="btn2" data-act="atmNo" data-k="${esc(x.key)}">No thanks</button></div></section>`).join('');
+}
+// "Used to pay something: $40.00": what's left after the envelopes she filled in.
+export function atmRestHtml() {
+  const a = st.atm;
+  if (!a) return '';
+  const lines = Object.values(a.amounts).map((v) => Number(String(v || '').replace(/[$,\s]/g, '')) || 0);
+  const rest = Math.round((a.ask.amount - lines.reduce((t, v) => t + v, 0)) * 100) / 100;
+  return rest < -0.004 ? `<span class="bad">That's ${esc(usd2(-rest))} more than you took out.</span>` : `Used to pay something: <strong class="money">${esc(usd2(Math.max(0, rest)))}</strong>`;
+}
+export function atmHtml() {
+  const a = st.atm;
+  if (!a) return '<main class="screen"><p>Nothing to record.</p><button class="btn2" data-act="go" data-to="money">Back to Money</button></main>';
+  const x = a.ask, envs = sortEnvelopes(st.cash || []);
+  const head = `<section class="card stack"><div class="amount money">${esc(usd2(x.amount))}</div><p class="muted small" style="margin:0">From the ATM ${esc(shortDay(x.day))} · ${esc(bankName(x.acct) || 'Your bank')}</p></section>`;
+  const note = (label) => `<label class="stack"><span class="label">${label}</span><input class="input" data-atmf="note" maxlength="60" placeholder="For example Holy day offering" value="${esc(a.note)}"></label>`;
+  const body = a.mode === 'used' ? note('What was it for? (optional)')
+    : envs.length ? `<section class="card stack"><p class="label" style="margin:0">How much went in each envelope?</p>
+        ${envs.map((r) => `<label class="kv" style="gap:0.6rem"><span>${esc(r.data.name)}<div class="muted small">${esc(usd2(envAmount(r)))} now</div></span><input class="input" style="max-width:8rem" data-atmf="${esc(r.id)}" inputmode="decimal" autocomplete="off" placeholder="$0" value="${esc(a.amounts[r.id] || '')}"></label>`).join('')}
+        <p style="margin:0" id="atmRest" aria-live="polite">${atmRestHtml()}</p></section>${note('What was the rest for? (optional)')}`
+    : `<p>You don't have any envelopes yet.</p><button class="btn2" data-act="cashOpen" data-back="money">Add an envelope</button>`;
+  return `<main class="screen">${head}${body}
+    ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
+    ${a.mode === 'used' || envs.length ? '<button class="btn main" data-act="atmSave">Save</button>' : ''}
+    <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
 // ---- payoff calculator and which card ----
 function payoffHtml() {
   if (!st.cards?.length) return '';
@@ -416,8 +474,57 @@ export async function moneyAction(act, b) {
       const p = payById(d.id);
       if (!p) return true;
       const last = money.lastPayment(p), acct = bankForBill(depositFor(st.settings.pay, p.record.accountId).id) || (bankChoices().length === 1 ? bankChoices()[0].id : '');
-      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount), how: 'online', checkNo: '', acct, on: today() };
+      // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
+      const h = st.billHints?.[p.id];
+      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount), how: 'online', checkNo: '', acct, on: h?.day && h.day <= today() ? h.day : today(), tx: h?.tx || null };
       set({ screen: 'billPay', msg: '' }); return true;
+    }
+    // Change or remove a payment (session 6b, "everything changeable").
+    case 'payChange': {
+      const p = payById(d.id), i = p ? p.payments.findIndex((x) => x.paidOn === d.on && x.due === d.due) : -1;
+      if (i < 0) return true;
+      st.payEdit = { id: p.id, i, due: d.due, amount: String(p.payments[i].amount), on: p.payments[i].paidOn };
+      set({ screen: 'payEdit', msg: '' }); return true;
+    }
+    case 'payEditSave': case 'payRemove': {
+      const e = st.payEdit, p = e && payById(e.id), r = p && (p.card ? st.cards : st.bills).find((x) => x.id === p.id);
+      if (!r || r.data.payments?.[e.i]?.due !== e.due) { st.payEdit = null; set({ screen: 'money' }); return true; }
+      const before = r.data, res = act === 'payRemove' ? { record: money.removePayment(before, e.i) } : money.changePayment(before, e.i, { amount: e.amount, paidOn: e.on }, today());
+      if (res.error) { set({ msg: res.error }); return true; }
+      await store.put(p.table, res.record, { id: r.id }); r.data = res.record;
+      offerUndo(act === 'payRemove' ? `Removed. ${p.name} is due ${shortDay(res.record.nextDue)}.` : `${p.name}: payment changed.`, async () => { await store.put(p.table, before, { id: r.id }); r.data = before; });
+      st.payEdit = null; set({ screen: 'money', msg: '' }); return true;
+    }
+    // Cash from the ATM (session 6b): Put some in envelopes, Used it to pay something, No thanks.
+    case 'atmOpen': {
+      const x = atmAsksFor().find((y) => y.key === d.k);
+      if (!x) return true;
+      st.atm = { ask: x, mode: d.v === 'used' ? 'used' : 'split', amounts: {}, note: '' };
+      set({ screen: 'atm', msg: '' }); return true;
+    }
+    case 'atmNo': case 'atmSave': {
+      const x = act === 'atmNo' ? atmAsksFor().find((y) => y.key === d.k) : st.atm?.ask;
+      if (!x) { st.atm = null; set({ screen: 'money' }); return true; }
+      const before = st.settings.atmDone || [], note = act === 'atmNo' ? '' : String(st.atm.note || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      if (act === 'atmSave' && st.atm.mode === 'split') {
+        const sp = moves.splitAtm(x.amount, st.atm.amounts);
+        if (sp.error) { set({ msg: sp.error }); return true; }
+        const ids = [];
+        for (const l of sp.lines) {
+          const env = (st.cash || []).find((y) => y.id === l.env);
+          if (env) ids.push(await addMove(env, { env: env.id, date: x.day, at: Date.now(), amount: l.amount, note: 'From the ATM', atm: x.saved }));
+        }
+        if (sp.rest >= 0.01 && note) { st.settings.atmDone = moves.keepSaved(before, { ...x.saved, split: true, note }); await store.saveSettings(st.settings); }
+        const n = sp.lines.length;
+        offerUndo(`Put in ${n} envelope${n === 1 ? '' : 's'}${sp.rest >= 0.01 ? `, and ${usd2(sp.rest)} used to pay something` : ''}.`, async () => {
+          for (const id of ids) await removeMove(id);
+          st.settings.atmDone = before; await store.saveSettings(st.settings);
+        });
+      } else {
+        st.settings.atmDone = moves.keepSaved(before, { ...x.saved, used: true, ...(note ? { note } : {}) }); await store.saveSettings(st.settings);
+        offerUndo(act === 'atmNo' ? 'OK.' : 'Saved as used to pay something.', async () => { st.settings.atmDone = before; await store.saveSettings(st.settings); });
+      }
+      st.atm = null; set({ screen: 'money', msg: '' }); return true;
     }
     case 'bpPad': st.bpay.pad = money.padPress(st.bpay.pad, d.k); render(); return true;
     case 'bpHow': st.bpay.how = d.v; set({ msg: '' }); return true;
@@ -432,7 +539,7 @@ export async function moneyAction(act, b) {
         if (error) { set({ msg: error }); return true; }
         const cid = await putCheck(null, data);
         await payBill(p, amount, { check: cid, data }, pastDay(bp.on));
-      } else await payBill(p, amount, null, pastDay(bp.on));
+      } else await payBill(p, amount, null, pastDay(bp.on), bp.tx);
       st.bpay = null; set({ screen: 'money', msg: '' }); return true;
     }
     case 'depositCame': {
@@ -568,9 +675,10 @@ export async function moneyAction(act, b) {
   return false;
 }
 // by: { check: its record id, data } when she paid by check. Undo takes back both.
-async function payBill(p, amount, by = null, paidOn = today()) {
+// tx: the bank charge from Payment found (session 6b), kept on the payment so it's never offered again.
+async function payBill(p, amount, by = null, paidOn = today(), tx = null) {
   const list = p.card ? st.cards : st.bills, r = list.find((x) => x.id === p.id), before = r.data;
-  const after = money.markPaid(before, p.rule, paidOn, amount, by ? { check: by.check } : {});
+  const after = money.markPaid(before, p.rule, paidOn, amount, by ? { check: by.check } : { tx });
   await store.put(p.table, after, { id: r.id }); r.data = after;
   const acct = by?.data.acct && bankChoices().find((a) => a.id === by.data.acct);
   const how = by ? ` by ${checks.checkTitle(by.data).split(' · ')[0].toLowerCase()}${acct ? `. It's outstanding on ${acct.label}` : ''}` : '';
@@ -588,6 +696,8 @@ export const section = {
     paycheck: { tab: 'more', draw: () => withMenu('I got paid', 'money', paycheckHtml(), st.pcBack || 'money') },
     paycheckSaved: { tab: 'more', draw: () => withMenu('Your paycheck', 'money', paycheckSavedHtml(), 'money') },
     billPay: { tab: 'more', draw: () => withMenu('Paid', 'bill', billPayHtml(), 'money') },
+    payEdit: { tab: 'more', draw: () => withMenu('Change payment', 'bill', payEditHtml(), 'money') },
+    atm: { tab: 'more', draw: () => withMenu('Cash from the ATM', 'money', atmHtml(), 'money') },
     billEdit: { tab: 'more', draw: () => withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), st.bdraft?.back || 'bills') },
     cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : st.kdraft?.fromBank ? 'Add credit limit and due date' : 'Add a card', 'money', cardEditHtml(), cardBack()) },
     cardPage: { tab: 'more', draw: () => withMenu((st.cards || []).find((x) => x.id === st.cardId)?.data.name || 'Card', 'bill', cardPageHtml(), st.cardBack || 'bills') },
@@ -598,5 +708,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: moneyAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
+  edits: ['payChange', 'payEditSave', 'payRemove', 'atmOpen', 'atmNo', 'atmSave', 'cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
 };

@@ -69,7 +69,7 @@ test('Looks paid: by the statement name or the exact amount, never before the la
   const ps = payables(bills, cards);
   const links = { 'A-wf': { to: 'dep:b' } };
   const h = bank.billHints(SNAP, links, ps, { today: '2026-12-04', tz: TZ });
-  assert.deepEqual(h.internet, { amount: 70, desc: 'Xfinity', day: '2026-12-03', pending: false });
+  assert.deepEqual(h.internet, { amount: 70, desc: 'Xfinity', day: '2026-12-03', pending: false, tx: { key: 'A-wf|2', acct: 'A-wf', amount: -70, day: '2026-12-03' } }); // the charge, kept on the payment (session 6b)
   assert.equal(h.electric, undefined);
   assert.equal(h.phone, undefined);
   assert.equal(h.water, undefined);

@@ -13,6 +13,7 @@ import { openBankSnapshot } from '../core/crypto.js';
 import { depositsOf } from '../core/pay.js';
 import { addDays } from '../core/dates.js';
 import * as money from '../core/money.js';
+import * as moves from '../core/moves.js';
 import { padPress, unpay, usd, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
 import { busy, canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
@@ -29,9 +30,54 @@ export async function loadLinks() {
 
 // ---------- checks and charges not taken out yet (docs/MONEY-PROFILE-PLAN.md part 1) ----------
 const charges = () => bank.chargesOf(st.bankSnap, zone());
-// Charges already used: by cleared checks, and by second tithe moves (both halves, session 3b),
-// so a move between her accounts is never "Looks paid" for a bill or a check taken out.
-const held = () => (st.bankSnap ? new Set([...checks.heldCharges(st.checks || [], charges()), ...bank.moveCharges(st.titheMoves, charges())]) : new Set());
+// Her charges with each account's kind (bank or card), for core/moves.js (session 6b).
+export function bankAccounts() {
+  if (!st.bankSnap) return [];
+  const kinds = new Map(st.bankSnap.accounts.map((a) => [a.id, bank.kindOf(a, st.bankLinks?.[a.id])]));
+  return charges().map((a) => ({ ...a, kind: kinds.get(a.id) }));
+}
+// Charges already used: by cleared checks, by second tithe moves (both halves, session 3b), and by
+// bill and card payments marked paid from Payment found (session 6b).
+function heldBase(accts) {
+  const base = new Set([...checks.heldCharges(st.checks || [], accts), ...bank.moveCharges(st.titheMoves, accts)]);
+  for (const k of moves.heldBy(money.paymentCharges([...(st.bills || []), ...(st.cards || [])]), accts, base)) base.add(k);
+  // An ATM withdrawal is cash, never a bill's payment or a check (session 6b).
+  for (const a of accts) if (a.kind === 'bank') for (const t of a.tx) if (moves.isAtm(t.desc, t.amount)) base.add(a.id + '|' + t.id);
+  return base;
+}
+// Moves between her own bank accounts (session 6b): { [key]: { other, acct, dir } }.
+export function bankMoves() {
+  if (!st.bankSnap) return {};
+  const accts = bankAccounts(), tithe = Object.entries(st.bankLinks || {}).filter(([, l]) => l.to === 'tithe').map(([id]) => id);
+  return moves.findMoves(accts, { held: heldBase(accts), notMove: moves.heldBy(st.settings?.notMove || [], accts), noIn: tithe, isPay: bank.isPaycheckIn });
+}
+// So a move between her accounts is never "Looks paid" for a bill, a check taken out or a paycheck.
+const held = () => {
+  if (!st.bankSnap) return new Set();
+  const out = heldBase(bankAccounts());
+  for (const k of Object.keys(bankMoves())) out.add(k);
+  return out;
+};
+// What a charge on Balances says it was (session 6b): "Moved to Truist savings" (a move between
+// her accounts, or second tithe's), with Not a move for one Lifehack paired by itself.
+function moveLabels() {
+  const out = {}, name = (id) => bankChoices().find((a) => a.id === id)?.label || st.bankSnap?.accounts.find((a) => a.id === id)?.name || 'another account';
+  for (const [key, m] of Object.entries(bankMoves())) out[key] = { text: `Moved ${m.dir} ${name(m.acct)}`, undo: true };
+  const tithe = titheAccount();
+  for (const m of Object.values(st.titheMoves || {})) {
+    if (!m?.tx || m.undone) continue;
+    const from = m.txOut?.acct;
+    out[m.tx] = { text: from ? `Moved from ${name(from)}` : 'Second tithe moved in' };
+    if (m.txOut?.key && tithe) out[m.txOut.key] = { text: `Moved to ${name(tithe.acct)}` };
+  }
+  return out;
+}
+let labelsNow = {};
+function moveNoteHtml(acct, t) {
+  const key = acct + '|' + t.id, l = labelsNow[key];
+  if (!l) return '';
+  return `<div class="small" style="font-weight:700">${esc(l.text)}${l.undo && canEdit() && bankHere() ? ` · <button class="link" style="min-height:0;padding:0" data-act="notMove" data-k="${esc(key)}">Not a move</button>` : ''}</div>`;
+}
 const pendingOn = (acct) => checks.pendingTotal(st.checks || [], acct);
 export async function putCheck(id, data) {
   const rid = await store.put('checks', data, { id: id || undefined, date: data.written });
@@ -207,7 +253,8 @@ export function spendFor(x, list, tithe = null) {
   const hints = st.billHints || {};
   const due = x.rows.filter((r) => r.state !== 'paid' && !(hints[r.p.id] && r.date === r.p.nextDue));
   const since = addDays(today(), -money.ONLINE_DAYS);
-  const online = list.flatMap((p) => p.payments.filter((pay) => !pay.check && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
+  // A payment that kept its bank charge (session 6b) is matched already: never searched for again.
+  const online = list.flatMap((p) => p.payments.filter((pay) => !pay.check && !pay.tx && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
   const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.amount, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), card: !!o.p.card, cardAcct: o.p.card ? bank.bankCardOf(st.bankLinks, o.p.id) : '', accts: [acct] })), { tz: zone(), skip: held() });
   const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true }))];
   const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
@@ -223,6 +270,13 @@ export function titheAccounts() {
   return list.map(([acct, l]) => { const x = v?.tithes.find((y) => y.a.id === acct); return { acct, since: l.since || '', label: x?.label || '', balance: x ? x.balance : null }; });
 }
 export const titheAccount = () => titheAccounts()[0] || null;
+// ATM withdrawals still to ask about (session 6b), on her phones: answered ones are on her
+// settings (No thanks, Used it to pay something) or on envelope lines (Put some in envelopes).
+export function atmAsksFor() {
+  if (!bankHere() || !st.bankSnap) return [];
+  const answered = [...(st.settings?.atmDone || []).filter((x) => !x.split), ...(st.cashMoves || []).map((m) => m.data?.atm).filter(Boolean)];
+  return moves.atmAsks(bankAccounts(), { today: today(), answered });
+}
 export function depositHintsFor(toMark, skip = new Set()) {
   if (!bankHere() || !st.bankSnap) return {};
   return bank.depositHints(st.bankSnap, st.bankLinks || {}, toMark, { today: today(), tz: zone(), skip });
@@ -271,7 +325,7 @@ function rowHtml(x) {
     ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'Connection problem')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
       ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
       : x.kind === 'card' ? (canEdit() ? cardToolsHtml(x) : '')
       : `${st.kindOpen === x.a.id ? `<div class="stack" style="margin-top:0.5rem">${kindHtml(x)}</div>` : ''}${canEdit() ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${esc(x.a.id)}" aria-expanded="${st.kindOpen === x.a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button></div>` : ''}`}</div>` : ''}</div>`;
@@ -429,6 +483,7 @@ export function balancesHtml() {
   if (!s) return `<main class="screen"><p>${st.bankErr ? "Can't reach Lifehack. Check that the phone is on Wi-Fi or data, then try again." : 'Getting your balances…'}</p>${st.bankErr ? '<button class="btn main" data-act="bankReload">Try again</button>' : ''}</main>`;
   if (!s.connected || (st.bankReconnect && reconnect(s))) return connectHtml(s);
   const v = view(), note = statusNote(s);
+  labelsNow = moveLabels();
   // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
   const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (x) => (x.kind === 'card') === (tab === 'card');
   const ask = tab === 'card' ? null : v?.unmatched.find((x) => x.a.id === st.bankAsk && mine(x)) || v?.unmatched.find(mine);
@@ -559,6 +614,19 @@ export async function balancesAction(act, b) {
     case 'bankReload': st.bankErr = ''; st.bankAt = 0; fetchBank({ force: true }); render(); return true;
     // SimpleFIN's own site, in a new tab: where she signs in to a bank again, renews, or makes a token.
     case 'bankSite': window.open(SIMPLEFIN, '_blank', 'noopener'); return true;
+    // Not a move (session 6b): this pair isn't money moved between her accounts. Kept on her
+    // settings (the last 60), with the charge's amount and day so it holds when the bank re-numbers it.
+    case 'notMove': {
+      const pair = bankMoves()[d.k];
+      if (!pair) return true;
+      const list = bankAccounts(), save = (key) => { const a = list.find((x) => key.startsWith(x.id + '|')), t = a?.tx.find((y) => a.id + '|' + y.id === key); return t ? moves.savedCharge(a.id, t) : null; };
+      const before = st.settings.notMove || [];
+      let next = before;
+      for (const k of [d.k, pair.other]) { const x = save(k); if (x) next = moves.keepSaved(next, x); }
+      st.settings.notMove = next; await store.saveSettings(st.settings); render();
+      offerUndo("OK. It won't be shown as a move.", async () => { st.settings.notMove = before; await store.saveSettings(st.settings); });
+      return true;
+    }
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; render(); return true;
     case 'bankAgain': st.bankReconnect = true; st.bankToken = ''; set({ msg: '' }); return true;
     case 'bankConnect': {
@@ -627,5 +695,5 @@ export const section = {
     ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), 'balances') },
   },
   act: balancesAction,
-  edits: ['cardFromBank', 'ckAdd', 'ckSave', 'ckClear', 'ckCancel', 'ckNot', 'ckMove', 'bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain', 'bankGroupNew', 'bankGroupSave', 'bankLimit'],
+  edits: ['cardFromBank', 'ckAdd', 'ckSave', 'ckClear', 'ckCancel', 'ckNot', 'ckMove', 'bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain', 'bankGroupNew', 'bankGroupSave', 'bankLimit', 'notMove'],
 };

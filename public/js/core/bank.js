@@ -240,8 +240,9 @@ export function cardDraftOf(acct) {
 // bank shows money going out that has the bill's statement name, or the bill's exact amount
 // (a bill whose amount changes needs the statement name). A card looks paid when the card's
 // own account shows a payment, or her bank shows money going out with the card's statement
-// name. Each charge is used for one bill at most, and a charge that took out a check (`skip`,
-// as 'account|charge') isn't offered for a bill.
+// name. Each charge is used for one bill at most, and a charge already used (`skip`, as
+// 'account|charge': a check, a move, another bill's payment) isn't offered for a bill. `tx` is the
+// charge, for the payment to keep when she taps Mark paid (session 6b).
 export function billHints(snap, links, payables, { today, tz, cards = [], skip = new Set() } = {}) {
   if (!snap) return {};
   const used = new Set(), out = {};
@@ -261,7 +262,7 @@ export function billHints(snap, links, payables, { today, tz, cards = [], skip =
       if (name.length >= 3 && squash(t.desc).includes(name)) return true;
       return !p.card && !p.varies && Math.abs(-t.amount - p.amount) < 0.01;
     });
-    if (hit) { used.add(hit.a.id + hit.t.id); out[p.id] = { amount: Math.abs(hit.t.amount), desc: cleanDescription(hit.t.desc), day: hit.day, pending: !!hit.t.pending }; }
+    if (hit) { used.add(hit.a.id + hit.t.id); out[p.id] = { amount: Math.abs(hit.t.amount), desc: cleanDescription(hit.t.desc), day: hit.day, pending: !!hit.t.pending, tx: { key: hit.a.id + '|' + hit.t.id, acct: hit.a.id, amount: r2(hit.t.amount), day: hit.day, ...(hit.t.pending ? { pending: true } : {}) } }; }
   }
   return out;
 }

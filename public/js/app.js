@@ -21,6 +21,7 @@ import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { bdayWhoHtml } from './screens/records.js';
+import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
 import { section as install } from './screens/install.js';
@@ -142,6 +143,11 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.mvf && st.envMv) st.envMv[e.target.dataset.mvf] = e.target.value; // an envelope line: when, note
   if (e.target.dataset.ckf && st.ckDraft) st.ckDraft[e.target.dataset.ckf] = e.target.value; // a check: to, number, when, note
   if (e.target.dataset.bpf && st.bpay) st.bpay[e.target.dataset.bpf] = e.target.value; // Mark paid by check: its number
+  if (e.target.dataset.pef && st.payEdit) st.payEdit[e.target.dataset.pef] = e.target.value; // Change a payment: amount, Paid on
+  if (e.target.dataset.atmf && st.atm) { // ATM cash (session 6b): an envelope's amount, or the note
+    if (e.target.dataset.atmf === 'note') st.atm.note = e.target.value; else st.atm.amounts[e.target.dataset.atmf] = e.target.value;
+    const rest = document.getElementById('atmRest'); if (rest) rest.innerHTML = atmRestHtml();
+  }
   if (e.target.dataset.tckf && st.tcCheck) st.tcCheck[e.target.dataset.tckf] = e.target.value; // First tithe by check: its number
   if (e.target.dataset.tsf && st.tstart) st.tstart[e.target.dataset.tsf] = e.target.value;
   if (e.target.dataset.tef && st.texp) st.texp[e.target.dataset.tef] = e.target.value;
