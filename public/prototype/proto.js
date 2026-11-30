@@ -104,6 +104,8 @@ const st = {
     { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-01', next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
     { id: 'b5', name: 'Water', due: '2026-12-15', amt: 40, paid: null, acct: 'b', every: 'Every 3 months' },
     { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b', last4: '7721', limit: 2500 },
+    // Typed in, not linked to her bank yet: Balances offers "Link to app record" on the Kohl's card ending 2210.
+    { id: 'b7', name: "Kohl's card", due: '2026-12-18', amt: 25, card: true, paid: null, acct: 'b', last4: '2210', limit: 800 },
   ],
   pay: { usual: 1200, next: '2026-12-11', every: 14, last: '2026-11-27' },
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
@@ -1309,6 +1311,20 @@ function kindAsk(a) {
       <select class="input" id="bankTag" data-id="${a.id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${bankGroups().map((x) => opt(x, `Yes, tag it ${x}`, tagged && g === x && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
       ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" placeholder="For example Old accounts" value="${esc(st.bankGroupText)}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${a.id}">Save</button></div>` : ''}` : ''}`;
 }
+// A bank card not linked to one of her cards (Jen, Nov 30), right in its row:
+// one of her cards with no live balance has the same last 4 -> "Link to app record: Kohl's card ••2210", one tap;
+// some have no live balance but none match -> Add, and "Look for possible matches" lists them here;
+// none -> Add credit limit and due date. Always "It's a bank account" and Hide it.
+function cardTools(a) {
+  const free = st.bills.filter((b) => b.card && !cardBank(b)), l4 = (/(\d{4})$/.exec(a.name) || [])[1];
+  const same = l4 ? free.filter((b) => b.last4 === l4) : [];
+  const link = (b, cls) => `<button class="${cls}" data-act="cardLinkBank" data-id="${a.id}" data-c="${b.id}" style="margin-top:0.5rem;width:100%">Link to app record: ${esc(b.name)}${b.last4 ? ` ••${esc(b.last4)}` : ''}</button>`;
+  return `${same.map((b) => link(b, 'btn')).join('')}
+    <button class="${same.length ? 'btn2' : 'btn'}" data-act="cardFromBank" data-id="${a.id}" style="margin-top:0.5rem;width:100%">${icon('plus', 20)} Add credit limit and due date</button>
+    ${free.length && !same.length ? (st.cardLook === a.id ? `<p class="label" style="margin:0.6rem 0 0.3rem">Possible matches</p>${free.map((b) => link(b, 'btn2')).join('')}`
+      : `<button class="btn2" data-act="cardLook" data-id="${a.id}" style="margin-top:0.5rem;width:100%">Look for possible matches</button>`) : ''}
+    <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankMatch" data-id="${a.id}" data-v="bank" data-g="">It's a bank account</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`;
+}
 S.balances = () => {
   // Not connected yet: paste the setup token from SimpleFIN. On her phone only; a helper's
   // phone has no Balances at all (Jen, Nov 29), so Money there shows bills only.
@@ -1322,7 +1338,7 @@ S.balances = () => {
     <button class="btn2" data-go="money">Cancel</button></main>`, 'money');
   // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
   const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (a) => a.kind === tab;
-  const ask = BANKS.find((a) => a.id === st.bankAsk && !linkTo(a) && mine(a)) || BANKS.find((a) => !linkTo(a) && !st.bankHidden[a.id] && mine(a));
+  const ask = tab === 'card' ? null : BANKS.find((a) => a.id === st.bankAsk && !linkTo(a) && mine(a)) || BANKS.find((a) => !linkTo(a) && !st.bankHidden[a.id] && mine(a));
   const toMatch = (k) => BANKS.filter((a) => a.kind === k && !linkTo(a) && !st.bankHidden[a.id]).length;
   const bk = bankTotals();
   const byBal = (x, y) => y.bal - x.bal || x.name.localeCompare(y.name);
@@ -1337,15 +1353,12 @@ S.balances = () => {
       ${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(a.bal)} available · ${usd2(ckOn(a.id))} in checks written</div>` : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}
-      ${a.kind === 'card' && linkTo(a) && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
+      ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Reconnect</button></div>` : ''}
       ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
-        ${a.kind === 'card' && mineC ? `<p class="muted small" style="margin:0.5rem 0 0">${st.bankLink[a.id]?.auto ? `Matched to your ${esc(mineC.name)} by its last 4 numbers. ` : ''}Its rate, due day, minimum and credit limit are on its page.</p>
-          <button class="btn2" data-act="cardPage" data-id="${mineC.id}" style="margin-top:0.4rem">Open ${esc(mineC.name)}</button>`
-        : a.kind === 'card' ? `<button class="btn" data-act="cardFromBank" data-id="${a.id}" style="margin-top:0.5rem">${icon('plus', 20)} Add credit limit and due date</button>
-          <label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
-          <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (lim ? String(lim) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${a.id}">Save</button></div></label>` : ''}
-        <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}">${a.kind === 'bank' ? 'Change account type' : 'Link to app record'}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div></div>` : ''}</div>`;
+        ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
+        : a.kind === 'card' ? cardTools(a)
+        : `${st.kindOpen === a.id ? `<div class="stack" style="margin-top:0.5rem">${kindAsk(a)}</div>` : ''}<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}" aria-expanded="${st.kindOpen === a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`}</div>` : ''}</div>`;
   };
   const foldRow = (key, title, list, kind) => { const open = !!st.bankFolds[key];
     return `<button class="foldrow" data-act="bankFold" data-k="${esc(key)}" aria-expanded="${open}"><span><span class="title">${esc(title)}</span><div class="muted small">${list.length} ${kind}${list.length === 1 ? '' : 's'}${kind === 'account' ? ` · ${usd(list.reduce((t, a) => t + a.bal, 0))}` : ''}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? list.map(row).join('') : ''}`; };
@@ -2858,7 +2871,7 @@ root.addEventListener('click', (e) => {
     case 'placeBal': { const a = BANKS.find((x) => x.id === d.id); st.bankTab = a.kind; st.bankOpen = a.id; return go('balances'); }
     case 'kindNewPay': st.bankKind = null; return go('paySetup');
     case 'placeFor': {
-      st.bankAsk = null; st.bankKind = null;
+      st.bankAsk = null; st.bankKind = null; st.kindOpen = null;
       if (st.deposits.some((x) => x.name === d.v)) for (const [id, l] of Object.entries(st.bankLink)) if (id !== d.id && l.to === d.v) st.bankLink[id] = { to: 'bank' };
       st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: d.v, group: d.g || undefined }; st.bankGroupFor = null;
       const dep = st.deposits.find((x) => x.name === d.v); if (dep) dep.acct = d.id;
@@ -2898,7 +2911,7 @@ root.addEventListener('click', (e) => {
     }
     case 'bankConnect': st.bankToken = ''; st.bankOn = true; st.bankHidden = {}; st.bankLink = { al: { to: 'bank', group: 'Savings' }, co: { to: 'card' } }; toast('Connected. Your balances are in. Tell Lifehack which account each one is.'); return render();
     case 'bankMatch': {
-      st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: d.v, group: d.g || undefined }; st.bankGroupFor = null; st.bankAsk = null;
+      st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: d.v, group: d.g || undefined }; st.bankGroupFor = null; st.bankAsk = null; st.kindOpen = null; st.cardLook = null;
       toast(d.v === 'tithe' ? 'Saved. It counts in your second tithe now.' : d.g ? `Saved under ${d.g}.` : 'Saved.'); return render();
     }
     case 'bankGroupNew': st.bankGroupFor = st.bankGroupFor === d.id ? null : d.id; st.bankGroupText = ''; return render();
@@ -2908,7 +2921,10 @@ root.addEventListener('click', (e) => {
     case 'bankLimit': { const t = String(st.bankLimitText ?? document.getElementById('bankLimit')?.value ?? '').replace(/[$,\s]/g, ''); const n = Number(t);
       if (t && !(n > 0)) return toast('Type the credit limit in dollars, like 5000.');
       st.bankLink[d.id] = { ...(st.bankLink[d.id] || { to: 'card' }), limit: t ? n : undefined }; st.bankLimitText = null; toast(t ? `Limit saved: ${usd0(n)}.` : 'Limit taken off.'); return render(); }
-    case 'bankRelink': st.bankLink[d.id] = { ...(st.bankLink[d.id] || {}), to: '', group: undefined }; st.bankAsk = d.id; st.bankOpen = null; return render();
+    // Change account type (Jen, Nov 30): the question opens right in the account's row.
+    case 'bankRelink': st.kindOpen = st.kindOpen === d.id ? null : d.id; st.bankKind = null; st.bankGroupFor = null; return render();
+    case 'cardLook': st.cardLook = d.id; return render();
+    case 'cardLinkBank': { const b = st.bills.find((x) => x.id === d.c); st.bankLink[d.id] = { to: b.name }; st.cardLook = null; toast(`Linked to ${b.name}.`); return render(); }
     case 'tMovePaid': st.titheMoves[d.p] = { amount: Number(d.amt), on: TODAY, auto: false }; undoBar(`Marked ${usd2(Number(d.amt))} paid.`, () => { delete st.titheMoves[d.p]; }); return render();
     case 'spendOpen': (st.spendOpen ||= {})[d.id] = !st.spendOpen[d.id]; return render();
     case 'tcNotThis': st.tcNot = true; undoBar('OK. It shows as still to move.', () => { st.tcNot = false; }); return render();
@@ -3012,14 +3028,14 @@ root.addEventListener('change', (e) => {
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
   if (e.target.id === 'bankKind') {
     const v = e.target.value, a = BANKS.find((x) => x.id === ds.id); st.bankGroupFor = null;
-    if (v === 'tithe' || v === 'card') { st.bankKind = null; st.bankAsk = null; st.bankLink[a.id] = { to: v }; toast(v === 'tithe' ? 'Saved. It counts in your second tithe now.' : 'Saved. It shows with your cards.'); return render(); }
+    if (v === 'tithe' || v === 'card') { st.bankKind = null; st.bankAsk = null; st.kindOpen = null; st.bankLink[a.id] = { to: v }; toast(v === 'tithe' ? 'Saved. It counts in your second tithe now.' : 'Saved. It shows with your cards.'); return render(); }
     st.bankKind = v ? { acct: a.id, v } : null; return render();
   }
   if (e.target.id === 'bankTag') {
     const v = e.target.value;
     if (v === '+') { st.bankGroupFor = ds.id; st.bankGroupText = ''; return render(); }
     st.bankGroupFor = null; if (!v) return render();
-    st.bankKind = null; st.bankAsk = null; st.bankLink[ds.id] = { to: 'bank', group: v === '-' ? undefined : v };
+    st.bankKind = null; st.bankAsk = null; st.kindOpen = null; st.bankLink[ds.id] = { to: 'bank', group: v === '-' ? undefined : v };
     toast(v === '-' ? 'Saved.' : `Saved. Tagged ${v}.`); return render();
   }
   if (ds.bt != null) {

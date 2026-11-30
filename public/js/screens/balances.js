@@ -244,16 +244,13 @@ function rowHtml(x) {
     ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} available · ${esc(usd2(owe))} in checks written</div>` : ''}
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div>${limitBar(x)}
-    ${x.kind === 'card' && x.matched && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
+    ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'Connection problem')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
     ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
-      ${x.kind === 'card' && x.card ? `<p class="muted small" style="margin:0.5rem 0 0">${x.link?.auto ? `Matched to your ${esc(x.card.data.name)} by its last 4 numbers. ` : ''}Its rate, due day, minimum and credit limit are on its page.</p>
-        <button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}" style="margin-top:0.4rem">Open ${esc(x.card.data.name)}</button>`
-      : x.kind === 'card' ? `${canEdit() ? `<button class="btn" data-act="cardFromBank" data-id="${esc(x.a.id)}" style="margin-top:0.5rem">${icon('plus', 20)} Add credit limit and due date</button>` : ''}
-        <label class="stack" style="margin-top:0.5rem"><span class="label" style="margin:0">Credit limit</span>
-        <div class="row"><input class="input money" id="bankLimit" inputmode="decimal" autocomplete="off" placeholder="For example 5000" value="${esc(st.bankLimitText ?? (x.limit ? String(x.limit) : ''))}" style="flex:1"><button class="btn2" data-act="bankLimit" data-id="${esc(x.a.id)}">Save</button></div></label>` : ''}
-      <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${esc(x.a.id)}">${x.kind === 'bank' ? 'Change account type' : 'Link to app record'}</button><button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button></div></div>` : ''}</div>`;
+      ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
+      : x.kind === 'card' ? (canEdit() ? cardToolsHtml(x) : '')
+      : `${st.kindOpen === x.a.id ? `<div class="stack" style="margin-top:0.5rem">${kindHtml(x)}</div>` : ''}${canEdit() ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${esc(x.a.id)}" aria-expanded="${st.kindOpen === x.a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button></div>` : ''}`}</div>` : ''}</div>`;
 }
 // A folded row: a label she put bank accounts behind, or the cards with no balance.
 function foldHtml(key, title, list, total, kind) {
@@ -262,30 +259,45 @@ function foldHtml(key, title, list, total, kind) {
     <div class="muted small">${list.length} ${kind === 'card' ? 'card' : 'account'}${list.length === 1 ? '' : 's'}${kind === 'card' ? '' : ` · ${esc(usd2(total))}`}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? list.map(rowHtml).join('') : ''}`;
 }
-// "What is this account?": for a bank, what kind of account it is (a dropdown), then the paycheck
-// account it is or a tag to file it under; for a card, her cards.
+// "What is this account?" for a new bank account, at the top of Accounts. A card never asks up
+// there: its choices are in its own row, where she's looking (Jen, Nov 30).
 function askHtml(x) {
-  const s = st.settings?.pay, deps = depositsOf(s), split = !!s?.deposits?.length, cards = st.cards || [];
-  const groups = bank.groupsOf(st.bankLinks || {});
-  const chip = (v, l, g = '') => `<button class="chip" data-act="bankMatch" data-id="${esc(x.a.id)}" data-v="${esc(v)}" data-g="${esc(g)}">${esc(l)}</button>`;
-  if (x.kind === 'card') {
-    return `<section class="card note stack"><strong>Link to app record: ${esc(x.label)}</strong>
-      <div class="chips">${cards.filter((c) => !bank.bankCardOf(st.bankLinks, c.id)).map((c) => chip('card:' + c.id, c.data.name + (c.data.last4 ? ` ··· ${c.data.last4}` : ''))).join('')}${canEdit() ? `<button class="chip" data-act="cardFromBank" data-id="${esc(x.a.id)}">+ Add credit limit and due date</button>` : ''}${chip('card', 'Not one of my cards')}${chip('bank', "It's a bank account")}</div></section>`;
-  }
-  // A bank account (Jen, Nov 30): one question as a dropdown, then only what that answer needs.
-  // A paycheck account that already has its bank account isn't offered again.
-  const id = esc(x.a.id), naming = st.bankGroupFor === x.a.id, kind = st.bankKind?.acct === x.a.id ? st.bankKind.v : '';
+  return `<section class="card note stack"><strong>What is this account? ${esc(x.label)}</strong>${kindHtml(x)}</section>`;
+}
+// What kind of bank account it is (Jen, Nov 30): one dropdown, with today's answer picked, then
+// only what that answer needs. A paycheck account that already has a bank account isn't offered.
+const kindNow = (x) => (x.role === 'pay' ? 'pay' : x.role === 'tithe' ? 'tithe' : x.link?.to === 'bank' ? 'bank' : '');
+function kindHtml(x) {
+  const s = st.settings?.pay, deps = depositsOf(s), split = !!s?.deposits?.length, groups = bank.groupsOf(st.bankLinks || {});
+  const id = esc(x.a.id), naming = st.bankGroupFor === x.a.id, kind = st.bankKind?.acct === x.a.id ? st.bankKind.v : kindNow(x);
+  const g = x.link?.group || '', tagged = kind === 'bank' && kindNow(x) === 'bank';
   const taken = new Set(Object.entries(st.bankLinks || {}).filter(([a, l]) => a !== x.a.id && !l.hidden && l.to?.startsWith('dep:')).map(([, l]) => l.to.slice(4)));
   const free = deps.filter((d) => !taken.has(d.id));
+  const chip = (v, l, on) => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="" aria-pressed="${!!on}">${esc(l)}</button>`;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
-  return `<section class="card note stack"><strong>What is this account? ${esc(x.label)}</strong>
-    <label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
+  return `<label class="stack" style="gap:0.3rem"><span>What kind of bank account is this?</span>
       <select class="input" id="bankKind" data-id="${id}">${opt('', 'Pick one', !kind)}${ACCT_KINDS.map(([v, l]) => opt(v, l, kind === v)).join('')}</select></label>
-    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => chip('dep:' + d.id, split ? d.name : 'My paycheck account')).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
+    ${kind === 'pay' ? `${free.length ? `<span>Which paycheck account?</span><div class="chips">${free.map((d) => chip('dep:' + d.id, split ? d.name : 'My paycheck account', x.link?.to === 'dep:' + d.id)).join('')}</div>` : '<span class="small">Each of your paycheck accounts already has its bank account.</span>'}
       <button class="btn2" data-act="go" data-to="pay">${icon('plus', 20)} Add new paycheck account</button>` : ''}
     ${kind === 'bank' ? `<label class="stack" style="gap:0.3rem"><span>Do you want to add it to a filtered list?</span>
-      <select class="input" id="bankTag" data-id="${id}">${opt('', 'Pick one', !naming)}${opt('-', 'No thanks')}${groups.map((g) => opt(g, `Yes, tag it ${g}`)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
-      ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" autocomplete="off" placeholder="For example Old accounts" value="${esc(st.bankGroupText || '')}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${id}">Save</button></div>` : ''}` : ''}</section>`;
+      <select class="input" id="bankTag" data-id="${id}">${opt('', 'Pick one', !tagged && !naming)}${opt('-', 'No thanks', tagged && !g && !naming)}${groups.map((t) => opt(t, `Yes, tag it ${t}`, tagged && g === t && !naming)).join('')}${opt('+', 'Yes, a new tag', naming)}</select></label>
+      ${naming ? `<div class="row"><input class="input" id="bankGroupName" maxlength="24" autocomplete="off" placeholder="For example Old accounts" value="${esc(st.bankGroupText || '')}" style="flex:1"><button class="btn" data-act="bankGroupSave" data-id="${id}">Save</button></div>` : ''}` : ''}`;
+}
+// A bank card that isn't linked to one of her cards (Jen, Nov 30), right in its row:
+// - one of her cards without a live balance has the same last 4: "Link to app record: Discover ••4417", one tap;
+// - some of her cards have no live balance but none match: Add, and "Look for possible matches" lists them here;
+// - none: Add credit limit and due date. Always "It's a bank account" and Hide it.
+function cardToolsHtml(x) {
+  const id = esc(x.a.id), free = (st.cards || []).filter((c) => !bank.bankCardOf(st.bankLinks, c.id));
+  const l4 = bank.cardDraftOf(x.a).last4, same = l4 ? free.filter((c) => c.data.last4 === l4) : [];
+  const name = (c) => esc(c.data.name + (c.data.last4 ? ` ••${c.data.last4}` : ''));
+  const link = (c, cls) => `<button class="${cls}" data-act="bankMatch" data-id="${id}" data-v="card:${esc(c.id)}" data-g="" style="margin-top:0.5rem;width:100%">Link to app record: ${name(c)}</button>`;
+  const looking = st.cardLook === x.a.id;
+  return `${same.map((c) => link(c, 'btn')).join('')}
+    <button class="${same.length ? 'btn2' : 'btn'}" data-act="cardFromBank" data-id="${id}" style="margin-top:0.5rem;width:100%">${icon('plus', 20)} Add credit limit and due date</button>
+    ${free.length && !same.length ? (looking ? `<p class="label" style="margin:0.6rem 0 0.3rem">Possible matches</p>${free.map((c) => link(c, 'btn2')).join('')}`
+      : `<button class="btn2" data-act="cardLook" data-id="${id}" style="margin-top:0.5rem;width:100%">Look for possible matches</button>`) : ''}
+    <div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankMatch" data-id="${id}" data-v="bank" data-g="">It's a bank account</button><button class="btn2" data-act="bankHide" data-id="${id}">Hide it</button></div>`;
 }
 const ACCT_KINDS = [['pay', 'An account I get paychecks in'], ['tithe', 'An account for my second tithes'], ['bank', 'Another bank account'], ['card', "None; it's a credit card"]];
 // The two dropdowns (app.js sends their 'change' here). Second tithe and credit card save at once.
@@ -392,7 +404,7 @@ export function balancesHtml() {
   const v = view(), note = statusNote(s);
   // Accounts or Cards (Jen, Nov 29): two tiles at the top, and only that kind below.
   const tab = st.bankTab === 'card' ? 'card' : 'bank', mine = (x) => (x.kind === 'card') === (tab === 'card');
-  const ask = v?.unmatched.find((x) => x.a.id === st.bankAsk && mine(x)) || v?.unmatched.find(mine);
+  const ask = tab === 'card' ? null : v?.unmatched.find((x) => x.a.id === st.bankAsk && mine(x)) || v?.unmatched.find(mine);
   const toMatch = (k) => v?.unmatched.filter((x) => (x.kind === 'card') === (k === 'card')).length || 0;
   const tile = (k, ic, title, total, owed) => `<button class="tile ${k === 'card' ? 't-yellow' : 't-green'}" data-act="bankTab" data-k="${k}" aria-pressed="${tab === k}">${icon(ic, 30)}<span>${title}</span>
     <span class="money">${esc(usd2(total))}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to set up</span>` : ''}</button>`;
@@ -454,7 +466,7 @@ async function nameDeposit(acct, depId) {
 }
 // She said what a bank account is. More than one can be a second tithe account.
 async function matchAs(acct, to, group) {
-  st.bankKind = null;
+  st.bankKind = null; st.kindOpen = null; st.cardLook = null;
   if (to.startsWith('dep:')) { await matchDeposit(acct, to.slice(4)); await nameDeposit(acct, to.slice(4)); st.bankAsk = null; toast('Saved.'); return render(); }
   const was = st.bankLinks[acct];
   await saveLink(acct, { to, auto: null, notMine: to === 'card' || null, group: to === 'bank' ? group || null : null, since: to === 'tithe' ? (was?.to === 'tithe' && was.since) || today() : null });
@@ -560,7 +572,9 @@ export async function balancesAction(act, b) {
       if (error) { toast(error); return true; }
       await saveLink(d.id, { limit }); st.bankLimitText = null; toast(limit ? `Limit saved: ${usd(limit)}.` : 'Limit taken off.'); render(); return true;
     }
-    case 'bankRelink': { if (st.bankLinks[d.id]) await saveLink(d.id, { to: '', group: null, auto: null, notMine: true }); st.bankAsk = d.id; st.bankOpen = null; render(); return true; }
+    // Change account type (Jen, Nov 30): the question opens right in the account's row.
+    case 'bankRelink': st.kindOpen = st.kindOpen === d.id ? null : d.id; st.bankKind = null; st.bankGroupFor = null; render(); return true;
+    case 'cardLook': st.cardLook = d.id; render(); return true;
     case 'bankHide': await saveLink(d.id, { hidden: true }); st.bankOpen = null; toast("Hidden. It's at the bottom if you want it back."); render(); return true;
     case 'bankShow': await saveLink(d.id, { hidden: false }); render(); return true;
     case 'bankStop': {

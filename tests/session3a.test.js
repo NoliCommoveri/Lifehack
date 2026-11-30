@@ -236,7 +236,7 @@ test('Balances: a bank card that matches by its last 4 is linked with no questio
   assert.match(h, /Add credit limit and due date/);
   assert.match(h, /data-act="cardFromBank" data-id="co"/);
   st.bankOpen = 'dc';
-  assert.match(balancesS.balancesHtml(), /Matched to your Discover by its last 4 numbers[\s\S]*data-act="cardPage" data-id="k1"/);
+  assert.match(balancesS.balancesHtml(), /data-act="cardPage" data-id="k1">Open Discover/);
   // Add it to my cards: the name, last 4 and limit filled in; saving links them.
   await balancesS.section.act('cardFromBank', { dataset: { id: 'co' } });
   assert.equal(st.screen, 'cardEdit');
@@ -252,6 +252,39 @@ test('Balances: a bank card that matches by its last 4 is linked with no questio
   await balancesS.section.act('bankMatch', { dataset: { id: 'dc', v: 'card', g: '' } });
   await balancesS.matchCards();
   assert.equal(st.bankLinks.dc.to, 'card');
+});
+
+test('Balances, a card not linked (Jen, Nov 30): the choices are in its row, never at the top; Link only when one of her cards could be it', async () => {
+  // None of her cards is free: Add, It's a bank account, Hide it. No link, no credit limit box, no "Not one of my cards".
+  reset({ cards: [cardRec('k1', 'Discover', '4417')], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1' }, co: { acct: 'co', to: 'card' } }, bankTab: 'card' });
+  st.bankOpen = 'co';
+  let h = balancesS.balancesHtml();
+  assert.doesNotMatch(h, /What is this account|Link to app record|id="bankLimit"|Not one of my cards|Look for possible/);
+  assert.match(h, /Add credit limit and due date[\s\S]*It's a bank account[\s\S]*Hide it/);
+  // One of her cards has no live balance and the same last 4: one tap links it.
+  reset({ cards: [cardRec('k1', 'Discover', '4417'), cardRec('k3', 'Quicksilver', '0932')], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1' }, co: { acct: 'co', to: 'card', notMine: true } }, bankTab: 'card' });
+  st.bankOpen = 'co';
+  h = balancesS.balancesHtml();
+  assert.match(h, /data-act="bankMatch" data-id="co" data-v="card:k3"[^>]*>Link to app record: Quicksilver ••0932/);
+  await balancesS.section.act('bankMatch', { dataset: { id: 'co', v: 'card:k3', g: '' } });
+  assert.equal(st.bankLinks.co.to, 'card:k3');
+  // One has no live balance but a different last 4: Look for possible matches lists it right there.
+  reset({ cards: [cardRec('k1', 'Discover', '4417'), cardRec('k4', 'Old Visa', '5555')], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { dc: { acct: 'dc', to: 'card:k1' }, co: { acct: 'co', to: 'card' } }, bankTab: 'card' });
+  st.bankOpen = 'co';
+  h = balancesS.balancesHtml();
+  assert.doesNotMatch(h, /Link to app record/);
+  assert.match(h, /data-act="cardLook" data-id="co"[^>]*>Look for possible matches/);
+  await balancesS.section.act('cardLook', { dataset: { id: 'co' } });
+  assert.match(balancesS.balancesHtml(), /Possible matches[\s\S]*data-v="card:k4"[^>]*>Link to app record: Old Visa ••5555/);
+});
+
+test('Balances: Change account type opens the question in the account\'s row, with its answer picked (Jen, Nov 30)', async () => {
+  reset({ cards: [], bankState: { connected: true, ready: true }, bankSnap: SNAP(), bankLinks: { chk: { acct: 'chk', to: 'dep:main' } }, bankTab: 'bank' });
+  st.bankOpen = 'chk';
+  await balancesS.section.act('bankRelink', { dataset: { id: 'chk' } });
+  assert.equal(st.bankLinks.chk.to, 'dep:main', 'nothing is cleared just by opening it');
+  const h = balancesS.balancesHtml();
+  assert.match(h, /Chime Checking[\s\S]*<option value="pay" selected>An account I get paychecks in[\s\S]*Change account type/);
 });
 
 test('Payoff starts from what she owes on a card matched to her bank', () => {
