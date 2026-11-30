@@ -51,6 +51,16 @@ function reset(accounts, more = {}) {
 }
 const PAYDAY = () => [A('chk', 'Chime Checking', 600, [tx('d0', 250, 'ACME PAYROLL DIR DEP', WED), tx('x1', 250, 'Transfer from Savings', WED)]), A('wf', 'Wells Fargo', 1500, [tx('d1', 974.8, 'ACME PAYROLL', P)])];
 
+test('a deposited check counts as pay; a transferred ACH never does, even when the bank calls it a direct deposit', () => {
+  for (const d of ['ACME CORP PAYROLL PPD ID: 1234567', 'DIRECT DEPOSIT ACME', 'ACH DEPOSIT ACME CORP PAYROLL', 'MOBILE DEPOSIT', 'Mobile Check Deposit', 'REMOTE DEPOSIT', 'ATM CHECK DEPOSIT', 'CHECK DEPOSIT #1234']) assert.ok(bank.isPaycheckIn(d), d);
+  for (const d of ['ACH TRANSFER FROM ALLY', 'ACH CREDIT ALLY BANK P2P', 'ALLY BANK TRANSFER PPD ID: 123', 'ACH IN ALLY BANK TRNSFR', 'EXTERNAL TRANSFER ALLY BANK', 'DIRECT DEP ALLY BANK TRANSFER', 'CHIME DIRECT DEPOSIT TRANSFER', 'ONLINE XFER FROM SAVINGS', 'ZELLE FROM JEN', 'VENMO CASHOUT']) assert.ok(!bank.isPaycheckIn(d), d);
+  // In the calculator: her paycheck and a check she deposited are listed; a transferred ACH of any wording isn't.
+  const snap = { accounts: [A('chk', 'Chime Checking', 900, [tx('d0', 250, 'ACME PAYROLL', WED), tx('c1', 60, 'MOBILE DEPOSIT', WED), tx('x1', 250, 'DIRECT DEP ALLY BANK TRANSFER', WED), tx('x2', 100, 'ACH TRANSFER FROM ALLY', WED)])] };
+  assert.deepEqual(bank.paydayEvents(snap, { chk: { to: 'dep:a' } }, [{ id: 'a', name: 'Chime', day: WED }], { tz: TZ, today: D }).map((e) => [e.desc, e.amount]), [['Direct deposit', 250], ['Check deposit', 60]]);
+  // And It came never offers the transfer for her set $250.
+  assert.equal(bank.depositHints({ accounts: [A('chk', 'Chime Checking', 900, [tx('x1', 250, 'DIRECT DEP ALLY BANK TRANSFER', WED)])] }, { chk: { to: 'dep:a' } }, [{ payday: P, day: WED, deposit: PAY.deposits[0] }], { tz: TZ, today: D })[P + '|a'], undefined);
+});
+
 test('one rule for pay: a transfer of the same amount is never her paycheck', () => {
   const snap = { accounts: [A('chk', 'Chime Checking', 600, [tx('x1', 250, 'Transfer from Savings', WED)])] };
   const toMark = [{ payday: P, day: WED, deposit: PAY.deposits[0] }];

@@ -38,7 +38,10 @@ const KNOWN = [
 ];
 // Money in that is a paycheck (Jen, Nov 29): a direct deposit, or a check she deposited. A move
 // between her own accounts, interest or anything else never counts for tithes.
-export const isPaycheckIn = (desc) => ['Direct deposit', 'Check deposit'].includes(cleanDescription(desc));
+// Money moved from another account is never pay, even when the bank also calls it a direct
+// deposit ("DIRECT DEP ALLY BANK TRANSFER", Jen, Nov 30: a transferred ACH is left out).
+const MOVED_IN = /TRANSFER|TRNSFR|\bXFER|\bP2P\b|ZELLE|VENMO|CASH ?APP|PAYPAL/i;
+export const isPaycheckIn = (desc) => !MOVED_IN.test(String(desc || '')) && ['Direct deposit', 'Check deposit'].includes(cleanDescription(desc));
 const NOISE = /^(POS|DEBIT|CREDIT|CARD|PURCHASE|CHECKCARD|CHECK CARD|RECURRING|AUTHORIZED|ON|ACH|WEB|PPD|ID|TST\*?|SQ\s?\*|SP\s?\*|PAYPAL\s?\*|PP\*|DD\s?\*)$/;
 const STATES = /\s(A[LKZR]|C[AOT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/;
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
