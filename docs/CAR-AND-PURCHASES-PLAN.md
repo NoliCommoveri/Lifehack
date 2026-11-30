@@ -14,6 +14,9 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 6. **Shop appointments** (from the plan review): a car reminder can become a shop appointment on the calendar, and "Did it happen?" leads into the service log.
 7. **Costs count as expenses** (from the review): a car service's cost and a big purchase's price are saved as expenses, show in Money → Spending, and take cash out of the envelope she paid from.
 8. **Insurance and tags link to her bills** (from the review): the car page shows her existing bills; it doesn't keep its own renewal reminders.
+9. **The car's page** (Jen, Nov 30, while C1 was built): **Coming up** stays full width; **Service history**, **About this car**, **Bills** and **Expenses** are tiles.
+
+**C1 built Nov 30 (version 0.36.0).**
 
 ## What she'll be able to do
 
@@ -47,7 +50,7 @@ One car, one page (Jen, Nov 30). **+ Add a car** sits at the bottom for a second
 - **Mileage**: the miles from her latest service log, with the day ("82,410 on Nov 30"), or nothing. Nothing is worked out from it (Jen: date only).
 - **Sold or gone**: moves the car under **Past cars** with its history, still changeable. Never deleted unless she taps **Remove**, which asks first.
 
-The car page is short: the car's name at the top, then strips: **Coming up**, **Service history**, **Bills**, **About this car**, **Spent on the car** ("$1,240 this year", tapping opens Money → Spending on Car).
+The car page is short (Jen, Nov 30): the car's name, year, make, model and latest miles at the top, **Log service**, **Coming up** full width with its reminders and **+ Add a reminder**, then four tiles two across: **Service history** ("3 logged · last 06/08/2026"), **About this car** ("Plate TNX4821"), **Bills** (the ticked bills' names) and **Expenses** ("$1,240 this year"). **Expenses** opens a page with this year's and last year's totals and each cost (tapping one opens its service), and **See all your spending in Money**.
 
 ### Bills for the car (Jen, Nov 30)
 
@@ -130,9 +133,9 @@ Bank balances (Phase 9) already give her phones each account's last 10 charges, 
 
 Encrypted and synced like her other records, one record per item so two phones never clash, and no Worker change, migration or setup:
 
-- `car` `{ name, year, make, model, color, plate, vin, tires, oil, wipers, battery, bought, from, price, paidWith, insurer: { company, policy, phone }, billIds: [..], gone }`
-- `carService` `{ car, what: [..], on, miles, where, cost, paidWith, env, tx, photo, note, apptId }`. The car's mileage is the latest service's miles; no separate mileage records (Jen: date only).
-- `carReminder` `{ car, what, months, from, notice, push, snoozedTo, apptId, stopped }`
+- `cars` `{ name, year, make, model, color, plate, vin, tires, oil, wipers, battery, bought, from, price, paidWith, insurer: { company, policy, phone }, billIds: [..], gone }`
+- `car_service` `{ car, what: [..], on, miles, where: { contactId } | { text }, cost, env, file, note }` (C2 adds `apptId`, C3 adds `tx`). The car's mileage is the latest service's miles; no separate mileage records (Jen: date only).
+- `car_reminders` `{ car, what, months, from, notice, push, snoozedTo, stopped }` (C2 adds `apptId`)
 - `purchase` `{ what, kind, brand, model, serial, bought, boughtYearOnly, from, price, paidWith, env, tx, warranty: { months | ends }, plans: [{ company, number, phone, ends, cost }], photos, manual, note, remind, gone }`
 - **Expenses**: a car service or purchase with a cost saves an `expenses` record `{ kind: 'Car' | 'Big purchase', date, title, amount, env?, from: { carService | purchase: id } }` with no `eventId`; Spending groups these by kind and month instead of by calendar item. Its envelope line uses `expMoveId` as calendar expenses do. A service logged from a shop appointment also sets `eventId` and `date`, so it shows under that appointment's day too, counted once.
 - **Appointments** made from a reminder are ordinary calendar `events` (kind `appointment`) with `carReminder: id`; the reminder keeps `apptId`.
@@ -144,7 +147,7 @@ Encrypted and synced like her other records, one record per item so two phones n
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **C1** | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
+| **C1** (built, 0.36.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
 | **C2** | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
 | **C3** | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
 

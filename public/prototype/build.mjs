@@ -21,7 +21,7 @@ const inline = (f) => {
   const spaces = [...src.matchAll(/^import \* as (\w+) from '[^']*\/([\w.-]+)';/gm)].map(([, as, file]) => `const ${as} = { ${(named[file] || []).join(', ')} };`);
   return (spaces.length ? spaces.join('\n') + '\n' : '') + strip(src);
 };
-const core = ['js/core/dates.js', 'js/core/bible.js', 'js/core/cogwa.js', 'js/core/study.js', 'js/core/fi.js', 'js/core/moves.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/icons.js', 'js/screens/studyview.js']
+const core = ['js/core/dates.js', 'js/core/bible.js', 'js/core/cogwa.js', 'js/core/study.js', 'js/core/fi.js', 'js/core/moves.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/core/car.js', 'js/icons.js', 'js/screens/studyview.js', 'js/screens/carview.js']
   .map((f) => `// ---- ${f} ----\n${inline(f)}`).join('\n');
 // Everything is built into one scope: a name declared twice would quietly use the wrong one
 // (two functions) or fail to load (two consts), so stop here instead.

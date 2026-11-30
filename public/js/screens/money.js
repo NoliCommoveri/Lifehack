@@ -1,5 +1,6 @@
 // Money: bills, cards, paychecks.
 // Part of the screens (public/js/app.js is the router).
+import { billForCar } from './car.js';
 import * as money from '../core/money.js';
 import * as store from '../core/store.js';
 import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDay, paycheckTotal, DEFAULT_DEPOSIT } from '../core/pay.js';
@@ -651,6 +652,7 @@ export async function moneyAction(act, b) {
       const id = await store.put('bills', record, m.id ? { id: m.id } : {});
       const i = st.bills.findIndex((x) => x.id === id);
       if (i >= 0) st.bills[i] = { ...st.bills[i], data: record }; else st.bills.push({ id, table: 'bills', data: record });
+      if (m.forCar && !m.id) await billForCar(m.forCar, id); // "+ Car insurance" on the car: comes back ticked
       st.bdraft = null; toast(`${record.name} saved.`); set({ screen: back, msg: '' }); return true;
     }
     case 'billDelete': {

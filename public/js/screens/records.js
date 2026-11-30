@@ -22,6 +22,7 @@ import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
+import { carNameOf } from './car.js';
 // ---------- Phase 6: records and extras ----------
 // Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
@@ -130,7 +131,7 @@ async function expLine(id, data) {
 }
 // Money → Spending by event: each item's expenses, and second tithe by holy day.
 export function spendingHtml() {
-  const groups = expenses.spendingByEvent(st.expenses || [], st.titheExp || [], { holyName: (id) => `${holyName(id)} ${id.slice(0, 4)}`, groupOf: tithes.groupId });
+  const groups = expenses.spendingByEvent(st.expenses || [], st.titheExp || [], { holyName: (id) => `${holyName(id)} ${id.slice(0, 4)}`, groupOf: tithes.groupId, carName: carNameOf });
   if (!groups.length) return '<main class="screen"><section class="card"><p class="muted" style="margin:0">Nothing yet. Add an expense to any calendar item (open it, then + Add an expense), or a second tithe expense in Tithes.</p></section></main>';
   return `<main class="screen">${groups.map((g) => {
     const open = st.spendOpen === g.key;
