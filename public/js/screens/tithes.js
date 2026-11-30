@@ -18,7 +18,7 @@ import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { afterSnapshot, bankChoices, bankHere, bankName, fetchBank, moveOutFor, onItsWayFor, putCheck, titheAccount, titheAccounts, titheMoveHintsFor } from './balances.js';
 import * as checks from '../core/checks.js';
-import { addMove, envAmount, removeMove, restoreMove, titheEnvelopes } from './cash.js';
+import { addMove, envAmount, removeMove, restoreMove, titheEnvelopes, paidWithHtml } from './cash.js';
 import * as cash from '../core/cash.js';
 // ---------- Phase 5: Tithes and holy days (Fix 13) ----------
 // Second tithe is one running balance that never resets; it's spent only on holy days, and what's
@@ -105,6 +105,8 @@ const pcList = () => Object.values(st.paychecks || {});
 const heldNow = () => tithes.heldFor({ accounts: titheAccounts().map((a) => ({ label: a.label || 'Your second tithe account', balance: a.balance })), cash: titheEnvelopes() });
 // Money's Tithes tile: her second tithe now, or null before she starts Tithes.
 export const secondTitheNow = () => (st.titheSetup ? titheNow().balance : null);
+// First tithe still to pay this tithe year (session 7, Money at a glance), or null before Tithes is started.
+export const firstTitheLeft = () => (st.titheSetup ? titheNow().firstLeft : null);
 const titheNow = () => tithes.titheSummary({ today: today(), setup: st.titheSetup, paychecks: pcList(), expenses: expList(), firstPayments: (st.titheFirst || []).map((r) => r.data), held: heldNow() });
 // "In Chime Savings ••4002 and $200 cash"
 const heldText = (h) => {
@@ -400,15 +402,14 @@ export function titheExpHtml() {
   const x = st.texp, h = holyDayById(x.holyDayId), feast = x.holyDayId.endsWith('-tabernacles'), year = Number(x.holyDayId.slice(0, 4));
   const plan = planNow(year), sum = titheNow(), amt = Number(x.pad || 0), sp = tithes.splitExpense(amt, sum.balance);
   // Paid with second tithe cash (Jen, Nov 29): it comes out of that envelope.
-  const envs = titheEnvelopes(), env = envs.find((e) => e.id === x.env) || null;
+  const envs = titheEnvelopes();
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   const picker = x.picking ? `<section class="card stack"><p class="label">Which holy day?</p>${tithes.expenseChoices(today()).map((g) => `<button class="chip" data-act="texpDay" data-h="${esc(g.id)}" aria-pressed="${g.id === x.holyDayId}">${esc(g.name)} · ${esc(mdyShort(g.date))}${g.year !== tithes.titheYearOf(today()).year ? ` ${g.year}` : ''}</button>`).join('')}</section>` : '';
   return `<main class="screen">
     <section class="card"><button class="foldrow" data-act="texpPick" aria-expanded="${!!x.picking}"><span><span class="label" style="display:block;margin:0">For</span><strong>${esc(holyName(x.holyDayId))}</strong> <span class="muted">${esc(h ? mdyShort(h.date) + ' ' + h.year : '')}</span></span><span class="muted">Change</span></button></section>
     ${picker}
     ${feast ? `<div class="chips" role="group" aria-label="What for">${plan.feast.cats.map((c) => `<button class="chip" data-act="texpCat" data-c="${esc(c.id)}" aria-pressed="${x.catId === c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
-    ${envs.length ? `<section class="card stack"><p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="texpEnv" data-e="" aria-pressed="${!x.env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="texpEnv" data-e="${esc(e.id)}" aria-pressed="${x.env === e.id}">${esc(e.name)}</button>`).join('')}</div>
-      ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${esc(usd2(env.amount))} now.${amt > env.amount ? ` That's ${esc(usd2(amt - env.amount))} more than is in it.` : ''}</p>` : ''}</section>` : ''}
+    ${paidWithHtml(envs, x.env, amt, 'texpEnv')}
     <section class="card stack"><div class="amount money" aria-live="polite">${esc(usd2(amt))}</div>
       <div class="numpad">${keys.map((k) => `<button data-act="texpPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
       ${sp.over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${esc(usd2(sp.over))} more than your second tithe left. That ${esc(usd2(sp.over))} is saved as from your own money.</p>`

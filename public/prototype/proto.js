@@ -113,7 +113,7 @@ const st = {
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
   // Matched to her bank accounts, so each shows the bank's own name (Jen, Nov 29).
   deposits: [{ id: 'a', name: 'Chime', acct: 'ch', before: 2, fixed: 400 }, { id: 'b', name: 'Wells Fargo checking', acct: 'wf', before: 1, fixed: null }],
-  got: {}, depNot: {}, depLater: {}, pcFrom: null, paidOpen: {}, depPreview: false, bpay: null, bdraft: null, kdraft: null,
+  got: {}, depNot: {}, depLater: {}, notMove: [], atmDone: [], atm: null, payEdit: null, pcFrom: null, paidOpen: {}, depPreview: false, bpay: null, bdraft: null, kdraft: null,
   // Bank balances (Phase 9): connected, which of her accounts each one is, and the one still to ask about.
   // Each: { to: a paycheck account's name | 'tithe' | 'bank' | a card's name | 'card', group (a label it folds under), limit (a card's, typed) }
   // (Jen, Nov 29: she has 8 bank accounts, several at $0; two get her paycheck, one is her second tithe account.)
@@ -149,7 +149,7 @@ const st = {
   checks: [
     { id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
     { id: 'k2', data: { acct: 'wf', amount: 30, to: 'Joan next door', checkNo: '1043', written: '2026-12-02', note: 'Half the yard man', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
-    { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|3', day: '2026-12-02', pending: false }, notTx: [] } },
+    { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|5', day: '2026-12-02', pending: false }, notTx: [] } },
   ],
   ckDraft: null, ckId: null,
   envDraft: null, cashBack: 'money', tstart: null,
@@ -601,7 +601,7 @@ function itemHtml(it) {
   const links = c ? `<div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${it.ev?.where === 'home' ? '' : it.ev?.where === 'other' && it.ev.place ? `<button class="btn2 linkbtn" data-act="directions" data-place="${esc(it.ev.place)}">${icon('pin', 22)}<span>Directions</span></button>` : c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
     ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(who2)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}` : '';
   const note = it.ev?.note ? `<div class="note" style="margin-top:0">${icon('list', 20)} ${esc(it.ev.note)}</div>` : '';
-  const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x) => `${x.cat} ${usd0(x.amt)}`).join(', ')}</div>${it.ev.exp.some((x) => x.receipt) ? `<button class="link" data-act="receiptView" data-what="${esc(it.title)}">See the receipt</button>` : ''}` : '';
+  const exp = it.ev?.exp?.length ? `<div class="muted">Spent ${usd0(it.ev.exp.reduce((s, x) => s + x.amt, 0))} · ${it.ev.exp.map((x, i) => `${x.cat} ${usd0(x.amt)}${x.env ? ` from ${esc(st.cash.find((e) => e.id === x.env)?.name || 'cash')}` : ''} <button class="link" style="min-height:0;padding:0" data-act="expChange" data-id="${it.ev.id}" data-i="${i}">Change</button> <button class="link" style="min-height:0;padding:0" data-act="expDel" data-id="${it.ev.id}" data-i="${i}">Delete</button>`).join(', ')}</div>${it.ev.exp.some((x) => x.receipt) ? `<button class="link" data-act="receiptView" data-what="${esc(it.title)}">See the receipt</button>` : ''}` : '';
   const remind = it.ev?.remind ? `<div class="muted small">${icon('bell', 18)} Reminder ${esc(it.ev.remind)}</div>` : '';
   let status = '';
   if (it.ev) {
@@ -965,7 +965,8 @@ function billRowP(r, ahead = false) {
   const h = r.state === 'paid' || ahead ? null : billHint(b);
   return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
-    ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}"` : ''}>Mark paid</button>`}</div>`;
+    ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}" data-k="${h.key}" data-ago="${h.ago}"` : ''}>Mark paid</button>`}
+    ${r.state === 'paid' && !ahead && b.paid ? `<button class="btn2" data-act="payChange" data-id="${b.id}">Change</button>` : ''}</div>`;
 }
 // "About $412 to spend until Thursday" (session 3c): the bank account her paycheck account is
 // matched to, less checks not taken out yet, bills still due before its money comes (not one the
@@ -991,6 +992,25 @@ function spendHtml(v) {
   return `<button class="foldrow" data-act="spendOpen" data-id="${v.d.id}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? usd0(Math.round(s.short)) : 'About ' + usd0(Math.round(s.left))}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(s.untilDay)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? `<div>${s.lines.map((l) => `<div class="kv small"><span>${l.bank ? `In ${esc(s.a.name)}` : esc(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${usd2(Math.abs(l.amount))}</span></div>`).join('')}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${usd2(s.short || s.left)}</span></div></div>` : ''}`;
 }
+// Money at a glance (session 7, part G): her whole money picture in one card at the top of
+// Money, each line a tap to its screen. The bank's lines only once her banks are connected.
+function glanceP(views) {
+  const bk = bankTotals(), sum = tSum(), sps = st.bankOn ? views.map((v) => spendP(v)).filter(Boolean) : [];
+  const left = sps.reduce((t, sp) => t + (sp.short ? -sp.short : sp.left), 0), newAccts = BANKS.filter((a) => !linkTo(a) && !st.bankHidden[a.id]).length;
+  const line = (attrs, label, value) => `<button class="kv" ${attrs} style="width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:var(--tap)"><span>${label}</span><strong class="money">${value}</strong></button>`;
+  const rows = [
+    sps.length ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'To spend until payday', left < 0 ? `${usd0(Math.round(-left))} short` : `about ${usd0(Math.round(left))}`) : '',
+    st.bankOn ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'In the bank', usd0(bk.bank)) : '',
+    st.bankOn && afterChecksP() != null ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'After outstanding checks', usd0(afterChecksP())) : '',
+    st.bankOn ? line('data-act="glanceGo" data-to="balances" data-tab="card"', 'Owed on cards', usd0(bk.owed)) : '',
+    st.cash.length ? line('data-act="cashOpen" data-back="money"', 'Cash', usd0(cashTotalP())) : '',
+    line('data-go="tithes"', 'Second tithe', usd0(sum.balance)),
+    sum.firstLeft >= 0.01 ? line('data-go="titheFirst"', 'First tithe still to pay', usd0(sum.firstLeft)) : '',
+    line('data-go="bills"', 'Bills before payday', `${usd0(views.reduce((t, v) => t + v.still, 0))} due`),
+  ].filter(Boolean);
+  return `<section class="card stack" style="gap:0"><p class="label">Money at a glance${st.bankOn ? ` · checked today ${BANK_TIME}` : ''}</p>${rows.join('')}
+    ${st.bankOn && bk.stale ? `<div class="note">${bk.stale} account needs reconnecting.</div>` : ''}${st.bankOn && newAccts ? `<button class="note" data-go="balances" style="border:0;width:100%;text-align:left;font:inherit;cursor:pointer">${newAccts} new account${newAccts === 1 ? '' : 's'} to set up</button>` : ''}</section>`;
+}
 // Money's tiles (Jen, Nov 29): two across, or one under the other as wide rows with big text.
 const mTile = (attrs, ic, title, sub, cls = 't-green') => `<button class="tile ${cls}" ${attrs}>${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${sub}</span></button>`;
 // Money, tidied (Jen, Nov 29): Balances, then tiles, then each account's bills with Mark paid.
@@ -1012,13 +1032,9 @@ S.money = () => {
   const sum = tSum();
   return shell('Money', 'money', `<main class="screen">
     ${depositPrompts()}
-    ${st.bankOn ? `<button class="card stack" data-go="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances · checked today ${BANK_TIME}</p>
-      <div class="kv"><span>In the bank</span><strong class="money">${usd0(bk.bank)}</strong></div>
-      ${afterChecksP() != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd0(afterChecksP())}</strong></div>` : ''}
-      <div class="kv"><span>Owed on cards</span><strong class="money">${usd0(bk.owed)}</strong></div>
-      ${bk.stale ? `<div class="note" style="margin:0">${bk.stale} account needs reconnecting.</div>` : ''}
-      ${((n) => n ? `<div class="note" style="margin:0">${n} new account${n === 1 ? '' : 's'} to set up</div>` : '')(BANKS.filter((a) => !linkTo(a) && !st.bankHidden[a.id]).length)}</button>`
-    : `<button class="icard" data-go="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">Bank and card balances, updated automatically</div></div><span class="chev">${icon('chevron')}</span></button>`}
+    ${atmCardsP()}
+    ${glanceP(views)}
+    ${st.bankOn ? '' : `<button class="icard" data-go="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">Bank and card balances, updated automatically</div></div><span class="chev">${icon('chevron')}</span></button>`}
     <div class="tiles moneytiles">
       ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd0(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
       ${mTile('data-go="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd0(next.reduce((t, v) => t + v.due, 0))}</span> due`)}
@@ -1183,6 +1199,37 @@ S.billPay = () => {
     <button class="btn main" data-act="bpSave">Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
 };
 
+// Change a payment (session 6b): the amount and Paid on, or Remove this payment. One paid by check
+// is changed from the check on Balances.
+S.payEdit = () => {
+  const b = st.bills.find((x) => x.id === st.payEdit);
+  if (!b?.paid) return shell('Change payment', 'bill', '<main class="screen"><p>This payment was removed.</p><button class="btn2" data-go="money">Back to Money</button></main>', 'money');
+  const t = b.tx && (([id, i]) => BANKS.find((a) => a.id === id)?.tx[Number(i)])(b.tx.split('|'));
+  const head = `<section class="card stack"><p class="label" style="margin:0">${esc(b.name)} · due ${esc(shortDate(b.due))}</p><div class="kv"><span>Paid ${esc(shortDate(b.paid).slice(0, 9))}</span><strong class="money">${usd2(b.amt)}</strong></div>
+    ${t ? `<p class="muted small" style="margin:0">Matched to your bank: ${usd2(Math.abs(t[1]))}, ${esc(agoDay(t[0]))}.</p>` : ''}</section>`;
+  if (b.check) return shell('Change payment', 'bill', `<main class="screen">${head}<p>Paid by check. To change it, open the check on Balances; cancelling the check takes this payment off.</p>
+    <button class="btn main" data-go="balances">Open Balances</button><button class="btn2" data-go="money">Back to Money</button></main>`, 'money');
+  return shell('Change payment', 'bill', `<main class="screen">${head}
+    <label class="stack"><span class="label">Amount paid</span><input class="input" id="peAmt" inputmode="decimal" value="${b.amt}"></label>
+    ${pDayBox('peOn', 'Paid on')}
+    <button class="btn main" data-act="payEditSave">Save</button>
+    <button class="btn2" data-act="payRemove">Remove this payment</button>
+    <button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+};
+// Cash from the ATM (session 6b, Jen Nov 30): Put some in envelopes, or Used it to pay something.
+S.atm = () => {
+  const a = st.atm;
+  if (!a) return shell('Cash from the ATM', 'money', '<main class="screen"><p>Nothing to record.</p><button class="btn2" data-go="money">Back to Money</button></main>', 'money');
+  const x = a.ask, envs = [...st.cash].sort((p, q) => (q.tithe ? 1 : 0) - (p.tithe ? 1 : 0) || p.name.localeCompare(q.name));
+  const note = (label) => `<label class="stack"><span class="label">${label}</span><input class="input" id="atmNote" maxlength="60" placeholder="For example Holy day offering" value="${esc(a.note)}"></label>`;
+  const body = a.mode === 'used' ? note('What was it for? (optional)') : `<section class="card stack"><p class="label" style="margin:0">How much went in each envelope?</p>
+      ${envs.map((e) => `<label class="kv" style="gap:0.6rem"><span>${esc(e.name)}<div class="muted small">${usd2(envAmt(e))} now</div></span><input class="input" style="max-width:8rem" data-atmf="${e.id}" inputmode="decimal" placeholder="$0" value="${esc(a.amounts[e.id] || '')}"></label>`).join('')}
+      <p style="margin:0" id="atmRest" aria-live="polite">${atmRestP()}</p></section>${note('What was the rest for? (optional)')}`;
+  return shell('Cash from the ATM', 'money', `<main class="screen"><section class="card stack"><div class="amount money">${usd2(x.amount)}</div><p class="muted small" style="margin:0">From the ATM ${esc(shortDate(x.day).slice(0, 9))} · ${esc(bankLabel(BANKS.find((y) => y.id === x.acct)))}</p></section>
+    ${body}${a.msg ? `<p class="bad">${esc(a.msg)}</p>` : ''}
+    <button class="btn main" data-act="atmSave">Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+};
+
 S.billEdit = () => {
   const d = st.bdraft;
   return shell(d.id ? 'Change bill' : 'Add a bill', 'bill', `<main class="screen">
@@ -1243,10 +1290,10 @@ S.cardEdit = () => {
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
-  { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[6, 0.21, 'Interest']] },
+  { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
   { id: 'rs', name: 'Regions savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
@@ -1293,9 +1340,11 @@ const titheOwed = () => (titheAcct() ? st.paychecks.filter((p) => p.payday >= '2
 // "Looks paid": a charge in her bank with the bill's statement name, or its exact amount (Jen, Nov 29).
 function billHint(b) {
   if (!st.bankOn || b.paid) return null;
+  const used = protoUsed();
   for (const a of BANKS.filter((x) => x.kind === 'bank')) for (const t of a.tx) {
-    if (t[1] >= 0 || t[0] > 10 || st.checks.some((c) => c.data.status === 'cleared' && c.data.tx?.key === `${a.id}|${a.tx.indexOf(t)}`)) continue; // a charge that took out a check isn't offered for a bill
-    if ((b.stmt && t[2].toLowerCase().includes(b.stmt.toLowerCase())) || (!b.varies && !b.card && -t[1] === b.amt)) return { amt: -t[1], desc: t[2], ago: t[0] };
+    const key = `${a.id}|${a.tx.indexOf(t)}`;
+    if (t[1] >= 0 || t[0] > 10 || used.has(key)) continue; // a charge used by a check, another bill, a move or the ATM isn't offered for a bill
+    if ((b.stmt && t[2].toLowerCase().includes(b.stmt.toLowerCase())) || (!b.varies && !b.card && -t[1] === b.amt)) return { amt: -t[1], desc: t[2], ago: t[0], key };
   }
   return null;
 }
@@ -1313,6 +1362,44 @@ function depHint(d) {
   return { amt: t[1], ago: t[0], pending: t[3], desc: t[2], bank: a.name, key: `${a.id}|${i}` };
 }
 const agoDay = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : shortDate(addDays(TODAY, -n)).slice(0, 3));
+// Session 6b (docs/PAYDAY-PLAN.md): the sample's charges as core/moves.js reads them, the charges
+// already used (a cleared check, a bill's payment, an ATM withdrawal), and the moves between her
+// own bank accounts. The same rules as the app.
+const protoAccts = () => BANKS.filter((a) => !st.bankHidden[a.id]).map((a) => ({ id: a.id, kind: a.kind, tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], day: addDays(TODAY, -t[0]), pending: !!t[3] })) }));
+function protoBase() {
+  const out = new Set(st.checks.filter((c) => c.data.status === 'cleared' && c.data.tx?.key).map((c) => c.data.tx.key));
+  for (const b of st.bills) if (b.paid && b.tx) out.add(b.tx);
+  for (const a of protoAccts()) if (a.kind === 'bank') for (const t of a.tx) if (isAtm(t.desc, t.amount)) out.add(a.id + '|' + t.id);
+  return out;
+}
+const protoMoves = () => (st.bankOn ? findMoves(protoAccts(), { held: protoBase(), notMove: new Set(st.notMove), noIn: titheAcct() ? [titheAcct().id] : [], isPay: (d) => PAY_IN.test(d) }) : {});
+const protoUsed = () => new Set([...protoBase(), ...Object.keys(protoMoves())]);
+// What a charge says it was: "Moved to Truist savings" (a move, or second tithe's), with Not a move.
+function moveLabelsP() {
+  const out = {}, name = (id) => bankLabel(BANKS.find((a) => a.id === id));
+  for (const [k, m] of Object.entries(protoMoves())) out[k] = { text: `Moved ${m.dir} ${name(m.acct)}`, undo: true };
+  const ta = titheAcct();
+  for (const m of Object.values(st.titheMoves)) {
+    if (!ta || !m.from) continue;
+    const i = ta.tx.findIndex((t) => t[1] === m.amount && addDays(TODAY, -t[0]) === m.on), f = BANKS.find((a) => a.id === m.from);
+    const j = f ? f.tx.findIndex((t) => t[1] === -m.amount && addDays(TODAY, -t[0]) <= m.on && addDays(TODAY, -t[0]) >= addDays(m.on, -4)) : -1;
+    if (i >= 0) out[`${ta.id}|${i}`] = { text: `Moved from ${name(m.from)}` };
+    if (j >= 0) out[`${f.id}|${j}`] = { text: `Moved to ${name(ta.id)}` };
+  }
+  return out;
+}
+const moveNoteP = (labels, a, i) => { const l = labels[`${a.id}|${i}`]; return l ? `<div class="small" style="font-weight:700">${esc(l.text)}${l.undo ? ` · <button class="link" style="min-height:0;padding:0" data-act="notMove" data-k="${a.id}|${i}">Not a move</button>` : ''}</div>` : ''; };
+// ATM withdrawals still to ask about: not answered with No thanks, Used it to pay something, or an envelope line.
+const atmAsksP = () => (st.bankOn ? atmAsks(protoAccts(), { today: TODAY, answered: [...st.atmDone.filter((x) => !x.split), ...st.cashMoves.map((m) => m.data.atm).filter(Boolean)] }) : []);
+function atmCardsP() {
+  return atmAsksP().slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${usd2(x.amount)} cash from the ATM, ${esc(shortDate(x.day).slice(0, 9))}</strong>
+      <div class="small">${esc(bankLabel(BANKS.find((a) => a.id === x.acct)))}${x.pending ? ' · pending' : ''}</div></div>
+    <p style="margin:0">Would you like to record what it was used for?</p>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="atmOpen" data-k="${x.key}" data-v="split">Put some in envelopes</button><button class="btn2" data-act="atmOpen" data-k="${x.key}" data-v="used">Used it to pay something</button></div>
+    <div class="row"><button class="btn2" data-act="atmNo" data-k="${x.key}">No thanks</button></div></section>`).join('');
+}
+const atmRestP = () => { const a = st.atm; if (!a) return ''; const rest = Math.round((a.ask.amount - Object.values(a.amounts).reduce((t, v) => t + (Number(String(v || '').replace(/[$,\s]/g, '')) || 0), 0)) * 100) / 100;
+  return rest < -0.004 ? `<span class="bad">That's ${usd2(-rest)} more than you took out.</span>` : `Used to pay something: <strong class="money">${usd2(Math.max(0, rest))}</strong>`; };
 const txLine = (t, kind) => {
   const [ago, amt, desc, pending] = t, plus = kind === 'bank' ? amt > 0 : amt < 0;
   return `${plus ? '+' : ''}${usd(Math.abs(amt))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : shortDate(addDays(TODAY, -ago)).slice(0, 3))}`;
@@ -1381,7 +1468,7 @@ S.balances = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => a.tx.map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 10 days.</div>'}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)
         : `${st.kindOpen === a.id ? `<div class="stack" style="margin-top:0.5rem">${kindAsk(a)}</div>` : ''}<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}" aria-expanded="${st.kindOpen === a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`}</div>` : ''}</div>`;
@@ -1817,14 +1904,13 @@ S.titheExp = () => {
   const x = st.texp, h = holyDayById(x.holyDayId), feast = x.holyDayId.endsWith('-tabernacles'), plan = tPlan(Number(x.holyDayId.slice(0, 4)));
   const sum = tSum(), amt = Number(x.pad || 0), sp = splitExpense(amt, sum.balance);
   // Paid with second tithe cash (Jen, Nov 29): it comes out of that envelope.
-  const envs = st.cash.filter((e) => e.tithe), env = envs.find((e) => e.id === x.env) || null;
+  const envs = st.cash.filter((e) => e.tithe);
   const picker = x.picking ? `<section class="card stack"><p class="label">Which holy day?</p>${expenseChoices(tToday()).map((g) => `<button class="chip" data-act="texpDay" data-h="${esc(g.id)}" aria-pressed="${g.id === x.holyDayId}">${esc(g.name)} · ${esc(mdyShort(g.date))}</button>`).join('')}</section>` : '';
   return shell('Second tithe expense', 'tithe', `<main class="screen">
     <section class="card"><button class="foldrow" data-act="texpPick"><span><span class="label" style="display:block;margin:0">For</span><strong>${esc(tHolyName(x.holyDayId))}</strong> <span class="muted">${esc(h ? mdyShort(h.date) + ' ' + h.year : '')}</span></span><span class="muted">Change</span></button></section>
     ${picker}
     ${feast ? `<div class="chips">${plan.feast.cats.map((c) => `<button class="chip" data-act="texpCat" data-c="${esc(c.id)}" aria-pressed="${x.catId === c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
-    ${envs.length ? `<section class="card stack"><p class="label" style="margin:0">Paid with</p><div class="chips"><button class="chip" data-act="texpEnv" data-e="" aria-pressed="${!x.env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="texpEnv" data-e="${e.id}" aria-pressed="${x.env === e.id}">${esc(e.name)}</button>`).join('')}</div>
-      ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${esc(usd2(envAmt(env)))} now.${amt > envAmt(env) ? ` That's ${esc(usd2(amt - envAmt(env)))} more than is in it.` : ''}</p>` : ''}</section>` : ''}
+    ${paidWithP(envs, x.env, amt, 'texpEnv')}
     <section class="card stack"><div class="amount money">${esc(usd2(amt))}</div>${tPad('texpPad')}
       ${sp.over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${esc(usd2(sp.over))} more than your second tithe left. That ${esc(usd2(sp.over))} is saved as from your own money.</p>`
         : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${esc(usd2(amt ? sp.leftAfter : sum.balance))}</span></p>`}</section>
@@ -2393,14 +2479,25 @@ S.labDoc = () => {
     <button class="link" data-act="labDocDelete">Delete this report</button></main>`, 'health');
 };
 
-// An expense on a calendar item: what kind, how much, and a receipt photo.
+// Paid with (session 7, shared by a second tithe expense and a calendar item's expense): Card or
+// bank (picked to start), or an envelope, which a line then comes out of. back: cash this same
+// expense already took out of it (when changing one).
+function paidWithP(envs, picked, amt, act, back = 0) {
+  if (!envs.length) return '';
+  const env = envs.find((e) => e.id === picked) || null, have = env ? envAmt(env) + back : 0;
+  return `<section class="card stack"><p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="${act}" data-e="" aria-pressed="${!env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="${act}" data-e="${e.id}" aria-pressed="${env?.id === e.id}">${esc(e.name)}</button>`).join('')}</div>
+    ${env ? `<p class="muted small" style="margin:0">It comes out of ${esc(env.name)}: ${usd2(have)} now.${amt > have + 0.004 ? ` That's ${usd2(amt - have)} more than is in it.` : ''}</p>` : ''}</section>`;
+}
+// An expense on a calendar item: what kind, how much, Paid with, and a receipt photo.
 const EXP_KINDS = ['Copay', 'Prescription', 'Gas', 'Parking', 'Food', 'Lodging', 'Gift', 'Other'];
 S.expAdd = () => {
   const x = st.expDraft, ev = st.events.find((e) => e.id === x.id), keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
-  return shell('Add an expense', 'money', `<main class="screen"><p class="muted" style="margin:0">${esc(ev.who)} · ${esc(ev.reason)} · ${esc(dayName(ev.date))}</p>
+  const line = x.i != null ? st.cashMoves.find((m) => m.id === `exp-${ev.exp[x.i]?.id}`) : null, back = line && line.data.env === x.env ? Math.abs(line.data.amount) : 0;
+  return shell(x.i != null ? 'Change expense' : 'Add an expense', 'money', `<main class="screen"><p class="muted" style="margin:0">${esc(ev.who)} · ${esc(ev.reason)} · ${esc(dayName(ev.date))}</p>
     <div class="chips">${EXP_KINDS.map((k) => `<button class="chip" data-act="expKind" data-k="${k}" aria-pressed="${x.kind === k}">${k}</button>`).join('')}</div>
     <section class="card stack"><div class="amount money">${usd2(Number(x.pad || 0))}</div>
       <div class="numpad">${keys.map((k) => `<button data-act="expPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div></section>
+    ${paidWithP([...st.cash].sort((a, b) => (b.tithe ? 1 : 0) - (a.tithe ? 1 : 0) || a.name.localeCompare(b.name)), x.env, Number(x.pad || 0), 'expEnv', back)}
     ${x.receipt ? '<p class="ok" style="margin:0">Receipt photo added.</p>' : `<button class="btn2 linkbtn" data-act="expReceipt">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <label class="stack"><span class="label">Note (optional)</span><input class="input" placeholder="For example Paid at the front desk"></label>
     <button class="btn main" data-act="expSave" ${Number(x.pad) > 0 ? '' : 'disabled'}>Save</button><button class="btn2" data-go="${x.back}">Cancel</button></main>`, x.back);
@@ -3040,7 +3137,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3057,7 +3154,10 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = cTagSug(st.cTagNew); return; }
   if (e.target.id === 'bankGroupName') { st.bankGroupText = e.target.value; return; }
-  if (e.target.id === 'tcDue') { st.tcDue = e.target.value; return; } // Tithes calculator: her own tithe due
+  if (e.target.id === 'tcDue') { st.tcDue = e.target.value; return; }
+  if (e.target.dataset.atmf && st.atm) { st.atm.amounts[e.target.dataset.atmf] = e.target.value; const box = document.getElementById('atmRest'); if (box) box.innerHTML = atmRestP(); return; }
+  if (e.target.id === 'atmNote' && st.atm) { st.atm.note = e.target.value; return; }
+  if (e.target.id === 'peOn') { st.peOn = e.target.value; return; } // Tithes calculator: her own tithe due
   if (e.target.id === 'bankLimit') { st.bankLimitText = e.target.value; return; }
   if (e.target.id === 'labSearch' && st.labAdd) { st.labAdd.search = e.target.value; const box = document.getElementById('labFound'); if (box) box.innerHTML = labFound(); return; }
   if (e.target.id === 'gItem') { st.gText = e.target.value; const box = document.getElementById('gSuggest'); if (box) box.innerHTML = gSuggestHtml(); return; }
@@ -3273,7 +3373,23 @@ root.addEventListener('click', (e) => {
     case 'expKind': st.expDraft.kind = d.k; return render();
     case 'expPad': { const x = st.expDraft; if (d.k === '⌫') x.pad = x.pad.slice(0, -1); else if (d.k === '.') { if (!x.pad.includes('.')) x.pad = (x.pad || '0') + '.'; } else if (!/\.\d\d$/.test(x.pad)) x.pad += d.k; return render(); }
     case 'expReceipt': st.expDraft.receipt = true; toast('In the app, the camera opens. The photo is shrunk and locked on her phone, then sent on Wi-Fi.'); return render();
-    case 'expSave': { const x = st.expDraft, ev = st.events.find((e) => e.id === x.id); ev.exp.push({ cat: x.kind, amt: Number(x.pad), receipt: x.receipt }); st.expDraft = null; toast(`Saved ${usd2(ev.exp[ev.exp.length - 1].amt)} ${ev.exp[ev.exp.length - 1].cat.toLowerCase()}.`); return go(x.back); }
+    case 'expEnv': st.expDraft.env = d.e || ''; return render();
+    case 'glanceGo': st.bankTab = d.tab === 'card' ? 'card' : 'bank'; return go(d.to);
+    case 'expDel': { const ev = st.events.find((e) => e.id === d.id), i = Number(d.i), was = ev.exp[i], line = dropLine(`exp-${was.id}`);
+      ev.exp.splice(i, 1);
+      undoBar(`Deleted the ${usd2(was.amt)} ${was.cat.toLowerCase()}.${line ? ` ${usd2(Math.abs(line.data.amount))} went back in ${st.cash.find((e) => e.id === line.data.env)?.name}.` : ''}`, () => { ev.exp.splice(i, 0, was); if (line) st.cashMoves.push(line); });
+      return render(); }
+    // Change an expense (session 7): the same form, filled in.
+    case 'expChange': { const ev = st.events.find((e) => e.id === d.id), e = ev.exp[Number(d.i)]; st.expDraft = { id: ev.id, i: Number(d.i), kind: e.cat, pad: String(e.amt), receipt: !!e.receipt, env: e.env || '', back: st.screen }; return go('expAdd'); }
+    // Paid with an envelope (session 7): a take-out line on the item's day, never below $0; changing one replaces its line.
+    case 'expSave': { const x = st.expDraft, ev = st.events.find((e) => e.id === x.id), i = x.i != null ? x.i : ev.exp.length;
+      const was = ev.exp[i] ? { ...ev.exp[i] } : null, eid = was?.id || 'x' + Date.now(), lid = `exp-${eid}`, oldLine = dropLine(lid), item = { id: eid, cat: x.kind, amt: Number(x.pad), receipt: x.receipt, ...(x.env ? { env: x.env } : {}) };
+      ev.exp[i] = item;
+      const env = x.env && st.cash.find((e) => e.id === x.env), used = env ? Math.min(item.amt, Math.max(0, envAmt(env))) : 0;
+      if (used) addLine(env, { env: env.id, date: ev.date, at: Date.now(), amount: -used, note: `${ev.who} · ${ev.reason} · ${x.kind}`.slice(0, 60), from: { expense: ev.id } }, lid);
+      st.expDraft = null;
+      undoBar(`${was ? 'Changed to' : 'Saved'} ${usd2(item.amt)} ${item.cat.toLowerCase()}${env ? ` from ${env.name}` : ''}.`, () => { dropLine(lid); if (oldLine) st.cashMoves.push(oldLine); if (was) ev.exp[i] = was; else ev.exp.splice(i, 1); });
+      return go(x.back); }
     case 'receiptView': return go('receipt', { receiptOf: d.what });
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
     case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); if (v('prYear') && !/^\d{4}$/.test(v('prYear'))) return toast('Type the year, like 2019.'); if (v('prMonth') && !v('prYear')) return toast('Type the year too, or leave the month empty.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', where: v('prWhere') || '', when: v('prYear') ? v('prYear') + (v('prMonth') ? '-' + v('prMonth') : '') : '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
@@ -3353,20 +3469,50 @@ root.addEventListener('click', (e) => {
       if (r.error) return toast(r.error);
       st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
     // Mark paid (session 3a): every bill opens Paid, with "How did you pay?" (online or by check).
-    case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; return go('billPay'); }
+    // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
+    case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; st.bpTx = d.k || null; st.bpOn = d.ago != null ? addDays(TODAY, -Number(d.ago)) : ''; return go('billPay'); }
     case 'bpHow': case 'bpAcct': st.bpNo = document.getElementById('bpNo')?.value ?? st.bpNo; if (d.act === 'bpHow') st.bpHow = d.v; else st.bpAcct = d.v; return render();
     case 'bpSave': {
-      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check }, amt = Number(st.pad || bill.amt), on = pDay('bpOn'); st.bpOn = '';
+      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx }, amt = Number(st.pad || bill.amt), on = pDay('bpOn'); st.bpOn = '';
       let rec = null;
       if (st.bpHow === 'check') {
         const no = document.getElementById('bpNo')?.value ?? st.bpNo;
         const { data } = cleanCheck({ acct: st.bpAcct, amount: amt, to: bill.name.replace(/ card$/, ''), checkNo: no, written: on, from: { bill: bill.id } }, TODAY, { noAcct: true });
         rec = { id: 'k' + Date.now(), data }; st.checks.push(rec);
       }
-      bill.paid = on; bill.amt = amt; bill.check = rec?.id || null; st.pad = '';
+      bill.paid = on; bill.amt = amt; bill.check = rec?.id || null; bill.tx = rec ? null : st.bpTx || null; st.pad = ''; st.bpTx = null;
       const a = rec && BANKS.find((x) => x.id === rec.data.acct);
       undoBar(rec ? `${bill.name} paid by ${checkTitle(rec.data).split(' · ')[0].toLowerCase()}${a ? `. It's outstanding on ${bankLabel(a)}` : ''}.` : `${bill.name} paid.`, () => { Object.assign(bill, before); if (rec) st.checks = st.checks.filter((c) => c !== rec); });
       return go('money');
+    }
+    case 'payChange': { const b = st.bills.find((x) => x.id === d.id); st.payEdit = b.id; st.peOn = b.paid; return go('payEdit'); }
+    case 'payEditSave': case 'payRemove': {
+      const b = st.bills.find((x) => x.id === st.payEdit), before = { amt: b.amt, paid: b.paid, check: b.check, tx: b.tx };
+      if (d.act === 'payRemove') { b.paid = null; b.check = null; b.tx = null; undoBar(`Removed. ${b.name} is due ${dayName(b.due)}.`, () => Object.assign(b, before)); return go('money'); }
+      const amt = Number(String(document.getElementById('peAmt')?.value || '').replace(/[$,\s]/g, ''));
+      if (!(amt >= 0)) return toast('Type how much you paid.');
+      b.amt = amt; b.paid = pDay('peOn'); undoBar(`${b.name}: payment changed.`, () => Object.assign(b, before)); return go('money');
+    }
+    // Not a move (session 6b): kept with the charge's amount and day, as the app keeps it.
+    case 'notMove': { const before = st.notMove, beforeSaved = st.notMoveSaved, m = protoMoves()[d.k]; if (!m) return render();
+      const sv = (k) => { const a = protoAccts().find((x) => k.startsWith(x.id + '|')), t = a?.tx.find((y) => a.id + '|' + y.id === k); return t ? savedCharge(a.id, t) : null; };
+      st.notMoveSaved = [d.k, m.other].reduce((l, k) => (sv(k) ? keepSaved(l, sv(k)) : l), st.notMoveSaved || []);
+      st.notMove = st.notMoveSaved.map((x) => x.key); undoBar("OK. It won't be shown as a move.", () => { st.notMove = before; st.notMoveSaved = beforeSaved; }); return render(); }
+    case 'atmOpen': { const x = atmAsksP().find((y) => y.key === d.k); if (!x) return render(); st.atm = { ask: x, mode: d.v === 'used' ? 'used' : 'split', amounts: {}, note: '' }; return go('atm'); }
+    case 'atmNo': case 'atmSave': {
+      const x = d.act === 'atmNo' ? atmAsksP().find((y) => y.key === d.k) : st.atm?.ask; if (!x) return go('money');
+      const before = st.atmDone, note = d.act === 'atmNo' ? '' : (document.getElementById('atmNote')?.value || '').trim();
+      if (d.act === 'atmSave' && st.atm.mode === 'split') {
+        const sp = splitAtm(x.amount, st.atm.amounts);
+        if (sp.error) { st.atm.msg = sp.error; return render(); }
+        const ids = sp.lines.map((l) => addLine(st.cash.find((e) => e.id === l.env), { env: l.env, date: x.day, at: Date.now(), amount: l.amount, note: 'From the ATM', atm: x.saved }));
+        if (sp.rest >= 0.01 && note) st.atmDone = keepSaved(before, { ...x.saved, split: true, note });
+        undoBar(`Put in ${ids.length} envelope${ids.length === 1 ? '' : 's'}${sp.rest >= 0.01 ? `, and ${usd2(sp.rest)} used to pay something` : ''}.`, () => { ids.forEach(dropLine); st.atmDone = before; });
+      } else {
+        st.atmDone = keepSaved(before, { ...x.saved, used: true, ...(note ? { note } : {}) });
+        undoBar(d.act === 'atmNo' ? 'OK.' : 'Saved as used to pay something.', () => { st.atmDone = before; });
+      }
+      st.atm = null; return go('money');
     }
     case 'paidFold': st.paidOpen[d.id] = !st.paidOpen[d.id]; return render();
     case 'depPreview': st.depPreview = !st.depPreview; st.got = {}; st.depLater = {}; st.depNot = {}; return render();

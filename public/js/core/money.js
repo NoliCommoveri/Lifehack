@@ -9,6 +9,8 @@
 //     payments: [{ due, paidOn, amount }] }
 // A payment made by check (session 3a) also keeps `check`: the id of its record in 'checks', so
 // the check is never typed twice, and cancelling the check puts the bill back to Due.
+// A payment marked paid from "Payment found" (session 6b) keeps `tx`: the bank charge it was
+// ({ key, acct, amount, day, pending }), so that charge is never offered for anything else.
 // statementName (Phase 9, optional): how the bill shows on her bank statement, like DUKE ENERGY,
 // so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
@@ -41,11 +43,17 @@ export function nextOnDay(from, day) {
 }
 
 // ---- cleaning what the forms send. Each returns { record } or { error } in her words. ----
-const money = (v) => { const t = String(v ?? '').replace(/[$,\s]/g, ''); const n = t === '' ? NaN : Number(t); return Number.isFinite(n) ? round2(n) : NaN; };
+// One way to read a typed amount on every money form (session 7, tidy-up H): "$1,200.50",
+// "1200.5" and " 40 " all read the same. An empty box reads as 0; anything else that isn't a
+// number reads as NaN.
+export const readAmount = (v) => Number(String(v ?? '').replace(/[$,\s]/g, ''));
+const money = (v) => { const n = String(v ?? '').trim() === '' ? NaN : readAmount(v); return Number.isFinite(n) ? round2(n) : NaN; };
 const text = (v, max) => String(v || '').trim().slice(0, max);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
+  ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}) })).slice(-36);
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx) })).slice(-36);
 
 export function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -145,9 +153,10 @@ export function skipPastDue(record, rule, todayISO) {
 }
 
 // Marks the current due date paid. Returns the new record; never changes the old one.
-// extra.check: the check it was paid with (its record id in 'checks').
+// extra.check: the check it was paid with (its record id in 'checks'). extra.tx: the bank charge
+// it was (session 6b), kept only when it wasn't paid by check.
 export function markPaid(record, rule, paidOn, amount, extra = {}) {
-  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : {}) };
+  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : cleanTx(extra.tx)) };
   return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
@@ -155,11 +164,26 @@ export function markPaid(record, rule, paidOn, amount, extra = {}) {
 // last one, the bill goes back to Due on that date. Returns the new record, or null when no
 // payment used that check.
 export function unpay(record, checkId) {
-  const list = record.payments || [], i = list.findIndex((p) => p.check === checkId);
-  if (i < 0) return null;
-  const pay = list[i], last = i === list.length - 1;
-  return { ...record, payments: list.filter((_, j) => j !== i), ...(last ? { nextDue: pay.due } : {}) };
+  const i = (record.payments || []).findIndex((p) => p.check === checkId);
+  return i < 0 ? null : removePayment(record, i);
 }
+// Remove this payment (session 6b, "everything changeable"): it comes off, and when it was the
+// latest one, the bill goes back to Due on its date. Its bank charge is free again.
+export function removePayment(record, i) {
+  const list = record.payments || [], pay = list[i];
+  if (!pay) return null;
+  return { ...record, payments: list.filter((_, j) => j !== i), ...(i === list.length - 1 ? { nextDue: pay.due } : {}) };
+}
+// Change a payment: its amount and the day she paid it (never after today). It keeps its charge.
+export function changePayment(record, i, { amount, paidOn }, today) {
+  const list = record.payments || [], pay = list[i], a = money(amount);
+  if (!pay) return { error: 'This payment was removed.' };
+  if (!(a >= 0 && a < 1e7)) return { error: 'Type how much you paid.' };
+  if (!isDate(paidOn) || paidOn > today) return { error: "Pick the day you paid it. It can't be after today." };
+  return { record: { ...record, payments: list.map((p, j) => (j === i ? { ...p, amount: a, paidOn } : p)) } };
+}
+// The charges her bill and card payments keep (session 6b), for findSaved in core/moves.js.
+export const paymentCharges = (records = []) => records.flatMap((r) => (r.data?.payments || []).map((p) => p.tx).filter(Boolean));
 
 // One pay period: from `from` through `end` (the day before the next payday).
 // The current period (current: true) also lists bills past due, first, and what she paid

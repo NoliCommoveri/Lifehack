@@ -229,6 +229,33 @@ Each line taps through to its screen. This is the "connected financial profile" 
 - Second tithe now uses what's really in her accounts and envelopes (version 0.19.0). The start question then only matters on a helper's phone. With A and E built, the start number could go away for her entirely.
 - Gifts in My Collection (`COLLECTION-PLAN.md`) can have a price. **It stays a note; it doesn't come out of a Gifts envelope, for now (Jen, Nov 30).**
 
+### Session 7: what it builds (written and built Nov 30, version 0.30.0)
+
+Checked against `main` first. What was there: a calendar item's expense had an amount, a kind, a note and a receipt photo, but no **Paid with**, and only **Delete** (no way to change one). A second tithe expense already had **Paid with** (Card or bank, or a second tithe envelope). The top of Money was a Balances card (In the bank, After outstanding checks, Owed on cards).
+
+**Paid with on a calendar item's expense (F).** The same **Paid with** piece as a second tithe expense, shared by both forms: **Card or bank** (picked to start, so nothing has to be chosen) or one of her envelopes, with "It comes out of Groceries: $60.00 now". An envelope gets a **Take money out** line on the expense's day, named for the item ("Dr. Patel · Copay"), never taking it below $0, as second tithe does. Deleting the expense takes that line off, so the cash is back; Undo brings both back. Card or bank is only a label for now: matching an expense to its bank charge, as bills do, waits for a later session.
+
+**Change on a calendar item's expense** (the "everything changeable" rule). Each expense has **Change** next to Delete. It opens the same form with everything filled in (kind, amount, Paid with, note, photo); Save puts the new one in its place and moves its envelope line to match, with Undo.
+
+**Money at a glance (G).** The card at the top of Money becomes **Money at a glance**, one line each, each a tap to its screen:
+
+- **To spend until payday** (her phones, once her bank is checked): what each paycheck account can spend until its money comes, added up (session 3c's numbers), or how short. Taps to Balances.
+- **In the bank** (and **After outstanding checks** when there are some). Taps to Balances.
+- **Owed on cards.** Taps to Balances, on Cards.
+- **Cash:** all her envelopes. Taps to Cash.
+- **Second tithe.** Taps to Tithes.
+- **First tithe still to pay** this tithe year (only when there is some). Taps to First tithe.
+- **Bills before payday:** what's still due. Taps to My bills and cards.
+
+The reconnect and "new account to set up" notes stay on it. A helper's phone shows the lines it can know (Cash, Second tithe, First tithe, Bills), with no bank lines, as today.
+
+**Tidy-ups (H).**
+- One way to read a typed amount ("$1,200.50", "1200.5", " 40 ") shared by the money forms: `readAmount` in `core/money.js`, used by bills, envelopes and calendar expenses.
+- A check's **To** suggests her payees from Contacts too (the places bills are paid to), not only her bill names and earlier checks.
+- Left as it is: the second tithe start number. A helper's phone still needs it (it can't see her accounts), so it stays.
+
+Nothing here is required: Paid with starts on Card or bank, and every line on the glance card is just a shortcut.
+
 ---
 
 ## Order to build (this plan and My Collection together)
@@ -246,8 +273,8 @@ One list for both plans, so each session is a size that fits and nothing waits o
 | 4 (Nov 30, version 0.26.0, built) | My Collection, part 1 (`COLLECTION-PLAN.md`): items, buckets (Plain and Kit), tags, photos with small previews kept on the phone, search, Purchased from, "already in your collection", Print this bucket | Put in her Book Nooks with photos, make buckets, search in the store, even with no signal; print a bucket or save it as a PDF |
 | 5 (Nov 30, version 0.27.0, built) | My Collection, part 2: Scan and book lookup, Gifts on each birthday's page, Who is this? on birthdays, Given | Scan a book and know if she has it, or add it with the title already in; see gifts for each person |
 | 6a (Nov 30, version 0.28.0, built; [`PAYDAY-PLAN.md`](PAYDAY-PLAN.md)) | One paycheck from the bank (C): It came filled in from her bank, That's right / Not my paycheck / Change it, one rule for what counts as pay, each deposit used once, the calculator's Sent saving the paycheck from the deposits (no more × 10); any amount reaching her second tithe account recorded as is | Tap That's right on payday instead of typing; set aside a deposit that isn't pay; fix or remove a paycheck; adjust the tithe without changing her pay |
-| 6b (planned, same write-up) | Bills keep the bank charge that paid them (D, the rest), Paid on starting on the bank's day; moves between her own accounts and ATM cash into an envelope (E) | Mark a bill paid on the bank's day with that charge never offered for another bill; see "Moved to Truist savings"; put ATM cash in an envelope in one tap |
-| 7 | Shared Paid with (F), Money at a glance (G), the tidy-ups (H) | Pay a copay from an envelope; see her whole money picture at the top of Money |
+| 6b (Nov 30, version 0.29.0, built; same write-up) | Bills keep the bank charge that paid them (D, the rest), Paid on starting on the bank's day, Change and Remove a payment; moves between her own bank accounts and ATM cash split across envelopes (E) | Mark a bill paid on the bank's day with that charge never offered for another bill, and change or remove it later; see "Moved to Truist savings"; split ATM cash across envelopes, or say it paid for something |
+| 7 (Nov 30, version 0.30.0, built; "Session 7" above) | Shared Paid with (F) on calendar expenses, with Change; Money at a glance (G); the tidy-ups (H) | Pay a copay from an envelope; change an expense; see her whole money picture at the top of Money |
 
 Each session: prototype first, then the app, in the same pull request, with tests. Any database change is done by the app itself, as the other features are.
 

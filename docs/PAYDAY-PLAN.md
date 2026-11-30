@@ -1,6 +1,6 @@
 # Paydays from the bank, bills that remember their charge, and transfers (sessions 6a and 6b, plan, Nov 30)
 
-**Status:** written Nov 30; Jen answered every question the same day (at the end). **Session 6a built Nov 30 (version 0.28.0)**, in the prototype and the app together. Tests: `tests/session6a.test.js`. Session 6b is next. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
+**Status:** written Nov 30; Jen answered every question the same day (at the end). **Session 6a built Nov 30 (version 0.28.0)**, in the prototype and the app together. Tests: `tests/session6a.test.js`. **Session 6b reviewed and built Nov 30 (version 0.29.0)**, in the prototype and the app together. Tests: `tests/session6b.test.js`. Each session goes into the prototype first and then the app, in the same pull request. This is parts C, D (the rest) and E of [`MONEY-PROFILE-PLAN.md`](MONEY-PROFILE-PLAN.md). Session 6 in its build order is split in two here, as session 3 was.
 
 **Nothing is required** (Jen, Nov 30). Lifehack is there to make her life easier, not to stress or frustrate her. Every card or question in this plan can be put away with a no-thanks, and nothing comes back to nag her about it.
 
@@ -65,24 +65,34 @@ Tap **That's right** on payday instead of typing her paycheck; set aside a depos
 
 ## Session 6b: bills that remember their charge, and transfers
 
+**Reviewed Nov 30 against `main` (version 0.28.0) and fixed before building:** a payment to one of her cards is never a move; a charge the bank re-numbers when it posts keeps its match; she can change or remove a bill payment after the Undo is gone; ATM withdrawals go back 10 days (all her bank sends); an older app version saving a bill drops the charge; a move needs transfer wording or the next day; where Not a move sits; where her ATM answers are kept; ATM fees never ask; No thanks stays changeable.
+
 ### Bills and cards (the rest of part D)
 
-- **Mark paid keeps the charge.** When **Payment found** is there and she taps **Mark paid**, the payment remembers that charge. That charge is never offered for another bill, a check or a paycheck.
-- **Paid on starts on the bank's day** when a payment was found. She can still change it, never past today.
-- **Undo, or removing the payment,** frees the charge again.
+- **Mark paid keeps the charge.** When **Payment found** is there and she taps **Mark paid**, the payment remembers that charge (`tx: { key, acct, amount, day, pending }` on the payment). That charge is never offered for another bill, a check or a paycheck. A bill paid **by check** doesn't keep it: the check clears by itself, as today.
+- **Paid on starts on the bank's day** when a payment was found. She can still change it, never past today; the charge is kept either way.
+- **Undo, Change and Remove.** Undo frees the charge, as before. Once Undo is gone, a paid bill on Money has **Change** (the amount and Paid on) and **Remove this payment** (with Undo); removing the latest payment puts the bill back to Due on its date and frees the charge. A bill paid by check says so and sends her to the check on Balances, where cancelling it already takes the payment off.
 - Session 3c's "paid online, not taken out yet" search stops searching for a payment that already has its charge. It's just matched, so it can never be counted twice.
 - Card minimums and statement balances stay typed (SimpleFIN doesn't send them).
 
-### Moves between her own accounts (part E)
+### A charge the bank re-numbers
 
-**A bank-to-bank move** is money out of one of her connected bank accounts, and the same amount (to the cent) into another, on the same day or up to 4 days later. That's the session 3b rule for second tithe, used for every account. Pending counts, as with checks.
+The bank can give a pending charge a new id once it posts. Every saved match (a bill's charge, a move set aside with Not a move, an ATM withdrawal she answered) keeps the account, amount and day too, and finds the same charge again as checks and second tithe moves already do: the same amount in the same account, from that day to 4 days after, not used by anything else. So nothing asks her twice.
 
-- **What she sees:** on Balances and on that account's page in **My money places**, both charges say what they were: "Moved to Truist savings" and "Moved from Wells Fargo checking", instead of two unexplained charges.
-- **What it changes:** a move is never offered as Payment found, Deposit found, a paycheck or a check. Second tithe moves are shown the same way and keep working as they do now.
-- **Not a move** on either charge undoes the pairing.
+### Moves between her own bank accounts (part E)
+
+**A bank-to-bank move** is money out of one of her connected **bank** accounts and the same amount (to the cent) into another bank account. Cards are never part of a move: a payment from her bank to a card stays a card payment, found by **Payment found**.
+
+- **When the two match:** on the same day or the next, or up to 4 days later when either side's wording says it's a transfer ("TRANSFER", "XFER"). That keeps a $50 paid to someone and an unrelated $50 coming in elsewhere from looking like a move.
+- **Never part of a move:** a paycheck (money in her bank calls a direct deposit or check deposit), an ATM withdrawal, money into her second tithe account (that's session 3b's, with its own Paid it and Not this one), and any charge already used by a bill, a check, a paycheck or a second tithe move.
+- **What she sees:** in the **Recent** list on Balances (where **My money places → See its charges and checks** goes), both charges say what they were: "Moved to Truist savings" and "Moved from Wells Fargo checking", instead of two unexplained charges. Second tithe moves are labeled the same way.
+- **What it changes:** a move is never offered as Payment found, Deposit found, a paycheck or a check.
+- **Not a move,** a small link under either labeled charge (her phones only), undoes the pairing, with Undo. It's kept on her settings (the last 60), like Not my paycheck.
 - Only her connected banks can be matched. If one side isn't connected, nothing is guessed.
 
-**Cash from the ATM** (Jen, Nov 30). She usually gets cash as cash back at the register, which her bank folds into the store's charge, so Lifehack can't see it; she adds it to an envelope herself, as today. She uses an ATM now and then, usually for a holy day offering or something that has to be paid in cash. When her bank shows an ATM withdrawal (the bank's wording for it, such as "ATM WITHDRAWAL" or "ATM W/D"), Money shows a card, like It came:
+### Cash from the ATM (Jen, Nov 30)
+
+She usually gets cash as cash back at the register, which her bank folds into the store's charge, so Lifehack can't see it; she adds it to an envelope herself, as today. She uses an ATM now and then, usually for a holy day offering or something that has to be paid in cash. When her bank shows an ATM withdrawal (the bank's wording, such as "ATM WITHDRAWAL", "ATM W/D" or "CASH WITHDRAWAL"; never an ATM fee, a balance check or a deposit at the ATM), Money shows a card, like It came:
 
 > **$100.00 cash from the ATM, Tue 12/01** (Wells Fargo checking)
 > Would you like to record what it was used for?
@@ -92,8 +102,14 @@ Tap **That's right** on payday instead of typing her paycheck; set aside a depos
 - **Used it to pay something** closes the card the same way, with an optional note ("Holy day offering").
 - **Put some in envelopes** shows each envelope with an amount box, empty. She fills in one or several (say $60 in Groceries and $40 in Second tithe). Together they can be less than what she took out but never more. Below them: **Used to pay something: $40.00**, worked out from what's left, with an optional note.
 - **Save** adds **Put money in** to each envelope she filled, on the bank's day, with the note "From the ATM", and remembers that withdrawal, so it's never asked about again. Undo takes it all back out.
-- It shows for withdrawals from 14 days back, on her phones only (not a helper's).
-- Each envelope line stays changeable from that envelope's history, as every envelope line is today. Removing all of them brings back the card.
+- It shows for withdrawals in the last 10 days (all her bank sends Lifehack), on her phones only (not a helper's).
+- **Where her answers are kept:** No thanks and Used it to pay something on her settings (the last 60), like Not my paycheck; envelope lines remember the withdrawal they came from.
+- Each envelope line stays changeable from that envelope's history, as every envelope line is today. Removing all of them brings back the card (while the withdrawal is still in the last 10 days).
+- **Changing her mind after No thanks:** she can still put that cash in an envelope from the envelope's **Put money in**, as today. The card doesn't come back to ask.
+
+### Older app versions
+
+An app version from before 6b that saves a bill drops the charge it was paid with (it doesn't know that field), so the charge could be offered again. Every phone updates by itself (the Update on Today), so this is only for a phone not opened since.
 
 ### She can then (6b)
 
@@ -102,7 +118,7 @@ Mark a bill paid on the day her bank shows, with that charge never offered for a
 ## Tests (each session)
 
 - **6a:** a direct deposit fills It came with the bank's amount and day. A transfer of the same amount doesn't. Not my paycheck keeps that deposit away. A deposit used for one payday isn't offered for the next. Wednesday's and Friday's deposits are added up in the calculator for the same payday. Sent saves the paycheck from the deposits; a typed tithe box never changes the take-home. Second tithe within $1 is marked by itself; further off asks once, with the difference in the pad; Add it puts it in the second tithe envelope; No, it's fine closes it; a closed payday is never asked about again; what's recorded is what landed. Came on can't go past today. Removing a paycheck puts the card back.
-- **6b:** a payment keeps its charge, and the same charge isn't offered for a second bill of the same amount. Paid on starts on the bank's day. Undo frees the charge. A move pairs out and in up to 4 days apart, to the cent, pending or posted, and is never offered as a bill, a deposit or a check. Not a move undoes it. An ATM withdrawal splits across envelopes on the bank's day, never more than was taken out, with the rest as Used to pay something; Used to pay something from the start puts nothing in an envelope; either way it's asked once, and Undo takes it all back out.
+- **6b:** a payment keeps its charge, and the same charge isn't offered for a second bill of the same amount. Paid on starts on the bank's day. Undo, Change and Remove; removing frees the charge. A charge re-numbered when it posts keeps its match. A move pairs out and in to the cent, the next day, or up to 4 days apart with transfer wording, pending or posted, and is never offered as a bill, a deposit or a check; a card payment, a paycheck and an ATM withdrawal are never moves. Not a move undoes it. ATM fees don't ask. An ATM withdrawal splits across envelopes on the bank's day, never more than was taken out, with the rest as Used to pay something; Used to pay something from the start puts nothing in an envelope; either way it's asked once, and Undo takes it all back out.
 
 Each session: prototype first, then the app, in the same pull request, with tests and a browser run-through at phone width. `/ops` gets nothing new: all of this happens on her phones, and her records are locked before they reach the Worker.
 

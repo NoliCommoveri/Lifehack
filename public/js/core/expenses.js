@@ -1,14 +1,20 @@
 // Expenses on calendar items (Phase 6), and Money → Spending by event.
 // An expense belongs to one day of an item, so a repeating item keeps each visit's costs apart.
 //
-// expenses: { eventId, date, title, kind, amount, note, file: null | { id, kind: 'photo' | 'pdf' } }   (title: the item's name then)
+// expenses: { eventId, date, title, kind, amount, note, file: null | { id, kind: 'photo' | 'pdf' }, env? }   (title: the item's name then)
+// env (session 7, Paid with): the envelope it was paid from. That envelope has a take-out line with
+// the id expMoveId(expense id), so changing or deleting the expense finds it.
 // Second tithe expenses (Phase 5) show here too, by holy day, with the part from her own money.
+import { readAmount } from './money.js';
 const r2 = (n) => Math.round(n * 100) / 100;
+export const expMoveId = (expId) => 'exp-' + expId;
+// The note on its envelope line: "Dr. Patel · Copay", at most 60 letters.
+export const lineNote = (title, kind) => [title, kind].filter(Boolean).join(' · ').slice(0, 60);
 
 export const EXPENSE_KINDS = ['Copay', 'Prescription', 'Gas', 'Parking', 'Food', 'Lodging', 'Gift', 'Other'];
 
 export function cleanExpense({ amount, kind, note }) {
-  const a = r2(Number(String(amount ?? '').replace(/[$,\s]/g, '')));
+  const a = r2(readAmount(amount));
   if (!(a > 0)) return { error: 'Type how much it was.' };
   if (a > 100000) return { error: 'That amount looks too big. Check it again.' };
   return { expense: { amount: a, kind: EXPENSE_KINDS.includes(kind) ? kind : 'Other', note: String(note || '').trim().slice(0, 200) } };
