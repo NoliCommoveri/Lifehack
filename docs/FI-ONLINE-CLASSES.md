@@ -37,7 +37,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | | *(Thessalonians to Philemon: gap; probably Pastoral Epistles, David Johnson, the current course)* | | | |
 | | Philemon | David Johnson | **No** | 1 (all) |
 | | Hebrews | David Johnson | **No** | 12 seen (no verses on the site) |
-| | General Epistles: James, 1 and 2 Peter, 1, 2 and 3 John, Jude | David Johnson | **No** | not yet |
+| | General Epistles: James, 1 and 2 Peter, 1, 2 and 3 John, Jude | David Johnson | **No** | 33 (all) |
 | | Revelation | Joel Meeker | Yes | see Daniel and Revelation |
 | Other | Fundamental Beliefs | Jim Franks | **No** | not yet (not chapter-based) |
 | | Modern Church History | Doug Johnson | Yes | not yet (not chapter-based) |
@@ -520,6 +520,44 @@ The site gives no verses for Hebrews; every range ("~") is worked out from the d
 | 10 | ~Hebrews 11:1–11:6 | What faith is, and its foundation |
 | 11 | ~Hebrews 11:7–11:40 | The lives of the faithful |
 | 12 | ~Hebrews 12:1–13:25 | Those gone before; correction; not swept about (if there's a class 13, this one may stop in chapter 13) |
+
+## General Epistles: James, 1 and 2 Peter, 1, 2 and 3 John, Jude (David Johnson, 33 classes)
+
+| Class | Verses | About |
+| --- | --- | --- |
+| 1 | none (introduction) | The seven General Epistles; five reasons they matter today |
+| 2 | James 1:1–1:12 | Background of James; "a string of pearls" |
+| 3 | James 1:12–1:25 | The crown of life; how sin gains a foothold |
+| 4 | James 1:25–2:11 | Unity across social levels; breaking one commandment |
+| 5 | James 2:12–3:2 | Faith and works |
+| 6 | James 3:3–3:14 | The tongue |
+| 7 | James 3:15–4:4 | Worldly and godly wisdom. Handout: Traits of Godly Wisdom |
+| 8 | James 4:5–4:12 | The source of worldly wisdom; humility |
+| 9 | James 4:13–5:12 | Planning for the future; pride |
+| 10 | James 5:13–5:20 | Sickness, offenses, helping those drifting away |
+| 11 | 1 Peter 1:1 | Background of 1 Peter; conduct under unjust treatment |
+| 12 | 1 Peter 1:2–1:15 | Salvation reserved; gird up the loins of your mind |
+| 13 | 1 Peter 1:16–1:25 | Be holy; the price of redemption |
+| 14 | 1 Peter 2:1–2:8 | Living stones |
+| 15 | 1 Peter 2:9–2:25 | Pilgrims; relating to governments |
+| 16 | 1 Peter 3:1–3:7 | Marriage |
+| 17 | 1 Peter 3:8–3:18 | Peace in the family and in life |
+| 18 | 1 Peter 3:19–4:10 | "Descended into hell"?; using God's gifts |
+| 19 | 1 Peter 4:11–5:8 | Persecution; shepherds of God's people |
+| 20 | 1 Peter 5:9–5:14; 2 Peter 1:1–1:4 | The adversary; background of 2 Peter |
+| 21 | 2 Peter 1:4–1:18 | Eight facets of growth; making our calling sure |
+| 22 | 2 Peter 1:19–2:11 | Prophecy; false prophets and teachers |
+| 23 | 2 Peter 2:12–3:7 | Empty promises; scoffers in the last days |
+| 24 | 2 Peter 3:8–3:18 | This world will pass; background of 1 John |
+| 25 | 1 John 1:1 | Background of 1, 2 and 3 John |
+| 26 | 1 John 1:2–1:10 | Fellowship; sins forgiven |
+| 27 | 1 John 2:1–2:15 | Keeping the commandments |
+| 28 | 1 John 2:16–2:29 | The spirit of Antichrist |
+| 29 | 1 John 3:1–3:13 | Living righteously |
+| 30 | 1 John 3:14–4:6 | Love and obedience; the spirit of error |
+| 31 | 1 John 4:7–5:5 | Godly love vs counterfeit love |
+| 32 | 1 John 5:6–5:21; 2 John 1:1–1:6 | Confidence in prayer; love as obedience |
+| 33 | 2 John 1:7–1:13; 3 John 1:1–1:14; Jude 1:1–1:25 | Wrong teachings; background of Jude; false teachers |
 
 ## Still needed
 
