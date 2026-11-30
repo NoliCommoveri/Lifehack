@@ -16,7 +16,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 8. **Insurance and tags link to her bills** (from the review): the car page shows her existing bills; it doesn't keep its own renewal reminders.
 9. **The car's page** (Jen, Nov 30, while C1 was built): **Coming up** stays full width; **Service history**, **About this car**, **Bills** and **Expenses** are tiles.
 
-**C1 built Nov 30 (version 0.36.0).**
+**C1 built Nov 30 (version 0.37.0).**
 
 ## What she'll be able to do
 
@@ -147,7 +147,7 @@ Encrypted and synced like her other records, one record per item so two phones n
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **C1** (built, 0.36.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
+| **C1** (built, 0.37.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
 | **C2** | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
 | **C3** | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
 
