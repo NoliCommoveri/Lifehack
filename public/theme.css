@@ -267,9 +267,6 @@ button.icard.warn > .ic { color: var(--amber); }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 0.4rem; }
 button.icard.biblebar { background: var(--tint-purple); border-color: transparent; }
 button.icard.biblebar > .ic { color: var(--accent-deep); }
-/* Two buttons side by side (Bible study: Log FI class or sermon, Log independent study): the words
-   shrink to fit a narrow screen and wrap only between words. */
-.grid2 > .btn.pair { font-size: min(var(--text-lg), 4.8vw); overflow-wrap: normal; padding-inline: 0.5rem; min-width: 0; }
 .bookgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; padding: 0.3rem 0 0.7rem; }
 .bookgrid > button, .bookgrid > div { min-height: var(--tap); min-width: 0; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); font: inherit; font-weight: 700; color: var(--ink); padding: 0.4rem 0.6rem; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 0.15rem; cursor: pointer; font-size: min(1rem, 4.4vw); overflow-wrap: normal; }
 /* Two across even with big text: the names shrink to fit the screen, never breaking mid-word ("1 Thessalonians"). */
@@ -403,7 +400,6 @@ html, body { overflow-x: clip; }
 @container (max-width: 16rem) {
   /* Tiles (Money, Work, Tithes, More): one under the other, as wide rows, icon on the left. */
   .tiles, .grid2 { grid-template-columns: 1fr; }
-  .grid2 > .btn.pair { font-size: var(--text-lg); } /* stacked: full size again */
   .tiles .tile { display: grid; grid-template-columns: auto 1fr; column-gap: 0.8rem; row-gap: 0.1rem; justify-items: start; align-content: center; text-align: left; min-height: var(--tap); padding: 0.6rem var(--pad); }
   .tiles .tile > .ic { grid-row: span 3; align-self: center; }
   .banktiles .tile > .ic { grid-row: span 2; }

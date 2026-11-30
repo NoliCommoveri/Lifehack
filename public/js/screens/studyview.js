@@ -61,17 +61,21 @@ const tileH = (to, ic, title, sub, tint) => `<button class="tile ${tint}" data-a
 export function bibleHtml(v, cx) {
   const m = cx.studied, n = bible.nextChapter(m), last = bible.lastStudied(m), tot = bible.totals(m);
   const mine = cx.entries.filter((e) => e.data.status !== 'planned').length;
+  const count = (k) => cx.entries.filter((e) => e.data.status !== 'planned' && e.data.kind === k).length;
   const heard = new Set(cx.entries.map((e) => e.data.speaker?.id).filter(Boolean)).size;
   return `<main class="screen">
     <section class="card stack"><p class="label">Log today’s study</p>
       ${last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
-      ${cx.canEdit ? `<div class="grid2"><button class="btn main pair" data-act="sNew" data-k="sermon">Log FI class or sermon</button><button class="btn main pair" data-act="sNew" data-k="own" data-b="${escH(n.book)}" data-c="${n.ch}">Log independent study</button></div>
+      ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
+      <button class="btn main" data-act="sNew" data-k="own" data-b="${escH(n.book)}" data-c="${n.ch}">Log independent study</button>
       <p class="muted small" style="margin:0">Next chapter: <strong>${escH(bible.chapterName(n.book, n.ch))}</strong>. Independent study starts with it, and you can change it.</p>` : ''}</section>
     <div class="tiles worktiles">
       ${tileH('bibleBooks', 'book', 'Books', `${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)} chapters`, 't-purple')}
       ${tileH('studyList', 'list', 'My study', mine ? `${mine} recorded` : 'Sermons, classes, yours', 't-teal')}
       ${tileH('studySpeakers', 'chat', 'Speakers', heard ? `${heard} heard` : 'Ministers and more', 't-yellow')}
       ${tileH('bibleProgress', 'check', 'Progress', `${tot.books} of 66 books`, 't-green')}
+      ${tileH('studySermons', 'mic', 'Sermons', count('sermon') ? `${count('sermon')} watched` : 'None yet', 't-purple')}
+      ${tileH('studyClasses', 'cap', 'FI classes', count('fi') ? `${count('fi')} watched` : 'None yet', 't-teal')}
     </div></main>`;
 }
 
@@ -106,14 +110,30 @@ export function booksHtml(v, cx) {
 }
 
 // My study: what she recorded, newest first, ten at a time; Earlier study folded into one strip.
+// My study (everything), or one kind: Sermons, FI classes. FI classes are grouped by class,
+// one strip each ("Fundamentals of Belief · sessions 1 to 4"), opening to its sessions.
 export function studyListHtml(v, cx) {
-  const list = sd.doneEntries(cx.entries, {}), shown = list.slice(0, v.listN || 10);
-  const earlier = sd.earlierEntries(cx.marks);
+  const all = sd.doneEntries(cx.entries, {}), list = v.kind ? all.filter((e) => e.data.kind === v.kind) : all, shown = list.slice(0, v.listN || 10);
+  const earlier = v.kind ? [] : sd.earlierEntries(cx.marks);
+  if (v.kind === 'fi') return classesHtml(v, cx, list);
   return `<main class="screen">
-    ${cx.canEdit ? `<div class="grid2"><button class="btn2 pair" data-act="sNew" data-k="sermon">Log FI class or sermon</button><button class="btn2 pair" data-act="sNew" data-k="own">Log independent study</button></div>` : ''}
-    ${list.length ? `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>` : '<section class="card"><p class="muted" style="margin:0">Nothing recorded yet. Sermons, FI classes and your own study show here, newest first.</p></section>'}
+    ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'own' ? 'own' : 'sermon'}">${icon('plus', 22)} ${v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : v.kind === 'own' ? 'Log independent study' : 'Log FI class or sermon'}</button>` : ''}
+    ${list.length ? `<section class="card">${shown.map((e) => entryRowHtml(e, cx)).join('')}${list.length > shown.length ? `<button class="btn2" data-act="studyMore">Show ${Math.min(10, list.length - shown.length)} more</button>` : ''}</section>` : `<section class="card"><p class="muted" style="margin:0">${v.kind === 'sermon' ? 'No sermons yet. Each one you watch shows here, newest first.' : 'Nothing recorded yet. Sermons, FI classes and your independent study show here, newest first.'}</p></section>`}
     ${earlier.length ? `<section class="card"><button class="evrow" data-act="studyEarlier" aria-expanded="${!!v.earlierOpen}"><span class="what">Earlier study<div class="muted small" style="font-weight:400">Chapters you marked before, in ${earlier.length} book${earlier.length === 1 ? '' : 's'}</div></span><span class="chev" style="transform:rotate(${v.earlierOpen ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
       ${v.earlierOpen ? `<div class="bookgrid">${earlier.map((e) => { const p = e.data.passages[0]; return bookTileH(p.book, bible.chaptersOf(p.book), { [p.book]: { chapters: p.chapters } }, 'bibleBook', sd.chaptersText(p.book, p.chapters)); }).join('')}</div>` : ''}</section>` : ''}</main>`;
+}
+
+function classesHtml(v, cx, list) {
+  const groups = new Map();
+  for (const e of list) { const k = e.data.course || 'FI class'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+  const sess = (es) => { const n = es.map((e) => e.data.session).filter((x) => x != null).sort((a, b) => a - b); return n.length ? (n.length === 1 ? `session ${n[0]}` : `sessions ${n.join(', ')}`) : `${es.length} watched`; };
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="fi">${icon('plus', 22)} Log an FI class</button>` : ''}
+    ${groups.size ? `<section class="card">${[...groups].map(([course, es]) => {
+      const open = v.courseOpen === course;
+      return `<button class="evrow" data-act="studyCourse" data-c="${escH(course)}" aria-expanded="${open}"><span class="what">${escH(course)}<div class="muted small" style="font-weight:400">${escH(sess(es))} · last ${escH(dayInTextH(cx, es[0].data.done))}</div></span><span class="chev" style="transform:rotate(${open ? '-90' : '90'}deg)">${icon('chevron')}</span></button>
+        ${open ? [...es].sort((a, b) => (a.data.session ?? 0) - (b.data.session ?? 0)).map((e) => entryRowHtml(e, cx)).join('') : ''}`;
+    }).join('')}</section>` : '<section class="card"><p class="muted" style="margin:0">No FI classes yet. Each class shows here with its sessions.</p></section>'}</main>`;
 }
 
 // Progress: the totals, each Testament and each part of the Bible.
@@ -367,7 +387,7 @@ async function takeOff(io, book, chs, kept = []) {
   return async () => { for (const [k, id, d] of back) await (k === 'mark' ? io.saveMark(id, d) : io.save('study', id, d)); };
 }
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const studyEditTaps = ['bibleCh', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove'];
 
@@ -381,6 +401,7 @@ export async function studyAct(act, d, io) {
     case 'bibleBook': v.book = d.b || null; v.ask = null; if (d.b) v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; io.go(d.b ? 'bibleBook' : 'bibleBooks'); return true;
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
+    case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;
     case 'studyEarlier': v.earlierOpen = !v.earlierOpen; io.render(); return true;
     case 'bibleCh': {
       const book = v.book, ch = Number(d.c), on = !(sd.studied(io.entries(), io.marks())[book]?.chapters || []).includes(ch);
@@ -415,11 +436,11 @@ export async function studyAct(act, d, io) {
     }
     case 'sAskNo': v.ask = null; io.render(); return true;
     // A sermon, an FI class or her own study.
-    case 'sNew': s.sForm = { ...newForm(d.k === 'own' ? 'own' : 'sermon', io.today()), back: s.screen === 'studyList' ? 'studyList' : 'bible' };
+    case 'sNew': s.sForm = { ...newForm(['own', 'fi'].includes(d.k) ? d.k : 'sermon', io.today()), back: ['studyList', 'studySermons', 'studyClasses'].includes(s.screen) ? s.screen : 'bible' };
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: ['studyList', 'bibleBook', 'studySpeaker'].includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker'].includes(s.screen) ? s.screen : 'bible' }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
     }
     case 'sKind': f.kind = d.k; if (d.k !== 'sermon') f.ui.askCong = false; io.render(); return true;
     case 'sPickCong': {
