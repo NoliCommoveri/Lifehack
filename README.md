@@ -262,7 +262,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **Next: Car session 3** (`docs/CAR-AND-PURCHASES-PLAN.md`): keep a big purchase or a car service straight from a card charge, with a one-time offer for charges of $300 or more. Then Holy Days H1 to H3.
+- **Next: Car session 3** (`docs/CAR-AND-PURCHASES-PLAN.md`, "C3 in detail", planned Dec 1, version 0.47.0): keep a big purchase or a car service straight from a card charge, with a one-time offer for charges of $300 or more. Then Holy Days H1 to H3.
 - **Her debit cards** (Jen, Dec 1): a place to add her debit cards, each tied to its bank account, kept apart from her credit cards so they never show with due dates, bills or Which card should I use?. Plan to be written with Jen first.
 - **The Haiku bill check** (`docs/WHICH-CARD-PLAN.md`): waits on Jen's privacy answer (on hold, Jen, Dec 1).
 - **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (all built Nov 30, versions 0.20.0 to 0.30.0; Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
