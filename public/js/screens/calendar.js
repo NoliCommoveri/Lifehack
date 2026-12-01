@@ -13,7 +13,7 @@ import { payList, usd, usd2 } from './money.js';
 import { range12, t12 } from './today.js';
 import { holyEvRow, holyOn } from './tithes.js';
 import { bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
-import { carCountOn, carRowsOn } from './car.js';
+import { carApptDone, carCountOn, carForLine, carLinkAsk, carLinkFor, carRowsOn } from './car.js';
 import * as expenses from '../core/expenses.js';
 import { fileBtn } from './files.js';
 import { holidayOn, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
@@ -25,7 +25,7 @@ const KIND_ICON = { appointment: 'heart', event: 'calendar', item: 'list' };
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[1];
 export async function loadEvents() { st.events = await store.all('events'); }
 export const evById = (id) => st.events.find((r) => r.id === id);
-async function putEvent(id, data) {
+export async function putEvent(id, data) {
   const newId = await store.put('events', data, id ? { id, date: data.date } : { date: data.date });
   const i = st.events.findIndex((r) => r.id === newId);
   if (i >= 0) st.events[i] = { ...st.events[i], data }; else st.events.push({ id: newId, table: 'events', date: data.date, data });
@@ -200,6 +200,7 @@ export function addHtml() {
     <p class="small muted">Adding on ${esc(longDate(st.addDate || today()))}. You can change the day next.</p>
     <button class="icard" data-act="addBirthday">${icon('gift', 28)}<div class="body"><div class="title">Birthday</div><div class="muted">Shows every year, with the age they turn</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="carAddService">${icon('car', 28)}<div class="body"><div class="title">Car service</div><div class="muted">An oil change, tires, a repair, with the receipt</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="buyAdd">${icon('washer', 28)}<div class="body"><div class="title">Big purchase</div><div class="muted">A fridge, a washer, a TV, with the warranty</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="cNew">${icon('box', 28)}<div class="body"><div class="title">Something I bought</div><div class="muted">Goes in My Collection, with photos</div></div><span class="chev">${icon('chevron')}</span></button>
     <button class="icard" data-act="dessertLogOpen">${icon('cake', 28)}<div class="body"><div class="title">Dessert delivered</div><div class="muted">A dessert you took next door</div></div><span class="chev">${icon('chevron')}</span></button>
     <p class="small muted">Bills and cards are added in More → Money.</p></main>`;
@@ -216,6 +217,7 @@ export function editHtml() {
   const reminds = REMINDS.map((r) => `<option value="${r.v ?? ''}" ${(r.v ?? null) === (d.remind ?? null) ? 'selected' : ''}>${esc(r.v === 1440 ? (d.time ? 'The day before, same time' : 'The day before, at 6 pm') : r.label)}</option>`).join('');
   const series = d.id && evById(d.id)?.data.repeat;
   return `<main class="screen">
+    ${d.car ? `<p class="muted" style="margin:0">For ${esc(carForLine(d.car, d.carReminder))}</p>` : ''}
     <label class="stack"><span class="label">What is it?</span><input id="title" class="input" value="${esc(d.title)}" autocomplete="off" placeholder="${esc(PLACEHOLDER[d.kind])}"></label>
     ${recent.length ? `<div class="chips">${recent.map((x) => `<button class="chip" data-act="pickTitle" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
     <section class="card stack"><p class="label">${series ? 'First day' : 'Which day?'}</p><div class="row">${days}</div>
@@ -245,8 +247,11 @@ async function saveDraft() {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return set({ msg: 'Pick a day first.' });
   const old = d.id ? evById(d.id)?.data : null;
   const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: keepUntil(REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, old, d.repeat), notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
-    where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '' };
+    where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '',
+    ...(d.car ? { car: d.car, carReminder: d.carReminder || '' } : {}) }; // made from a car reminder (C2)
   const id = await putEvent(d.id, data);
+  // "Is this for your car?" once, for a new appointment with a shop she's had car service from (C2).
+  st.carLinkAsk = !old && !data.car && data.kind === 'appointment' ? carLinkFor(id, data.contactId) : null;
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
   toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
   remindersChanged();
@@ -263,6 +268,7 @@ export function eventHtml() {
     <div class="line"><span>Repeats</span><strong>${esc(repeatLabel(ev.repeat))}</strong></div>
     ${pushReady() && ev.remind != null ? `<div class="line"><span>Reminder</span><strong>${esc(REMINDS.find((x) => x.v === ev.remind)?.label || '')}</strong></div>` : ''}
     ${ev.movedFrom ? `<div class="line"><span>Moved from</span><strong>${esc(shortDay(ev.movedFrom))}</strong></div>` : ''}
+    ${ev.car ? `<div class="line"><span>For</span><strong>${esc(carForLine(ev.car, ev.carReminder))}</strong></div>` : ''}
     ${ev.notes ? `<div class="line" style="display:block"><div class="label">Notes</div><div style="white-space:pre-wrap">${esc(ev.notes)}</div></div>` : ''}
     ${status !== 'planned' ? `<div><span class="pill ${status === 'done' ? 'paid' : 'due'}">${status === 'done' ? 'Done' : 'Cancelled'}</span></div>` : ''}</section>`;
   const who = contactById(ev.contactId) ? contactCardHtml(contactById(ev.contactId), { open: true }) : '';
@@ -345,6 +351,13 @@ export async function calendarAction(act, b) {
       const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
       const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
       await putEvent(r.id, mark(before, date, status));
+      // A car appointment that happened opens Log service, filled in (C2); the car's reminder books the next one.
+      if (status === 'done' && before.car) {
+        remindersChanged();
+        offerUndo(`${before.title}: done.`, async () => { await putEvent(r.id, before); remindersChanged(); });
+        carApptDone({ id: r.id, date, car: before.car, carReminder: before.carReminder || '', contactId: before.contactId || null });
+        return true;
+      }
       if (status === 'done' && before.kind === 'appointment' && !before.repeat && st.screen === 'today') st.offerNext = { kind: before.kind, title: before.title, time: before.time, remind: before.remind ?? null, notes: before.notes || '', contactId: before.contactId || null };
       remindersChanged();
       if (status === 'planned') return render(), true;
@@ -428,7 +441,7 @@ export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadEvents,
   screens: {
-    calendar: { tab: 'calendar', draw: () => withMenu('Calendar', 'calendar', calendarHtml()) },
+    calendar: { tab: 'calendar', draw: () => withMenu('Calendar', 'calendar', calendarHtml().replace('<main class="screen">', () => '<main class="screen">' + carLinkAsk())) },
     add: { tab: 'add', draw: () => withMenu('Add', 'plus', addHtml()) },
     edit: { tab: 'add', draw: () => withMenu(st.draft.id ? 'Change' : 'Add ' + kindOf(st.draft.kind).label.toLowerCase(), 'plus', editHtml(), st.draft.id ? 'event' : 'add') },
     event: { tab: 'calendar', draw: () => withMenu(kindOf(evById(st.occ?.id)?.data.kind).label, 'calendar', eventHtml(), st.moving ? null : st.eventBack || 'calendar') },

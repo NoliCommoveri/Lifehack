@@ -3,7 +3,9 @@
 //
 // expenses: { eventId, date, title, kind, amount, note, file: null | { id, kind: 'photo' | 'pdf' }, env? }   (title: the item's name then)
 // A car service's cost (Phase 12) is an expense too: { carId, carService, date, title, kind: 'Car', amount, note, file, env? },
-// with no eventId; Spending groups it under the car's name.
+// with no eventId; Spending groups it under the car's name. A service logged from a shop appointment (C2)
+// also has eventId, so it shows on that day's appointment, but it's counted once, under the car.
+// A big purchase's price (C2): { purchase, date, title, kind: 'Big purchase', amount, note, file, env? }, under Big purchases.
 // env (session 7, Paid with): the envelope it was paid from. That envelope has a take-out line with
 // the id expMoveId(expense id), so changing or deleting the expense finds it.
 // Second tithe expenses (Phase 5) show here too, by holy day, with the part from her own money.
@@ -35,7 +37,9 @@ export function spendingByEvent(expenses, titheExpenses = [], { holyName = (id) 
   };
   // A car's service costs (Phase 12) are one group under the car's name.
   for (const r of expenses) if (r.data.carId) add('car:' + r.data.carId, carName(r.data.carId), { id: r.id, date: r.data.date, kind: r.data.title.split(' · ').slice(1).join(' · ') || 'Car', amount: r.data.amount, note: r.data.note, file: r.data.file || null, own: 0 });
-  for (const r of expenses.filter((x) => !x.data.carId)) add('ev:' + r.data.eventId, r.data.title, { id: r.id, date: r.data.date, kind: r.data.kind, amount: r.data.amount, note: r.data.note, file: r.data.file || null, own: 0 });
+  // Big purchases (C2) are one group.
+  for (const r of expenses) if (r.data.purchase) add('buy', 'Big purchases', { id: r.id, date: r.data.date, kind: r.data.title, amount: r.data.amount, note: r.data.note || '', file: r.data.file || null, env: r.data.env || '', own: 0 });
+  for (const r of expenses.filter((x) => !x.data.carId && !x.data.purchase)) add('ev:' + r.data.eventId, r.data.title, { id: r.id, date: r.data.date, kind: r.data.kind, amount: r.data.amount, note: r.data.note, file: r.data.file || null, own: 0 });
   for (const r of titheExpenses) {
     const key = groupOf(r.data.holyDayId);
     add('holy:' + key, holyName(r.data.holyDayId), { id: r.id, date: r.data.date, kind: 'Second tithe', amount: r.data.amount, note: r.data.note || '', file: r.data.file || null, own: r2(r.data.over || 0), tithe: true });

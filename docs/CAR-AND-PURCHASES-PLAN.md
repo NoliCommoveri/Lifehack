@@ -16,7 +16,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 8. **Insurance and tags link to her bills** (from the review): the car page shows her existing bills; it doesn't keep its own renewal reminders.
 9. **The car's page** (Jen, Nov 30, while C1 was built): **Coming up** stays full width; **Service history**, **About this car**, **Bills** and **Expenses** are tiles.
 
-**C1 built Nov 30 (version 0.37.0).**
+**C1 built Nov 30 (version 0.37.0). C2 built Dec 1 (version 0.38.0).**
 
 ## What she'll be able to do
 
@@ -134,11 +134,11 @@ Bank balances (Phase 9) already give her phones each account's last 10 charges, 
 Encrypted and synced like her other records, one record per item so two phones never clash, and no Worker change, migration or setup:
 
 - `cars` `{ name, year, make, model, color, plate, vin, tires, oil, wipers, battery, bought, from, price, paidWith, insurer: { company, policy, phone }, billIds: [..], gone }`
-- `car_service` `{ car, what: [..], on, miles, where: { contactId } | { text }, cost, env, file, note }` (C2 adds `apptId`, C3 adds `tx`). The car's mileage is the latest service's miles; no separate mileage records (Jen: date only).
-- `car_reminders` `{ car, what, months, from, notice, push, snoozedTo, stopped }` (C2 adds `apptId`)
-- `purchase` `{ what, kind, brand, model, serial, bought, boughtYearOnly, from, price, paidWith, env, tx, warranty: { months | ends }, plans: [{ company, number, phone, ends, cost }], photos, manual, note, remind, gone }`
+- `car_service` `{ car, what: [..], on, miles, where: { contactId } | { text }, cost, env, file, note }` (C2 added `apptId`, C3 adds `tx`). The car's mileage is the latest service's miles; no separate mileage records (Jen: date only).
+- `car_reminders` `{ car, what, months, from, notice, push, snoozedTo, stopped }` ("Booked" is worked out from the calendar, so it has no `apptId`)
+- `purchases` (built in C2, see "C2 in detail"; C3 adds `tx`)
 - **Expenses**: a car service or purchase with a cost saves an `expenses` record `{ kind: 'Car' | 'Big purchase', date, title, amount, env?, from: { carService | purchase: id } }` with no `eventId`; Spending groups these by kind and month instead of by calendar item. Its envelope line uses `expMoveId` as calendar expenses do. A service logged from a shop appointment also sets `eventId` and `date`, so it shows under that appointment's day too, counted once.
-- **Appointments** made from a reminder are ordinary calendar `events` (kind `appointment`) with `carReminder: id`; the reminder keeps `apptId`.
+- **Appointments** made from a reminder are ordinary calendar `events` (kind `appointment`) with `car` and `carReminder: id`; the reminder itself stores nothing about it.
 - `tx` is the saved copy of the linked charge: `{ key, day, amount, name, account }`, and its `key` is claimed like a bill payment's (6b). The "never ask again" list for the $300 offer is its own record per charge (`purchaseOfferSeen { key }`), so two phones agree.
 
 **Data-loss rules.** Removing a car asks first and says how many services go with it; **Gone** is offered first. Removing a service or purchase removes its expense and envelope line with it, with Undo. Each service and reminder is its own record, so adding them on two phones at once never loses one. A purchase's photos and plans are merged when two phones save the same purchase, the way a bill's payments are (Phase 7½, step 7), so a photo added on one phone isn't dropped by a change on the other. The bank copy on a purchase is never refreshed from the bank after it's saved.
@@ -148,10 +148,41 @@ Encrypted and synced like her other records, one record per item so two phones n
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
 | **C1** (built, 0.37.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
-| **C2** | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
+| **C2** (built, 0.38.0) | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
 | **C3** | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
 
 Nothing for Jen to do but merge each pull request.
+
+## C2 in detail (planned and built Dec 1)
+
+What C2 adds, screen by screen, and the choices made where the plan above left room. Built into the prototype and the app in the same pull request (#45, with C1).
+
+**Shop appointments**
+
+- A reminder's page gets **Make an appointment** (above **Done: log it**). The car page's Coming up gets **+ Shop appointment** beside **+ Add a reminder**.
+- It opens the calendar's usual Appointment form (the app's form; the prototype's Add steps), filled in: what's due as the title, the shop she used last as **Who with?** (a typed shop she never added to Contacts is left for her to pick), the due day (today if it's past due), the usual 2 hours' reminder. She picks the time and saves.
+- While it's booked, the reminder shows **Booked: Tue 12/08 at 9:00 am** on the car page and on its own page (with **See the appointment**), and it isn't on Today, isn't a due row on the calendar (the appointment is) and sends no phone reminder of its own. More's Car tile says "Oil change booked Tue 12/08".
+- **Booked** is worked out from the calendar, never stored twice: an appointment that points at the reminder and isn't done or cancelled. So moving it moves "Booked"; cancelling or deleting it puts the reminder back to due. (The reminder record needs no `apptId`; the appointment carries `car` and `carReminder`.)
+- **Did it happen? Yes** (on Today the next morning) or **Done** on the appointment's page marks it done and opens **Log service** filled in: the car, the shop, the appointment's day, what was due. Saving resets the reminder and the cost shows on the appointment's page too (counted once in Spending, under the car). **Cancel** on that form leaves the appointment done and the reminder due. "Put the next one on your calendar?" isn't offered for car appointments: the reminder does that.
+- **Is this for your car?** Right after she saves an appointment with a shop from her service history (not one made from a reminder), a card asks once: her car's reminders that aren't booked as choices ("Oil change", "Tire rotation"), **Something else** (or **Yes** when there are none) and **No thanks**. Picking one links it as if it had been made from that reminder.
+
+**Big purchases**
+
+- **More → Big purchases** (its own tile after Car, a new appliance icon, since My Collection has the box). The tile says what needs her ("Dishwasher warranty ends in 30 days"), or how many she keeps.
+- **Add → Big purchase** opens the same form.
+- **The page:** a strip only when a warranty is ending, **+ Add a big purchase**, a search box (its own), then her things grouped by Kind (only kinds she's used, "Other" for none), newest first: "Fridge · Lowe's · 03/2025 · covered until 03/2027". **Gone** ones fold under **Gone** at the bottom.
+- **The form starts small:** What, Bought on (or **I don't remember**, which keeps just a year, or nothing), Serial number, then **More details**: Kind, Brand, Model, From (stores she's used come up as she types), Price, Paid with (her cards and accounts, each envelope, Check, Don't remember), Maker's warranty (1, 2 or 3 years, or an end date), **+ Extended warranty or protection plan** (company, plan number, phone, end date, cost; more than one), photos (the item, the receipt, the label; any number), the manual (a link, or a PDF kept with it), a note, and **Tell me before a warranty ends** (on). **Save** and **Save and add another**.
+- **Its page:** everything she typed, with **Copy** on model and serial, **Call** on a plan's phone, each photo and the manual with **See it**, "Covered until 03/03/2028" or "Warranty ended". **Change**, **Gone** (sold, broke, given away; the day) or **I still have it**, and **Remove** (asks first).
+- **The price is an expense** when she bought it in the last 60 days (with a full date): kind **Big purchase**, in Money → Spending under **Big purchases**, and out of the envelope she paid from. A plan's cost is added to it. Older things are records only.
+- **Warranty ending:** from 30 days before the maker's warranty or a plan ends, Today shows "Your dishwasher's warranty ends 03/03/2027. Anything you'd like looked at before then?" with **OK** and **No thanks**, once for each end date. A phone reminder at 9 am that day says only "A warranty is ending soon".
+- **Two phones:** each purchase is one record; its photos and plans are merged item by item when two phones change it at once, as a bill's payments are.
+
+**Records added or changed in C2** (encrypted and synced, no Worker change or migration):
+
+- `purchases` `{ what, kind, brand, model, serial, bought, boughtYear, from, price, paidWith, env, warranty: { months } | { ends } | null, plans: [{ id, company, number, phone, ends, cost }], photos: [{ id, kind, what }], manual: { url } | { file } | null, note, remind, told: [date], gone, goneHow }`
+- `car_service` gains `apptId` (the appointment it came from); its expense then also has `eventId`.
+- Calendar `events` made for the car have `car` and `carReminder` (a reminder id, or '' for "Just the car").
+- Expenses from a purchase: `{ purchase: id, date, title, kind: 'Big purchase', amount, env? }`.
 
 ## Open questions for Jen
 

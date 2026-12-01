@@ -10,6 +10,7 @@ import * as store from '../core/store.js';
 import { buildReminders } from '../core/reminders.js';
 import * as meds from '../core/meds.js';
 import { carPushes, carTile } from './car.js';
+import { buyPushes, buyTileLine } from './purchases.js';
 import * as birthdays from '../core/birthdays.js';
 import * as account from '../core/account.js';
 import * as activity from '../core/activity.js';
@@ -134,7 +135,7 @@ export function remindersChanged() {
 export async function uploadReminders(force = false) {
   if (!pushReady() || !store.isUnlocked()) return;
   const tz = st.settings.home.timeZone;
-  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
+  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
   await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
@@ -386,6 +387,8 @@ function depositsFormHtml(d) {
 // ---- More: every part of Lifehack as tiles, the most used first; Settings last ----
 // Car (Jen, Nov 30: its own tile): what's coming up, or the car's name.
 const carTileHtml = () => `<button class="tile t-teal" data-act="go" data-to="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTile())}</span></button>`;
+// Big purchases (C2, its own tile): a warranty ending, or how many she keeps.
+const buyTileHtml = () => `<button class="tile t-yellow" data-act="go" data-to="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTileLine())}</span></button>`;
 export function moreHtml() {
   const tile = (to, ic, t, tint, soon) => `<button class="tile ${tint}" ${soon ? `data-act="soon" data-what="${esc(soon)}"` : `data-act="go" data-to="${to}"`}>${icon(ic, 34)}${t}</button>`;
   return `<main class="screen">
@@ -395,6 +398,7 @@ export function moreHtml() {
       ${tile('tithes', 'tithe', 'Tithes', 't-green')}${tile('bible', 'book', 'Bible study', 't-purple')}
       ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('birthdays', 'gift', 'Birthdays', 't-yellow')}
       ${tile('coll', 'box', 'My Collection', 't-green')}${carTileHtml()}
+      ${buyTileHtml()}
     </div>
     <button class="tile settingstile" data-act="go" data-to="settings">${icon('gear', 30)}Settings</button>
   </main>`;

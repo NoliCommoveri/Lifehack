@@ -111,6 +111,7 @@ await storeM.openSession(await newHouseholdKey(), createClock('phone'));
 router.tab = () => null;
 router.draw = () => '';
 test.after(() => clearTimeout(st.undoT));
+st.settings = { home: { timeZone: 'America/New_York' } }; // today() in her time zone, as reset() sets it
 const T = today();
 const tap = (act, data = {}) => car.section.taps[act]({ dataset: data });
 const io = car.carIo;

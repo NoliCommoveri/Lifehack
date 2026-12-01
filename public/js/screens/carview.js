@@ -20,10 +20,14 @@
 //   io.newBill(name, carId)  io.openBill(id)  io.openSpending()  io.copy(text)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn, files)  io.confirm(text)
 //   io.today()  io.dayLabel(iso)  io.canEdit()  io.changed() (her reminders changed: send the pushes)
+// Shop appointments (C2):
+//   io.appts()            her car appointments, one per occurrence [{ id, date, time, status, car, carReminder, contactId }]
+//   io.newAppt({ title, contactId, date, car, carReminder })   opens the calendar's Appointment form, filled in
+//   io.openAppt(id, date) opens an appointment     io.linkAppt(id, car, carReminder) points one at the car
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
 // other files it builds in.
 import * as cc from '../core/car.js';
-import { addDays, mdy } from '../core/dates.js';
+import { addDays, mdy, shortDate } from '../core/dates.js';
 import { icon } from '../icons.js';
 
 const escC = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -37,7 +41,7 @@ const lowFirst = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1)
 // What the screens read, worked out once per draw.
 export function carCx(io) {
   const cars = io.cars(), services = io.services(), today = io.today();
-  const live = cc.liveCars(cars), list = cc.remindersOf(io.reminders(), services, today);
+  const live = cc.liveCars(cars), list = cc.remindersOf(io.reminders(), services, today, null, io.appts ? io.appts() : []);
   const liveIds = new Set(live.map((r) => r.id));
   return { cars, live, past: cc.pastCars(cars), services, list, onList: list.filter((x) => liveIds.has(x.rem.car)), expenses: io.expenses(), today, canEdit: io.canEdit() };
 }
@@ -52,6 +56,7 @@ const whereName = (io, w) => (w?.contactId ? io.contactName(w.contactId) || 'A s
 // "Oil change in 12 days", or the car's name.
 export function carTileText(cx) {
   const x = cx.onList[0];
+  if (x?.booked) return `${x.rem.what} booked ${shortDate(x.booked.date).slice(0, 9)}`;
   if (x) return `${x.rem.what} ${x.days < 0 ? 'was due' : x.days === 0 ? 'today' : x.days === 1 ? 'tomorrow' : `in ${x.days} days`}`;
   return cx.live[0]?.data.name || 'Add your car';
 }
@@ -95,9 +100,9 @@ export function carPageHtml(io, cx) {
       <div class="row"><button class="btn2" data-act="carAskOther">Pick it myself</button><button class="btn2" data-act="carAskNo">No thanks</button></div></section>` : ''}
     ${cx.canEdit && !c.gone ? `<button class="btn main" data-act="svcNew" data-car="${escC(r.id)}">${icon('plus', 24)} Log service</button>` : ''}
     <section class="card"><p class="label">Coming up</p>
-      ${rems.length ? rems.map((x) => `<button class="evrow" data-act="carRemOpen" data-id="${escC(x.id)}"><span class="what">${escC(x.rem.what)}<div class="small${x.days < 0 ? ' bad' : ' muted'}" style="font-weight:400">${escC(cc.dueText(x))}</div></span>${chev()}</button>`).join('')
+      ${rems.length ? rems.map((x) => `<button class="evrow" data-act="carRemOpen" data-id="${escC(x.id)}"><span class="what">${escC(x.rem.what)}<div class="small${x.booked ? ' ok' : x.days < 0 ? ' bad' : ' muted'}" style="font-weight:400">${escC(x.booked ? cc.bookedText(x.booked) : cc.dueText(x))}</div></span>${chev()}</button>`).join('')
         : '<p class="muted" style="margin:0">No reminders yet.</p>'}
-      ${cx.canEdit && !c.gone ? `<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="remNew" data-car="${escC(r.id)}">+ Add a reminder</button>` : ''}</section>
+      ${cx.canEdit && !c.gone ? `<div class="row" style="margin-top:0.6rem"><button class="btn2" data-act="remNew" data-car="${escC(r.id)}">+ Add a reminder</button><button class="btn2" data-act="carApptNew" data-car="${escC(r.id)}">+ Shop appointment</button></div>` : ''}</section>
     <div class="tiles moneytiles">
       ${carTile('data-act="carHistory"', 'list', 'Service history', svc.length ? `${svc.length} logged · last ${mdy(svc[0].data.on)}` : 'Nothing yet', 't-green')}
       ${carTile('data-act="carAbout"', 'car', 'About this car', c.plate ? `Plate ${escC(c.plate)}` : 'Plate, VIN, tires, oil', 't-teal')}
@@ -189,11 +194,11 @@ export function carEditHtml(io) {
 
 // ---------- Log service ----------
 export function newSvcForm(carId, today, what = [], back = 'car') {
-  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back };
+  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back, apptId: '' };
 }
 export function svcFormFrom(r, io, back) {
   const d = r.data;
-  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back };
+  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '' };
 }
 export function svcEditHtml(io) {
   const f = io.st.svcForm, cx = carCx(io);
@@ -206,7 +211,9 @@ export function svcEditHtml(io) {
   // Changing one paid from this envelope: what it already took out counts as back in it (it's replaced on Save).
   const was = f.id ? cx.expenses.find((r) => r.id === cc.carExpenseId(f.id)) : null, back = env && was?.data.env === env.id ? was.data.amount : 0;
   const car = carById(cx, f.car);
+  const appt = f.apptId ? (io.appts ? io.appts() : []).find((a) => a.id === f.apptId) : null;
   return `<main class="screen">${car && cx.cars.length > 1 ? `<p class="muted" style="margin:0">${escC(car.data.name)}</p>` : ''}
+    ${f.apptId && !f.id ? `<p class="ok" style="margin:0">From your appointment${appt ? ` on ${escC(mdy(appt.date))}` : ''}. Add the miles, the cost and the receipt if you have them.</p>` : ''}
     <section class="card stack"><p class="label" style="margin:0">What was done?</p>
       <div class="chips">${whats.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="${f.what.includes(w)}">${escC(w)}</button>`).join('')}</div>
       <div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div></section>
@@ -241,8 +248,12 @@ export function carRemHtml(io, cx) {
       <div class="kv"><span>How often</span><span>${escC(cc.carEveryText(r.months))}</span></div>
       <div class="kv"><span>${last ? 'Last done' : 'Counting from'}</span><span>${escC(mdy(last || r.from))}</span></div>
       <div class="kv"><span>Remind me</span><span>${escC(notice)}${r.push === false ? '' : ', on my phone too'}</span></div>
-      ${r.snoozedTo && r.snoozedTo > cx.today ? `<div class="kv"><span>Not now</span><span>Asks again ${escC(mdy(r.snoozedTo))}</span></div>` : ''}</section>
-    ${cx.canEdit ? `<button class="btn main" data-act="carRemDone" data-id="${escC(x.id)}">Done: log it</button>
+      ${r.snoozedTo && r.snoozedTo > cx.today && !x.booked ? `<div class="kv"><span>Not now</span><span>Asks again ${escC(mdy(r.snoozedTo))}</span></div>` : ''}</section>
+    ${x.booked ? `<section class="card stack"><p class="ok" style="margin:0"><strong>${escC(cc.bookedText(x.booked))}</strong></p>${x.booked.contactId && io.contactName(x.booked.contactId) ? `<p class="muted" style="margin:0">At ${escC(io.contactName(x.booked.contactId))}</p>` : ''}
+      <button class="btn2" data-act="carApptOpen" data-id="${escC(x.booked.id)}" data-d="${escC(x.booked.date)}">See the appointment</button>
+      <span class="muted small">It won’t remind you on Today while it’s booked. Moving or cancelling the appointment puts this back.</span></section>`
+    : cx.canEdit && cx.live.some((c) => c.id === r.car) ? `<button class="btn main" data-act="carAppt" data-id="${escC(x.id)}">${icon('calendar', 24)} Make an appointment</button>` : ''}
+    ${cx.canEdit ? `<button class="${x.booked ? 'btn main' : 'btn2'}" data-act="carRemDone" data-id="${escC(x.id)}">Done: log it</button>
       <div class="acts"><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button><button class="btn2" data-act="remChange" data-id="${escC(x.id)}">Change</button></div>
       <button class="btn2" data-act="remStop" data-id="${escC(x.id)}">Stop reminding me</button>` : ''}</main>`;
 }
@@ -332,9 +343,9 @@ export function carInput(e, io) {
 export const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
   'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
-  'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService'];
+  'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const carEditTaps = ['carNew', 'carChange', 'carSave', 'carGone', 'carBackOn', 'carRemove', 'svcNew', 'svcSave', 'svcRemove', 'svcPhoto', 'carAskYes', 'carAskOther', 'remNew', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remSave', 'carBillTick', 'carBillNew', 'carAddService'];
+export const carEditTaps = ['carNew', 'carChange', 'carSave', 'carGone', 'carBackOn', 'carRemove', 'svcNew', 'svcSave', 'svcRemove', 'svcPhoto', 'carAskYes', 'carAskOther', 'remNew', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remSave', 'carBillTick', 'carBillNew', 'carAddService', 'carAppt', 'carApptNew', 'carLinkPick'];
 
 // After a service is saved: what was done that has no reminder yet, to offer one (once).
 const ASKABLE = new Set(['Oil change', 'Tire rotation', 'Inspection', 'Battery', 'Brakes', 'New tires']);
@@ -513,6 +524,25 @@ export async function carAct(act, d, io) {
       return true;
     }
 
+    // ---- shop appointments (C2) ----
+    case 'carAppt': {
+      const x = cx().list.find((y) => y.id === d.id); if (!x) return true;
+      io.newAppt({ title: x.rem.what, contactId: lastShop(io, x.rem.car, x.rem.what), date: cc.apptDay(x.due, io.today()), car: x.rem.car, carReminder: x.id });
+      return true;
+    }
+    case 'carApptNew': { const id = d.car || s.carId; io.newAppt({ title: '', contactId: lastShop(io, id, ''), date: io.today(), car: id, carReminder: '' }); return true; }
+    case 'carApptOpen': io.openAppt(d.id, d.d); return true;
+    case 'carLinkPick': {
+      const a = s.carLinkAsk; if (!a) return true;
+      s.carLinkAsk = null;
+      const rem = d.r ? io.reminders().find((x) => x.id === d.r) : null;
+      await io.linkAppt(a.id, rem ? rem.data.car : a.car, rem ? rem.id : '');
+      io.changed(); io.render();
+      io.toast(rem ? `Linked to ${lowFirst(rem.data.what)}. When it’s done, you can log it.` : 'Linked to your car. When it’s done, you can log it.');
+      return true;
+    }
+    case 'carLinkNo': s.carLinkAsk = null; io.render(); return true;
+
     // ---- bills ----
     case 'carBills': io.go('carBills'); return true;
     case 'carBillTick': {
@@ -530,4 +560,47 @@ export async function carBillSaved(io, carId, billId) {
   const r = io.cars().find((x) => x.id === carId);
   if (!r || r.data.billIds.includes(billId)) return;
   await io.save('cars', r.id, { ...r.data, billIds: [...r.data.billIds, billId] });
+}
+
+// ---------- shop appointments (C2) ----------
+// The shop she used last for this (or for anything on this car), if it's one of her contacts.
+function lastShop(io, carId, what) {
+  const svc = cc.servicesOf(io.services(), carId), mine = what ? svc.filter((r) => r.data.what.includes(what)) : [];
+  for (const list of [mine, svc]) { const w = cc.shopsUsed(list).find((x) => x.contactId && io.contactName(x.contactId)); if (w) return w.contactId; }
+  return null;
+}
+// A car appointment that happened ("Did it happen? Yes", or Done on it): Log service, filled in
+// with the car, the shop, the day and what was due. Cancel leaves the appointment done.
+// appt: { id, date, car, carReminder, contactId }
+export function carApptLog(io, appt) {
+  const s = io.st, car = io.cars().find((r) => r.id === appt.car && !r.data.gone) || cc.liveCars(io.cars())[0];
+  if (!car) return false;
+  const rem = appt.carReminder ? io.reminders().find((x) => x.id === appt.carReminder) : null;
+  const f = newSvcForm(car.id, io.today(), rem ? [rem.data.what] : [], 'car');
+  f.on = appt.date <= io.today() ? appt.date : io.today();
+  if (appt.contactId && io.contactName(appt.contactId)) f.where = { contactId: appt.contactId };
+  f.apptId = appt.id;
+  s.carId = car.id; s.svcForm = f; s.carMsg = '';
+  io.go('carSvc');
+  return true;
+}
+// "Is this for your car?" (once, right after she saves an appointment with a shop she's had car
+// service from). True if it should be asked: she has a car, and the contact is one of its shops.
+export function carLinkWanted(io, contactId) {
+  if (!contactId) return null;
+  const live = cc.liveCars(io.cars());
+  if (!live.length) return null;
+  const used = cc.shopsUsed(io.services().filter((r) => live.some((c) => c.id === r.data.car)));
+  if (!used.some((w) => w.contactId === contactId)) return null;
+  const svc = io.services().filter((r) => r.data.where?.contactId === contactId).sort((a, b) => b.data.on.localeCompare(a.data.on))[0];
+  return live.find((c) => c.id === svc?.data.car)?.id || live[0].id;
+}
+export function carLinkAskHtml(io) {
+  const a = io.st.carLinkAsk; if (!a) return '';
+  const cx = carCx(io), car = carById(cx, a.car);
+  const rems = cx.list.filter((x) => x.rem.car === a.car && !x.booked);
+  return `<section class="card note stack" style="margin-top:0"><strong>Is this for ${escC(car?.data.name || 'your car')}?</strong>
+    <span class="small">Then “Did it happen?” opens Log service for it.</span>
+    <div class="chips">${rems.map((x) => `<button class="chip" data-act="carLinkPick" data-r="${escC(x.id)}">${escC(x.rem.what)}</button>`).join('')}<button class="chip" data-act="carLinkPick" data-r="">${rems.length ? 'Something else' : 'Yes'}</button></div>
+    <button class="btn2" data-act="carLinkNo">No thanks</button></section>`;
 }

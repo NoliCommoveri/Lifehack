@@ -49,6 +49,7 @@ const TYPES = [
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
   { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
   { name: 'Car service', ic: 'car', tint: 't-green', reasons: null }, // Car (session C1)
+  { name: 'Big purchase', ic: 'washer', tint: 't-yellow', reasons: null }, // Big purchases (session C2)
 ];
 // Bible study: the books, chapters and next-chapter rule are the app's own (js/core/bible.js, built in).
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
@@ -246,7 +247,7 @@ function itemsOn(iso) {
   if (hol) out.push({ time: '', title: hol.name, sub: 'Company holiday', kind: 'work', iso });
   else if (off.some((u) => u.full)) out.push({ time: '', title: 'Time off', sub: hrs(off.reduce((s, u) => s + u.hours, 0)), kind: 'work', iso });
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work', iso });
-  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e)].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
+  for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e), e.car ? 'For ' + (st.cars.find((c) => c.id === e.car)?.data.name || 'your car') : ''].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length && !(o.swaps || []).includes(iso) && !(o.skips || []).includes(iso)) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own', own: o, iso });
   for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
   for (const b of st.bills) if (!b.paid && !owesNothing(b) && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
@@ -340,6 +341,7 @@ S.today = () => {
     ${installCard()}
     ${askCard()}
     ${carTodayHtml(carCx(carIo))}
+    ${buyTodayHtml(buyIo)}
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
@@ -373,7 +375,7 @@ function installCard() {
 
 // "Did this appointment happen?" the morning after (Fix 9), and the offer to book the next one.
 function askCard() {
-  const past = st.events.filter((e) => e.date < TODAY && e.date >= addDays(TODAY, -14) && CONTACTS[e.who]?.kind === 'Doctor' && !st.marks[e.id]);
+  const past = st.events.filter((e) => e.date < TODAY && e.date >= addDays(TODAY, -14) && (CONTACTS[e.who]?.kind === 'Doctor' || e.car) && !st.marks[e.id]);
   const cards = past.slice(0, 2).map((e) => `<section class="card note stack" style="margin-top:0">
       <div><strong>Did this appointment happen?</strong><div>${esc(e.who)} · ${esc(e.reason)}</div><div class="small">${esc(dayName(e.date))} · ${esc(t12(e.time))}</div></div>
       <div class="acts"><button class="btn" data-act="askYes" data-id="${e.id}">Yes</button><button class="btn2" data-act="askMoved" data-id="${e.id}">Moved it</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${e.id}">Cancelled</button></div></section>`).join('');
@@ -481,6 +483,14 @@ const carIo = {
   newBill(name, carId) { st.bdraft = { name, amt: '', every: name === 'Tag renewal' ? 'Every year' : name === 'Car insurance' ? 'Every 6 months' : 'Every month', due: TODAY, acct: 'b', back: 'car', forCar: carId }; go('billEdit'); },
   openBill(id) { const b = st.bills.find((x) => x.id === id); if (b) { st.bdraft = { ...b, back: 'car' }; go('billEdit'); } },
   openSpending: () => go('spending', { spendOpen: 'car:' + (currentCar(carIo, carCx(carIo))?.id || '') }),
+  // Shop appointments (C2): the prototype's calendar items for the car, and its Add steps.
+  appts: () => st.events.filter((e) => e.car).map((e) => ({ id: e.id, date: e.date, time: e.time, status: st.marks[e.id] || 'planned', car: e.car, carReminder: e.carReminder || '', contactId: e.who })),
+  newAppt({ title, contactId, date, car, carReminder }) {
+    st.add = { step: contactId ? (title ? 3 : 2) : 1, type: 'Home upkeep', who: contactId || '', reason: title, day: date, car, carReminder, taps: 1 };
+    go('add');
+  },
+  openAppt(id, date) { st.sel = date; st.calMonth = date.slice(0, 7); st.calView = 'month'; go('calendar'); },
+  async linkAppt(id, car, carReminder) { const e = st.events.find((x) => x.id === id); if (e) { e.car = car; e.carReminder = carReminder; } },
   copy: () => toast('Copied.'),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   confirm: (t) => confirm(t), today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso)), canEdit: () => true, changed: () => {},
@@ -495,6 +505,54 @@ S.carSpent = () => shell('Expenses', 'car', carSpentHtml(carIo, carCx(carIo)), '
 S.carRem = () => shell('Reminder', 'car', carRemHtml(carIo, carCx(carIo)), 'car');
 S.carRemEdit = () => shell(st.remForm?.id ? 'Change reminder' : 'Add a reminder', 'car', remEditHtml(carIo), st.remForm?.back || 'car');
 S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(carIo)), 'car');
+// "For My Corolla · Oil change" on a car appointment (C2).
+// A car appointment that happened opens Log service, filled in (C2).
+const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
+
+// ---------- Big purchases (Phase 12, session C2) ----------
+// The pages and taps are the app's own (js/screens/buyview.js, built in); this is where the
+// prototype keeps what she saves, in memory. Sample: a fridge with a protection plan, a
+// dishwasher whose warranty ends this month (so Today and the page ask), an old washer with no
+// day, and a TV bought last month on her Discover card (so it's in her spending).
+const buyRec = (id, p) => ({ id, data: cleanPurchase({ ...emptyPurchase(), ...p }, TODAY).purchase });
+st.purchases = [
+  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.' }),
+  buyRec('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, photos: [{ id: 'f3', kind: 'photo', what: 'receipt' }] }),
+  buyRec('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' }),
+  buyRec('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 }, photos: [{ id: 'f4', kind: 'photo', what: 'receipt' }] }),
+];
+st.buyExp = st.purchases.map((r) => ({ id: buyExpenseId(r.id), data: purchaseExpense(r.id, r.data, TODAY) })).filter((x) => x.data);
+const buyIo = {
+  st, purchases: () => st.purchases, expenses: () => st.buyExp,
+  envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
+  payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), 'Bank account'],
+  async save(id, data) {
+    id = id || 'bp' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const r = st.purchases.find((x) => x.id === id); if (r) r.data = data; else st.purchases.push({ id, data });
+    return id;
+  },
+  async remove(id) { st.purchases = st.purchases.filter((x) => x.id !== id); },
+  // A new purchase's price is an expense, and paid from an envelope it takes the cash out (as car service does).
+  async setExpense(purchaseId, data) {
+    const id = buyExpenseId(purchaseId), lid = 'exp-' + id, was = st.buyExp.find((r) => r.id === id), oldLine = dropLine(lid);
+    st.buyExp = st.buyExp.filter((r) => r.id !== id);
+    if (data) {
+      st.buyExp.push({ id, data });
+      const env = data.env && st.cash.find((e) => e.id === data.env), used = env ? Math.min(data.amount, Math.max(0, envAmt(env))) : 0;
+      if (used) addLine(env, { env: env.id, date: data.date, at: Date.now(), amount: -used, note: data.title.slice(0, 60), from: { expense: id } }, lid);
+    }
+    return async () => { dropLine(lid); st.buyExp = st.buyExp.filter((r) => r.id !== id); if (was) st.buyExp.push(was); if (oldLine) st.cashMoves.push(oldLine); };
+  },
+  async photo(kind) { toast(kind === 'pdf' ? 'In the app this picks the PDF. Here, a sample manual is kept.' : 'In the app this opens the camera. Here, a sample photo is added.'); return { id: 'p' + Date.now(), kind: kind === 'pdf' ? 'pdf' : 'photo' }; },
+  fileHtml: (file, title) => `<button class="link" data-act="receiptView" data-what="${esc(title)}">See it</button>`,
+  dropFile: () => {},
+  copy: () => toast('Copied.'),
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  confirm: (t) => confirm(t), today: () => TODAY, canEdit: () => true, changed: () => {},
+};
+S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
+S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
+S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
 
 // ---------- Food: Groceries | Recipe box (a toggle at the top, like Health) ----------
 // The store plan, matching, the list rules and the recipe parsing are the app's own
@@ -788,8 +846,8 @@ S.add = () => {
     }
   } else if (a.step === 2) {
     const c = CONTACTS[a.who];
-    const reasons = a.type === 'Dessert delivered' ? DESSERTS : TYPES.find((t) => t.name === a.type).reasons;
-    body = `${c?.last && a.type !== 'Dessert delivered' ? `<button class="btn main" data-act="same">Same as last time: ${esc(c.last.reason)}, ${esc(t12(c.last.time))}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
+    const reasons = a.type === 'Dessert delivered' ? DESSERTS : a.car ? CAR_WHATS.filter((w) => w !== 'Other') : TYPES.find((t) => t.name === a.type).reasons;
+    body = `${c?.last && a.type !== 'Dessert delivered' && !a.car ? `<button class="btn main" data-act="same">Same as last time: ${esc(c.last.reason)}, ${esc(t12(c.last.time))}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
       <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}" aria-pressed="${a.reason === r}">${esc(r)}</button>`).join('')}</div>
       ${a.askWhere ? `<p class="label" style="margin:0.4rem 0 0">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="addWhere" data-v="${v}" aria-pressed="${a.where === v}">${l}</button>`).join('')}</div>
         ${a.where === 'other' ? `<label class="stack"><span class="label">Where are you meeting?</span><input class="input" id="addPlace" value="${esc(a.place || '')}" placeholder="For example Cracker Barrel, Ooltewah"></label><button class="btn main" data-act="addPlaceNext">Next</button>` : ''}` : ''}`;
@@ -806,9 +864,10 @@ S.add = () => {
     body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
       <p class="muted">${a.series && a.series !== "Doesn't repeat" ? esc(a.series) + '. ' : ''}Reminder: the day before.</p>
       <p class="muted">That took ${a.taps} taps.</p></section>
+      ${carLinkAskHtml(carIo)}
       <button class="btn main" data-act="seeIt">See it on the calendar</button><button class="btn2" data-act="addAgain">Add something else</button>`;
   }
-  const summary = a.step > 0 && a.step < 5 ? `<p class="muted">${esc([a.type, a.who, a.reason, a.day && dayName(a.day)].filter(Boolean).join(' · '))}</p>` : '';
+  const summary = a.step > 0 && a.step < 5 ? `<p class="muted">${esc([a.car ? 'For ' + (st.cars.find((c) => c.id === a.car)?.data.name || 'your car') : a.type, a.who, a.reason, a.day && dayName(a.day)].filter(Boolean).join(' · '))}</p>` : '';
   return shell('Add', 'plus', `<main class="screen">${a.step < 5 ? `<p class="step">Step ${a.step + 1} of 5</p><h2>${steps[a.step]}</h2>` : ''}${summary}${body}${back}</main>`);
 };
 
@@ -2580,6 +2639,7 @@ S.spending = () => {
     ...st.events.filter((e) => e.exp.length).map((e) => ({ key: e.id, title: `${e.who} · ${e.reason}`, last: e.date, total: e.exp.reduce((s, x) => s + x.amt, 0), own: 0, items: e.exp.map((x) => ({ date: e.date, kind: x.cat, amt: x.amt, receipt: x.receipt })) })),
     { key: 'feast', title: 'Feast of Tabernacles 2026', last: '2026-10-03', total: 1840, own: 40, items: [{ date: '2026-09-26', kind: 'Lodging', amt: 1100, receipt: true }, { date: '2026-09-28', kind: 'Food', amt: 620 }, { date: '2026-10-01', kind: 'Gifts', amt: 120, own: 40 }] },
     ...st.cars.map((c) => { const items = st.carExp.filter((r) => r.data.carId === c.id).map((r) => ({ date: r.data.date, kind: r.data.title.split(' · ').slice(1).join(' · '), amt: r.data.amount, receipt: !!r.data.file })).sort((a, b) => b.date.localeCompare(a.date)); return items.length ? { key: 'car:' + c.id, title: c.data.name, last: items[0].date, total: items.reduce((t, i) => t + i.amt, 0), own: 0, items } : null; }).filter(Boolean),
+    ...(st.buyExp.length ? [(() => { const items = st.buyExp.map((r) => ({ date: r.data.date, kind: r.data.title, amt: r.data.amount, receipt: !!r.data.file })).sort((a, b) => b.date.localeCompare(a.date)); return { key: 'buy', title: 'Big purchases', last: items[0].date, total: items.reduce((t, i) => t + i.amt, 0), own: 0, items }; })()] : []),
     { key: 'trip', title: 'Trip to see Cousin Beth', last: '2026-08-14', total: 86, own: 0, items: [{ date: '2026-08-14', kind: 'Gas', amt: 46 }, { date: '2026-08-14', kind: 'Food', amt: 40 }] },
   ].sort((a, b) => b.last.localeCompare(a.last));
   return shell('Spending by event', 'money', `<main class="screen">${groups.map((g) => { const open = st.spendOpen === g.key;
@@ -2624,6 +2684,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
       ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['birthdays', 'gift', 'Birthdays', 't-yellow'], ['coll', 'box', 'My Collection', 't-green']]
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
+    <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
@@ -3223,6 +3284,7 @@ function render() {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (buyInput(e, buyIo)) return;
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -3260,6 +3322,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
@@ -3411,9 +3474,12 @@ root.addEventListener('click', (e) => {
       const ev = st.events.find((x) => x.id === d.id), before = st.marks[d.id];
       if (d.s === 'planned') delete st.marks[d.id]; else st.marks[d.id] = d.s;
       if (d.s !== 'planned') undoBar(`${ev.who}: ${d.s}.`, () => { if (before) st.marks[d.id] = before; else delete st.marks[d.id]; });
+      if (d.s === 'done' && ev.car) { carApptDoneP(ev); return; } // Log service, filled in (C2)
       return render();
     }
-    case 'askYes': { const ev = st.events.find((x) => x.id === d.id); st.marks[d.id] = 'done'; st.offerNext = { who: ev.who, reason: ev.reason, time: ev.time }; undoBar(`${ev.who}: done.`, () => { delete st.marks[d.id]; st.offerNext = null; }); return render(); }
+    case 'askYes': { const ev = st.events.find((x) => x.id === d.id); st.marks[d.id] = 'done';
+      if (ev.car) { undoBar(`${ev.who}: done.`, () => { delete st.marks[d.id]; }); carApptDoneP(ev); return; } // Log service, filled in (C2)
+      st.offerNext = { who: ev.who, reason: ev.reason, time: ev.time }; undoBar(`${ev.who}: done.`, () => { delete st.marks[d.id]; st.offerNext = null; }); return render(); }
     case 'askMoved': { const ev = st.events.find((x) => x.id === d.id); st.moving = ev.id; st.sel = ev.date; st.calMonth = ev.date.slice(0, 7); st.calView = 'month'; return go('calendar'); }
     case 'moveStart': st.moving = d.id; return render();
     case 'moveCancel': st.moving = null; return render();
@@ -3464,7 +3530,7 @@ root.addEventListener('click', (e) => {
     case 'receiptView': return go('receipt', { receiptOf: d.what });
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
     case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); if (v('prYear') && !/^\d{4}$/.test(v('prYear'))) return toast('Type the year, like 2019.'); if (v('prMonth') && !v('prYear')) return toast('Type the year too, or leave the month empty.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', where: v('prWhere') || '', when: v('prYear') ? v('prYear') + (v('prMonth') ? '-' + v('prMonth') : '') : '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
-    case 'addType': if (d.t === 'Birthday') { st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); } if (d.t === 'Something I bought') { collAct('cNew', {}); return; } if (d.t === 'Car service') { carAct('carAddService', {}, carIo); return; } addTap(); a.type = d.t; a.step = 1; return render();
+    case 'addType': if (d.t === 'Birthday') { st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); } if (d.t === 'Something I bought') { collAct('cNew', {}); return; } if (d.t === 'Car service') { carAct('carAddService', {}, carIo); return; } if (d.t === 'Big purchase') { buyAct('buyAdd', {}, buyIo); return; } addTap(); a.type = d.t; a.step = 1; return render();
     case 'ownRepeat': addTap(); a.repeat = d.r; a.title = document.getElementById('ownTitle')?.value || a.title; return render();
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
     case 'addWho': addTap(); a.who = d.w; a.step = 2; return render();
@@ -3857,8 +3923,12 @@ function saveAdd() {
     a.summary = `${a.reason} for ${a.who}`;
   } else {
     const home = AT_HOME.includes(a.reason) || a.where === 'home';
-    st.events.push({ id: 'n' + Date.now(), date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home, where: a.where || null, place: a.place || '' });
+    const id = 'n' + Date.now();
+    st.events.push({ id, date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home, where: a.where || null, place: a.place || '', ...(a.car ? { car: a.car, carReminder: a.carReminder || '' } : {}) });
     a.summary = home ? `Reminder: ${a.reason} ${a.who}` : `${a.who} · ${a.reason}`;
+    // "Is this for your car?" once, for an appointment with a shop she's had car service from (C2).
+    const car = !a.car && !home ? carLinkWanted(carIo, a.who) : null;
+    st.carLinkAsk = car ? { id, car } : null;
   }
   a.when = `${longDate(a.day)}${a.time ? ' at ' + t12(a.time) : ''}`;
   a.step = 5; render();

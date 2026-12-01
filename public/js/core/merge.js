@@ -10,7 +10,8 @@
 // Bible study (B1): a day's quick taps and a book's Phase 6 marks can be changed on two phones
 // at once, so chapters are merged book by book: one phone's added chapter and the other's
 // taken-off chapter are both kept.
-export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers']);
+// A big purchase (C2): its photos and plans (each with an id) from both phones are kept.
+export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers', 'purchases']);
 export const isMerged = (table) => MERGED.has(table);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

@@ -10,11 +10,15 @@
 //                     where: { contactId } | { text } | null, cost: number | null, env: envelope id | '',
 //                     file: { id, kind } | null (the receipt), note }
 //   'car_reminders' { car, what, months, from: date, notice: days, push: bool, snoozedTo: date | '', stopped: bool }
+// Session C2 adds shop appointments: a calendar appointment with { car, carReminder } (a reminder
+// id, or '' for "Just the car"). "Booked" is worked out from the calendar, never stored twice: an
+// appointment pointing at the reminder that isn't done or cancelled. A service logged from one
+// keeps apptId (the appointment), and its expense also has eventId so it shows on that day.
 // A service with a cost also has an expense (table 'expenses', id carExpenseId(service id)) with
 // carId and kind 'Car', so it shows in Money → Spending under the car, and paid from an envelope
 // it takes the cash out (Jen, Nov 30). Insurance, tags and a car payment stay bills in Money; the
 // car only points at them (billIds) and adds no reminders to them (Fix 8).
-import { addDays, daysBetween, localToUtc, mdy } from './dates.js';
+import { addDays, daysBetween, formatTime, localToUtc, mdy, shortDate } from './dates.js';
 import { addMonths, readAmount } from './money.js';
 
 export const CAR_WHATS = ['Oil change', 'Tire rotation', 'New tires', 'Brakes', 'Battery', 'Inspection', 'Car wash', 'Repair', 'Other'];
@@ -74,7 +78,7 @@ export function cleanService(s, today) {
   if (cost != null && !(cost >= 0 && cost < 100000)) return { error: 'Type what it cost in dollars, like 49.99, or leave it empty.' };
   const w = s.where || null;
   const where = w?.contactId ? { contactId: w.contactId } : w?.text && carText(w.text, 60) ? { text: carText(w.text, 60) } : null;
-  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', file: s.file || null, note: carText(s.note, 300) } };
+  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
 }
 export const whatText = (what) => (what || []).join(', ');
 // Her own words for what was done (typed once, then a chip), after the usual ones.
@@ -103,7 +107,7 @@ export function shopsUsed(services) {
 // The expense a service's cost makes (Jen, Nov 30), or null when it has no cost.
 export function serviceExpense(serviceId, s, carName) {
   if (!(s.cost > 0)) return null;
-  return { carId: s.car, carService: serviceId, date: s.on, title: `${carName} · ${whatText(s.what)}`.slice(0, 80), kind: 'Car', amount: s.cost, note: s.note || '', file: s.file || null, ...(s.env ? { env: s.env } : {}) };
+  return { carId: s.car, carService: serviceId, date: s.on, title: `${carName} · ${whatText(s.what)}`.slice(0, 80), kind: 'Car', amount: s.cost, note: s.note || '', file: s.file || null, ...(s.env ? { env: s.env } : {}), ...(s.apptId ? { eventId: s.apptId } : {}) };
 }
 // What she spent on a car in a year, from its expenses.
 export function spentIn(expenses, carId, year) {
@@ -139,16 +143,26 @@ export function showFrom(rem, due) {
   const at = addDays(due, -(rem.notice ?? 7));
   return rem.snoozedTo && rem.snoozedTo > at ? rem.snoozedTo : at;
 }
-// Every reminder still on, with when it's due: [{ id, rem, due, days }], soonest first.
-export function remindersOf(reminders, services, today, carId = null) {
+// ---- shop appointments (C2) ----
+// appts: her calendar's car appointments, one per occurrence: [{ id, date, time, status, car, carReminder }]
+// (status 'planned' | 'done' | 'cancelled'). The one booked for a reminder: the soonest still planned.
+export function bookedFor(remId, appts = []) {
+  return appts.filter((a) => a.carReminder === remId && a.status === 'planned').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
+}
+// "Booked: Tue 12/08 at 9:00 am"
+export const bookedText = (b) => `Booked: ${shortDate(b.date).slice(0, 9)}${b.time ? ` at ${formatTime(b.time)}` : ''}`;
+// The day an appointment made from a reminder is first put on: the day it's due, or today if that's past.
+export const apptDay = (due, today) => (due && due > today ? due : today);
+// Every reminder still on, with when it's due: [{ id, rem, due, days, booked }], soonest first.
+export function remindersOf(reminders, services, today, carId = null, appts = []) {
   return reminders.filter((r) => !r.data.stopped && (!carId || r.data.car === carId))
-    .map((r) => { const due = dueOn(r.data, services); return { id: r.id, rem: r.data, due, days: daysBetween(today, due) }; })
+    .map((r) => { const due = dueOn(r.data, services); return { id: r.id, rem: r.data, due, days: daysBetween(today, due), booked: bookedFor(r.id, appts) }; })
     .sort((a, b) => a.due.localeCompare(b.due) || a.rem.what.localeCompare(b.rem.what));
 }
-// The ones to show on Today: from their remind-me day on (or after Not now's week).
-export const needsHer = (list, today) => list.filter((x) => showFrom(x.rem, x.due) <= today);
-// Due on a day, for the calendar.
-export const dueOnDay = (list, iso) => list.filter((x) => x.due === iso);
+// The ones to show on Today: from their remind-me day on (or after Not now's week), unless it's booked.
+export const needsHer = (list, today) => list.filter((x) => !x.booked && showFrom(x.rem, x.due) <= today);
+// Due on a day, for the calendar (a booked one shows as its appointment instead).
+export const dueOnDay = (list, iso) => list.filter((x) => !x.booked && x.due === iso);
 // "Due Thu 12/10/2026 · in 6 days", "Was due 12/01/2026", "Due today"
 export function dueText(x) {
   if (x.days === 0) return 'Due today';
@@ -162,7 +176,7 @@ export function carReminderPushes(list, cars, today, timeZone, now = Date.now(),
   const live = new Set(cars.filter((c) => !c.data.gone).map((c) => c.id));
   const out = [];
   for (const x of list) {
-    if (x.rem.push === false || !live.has(x.rem.car)) continue;
+    if (x.rem.push === false || x.booked || !live.has(x.rem.car)) continue;
     const fire = showFrom(x.rem, x.due);
     if (fire < today || fire > addDays(today, days)) continue;
     const at = localToUtc(fire, '09:00', timeZone);

@@ -11,12 +11,15 @@ import * as contactsCore from '../core/contacts.js';
 import * as money from '../core/money.js';
 import * as expensesCore from '../core/expenses.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { carAboutHtml, carAct, carBillsHtml, carBillSaved, carCx, carDueOn, carEditHtml, carEvRowHtml, carHistoryHtml, carInput, carPageHtml, carRemHtml, carSpentHtml, carTapNames, carEditTaps, carTileText, carTodayHtml, currentCar, remEditHtml, svcEditHtml } from './carview.js';
+import { carApptLog, carLinkAskHtml, carLinkWanted, carAboutHtml, carAct, carBillsHtml, carBillSaved, carCx, carDueOn, carEditHtml, carEvRowHtml, carHistoryHtml, carInput, carPageHtml, carRemHtml, carSpentHtml, carTapNames, carEditTaps, carTileText, carTodayHtml, currentCar, remEditHtml, svcEditHtml } from './carview.js';
 import { addFile, fileBtn } from './files.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
 import { contactName } from './health.js';
 import { remindersChanged } from './settings.js';
+import { expand } from '../core/events.js';
+import { addDays } from '../core/dates.js';
+import { evById, putEvent } from './calendar.js';
 
 export async function loadCars() {
   st.cars = await store.all('cars');
@@ -87,6 +90,17 @@ export const carIo = {
     set({ screen: 'billEdit', msg: '' });
   },
   openSpending: () => { st.spendOpen = 'car:' + (currentCar(carIo, carCx(carIo))?.id || ''); set({ screen: 'spending', msg: '' }); },
+  // Shop appointments (C2): her calendar's appointments for the car, one per day each falls on.
+  appts() {
+    const t = today(), evs = (st.events || []).filter((r) => r.data.car);
+    return expand(evs, addDays(t, -14), addDays(t, 400)).map((o) => ({ id: o.id, date: o.date, time: o.time, status: o.status, car: o.ev.car, carReminder: o.ev.carReminder || '', contactId: o.ev.contactId || null }));
+  },
+  newAppt({ title, contactId, date, car, carReminder }) {
+    st.draft = { id: null, kind: 'appointment', title, date, time: '', repeat: 'none', remind: 120, notes: '', contactId: contactId || null, car, carReminder };
+    set({ screen: 'edit', msg: '' });
+  },
+  openAppt(id, date) { st.occ = { id, date }; st.eventBack = st.screen === 'carRem' ? 'carRem' : 'car'; set({ screen: 'event', moving: false }); },
+  async linkAppt(id, car, carReminder) { const r = evById(id); if (r) await putEvent(r.id, { ...r.data, car, carReminder }); },
   copy: (text) => { navigator.clipboard?.writeText(text).then(() => toast('Copied.'), () => toast(text)); },
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),
@@ -112,6 +126,16 @@ export function carPushes(tz) {
 }
 // A bill saved from the car's "+ Car insurance": back on the car's page, ticked.
 export const billForCar = (carId, billId) => carBillSaved(carIo, carId, billId);
+// A car appointment that happened: Log service, filled in (C2).
+export const carApptDone = (appt) => carApptLog(carIo, appt);
+// "My Corolla · Oil change", for the appointment's form and page.
+export function carForLine(carId, remId) {
+  const car = (st.cars || []).find((r) => r.id === carId), rem = remId && (st.carRems || []).find((r) => r.id === remId);
+  return [car?.data.name || 'Your car', rem?.data.what].filter(Boolean).join(' · ');
+}
+// "Is this for your car?" after saving an appointment with one of her car shops: { id, car } or null.
+export function carLinkFor(eventId, contactId) { const car = carLinkWanted(carIo, contactId); return car ? { id: eventId, car } : null; }
+export const carLinkAsk = () => carLinkAskHtml(carIo);
 // The car's name for Money → Spending.
 export const carNameOf = (id) => (st.cars || []).find((r) => r.id === id)?.data.name || 'Car';
 // Typing in a car box (app.js's input listener). True if it was one.

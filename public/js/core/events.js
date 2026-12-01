@@ -13,6 +13,7 @@
 //                           // it's like a Reminder), at their place, or somewhere she typed (Jen, Nov 29)
 //   contactId?,             // who it's with (a contacts record), for Call, Text and Directions
 //   seriesId?, movedFrom?   // a moved occurrence of a series is its own one-time event
+//   car?, carReminder?      // a shop appointment for her car (C2): the car, and the reminder it books ('' for none)
 // }
 import { occurrences, describe } from './recurrence.js';
 import { addDays, weekday } from './dates.js';
@@ -92,7 +93,7 @@ export function move(ev, date, newDate, newTime, newId) {
     return { updated: { ...ev, date: newDate, time: newTime, marks, movedFrom: ev.movedFrom || date }, created: null };
   }
   const exceptions = [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'override', overrideRecordId: newId }];
-  const created = { kind: ev.kind, title: ev.title, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
+  const created = { kind: ev.kind, title: ev.title, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date, ...(ev.car ? { car: ev.car, carReminder: ev.carReminder || '' } : {}) };
   return { updated: { ...ev, exceptions }, created };
 }
 

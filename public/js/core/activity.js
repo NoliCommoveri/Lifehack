@@ -49,6 +49,7 @@ const WORDS = {
   cars: { thing: 'car', name: (d) => d.name },
   car_service: { thing: 'car service', name: (d) => [(d.what || []).join(', '), d.on ? mdy(d.on) : ''].filter(Boolean).join(' on ') },
   car_reminders: { thing: 'car reminder', name: (d) => d.what },
+  purchases: { thing: 'big purchase', name: (d) => d.what },
 };
 // Records that are bookkeeping, not her information: never listed.
 const QUIET = new Set(['activity', 'problems']);
