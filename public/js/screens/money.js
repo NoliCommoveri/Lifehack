@@ -125,6 +125,7 @@ function glanceHtml(periods) {
     b && b.spending != null ? line('balances', 'Regular spending accounts', usd(b.spending), 'data-tab="bank"') : '',
     b && b.checks >= 0.01 ? line('checks', 'Outstanding checks', usd(b.checks)) : '',
     b ? line('balances', 'Owed on cards', usd(b.owed), 'data-tab="card"') : '',
+    b && b.retirement != null ? line('balances', 'Retirement', usd(b.retirement), 'data-tab="bank"') : '',
     cashNow != null ? line('cash', 'Cash', usd(cashNow)) : '',
     second != null ? line('tithes', 'Second tithe', usd(second)) : '',
     first >= 0.01 ? line('titheFirst', 'First tithe still to pay', usd(first)) : '',

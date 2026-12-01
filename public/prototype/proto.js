@@ -124,7 +124,7 @@ const st = {
   // (Jen, Nov 29: she has 8 bank accounts, several at $0; two get her paycheck, one is her second tithe account.)
   bankOn: true, bankLink: {
     wf: { to: 'Wells Fargo checking' }, ch: { to: 'Chime' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' },
-    ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' },
+    ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' }, fd: { to: 'bank', group: 'Retirement' },
     // Her cards matched by their last 4 numbers (session 3a); their limits are on the cards now. Capital One isn't one of her cards yet.
     dc: { to: 'Discover card', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'Visa card', auto: true }, ax: { to: 'card' }, ko: { to: "Kohl's card", auto: true }, tg: { to: 'card' },
   }, bankHidden: {}, bankToken: '', bankFolds: {}, bankAsk: null, bankGroupFor: null, bankGroupText: '', bankLimitText: null,
@@ -1210,6 +1210,7 @@ function glanceP(views) {
     st.bankOn && payBanksP().length ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'Regular spending accounts', usd0(payBanksP().reduce((t, a) => t + a.bal, 0))) : '',
     st.bankOn && pendingTotal(st.checks) >= 0.01 ? line('data-go="checks"', 'Outstanding checks', usd0(pendingTotal(st.checks))) : '',
     st.bankOn ? line('data-act="glanceGo" data-to="balances" data-tab="card"', 'Owed on cards', usd0(bk.owed)) : '',
+    st.bankOn && bk.retire != null ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'Retirement', usd0(bk.retire)) : '',
     st.cash.length ? line('data-act="cashOpen" data-back="money"', 'Cash', usd0(cashTotalP())) : '',
     line('data-go="tithes"', 'Second tithe', usd0(sum.balance)),
     sum.firstLeft >= 0.01 ? line('data-go="titheFirst"', 'First tithe still to pay', usd0(sum.firstLeft)) : '',
@@ -1540,6 +1541,7 @@ const BANKS = [
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
+  { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
   { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
@@ -1570,9 +1572,13 @@ const ckRegister = (a) => { const r = registerOf(st.checks, TODAY, a.id);
   return `<p class="label" style="margin:0.6rem 0 0.3rem">Outstanding</p>${r.open.length ? r.open.map(ckRow).join('') : '<div class="muted small">None</div>'}
     <button class="btn2" data-act="ckAdd" data-acct="${a.id}" style="margin-top:0.4rem">${icon('plus', 20)} I wrote a check</button>
     ${r.cleared.length ? `<p class="label" style="margin:0.6rem 0 0.3rem">Cleared</p>${r.cleared.map(ckRow).join('')}` : ''}`; };
+// Accounts under Retirement aren't money she can spend, so In the bank leaves them out; they have
+// their own line on Money at a glance (Jen, Dec 1).
+const retireP = (a) => a.kind === 'bank' && st.bankLink[a.id]?.group === 'Retirement';
 function bankTotals() {
-  const sum = (k) => bankShown().filter((a) => a.kind === k).reduce((t, a) => t + a.bal, 0);
-  return { bank: sum('bank'), owed: sum('card'), stale: bankShown().filter((a) => a.stale).length };
+  const sum = (k) => bankShown().filter((a) => a.kind === k && !retireP(a)).reduce((t, a) => t + a.bal, 0);
+  const rt = bankShown().filter(retireP);
+  return { bank: sum('bank'), owed: sum('card'), retire: rt.length ? rt.reduce((t, a) => t + a.bal, 0) : null, stale: bankShown().filter((a) => a.stale).length };
 }
 // "Which of your accounts is this?": her paycheck accounts and her cards, or neither.
 const BANK_GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen, Nov 30

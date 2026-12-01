@@ -31,6 +31,15 @@ test('banks: paycheck accounts in pay order, then the tithe account, then the re
   assert.deepEqual(v.unmatched, []);
 });
 
+test('Retirement accounts are left out of In the bank and added up on their own (Jen, Dec 1)', () => {
+  assert.equal(bank.viewOf(SNAP, LINKS, { deposits: DEPS }).retirement, null, 'none yet');
+  const v = bank.viewOf(SNAP, { ...LINKS, sv1: { to: 'bank', group: 'Retirement' } }, { deposits: DEPS });
+  const rt = v.groups.find((g) => g.name === 'Retirement').total;
+  assert.ok(rt > 0); assert.equal(v.retirement, rt);
+  assert.equal(v.inBank, 900 + 300 + 0 + 50 + 610 + 410 + 5 - v.retirement);
+  assert.ok(v.groups.some((g) => g.name === 'Retirement'), 'still listed, under its label');
+});
+
 test('cards: highest owed first, no-balance cards behind one row, limit used as a share', () => {
   const v = bank.viewOf(SNAP, LINKS, { deposits: DEPS });
   assert.deepEqual(v.owing.map((x) => x.a.id), ['c2', 'c1']);
