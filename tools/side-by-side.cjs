@@ -22,6 +22,7 @@ async function openApp(b) {
   await p.click('[data-act="setupNew"]'); await p.waitForTimeout(300);
   for (let r = 0; r < 2; r++) { for (let i = 0; i < 6; i++) { await p.click('[data-act="key"][data-k="1"]'); await p.waitForTimeout(80); } await p.waitForTimeout(700); }
   await p.waitForTimeout(2500);
+  p.sheet = (await p.innerText('.recovery')).split(/\s+/).join(' ');
   await p.click('[data-act="recoveryDone"]'); await p.waitForTimeout(800);
   return p;
 }
@@ -34,7 +35,9 @@ const WEIGHT = [w(122, 191.2), w(108, 190.4), w(94, 189.6), w(80, 188.8, 'After 
 const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, ['tired']), c('f3', 1, '19:40', 4, [], 'Dinner with Jen.'), c('f4', 2, '07:50', 2, ['nose', 'cold'], 'Stayed home from work.'), c('f5', 2, '14:30', 2, ['headache', 'else'], '', 'Sore throat'), c('f6', 3, '09:10', 1, ['cold', 'else', 'tired'], 'Called the doctor.', 'sore throat '), c('f7', 3, '20:00', 2, ['cold']), c('f8', 4, '08:30', 3, ['headache']), c('f9', 6, '10:00', 5, [], 'Sabbath services, saw everyone.'), c('f10', 9, '08:00', 4)];
 
 // New records get random ids on each side; those are left out.
-const norm = (h) => h.replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// The same button wired two ways (the app's data-act="go" data-to, the prototype's data-go) counts
+// as one; so does the prototype's data-what, which only words its "In the app, this prints" toast.
+const norm = (h) => h.replace(/data-act="go" data-to="/g, 'data-go="').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -230,6 +233,26 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
   { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
+  // ---- Check your recovery sheet once (Jen, Dec 1): Today's card, the test with her sheet saved
+  // on the phone, the printed copy of the same sheet, and Remove asking for it ----
+  await app.evaluate(async () => { globalThis.BarcodeDetector ||= class {}; const ui = await import('/js/screens/ui.js'); ui.st.sheetCheck = true; ui.render(); });
+  await goWork('today');
+  { const a = norm(await todayCard(app, 'sheetTestOpen')), q = norm(await todayCard(pr, 'sheetTestOpen')); checked++; const ok = a && a === q; console.log(ok ? '✓ Today: Check your recovery sheet once' : `✗ Today: sheet card\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/sheetcard-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcard-proto.png`, fullPage: true });
+  await app.evaluate(async () => { const ui = await import('/js/screens/ui.js'); ui.set({ screen: 'removeSheet', removing: { id: 'd2', name: 'Samsung Galaxy Tab' }, rkText: '', msg: '' }); });
+  await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'devRemove'; el.dataset.id = 'd2'; document.querySelector('#app').append(el); });
+  await pr.evaluate(() => { window.confirm = () => true; }); await (await pr.$('#app [data-act="devRemove"][data-id="d2"]')).dispatchEvent('click'); await pr.waitForTimeout(350);
+  await check('Remove a phone: scan your recovery sheet once', { shot: 'removesheet' });
+  await goWork('today');
+  await tap('[data-act="sheetTestOpen"]'); await check('Test my recovery sheet', { shot: 'sheettest' });
+  await fill('#rk', app.sheet); await tap('[data-act="testSheet"]'); await check('Test my recovery sheet: it works', { shot: 'sheetworks' });
+  { const gone = await app.evaluate(async () => !(await import('/js/screens/ui.js')).st.sheetCheck); checked++; console.log(gone ? "✓ Today's card goes once it works" : "✗ Today's card is still on"); if (!gone) diffs++; }
+  await tap('[data-act="sheetCopy"]');
+  { const strip = (h) => norm(h).replace(/<svg class="qr".*?<\/svg>|<div class="center muted small"[^>]*>QR code for a new phone to scan<\/div>/, '[QR]').replace(/Printed [^.]*\./, 'Printed [date].').replace(/<div class="recovery">.*?<\/div>/, '[the 13 groups]');
+    const a = await snap(app), q = await snap(pr); checked++; const ok = strip(a.main) === strip(q.main) && a.main.includes(app.sheet.split(' ')[0]);
+    console.log(ok ? '✓ Print this sheet: the same sheet, with Done' : `✗ Print this sheet\n   app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
+  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings'; console.log(ok ? '✓ Done goes back to Settings' : `✗ Done: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

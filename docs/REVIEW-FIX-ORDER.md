@@ -4,7 +4,7 @@ From the code review of Nov 28 (version 0.14.0, after Phase 7). Five short sessi
 
 Jen approved every screen change the review suggested. **Coming up on Today stays folded into one row** ("5 items over the next seven days"); it is not expanded. Two small setup changes found while checking (step 27) were OK'd on Nov 29.
 
-Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20. **Answered Nov 29 (Session 3): yes, it's done.** So her household was set up before the lock-only sheet key existed: the first Remove asks her to scan the sheet once, unless she taps **Test my recovery sheet** once beforehand (step 9).
+Before Session 1, Jen answers one question: **has her real setup happened on her phone yet?** The answer decides steps 9 and 20. **Answered Nov 29 (Session 3): yes, it's done.** So her household was set up before the lock-only sheet key existed: the first Remove asks her to scan the sheet once, unless she taps **Test my recovery sheet** once beforehand (step 9). **Dec 1:** that check hadn't been done and Lifehack was on several phones by then (nothing at risk: syncing and restoring don't need it). Version 0.45.1 makes Today on her phones ask for it once, and lets the test read a sheet saved as a file on the phone, since hers was saved, not printed.
 
 Every finding from the review is listed at the end with the step that covers it.
 

@@ -118,7 +118,7 @@ export function settingsHtml() {
     ${installSettingsHtml()}
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
-      <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
+      <button class="btn2" data-act="sheetTestOpen">Test my recovery sheet</button>
       ${st.helper ? '' : '<button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>'}
       <a class="btn2" href="check" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
       <button class="btn" data-act="lock">Lock Lifehack now</button></section>

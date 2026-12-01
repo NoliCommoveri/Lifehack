@@ -80,6 +80,7 @@ export async function healthCheck(env) {
       if (present.has('key_wraps')) {
         Object.assign(out.sync, await env.DB.prepare(
           `SELECT (SELECT COUNT(*) FROM key_wraps WHERE wrapped_for = 'prev') AS rekeys,
+             (SELECT COUNT(*) FROM households h WHERE NOT EXISTS (SELECT 1 FROM key_wraps k WHERE k.household_id = h.id AND k.wrapped_for = 'sheetlock')) AS sheetUnchecked,
              (SELECT COUNT(*) FROM devices d WHERE d.removed_at IS NULL AND d.approved_at IS NOT NULL AND d.added_by != 'recovery'
                 AND (SELECT MAX(key_version) FROM key_wraps k WHERE k.household_id = d.household_id AND k.wrapped_for = 'recovery') > 1
                 AND NOT EXISTS (SELECT 1 FROM key_wraps k WHERE k.household_id = d.household_id AND k.wrapped_for = d.id
@@ -204,6 +205,7 @@ async function dashboard(env, flash) {
     <tr><td>Not synced in 48 hours</td><td>${s.stale ? `<span class="bad">${esc(s.stale)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Last sync from any device</td><td>${esc(ago(s.lastSync))}</td></tr>
     <tr><td>Devices removed with a new key</td><td>${esc(s.rekeys ?? 0)}</td></tr>
+    <tr><td>Recovery sheets not checked yet (her phones ask, Dec 1)</td><td>${s.sheetUnchecked ? `<span class="bad">${esc(s.sheetUnchecked)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Devices without the newest key</td><td>${s.missingKey ? `<span class="bad">${esc(s.missingKey)}</span>` : '<span class="ok">0</span>'}</td></tr>` : '';
 
   const r = h.reminders;

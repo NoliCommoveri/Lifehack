@@ -56,6 +56,8 @@ export async function afterUnlock(key) {
     const left = st.helper ? null : await store.getMeta('setupLeft');
     set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
   }
+  // Check your recovery sheet once (Jen, Dec 1): Today asks until any of her phones has.
+  if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.
   store.removeHeldFiles().catch(() => {});
   syncNow();
