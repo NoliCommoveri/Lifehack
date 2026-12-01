@@ -308,12 +308,12 @@ function historyHtml() {
     <button class="btn2" data-act="go" data-to="visitPrint" data-mode="history">Print history</button>`;
   if (st.hview === 'visits') {
     const f = visits.visitFilters(all), vf = st.vFilter || null;
-    const chip = (label, val, on) => `<button class="chip" data-act="vFilter" data-v="${esc(JSON.stringify(val))}" aria-pressed="${on}">${esc(label)}</button>`;
-    const filters = all.length ? `${chip('All visits', null, !vf)}
-      ${f.doctors.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${f.doctors.map(([id, name]) => chip(name, { doctor: id }, vf?.doctor === id)).join('')}</div>` : ''}
-      ${f.kinds.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips">${f.kinds.map((k) => chip(k, { kind: k }, vf?.kind === k)).join('')}</div>` : ''}` : '';
+    // Two dropdowns, each with All (Jen, Dec 1). One filter at a time: picking a doctor sets the kind back to All.
+    const sel = (id, label, allLabel, opts, cur) => `<label class="stack"><span class="label">${label}</span><select class="input" id="${id}" aria-label="${label}"><option value="">${allLabel}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const filters = all.length ? `${f.doctors.length > 1 ? sel('vfDoctor', 'Doctor', 'All doctors', f.doctors, vf?.doctor) : ''}
+      ${f.kinds.length > 1 ? sel('vfKind', 'Kind of doctor', 'All kinds', f.kinds.map((k) => [k, k]), vf?.kind) : ''}` : '';
     const shown = visits.filterVisits(all, vf);
-    return `${back}<section class="card"><p class="label">All visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
+    return `${back}<section class="card"><p class="label">All visits</p>${filters.trim() ? `<div class="stack" style="margin-bottom:0.4rem">${filters}</div>` : ''}
       ${shown.length ? shown.map(visitRow).join('') : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
     <button class="btn2" data-act="go" data-to="visitPrint" data-mode="visits" ${shown.length ? '' : 'disabled'}>Print these visits</button>${note}`;
   }
@@ -413,13 +413,11 @@ function labsHtml() {
       ${panels.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(mdyShort(a.data.date))} → ${esc(mdyShort(b.data.date))}</span></div>
         ${rows.filter((x) => x.panel === p).map((x) => `<div class="kv"><span>${esc(x.test)}</span><span class="money" style="text-align:right">${v(x.a)} → <strong>${v(x.b)}</strong>${x.change == null ? '' : ` ${x.change > 0 ? '▲' : x.change < 0 ? '▼' : '='} ${Math.abs(x.change)}`}${x.flag ? ' ' + flagPill(x.flag) : ''}</span></div>`).join('')}</section>`).join('')}`;
   } else {
-    const done = labs.testsDone(st.labs || []), pick = (st.labTests || []).filter((n) => done.some((d) => d.test === n));
-    const usual = done.filter((d) => labs.series(st.labs, d.test).length > 1).map((d) => d.test);
-    const two = [pick[0] || usual[0] || done[0]?.test, pick[1] || usual.find((n) => n !== (pick[0] || usual[0])) || done.find((d) => d.test !== (pick[0] || usual[0]))?.test].filter(Boolean);
-    st.labShown = two;
-    const testSel = (i, label) => `<label class="stack"><span class="label">${label}</span><select class="input" id="labT${i + 1}" aria-label="${label}">${[...new Set(done.map((d) => d.panel))].map((p) => `<optgroup label="${esc(p)}">${done.filter((d) => d.panel === p).map((d) => `<option value="${esc(d.test)}"${two[i] === d.test ? ' selected' : ''}>${esc(d.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
-    body = `${testSel(0, 'First test')}${testSel(1, 'Second test')}
-      <div class="grid2">${two.map((n) => labChart(n)).join('')}</div>`;
+    // Test trend (Jen, Dec 1): one test over all her dates, picked from a dropdown.
+    const done = labs.testsDone(st.labs || []), usual = done.filter((d) => labs.series(st.labs, d.test).length > 1).map((d) => d.test);
+    const one = done.some((d) => d.test === st.labTrend) ? st.labTrend : usual[0] || done[0]?.test;
+    body = `<label class="stack"><span class="label">Which test?</span><select class="input" id="labTrend" aria-label="Which test?">${[...new Set(done.map((d) => d.panel))].map((p) => `<optgroup label="${esc(p)}">${done.filter((d) => d.panel === p).map((d) => `<option value="${esc(d.test)}"${one === d.test ? ' selected' : ''}>${esc(d.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      ${one ? labChart(one) : ''}`;
   }
   // Comparing: Compare asks which kind in a popup; Done comparing goes back to one date.
   const modes = mode !== 'date' ? `<div class="row"><button class="btn2" data-act="labCompare">Compare something else</button><button class="btn2" data-act="labMode" data-m="date">Done comparing</button></div>` : '';
@@ -430,14 +428,16 @@ function labsHtml() {
 // Labs' dropdowns: the date shown, the two dates, the two tests. True if it was one of them.
 export function labPicked(id, value) {
   if (id === 'labSel' || id === 'labA' || id === 'labB') { st[id] = value; st.labAsk = null; render(); return true; }
-  if (id === 'labT1' || id === 'labT2') { const two = [...(st.labShown || [])]; two[id === 'labT1' ? 0 : 1] = value; st.labTests = two; render(); return true; }
+  if (id === 'labTrend') { st.labTrend = value; render(); return true; }
+  if (id === 'vfDoctor') { st.vFilter = value ? { doctor: value } : null; render(); return true; }
+  if (id === 'vfKind') { st.vFilter = value ? { kind: value } : null; render(); return true; }
   return false;
 }
 // Compare's popup: which kind of compare (Jen, Dec 1).
 export const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" aria-label="Compare"><section class="card stack">
     <p style="margin:0"><strong>What would you like to compare?</strong></p>
-    <button class="btn2" data-act="labMode" data-m="dates">Two dates</button>
-    <button class="btn2" data-act="labMode" data-m="tests">Two tests</button>
+    <button class="btn2" data-act="labMode" data-m="dates">Two test dates</button>
+    <button class="btn2" data-act="labMode" data-m="trend">Test trend</button>
     <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 function labChart(name) {
   const pts = labs.series(st.labs || [], name).filter((p) => labs.isNum(p.value));

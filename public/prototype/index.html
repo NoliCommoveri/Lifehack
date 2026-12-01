@@ -10953,9 +10953,10 @@ function labsHtml() {
     body = `<label class="stack"><span class="label">First date</span>${dateSel('labA', 'First date')}</label><label class="stack"><span class="label">Second date</span>${dateSel('labB', 'Second date')}</label>
       ${PANELS.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]).slice(4, 9))} → ${esc(shortDate(LAB_DATES[b]).slice(4, 9))}</span></div>${rows(p)}</section>`).join('')}`;
   } else {
-    const testSel = (i, label) => `<label class="stack"><span class="label">${label}</span><select class="input" id="labT${i + 1}" aria-label="${label}">${PANELS.map((p) => `<optgroup label="${esc(p)}">${LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<option value="${esc(t.test)}"${st.labTests[i] === t.test ? ' selected' : ''}>${esc(t.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
-    body = `${testSel(0, 'First test')}${testSel(1, 'Second test')}
-      <div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>`;
+    // Test trend (Jen, Dec 1): one test over all her dates, picked from a dropdown.
+    const one = LABS.find((t) => t.test === st.labTrend) || LABS.find((t) => t.test === 'Hemoglobin A1c');
+    body = `<label class="stack"><span class="label">Which test?</span><select class="input" id="labTrend" aria-label="Which test?">${PANELS.map((p) => `<optgroup label="${esc(p)}">${LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<option value="${esc(t.test)}"${one.test === t.test ? ' selected' : ''}>${esc(t.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      ${miniChart(one)}`;
   }
   const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
       <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
@@ -10968,8 +10969,8 @@ function labsHtml() {
 // Compare's popup: which kind of compare (Jen, Dec 1).
 const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" aria-label="Compare"><section class="card stack">
     <p style="margin:0"><strong>What would you like to compare?</strong></p>
-    <button class="btn2" data-act="labMode" data-m="dates">Two dates</button>
-    <button class="btn2" data-act="labMode" data-m="tests">Two tests</button>
+    <button class="btn2" data-act="labMode" data-m="dates">Two test dates</button>
+    <button class="btn2" data-act="labMode" data-m="trend">Test trend</button>
     <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 // Deleting a report that has its PDF or photo and saved results: she says whether the results go too.
 const labAskHtml = (i) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
@@ -11028,11 +11029,12 @@ function historyHtml() {
     // Filter by doctor, or by kind of doctor (their specialty). One filter at a time.
     st.vFilter = st.vFilter || 'All visits';
     const seen = [...new Set(visits.map((v) => v.who))], kinds = [...new Set(seen.map((w) => CONTACTS[w]?.sub).filter(Boolean))];
-    const fchip = (f) => `<button class="chip" data-act="vFilter" data-f="${esc(f)}" aria-pressed="${st.vFilter === f}">${esc(f)}</button>`;
-    const filters = `${fchip('All visits')}</div><p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${seen.map(fchip).join('')}</div>
-      <p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips" style="margin-bottom:0.4rem">${kinds.map(fchip).join('')}`;
+    // Two dropdowns, each with All (Jen, Dec 1). One filter at a time: picking a doctor sets the kind back to All.
+    const sel = (id, label, allLabel, opts) => `<label class="stack"><span class="label">${label}</span><select class="input" id="${id}" aria-label="${label}"><option value="">${allLabel}</option>${opts.map((o) => `<option value="${esc(o)}"${st.vFilter === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const filters = `${sel('vfDoctor', 'Doctor', 'All doctors', seen)}
+      ${sel('vfKind', 'Kind of doctor', 'All kinds', kinds)}`;
     const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter || CONTACTS[v.who]?.sub === st.vFilter);
-    return `${back}<section class="card"><p class="label">All visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
+    return `${back}<section class="card"><p class="label">All visits</p><div class="stack" style="margin-bottom:0.4rem">${filters}</div>
       ${shown.map(visitRow).join('')}</section>
     <button class="btn2" data-act="print" data-what="the visits you see, with the filter you picked">Print these visits</button>${note}`;
   }
@@ -12595,7 +12597,8 @@ root.addEventListener('change', (e) => {
   if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
   // Labs' dropdowns: the date shown, the two dates, the two tests.
   if (['labDate', 'labA', 'labB'].includes(e.target.id)) { st[e.target.id] = Number(e.target.value); st.labAsk = null; return render(); }
-  if (e.target.id === 'labT1' || e.target.id === 'labT2') { st.labTests = [...st.labTests]; st.labTests[e.target.id === 'labT1' ? 0 : 1] = e.target.value; return render(); }
+  if (e.target.id === 'labTrend') { st.labTrend = e.target.value; return render(); }
+  if (e.target.id === 'vfDoctor' || e.target.id === 'vfKind') { st.vFilter = e.target.value || 'All visits'; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
