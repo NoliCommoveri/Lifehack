@@ -10,6 +10,8 @@ import * as store from '../core/store.js';
 import { buildReminders } from '../core/reminders.js';
 import * as meds from '../core/meds.js';
 import { carPushes, carTile } from './car.js';
+import { feelPushes } from './wellness.js';
+import { HV_TAB_WORDS } from './healthview.js';
 import { buyPushes, buyTileLine } from './purchases.js';
 import * as birthdays from '../core/birthdays.js';
 import * as account from '../core/account.js';
@@ -135,7 +137,7 @@ export function remindersChanged() {
 export async function uploadReminders(force = false) {
   if (!pushReady() || !store.isUnlocked()) return;
   const tz = st.settings.home.timeZone;
-  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
+  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
   await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
@@ -326,7 +328,7 @@ export async function askForHelp() {
   }
 }
 function helpScreen() {
-  if (st.screen === 'health') return { sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' }[st.htab] || 'Health';
+  if (st.screen === 'health') return HV_TAB_WORDS[st.htab] || 'Health';
   return SCREEN_WORDS[st.screen] || 'Lifehack';
 }
 export function helperBarHtml() {

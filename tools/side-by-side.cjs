@@ -1,0 +1,150 @@
+// The prototype and the app, side by side (CLAUDE.md rule 3, "Match exactly", Jen, Dec 1).
+// Claude runs this in its own session (Jen never does):
+//   node tools/dev-server.mjs &            (the real app, on http://localhost:8787)
+//   node public/prototype/build.mjs
+//   NODE_PATH=$(npm root -g) node tools/side-by-side.cjs [folder for screenshots]
+// It opens the prototype and the real app at phone width on the same day with the same sample
+// data, taps the same things on both, and compares each screen: its title, the page's HTML (only
+// the spacing between tags ignored), the Undo bar and messages, and that nothing is wider than the
+// phone. Add steps for each screen a session touches; every line must end ✓.
+// The dev server lets a few new households set up, then refuses: restart it between runs.
+// Side by side: the prototype and the real app on the same day with the same sample data. Each step
+// taps the same thing on both, then compares what the screen shows (title, the page's HTML with only
+// the spacing between tags ignored, the Undo bar and any message).
+const { chromium } = require('playwright');
+// The real app on the dev server: a new household, PIN 111111, set up on the prototype's day
+// (Fri 12/04/2026, 8:30 am in New York).
+async function openApp(b) {
+  const p = await b.newPage({ viewport: { width: 360, height: 860 } });
+  await p.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
+  p.on('pageerror', (e) => console.log('APP ERR', e.message));
+  await p.goto('http://localhost:8787/#invite=dev'); await p.waitForTimeout(800);
+  await p.click('[data-act="setupNew"]'); await p.waitForTimeout(300);
+  for (let r = 0; r < 2; r++) { for (let i = 0; i < 6; i++) { await p.click('[data-act="key"][data-k="1"]'); await p.waitForTimeout(80); } await p.waitForTimeout(700); }
+  await p.waitForTimeout(2500);
+  await p.click('[data-act="recoveryDone"]'); await p.waitForTimeout(800);
+  return p;
+}
+
+const FRIDAY = '2026-12-04';
+const add = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const w = (back, lb, note = '') => ({ id: 'w' + back, date: add(FRIDAY, -back), lb, note });
+const c = (id, back, time, mood, symptoms = [], note = '', other = '') => ({ id, date: add(FRIDAY, -back), time, mood, sick: symptoms.length > 0, symptoms, other, note });
+const WEIGHT = [w(122, 191.2), w(108, 190.4), w(94, 189.6), w(80, 188.8, 'After vacation'), w(66, 188.2), w(52, 187), w(38, 186.4), w(24, 185.2), w(17, 184.6), w(10, 183.8), w(3, 183), w(0, 182.4, 'Before breakfast')];
+const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, ['tired']), c('f3', 1, '19:40', 4, [], 'Dinner with Jen.'), c('f4', 2, '07:50', 2, ['nose', 'cold'], 'Stayed home from work.'), c('f5', 2, '14:30', 2, ['headache', 'else'], '', 'Sore throat'), c('f6', 3, '09:10', 1, ['cold', 'else', 'tired'], 'Called the doctor.', 'sore throat '), c('f7', 3, '20:00', 2, ['cold']), c('f8', 4, '08:30', 3, ['headache']), c('f9', 6, '10:00', 5, [], 'Sabbath services, saw everyone.'), c('f10', 9, '08:00', 4)];
+
+// New records get random ids on each side; those are left out.
+const norm = (h) => h.replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+async function snap(p) {
+  return p.evaluate(() => {
+    const main = document.querySelector('#app main');
+    return { title: document.querySelector('.bar h1')?.innerText.trim() || '', back: document.querySelector('.bar [data-to], .bar [data-go]')?.dataset.to || document.querySelector('.bar [data-go]')?.dataset.go || '', main: main ? main.outerHTML : '(no page)', undo: document.querySelector('.undo span')?.innerText || '', toast: document.querySelector('.toast')?.innerText || '' };
+  });
+}
+const SHOTS = process.argv[2] || require('node:os').tmpdir();
+(async () => {
+  const b = await chromium.launch();
+  // ---- the app ----
+  const app = await openApp(b);
+  await app.click('[data-act="payLater"]'); await app.waitForTimeout(500);
+  await app.click('[data-act="setTz"] >> text=Eastern'); await app.waitForTimeout(1000);
+  await app.evaluate(async ({ WEIGHT, FEEL }) => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const wl = await import('/js/screens/wellness.js');
+    for (const { id, ...d } of WEIGHT) await store.put('weight', d, { id, date: d.date });
+    for (const { id, ...d } of FEEL) await store.put('feel', d, { id, date: d.date });
+    await store.put('sugar', { date: '2026-12-04', time: '07:05', value: 113, tag: 'Fasting', note: '' }, { date: '2026-12-04' });
+    ui.st.settings.name = 'Mom';
+    await wl.hvIo.saveSetup({ goalLb: 170, feelRemind: '' });
+    await wl.loadWellness();
+    // Work, as the prototype's sample: schedules A to D, this week on D (her usual), breaks on 11/30 and 12/01, time off.
+    const PRESETS = [{ id: 'A', name: 'Schedule A', start: '07:00', end: '15:30', days: [1, 2, 3, 4, 5] }, { id: 'B', name: 'Schedule B', start: '08:00', end: '16:30', days: [1, 2, 3, 4, 5] }, { id: 'C', name: 'Schedule C', start: '09:00', end: '17:30', days: [1, 2, 3, 4, 5] }, { id: 'D', name: 'Schedule D', start: '11:00', end: '20:00', days: [1, 2, 3, 4, 5] }];
+    const dayBreaks = { '2026-11-30': [{ kind: 'break1', label: 'Break', after: 100, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 120, len: 30 }, { kind: 'break2', label: 'Break', after: 375, len: 15 }], '2026-12-01': [{ kind: 'break1', label: 'Break', after: 60, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 80, len: 30 }, { kind: 'break2', label: 'Break', after: 390, len: 15 }] };
+    await store.put('work', { presets: PRESETS, blocks: [{ kind: 'break1', label: 'Break', after: 120, len: 15 }, { kind: 'lunch', label: 'Lunch', after: 240, len: 30 }, { kind: 'break2', label: 'Break', after: 390, len: 15 }], dayBreaks, usualId: 'D' }, { id: 'work-setup' });
+    await store.put('work_weeks', { templateId: 'D' }, { id: 'week-2026-11-29', date: '2026-11-29' });
+    await store.put('pto', { method: 'paycheck', hoursEach: 308, monthDay: 1, startHours: 4800, startDate: '2026-12-03', fullDayHours: 800, yearEnd: 'reset', carryMax: null, rates: [{ from: '2026-12-03', method: 'paycheck', monthDay: 1, hoursEach: 308 }, { from: '2027-03-01', method: 'paycheck', monthDay: 1, hoursEach: 338 }] }, { id: 'pto-setup' });
+    for (const u of [{ date: '2026-11-13', hours: 800, full: true, groupId: 'g0', note: '' }, { date: '2026-12-04', hours: 200, full: false, groupId: 'g1', note: '' }, { date: '2026-12-23', hours: 800, full: true, groupId: 'g2', note: '' }]) await store.put('pto_used', u, { date: u.date });
+    for (const h of [{ date: '2026-12-24', name: 'Christmas Eve' }, { date: '2026-12-25', name: 'Christmas Day' }, { date: '2027-01-01', name: "New Year's Day" }, { date: '2027-05-31', name: 'Memorial Day' }]) await store.put('company_holidays', h, { date: h.date });
+    const work = await import('/js/screens/work.js'); await work.loadWork(); await work.loadPto();
+    ui.render();
+  }, { WEIGHT, FEEL });
+  // ---- the prototype ----
+  const pr = await b.newPage({ viewport: { width: 400, height: 860 } });
+  pr.on('pageerror', (e) => console.log('PROTO ERR', e.message));
+  await pr.goto(require('node:url').pathToFileURL(require('node:path').join(__dirname, '../public/prototype/index.html')).href); await pr.waitForTimeout(500);
+  await pr.click('[data-act="unlock"]'); await pr.waitForTimeout(300);
+  await pr.evaluate(() => {}); // the prototype's name is already Mom
+
+  const both = async (fn) => { await fn(app, 'app'); await fn(pr, 'proto'); await app.waitForTimeout(350); await pr.waitForTimeout(350); };
+  const tap = (sel) => both(async (p) => { const el = await p.$(sel); if (!el) throw new Error('missing ' + sel); await el.dispatchEvent('click'); });
+  const goHealth = () => both(async (p, who) => { await (await p.$(who === 'app' ? '.menu [data-to="health"]' : '.menu [data-go="health"]')).dispatchEvent('click'); });
+  const fill = (sel, v) => both(async (p) => { await p.fill(sel, v); });
+  let diffs = 0, checked = 0;
+  const check = async (name, opts = {}) => {
+    const a = await snap(app), q = await snap(pr); checked++;
+    const out = [];
+    if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
+    if (norm(a.main) !== norm(q.main)) {
+      const x = norm(a.main), y = norm(q.main); let i = 0; while (i < x.length && x[i] === y[i]) i++;
+      out.push(`page differs at ${i}:\n   app:   …${x.slice(Math.max(0, i - 120), i + 200)}\n   proto: …${y.slice(Math.max(0, i - 120), i + 200)}`);
+    }
+    if (a.undo !== q.undo) out.push(`undo: app "${a.undo}" / prototype "${q.undo}"`);
+    const wide = await app.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    if (wide) out.push('the app page is wider than the phone');
+    if (opts.toast && a.toast !== q.toast) out.push(`toast: app "${a.toast}" / prototype "${q.toast}"`);
+    if (opts.shot) { await app.screenshot({ path: `${SHOTS}/${opts.shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${opts.shot}-proto.png`, fullPage: true }); }
+    console.log(out.length ? `✗ ${name}\n  ${out.join('\n  ')}` : `✓ ${name}`); diffs += out.length ? 1 : 0;
+  };
+  // Today's Health card: the weight line.
+  const card = async (p, who) => p.evaluate((who) => document.querySelector(who === 'app' ? '[data-to="health"].icard' : '.icard[data-go="health"]')?.innerText, who);
+  { const a = await card(app, 'app'), q = await card(pr, 'proto'); const wa = (a || '').split('\n').find((l) => l.startsWith('Weight')), wq = (q || '').split('\n').find((l) => l.startsWith('Weight')); checked++; console.log(wa && wa === wq ? `✓ Today's Health card: "${wa}"` : `✗ Today's Health card: app "${wa}" / prototype "${wq}"`); if (!(wa && wa === wq)) diffs++; }
+  await goHealth();
+  { const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? '✓ tabs on sugar' : '✗ tabs on sugar'); await app.screenshot({ path: `${SHOTS}/sugar-app.png` }); await pr.screenshot({ path: `${SHOTS}/sugar-proto.png` }); }
+  await tap('[data-act="htab"][data-t="weight"]'); await check('Weight tab, 3 months', { shot: 'weight' });
+  for (const k of ['1m', '6m', '1y']) { await tap(`[data-act="wtRange"][data-k="${k}"]`); await check(`Weight tab, ${k}`); }
+  await tap('[data-act="wtMore"]'); await check('Weight tab, See more');
+  await tap('[data-act="wtAdd"]'); await check('Add a weigh-in', { shot: 'weighin' });
+  await fill('#wtLb', '999'); await tap('[data-act="wtSave"]'); await check('Add a weigh-in, too heavy');
+  await fill('#wtLb', '181.6'); await fill('#wtNote', 'After a walk'); await tap('[data-act="wtSave"]'); await check('Weight tab after saving 181.6');
+  await tap('[data-act="wtOpen"][data-id="w3"]'); await check('Change weigh-in');
+  await tap('[data-act="wtDelete"]'); await check('Weight tab after deleting one');
+  await tap('[data-act="wtGoalOpen"]'); await check('Your goal weight');
+  await fill('#wtGoal', '175'); await tap('[data-act="wtGoalSave"]'); await check('Weight tab with goal 175', { toast: true });
+  await tap('[data-act="htab"][data-t="feel"]'); await check('Feel tab', { shot: 'feel' });
+  await tap('[data-act="flMonth"][data-n="-1"]'); await check('Feel tab, November');
+  await tap('[data-act="flMonth"][data-n="1"]'); await tap(`[data-act="flDayOpen"][data-d="${add(FRIDAY, -3)}"]`); await check('A day of check-ins', { shot: 'feelday' });
+  await tap('[data-act="flOpen"][data-id="f6"]'); await check('Change check-in', { shot: 'feeledit' });
+  await tap('[data-act="flMood"][data-n="2"]'); await tap('[data-act="flSave"]'); await check('Back on the day after a change');
+  await goHealth(); await tap('[data-act="flAdd"]'); await check('How are you feeling? (new)');
+  await tap('[data-act="flMood"][data-n="3"]'); await tap('[data-act="flSick"][data-v="1"]'); await check('Feeling sick: Yes');
+  await tap('[data-act="flSym"][data-id="dizzy"]'); await tap('[data-act="flSym"][data-id="else"]'); await check('Something else picked');
+  await tap('[data-act="flSave"]'); await check('Something else with no words');
+  await fill('#flOther', '  Sore   THROAT'); await fill('#flNote', 'Second cup of tea.'); await tap('[data-act="flSave"]'); await check('Feel tab after a new check-in');
+  await tap('[data-act="flPrintOpen"]'); await check('Print how I feel, by day', { shot: 'print' });
+  await tap('[data-act="flBy"][data-v="symptom"]'); await check('Print, by symptom', { shot: 'printsym' });
+  await tap('[data-act="flQuick"][data-k="7"]'); await check('Print, last 7 days');
+  await tap('[data-act="flQuick"][data-k="3m"]'); await check('Print, last 3 months');
+  await goHealth(); await tap('[data-act="flRemOpen"]'); await check('Daily reminder, off');
+  await tap('[data-act="flRemOn"][data-v="1"]'); await check('Daily reminder, on');
+  await tap('[data-act="flRemSave"]'); await check('Feel tab with the reminder on', { toast: true });
+  for (const t of ['meds', 'labs', 'history']) { await tap(`[data-act="htab"][data-t="${t}"]`); const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? `✓ tabs on ${t}` : `✗ tabs on ${t}`); }
+  // ---- Work: future weeks ----
+  const goWork = (to) => both(async (p, who) => { await p.evaluate(({ who, to }) => { const el = document.createElement('button'); if (who === 'app') { el.dataset.act = 'go'; el.dataset.to = to; } else el.dataset.go = to; document.querySelector('#app').append(el); el.click(); }, { who, to }); });
+  await goWork('workWeek'); await check("This week's times", { shot: 'week' });
+  await tap('[data-act="wkMove"][data-n="1"]'); await check("Next week's times (not set: usual)", { shot: 'week2' });
+  await tap('[data-act="pickWeek"][data-id="B"]'); await check('Next week set to B');
+  await tap('[data-act="wkMove"][data-n="1"]'); await tap('[data-act="wkMove"][data-n="1"]'); await check('Week of 12/20 (holidays, time off)');
+  await tap(`[data-act="changeDay"][data-d="2026-12-21"]`); await check('Change a day ahead');
+  await tap('[data-act="dayTo"][data-id="A"]'); await check('A day ahead changed');
+  await tap(`[data-act="changeDay"][data-d="2026-12-22"]`); await fill('#hStart', '10:00'); await fill('#hEnd', '14:00'); await tap('[data-act="hoursSave"]'); await check('Hours typed for a day ahead');
+  for (let i = 0; i < 8; i++) await tap('[data-act="wkMove"][data-n="1"]').catch(() => {});
+  await check('8 weeks ahead (no arrow past it)');
+  await goWork('workSun'); await check('Sunset almanac');
+  await both(async (p, who) => { await (await p.$(who === 'app' ? '[data-act="winter"]' : '[data-act="winter"]')).dispatchEvent('click'); });
+  await goWork('workWeek'); await check('8 weeks ahead with Winter Fridays');
+  for (let i = 0; i < 8; i++) await tap('[data-act="wkMove"][data-n="-1"]').catch(() => {});
+  await tap('[data-act="wkMove"][data-n="1"]'); await check('Next week with Winter Fridays');
+  await goWork('workBreaks'); await check('Breaks and lunch, next week', { shot: 'breaks2' });
+  await tap('[data-act="wkMove"][data-n="-1"]'); await check('Breaks and lunch, this week');
+  console.log(`\n${checked} checks, ${diffs} with differences`);
+  await b.close();
+})();

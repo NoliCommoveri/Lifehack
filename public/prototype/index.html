@@ -533,6 +533,37 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
   body:has(.booklet), body:has(.booklet) .app { background: #fff; box-shadow: none; }
 }
 
+/* Health, six tabs three to a line (Jen, Dec 1): Sugar · Weight · Feel, Meds · Labs · History. */
+.htabs.six { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.htabs.six .chip { min-height: 3.2rem; padding: 0 0.3rem; gap: 0.3rem; font-size: var(--text-sm); }
+/* Weight: a weigh-in's line is day, note, pounds. */
+.rdg.wrow { grid-template-columns: auto 1fr auto; }
+.chips.wtranges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.chips.wtranges .chip { padding: 0 0.3rem; }
+/* How I feel: the faces, each with its word; a check-in's line; the month's days. */
+.flface { font-size: 1.6rem; line-height: 1; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.flface.big { font-size: 2.4rem; }
+.flfaces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+.flpick { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; min-height: 5rem; padding: 0.4rem 0.1rem; border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+.flpick[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-green); }
+.flday { display: flex; align-items: center; gap: 0.7rem; }
+.flbadges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.flrow { display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.2rem 0.5rem; align-items: center; width: 100%; padding: 0.55rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; }
+button.flrow { cursor: pointer; }
+.flrow .flmood { display: flex; align-items: center; gap: 0.4rem; }
+.flrow .flbadges, .flrow .flnote { grid-column: 2; }
+.flrow .flnote { color: var(--muted); overflow-wrap: anywhere; }
+.flmrow { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; width: 100%; min-height: var(--tap); padding: 0.45rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.flmrow .flbadges { margin-top: 0.25rem; }
+.monthnav > span:empty { min-width: var(--tap); }
+.flph { margin: 0.8rem 0 0.2rem; font-size: var(--text-lg); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.flpline { padding: 0.25rem 0; border-top: 1px solid var(--line); }
+@media print {
+  .flprint .pill { border: 1px solid #999; background: none; color: #000; }
+  .flprint .flph { break-after: avoid; }
+}
+.wkdates { display: block; font-weight: 400; }
+
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -591,7 +622,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.41.0';
+const APP_VERSION = '0.42.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4754,6 +4785,176 @@ function buyTileText(purchases, today) {
   return n ? `${n} kept` : 'Add a big purchase';
 }
 
+// ---- js/core/weight.js ----
+// Weight (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md): her weigh-ins, a line graph over
+// 1, 3, 6 or 12 months, the change across it, and an optional goal weight.
+//
+// A weigh-in (table 'weight', indexed by date): { date, lb (one decimal), note }
+// Her goal is in the health setup record ('health-setup'): goalLb (a number, or null).
+// The prototype builds this file in, so every name here starts with `wt` or `WT`.
+
+const WT_MIN = 50, WT_MAX = 700;
+const WT_RANGES = [['1m', '1 month', 1], ['3m', '3 months', 3], ['6m', '6 months', 6], ['1y', '1 year', 12]];
+
+// 182.4 → "182.4", 182 → "182".
+const wtLb = (n) => (Math.round(n * 10) % 10 ? (Math.round(n * 10) / 10).toFixed(1) : String(Math.round(n)));
+
+// What she typed: pounds (one decimal), the day (never after today), and a short note.
+function wtClean({ lb, date, note }, today) {
+  const v = Math.round(Number(String(lb ?? '').replace(',', '.').trim()) * 10) / 10;
+  if (!String(lb ?? '').trim() || !(v >= WT_MIN && v <= WT_MAX)) return { error: `Type your weight in pounds, from ${WT_MIN} to ${WT_MAX}.` };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { error: 'Pick the day.' };
+  if (date > today) return { error: 'That day hasn’t happened yet.' };
+  return { weighIn: { date, lb: v, note: String(note || '').trim().slice(0, 200) } };
+}
+
+// A goal from the form: empty means none.
+function wtCleanGoal(text) {
+  const s = String(text ?? '').trim();
+  if (!s) return { goal: null };
+  const v = Math.round(Number(s.replace(',', '.')) * 10) / 10;
+  if (!(v >= WT_MIN && v <= WT_MAX)) return { error: `Type a goal in pounds, from ${WT_MIN} to ${WT_MAX}.` };
+  return { goal: v };
+}
+
+// The same day `months` months back (the 31st becomes the month's last day).
+function wtMonthsBack(iso, months) {
+  const { y, m, d } = parseISO(iso);
+  let mm = m - months, yy = y;
+  while (mm < 1) { mm += 12; yy--; }
+  return toISO(yy, mm, Math.min(d, daysInMonth(yy, mm)));
+}
+const wtByDay = (a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0);
+// The weigh-ins in a range ('1m', '3m', '6m', '1y'), oldest first.
+function wtInRange(list, today, key) {
+  const months = (WT_RANGES.find((r) => r[0] === key) || WT_RANGES[1])[2];
+  const from = wtMonthsBack(today, months);
+  return list.filter((w) => w.date >= from && w.date <= today).sort(wtByDay);
+}
+const wtLatest = (list) => [...list].sort(wtByDay).pop() || null;
+
+// The change across what's shown: { diff, from } (from = the first day), or null with fewer than 2.
+function wtChange(shown) {
+  if (shown.length < 2) return null;
+  const a = shown[0], b = shown[shown.length - 1];
+  return { diff: Math.round((b.lb - a.lb) * 10) / 10, from: a.date };
+}
+// "−6.5 lb since 09/01", "+2 lb since 09/01", "No change since 09/01". since(iso) is "09/01".
+function wtChangeText(c, since) {
+  if (!c) return '';
+  if (!c.diff) return `No change since ${since(c.from)}`;
+  return `${c.diff < 0 ? '−' : '+'}${wtLb(Math.abs(c.diff))} lb since ${since(c.from)}`;
+}
+// "12.4 lb to go", "At your goal", "3 lb under your goal".
+function wtGoalText(latest, goal) {
+  if (!latest || goal == null) return '';
+  const d = Math.round((latest.lb - goal) * 10) / 10;
+  if (!d) return 'At your goal';
+  return d > 0 ? `${wtLb(d)} lb to go` : `${wtLb(-d)} lb under your goal`;
+}
+const wtSort = (list) => [...list].sort((a, b) => wtByDay(b, a));
+
+// ---- js/core/feel.js ----
+// How I feel (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md): check-ins with a face, whether
+// she's feeling sick and which symptoms, and a note. As many a day as she wants; the day's
+// overall face is the average of its check-ins, rounded to the nearest face.
+//
+// A check-in (table 'feel', indexed by date): { date, time, mood (1–5), sick, symptoms: [ids], other, note }
+//   other: what she typed for Something else ('' when she didn't pick it).
+// Her daily reminder is in the health setup record ('health-setup'): feelRemind ('HH:MM' or '').
+// The prototype builds this file in, so every name here starts with `fl` or `FL`.
+
+// The face and its word always go together, on screen and in print.
+const FL_FACES = [[5, '😄', 'Great'], [4, '🙂', 'Good'], [3, '😐', 'Okay'], [2, '🙁', 'Low'], [1, '😢', 'Bad']];
+const flFace = (n) => FL_FACES.find((f) => f[0] === n) || null;
+const FL_SYMPTOMS = [['headache', 'Headache'], ['stomach', 'Stomach'], ['vomiting', 'Vomiting'], ['nose', 'Stuffy / runny nose'], ['cold', 'Cold or flu'], ['tired', 'Tired'], ['dizzy', 'Dizzy'], ['back', 'Back pain'], ['pain', 'Other pain'], ['else', 'Something else']];
+const flSymptomWord = (id) => FL_SYMPTOMS.find((s) => s[0] === id)?.[1] || '';
+
+// What she picked: a face is needed; symptoms only when she said Yes, and Something else
+// needs its words.
+function flClean(c, today) {
+  const mood = Number(c.mood);
+  if (!flFace(mood)) return { error: 'Tap the face that fits how you feel.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.date || '') || !/^\d{2}:\d{2}$/.test(c.time || '')) return { error: 'Pick the day and time.' };
+  if (c.date > today) return { error: 'That day hasn’t happened yet.' };
+  const sick = !!c.sick;
+  const symptoms = sick ? FL_SYMPTOMS.map((s) => s[0]).filter((id) => (c.symptoms || []).includes(id)) : [];
+  const other = symptoms.includes('else') ? flTidy(c.other).slice(0, 60) : '';
+  if (symptoms.includes('else') && !other) return { error: 'Type what else is wrong, or tap Something else again to take it off.' };
+  return { checkIn: { date: c.date, time: c.time, mood, sick, symptoms, other, note: String(c.note || '').trim().slice(0, 500) } };
+}
+// Extra spaces taken out: "  sore   throat " → "sore throat".
+const flTidy = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+// The same words typed again share a heading, whatever the capitals and spaces.
+const flKey = (s) => flTidy(s).toLowerCase();
+// How a Something else shows: the first way she typed it, with a capital first letter.
+const flShow = (s) => { const t = flTidy(s); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+const flByTime = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+// The day's overall: the average of its check-in numbers, rounded to the nearest face.
+function flDayMood(list) {
+  if (!list.length) return null;
+  return Math.round(list.reduce((s, c) => s + c.mood, 0) / list.length);
+}
+// Every symptom she marked in any of the day's check-ins, as words: the chips' order, then each
+// Something else (the first way she typed it).
+function flDaySymptoms(list) {
+  const ids = new Set(list.flatMap((c) => c.symptoms || []));
+  const out = FL_SYMPTOMS.filter(([id]) => id !== 'else' && ids.has(id)).map((s) => s[1]);
+  const seen = new Set();
+  for (const c of [...list].sort(flByTime)) {
+    if (!(c.symptoms || []).includes('else') || !c.other) continue;
+    const k = flKey(c.other);
+    if (!seen.has(k)) { seen.add(k); out.push(flShow(c.other)); }
+  }
+  return out;
+}
+// The symptoms of one check-in, as words.
+const flSymptomsOf = (c) => flDaySymptoms([c]);
+
+// Days with check-ins between from and to (both included), newest first:
+// [{ date, mood, symptoms: [words], list: [check-ins, earliest first] }]
+function flDays(all, from, to, { newestFirst = true } = {}) {
+  const by = new Map();
+  for (const c of all) if (c.date >= from && c.date <= to) (by.get(c.date) || by.set(c.date, []).get(c.date)).push(c);
+  const days = [...by].map(([date, list]) => { list.sort(flByTime); return { date, mood: flDayMood(list), symptoms: flDaySymptoms(list), list }; });
+  return days.sort((a, b) => (newestFirst ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
+}
+
+// The print, grouped by symptom: a heading for each symptom she marked in the range (none for
+// the others), each Something else its own heading; under each, the check-ins that marked it,
+// earliest first. [{ word, list: [check-ins] }]
+function flBySymptom(all, from, to) {
+  const list = all.filter((c) => c.date >= from && c.date <= to).sort(flByTime);
+  const out = FL_SYMPTOMS.filter(([id]) => id !== 'else').map(([id, word]) => ({ word, list: list.filter((c) => (c.symptoms || []).includes(id)) })).filter((g) => g.list.length);
+  const other = new Map();
+  for (const c of list) {
+    if (!(c.symptoms || []).includes('else') || !c.other) continue;
+    const k = flKey(c.other);
+    if (!other.has(k)) other.set(k, { word: flShow(c.other), list: [] });
+    other.get(k).list.push(c);
+  }
+  return [...out, ...other.values()];
+}
+
+// The print's quick picks: [from, to].
+const FL_QUICK = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['3m', 'Last 3 months']];
+function flQuick(key, today) {
+  if (key === '3m') return [wtMonthsBack(today, 3), today];
+  return [addDays(today, -(Number(key) - 1)), today];
+}
+
+// The daily "How are you feeling today?" reminder, for the next `days` days. Never says more.
+function flPushes(time, today, timeZone, now = Date.now(), days = 30) {
+  if (!/^\d{2}:\d{2}$/.test(time || '')) return [];
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const d = addDays(today, i), at = localToUtc(d, time, timeZone);
+    if (at >= now) out.push({ at, text: 'How are you feeling today?', tag: `feel-${d.replace(/-/g, '')}` });
+  }
+  return out;
+}
+
 // ---- js/icons.js ----
 // Line icons (24×24, stroke = currentColor). Decorative: always next to a text label.
 const P = {
@@ -4775,6 +4976,8 @@ const P = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   fingerprint: '<path d="M12 11v4"/><path d="M8.5 9.5a4 4 0 0 1 7 2.5v2a9 9 0 0 1-1 4"/><path d="M5.5 8a7.5 7.5 0 0 1 13 4v1"/><path d="M8 13v1a10 10 0 0 0 1.5 5"/>',
+  scale: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9.5a6 6 0 0 1 8 0l-2.6 2.6a2.2 2.2 0 0 0-2.8 0z"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
   drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
   tithe: '<path d="M12 21V11"/><path d="M12 11c0-3 2-5 5-5 0 3-2 5-5 5zM12 14c0-3-2-5-5-5 0 3 2 5 5 5z"/>',
@@ -5855,6 +6058,369 @@ async function studyAct(act, d, io) {
   }
   return false;
 }
+
+// ---- js/screens/healthview.js ----
+// Health's tabs, Weight and How I feel (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md), shared
+// word for word by the app and the prototype so the two can't drift (CLAUDE.md rule 3).
+//
+// Everything here draws from what it's given and changes only the state object and the records
+// through `io`, which the app (screens/wellness.js) and the prototype (prototype/proto.js) supply:
+//   io.st                 the screen state (htab, wtRange, wtMore, wForm, wGoal, flForm, flMonth, flDay, flPrint, flRem, hvMsg)
+//   io.weights()          her weigh-ins [{ id, date, lb, note }]
+//   io.checkIns()         her check-ins [{ id, date, time, mood, sick, symptoms, other, note }]
+//   io.setup()            { goalLb, feelRemind }        io.saveSetup(patch)
+//   io.save(table, id, data) → id     io.remove(table, id)      (tables 'weight' and 'feel')
+//   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.confirm(text)
+//   io.today()  io.now() ('HH:MM')  io.canEdit()  io.name()  io.changed() (reminders)
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
+// other files it builds in: they start with `hv`, `wt` or `fl`.
+
+const hvEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const hvMsg = (m) => (m ? `<p class="bad" role="alert">${hvEsc(m)}</p>` : '');
+const hvChev = () => `<span class="chev">${icon('chevron')}</span>`;
+// "09/01", for the change line.
+const hvMd = (iso) => mdy(iso).slice(0, 5);
+// What's typed in a box: the page's value, or what the form already holds (for tests).
+const hvVal = (id, keep) => (typeof document === 'undefined' ? null : document.getElementById(id)?.value) ?? keep;
+
+// ---------- the tabs ----------
+// Six short tabs, three to a line (Jen, Dec 1): Sugar · Weight · Feel, then Meds · Labs · History.
+const HV_TABS = [['sugar', 'drop', 'Sugar'], ['weight', 'scale', 'Weight'], ['feel', 'smile', 'Feel'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
+// What the Help button says she was looking at.
+const HV_TAB_WORDS = { sugar: 'Blood sugar', weight: 'Weight', feel: 'How I feel', meds: 'Medications', labs: 'Lab results', history: 'Health history' };
+const hvTabsHtml = (cur) => `<div class="htabs six" role="tablist" aria-label="Health">${HV_TABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${cur === id}" aria-pressed="${cur === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+
+// ---------- Weight ----------
+function wtChart(shown, goal, from, to) {
+  if (shown.length < 2) return '';
+  const W = 340, H = 170, vals = shown.map((w) => w.lb);
+  const lo = Math.floor(Math.min(...vals, goal ?? Infinity) - 2), hi = Math.ceil(Math.max(...vals, goal ?? -Infinity) + 2);
+  const t0 = Date.parse(from), span = Math.max(1, Date.parse(to) - t0);
+  const x = (iso) => 36 + ((Date.parse(iso) - t0) / span) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const ticks = [...new Set([Math.round(Math.min(...vals)), Math.round(Math.max(...vals))])];
+  const goalLine = goal != null ? `<line x1="36" x2="${W - 14}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}" stroke="var(--accent-deep)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - 14}" y="${(y(goal) - 5).toFixed(1)}" text-anchor="end">Goal ${hvEsc(wtLb(goal))}</text>` : '';
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight, ${hvEsc(shortDate(from))} to ${hvEsc(shortDate(to))}">
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
+    ${goalLine}
+    <polyline points="${shown.map((w) => `${x(w.date).toFixed(1)},${y(w.lb).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+    ${shown.map((w, i) => `<circle cx="${x(w.date).toFixed(1)}" cy="${y(w.lb).toFixed(1)}" r="${i === shown.length - 1 ? 5.5 : 4}" fill="var(--accent)"/>`).join('')}
+    <text x="36" y="${H - 4}">${hvEsc(shortDate(from))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${hvEsc(shortDate(to))}</text></svg>`;
+}
+// The day a weigh-in shows: "Today", "Yesterday", or "Tue 11/24/2026".
+const hvDay = (io, iso) => { const t = io.today(); return iso === t ? 'Today' : iso === addDays(t, -1) ? 'Yesterday' : shortDate(iso); };
+// The same, short: "Today", "Yesterday", or "Tue 11/24".
+const hvShort = (io, iso) => { const t = io.today(); return iso === t ? 'Today' : iso === addDays(t, -1) ? 'Yesterday' : shortDate(iso).slice(0, 9); };
+
+function weightTabHtml(io) {
+  const s = io.st, all = io.weights(), today = io.today(), goal = io.setup().goalLb ?? null, edit = io.canEdit();
+  s.wtRange ||= '3m';
+  const last = wtLatest(all);
+  const addBtn = edit ? `<button class="btn main" data-act="wtAdd">${icon('plus', 24)} Add a weigh-in</button>` : '';
+  const goalCard = `<button class="icard" data-act="${edit ? 'wtGoalOpen' : 'noop'}">${icon('scale', 28)}<div class="body"><div class="title">Your goal weight</div><div class="muted">${goal != null ? `${hvEsc(wtLb(goal))} lb${last ? ` · ${hvEsc(wtGoalText(last, goal))}` : ''}` : 'No goal set'}</div></div>${edit ? hvChev() : ''}</button>`;
+  if (!last) return `${addBtn}<section class="card"><p>No weigh-ins yet. Tap <strong>Add a weigh-in</strong> after you step on the scale.</p></section>${goalCard}`;
+  const from = wtMonthsBack(today, (WT_RANGES.find((r) => r[0] === s.wtRange) || WT_RANGES[1])[2]);
+  const shown = wtInRange(all, today, s.wtRange), c = wtChange(shown), label = WT_RANGES.find((r) => r[0] === s.wtRange)[1];
+  const chips = `<div class="chips wtranges" role="group" aria-label="How far back">${WT_RANGES.map(([k, l]) => `<button class="chip" data-act="wtRange" data-k="${k}" aria-pressed="${s.wtRange === k}">${l}</button>`).join('')}</div>`;
+  const sorted = wtSort(all), rows = s.wtMore ? sorted.slice(0, 60) : sorted.slice(0, 5);
+  const more = sorted.length > 5 ? `<button class="link" data-act="wtMore">${s.wtMore ? 'See fewer' : `See more (${Math.min(sorted.length, 60) - 5})`}</button>` : '';
+  const line = (w) => `<button class="rdg wrow" data-act="${edit ? 'wtOpen' : 'noop'}" data-id="${hvEsc(w.id)}"><span>${hvEsc(hvDay(io, w.date))}</span><span class="muted">${hvEsc(w.note)}</span><span class="rval">${hvEsc(wtLb(w.lb))} lb</span></button>`;
+  return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${hvEsc(wtLb(last.lb))}</div><div>lb · ${hvEsc(last.date === today ? 'today' : last.date === addDays(today, -1) ? 'yesterday' : shortDate(last.date))}</div></div>
+      ${chips}
+      ${shown.length >= 2 ? wtChart(shown, goal, from, today) : `<p class="muted">${shown.length ? 'One weigh-in in the last ' + hvEsc(label) + '. Add another to see the line.' : 'No weigh-ins in the last ' + hvEsc(label) + '.'}</p>`}
+      ${c ? `<div class="kv"><span>Change, ${hvEsc(label)}</span><strong>${hvEsc(wtChangeText(c, hvMd))}</strong></div>` : ''}
+      ${goal != null ? `<div class="kv"><span>Your goal</span><strong>${hvEsc(wtLb(goal))} lb · ${hvEsc(wtGoalText(last, goal))}</strong></div>` : ''}
+      ${addBtn}</section>
+    <section class="card"><p class="label">Your weigh-ins</p>${rows.map(line).join('')}${more}
+      <p class="muted small" style="margin:0.5rem 0 0">${edit ? 'Tap a weigh-in to change or delete it.' : 'Newest first.'}</p></section>
+    ${goalCard}`;
+}
+// Today's Health card: her latest weight, under her blood sugar.
+function wtTodayLine(io) {
+  const last = wtLatest(io.weights());
+  return last ? `<div>Weight <strong>${hvEsc(wtLb(last.lb))}</strong> lb</div>` : '';
+}
+
+function weightEditHtml(io) {
+  const f = io.st.wForm || {};
+  return `<main class="screen">
+    <label class="stack"><span class="label">Pounds</span><input class="input" id="wtLb" inputmode="decimal" autocomplete="off" placeholder="For example 182.4" value="${hvEsc(f.lb ?? '')}"></label>
+    <label class="stack"><span class="label">Day</span><input class="input" type="date" id="wtDate" value="${hvEsc(f.date || io.today())}" max="${hvEsc(io.today())}"></label>
+    <span class="muted small" style="margin-top:-0.4rem">Today unless you change it.</span>
+    <label class="stack"><span class="label">Note (you don't have to)</span><input class="input" id="wtNote" autocomplete="off" placeholder="For example After breakfast" value="${hvEsc(f.note || '')}"></label>
+    ${hvMsg(io.st.hvMsg)}
+    <button class="btn main" data-act="wtSave">Save</button>
+    ${f.id ? '<button class="btn2" data-act="wtDelete">Delete this weigh-in</button>' : ''}</main>`;
+}
+function weightGoalHtml(io) {
+  const g = io.st.wGoal ?? '';
+  return `<main class="screen">
+    <label class="stack"><span class="label">Goal weight, in pounds</span><input class="input" id="wtGoal" inputmode="decimal" autocomplete="off" placeholder="For example 170" value="${hvEsc(g)}"></label>
+    <p class="muted small" style="margin:0">A dashed line across your graph shows it. Leave it empty for no goal.</p>
+    ${hvMsg(io.st.hvMsg)}
+    <button class="btn main" data-act="wtGoalSave">Save</button></main>`;
+}
+
+// ---------- How I feel ----------
+const flFaceHtml = (n, cls = '') => { const f = flFace(n); return f ? `<span class="${cls ? `flface ${cls}` : 'flface'}" aria-hidden="true">${f[1]}</span>` : ''; };
+const flWord = (n) => flFace(n)?.[2] || '';
+const flBadges = (words) => (words.length ? `<div class="flbadges">${words.map((w) => `<span class="pill due">${hvEsc(w)}</span>`).join('')}</div>` : '');
+// One check-in's line: time, face and word, symptoms, note.
+function flRow(io, c, tap = true) {
+  const syms = flSymptomsOf(c);
+  const inner = `<span class="fltime">${hvEsc(formatTime(c.time))}</span><span class="flmood">${flFaceHtml(c.mood)}<strong>${hvEsc(flWord(c.mood))}</strong></span>${flBadges(syms)}${c.note ? `<span class="flnote">${hvEsc(c.note)}</span>` : ''}`;
+  return tap && io.canEdit() ? `<button class="flrow" data-act="flOpen" data-id="${hvEsc(c.id)}">${inner}</button>` : `<div class="flrow">${inner}</div>`;
+}
+// A day's heading: its overall face and word, and how many check-ins.
+const flDayHead = (d) => `<div class="flday">${flFaceHtml(d.mood, 'big')}<div><strong>${hvEsc(flWord(d.mood))}</strong> overall<div class="muted small">${d.list.length} ${d.list.length === 1 ? 'check-in' : 'check-ins'}</div></div></div>`;
+const hvMonthName = (ym) => { const { y, m } = parseISO(ym + '-01'); return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + y; };
+const hvMonthAdd = (ym, n) => { let { y, m } = parseISO(ym + '-01'); m += n; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return toISO(y, m, 1).slice(0, 7); };
+
+function feelTabHtml(io) {
+  const s = io.st, today = io.today(), all = io.checkIns(), edit = io.canEdit();
+  const month = s.flMonth || today.slice(0, 7);
+  const todayDay = flDays(all, today, today)[0];
+  const days = flDays(all, month + '-01', month + '-31');
+  const rem = io.setup().feelRemind || '';
+  return `${edit ? `<button class="btn main" data-act="flAdd">${icon('plus', 24)} How are you feeling?</button>` : ''}
+    <section class="card stack"><p class="label">Today</p>
+      ${todayDay ? `${flDayHead(todayDay)}${flBadges(todayDay.symptoms)}${todayDay.list.map((c) => flRow(io, c)).join('')}` : '<p class="muted" style="margin:0">No check-ins yet today.</p>'}</section>
+    <section class="card stack"><div class="monthnav"><button class="btn2" data-act="flMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${hvEsc(hvMonthName(month))}</h2>${month < today.slice(0, 7) ? `<button class="btn2" data-act="flMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button>` : '<span></span>'}</div>
+      ${days.length ? days.map((d) => `<button class="flmrow" data-act="flDayOpen" data-d="${d.date}">${flFaceHtml(d.mood)}<span><strong>${hvEsc(hvShort(io, d.date))}</strong> · ${hvEsc(flWord(d.mood))}${flBadges(d.symptoms)}</span>${hvChev()}</button>`).join('') : '<p class="muted" style="margin:0">No check-ins this month.</p>'}
+      <p class="muted small" style="margin:0">Each day shows its overall face. Tap a day to see each check-in.</p></section>
+    <button class="icard" data-act="flPrintOpen">${icon('print', 28)}<div class="body"><div class="title">Print how I feel</div><div class="muted">By day or by symptom, for your doctor</div></div>${hvChev()}</button>
+    <button class="icard" data-act="${edit ? 'flRemOpen' : 'noop'}">${icon('bell', 28)}<div class="body"><div class="title">Daily reminder</div><div class="muted">${rem ? `“How are you feeling today?” at ${hvEsc(formatTime(rem))}` : 'Off'}</div></div>${edit ? hvChev() : ''}</button>`;
+}
+
+function feelDayHtml(io) {
+  const iso = io.st.flDay || io.today(), d = flDays(io.checkIns(), iso, iso)[0];
+  if (!d) return `<main class="screen"><p class="muted">No check-ins on ${hvEsc(shortDate(iso))}.</p></main>`;
+  return `<main class="screen"><section class="card stack">${flDayHead(d)}${flBadges(d.symptoms)}</section>
+    <section class="card">${d.list.map((c) => flRow(io, c)).join('')}${io.canEdit() ? '<p class="muted small" style="margin:0.5rem 0 0">Tap a check-in to change or delete it.</p>' : ''}</section></main>`;
+}
+
+function feelEditHtml(io) {
+  const f = io.st.flForm || {};
+  const faces = `<div class="flfaces" role="group" aria-label="How you feel">${FL_FACES.map(([n, face, word]) => `<button class="flpick" data-act="flMood" data-n="${n}" aria-pressed="${f.mood === n}"><span class="flface big" aria-hidden="true">${face}</span>${word}</button>`).join('')}</div>`;
+  const syms = f.sick ? `<div class="chips" role="group" aria-label="What's wrong">${FL_SYMPTOMS.map(([id, w]) => `<button class="chip" data-act="flSym" data-id="${id}" aria-pressed="${(f.symptoms || []).includes(id)}">${hvEsc(w)}</button>`).join('')}</div>
+      ${(f.symptoms || []).includes('else') ? `<label class="stack"><span class="label">What else?</span><input class="input" id="flOther" data-flf="other" autocomplete="off" placeholder="For example Sore throat" value="${hvEsc(f.other || '')}"></label>` : ''}` : '';
+  return `<main class="screen">${faces}
+    <p class="label" style="margin:0">Feeling sick?</p>
+    <div class="chips" role="group" aria-label="Feeling sick?"><button class="chip" data-act="flSick" data-v="0" aria-pressed="${!f.sick}">No</button><button class="chip" data-act="flSick" data-v="1" aria-pressed="${!!f.sick}">Yes</button></div>
+    ${syms}
+    <label class="stack"><span class="label">Note (you don't have to)</span><textarea class="input" id="flNote" data-flf="note" rows="3" placeholder="Anything you want to remember">${hvEsc(f.note || '')}</textarea></label>
+    <div class="row"><label class="stack"><span class="label">Day</span><input class="input" type="date" id="flDate" data-flf="date" value="${hvEsc(f.date || io.today())}" max="${hvEsc(io.today())}"></label>
+      <label class="stack"><span class="label">Time</span><input class="input" type="time" id="flTime" data-flf="time" value="${hvEsc(f.time || io.now())}"></label></div>
+    <span class="muted small" style="margin-top:-0.4rem">Now unless you change it.</span>
+    ${hvMsg(io.st.hvMsg)}
+    <button class="btn main" data-act="flSave" ${f.mood ? '' : 'disabled'}>Save</button>
+    ${f.id ? '<button class="btn2" data-act="flDelete">Delete this check-in</button>' : ''}</main>`;
+}
+
+function feelRemindHtml(io) {
+  const r = io.st.flRem ?? (io.setup().feelRemind || '');
+  return `<main class="screen">
+    <p style="margin:0">Once a day your phone says just “How are you feeling today?”</p>
+    <div class="chips" role="group" aria-label="Daily reminder"><button class="chip" data-act="flRemOn" data-v="0" aria-pressed="${!r}">Off</button><button class="chip" data-act="flRemOn" data-v="1" aria-pressed="${!!r}">On</button></div>
+    ${r ? `<label class="stack"><span class="label">At</span><input class="input" type="time" id="flRemTime" data-flf="rem" value="${hvEsc(r)}"></label>` : ''}
+    <button class="btn main" data-act="flRemSave">Save</button></main>`;
+}
+
+// ---------- Print how I feel ----------
+function feelPrintHtml(io) {
+  const s = io.st, today = io.today(), p = (s.flPrint ||= { from: addDays(today, -29), to: today, quick: '30', by: 'day' });
+  const all = io.checkIns(), name = io.name();
+  const range = `${mdy(p.from)} – ${mdy(p.to)}`;
+  let body;
+  if (p.by === 'symptom') {
+    const groups = flBySymptom(all, p.from, p.to);
+    body = groups.length ? groups.map((g) => `<h3 class="flph">${hvEsc(g.word)}</h3>${g.list.map((c) => `<div class="flpline">${hvEsc(shortDate(c.date).slice(0, 9))} · ${hvEsc(formatTime(c.time))} · ${hvEsc(flWord(c.mood))}</div>`).join('')}`).join('')
+      : '<p>No symptoms marked in these days.</p>';
+  } else {
+    const days = flDays(all, p.from, p.to, { newestFirst: false });
+    body = days.length ? days.map((d) => `<h3 class="flph">${hvEsc(longDate(d.date))} · ${flFaceHtml(d.mood)}${hvEsc(flWord(d.mood))}</h3>${flBadges(d.symptoms)}${d.list.map((c) => flRow(io, c, false)).join('')}`).join('')
+      : '<p>No check-ins in these days.</p>';
+  }
+  return `<main class="screen">
+    <div class="noprint stack">
+      <div class="chips" role="group" aria-label="Which days">${FL_QUICK.map(([k, l]) => `<button class="chip" data-act="flQuick" data-k="${k}" aria-pressed="${p.quick === k}">${l}</button>`).join('')}</div>
+      <div class="row"><label class="stack"><span class="label">First day</span><input class="input" type="date" id="flFrom" data-flf="from" value="${hvEsc(p.from)}" max="${hvEsc(today)}"></label>
+        <label class="stack"><span class="label">Last day</span><input class="input" type="date" id="flTo" data-flf="to" value="${hvEsc(p.to)}" max="${hvEsc(today)}"></label></div>
+      <p class="label" style="margin:0">Group by</p>
+      <div class="chips" role="group" aria-label="Group by"><button class="chip" data-act="flBy" data-v="day" aria-pressed="${p.by !== 'symptom'}">Day</button><button class="chip" data-act="flBy" data-v="symptom" aria-pressed="${p.by === 'symptom'}">Symptom</button></div>
+      <button class="btn main" data-act="print" data-what="how you felt, ${p.by === 'symptom' ? 'by symptom' : 'by day'}">Print or save as PDF</button>
+      <p class="small muted">Your phone's print screen can also save it as a PDF to send.</p></div>
+    <section class="card stack flprint"><h2 style="margin:0">${name ? hvEsc(name) + '’s' : 'How I feel'}${name ? ' check-ins' : ''}</h2><div class="muted">${hvEsc(range)}${p.by === 'symptom' ? ' · by symptom' : ''}</div>
+      ${body}
+      <p class="small muted" style="margin:0">From Lifehack.</p></section></main>`;
+}
+
+// ---------- the screens, for both ----------
+// [title, icon, draw, back]
+const HV_PAGES = {
+  weightEdit: [(s) => (s.wForm?.id ? 'Change weigh-in' : 'Add a weigh-in'), 'scale', weightEditHtml, 'health'],
+  weightGoal: [() => 'Your goal weight', 'scale', weightGoalHtml, 'health'],
+  feelEdit: [(s) => (s.flForm?.id ? 'Change check-in' : 'How are you feeling?'), 'smile', feelEditHtml, (s) => s.flForm?.back || 'health'],
+  feelDay: [(s) => longDate(s.flDay || '2026-01-01'), 'smile', feelDayHtml, 'health'],
+  feelPrint: [() => 'Print how I feel', 'print', feelPrintHtml, 'health'],
+  feelRemind: [() => 'Daily reminder', 'bell', feelRemindHtml, 'health'],
+};
+const hvBack = (name, s) => { const b = HV_PAGES[name][3]; return typeof b === 'function' ? b(s) : b; };
+
+// Typing in a box that redraws (the print's days); true if it was one of these.
+function hvInput(e, io) {
+  const t = e.target, k = t.dataset?.flf, s = io.st;
+  if (!k) return false;
+  if ((k === 'from' || k === 'to') && s.flPrint) { if (t.value) { s.flPrint[k] = t.value; s.flPrint.quick = ''; if (s.flPrint.from > s.flPrint.to) s.flPrint[k === 'from' ? 'to' : 'from'] = t.value; io.render(); } return true; }
+  if (k === 'rem') { s.flRem = t.value; return true; }
+  if (s.flForm) s.flForm[k] = t.value;
+  return true;
+}
+
+const hvTapNames = ['wtAdd', 'wtOpen', 'wtSave', 'wtDelete', 'wtRange', 'wtMore', 'wtGoalOpen', 'wtGoalSave',
+  'flAdd', 'flOpen', 'flMood', 'flSick', 'flSym', 'flSave', 'flDelete', 'flMonth', 'flDayOpen', 'flPrintOpen', 'flQuick', 'flBy', 'flRemOpen', 'flRemOn', 'flRemSave'];
+const hvEditTaps = ['wtAdd', 'wtOpen', 'wtSave', 'wtDelete', 'wtGoalOpen', 'wtGoalSave', 'flAdd', 'flOpen', 'flSave', 'flDelete', 'flRemOpen', 'flRemSave'];
+
+// Keeps what she's typed in the check-in form before it redraws.
+function flKeep(s) {
+  const f = s.flForm;
+  if (!f) return;
+  f.note = hvVal('flNote', f.note); f.date = hvVal('flDate', f.date); f.time = hvVal('flTime', f.time);
+  if ((f.symptoms || []).includes('else')) f.other = hvVal('flOther', f.other);
+}
+
+async function hvAct(act, d, io) {
+  const s = io.st, today = io.today();
+  const msg = (m) => { s.hvMsg = m; io.render(); return true; };
+  switch (act) {
+    // ---- Weight ----
+    case 'wtRange': s.wtRange = d.k; io.render(); return true;
+    case 'wtMore': s.wtMore = !s.wtMore; io.render(); return true;
+    case 'wtAdd': s.wForm = { id: null, lb: '', date: today, note: '' }; s.hvMsg = ''; io.go('weightEdit'); return true;
+    case 'wtOpen': { const w = io.weights().find((x) => x.id === d.id); if (!w) return true; s.wForm = { id: w.id, lb: wtLb(w.lb), date: w.date, note: w.note || '' }; s.hvMsg = ''; io.go('weightEdit'); return true; }
+    case 'wtSave': {
+      const f = s.wForm || {};
+      f.lb = hvVal('wtLb', f.lb); f.date = hvVal('wtDate', f.date) || today; f.note = hvVal('wtNote', f.note);
+      const { weighIn, error } = wtClean(f, today);
+      if (error) return msg(error);
+      const was = f.id ? io.weights().find((x) => x.id === f.id) : null;
+      const id = await io.save('weight', f.id, weighIn);
+      s.wForm = null; s.hvMsg = ''; s.htab = 'weight'; io.go('health');
+      if (was) { const { id: _i, ...old } = was; io.undo(`Changed to ${wtLb(weighIn.lb)} lb.`, async () => { await io.save('weight', id, old); }); }
+      else io.undo(`Saved ${wtLb(weighIn.lb)} lb.`, async () => { await io.remove('weight', id); });
+      return true;
+    }
+    case 'wtDelete': {
+      const w = io.weights().find((x) => x.id === s.wForm?.id);
+      if (!w) return true;
+      await io.remove('weight', w.id);
+      s.wForm = null; s.htab = 'weight'; io.go('health');
+      const { id, ...data } = w;
+      io.undo(`Deleted ${wtLb(w.lb)} lb from ${hvMd(w.date)}.`, async () => { await io.save('weight', id, data); });
+      return true;
+    }
+    case 'wtGoalOpen': { const g = io.setup().goalLb; s.wGoal = g != null ? wtLb(g) : ''; s.hvMsg = ''; io.go('weightGoal'); return true; }
+    case 'wtGoalSave': {
+      const { goal, error } = wtCleanGoal(hvVal('wtGoal', s.wGoal));
+      if (error) return msg(error);
+      await io.saveSetup({ goalLb: goal });
+      s.hvMsg = ''; s.htab = 'weight'; io.go('health'); io.toast(goal != null ? `Your goal is ${wtLb(goal)} lb.` : 'No goal now.');
+      return true;
+    }
+    // ---- How I feel ----
+    case 'flAdd': s.flForm = { id: null, mood: 0, sick: false, symptoms: [], other: '', note: '', date: today, time: io.now(), back: 'health' }; s.hvMsg = ''; io.go('feelEdit'); return true;
+    case 'flOpen': {
+      const c = io.checkIns().find((x) => x.id === d.id);
+      if (!c) return true;
+      s.flForm = { id: c.id, mood: c.mood, sick: !!c.sick, symptoms: [...(c.symptoms || [])], other: c.other || '', note: c.note || '', date: c.date, time: c.time, back: io.st.screen === 'feelDay' ? 'feelDay' : 'health' };
+      s.hvMsg = ''; io.go('feelEdit'); return true;
+    }
+    case 'flMood': flKeep(s); s.flForm.mood = Number(d.n); s.hvMsg = ''; io.render(); return true;
+    case 'flSick': flKeep(s); s.flForm.sick = d.v === '1'; s.hvMsg = ''; io.render(); return true;
+    case 'flSym': {
+      flKeep(s);
+      const set = new Set(s.flForm.symptoms || []);
+      if (set.has(d.id)) set.delete(d.id); else set.add(d.id);
+      s.flForm.symptoms = [...set]; s.hvMsg = ''; io.render(); return true;
+    }
+    case 'flSave': {
+      flKeep(s);
+      const f = s.flForm;
+      if (f.date === today && f.time > io.now()) return msg('That time hasn’t happened yet. Pick when it was.');
+      const { checkIn, error } = flClean(f, today);
+      if (error) return msg(error);
+      const was = f.id ? io.checkIns().find((x) => x.id === f.id) : null;
+      const id = await io.save('feel', f.id, checkIn);
+      const back = f.back === 'feelDay' && io.checkIns().some((x) => x.date === s.flDay) ? 'feelDay' : 'health';
+      s.flForm = null; s.hvMsg = ''; s.htab = 'feel'; io.go(back);
+      const day = flDays(io.checkIns(), checkIn.date, checkIn.date)[0];
+      const words = `${hvShort(io, checkIn.date)} overall: ${flWord(day.mood)}.`;
+      if (was) { const { id: _i, ...old } = was; io.undo(`Changed. ${words}`, async () => { await io.save('feel', id, old); }); }
+      else io.undo(`Saved. ${words}`, async () => { await io.remove('feel', id); });
+      return true;
+    }
+    case 'flDelete': {
+      const c = io.checkIns().find((x) => x.id === s.flForm?.id);
+      if (!c) return true;
+      await io.remove('feel', c.id);
+      const back = s.flForm.back === 'feelDay' && io.checkIns().some((x) => x.date === s.flDay) ? 'feelDay' : 'health';
+      s.flForm = null; s.htab = 'feel'; io.go(back);
+      const { id, ...data } = c;
+      io.undo(`Deleted the check-in from ${hvMd(c.date)}, ${formatTime(c.time)}.`, async () => { await io.save('feel', id, data); });
+      return true;
+    }
+    case 'flMonth': { const t = today.slice(0, 7), m = hvMonthAdd(s.flMonth || t, Number(d.n)); s.flMonth = m > t ? t : m; io.render(); return true; }
+    case 'flDayOpen': s.flDay = d.d; io.go('feelDay'); return true;
+    case 'flPrintOpen': { const [from, to] = flQuick('30', today); s.flPrint = { from, to, quick: '30', by: s.flPrint?.by || 'day' }; io.go('feelPrint'); return true; }
+    case 'flQuick': { const [from, to] = flQuick(d.k, today); Object.assign(s.flPrint, { from, to, quick: d.k }); io.render(); return true; }
+    case 'flBy': s.flPrint.by = d.v; io.render(); return true;
+    case 'flRemOpen': s.flRem = io.setup().feelRemind || ''; io.go('feelRemind'); return true;
+    case 'flRemOn': s.flRem = d.v === '1' ? (s.flRem || '19:00') : ''; io.render(); return true;
+    case 'flRemSave': {
+      const t = s.flRem ? hvVal('flRemTime', s.flRem) || s.flRem : '';
+      await io.saveSetup({ feelRemind: t }); io.changed();
+      s.flRem = null; s.htab = 'feel'; io.go('health');
+      io.toast(t ? `Every day at ${formatTime(t)}, your phone will ask “How are you feeling today?”` : 'The daily reminder is off.');
+      return true;
+    }
+    default: return false;
+  }
+}
+
+// ---- js/screens/workview.js ----
+// Future work weeks (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md, section 4): the week arrows,
+// the Set marker and "Which start this week?" for This week's times and Breaks and lunch, shared
+// word for word by the app (screens/work.js) and the prototype so the two can't drift.
+// The prototype builds this file in, so names here start with `wk` or `WK`.
+
+// Her job posts her schedule ahead of time: up to 8 weeks past this one.
+const WK_AHEAD = 8;
+const wkEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const wkMd = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const wkLast = (thisWk) => addDays(thisWk, 7 * WK_AHEAD);
+// The week she's looking at, kept between this week and 8 weeks ahead.
+const wkClamp = (wk, thisWk) => (!wk || wk < thisWk ? thisWk : wk > wkLast(thisWk) ? wkLast(thisWk) : wk);
+// "This week", "Next week", "Week of 12/13".
+const wkName = (wk, thisWk) => (wk === thisWk ? 'This week' : wk === addDays(thisWk, 7) ? 'Next week' : `Week of ${wkMd(wk)}`);
+// The arrows, the week, and (for a week ahead) whether she has set it.
+// act: the tap that moves a week ('wkMove'); data-n is -1 or 1.
+function wkNavHtml(wk, thisWk, { set }) {
+  const back = wk > thisWk ? `<button class="btn2" data-act="wkMove" data-n="-1" aria-label="Week before">${icon('back')}</button>` : '<span></span>';
+  const fwd = wk < wkLast(thisWk) ? `<button class="btn2" data-act="wkMove" data-n="1" aria-label="Week after">${icon('chevron')}</button>` : '<span></span>';
+  const mark = wk === thisWk ? '' : `<p class="small" style="margin:0;text-align:center">${set ? '<span class="pill paid">Set</span>' : '<span class="muted">Not set yet, so your usual schedule</span>'}</p>`;
+  return `<div class="monthnav">${back}<h2>${wkEsc(wkName(wk, thisWk))}<span class="muted small wkdates">${wkMd(wk)}–${wkMd(addDays(wk, 6))}</span></h2>${fwd}</div>${mark}`;
+}
+// "Which start this week?": her schedules, the one that week uses pressed.
+// presets: [{ id, text }]   chosen: the week's schedule id (set, or her usual one)
+function wkPickHtml(wk, thisWk, presets, chosen) {
+  if (!presets.length) return '';
+  return `<p class="label" style="margin:0">Which start ${wk === thisWk ? 'this' : 'that'} week?</p>${presets.map((p) => `<button class="chip" data-act="pickWeek" data-id="${wkEsc(p.id)}" data-wk="${wk}" aria-pressed="${chosen === p.id}">${wkEsc(p.text)}</button>`).join('')}`;
+}
+// A day's tags on This week's times: Changed, Winter Friday, and time off.
+function wkPills(sh, offText) {
+  return `${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${sh?.why === 'winter' ? ' <span class="pill due">Winter Friday</span>' : ''}${offText ? ` <span class="pill due">${wkEsc(offText)} off</span>` : ''}`;
+}
+// The week's 7 days, Sunday first.
+const wkDays = (wk) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i));
 
 // ---- js/screens/carview.js ----
 const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
@@ -7437,7 +8003,7 @@ const st = {
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', where: 'Memorial Endoscopy Center', when: '2022-03' }, { what: 'Gallbladder removal', who: 'General surgeon', where: 'Erlanger Hospital', when: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', where: '', when: '2015' }],
-  winterFridays: false, winterAsked: false, weekTpl: 'D',
+  winterFridays: false, winterAsked: false, weekTpl: 'D', pWeeks: {}, wkAt: null,
   // Bible study (B1): her Phase 6 marks (shown as Earlier study), and a few things she recorded.
   bibleMarks: Object.fromEntries([['Genesis', 50, '2026-10-02'], ['Ruth', 4, '2026-10-20'], ['Jonah', 4, '2026-10-24'], ['Mark', 16, '2026-11-08'], ['James', 5, '2026-11-12'], ['John', 10, '2026-11-20'], ['Proverbs', 5, '2026-12-01']].map(([b, n, date]) => [b, { book: b, chapters: range1(n), last: { ch: n, date, at: Date.parse(date) } }])),
   study: [
@@ -7495,7 +8061,8 @@ function toast(text) {
 }
 function go(screen, patch = {}) { Object.assign(st, patch); const moved = screen !== st.screen; st.screen = screen; render(); if (moved) window.scrollTo(0, 0); }
 const sunset = (iso) => sunsetLocal(iso, HOME.lat, HOME.lng, HOME.timeZone);
-const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId: st.weekTpl }, overrides: st.overrides || {}, winterFridays: st.winterFridays });
+// This week uses weekTpl, her usual schedule; a week ahead she set has its own (pWeeks, Jen, Dec 1).
+const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId: st.pWeeks?.[weekStart(iso)] || st.weekTpl }, overrides: st.overrides || {}, winterFridays: st.winterFridays });
 function greeting() { return 'Good morning!'; }
 function runsOut(m) { return addDays(m.last, Math.floor(m.qty / m.perDay)); }
 
@@ -7531,7 +8098,7 @@ function holyDays() {
 
 // ---------- time off (Fix 25): sample setup, every paycheck ----------
 const PTO_PAY = { frequency: 'biweekly', lastPaid: '2026-11-27' };
-const ptoWeeks = () => ({ [weekStart(TODAY)]: { templateId: st.weekTpl } });
+const ptoWeeks = () => ({ ...Object.fromEntries(Object.entries(st.pWeeks || {}).map(([k, id]) => [k, { templateId: id }])), [weekStart(TODAY)]: { templateId: st.weekTpl } });
 const ptoWork = (iso) => isWorkday(iso, { templates: PRESETS, weeks: ptoWeeks(), usualId: st.weekTpl, overrides: st.overrides || {}, holidays: st.pto.holidays.map((h) => h.date) });
 const ptoOn = (iso) => st.pto.used.filter((u) => u.date === iso);
 const holidayOn = (iso) => st.pto.holidays.find((h) => h.date === iso);
@@ -7623,7 +8190,7 @@ S.today = () => {
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextTitle)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(nextEv.time ? t12(nextEv.time) : 'All day')}</div></button>
       <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(mdyShort(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
-      <button class="icard ${refill ? 'warn' : ''}" data-go="health" ${refill ? 'data-tab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div>${refill ? `<div class="${refill.left <= 0 ? 'bad' : ''}">${refill.left <= 0 ? 'Out: ' : 'Refill soon: '}${esc(refill.m.name)}</div>` : ''}</button>
+      <button class="icard ${refill ? 'warn' : ''}" data-go="health" ${refill ? 'data-tab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div>${wtTodayLine(hvIoP)}${refill ? `<div class="${refill.left <= 0 ? 'bad' : ''}">${refill.left <= 0 ? 'Out: ' : 'Refill soon: '}${esc(refill.m.name)}</div>` : ''}</button>
       ${titheCard()}
     </div>
     ${bibleBar()}
@@ -7707,6 +8274,36 @@ S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'stu
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
 S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
+
+// ---------- Weight and How I feel (Phase 14) ----------
+// The pages and taps are the app's own (js/screens/healthview.js, built in); this is where the
+// prototype keeps what she saves, in memory. Sample: weigh-ins since August, a goal of 170, and
+// a week of check-ins with a cold midweek.
+{
+  const w = (back, lb, note = '') => ({ id: 'w' + back, date: addDays(FRIDAY, -back), lb, note });
+  const c = (id, back, time, mood, symptoms = [], note = '', other = '') => ({ id, date: addDays(FRIDAY, -back), time, mood, sick: symptoms.length > 0, symptoms, other, note });
+  Object.assign(st, {
+    pWeight: [w(122, 191.2), w(108, 190.4), w(94, 189.6), w(80, 188.8, 'After vacation'), w(66, 188.2), w(52, 187), w(38, 186.4), w(24, 185.2), w(17, 184.6), w(10, 183.8), w(3, 183), w(0, 182.4, 'Before breakfast')],
+    pFeel: [
+      c('f1', 0, '08:15', 4, [], 'Slept well.'),
+      c('f2', 1, '08:05', 3, ['tired']), c('f3', 1, '19:40', 4, [], 'Dinner with Jen.'),
+      c('f4', 2, '07:50', 2, ['nose', 'cold'], 'Stayed home from work.'), c('f5', 2, '14:30', 2, ['headache', 'else'], '', 'Sore throat'),
+      c('f6', 3, '09:10', 1, ['cold', 'else', 'tired'], 'Called the doctor.', 'sore throat '), c('f7', 3, '20:00', 2, ['cold']),
+      c('f8', 4, '08:30', 3, ['headache']), c('f9', 6, '10:00', 5, [], 'Sabbath services, saw everyone.'), c('f10', 9, '08:00', 4),
+    ],
+    pHealth: { goalLb: 170, feelRemind: '' },
+  });
+}
+const hvTableP = { weight: 'pWeight', feel: 'pFeel' };
+const hvIoP = {
+  st, weights: () => st.pWeight, checkIns: () => st.pFeel, setup: () => st.pHealth,
+  async saveSetup(patch) { Object.assign(st.pHealth, patch); },
+  async save(table, id, data) { const k = hvTableP[table]; id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6); st[k] = [...st[k].filter((x) => x.id !== id), { id, ...data }]; return id; },
+  async remove(table, id) { const k = hvTableP[table]; st[k] = st[k].filter((x) => x.id !== id); },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, async () => { await fn(); render(); }); render(); },
+  confirm: (t) => confirm(t), today: () => TODAY, now: () => '08:30', canEdit: () => true, name: () => st.name || '', changed: () => {},
+};
+for (const [name, [title, ic, draw]] of Object.entries(HV_PAGES)) S[name] = () => shell(title(st), ic, draw(hvIoP), hvBack(name, st));
 
 // ---------- Car (Phase 12, session C1) ----------
 // The pages and taps are the app's own (js/screens/carview.js, built in); this is where the
@@ -8202,43 +8799,51 @@ S.work = () => {
 // Breaks and lunch, one day at a time (Jen, Nov 29). Type a time, or drag it along the bar
 // (5-minute steps). A day she hasn't changed uses the day before's.
 S.workBreaks = () => {
-  const days = weekDays().filter((d) => shiftOn(d)), day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
+  const wk = viewWkP(), thisWk = weekStart(TODAY), days = wkDays(wk).filter((d) => shiftOn(d));
+  const nav = `<section class="card stack">${wkNavHtml(wk, thisWk, { set: !!st.pWeeks[wk] })}</section>`;
+  if (!days.length) return shell('Breaks and lunch', 'cup', `<main class="screen">${nav}<section class="card"><p style="margin:0">${wk === thisWk ? 'No work this week, so no breaks to set. Pick this week\'s schedule on Work first.' : 'No work that week, so no breaks to set.'}</p></section></main>`, 'work');
+  const day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
   const sh = shiftOn(day), bl = breaksOn(day), placed = dayBlocks(sh, bl), span = hhmmToMinutes(sh.end) - hhmmToMinutes(sh.start);
   const from = st.dayBreaks[day] ? null : Object.keys(st.dayBreaks).filter((d) => d < day).sort().pop();
   const rows = bl.map((b, i) => { const at = placed.find((x) => x.kind === b.kind);
     return `<div class="kv" style="align-items:center"><strong>${esc(b.label)}</strong><span class="row" style="flex:0 0 auto;flex-wrap:nowrap;gap:0.4rem">
-      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)">
-      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
-  const week = days.map((d) => { const s2 = shiftOn(d); return `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(dayName(d).slice(0, 3))} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(s2, breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`; }).join('');
-  return shell('Breaks and lunch', 'cup', `<main class="screen">
-    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(dayName(d).slice(0, 3)) + ' ' + md(d)}</button>`).join('')}</div>
-    <section class="card"><p class="label">${esc(dayName(day))} · ${esc(range12(sh.start, sh.end))}</p>
+      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)" >
+      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)" >${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
+  const week = days.map((d) => `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(DAY_SHORT[weekday(d)])} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(shiftOn(d), breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`).join('');
+  return shell('Breaks and lunch', 'cup', `<main class="screen">${nav}
+    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(DAY_SHORT[weekday(d)]) + ' ' + md(d)}</button>`).join('')}</div>
+    <section class="card"><p class="label">${esc(shortDate(day))} · ${esc(range12(sh.start, sh.end))}</p>
       <div class="dragbar" data-span="${span}" data-day="${day}">${placed.map((b) => { const i = bl.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
       <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
       ${rows}
-      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(dayName(from).slice(0, 3))}’s times until you change one.` : 'Only this day changes.'}</p></section>
-    <section class="card"><p class="label">This week</p>${week}</section>
+      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(DAY_SHORT[weekday(from)])}’s times until you change one.` : 'Only this day changes.'}</p></section>
+    <section class="card"><p class="label">${esc(wkName(wk, thisWk))}</p>${week}</section>
   </main>`, 'work');
 };
+// The week This week's times and Breaks and lunch show (Jen, Dec 1): this one, or up to 8 ahead.
+const viewWkP = () => wkClamp(st.wkAt, weekStart(TODAY));
 
 // This week's times: each day, and Change for that day only (a schedule, or her own hours).
 S.workWeek = () => {
-  const days = weekDays().map((d) => {
+  const wk = viewWkP(), thisWk = weekStart(TODAY);
+  // Up to 8 weeks ahead (Jen, Dec 1): the arrows, Set, and which schedule that week starts.
+  const top = `<section class="card stack">${wkNavHtml(wk, thisWk, { set: !!st.pWeeks[wk] })}${wkPickHtml(wk, thisWk, PRESETS.map((p) => ({ id: p.id, text: presetText(p) })), st.pWeeks[wk] || st.weekTpl)}</section>`;
+  const days = wkDays(wk).map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
-    const pills = hol || full ? '' : `${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
-    return `<button class="evrow" data-act="changeDay" data-d="${d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''}><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(dayName(d).slice(0, 3))}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
+    const pills = hol || full ? '' : wkPills(sh, off.length ? hrs(off.reduce((s, u) => s + u.hours, 0)) : '');
+    return `<button class="evrow" data-act="changeDay" data-d="${d === st.changeDay ? '' : d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''} aria-label="Change ${esc(longDate(d))}"><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(DAY_SHORT[weekday(d)])}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
   }).join('');
   const cd = st.changeDay, cur = cd && (st.overrides || {})[cd], h = st.hoursDraft || {};
-  const change = cd ? `<section class="card stack"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
-    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
+  const change = cd ? `<section class="card stack" id="changeday"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
+    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="dayTo" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
     <p class="label" style="margin:0">Or type the hours</p>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="gap:0.2rem"><span class="small">Starts</span><input class="input" type="time" step="300" id="hStart" value="${esc(h.start || shiftOn(cd)?.start || '')}"></label>
       <label class="stack" style="gap:0.2rem"><span class="small">Ends</span><input class="input" type="time" step="300" id="hEnd" value="${esc(h.end || shiftOn(cd)?.end || '')}"></label></div>
     <button class="btn" data-act="hoursSave">Save these hours</button>
-    ${cur ? `<button class="link" data-act="overrideClear">Use the week’s schedule</button>` : ''}
+    ${cur ? `<button class="link" data-act="dayTo" data-id="">Use the week’s schedule</button>` : ''}
     <div class="row"><button class="btn2" data-act="ptoStart" data-d="${cd}">Time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></div></section>` : '';
-  return shell('This week’s times', 'clock', `<main class="screen">${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
+  return shell('This week’s times', 'clock', `<main class="screen">${top}${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
 };
 
 // Sunset almanac, with Winter Fridays.
@@ -8249,7 +8854,7 @@ S.workSun = () => {
     <section class="card"><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
     <section class="card stack"><p class="label">Winter Fridays</p>
       <p style="margin:0">${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
-      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+      <button class="btn2" data-act="winter" data-v="${st.winterFridays ? 'spring' : 'yes'}">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
   </main>`, 'work');
 };
 
@@ -9606,12 +10211,12 @@ function titheAct(act, d) {
 }
 
 // Health: one toggle at the top for each part, so nothing is buried.
-// One row of four tabs that fits a phone: short words under each icon.
-const HTABS = [['sugar', 'drop', 'Sugar'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
+// Six tabs, three to a line (Jen, Dec 1); the tabs, Weight and Feel are the app's own
+// (js/screens/healthview.js, built in).
 S.health = () => {
   st.htab = st.htab || 'sugar';
-  const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
-  const body = { sugar: sugarHtml, meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
+  const toggle = hvTabsHtml(st.htab);
+  const body = { sugar: sugarHtml, weight: () => weightTabHtml(hvIoP), feel: () => feelTabHtml(hvIoP), meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
   return shell('Health', 'heart', `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`);
 };
@@ -10757,6 +11362,7 @@ function render() {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
@@ -10795,6 +11401,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
@@ -10809,7 +11416,7 @@ root.addEventListener('click', (e) => {
     case 'setupPayNext': return go('setupTz', { setupAt: 'setupTz' });
     case 'setupClose': toast('Closed. Unlock to open Lifehack again.'); return go('lock', { locked: true });
     case 'setupTz': st.firstRun = false; st.setupAt = null; toast(`Time zone: ${d.l}.`); return go('today');
-    case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
+    case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? HV_TAB_WORDS[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
     case 'medAdd': st.medI = null; return go('medEdit');
     case 'medChange': st.medI = Number(d.i); return go('medEdit');
     case 'medSaveP': toast(d.del ? 'Deleted.' : 'Saved.'); return go(d.to || 'health');
@@ -11048,9 +11655,18 @@ root.addEventListener('click', (e) => {
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
     case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
-    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; return render();
-    case 'override': st.overrides = { ...(st.overrides || {}), [st.changeDay]: d.id }; st.changeDay = null; return render();
-    case 'overrideClear': { const o = { ...(st.overrides || {}) }; delete o[st.changeDay]; st.overrides = o; st.changeDay = null; return render(); }
+    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; render(); if (st.changeDay) document.getElementById('changeday')?.scrollIntoView({ block: 'start' }); return;
+    // A day changed to one of her schedules, or back to the week's (as the app, with Undo).
+    case 'dayTo': {
+      const iso = st.changeDay, before = (st.overrides || {})[iso], o = { ...(st.overrides || {}) };
+      if (d.id) o[iso] = d.id; else delete o[iso];
+      st.overrides = o; st.changeDay = null;
+      undoBar(d.id ? `${shortDate(iso)} changed.` : `${shortDate(iso)} uses the week’s schedule again.`, () => { const x = { ...st.overrides }; if (before) x[iso] = before; else delete x[iso]; st.overrides = x; });
+      return render();
+    }
+    // Which start a week uses, on This week's times (Jen, Dec 1): this week is her usual one.
+    case 'pickWeek': if (!d.wk || d.wk === weekStart(TODAY)) st.weekTpl = d.id; else st.pWeeks = { ...st.pWeeks, [d.wk]: d.id }; return render();
+    case 'wkMove': st.wkAt = wkClamp(addDays(viewWkP(), 7 * Number(d.n)), weekStart(TODAY)); st.changeDay = null; st.hoursDraft = null; st.brDay = null; return render();
     case 'ptoDetail': st.ptoDetail = d.k || null; return render();
     case 'takenToggle': st.takenOpen = !st.takenOpen; return render();
     case 'ptoStart': st.changeDay = null; st.ptoAdd = d.d ? ptoDaysStep({ first: d.d, last: d.d }) : { step: 'kind' }; return go('ptoAdd');
@@ -11097,7 +11713,7 @@ root.addEventListener('click', (e) => {
     }
     case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
     case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
-    case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
+    case 'winter': st.winterFridays = d.v === 'yes'; st.winterAsked = true; return render(); // as the app: asked this Friday
     case 'editPreset': st.editPreset = d.id; return go('preset');
     case 'addPreset': return toast('This adds Schedule E. (Sample only.)');
     case 'presetDay': { const p = PRESETS.find((x) => x.id === st.editPreset); const set = new Set(workDays(p)); const n = Number(d.d); if (set.has(n)) set.delete(n); else set.add(n); p.days = [...set].sort(); return render(); }
@@ -11105,8 +11721,11 @@ root.addEventListener('click', (e) => {
     case 'workWeekBar': st.weekOpen = !st.weekOpen; return render();
     case 'brDay': st.brDay = d.d; return render();
     case 'hoursSave': { const r = cleanHours(document.getElementById('hStart')?.value, document.getElementById('hEnd')?.value);
-      if (r.error) return toast(r.error);
-      st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
+      if (r.error) { st.hoursDraft = { start: document.getElementById('hStart')?.value, end: document.getElementById('hEnd')?.value }; return toast(r.error); }
+      const iso = st.changeDay, before = (st.overrides || {})[iso];
+      st.overrides = { ...(st.overrides || {}), [iso]: { name: 'Changed', start: r.start, end: r.end } }; st.changeDay = null; st.hoursDraft = null;
+      undoBar(`${shortDate(iso)}: ${range12(r.start, r.end)}.`, () => { const x = { ...st.overrides }; if (before) x[iso] = before; else delete x[iso]; st.overrides = x; });
+      return render(); }
     // Mark paid (session 3a): every bill opens Paid, with "How did you pay?" (online or by check).
     // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; st.bpTx = d.k || null; st.bpOn = d.ago != null ? addDays(TODAY, -Number(d.ago)) : ''; return go('billPay'); }
@@ -11421,7 +12040,7 @@ root.addEventListener('change', (e) => {
 });
 
 function undoBar(text, fn) {
-  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000);
+  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
 }
 
 function saveContact() {

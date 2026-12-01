@@ -1,6 +1,6 @@
 # Weight, How I feel, and future work weeks
 
-Planned Dec 1, 2026, from Mom's message to Jen and Jen's answers. Nothing here is built yet. Per CLAUDE.md rule 3, it goes into the prototype (`public/prototype/proto.js`) first and is built into the app in the same pull request.
+Planned Dec 1, 2026, from Mom's message to Jen and Jen's answers. **Built Dec 1 (version 0.42.0)**; README's "What works now" has what she can do. Per CLAUDE.md rule 3, it goes into the prototype (`public/prototype/proto.js`) first and is built into the app in the same pull request.
 
 Mom's words: "I don't see an option to load future schedules and would like that if possible. Also would like in my health to have a weight tracker with a line graph to show progress as well as a mood/sickness tracker. Faces to show mood would be great and of course a place for notes."
 

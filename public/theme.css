@@ -522,3 +522,34 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
   body:has(.booklet) .demo { display: none; }
   body:has(.booklet), body:has(.booklet) .app { background: #fff; box-shadow: none; }
 }
+
+/* Health, six tabs three to a line (Jen, Dec 1): Sugar · Weight · Feel, Meds · Labs · History. */
+.htabs.six { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.htabs.six .chip { min-height: 3.2rem; padding: 0 0.3rem; gap: 0.3rem; font-size: var(--text-sm); }
+/* Weight: a weigh-in's line is day, note, pounds. */
+.rdg.wrow { grid-template-columns: auto 1fr auto; }
+.chips.wtranges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.chips.wtranges .chip { padding: 0 0.3rem; }
+/* How I feel: the faces, each with its word; a check-in's line; the month's days. */
+.flface { font-size: 1.6rem; line-height: 1; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.flface.big { font-size: 2.4rem; }
+.flfaces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; }
+.flpick { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; min-height: 5rem; padding: 0.4rem 0.1rem; border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; }
+.flpick[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-green); }
+.flday { display: flex; align-items: center; gap: 0.7rem; }
+.flbadges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.flrow { display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.2rem 0.5rem; align-items: center; width: 100%; padding: 0.55rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; }
+button.flrow { cursor: pointer; }
+.flrow .flmood { display: flex; align-items: center; gap: 0.4rem; }
+.flrow .flbadges, .flrow .flnote { grid-column: 2; }
+.flrow .flnote { color: var(--muted); overflow-wrap: anywhere; }
+.flmrow { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; width: 100%; min-height: var(--tap); padding: 0.45rem 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.flmrow .flbadges { margin-top: 0.25rem; }
+.monthnav > span:empty { min-width: var(--tap); }
+.flph { margin: 0.8rem 0 0.2rem; font-size: var(--text-lg); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.flpline { padding: 0.25rem 0; border-top: 1px solid var(--line); }
+@media print {
+  .flprint .pill { border: 1px solid #999; background: none; color: #000; }
+  .flprint .flph { break-after: avoid; }
+}
+.wkdates { display: block; font-weight: 400; }
