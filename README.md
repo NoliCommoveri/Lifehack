@@ -245,6 +245,8 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
+- **Next: what Mom asked for (Dec 1)** (`docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md`): a **Weight** tab with a line graph and a goal, a **How I feel** tab with face check-ins, sick-day symptoms, notes and a print, and **future work weeks** up to 8 weeks ahead. Prototype first, then the app in the same pull request.
+- **Then: Which card should I use?** (Jen, Dec 1; `docs/WHICH-CARD-PLAN.md`): rewards and store discounts per card, then the pick by room, deal, the $200 cushion on the first payment, cost and when to buy. The Haiku bill check waits on Jen's privacy answer.
 - **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (all built Nov 30, versions 0.20.0 to 0.30.0; Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
   1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29, version 0.20.0).
   2. The Money screen tidied: tiles two across above the bills due and Mark paid, big-text fixes (version 0.21.0).
