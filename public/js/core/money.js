@@ -160,6 +160,16 @@ export function markPaid(record, rule, paidOn, amount, extra = {}) {
   return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
+// Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
+export const PICK_BACK = 10;
+// The charge she picked for a payment marked paid online: kept on that payment, so it's never
+// looked for again. The bill gets `words` as its statement name when it has none.
+export function matchPayment(record, { due, paidOn }, tx, words = '') {
+  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && !p.check && !p.tx);
+  if (i < 0) return record;
+  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...cleanTx(tx) } : p));
+  return { ...record, payments, ...(record.statementName ? {} : { statementName: text(words, 40) }) };
+}
 // A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
 // last one, the bill goes back to Due on that date. Returns the new record, or null when no
 // payment used that check.
@@ -319,7 +329,7 @@ export const ONLINE_DAYS = 5;
 export function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
   const lines = [{ text: 'In the bank', amount: round2(inBank), bank: true }];
   if (checks >= 0.01) lines.push({ text: 'Outstanding checks', amount: -round2(checks) });
-  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso });
+  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso, ...(b.ref ? { ref: b.ref } : {}) });
   if (tithe >= 0.01) lines.push({ text: 'Second tithe still to move', amount: -round2(tithe) });
   const left = round2(lines.reduce((t, l) => t + l.amount, 0));
   return { left, short: left < 0 ? -left : 0, lines };

@@ -105,6 +105,7 @@ export function placeBankHtml() {
   const d = depOfRow(x), owe = checks.pendingTotal(st.checks || [], x.a.id);
   return `<main class="screen">
     <section class="card stack" style="text-align:center"><p class="label" style="margin:0">In it now · checked ${esc(when(st.bankSnap.fetchedAt))}</p><div class="amount money">${esc(usd2(x.balance))}</div>
+      ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
       ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(checks.toSpend(x.balance, owe)))} after outstanding checks</div>` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">What it's for</p>${canEdit() ? kindHtml(x) : bankPills(x) || '<span class="muted">Not set</span>'}
       <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer.</p></section>

@@ -23,7 +23,8 @@
 import { addDays, todayIn } from './dates.js';
 
 export const STALE_MS = 2 * 24 * 60 * 60 * 1000;
-export const LOOK_BACK = 10; // days of charges the Worker asks for
+export const LOOK_BACK = 30; // days of charges the Worker asks for (worker/src/bank.js TX_DAYS)
+export const RECENT_SHOWN = 15; // charges listed under an account on Balances before Show all
 
 // ---- cleaning up the bank's description: "KROGER #123 OOLTEWAH TN" → "Kroger" ----
 const KNOWN = [
@@ -45,10 +46,11 @@ export const isPaycheckIn = (desc) => !MOVED_IN.test(String(desc || '')) && ['Di
 const NOISE = /^(POS|DEBIT|CREDIT|CARD|PURCHASE|CHECKCARD|CHECK CARD|RECURRING|AUTHORIZED|ON|ACH|WEB|PPD|ID|TST\*?|SQ\s?\*|SP\s?\*|PAYPAL\s?\*|PP\*|DD\s?\*)$/;
 const STATES = /\s(A[LKZR]|C[AOT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/;
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'&-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
-export function cleanDescription(raw) {
+// known: false keeps the bank's own words (no "Payment, thank you"), for a statement name.
+export function cleanDescription(raw, { known = true } = {}) {
   const up = String(raw || '').toUpperCase().replace(/\s+/g, ' ').trim();
   if (!up) return 'No description';
-  for (const [re, name] of KNOWN) if (re.test(up)) return name;
+  if (known) for (const [re, name] of KNOWN) if (re.test(up)) return name;
   let s = up.replace(/^(SQ|TST|SP|PP|DD|PAYPAL|IN|BT)\s?\*\s?/, '').replace(/PURCHASE AUTHORIZED ON \d\d\/\d\d/g, ' ').replace(/\b\d\d\/\d\d\b/g, ' ')
     .replace(/[#*]\s?\w*\d\w*/g, ' ').replace(/\b[A-Z]*\d[\dA-Z]{3,}\b/g, ' ').replace(/\b\d+\b/g, ' ')
     .replace(/\s+/g, ' ').trim();
@@ -60,6 +62,30 @@ export function cleanDescription(raw) {
 }
 // For matching a statement name: letters and digits only, upper case.
 const squash = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// A bill's statement name matches a charge when every word of it is in the charge's line, in any
+// order, spaces and dots aside (Jen, Dec 1: "EPB CHATTANOOGA" finds "EPB OF CHATT... CHATTANOOGA TN
+// WEB PMT"). At least 3 letters or digits in all.
+export function nameMatches(name, desc) {
+  const words = String(name || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  if (squash(name).length < 3) return false;
+  const line = squash(desc);
+  return words.every((w) => line.includes(w));
+}
+// The words to look for next time, from a charge she picked: its cleaned name, in capitals.
+export function statementGuess(desc) {
+  const c = cleanDescription(desc, { known: false });
+  return (c === 'No description' ? String(desc || '') : c).toUpperCase().replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+// Money out of her bank accounts (not cards) from `from` to `to`, newest first, for her to pick the
+// charge that paid a bill (Jen, Dec 1). skip: charges already used ('account|charge').
+export function chargesOut(snap, links, { tz, from, to, skip = new Set() } = {}) {
+  if (!snap) return [];
+  return snap.accounts.filter((a) => kindOf(a, links?.[a.id]) === 'bank' && !links?.[a.id]?.hidden)
+    .flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })))
+    .filter((x) => x.t.amount < 0 && x.day >= from && x.day <= to && !skip.has(x.key))
+    .sort((x, y) => y.day.localeCompare(x.day) || Math.abs(y.t.amount) - Math.abs(x.t.amount))
+    .map((x) => ({ key: x.key, acct: x.a.id, bank: bankLabel(x.a), amount: r2(-x.t.amount), desc: x.t.desc, name: cleanDescription(x.t.desc), day: x.day, pending: !!x.t.pending }));
+}
 
 // ---- one account as she sees it ----
 const CARD_WORDS = /card|credit|visa|master|amex|american express|discover|platinum|rewards|cash ?back|quicksilver|savor|venture|freedom|sapphire|double cash|custom cash|comenity/i;
@@ -95,16 +121,14 @@ export function accountForDeposit(snap, links, depId) {
   const e = Object.entries(links || {}).find(([, l]) => l.to === 'dep:' + depId && !l.hidden);
   return e && snap ? snap.accounts.find((a) => a.id === e[0]) || null : null;
 }
-// What she can count on now (Jen, Nov 29: her bank app said $719.98, Lifehack $843.28).
-// SimpleFIN's "balance" is the posted balance; pending charges aren't in it. A bank's
-// "available-balance" is what her bank app shows, so it's used when SimpleFIN sends it.
-// Otherwise pending charges come off the posted balance. Pending money coming in isn't added,
-// as banks don't let her spend it until it posts. On a card, pending charges add to what she owes
-// (a card's available-balance is credit left, not the balance).
-// Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
-export function balanceParts(acct, kind) {
+// What she can count on now: the posted balance less every pending charge (Jen, Dec 1: "posted
+// minus pending, not just posted", everywhere a balance shows). SimpleFIN's "balance" is the
+// posted balance; pending charges aren't in it. The bank's own "available-balance" isn't used: some
+// banks send it with pending charges still in it, or with overdraft room added. Pending money
+// coming in isn't added, as banks don't let her spend it until it posts. On a card, pending charges
+// add to what she owes. Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
+export function balanceParts(acct) {
   const r = (v) => Math.round(v * 100) / 100;
-  if (kind === 'bank' && acct.available != null) return { now: acct.available, posted: acct.balance, pending: r(acct.available - acct.balance) };
   const pending = r((acct.tx || []).filter((t) => t.pending && t.amount < 0).reduce((s, t) => s + t.amount, 0));
   return { now: r(acct.balance + pending), posted: acct.balance, pending };
 }
@@ -252,14 +276,14 @@ export function billHints(snap, links, payables, { today, tz, cards = [], skip =
   for (const p of due) {
     const lastPaid = p.payments?.length ? p.payments[p.payments.length - 1].paidOn : '';
     const from = [addDays(p.nextDue, -10), lastPaid ? addDays(lastPaid, 1) : ''].sort().pop();
-    const name = squash(p.record.statementName || (p.card ? p.record.name : ''));
+    const name = p.record.statementName || (p.card ? p.record.name : '');
     const cardAcct = p.card ? Object.entries(links).find(([, l]) => l.to === 'card:' + p.id)?.[0] : null;
     const order = cardAcct ? [...tx.filter((x) => x.a.id === cardAcct), ...tx.filter((x) => x.a.id !== cardAcct)] : tx;
     const hit = order.find(({ t, a, kind, day }) => {
       if (used.has(a.id + t.id) || skip.has(a.id + '|' + t.id) || day < from || day > today) return false;
       if (p.card && cardAcct && a.id === cardAcct) return t.amount > 0;
       if (kind !== 'bank' || t.amount >= 0) return false;
-      if (name.length >= 3 && squash(t.desc).includes(name)) return true;
+      if (nameMatches(name, t.desc)) return true;
       return !p.card && !p.varies && Math.abs(-t.amount - p.amount) < 0.01;
     });
     if (hit) { used.add(hit.a.id + hit.t.id); out[p.id] = { amount: Math.abs(hit.t.amount), desc: cleanDescription(hit.t.desc), day: hit.day, pending: !!hit.t.pending, tx: { key: hit.a.id + '|' + hit.t.id, acct: hit.a.id, amount: r2(hit.t.amount), day: hit.day, ...(hit.t.pending ? { pending: true } : {}) } }; }
@@ -338,13 +362,13 @@ export function paymentsSeen(snap, list, { tz, skip = new Set() } = {}) {
   const used = new Set(skip);
   const all = snap.accounts.flatMap((a) => a.tx.map((t) => ({ a, t, day: txDay(t, tz), key: a.id + '|' + t.id })));
   for (const p of [...list].sort((x, y) => x.paidOn.localeCompare(y.paidOn))) {
-    const name = squash(p.name), from = addDays(p.paidOn, -PAID_BACK);
+    const name = p.name, from = addDays(p.paidOn, -PAID_BACK);
     const tx = [...all.filter((x) => x.day >= p.paidOn), ...all.filter((x) => x.day < p.paidOn).sort((x, y) => y.day.localeCompare(x.day))];
     const hit = tx.find((x) => {
       if (used.has(x.key) || x.day < from) return false;
       if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
       if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
-      return (name.length >= 3 && squash(x.t.desc).includes(name)) || Math.abs(-x.t.amount - p.amount) < 0.01;
+      return nameMatches(name, x.t.desc) || Math.abs(-x.t.amount - p.amount) < 0.01;
     });
     if (hit) { used.add(hit.key); seen.add(p.id); }
   }
