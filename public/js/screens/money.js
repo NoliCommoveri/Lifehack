@@ -121,7 +121,7 @@ function glanceHtml(periods) {
   const rows = [
     sps.length ? line('balances', 'To spend until payday', left < 0 ? `${usd(Math.round(-left))} short` : `about ${usd(Math.round(left))}`) : '',
     b ? line('balances', 'In the bank', usd(b.inBank), 'data-tab="bank"') : '',
-    b && b.after != null ? line('balances', 'After outstanding checks', usd(b.after), 'data-tab="bank"') : '',
+    b && b.checks >= 0.01 ? line('checks', 'Outstanding checks', usd(b.checks)) : '',
     b ? line('balances', 'Owed on cards', usd(b.owed), 'data-tab="card"') : '',
     cashNow != null ? line('cash', 'Cash', usd(cashNow)) : '',
     second != null ? line('tithes', 'Second tithe', usd(second)) : '',

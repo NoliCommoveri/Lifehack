@@ -94,7 +94,7 @@ test('Tithes: the calculator on top, then First and Second tithe; older paycheck
   assert.match(tithesHtml(), /Move to Bank Tithe savings[\s\S]*data-act="tMovePaid" data-p="2026-11-13"[\s\S]*Paid on[\s\S]*id="tMoveOn"/);
 });
 
-test('Checks not taken out yet: to spend on the account, after checks on the total, the register, a helper sees the list', async () => {
+test('Checks not taken out yet: to spend on the account, Outstanding checks on the total, the register, the checks page, a helper sees the list', async () => {
   const { helperChecksTileHtml, herChecksHtml, moneyCardHtml } = await import('../public/js/screens/balances.js');
   const ck = (id, data) => ({ id, table: 'checks', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: '2026-11-25', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null, ...data } });
   st.checks = [ck('k1', {}), ck('k2', { status: 'cleared', clearedOn: new Date().toISOString().slice(0, 10), auto: true, tx: { key: 'chk|zz', day: '2026-11-26', pending: true }, checkNo: '1041' })];
@@ -103,11 +103,16 @@ test('Checks not taken out yet: to spend on the account, after checks on the tot
   let h = balancesHtml();
   assert.match(h, /\$750\.00<div class="muted small"[^>]*>to spend/);
   assert.match(h, /\$900\.00 available · \$150\.00 in checks written/);
-  assert.match(h, /<span>After outstanding checks<\/span>/);
+  assert.match(h, /data-to="checks"[^>]*><span>Outstanding checks<\/span><strong class="money">\$150\.00/);
   st.bankOpen = 'chk';
   h = balancesHtml();
   assert.match(h, /Outstanding[\s\S]*Check 1042 · Church[\s\S]*I wrote a check[\s\S]*Cleared[\s\S]*Check 1041 · Church[\s\S]*\(pending\)/);
-  assert.match(moneyCardHtml(), /After outstanding checks/);
+  assert.match(moneyCardHtml(), /Outstanding checks<\/span><strong class="money">\$150/);
+  // Outstanding checks (Jen, Dec 1): under the account each is written from, then cleared ones by date.
+  const { checksHtml } = await import('../public/js/screens/balances.js');
+  const p = checksHtml();
+  assert.match(p, /Outstanding<\/span><span class="money">\$150\.00[\s\S]*Checking · \$150\.00[\s\S]*Check 1042 · Church[\s\S]*Cleared checks[\s\S]*Check 1041 · Church[\s\S]*Cleared [A-Z][a-z]{2} \d\d\/\d\d\/\d{4} · /);
+  assert.match(p, /data-act="ckPage" data-id="k1" data-back="checks"/);
   assert.equal(helperChecksTileHtml(), ''); // her phone: it's on Balances
   st.helper = true;
   // A helper's phone: a Her checks tile on Money that opens the list (Money screen plan, Nov 29).

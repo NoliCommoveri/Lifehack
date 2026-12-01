@@ -212,7 +212,7 @@ export function moneyCardHtml() {
   const v = view();
   return `<button class="card stack" data-act="go" data-to="balances" style="text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><p class="label">Balances${st.bankSnap ? ` · checked ${esc(when(st.bankSnap.fetchedAt))}` : ''}</p>
     ${v ? `<div class="kv"><span>In the bank</span><strong class="money">${usd(v.inBank)}</strong></div>
-    ${afterChecks(v) != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd(afterChecks(v))}</strong></div>` : ''}
+    ${outstanding() >= 0.01 ? `<div class="kv"><span>Outstanding checks</span><strong class="money">${usd(outstanding())}</strong></div>` : ''}
     <div class="kv"><span>Owed on cards</span><strong class="money">${usd(v.owed)}</strong></div>` : '<span>Your balances come at the next check.</span>'}
     ${statusNote(s) ? `<div class="note" style="margin:0">${esc(statusNote(s))}</div>` : v?.problems ? `<div class="note" style="margin:0">${v.problems} account${v.problems === 1 ? ' needs' : 's need'} reconnecting.</div>` : ''}
     ${v?.unmatched.length ? `<div class="note" style="margin:0">${v.unmatched.length} new account${v.unmatched.length === 1 ? '' : 's'} to set up</div>` : ''}</button>`;
@@ -225,12 +225,23 @@ export function bankGlance() {
   if (!v) return null;
   const s = st.bankState;
   const note = statusNote(s) || (v.problems ? `${v.problems} account${v.problems === 1 ? ' needs' : 's need'} reconnecting.` : '');
-  return { inBank: v.inBank, after: afterChecks(v), owed: v.owed, at: st.bankSnap?.fetchedAt, note, unmatched: v.unmatched.length };
+  return { inBank: v.inBank, checks: outstanding(), owed: v.owed, at: st.bankSnap?.fetchedAt, note, unmatched: v.unmatched.length };
 }
-// In the bank after checks not taken out yet, or null when there are none.
-function afterChecks(v) {
-  const ids = v.banks.map((x) => x.a.id), p = checks.pendingTotal((st.checks || []).filter((c) => ids.includes(c.data.acct)));
-  return p >= 0.01 ? checks.toSpend(v.inBank, p) : null;
+// Outstanding checks (Jen, Dec 1): the sum of every check she has out. "In the bank" less them
+// told her nothing; the sum, a tap to the list of them, does.
+const outstanding = () => checks.pendingTotal(st.checks || []);
+const ckLineHtml = () => (outstanding() >= 0.01 ? `<button class="kv" data-act="go" data-to="checks" style="width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:var(--tap)"><span>Outstanding checks</span><strong class="money">${esc(usd2(outstanding()))}</strong></button>` : '');
+// Every check she has out, under the account it's written from, then the cleared ones by date.
+const ckLine = (c, sub) => `<button class="evrow" data-act="ckPage" data-id="${esc(c.id)}" data-back="checks"><span class="what">${esc(checks.checkTitle(c.data))}<div class="muted small" style="font-weight:400">${sub}</div></span><span class="money">${esc(usd2(c.data.amount))}</span></button>`;
+export function checksHtml() {
+  const p = checks.checksPage(st.checks || []), v = bankView();
+  const acctName = (id) => v?.banks.find((x) => x.a.id === id)?.label || st.bankSnap?.accounts.find((a) => a.id === id)?.name || 'No account yet';
+  return `<main class="screen">
+    <section class="card"><div class="kv total"><span>Outstanding</span><span class="money">${esc(usd2(p.total))}</span></div>
+      ${p.groups.map((g) => `<p class="label" style="margin:0.6rem 0 0.3rem">${esc(acctName(g.acct))} · ${esc(usd2(g.total))}</p>${g.list.map((c) => ckLine(c, `Written ${esc(shortDay(c.data.written))}${c.data.note ? ' · ' + esc(c.data.note) : ''}`)).join('')}`).join('') || '<p class="muted" style="margin:0">No checks out.</p>'}</section>
+    <section class="card"><p class="label">Cleared checks</p>${p.cleared.map((c) => ckLine(c, `Cleared ${esc(shortDay(c.data.clearedOn))} · ${esc(acctName(c.data.acct))}`)).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
+    <p class="muted small" style="margin:0">A check clears when your bank shows it taken out.</p>
+    <button class="btn2" data-act="go" data-to="money">Back</button></main>`;
 }
 // A helper's phone can't see balances (Jen, Nov 29), so Money there has a Her checks tile
 // (Money screen plan, Nov 29) that opens the list.
@@ -471,7 +482,7 @@ export function ckAddHtml() {
 }
 export function ckPageHtml() {
   const c = (st.checks || []).find((x) => x.id === st.ckId);
-  if (!c) return '<main class="screen"><p>Deleted.</p><button class="btn2" data-act="go" data-to="balances">Back</button></main>';
+  if (!c) return `<main class="screen"><p>Deleted.</p><button class="btn2" data-act="go" data-to="${st.ckBack || 'balances'}">Back</button></main>`;
   const d = c.data, accts = bankAccts(), here = accts.find((a) => a.id === d.acct);
   const kv = (k, v) => (v ? `<div class="kv"><span>${k}</span><span>${esc(v)}</span></div>` : '');
   return `<main class="screen">
@@ -482,7 +493,7 @@ export function ckPageHtml() {
     ${canEdit() ? d.status === 'pending' ? `<button class="btn main" data-act="ckClear">Mark cleared</button><button class="btn2" data-act="ckCancel">Cancel this check</button><p class="muted small" style="margin:0">${d.from?.bill || d.from?.card ? ` ${esc(paidWith(d) || 'The bill')} goes back to Due.` : d.from?.firstTithe ? ' Your first tithe goes back to not sent.' : ''}</p>`
       : d.auto ? '<button class="btn2" data-act="ckNot">Not this one</button>'
       : '<button class="btn2" data-act="ckNot">Mark outstanding</button>' : ''}
-    <button class="btn2" data-act="go" data-to="balances">Back</button></main>`;
+    <button class="btn2" data-act="go" data-to="${st.ckBack || 'balances'}">Back</button></main>`;
 }
 // What a check from Mark paid or First tithe Sent paid: "Electric", "Discover card", "First tithe".
 function paidWith(d) {
@@ -543,7 +554,7 @@ export function balancesHtml() {
     ${st.bankSnap ? `<p class="muted" style="margin:0">Checked ${esc(when(st.bankSnap.fetchedAt))}</p>` : `<p>Your balances come at the next check${s.nextCheckAt ? `, about ${esc(when(s.nextCheckAt))}` : ''}.</p>`}
     ${st.bankBroken ? '<p class="bad">This phone couldn’t open your balances. Use Check now to retry.</p>' : ''}
     ${v && tab === 'bank' ? checksNotes(v) : ''}
-    ${v ? `${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${afterChecks(v) != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd2(afterChecks(v))}</strong></div>` : ''}${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>`
+    ${v ? `${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(v.inBank)}</span></div>${ckLineHtml()}${v.top.map(rowHtml).join('')}${v.groups.map((g) => foldHtml('g:' + g.name, g.name, g.list, g.total, 'bank')).join('')}${v.banks.length ? '' : '<p class="muted">No bank accounts.</p>'}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.owing.map(rowHtml).join('')}${v.noBalance.length ? foldHtml('zero', 'No balance', v.noBalance, 0, 'card') : ''}${v.cards.length ? '' : '<p class="muted">No cards.</p>'}</section>`}
     ${v.general.map((m) => `<p class="note">${esc(m)}</p>`).join('')}
     ${v.hidden.filter(mine).length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.filter(mine).map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Not counted in totals.</p></section>` : ''}` : ''}
@@ -622,7 +633,7 @@ export async function balancesAction(act, b) {
       autoClear().catch(() => {});
       return true;
     }
-    case 'ckPage': st.ckId = d.id; set({ screen: 'ckPage', msg: '' }); return true;
+    case 'ckPage': st.ckId = d.id; st.ckBack = d.back || 'balances'; set({ screen: 'ckPage', msg: '' }); return true;
     case 'ckClear': case 'ckCancel': case 'ckNot': case 'ckMove': {
       const c = (st.checks || []).find((x) => x.id === st.ckId);
       if (!c) return true;
@@ -633,7 +644,7 @@ export async function balancesAction(act, b) {
         await putCheck(c.id, { ...was, status: 'cancelled' });
         const back = await unpayFor(c);
         st.bankOpen = was.acct;
-        set({ screen: 'balances', msg: '' });
+        set({ screen: st.ckBack || 'balances', msg: '' });
         offerUndo(`${no}: Cancelled. ${was.from.firstTithe ? 'First tithe not sent.' : `${what} is Due again.`}`, async () => { await putCheck(c.id, was); if (back) await back(); });
         return true;
       }
@@ -643,7 +654,7 @@ export async function balancesAction(act, b) {
         : { ...was, status: 'pending', clearedOn: '', auto: false, tx: null, notTx: was.tx ? [...(was.notTx || []), was.tx.key] : was.notTx || [] };
       await putCheck(c.id, data);
       st.bankOpen = data.acct;
-      set({ screen: act === 'ckMove' ? 'ckPage' : 'balances', msg: '' });
+      set({ screen: act === 'ckMove' ? 'ckPage' : st.ckBack || 'balances', msg: '' });
       const words = { ckClear: 'Marked cleared.', ckCancel: 'Cancelled.', ckNot: 'Marked outstanding.', ckMove: 'Saved.' }[act];
       offerUndo(`${checks.checkTitle(data)}: ${words}`, async () => { await putCheck(c.id, was); });
       return true;
@@ -739,7 +750,8 @@ export const section = {
     balances: { tab: 'more', draw: () => withMenu(st.bankState && !st.bankState.connected ? 'Connect my banks' : 'Balances', 'money', balancesHtml(), 'money') },
     herChecks: { tab: 'more', draw: () => withMenu('Her checks', 'money', herChecksHtml(), 'money') },
     ckAdd: { tab: 'more', draw: () => withMenu('I wrote a check', 'money', ckAddHtml(), 'balances') },
-    ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), 'balances') },
+    ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), st.ckBack || 'balances') },
+    checks: { tab: 'more', draw: () => withMenu('Outstanding checks', 'money', checksHtml(), 'money') },
   },
   act: balancesAction,
   edits: ['cardFromBank', 'ckAdd', 'ckSave', 'ckClear', 'ckCancel', 'ckNot', 'ckMove', 'bankConnect', 'bankMatch', 'bankRelink', 'bankHide', 'bankShow', 'bankStop', 'bankAgain', 'bankGroupNew', 'bankGroupSave', 'bankLimit', 'notMove'],

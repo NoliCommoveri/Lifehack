@@ -46,12 +46,12 @@ function lists() {
   const cards = [...(st.cards || [])].sort((a, b) => a.data.name.localeCompare(b.data.name));
   return { v, notConnected, cards, others: needsDetailsCards(), envs: cash.sortEnvelopes(st.cash || []) };
 }
-// The wide tile on Money: "8 accounts · 2 cards · 3 envelopes".
+// The tile on Money, purple, next to Tithes (Jen, Dec 1): "8 accounts · 2 cards · 3 envelopes".
 export function placesTileHtml() {
   const { v, notConnected, cards, others, envs } = lists();
   const n = (v ? v.banks.length : 0) + notConnected.length, c = cards.length + others.length, e = envs.length;
   const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-  return `<button class="tile t-green" data-act="go" data-to="places" style="grid-column:1/-1">${icon('list', 28)}<span class="tt">My money places</span><span class="small">${plural(n, 'account')} · ${plural(c, 'card')} · ${plural(e, 'envelope')}</span></button>`;
+  return `<button class="tile t-purple" data-act="go" data-to="places">${icon('list', 28)}<span class="tt">My money places</span><span class="small">${plural(n, 'account')} · ${plural(c, 'card')} · ${plural(e, 'envelope')}</span></button>`;
 }
 
 export function placesHtml() {
@@ -102,11 +102,11 @@ const placeRow = () => bankView()?.banks.find((x) => x.a.id === st.placeId) || n
 export function placeBankHtml() {
   const x = placeRow();
   if (!x) return '<main class="screen"><p>That account isn\'t in your list now.</p><button class="btn2" data-act="go" data-to="places">Back</button></main>';
-  const d = depOfRow(x), owe = checks.pendingTotal(st.checks || [], x.a.id);
+  // The big number is what's left after her checks, with how it got there underneath (Jen, Dec 1).
+  const d = depOfRow(x), owe = checks.pendingTotal(st.checks || [], x.a.id), line = (k, v) => `<div class="muted small">${k}: ${esc(usd2(v))}</div>`;
   return `<main class="screen">
-    <section class="card stack" style="text-align:center"><p class="label" style="margin:0">In it now · checked ${esc(when(st.bankSnap.fetchedAt))}</p><div class="amount money">${esc(usd2(x.balance))}</div>
-      ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
-      ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(checks.toSpend(x.balance, owe)))} after outstanding checks</div>` : ''}</section>
+    <section class="card stack" style="text-align:center"><p class="label" style="margin:0">${owe >= 0.01 ? 'To spend' : 'In it now'} · checked ${esc(when(st.bankSnap.fetchedAt))}</p><div class="amount money">${esc(usd2(checks.toSpend(x.balance, owe)))}</div>
+      ${line('Currently posted', x.posted)}${x.pendingAmt >= 0.01 ? line('After pending charges', x.balance) : ''}${owe >= 0.01 ? line('After checks', checks.toSpend(x.balance, owe)) : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">What it's for</p>${canEdit() ? kindHtml(x) : bankPills(x) || '<span class="muted">Not set</span>'}
       <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer.</p></section>
     ${d ? billRows(d.id, 'placeBank') : ''}
