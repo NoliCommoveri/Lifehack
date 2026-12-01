@@ -503,6 +503,9 @@ const carIo = {
   st, cars: () => st.cars, services: () => st.carService, reminders: () => st.carRems, expenses: () => st.carExp,
   bills: () => st.bills.filter((b) => !b.card).map((b) => ({ id: b.id, name: b.name, amount: b.amt, nextDue: b.paid ? b.next || b.due : b.due, paidOn: b.paid || '' })),
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
+  // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
+  bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -1529,7 +1532,7 @@ const BANKS = [
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },

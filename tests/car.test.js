@@ -148,7 +148,7 @@ test('Log service: the cost is an expense out of the envelope; Remind me next ti
   await tap('svcNew', { car: id });
   assert.equal(st.screen, 'carSvc');
   let h = view.svcEditHtml(io);
-  assert.match(h, /What was done\?[\s\S]*Oil change[\s\S]*Done on[\s\S]*Miles \(optional\)[\s\S]*Where\? \(optional\)[\s\S]*<select class="input" data-svcsel="where"[^>]*><option value="">Pick a shop<\/option><option value="v1">Jiffy Lube<\/option><option value="\+">Type a shop…<\/option><\/select>[\s\S]*What it cost[\s\S]*Card or bank[\s\S]*Car fund[\s\S]*Add a receipt photo/);
+  assert.match(h, /What was done\?[\s\S]*Oil change[\s\S]*Done on[\s\S]*Miles \(optional\)[\s\S]*Where\? \(optional\)[\s\S]*<select class="input" data-svcsel="where"[^>]*><option value="">Pick a shop<\/option><option value="v1">Jiffy Lube<\/option><option value="\+">Type a shop…<\/option><\/select>[\s\S]*Paid with[\s\S]*Card or bank[\s\S]*Cash envelope[\s\S]*Car fund[\s\S]*What it cost[\s\S]*Add a receipt photo/);
   assert.ok(h.includes(`<span class="label">Done on</span><input class="input" type="date" data-svcf="on" value="${T}" max="${T}"><span class="muted small">Today unless you change it, for one done earlier.</span>`), 'the usual day box: today unless she changes it (Jen)');
   assert.doesNotMatch(h, /Yesterday/);
   assert.doesNotMatch(h, /Dr\. Patel/, 'only Business contacts');
@@ -168,6 +168,22 @@ test('Log service: the cost is an expense out of the envelope; Remind me next ti
   pick('what', '+'); assert.match(view.svcEditHtml(io), /data-svcf="own"/, 'Something else… opens its box');
   pick('where', 'v1'); assert.deepEqual(st.svcForm.where, { contactId: 'v1' });
   assert.match(view.svcEditHtml(io), /<option value="v1" selected>Jiffy Lube/);
+  // Paid with one of her bank's accounts: Which of these was it? fills in what it cost (Jen, Dec 1).
+  const at = (n) => Date.parse(T + 'T17:00:00Z') - n * 864e5;
+  st.bankSnap = { v: 1, accounts: [{ id: 'dc', name: 'Discover It 4417', org: 'Discover', balance: -500, tx: [{ id: 't1', amount: -64.98, desc: 'JIFFY LUBE #2214 OOLTEWAH TN', posted: at(2) }, { id: 't2', amount: -18.75, desc: 'CRACKER BARREL', posted: at(2) }, { id: 't3', amount: -40, desc: 'VALVOLINE', posted: at(30) }] }] };
+  h = view.svcEditHtml(io);
+  assert.match(h, /<optgroup label="Card or bank"><option value="a:dc">Discover It ••4417<\/option><option value="other">An account that’s not listed<\/option><\/optgroup><optgroup label="Cash envelope"><option value="e:e1">Car fund/);
+  assert.doesNotMatch(h, /Which of these/);
+  pick('pay', 'a:dc');
+  h = view.svcEditHtml(io);
+  assert.match(h, /Which of these was it\?[\s\S]*data-act="svcTx" data-k="dc\|t1">[^<]*Jiffy Lube[^<]*\$64\.98<\/button><button class="btn2" data-act="svcTx" data-k="">None of these/);
+  assert.doesNotMatch(h, /CRACKER|VALVOLINE/, 'only car charges near the day');
+  await tap('svcTx', { k: 'dc|t1' });
+  assert.equal(st.svcForm.cost, '64.98'); assert.equal(st.svcForm.paidWith, 'Discover It ••4417');
+  assert.doesNotMatch(view.svcEditHtml(io), /Which of these/);
+  pick('pay', 'other'); assert.equal(st.svcForm.paidWith, ''); assert.equal(st.svcForm.cost, '64.98');
+  Object.assign(st.svcForm, { cost: '' }); st.bankSnap = null;
+  pick('pay', '');
   pick('where', '+'); assert.equal(st.svcForm.where, null);
   assert.match(view.svcEditHtml(io), /<option value="\+" selected>Type a shop…<\/option>[\s\S]*data-svcf="whereText"/, 'Type a shop… opens its box');
   Object.assign(st.svcForm, { miles: '82410', cost: '49.99', whereText: 'Lee Hwy Auto', keepShop: true });
