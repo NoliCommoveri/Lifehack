@@ -225,7 +225,8 @@ export function bankGlance() {
   if (!v) return null;
   const s = st.bankState;
   const note = statusNote(s) || (v.problems ? `${v.problems} account${v.problems === 1 ? ' needs' : 's need'} reconnecting.` : '');
-  return { inBank: v.inBank, checks: outstanding(), owed: v.owed, at: st.bankSnap?.fetchedAt, note, unmatched: v.unmatched.length };
+  const pay = v.banks.filter((x) => x.role === 'pay');
+  return { inBank: v.inBank, spending: pay.length ? Math.round(pay.reduce((t, x) => t + x.balance, 0) * 100) / 100 : null, checks: outstanding(), owed: v.owed, at: st.bankSnap?.fetchedAt, note, unmatched: v.unmatched.length };
 }
 // Outstanding checks (Jen, Dec 1): the sum of every check she has out. "In the bank" less them
 // told her nothing; the sum, a tap to the list of them, does.

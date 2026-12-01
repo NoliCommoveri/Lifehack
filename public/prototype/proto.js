@@ -1196,6 +1196,7 @@ function spendHtml(v) {
   return `<button class="foldrow" data-act="spendOpen" data-id="${v.d.id}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? usd0(Math.round(s.short)) : 'About ' + usd0(Math.round(s.left))}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(s.untilDay)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? `<div>${s.lines.map((l) => `<div class="kv small"${l.ref ? ' style="align-items:flex-start;flex-wrap:nowrap"' : ''}><span>${l.bank ? `In ${esc(s.a.name)}` : esc(l.text)}${l.ref ? `<button class="link small" data-act="txFind" data-id="${l.ref.id}" style="display:block;padding:0">Find it</button>` : ''}</span><span class="money">${l.amount < 0 ? '−' : ''}${usd2(Math.abs(l.amount))}</span></div>`).join('')}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${usd2(s.short || s.left)}</span></div></div>` : ''}`;
 }
+const payBanksP = () => bankShown().filter((a) => a.kind === 'bank' && depOf(a));
 // Money at a glance (session 7, part G): her whole money picture in one card at the top of
 // Money, each line a tap to its screen. The bank's lines only once her banks are connected.
 function glanceP(views) {
@@ -1205,6 +1206,8 @@ function glanceP(views) {
   const rows = [
     sps.length ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'To spend until payday', left < 0 ? `${usd0(Math.round(-left))} short` : `about ${usd0(Math.round(left))}`) : '',
     st.bankOn ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'In the bank', usd0(bk.bank)) : '',
+    // Regular spending accounts (Jen, Dec 1): only her paycheck accounts, added up.
+    st.bankOn && payBanksP().length ? line('data-act="glanceGo" data-to="balances" data-tab="bank"', 'Regular spending accounts', usd0(payBanksP().reduce((t, a) => t + a.bal, 0))) : '',
     st.bankOn && pendingTotal(st.checks) >= 0.01 ? line('data-go="checks"', 'Outstanding checks', usd0(pendingTotal(st.checks))) : '',
     st.bankOn ? line('data-act="glanceGo" data-to="balances" data-tab="card"', 'Owed on cards', usd0(bk.owed)) : '',
     st.cash.length ? line('data-act="cashOpen" data-back="money"', 'Cash', usd0(cashTotalP())) : '',
