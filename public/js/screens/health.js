@@ -20,12 +20,13 @@ import { fileBtn, pdfText, photoText } from './files.js';
 import { addFile } from './files.js';
 import { API_URL } from '../config.js';
 import { withMenu } from './ui.js';
+import { hvTabsHtml, weightTabHtml, feelTabHtml } from './healthview.js';
+import { hvIo } from './wellness.js';
 // ---------- Phase 3: Health (blood sugar and medications) ----------
 // Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
 // so nothing is more than one tap away. Lab results and History are Phase 6 (below).
 const HEALTH_ID = 'health-setup';
-// One row of four tabs that fits a phone: a short word under each icon (Session 5 step 23).
-const HTABS = [['sugar', 'drop', 'Sugar'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
+// Six tabs, three to a line (Jen, Dec 1); Weight and Feel are drawn by the shared healthview.js.
 export async function loadHealth() {
   st.meds = await store.all('meds');
   st.sugar = (await store.range('sugar', addDays(today(), -120), addDays(today(), 1))).map((r) => ({ id: r.id, ...r.data }));
@@ -38,8 +39,8 @@ const medById = (id) => st.meds.find((m) => m.id === id);
 export const contactName = (id) => (id && contactById(id)?.data.name) || '';
 export function healthHtml() {
   st.htab ||= 'sugar';
-  const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
-  const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml() : st.htab === 'labs' ? labsHtml() : historyHtml();
+  const toggle = hvTabsHtml(st.htab);
+  const body = { sugar: sugarHtml, weight: () => weightTabHtml(hvIo), feel: () => feelTabHtml(hvIo), meds: medsHtml, labs: labsHtml }[st.htab]?.() ?? historyHtml();
   return `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`;
 }

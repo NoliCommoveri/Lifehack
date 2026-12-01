@@ -364,7 +364,7 @@ S.today = () => {
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextTitle)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(nextEv.time ? t12(nextEv.time) : 'All day')}</div></button>
       <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(mdyShort(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
-      <button class="icard ${refill ? 'warn' : ''}" data-go="health" ${refill ? 'data-tab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div>${refill ? `<div class="${refill.left <= 0 ? 'bad' : ''}">${refill.left <= 0 ? 'Out: ' : 'Refill soon: '}${esc(refill.m.name)}</div>` : ''}</button>
+      <button class="icard ${refill ? 'warn' : ''}" data-go="health" ${refill ? 'data-tab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div>${wtTodayLine(hvIoP)}${refill ? `<div class="${refill.left <= 0 ? 'bad' : ''}">${refill.left <= 0 ? 'Out: ' : 'Refill soon: '}${esc(refill.m.name)}</div>` : ''}</button>
       ${titheCard()}
     </div>
     ${bibleBar()}
@@ -448,6 +448,36 @@ S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'stu
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
 S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
+
+// ---------- Weight and How I feel (Phase 14) ----------
+// The pages and taps are the app's own (js/screens/healthview.js, built in); this is where the
+// prototype keeps what she saves, in memory. Sample: weigh-ins since August, a goal of 170, and
+// a week of check-ins with a cold midweek.
+{
+  const w = (back, lb, note = '') => ({ id: 'w' + back, date: addDays(FRIDAY, -back), lb, note });
+  const c = (id, back, time, mood, symptoms = [], note = '', other = '') => ({ id, date: addDays(FRIDAY, -back), time, mood, sick: symptoms.length > 0, symptoms, other, note });
+  Object.assign(st, {
+    pWeight: [w(122, 191.2), w(108, 190.4), w(94, 189.6), w(80, 188.8, 'After vacation'), w(66, 188.2), w(52, 187), w(38, 186.4), w(24, 185.2), w(17, 184.6), w(10, 183.8), w(3, 183), w(0, 182.4, 'Before breakfast')],
+    pFeel: [
+      c('f1', 0, '08:15', 4, [], 'Slept well.'),
+      c('f2', 1, '08:05', 3, ['tired']), c('f3', 1, '19:40', 4, [], 'Dinner with Jen.'),
+      c('f4', 2, '07:50', 2, ['nose', 'cold'], 'Stayed home from work.'), c('f5', 2, '14:30', 2, ['headache', 'else'], '', 'Sore throat'),
+      c('f6', 3, '09:10', 1, ['cold', 'else', 'tired'], 'Called the doctor.', 'sore throat '), c('f7', 3, '20:00', 2, ['cold']),
+      c('f8', 4, '08:30', 3, ['headache']), c('f9', 6, '10:00', 5, [], 'Sabbath services, saw everyone.'), c('f10', 9, '08:00', 4),
+    ],
+    pHealth: { goalLb: 170, feelRemind: '' },
+  });
+}
+const hvTableP = { weight: 'pWeight', feel: 'pFeel' };
+const hvIoP = {
+  st, weights: () => st.pWeight, checkIns: () => st.pFeel, setup: () => st.pHealth,
+  async saveSetup(patch) { Object.assign(st.pHealth, patch); },
+  async save(table, id, data) { const k = hvTableP[table]; id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6); st[k] = [...st[k].filter((x) => x.id !== id), { id, ...data }]; return id; },
+  async remove(table, id) { const k = hvTableP[table]; st[k] = st[k].filter((x) => x.id !== id); },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, async () => { await fn(); render(); }); render(); },
+  confirm: (t) => confirm(t), today: () => TODAY, now: () => '08:30', canEdit: () => true, name: () => st.name || '', changed: () => {},
+};
+for (const [name, [title, ic, draw]] of Object.entries(HV_PAGES)) S[name] = () => shell(title(st), ic, draw(hvIoP), hvBack(name, st));
 
 // ---------- Car (Phase 12, session C1) ----------
 // The pages and taps are the app's own (js/screens/carview.js, built in); this is where the
@@ -2347,12 +2377,12 @@ function titheAct(act, d) {
 }
 
 // Health: one toggle at the top for each part, so nothing is buried.
-// One row of four tabs that fits a phone: short words under each icon.
-const HTABS = [['sugar', 'drop', 'Sugar'], ['meds', 'shield', 'Meds'], ['labs', 'list', 'Labs'], ['history', 'book', 'History']];
+// Six tabs, three to a line (Jen, Dec 1); the tabs, Weight and Feel are the app's own
+// (js/screens/healthview.js, built in).
 S.health = () => {
   st.htab = st.htab || 'sugar';
-  const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
-  const body = { sugar: sugarHtml, meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
+  const toggle = hvTabsHtml(st.htab);
+  const body = { sugar: sugarHtml, weight: () => weightTabHtml(hvIoP), feel: () => feelTabHtml(hvIoP), meds: medsHtml, labs: labsHtml, history: historyHtml }[st.htab]();
   return shell('Health', 'heart', `<main class="screen">${toggle}${body}
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`);
 };
@@ -3498,6 +3528,7 @@ function render() {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
@@ -3536,6 +3567,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
@@ -3550,7 +3582,7 @@ root.addEventListener('click', (e) => {
     case 'setupPayNext': return go('setupTz', { setupAt: 'setupTz' });
     case 'setupClose': toast('Closed. Unlock to open Lifehack again.'); return go('lock', { locked: true });
     case 'setupTz': st.firstRun = false; st.setupAt = null; toast(`Time zone: ${d.l}.`); return go('today');
-    case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
+    case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? HV_TAB_WORDS[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
     case 'medAdd': st.medI = null; return go('medEdit');
     case 'medChange': st.medI = Number(d.i); return go('medEdit');
     case 'medSaveP': toast(d.del ? 'Deleted.' : 'Saved.'); return go(d.to || 'health');
@@ -4162,7 +4194,7 @@ root.addEventListener('change', (e) => {
 });
 
 function undoBar(text, fn) {
-  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 6000);
+  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
 }
 
 function saveContact() {

@@ -75,12 +75,12 @@ test('step 22: My bills and cards has its own page (Money screen plan, Nov 29)',
   assert.match(money.billsHtml(), /data-act="billEdit"/);
 });
 
-test('step 23: four Health tabs in one row; readings one line each, by day, Delete inside', () => {
+test('step 23, then six tabs three to a line (Jen, Dec 1); readings one line each, by day, Delete inside', () => {
   const r = (id, date, time, value, tag = 'Fasting') => ({ id, date, time, value, tag, note: '' });
   reset({ htab: 'sugar', sugar: [r('s1', T, '07:05', 113), r('s2', addDays(T, -1), '13:10', 162, 'After a meal'), r('s3', addDays(T, -1), '07:05', 119)] });
   let html = health.healthHtml();
-  assert.match(html, /class="htabs four"/);
-  for (const w of ['Sugar', 'Meds', 'Labs', 'History']) assert.match(html, new RegExp(`</svg>${w}</button>`));
+  assert.match(html, /class="htabs six"/);
+  for (const w of ['Sugar', 'Weight', 'Feel', 'Meds', 'Labs', 'History']) assert.match(html, new RegExp(`</svg>${w}</button>`));
   assert.equal((html.match(/class="rdg"/g) || []).length, 3);
   assert.match(html, /<p class="rday">Today<\/p>/);
   assert.match(html, /<p class="rday">Yesterday<\/p>/);

@@ -16,6 +16,8 @@ import { carToday } from './car.js';
 import { buyToday } from './purchases.js';
 import { bibleBarHtml } from './study.js';
 import { readingWhen } from './health.js';
+import { wtTodayLine } from './healthview.js';
+import { hvIo } from './wellness.js';
 import { breaksOn, holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
 import { render, withMenu } from './ui.js';
 import { installCardHtml, updateBarHtml } from './install.js';
@@ -53,7 +55,8 @@ export function todayHtml() {
 function healthCardHtml() {
   const last = sugar.latest(st.sugar || []);
   const due = meds.medOrder(st.meds || [], today()).map((r) => ({ r, s: meds.refillStatus(r.data, today()) })).find((x) => x.s.state === 'soon' || x.s.state === 'out');
-  const line = last ? `<div><strong>${esc(last.value)}</strong> mg/dL</div><div class="muted">${esc(readingWhen(last).replace(/^./, (c) => c.toUpperCase()))}</div>` : '<div class="muted">Blood sugar and medicines</div>';
+  const weight = wtTodayLine(hvIo);
+  const line = last ? `<div><strong>${esc(last.value)}</strong> mg/dL</div><div class="muted">${esc(readingWhen(last).replace(/^./, (c) => c.toUpperCase()))}</div>${weight}` : weight || '<div class="muted">Blood sugar and medicines</div>';
   const refill = due ? `<div class="${due.s.state === 'out' ? 'bad' : ''}">${due.s.state === 'out' ? 'Out: ' : 'Refill soon: '}${esc(due.r.data.name)}</div>` : '';
   return `<button class="icard ${due ? 'warn' : ''}" data-act="go" data-to="health" ${due ? 'data-htab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div>${line}${refill}</button>`;
 }
