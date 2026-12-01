@@ -152,8 +152,7 @@ export function dessertsHtml() {
   const list = desserts.longestAgo(names, st.deliveries || []);
   return `<main class="screen">
     ${canEdit() ? dessertForHtml() : ''}
-    ${canEdit() && who ? `<button class="btn main" data-act="dessertLogOpen" data-today="1">Made one today for ${esc(who)}</button>` : ''}
-    ${canEdit() ? `<button class="${who ? 'btn2' : 'btn main'}" data-act="dessertLogOpen">+ Log a dessert delivery</button>` : ''}
+    ${canEdit() ? `<button class="btn main" data-act="dessertLogOpen" data-today="1">${who ? `Made one today for ${esc(who)}` : 'Log a dessert delivery'}</button>` : ''}
     <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.name)}</span><span class="${!x.last || daysBetween(x.last, today()) > desserts.A_WHILE ? 'bad' : 'muted'}">${x.last ? esc(shortDay(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${dl.length ? dl.slice(0, 30).map((r) => `<div class="kv"><span>${esc(r.data.dessert)}${r.data.to ? `<br><span class="muted">${esc(r.data.to)}</span>` : ''}</span><span style="text-align:right"><span class="muted">${esc(shortDay(r.data.date))}</span>${canEdit() ? `<br><button class="link" data-act="dessertDeliveryDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">None yet.</p>'}</section>
     <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
