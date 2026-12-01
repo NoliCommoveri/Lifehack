@@ -5531,7 +5531,7 @@ function booksHtml(v, cx) {
   if (cur) {
     const full = bible.doneIn(m, cur), part = Object.keys(m[cur]?.parts || {}).length, max = bible.chaptersOf(cur);
     const ins = cx.entries.filter((e) => e.data.status !== 'planned' && sd.isKept(e) && sd.covers(e.data.passages, cur));
-    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ ${v.bookBack === 'studyList' ? 'My study' : 'Books'}</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${full} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
+    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ ${v.bookBack === 'studyList' ? 'My study' : v.bookBack === 'bibleProgress' ? 'Progress' : 'Books'}</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${full} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
       ${v.ask ? askHtml(v.ask) : ''}
       ${chGridH({ book: cur, have: (c) => studiedVerses(m, cur, c), open: v.openCh, act: 'bibleCh', vAct: 'bibleV', allAct: 'bibleChAll', offAct: 'bibleChOff', canEdit: cx.canEdit })}
       <p class="muted small" style="margin:0">${cx.canEdit ? 'Tap a chapter to mark it studied today and see its verses. A half-filled chapter has only some verses.' : 'Tap a chapter to see its verses.'}</p>
@@ -5597,15 +5597,25 @@ function classGroupsH(v, cx, list, q) {
   }).join('')}</section>`;
 }
 
-// Progress: the totals, each Testament and each part of the Bible.
-function progressHtml(cx) {
+// Progress: the totals, each Testament and each part of the Bible. Each part opens to its books,
+// each with its own bar, and a book opens to its chapters (Jen, Dec 1).
+function progressHtml(cx, v = {}) {
   const m = cx.studied, tot = bible.totals(m);
-  const part = (sec) => { const ch = sec.books.reduce((a, [, c]) => a + c, 0), d = sec.books.reduce((a, [b]) => a + bible.doneIn(m, b), 0); return `<div>${escH(sec.name)}<span class="small">${d} of ${ch} ch.</span><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></div>`; };
+  const sum = (sec) => ({ ch: sec.books.reduce((a, [, c]) => a + c, 0), d: sec.books.reduce((a, [b]) => a + bible.doneIn(m, b), 0) });
+  const open = bible.SECTIONS.find((x) => x.id === v.progPart);
+  if (open) {
+    const { ch, d } = sum(open);
+    return `<main class="screen"><button class="btn2" style="align-self:flex-start" data-act="progPart" data-s="">‹ All parts</button>
+    <section class="card"><p class="label">${escH(open.name)}</p><div class="kv"><span>Chapters studied</span><strong>${d} of ${ch}</strong></div><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></section>
+    <section class="card">${open.books.map(([b, c]) => { const n = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${escH(b)}"><span class="what">${escH(b)}<div class="muted small" style="font-weight:400">${n} of ${c} ch.</div><div class="progress" style="margin-top:0.3rem"><span style="width:${pctH(n, c)}%"></span></div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section></main>`;
+  }
+  const part = (sec) => { const { ch, d } = sum(sec); return `<button data-act="progPart" data-s="${escH(sec.id)}">${escH(sec.name)}<span class="small">${d} of ${ch} ch.</span><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></button>`; };
   return `<main class="screen">
     <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)}</strong></div>
       <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
       <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
-    <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div></section></main>`;
+    <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div>
+      <p class="muted small" style="margin:0.4rem 0 0">Tap a part to see its books.</p></section></main>`;
 }
 // ---------- Print (B5) ----------
 // Print on Bible study asks What would you like to print? and (optional) which days, then opens
@@ -6015,7 +6025,7 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 // The taps that change her information (a helper's phone that's only looking can't).
 const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 
@@ -6028,7 +6038,7 @@ async function studyAct(act, d, io) {
     case 'bibleTestament': v.testament = d.t; v.section = null; v.ask = null; io.render(); return true;
     case 'bibleBook': {
       // Back goes where she came from: Books, or an Earlier study tile on My study.
-      if (d.b) { v.bookBack = s.screen === 'studyList' ? 'studyList' : 'bibleBooks'; v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; }
+      if (d.b) { v.bookBack = s.screen === 'studyList' ? 'studyList' : s.screen === 'bibleProgress' ? 'bibleProgress' : 'bibleBooks'; v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; }
       const back = v.bookBack || 'bibleBooks';
       v.book = d.b || null; v.ask = null; v.openCh = null; io.go(d.b ? 'bibleBook' : back); return true;
     }
@@ -6036,6 +6046,7 @@ async function studyAct(act, d, io) {
     case 'prWhat': (s.prv ||= {}).what = ['done', 'planned', 'both'].includes(d.w) ? d.w : 'done'; io.render(); return true;
     case 'prClear': Object.assign((s.prv ||= {}), { from: '', to: '' }); io.render(); return true;
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
+    case 'progPart': v.progPart = d.s || null; io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
     case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;
     case 'studyEarlier': v.earlierOpen = !v.earlierOpen; io.render(); return true;
@@ -8787,7 +8798,7 @@ S.studyFi = () => shell('FI’s classes', 'cap', fiListHtml(st.fiv || {}, studyC
 S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), st.fiv?.back || 'studyFi');
 S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.studyBatch = () => shell('Add several', 'list', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible');
-S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
+S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible');
 S.studyPrint = () => shell('Print my study', 'print', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible');
 S.studyBooklet = () => shell('My Bible Study', 'print', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint');
 S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');

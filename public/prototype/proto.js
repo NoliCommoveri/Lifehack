@@ -442,7 +442,7 @@ S.studyFi = () => shell('FI’s classes', 'cap', fiListHtml(st.fiv || {}, studyC
 S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), st.fiv?.back || 'studyFi');
 S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.studyBatch = () => shell('Add several', 'list', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible');
-S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
+S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible');
 S.studyPrint = () => shell('Print my study', 'print', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible');
 S.studyBooklet = () => shell('My Bible Study', 'print', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint');
 S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
