@@ -109,6 +109,21 @@ export function registerOf(checks, today, acct) {
   };
 }
 
+// Every check she has out, on one page (Jen, Dec 1): the outstanding ones under the account each
+// is written from (accounts in the order their newest check was written, checks newest written
+// first), and every cleared one, newest cleared first. { total, groups: [{ acct, total, list }], cleared }
+export function checksPage(checks) {
+  const groups = [];
+  for (const c of registerOf(checks, '9999-12-31').open) {
+    let g = groups.find((x) => x.acct === (c.data.acct || ''));
+    if (!g) groups.push((g = { acct: c.data.acct || '', total: 0, list: [] }));
+    g.list.push(c); g.total = chkR2(g.total + c.data.amount);
+  }
+  const cleared = (checks || []).filter((c) => c.data.status === 'cleared' && c.data.clearedOn)
+    .sort((x, y) => y.data.clearedOn.localeCompare(x.data.clearedOn) || y.data.written.localeCompare(x.data.written));
+  return { total: pendingTotal(checks), groups, cleared };
+}
+
 // "Check 1042 to Church still hasn't been taken out (written 9/30)": open over 60 days.
 export const oldChecks = (checks, today) => (checks || []).filter((c) => c.data.status === 'pending' && daysBetween(c.data.written, today) > OLD_CHECK_DAYS);
 

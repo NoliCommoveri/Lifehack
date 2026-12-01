@@ -134,6 +134,17 @@ test('Money at a glance: each line taps to its screen; a helper sees no bank lin
   assert.match(h, /data-to="tithes"[^>]*><span>Second tithe<\/span>/);
   assert.match(h, /data-to="titheFirst"[^>]*><span>First tithe still to pay<\/span><strong class="money">\$100/);
   assert.match(h, /data-to="bills"[^>]*><span>Bills before payday<\/span><strong class="money">\$60 due/);
+  assert.doesNotMatch(h, /Regular spending accounts/, 'no paycheck account matched yet');
+  // Regular spending accounts (Jen, Dec 1): her paycheck accounts only, above Outstanding checks.
+  const pay = st.settings.pay;
+  st.settings.pay = { frequency: 'biweekly', lastPaid: addDays(D, -3), weekend: 'before', deposits: [{ id: 'a', name: 'Checking', daysBefore: 0, fixed: null }] };
+  st.bankLinks.wf = { acct: 'wf', to: 'dep:a' };
+  st.bankSnap.accounts.push({ id: 'sv', name: 'Savings', conn: 'c', org: '', currency: 'USD', balance: 500, available: null, balanceDate: Date.now(), tx: [] });
+  st.bankLinks.sv = { acct: 'sv', to: 'bank' };
+  st.checks = [{ id: 'k1', data: { acct: 'wf', amount: 50, to: '', checkNo: '', written: D, note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } }];
+  const hp = moneyS.moneyHtml();
+  assert.match(hp, /<span>In the bank<\/span><strong class="money">\$1,400[\s\S]*data-to="balances" data-tab="bank"[^>]*><span>Regular spending accounts<\/span><strong class="money">\$900<[\s\S]*<span>Outstanding checks<\/span><strong class="money">\$50</);
+  st.settings.pay = pay; st.checks = []; delete st.bankLinks.sv; st.bankSnap.accounts.pop();
   st.helper = true;
   const hh = moneyS.moneyHtml();
   assert.match(hh, /Money at a glance/);

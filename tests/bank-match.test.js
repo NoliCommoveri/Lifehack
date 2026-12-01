@@ -139,13 +139,18 @@ test('the bill form: Pick it from your bank charges fills in the statement name'
   assert.doesNotMatch(moneyS.billEditHtml(), /Pick it from your bank charges/, 'not on a helper\'s phone');
 });
 
-test('My money places shows posted and pending under the balance', async () => {
+test('My money places: the big number is after checks, with posted, after pending and after checks under it (Jen, Dec 1)', async () => {
   reset();
   st.bankSnap.accounts[0].tx = [tx('p', -100, 'KROGER', D, { pending: true })];
   st.placeId = 'chk';
   const h = placesS.placeBankHtml();
-  assert.match(h, /\$800\.00<\/div>/);
-  assert.match(h, /\$900\.00 posted · \$100\.00 pending/);
+  assert.match(h, /In it now[\s\S]*\$800\.00<\/div>/);
+  assert.match(h, /Currently posted: \$900\.00<\/div><div class="muted small">After pending charges: \$800\.00/);
+  assert.doesNotMatch(h, /After checks/);
+  st.checks = [{ id: 'k1', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: D, note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } }];
+  const h2 = placesS.placeBankHtml();
+  assert.match(h2, /To spend[\s\S]*\$650\.00<\/div>[\s\S]*Currently posted: \$900\.00[\s\S]*After pending charges: \$800\.00[\s\S]*After checks: \$650\.00/);
+  st.checks = [];
 });
 
 // ---------- card payments (Jen, Dec 1): Mark paid asks how much; payments she didn't mark are logged ----------
