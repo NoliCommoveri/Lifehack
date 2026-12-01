@@ -23,6 +23,7 @@ import { section as car } from './screens/car.js';
 import { carTyped } from './screens/car.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
+import { wcTyped } from './screens/money.js';
 import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
@@ -132,6 +133,7 @@ root.addEventListener('input', (e) => {
   if (carTyped(e)) return; // Car: its details, Log service, a reminder
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
+  if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due
   if (e.target.id === 'code') st.codeText = e.target.value;

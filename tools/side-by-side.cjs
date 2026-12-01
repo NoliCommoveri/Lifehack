@@ -145,6 +145,59 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="wkMove"][data-n="1"]'); await check('Next week with Winter Fridays');
   await goWork('workBreaks'); await check('Breaks and lunch, next week', { shot: 'breaks2' });
   await tap('[data-act="wkMove"][data-n="-1"]'); await check('Breaks and lunch, this week');
+  // ---- Money: Which card should I use? (Phase 15) ----
+  // The app gets the prototype's sample: its bank (BANKS, read from proto.js), its cards, bills,
+  // pay schedule with two accounts, last paycheck and checks.
+  const protoSrc = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/prototype/proto.js'), 'utf8');
+  const BANKS = Function(`return ${protoSrc.match(/\nconst BANKS = (\[[\s\S]*?\n\]);/)[1]}`)();
+  await app.evaluate(async ({ BANKS }) => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const money = await import('/js/core/money.js');
+    const bal = await import('/js/screens/balances.js'); const ms = await import('/js/screens/money.js'); const bank = await import('/js/core/bank.js');
+    ui.st.settings.pay = { frequency: 'biweekly', lastPaid: '2026-11-27', weekend: 'before', days: [1, 15], day: 1, since: '2026-11-01', deposits: [{ id: 'a', name: 'Chime', daysBefore: 2, fixed: 400 }, { id: 'b', name: 'Wells Fargo checking', daysBefore: 1, fixed: null }] };
+    await store.saveSettings(ui.st.settings);
+    await store.put('paychecks', { payday: '2026-11-27', total: 1200, deposits: { a: { amount: 400, on: '2026-11-25' }, b: { amount: 800, on: '2026-11-26' } } }, { id: 'paycheck-2026-11-27' });
+    const bill = (name, amount, nextDue, x = {}) => money.cleanBill({ ...money.emptyBill(nextDue), name, amount: String(amount), nextDue, ...x }).record;
+    const bills = [['Internet', 70, '2026-12-03', { accountId: 'a', statementName: 'Comcast' }], ['Electric', 118, '2026-12-07', { accountId: 'a', varies: true, statementName: 'EPB' }], ['Phone', 60, '2026-12-09', { accountId: 'b' }],
+      ['Water', 40, '2027-03-03', { accountId: 'b', every: 3, payments: [{ due: '2026-12-03', paidOn: '2026-12-03', amount: 40 }] }], ['Car insurance', 412, '2027-02-14', { accountId: 'b', every: 6, statementName: 'GEICO' }]];
+    for (const [n, a, d, x] of bills) { const r = bill(n, a, d, x); r.accountId = x.accountId; await store.put('bills', r, { id: 'bill-' + n }); }
+    const card = (id, x) => { const r = money.cleanCard({ minPayment: '25', ...x }, '2026-12-04').record; r.accountId = 'b'; return store.put('accounts', r, { id }); };
+    await card('b4', { name: 'Discover card', last4: '4417', apr: '24.99', dueDay: 2, nextDue: '2027-01-02', minPayment: '35', limit: '3000', cashBack: '1', closeDay: '7', payments: [{ due: '2026-12-02', paidOn: '2026-12-02', amount: 35 }] });
+    await card('b6', { name: 'Visa card', last4: '7721', apr: '19.99', dueDay: 21, nextDue: '2026-12-21', minPayment: '40', limit: '2500' });
+    await card('b7', { name: "Kohl's card", last4: '2210', apr: '29.99', promoApr: '0', promoEnds: '2027-03-31', promoKind: 'deferred', promoFor: 'purchases', dueDay: 18, nextDue: '2026-12-18', minPayment: '25', limit: '800', storeName: 'Kohl’s', storePct: '15' });
+    for (const c of [{ id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
+      { id: 'k2', data: { acct: 'wf', amount: 30, to: 'Joan next door', checkNo: '1043', written: '2026-12-02', note: 'Half the yard man', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
+      { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|6', day: '2026-12-02', pending: false }, notTx: [] } }]) await store.put('checks', c.data, { id: c.id });
+    const links = { wf: { to: 'dep:b' }, ch: { to: 'dep:a' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' }, ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' }, dc: { to: 'card:b4', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'card:b6', auto: true }, ax: { to: 'card' }, ko: { to: 'card:b7', auto: true }, tg: { to: 'card' } };
+    for (const [acct, l] of Object.entries(links)) await store.put('bankLinks', { acct, hidden: false, ...l }, { id: await bank.linkId(acct) });
+    const at = (ago) => Date.UTC(2026, 11, 4 - ago, 17);
+    const accounts = BANKS.map((a) => ({ id: a.id, name: a.name, org: a.name.split(' ')[0], conn: 'C' + a.id, balanceDate: Date.now() - (a.stale || 0) * 86400000,
+      balance: a.kind === 'card' ? -(a.posted ?? a.bal) : (a.posted ?? a.bal),
+      tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], posted: at(t[0]), ...(t[3] ? { pending: true } : {}) })) }));
+    ui.st.bankSnap = { v: 1, fetchedAt: Date.now(), errors: [], accounts };
+    ui.st.bankState = { connected: true, ready: true, status: 'ok' }; ui.st.bankAt = Date.now(); ui.st.synced = true;
+    await ms.loadMoney(); await bal.loadLinks();
+    ui.render();
+  }, { BANKS });
+  await goWork('money');
+  await tap('[data-act="wcOpen"]'); await check('Which card should I use? (empty)', { shot: 'wc0' });
+  await fill('#wcAmt', '700'); await check('Which card: $700 somewhere else', { shot: 'wc1' });
+  await tap('[data-act="wcFold"]'); await check('Which card: the first payment, worked out');
+  await tap('[data-act="wcStore"][data-v="Kohl’s"]'); await check("Which card: $700 at Kohl's");
+  await tap('[data-act="wcStep"][data-n="1"]'); await check('Which card: 9 months');
+  await tap('[data-act="wcBy"][data-v="amount"]'); await check('Which card: $125 a month', { shot: 'wc2' });
+  for (let i = 0; i < 4; i++) await tap('[data-act="wcStep"][data-n="-1"]');
+  await check('Which card: $25 a month (none passes)');
+  await tap('[data-act="wcWeeklyEdit"]'); await check('Everyday spending: Change');
+  await fill('#wcWeekly', 'lots'); await tap('[data-act="wcWeeklySave"]'); await check('Everyday spending: not a number');
+  await fill('#wcWeekly', '150'); await tap('[data-act="wcWeeklySave"]'); await check('Everyday spending: $150 typed', { toast: true });
+  await tap('[data-act="wcWeeklyEdit"]'); await tap('[data-act="wcWeeklyClear"]'); await check("Everyday spending: back to Lifehack's", { toast: true });
+  // The card page and form: the rewards lines and box.
+  const sect = async (p, re) => p.evaluate((src) => { const m = document.querySelector('#app main')?.innerText || ''; return m; }, '');
+  await goWork('bills');
+  await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="cardPage"][data-id="b4"]' : '[data-act="cardPage"][data-id="b4"]'); if (!el) throw new Error(who + ': no Discover row'); await el.dispatchEvent('click'); });
+  { const a = await sect(app), q = await sect(pr); const pick = (t) => t.split('\n').filter((l) => /Cash back|Store discount|Statement closes|^1%|On the 7th/.test(l)).join(' | '); checked++; console.log(pick(a) && pick(a) === pick(q) ? `✓ Discover's page: ${pick(a)}` : `✗ Discover's page: app "${pick(a)}" / prototype "${pick(q)}"`); if (pick(a) !== pick(q)) diffs++; }
+  await tap('[data-act="cardEdit"]');
+  { const box = (h) => norm(h).match(/<section class="card stack"><p class="label">Rewards \(optional\)<\/p>.*?Buying just after it closes gives you the most time to pay\.<\/p><\/section>/)?.[0]; const a = await snap(app), q = await snap(pr); checked++; console.log(box(a.main) && box(a.main) === box(q.main) ? "✓ Discover's form: Rewards and Statement closes" : `✗ Discover's form:\n   app:   ${box(a.main)}\n   proto: ${box(q.main)}`); if (!(box(a.main) && box(a.main) === box(q.main))) diffs++; await app.screenshot({ path: `${SHOTS}/cardform-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/cardform-proto.png`, fullPage: true }); }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

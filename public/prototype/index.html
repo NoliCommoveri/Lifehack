@@ -563,6 +563,10 @@ button.flrow { cursor: pointer; }
   .flprint .flph { break-after: avoid; }
 }
 .wkdates { display: block; font-weight: 400; }
+/* Which card should I use? (Phase 15): − 8 months + */
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+.stepper .btn2 { flex: 0 0 auto; width: 3.6rem; min-height: var(--tap); font-size: var(--text-xl); padding: 0; }
+.stepper strong { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--text-lg); }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
@@ -622,7 +626,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.42.0';
+const APP_VERSION = '0.43.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3183,7 +3187,8 @@ const subtitle = (c) => [c.kind === 'doctor' ? c.specialty : kindLabel(c.kind), 
 // A card (table 'accounts', kind 'card'). Its payment shows with the bills, so it's never typed twice:
 //   { kind: 'card', name, last4, apr, promoApr, promoEnds, dueDay (1-28 | -1), minPayment,
 //     plannedPayment, nextDue, notes, statementName, limit (credit limit, dollars, optional),
-//     payments: [{ due, paidOn, amount }] }
+//     payments: [{ due, paidOn, amount }], and (Phase 15, all optional) cashBack (%), storeName and
+//     storePct (one store discount), closeDay (the statement's closing day, 1-28 | -1) }
 // A payment made by check (session 3a) also keeps `check`: the id of its record in 'checks', so
 // the check is never typed twice, and cancelling the check puts the bill back to Due.
 // A payment marked paid from "Payment found" (session 6b) keeps `tx`: the bank charge it was
@@ -3276,12 +3281,16 @@ function cleanCard(c, today) {
   if (planned != null && !(planned >= 0 && planned < 100000)) return { error: 'Type what you plan to pay, or leave it empty.' };
   const limit = String(c.limit ?? '') === '' ? null : money(c.limit);
   if (limit != null && !(limit > 0 && limit < 1000000)) return { error: 'Type the credit limit in dollars, like 5000, or leave it empty.' };
+  // Rewards and the statement's closing day (Phase 15, Which card should I use?), all optional.
+  const rw = cleanRewards(c);
+  if (rw.error) return { error: rw.error };
   // A new due day moves the next due date; otherwise it stays where Mark paid put it.
   const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
     kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '', ...(hasPromo ? { promoKind, promoFor } : {}),
-    dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
+    dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue,
+    ...(rw.cashBack != null ? { cashBack: rw.cashBack } : {}), ...(rw.storeName ? { storeName: rw.storeName, storePct: rw.storePct } : {}), ...(rw.closeDay != null ? { closeDay: rw.closeDay } : {}), notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
 
@@ -3567,6 +3576,238 @@ function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
   const left = round2(lines.reduce((t, l) => t + l.amount, 0));
   return { left, short: left < 0 ? -left : 0, lines };
 }
+
+// ---- js/core/whichcard.js ----
+// Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md, Jen, Dec 1). Plain math with no
+// screen: the app (screens/money.js) and the prototype each hand it her cards and the account
+// that pays each one, and the shared page (screens/cardview.js) shows what comes back.
+//
+// For a purchase of `amount` today, paid off by months or by a monthly amount, each card is
+// checked for:
+//   1. room: her credit limit less what her bank says she owes now. A card it would max out is out.
+//   2. the deal: only a special rate that covers new purchases (payoffPlan counts it only until it
+//      ends). A "no interest if paid in full" deal her plan doesn't finish in time brings the
+//      interest back, and says how much.
+//   3. the first payment: the day it's due, and whether the account that pays the card still has
+//      $200 that day, after the bills due before then, her paychecks coming in (less both tithes)
+//      and everyday spending.
+//   4. cost: interest over her plan, less cash back and a store discount (only at that store).
+//   5. when to buy: the statement closes about 25 days before the due date (by law at least 21),
+//      or on the day she typed from her statement.
+// Cards that fail room or the $200 (or never get paid off) come last, with why; the rest by cost,
+// then the lower rate. Estimates, not financial advice.
+//
+// A card here: { id, name, apr, promoApr, promoEnds, promoKind, promoFor, dueDay, limit, owed
+//   (her bank's balance, or null), from (the paying account's id, or null), cashBack, storeName,
+//   storePct, closeDay }
+// An account: { id, name, why ('' when it can be checked, else why not), inBank, checks,
+//   bills: [{ name, amount, date }] (every due date up to the day asked), pay: [{ date, amount, text }],
+//   weekly (everyday spending a week), typed (she typed weekly herself) }
+
+const WC_CUSHION = 200; // what the paying account should still have on the first payment's day (Jen)
+const WC_CLOSE_BEFORE = 25; // the statement closes about this many days before it's due
+const WC_CLOSE_LAW = 21; // and by law at least this many
+const WC_MONTHS = [1, 60]; // By months: 1 to 60, one month at a time
+const WC_STEP = 25; // By amount: $25 steps
+const WC_MAX_MONTHS = 120; // a monthly amount that takes longer than this never pays it off
+const WC_EVERYDAY_DAYS = 30; // everyday spending: her last 30 days of charges
+const wcR2 = (v) => Math.round(v * 100) / 100;
+const WC_MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const wcMonthYear = (iso) => `${WC_MONTH[parseISO(iso).m - 1]} ${parseISO(iso).y}`;
+const wcDay = (iso) => shortDate(iso).slice(0, 9); // 'Sat 01/02'
+const wcOrd = (n) => (n === -1 ? 'last day' : n + ([, 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'));
+const wcPct = (n) => `${Number(n)}%`;
+const wcOnDay = (y, m, day) => toISO(y, m, day === -1 ? daysInMonth(y, m) : Math.min(day, daysInMonth(y, m)));
+
+// ---- the card form's three new boxes (all optional) ----
+// Returns { cashBack, storeName, storePct, closeDay } or { error } in her words.
+function cleanRewards(c) {
+  const num = (v) => { const s = String(v ?? '').replace(/[%\s]/g, ''); return s === '' ? null : Number(s); };
+  const cashBack = num(c.cashBack);
+  if (cashBack != null && !(cashBack > 0 && cashBack <= 10)) return { error: 'Type the cash back as a percent, like 1.5, or leave it empty.' };
+  const storeName = String(c.storeName || '').replace(/\s+/g, ' ').trim().slice(0, 30), storePct = num(c.storePct);
+  if (!storeName !== (storePct == null)) return { error: 'Type the store and its discount, like Kohl’s and 15, or leave both empty.' };
+  if (storePct != null && !(storePct > 0 && storePct <= 50)) return { error: 'Type the store discount as a percent, like 15.' };
+  const closeDay = String(c.closeDay ?? '') === '' ? null : Number(c.closeDay);
+  if (closeDay != null && !(closeDay === -1 || (closeDay >= 1 && closeDay <= 28))) return { error: 'Pick the day the statement closes, or Not sure.' };
+  return { cashBack, storeName: storeName || '', storePct, closeDay };
+}
+// The card page's lines: [label, words].
+function rewardLines(c) {
+  const out = [];
+  if (c.cashBack > 0) out.push(['Cash back', wcPct(c.cashBack)]);
+  if (c.storeName && c.storePct > 0) out.push(['Store discount', `${wcPct(c.storePct)} at ${c.storeName}`]);
+  out.push(['Statement closes', c.closeDay ? `On the ${wcOrd(c.closeDay)}` : `About ${WC_CLOSE_BEFORE} days before it’s due`]);
+  return out;
+}
+// The stores her cards give a discount at, for "Where are you buying it?" (one per card, Jen).
+const discountStores = (cards) => [...new Set(cards.filter((c) => c.storeName && c.storePct > 0).map((c) => c.storeName))].sort((a, b) => a.localeCompare(b));
+const sameStore = (a, b) => String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === String(b || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// ---- statements ----
+// The day a statement due on `due` closes: her typed day (the last one at least 21 days before),
+// or about 25 days before.
+function closeFor(card, due) {
+  if (!card.closeDay) return addDays(due, -WC_CLOSE_BEFORE);
+  const latest = addDays(due, -WC_CLOSE_LAW), a = parseISO(latest);
+  const here = wcOnDay(a.y, a.m, card.closeDay);
+  if (here <= latest) return here;
+  const m = a.m === 1 ? 12 : a.m - 1, y = a.m === 1 ? a.y - 1 : a.y;
+  return wcOnDay(y, m, card.closeDay);
+}
+// Something bought today: the statement it lands on, its due date, and the one after.
+// { close, due, nextClose, nextDue, about (no typed closing day) }
+function firstPayment(card, today) {
+  const t = parseISO(today), day = card.dueDay || 1;
+  let due = wcOnDay(t.y, t.m, day);
+  for (let i = 0; i < 4 && closeFor(card, due) < today; i++) due = addMonths(due, 1, day);
+  const nextDue = addMonths(due, 1, day);
+  return { close: closeFor(card, due), due, nextClose: closeFor(card, nextDue), nextDue, about: !card.closeDay };
+}
+// "Buy after about the 24th to have until Sat 02/02 for the first payment": only when the
+// statement closes in the next 10 days.
+function whenToBuy(card, today) {
+  const f = firstPayment(card, today), days = daysBetween(today, f.close);
+  if (days > 10) return `Now is a good time. The first payment isn’t due until ${wcDay(f.due)}.`;
+  const d = parseISO(f.close).d;
+  return `Buy after ${f.about ? 'about ' : ''}the ${wcOrd(d)} to have until ${wcDay(f.nextDue)} for the first payment.`;
+}
+
+// ---- paying it off ----
+// A deal only for a balance she moved over doesn't help a new purchase (Jen, Dec 1).
+const forPurchases = (c) => (c.promoFor === 'transfers' ? { ...c, promoApr: null, promoEnds: '' } : c);
+// By amount: the same payment each month until it's paid off (the last one smaller), month by
+// month as payoffPlan, with the interest of a paid-in-full deal coming back if any is left when it
+// ends. { payment, months, interest, doneOn, promoLeft, backInterest, never }
+function payByAmount(balance, card, monthly, startISO) {
+  let bal = balance, interest = 0, owedAtRate = 0, back = 0, promoLeft = null, months = 0, doneOn = startISO;
+  const deferred = card.promoKind === 'deferred' && card.promoApr != null && !!card.promoEnds;
+  for (let i = 1; i <= WC_MAX_MONTHS && bal > 0.005; i++) {
+    const date = addMonths(startISO, i), promo = card.promoApr != null && card.promoEnds && date <= card.promoEnds;
+    const apr = promo ? card.promoApr : card.apr || 0, int = bal * (apr / 1200);
+    if (promo) owedAtRate += bal * ((card.apr || 0) / 1200);
+    interest += int; bal = bal + int - monthly; months = i; doneOn = date;
+    const lastPromo = promo && addMonths(startISO, i + 1) > card.promoEnds;
+    if (lastPromo) {
+      promoLeft = wcR2(Math.max(0, bal));
+      if (deferred && bal > 0.005) { back = owedAtRate; interest += back; bal += back; }
+    }
+  }
+  const never = bal > 0.005;
+  return { payment: monthly, months, interest: wcR2(interest), doneOn, promoLeft: promoLeft != null && promoLeft > 0.005 ? promoLeft : null, backInterest: wcR2(back), never };
+}
+
+// ---- the $200 on the first payment's day ----
+// What the paying account has left that day: in the bank now, less checks not taken out yet, less
+// every bill due up to that day, plus each paycheck that lands by then, less everyday spending,
+// less this purchase's first payment. { left, lines: [{ text, amount }] }
+function leftOnDay(acct, day, today, payment) {
+  const lines = [{ text: `In ${acct.name}`, amount: wcR2(acct.inBank) }];
+  if (acct.checks >= 0.01) lines.push({ text: 'Outstanding checks', amount: -wcR2(acct.checks) });
+  for (const b of acct.bills.filter((x) => x.date <= day).sort((x, y) => x.date.localeCompare(y.date) || x.name.localeCompare(y.name))) lines.push({ text: `${b.name}, due ${wcDay(b.date)}`, amount: -wcR2(b.amount) });
+  for (const p of acct.pay.filter((x) => x.date > today && x.date <= day)) lines.push({ text: p.text, amount: wcR2(p.amount) });
+  const weeks = Math.max(0, daysBetween(today, day)) / 7;
+  if (acct.weekly > 0 && weeks > 0) lines.push({ text: `Everyday spending, ${usd(acct.weekly)} a week`, amount: -wcR2(acct.weekly * weeks) });
+  lines.push({ text: 'This purchase’s first payment', amount: -wcR2(payment) });
+  return { left: wcR2(lines.reduce((t, l) => t + l.amount, 0)), lines };
+}
+// Everyday spending (her last 30 days): money out of the account that isn't a bill (by its
+// statement name or exact amount), a card or other payment, a move between her own accounts, or a
+// check, as a weekly amount rounded to $5. lines: [{ amount, desc }] (money out, positive).
+const WC_MOVE = /TRANSFER|TRNSFR|\bXFER|\bP2P\b|ZELLE|VENMO|CASH ?APP|PAYPAL/i;
+const WC_PAYMENT = /PAYMENT|PYMT|\bPMT\b|THANK ?YOU|AUTO ?PAY|AUTOMATIC PAY|E-?PAY/i;
+const WC_CHECK = /^\s*(CHECK|CHK|CHECK #|CHECK NO\.?)\s*#?\s*\d+|\bCHECK\s*#?\s*\d{3,}/i;
+const wcSquash = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const wcNameIn = (name, desc) => wcSquash(name).length >= 3 && String(name).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).every((w) => wcSquash(desc).includes(w));
+function everydayWeekly(lines, { names = [], amounts = [] } = {}) {
+  const cents = new Set(amounts.filter((a) => a > 0).map((a) => Math.round(a * 100)));
+  const total = lines.filter((l) => l.amount > 0 && !WC_MOVE.test(l.desc) && !WC_PAYMENT.test(l.desc) && !WC_CHECK.test(l.desc)
+    && !names.some((n) => wcNameIn(n, l.desc)) && !cents.has(Math.round(l.amount * 100))).reduce((t, l) => t + l.amount, 0);
+  return Math.round((total * 7) / WC_EVERYDAY_DAYS / 5) * 5;
+}
+// A weekly amount she types: "$150" → 150, empty → null (use Lifehack's), anything else NaN.
+function cleanWeekly(v) {
+  const s = String(v ?? '').replace(/[$,\s]/g, '');
+  if (s === '') return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 && n < 10000 ? Math.round(n) : NaN;
+}
+
+// ---- every card, checked ----
+// opts: { amount, store, by: 'months' | 'amount', months, monthly, today, accounts: { id: account } }
+// Returns { pick (the first that passes, or null), list (every card, in order), notes } where each
+// is { id, card, financed, plan, cost, interest, cashBack, discount, room, first, left, fails, problem, reason }.
+function checkCards(cards, { amount, store = '', by = 'months', months = 8, monthly = 125, today, accounts = {} }) {
+  const notes = [];
+  const note = (t) => { if (!notes.includes(t)) notes.push(t); };
+  const out = cards.map((raw) => {
+    const card = forPurchases(raw);
+    const discount = card.storeName && card.storePct > 0 && store && sameStore(store, card.storeName) ? wcR2(amount * (card.storePct / 100)) : 0;
+    const financed = wcR2(amount - discount);
+    const first = firstPayment(card, today), start = addMonths(first.due, -1, card.dueDay || 1);
+    const plan = by === 'amount' ? payByAmount(financed, card, monthly, start) : { ...payoffPlan(financed, card, months, start), months, never: false };
+    const cashBack = card.cashBack > 0 ? wcR2(financed * (card.cashBack / 100)) : 0;
+    const cost = wcR2(plan.interest - cashBack - discount);
+    const firstPay = wcR2(Math.min(plan.payment, financed));
+    const fails = [];
+    // 1. room
+    let room = null;
+    if (!(card.limit > 0)) note(`${card.name}: no credit limit typed in, so its room isn’t checked.`);
+    else if (card.owed == null) note('Room isn’t checked: your bank’s balances aren’t on this phone yet.');
+    else {
+      room = wcR2(card.limit - Math.max(0, card.owed));
+      if (financed > room) fails.push(room > 0 ? `Only ${usd(room)} of room left` : 'No room left: it’s at its limit');
+    }
+    // never paid off
+    if (plan.never) fails.push(`${usd(monthly)} a month never pays it off`);
+    // 3. the first payment's $200
+    const acct = card.from ? accounts[card.from] : null;
+    let left = null;
+    if (!acct) note(`${card.name}: pick which account pays it to check the $${WC_CUSHION}.`);
+    else if (acct.why) note(acct.why);
+    else {
+      left = leftOnDay(acct, first.due, today, firstPay);
+      if (left.left < WC_CUSHION) fails.push(left.left < 0 ? `${acct.name} would be ${usd(Math.round(-left.left))} short on ${wcDay(first.due)}` : `${acct.name} would have only ${usd(Math.round(left.left))} left on ${wcDay(first.due)}`);
+    }
+    const promoLive = card.promoApr != null && card.promoEnds && card.promoEnds >= today;
+    const covered = promoLive && !plan.never && plan.doneOn <= card.promoEnds;
+    return { id: raw.id, card, financed, plan, cost, interest: plan.interest, cashBack, discount, room, first, firstPay, acct, left, fails, covered, promoLive };
+  });
+  const order = (a, b) => (a.fails.length ? 1 : 0) - (b.fails.length ? 1 : 0) || a.cost - b.cost || (a.card.apr || 0) - (b.card.apr || 0) || a.card.name.localeCompare(b.card.name);
+  out.sort(order);
+  const pick = out[0] && !out[0].fails.length ? out[0] : null;
+  for (const x of out) {
+    x.problem = problemOf(x, pick);
+    x.reason = x === pick ? reasonOf(x, out) : '';
+  }
+  return { pick, list: out, notes };
+}
+// The pick's one plain reason.
+function reasonOf(x, all) {
+  const c = x.card, n = x.plan.never ? 0 : x.plan.months;
+  if (x.covered) return c.promoKind === 'deferred'
+    ? `No interest if it’s paid in full by ${wcMonthYear(c.promoEnds)}, and your plan does that.`
+    : `${wcPct(c.promoApr)} until ${wcMonthYear(c.promoEnds)}, and your plan pays it off before then.`;
+  if (x.discount) return `${wcPct(c.storePct)} off at ${c.storeName} saves ${usd(x.discount)}.`;
+  const ok = all.filter((y) => !y.fails.length);
+  if (ok.length === 1 && all.length > 1) return 'The only one of your cards that passes every check.';
+  if (all.length === 1) return 'Your only card.';
+  const byInterest = [...ok].sort((a, b) => a.interest - b.interest || (a.card.apr || 0) - (b.card.apr || 0))[0];
+  if (x.cashBack && byInterest !== x) return `Its ${wcPct(c.cashBack)} cash back makes it cost the least.`;
+  return x.interest < 0.5 ? 'No interest on your plan.' : `The least interest: about ${usd(Math.round(x.interest))} over ${n} month${n === 1 ? '' : 's'}.`;
+}
+// Every other card's one problem.
+function problemOf(x, pick) {
+  if (x.fails.length) return x.fails[0];
+  if (x.plan.backInterest > 0.5) return `Not paid off by ${wcMonthYear(x.card.promoEnds)}, so about ${usd(Math.round(x.plan.backInterest))} of interest comes back`;
+  if (!pick || x === pick) return '';
+  const more = Math.round(x.cost - pick.cost);
+  return more >= 1 ? `Costs about ${usd(more)} more` : 'Costs about the same';
+}
+// "about $90 a month" or "paid off in about 6 months", for one card's plan.
+const planText = (x, by) => (by === 'amount'
+  ? (x.plan.never ? 'never paid off' : `paid off in about ${x.plan.months} month${x.plan.months === 1 ? '' : 's'}`)
+  : `about ${usd(Math.round(x.plan.payment))} a month`);
 
 // ---- js/core/cash.js ----
 // Cash envelopes (Jen, Nov 29): cash she keeps at home for different things, like an emergency
@@ -7340,6 +7581,169 @@ async function buyAct(act, d, io) {
   }
 }
 
+// ---- js/screens/cardview.js ----
+const wcc = { WC_CUSHION, WC_CLOSE_BEFORE, WC_CLOSE_LAW, WC_MONTHS, WC_STEP, WC_MAX_MONTHS, WC_EVERYDAY_DAYS, wcMonthYear, wcDay, wcOrd, cleanRewards, rewardLines, discountStores, closeFor, firstPayment, whenToBuy, payByAmount, leftOnDay, everydayWeekly, cleanWeekly, checkCards, planText };
+// Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md, Jen, Dec 1): the page, the card
+// form's rewards box and the card page's lines, shared word for word by the app and the
+// prototype so the two can't drift. The math is core/whichcard.js.
+//
+// It draws from what it's given and changes only the state object, and her typed weekly
+// everyday spending through `io`, which the app (screens/money.js) and the prototype
+// (prototype/proto.js) each supply:
+//   io.st                  the screen state (wc: { amt, store, by, months, monthly, open, edit, weeklyText, msg })
+//   io.cards()             her cards, as core/whichcard.js reads them
+//   io.accounts(to)        { id: account } for each account that pays a card, its bills up to `to`
+//   io.saveWeekly(id, dollars | null)   her own weekly amount for that account (null: use Lifehack's)
+//   io.today()  io.canEdit()  io.render()  io.toast(text)  io.go(screen)
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
+// other files it builds in.
+
+const escW = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const wcState = (io) => (io.st.wc ||= { amt: '', store: '', by: 'months', months: 8, monthly: 125, open: null, edit: null, weeklyText: '', msg: '' });
+const wcAmount = (w) => { const n = readAmount(w.amt); return Number.isFinite(n) && n >= 1 && n < 100000 ? Math.round(n * 100) / 100 : null; };
+
+// ---------- Money's tile, and Payoff's link ----------
+const wcTileHtml = () => `<button class="tile t-purple" data-act="wcOpen">${icon('card', 28)}<span class="tt">Which card?</span><span class="small">For something you’re buying</span></button>`;
+const wcLinkHtml = () => '<button class="btn2" data-act="wcOpen">Which card should I use?</button>';
+
+// ---------- the page ----------
+function wcRun(io) {
+  const w = wcState(io), amount = wcAmount(w), cards = io.cards();
+  if (!amount || !cards.length) return { w, amount, cards, res: null };
+  const today = io.today();
+  const to = cards.reduce((m, c) => { const d = wcc.firstPayment(c, today).due; return d > m ? d : m; }, today);
+  const res = wcc.checkCards(cards, { amount, store: w.store, by: w.by, months: w.months, monthly: w.monthly, today, accounts: io.accounts(to) });
+  return { w, amount, cards, res };
+}
+const wcSaysText = (r) => (r.res ? wcc.planText(r.res.pick || r.res.list[0], r.w.by) : '');
+function wcPageHtml(io) {
+  const r = wcRun(io), { w, cards } = r, stores = wcc.discountStores(cards);
+  if (!cards.length) return `<main class="screen"><section class="card stack"><p style="margin:0">Add your cards first, with their interest rates. Then Lifehack can pick one for something you’re buying.</p></section></main>`;
+  const chip = (act, v, label, on) => `<button class="chip" data-act="${act}" data-v="${escW(v)}" aria-pressed="${on}">${escW(label)}</button>`;
+  const value = w.by === 'amount' ? `${usd(w.monthly)} a month` : `${w.months} month${w.months === 1 ? '' : 's'}`;
+  const less = w.by === 'amount' ? w.monthly <= wcc.WC_STEP : w.months <= wcc.WC_MONTHS[0], more = w.by === 'amount' ? w.monthly >= 5000 : w.months >= wcc.WC_MONTHS[1];
+  return `<main class="screen">
+    <section class="card stack">
+      <label class="stack"><span class="label">How much is it?</span><input class="input" id="wcAmt" inputmode="decimal" placeholder="For example 700" value="${escW(w.amt)}" autocomplete="off"></label>
+      ${stores.length ? `<div><strong>Where are you buying it?</strong><div class="chips" style="margin-top:0.4rem">${stores.map((s) => chip('wcStore', s, s, w.store === s)).join('')}${chip('wcStore', '', 'Somewhere else', !stores.includes(w.store))}</div></div>` : ''}
+      <div><strong>How will you pay it off?</strong><div class="chips" style="margin-top:0.4rem">${chip('wcBy', 'months', 'By months', w.by === 'months')}${chip('wcBy', 'amount', 'By amount', w.by === 'amount')}</div></div>
+      <div class="stepper"><button class="btn2" data-act="wcStep" data-n="-1" aria-label="${w.by === 'amount' ? `${usd(wcc.WC_STEP)} less` : 'One month less'}" ${less ? 'disabled' : ''}>−</button><strong class="big">${escW(value)}</strong><button class="btn2" data-act="wcStep" data-n="1" aria-label="${w.by === 'amount' ? `${usd(wcc.WC_STEP)} more` : 'One month more'}" ${more ? 'disabled' : ''}>+</button></div>
+      <p class="muted" id="wcSays" style="margin:0;text-align:center">${escW(wcSaysText(r))}</p>
+    </section>
+    <div id="wcResult">${wcResultHtml(io, r)}</div>
+    ${wcEverydayHtml(io)}
+    <p class="muted small">Estimates, not financial advice.</p></main>`;
+}
+const kvW = (k, v, cls = '') => `<div class="kv${cls}"><span>${k}</span><span class="money" style="text-align:right">${v}</span></div>`;
+function wcResultHtml(io, r = wcRun(io)) {
+  const { w, res } = r;
+  if (!r.amount) return '<p class="muted">Type how much it costs to see which card to use.</p>';
+  if (!res) return '';
+  const p = res.pick, today = io.today();
+  const pickHtml = p ? (() => {
+    const c = p.card, n = p.plan.months;
+    const leftLine = p.left ? `<button class="foldrow" data-act="wcFold" data-id="${escW(p.id)}" aria-expanded="${w.open === p.id}"><span>First payment ${escW(wcc.wcDay(p.first.due))} from ${escW(p.acct.name)}: about ${escW(usd(Math.round(p.left.left)))} left that day</span><span class="chev${w.open === p.id ? ' up' : ''}">${icon('chevron')}</span></button>
+        ${w.open === p.id ? `<div>${p.left.lines.map((l) => `<div class="kv small"><span>${escW(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${escW(usd2(Math.abs(l.amount)))}</span></div>`).join('')}<div class="kv total"><span>Left that day</span><span class="money">${p.left.left < 0 ? '−' : ''}${escW(usd2(Math.abs(p.left.left)))}</span></div></div>` : ''}`
+      : `<div class="kv"><span>First payment</span><span>${escW(wcc.wcDay(p.first.due))}</span></div>`;
+    return `<section class="card stack"><p class="label" style="margin:0">Use this card</p>
+      <strong class="big">${escW(c.name)}</strong>
+      <p style="margin:0">${escW(p.reason)}</p>
+      <div>
+        ${kvW('Each month', escW(usd2(p.plan.payment)))}
+        ${kvW('Paid off', `about ${escW(wcc.wcMonthYear(p.plan.doneOn))}${w.by === 'amount' ? ` · ${n} month${n === 1 ? '' : 's'}` : ''}`)}
+        ${kvW('Interest', escW(usd2(p.interest)))}
+        ${p.discount ? kvW(`${escW(c.storeName)} discount`, `−${escW(usd2(p.discount))}`) : ''}
+        ${p.cashBack ? kvW('Cash back', `−${escW(usd2(p.cashBack))}`) : ''}
+        ${p.discount || p.cashBack ? kvW(p.cost < 0 ? 'You come out ahead' : 'Costs you', escW(usd2(Math.abs(p.cost))), ' total') : ''}
+        ${p.room != null ? kvW('Room left after', escW(usd(Math.round(p.room - p.financed)))) : ''}
+      </div>
+      ${p.plan.backInterest > 0.5 ? `<div class="note" style="margin:0">Not paid off by ${escW(wcc.wcMonthYear(c.promoEnds))}, so about ${escW(usd(Math.round(p.plan.backInterest)))} of interest comes back. It’s in the interest above.</div>` : ''}
+      ${leftLine}
+      <p class="small" style="margin:0"><strong>When to buy:</strong> ${escW(wcc.whenToBuy(c, today))}</p></section>`;
+  })() : `<section class="card note stack"><strong>None of your cards passes every check for this.</strong><span class="small">Try more months, a bigger monthly amount, or less.</span></section>`;
+  const others = res.list.filter((x) => x !== p);
+  const row = (x) => `<div class="kv"><span><strong>${escW(x.card.name)}</strong><div class="small${x.fails.length ? ' bad' : ' muted'}" style="font-weight:400">${escW(x.problem)}</div></span><span class="small" style="text-align:right">${escW(wcc.planText(x, w.by))}</span></div>`;
+  return `${pickHtml}
+    ${others.length ? `<section class="card"><p class="label">${p ? 'Your other cards' : 'Your cards'}</p>${others.map(row).join('')}</section>` : ''}
+    ${res.notes.length ? `<div class="muted small stack" style="gap:0.2rem">${res.notes.map((t) => `<span>${escW(t)}</span>`).join('')}</div>` : ''}`;
+}
+// Everyday spending for each account that pays a card: Lifehack's estimate, or her own.
+function wcEverydayHtml(io) {
+  const w = wcState(io), cards = io.cards(), ids = [...new Set(cards.map((c) => c.from).filter(Boolean))];
+  if (!ids.length) return '';
+  const accts = io.accounts(io.today()), list = ids.map((id) => accts[id]).filter((a) => a && !a.why);
+  if (!list.length) return '';
+  return `<section class="card stack"><p class="label" style="margin:0">Everyday spending</p>
+    ${list.map((a) => w.edit === a.id ? `<div class="stack"><label class="stack"><span class="label">From ${escW(a.name)}, a week</span><input class="input" id="wcWeekly" inputmode="decimal" value="${escW(w.weeklyText)}" placeholder="For example 150" autocomplete="off"></label>
+        ${w.msg ? `<p class="bad" role="alert" style="margin:0">${escW(w.msg)}</p>` : ''}
+        <div class="row"><button class="btn" data-act="wcWeeklySave" data-id="${escW(a.id)}">Save</button>${a.typed ? `<button class="btn2" data-act="wcWeeklyClear" data-id="${escW(a.id)}">Use Lifehack’s</button>` : ''}<button class="btn2" data-act="wcWeeklyCancel">Cancel</button></div></div>`
+      : `<div class="kv"><span>${escW(a.name)}<div class="muted small">${a.typed ? 'You typed this' : `From your last ${wcc.WC_EVERYDAY_DAYS} days: not bills, card payments or moves`}</div></span><span class="money">${escW(usd(a.weekly))} a week</span></div>
+        ${io.canEdit() ? `<button class="btn2" data-act="wcWeeklyEdit" data-id="${escW(a.id)}">Change</button>` : ''}`).join('')}
+    <p class="muted small" style="margin:0">Gas, groceries and other spending, taken off before the first payment.</p></section>`;
+}
+
+// ---------- the card form and the card page ----------
+// The form's rewards box: Cash back, A store discount (one per card, Jen), and the day the
+// statement closes. d: the form's draft (strings as typed).
+function wcFormHtml(d) {
+  const f = (k, label, attrs) => `<label class="stack" style="flex:1"><span class="label">${label}</span><input class="input" data-kf="${k}" value="${escW(d[k] ?? '')}" autocomplete="off" ${attrs}></label>`;
+  const days = [['', `Not sure (about ${wcc.WC_CLOSE_BEFORE} days before it’s due)`], ...Array.from({ length: 28 }, (_, i) => [String(i + 1), 'The ' + wcc.wcOrd(i + 1)]), ['-1', 'Last day of the month']];
+  const cur = d.closeDay == null ? '' : String(d.closeDay);
+  return `<section class="card stack"><p class="label">Rewards (optional)</p>
+      ${f('cashBack', 'Cash back (%)', 'inputmode="decimal" placeholder="For example 1.5"')}
+      <p class="label" style="margin:0.4rem 0 0">A store discount</p>
+      <div class="row" style="flex-wrap:nowrap">${f('storeName', 'Store', 'placeholder="For example Kohl’s" maxlength="30"')}<div style="max-width:7rem">${f('storePct', 'Off (%)', 'inputmode="decimal" placeholder="15"')}</div></div>
+      <p class="small muted" style="margin:0">Counted only when you buy at that store.</p></section>
+    <section class="card stack"><p class="label">Statement closes each month on</p><select class="input" data-kf="closeDay" aria-label="Statement closes on">${days.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${escW(l)}</option>`).join('')}</select>
+      <p class="small muted" style="margin:0">It’s on your statement. Buying just after it closes gives you the most time to pay.</p></section>`;
+}
+const wcDetailLines = (c) => wcc.rewardLines(c).map(([k, v]) => `<div class="kv"><span>${escW(k)}</span><span style="text-align:right">${escW(v)}</span></div>`).join('');
+
+// ---------- taps and typing ----------
+const wcTapNames = ['wcOpen', 'wcStore', 'wcBy', 'wcStep', 'wcFold', 'wcWeeklyEdit', 'wcWeeklySave', 'wcWeeklyClear', 'wcWeeklyCancel'];
+const wcEditTaps = ['wcWeeklyEdit', 'wcWeeklySave', 'wcWeeklyClear'];
+async function wcAct(name, d, io) {
+  const w = wcState(io);
+  switch (name) {
+    case 'wcOpen': w.open = null; w.edit = null; w.msg = ''; return io.go('whichCard');
+    case 'wcStore': w.store = d.v || ''; break;
+    case 'wcBy': w.by = d.v === 'amount' ? 'amount' : 'months'; break;
+    case 'wcStep': {
+      const n = Number(d.n) || 0;
+      if (w.by === 'amount') w.monthly = Math.max(wcc.WC_STEP, Math.min(5000, w.monthly + n * wcc.WC_STEP));
+      else w.months = Math.max(wcc.WC_MONTHS[0], Math.min(wcc.WC_MONTHS[1], w.months + n));
+      break;
+    }
+    case 'wcFold': w.open = w.open === d.id ? null : d.id; break;
+    case 'wcWeeklyEdit': { const a = io.accounts(io.today())[d.id]; w.edit = d.id; w.msg = ''; w.weeklyText = a ? String(a.weekly) : ''; break; }
+    case 'wcWeeklyCancel': w.edit = null; w.msg = ''; break;
+    case 'wcWeeklySave': {
+      const v = wcc.cleanWeekly(w.weeklyText);
+      if (Number.isNaN(v)) { w.msg = 'Type dollars a week, like 150, or leave it empty to use Lifehack’s.'; break; }
+      await io.saveWeekly(d.id, v); w.edit = null; w.msg = '';
+      io.toast(v == null ? 'Using Lifehack’s estimate.' : 'Saved.'); break;
+    }
+    case 'wcWeeklyClear': await io.saveWeekly(d.id, null); w.edit = null; w.msg = ''; io.toast('Using Lifehack’s estimate.'); break;
+    default: return;
+  }
+  io.render();
+}
+// Typing on the page. True if it was one of its boxes. The amount redraws the answer only, so
+// the keyboard stays up.
+function wcInput(e, io) {
+  const w = io.st.wc;
+  if (!w) return false;
+  if (e.target.id === 'wcAmt') {
+    w.amt = e.target.value.replace(/[^\d.,$]/g, '');
+    const r = wcRun(io), says = document.getElementById('wcSays'), box = document.getElementById('wcResult');
+    if (says) says.textContent = wcSaysText(r);
+    if (box) box.innerHTML = wcResultHtml(io, r);
+    return true;
+  }
+  if (e.target.id === 'wcWeekly') { w.weeklyText = e.target.value; return true; }
+  return false;
+}
+
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
   // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): what her phone does with a
@@ -7929,14 +8333,15 @@ const st = {
     { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null, acct: 'a', every: 'Every month', stmt: 'EPB' },
     { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null, acct: 'b', every: 'Every month' },
     // Not marked by her: Lifehack logged it from Discover's own "Payment, thank you" row (Jen, Dec 1).
-    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
+    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000, cashBack: 1, closeDay: 7 },
     // Paid online yesterday; her bank took $41.12 under a name Lifehack doesn't know, so Money shows Find it (Jen, Dec 1).
     { id: 'b5', name: 'Water', due: '2026-12-03', amt: 40, paid: '2026-12-03', next: '2027-03-03', acct: 'b', every: 'Every 3 months' },
     { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b', last4: '7721', limit: 2500 },
     // Typed in, not linked to her bank yet: Balances offers "Link to app record" on the Kohl's card ending 2210.
     // Car insurance (session C1): ticked on My Corolla's page.
     { id: 'b8', name: 'Car insurance', due: '2027-02-14', amt: 412, paid: null, acct: 'b', every: 'Every 6 months', stmt: 'GEICO' },
-    { id: 'b7', name: "Kohl's card", due: '2026-12-18', amt: 25, card: true, paid: null, acct: 'b', last4: '2210', limit: 800 },
+    // Phase 15: Discover gives 1% cash back and its statement closes on the 7th; Kohl's gives 15% off at Kohl's.
+    { id: 'b7', name: "Kohl's card", due: '2026-12-18', amt: 25, card: true, paid: null, acct: 'b', last4: '2210', limit: 800, storeName: 'Kohl’s', storePct: 15 },
   ],
   pay: { usual: 1200, next: '2026-12-11', every: 14, last: '2026-11-27' },
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
@@ -9064,7 +9469,8 @@ S.money = () => {
       ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd2(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
       ${mTile('data-go="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd0(next.reduce((t, v) => t + v.due, 0))}</span> due`)}
       ${mTile('data-go="bills"', 'bill', 'Bills and cards', `${nb} bill${nb === 1 ? '' : 's'} · ${nc} card${nc === 1 ? '' : 's'}`, 't-yellow')}
-      ${mTile('data-go="payoff"', 'card', 'Payoff', 'Best card to use', 't-purple')}
+      ${mTile('data-go="payoff"', 'card', 'Payoff', 'Months and interest', 't-purple')}
+      ${wcTileHtml()}
       ${mTile('data-go="spending"', 'list', 'Spending by event', 'Visits, trips, holy days', 't-teal')}
       ${mTile('data-go="tithes"', 'tithe', 'Tithes', `Second tithe <span class="money">${usd0(sum.balance)}</span>`)}
       ${mTile('data-go="places" style="grid-column:1/-1"', 'list', 'My money places', placesSub())}
@@ -9295,7 +9701,7 @@ S.cardPage = () => {
       <span class="muted small">${esc(a.name)}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : st.bankOn ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? pick : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
-      ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}</section>
+      ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${wcDetailLines(b)}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}</section>
     <button class="btn main" data-act="cardEdit" data-id="${b.id}">Change details</button>
     ${a ? `<button class="btn2" data-act="cardRelink" aria-expanded="${st.cardRelink}">Change which bank card this is</button>${st.cardRelink ? pick : ''}` : ''}
     <button class="btn2" data-go="${st.cardBack || 'bills'}">Back</button></main>`, st.cardBack || 'bills');
@@ -9334,6 +9740,7 @@ S.cardEdit = () => {
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input"><option>The ${c.dueDay || 2}${[, 'st', 'nd', 'rd'][c.dueDay || 2] || 'th'}</option></select></section>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"></label>
+    ${wcFormHtml(c)}
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" id="kStmt" value="${esc(c.stmt || '')}" placeholder="For example DISCOVER E-PAYMENT"></label>
     ${st.bankOn ? '<button class="btn2" data-act="stmtPick" data-f="k" style="margin-top:-0.4rem">Pick it from your bank charges</button>' : ''}
@@ -9610,9 +10017,52 @@ function payoffHtml() {
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
     ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, so they'd charge back about ${usd0(Math.round(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
-    ${o.amt === 'owed' ? '' : `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>`}
+    ${wcLinkHtml()}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
 }
+
+// ---------- Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md) ----------
+// The page and its taps are the app's own (js/screens/cardview.js, built in); this is what they
+// read, from the sample cards, bills, paychecks and bank, by the app's rules (screens/money.js wcAccounts).
+const WC_EVERY = { 'Every month': 1, 'Every 2 months': 2, 'Every 3 months': 3, 'Every 6 months': 6, 'Every year': 12 };
+function wcAccountsP(to) {
+  const fixed = st.deposits.reduce((t, d) => t + (d.fixed ?? 0), 0), last = st.paychecks[st.paychecks.length - 1];
+  const usual = (d) => (d.fixed != null ? d.fixed : last ? last.total - fixed : null);
+  const total = st.deposits.reduce((t, d) => t + (usual(d) ?? 0), 0), tithes = 2 * titheOf(total);
+  const amountOf = (b) => { const a = b.card ? cardBank(b) : null; return a ? Math.min(b.amt, Math.round(a.bal * 100) / 100) : b.amt; };
+  const mine = st.bills.filter((b) => !(b.card && cardBank(b) && cardBank(b).bal < 0.01));
+  const names = mine.map((b) => b.stmt).filter(Boolean), amounts = mine.map(amountOf), used = protoUsed();
+  const out = {};
+  for (const d of st.deposits) {
+    const a = st.bankOn ? BANKS.find((x) => x.id === d.acct && !st.bankHidden[x.id]) : null;
+    const why = !st.bankOn ? 'The $200 isn’t checked yet: your bank balances come at the next check.' : !a ? `The $200 isn’t checked for ${d.name}: match it on Balances.` : '';
+    const bills = [];
+    for (const b of mine.filter((x) => x.acct === d.id)) {
+      const first = b.paid ? b.next || addDays(b.due, 30) : b.due, step = b.card ? 1 : WC_EVERY[b.every] || 1, hint = billHint(b);
+      for (let i = 0, day = first; day <= to && i < 60; i++, day = addMonths(first, i * step)) if (!(day === first && hint)) bills.push({ name: b.name, amount: amountOf(b), date: day });
+    }
+    const amt = usual(d), rest = d.fixed == null, pay = [];
+    if (amt != null) for (let k = -1; k < 12; k++) {
+      const day = depDay(addDays(st.pay.next, k * st.pay.every), d);
+      if (day > TODAY && day <= to) pay.push({ date: day, amount: rest ? Math.round((amt - tithes) * 100) / 100 : amt, text: rest ? `Paycheck ${wcDay(day)}, after both tithes` : `Paycheck ${wcDay(day)}` });
+    }
+    const lines = a ? a.tx.map((t, i) => ({ t, key: `${a.id}|${i}` })).filter(({ t, key }) => t[1] < 0 && t[0] <= 30 && (!used.has(key) || isAtm(t[2], t[1]))).map(({ t }) => ({ amount: -t[1], desc: t[2] })) : null;
+    const estimate = lines ? everydayWeekly(lines, { names, amounts }) : 0, typed = st.everyday?.[d.id];
+    out[d.id] = { id: d.id, name: d.name, why, inBank: a ? a.bal : 0, checks: a ? ckOn(a.id) : 0, bills, pay, weekly: typed ?? estimate, typed: typed != null, estimate };
+  }
+  return out;
+}
+const wcIoP = {
+  st,
+  cards: () => st.bills.filter((b) => b.card).map((b) => {
+    const c = CARDS.find((x) => b.name.startsWith(x.name)) || { apr: b.apr ?? 24.99, promoApr: null, promoEnds: '' }, a = cardBank(b);
+    return { id: b.id, name: b.name, apr: c.apr, promoApr: c.promoApr ?? null, promoEnds: c.promoEnds || '', promoKind: c.promoKind, promoFor: c.promoFor, dueDay: Number((b.next && b.paid ? b.next : b.due).slice(8)), limit: b.limit, owed: a ? a.bal : null, from: b.acct, cashBack: b.cashBack, storeName: b.storeName, storePct: b.storePct, closeDay: b.closeDay };
+  }),
+  accounts: (to) => wcAccountsP(to),
+  saveWeekly: async (id, v) => { st.everyday = { ...(st.everyday || {}) }; if (v == null) delete st.everyday[id]; else st.everyday[id] = v; },
+  today: () => TODAY, canEdit: () => true, render: () => render(), toast: (t) => toast(t), go: (screen) => go(screen),
+};
+S.whichCard = () => shell('Which card should I use?', 'card', wcPageHtml(wcIoP), 'money');
 
 // I got paid: Wednesday's flat amount is one tap; Thursday's "what's left" is typed. Once both
 // are in, she sees the whole paycheck and records both tithes from the total.
@@ -11350,7 +11800,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -11364,6 +11814,8 @@ root.addEventListener('input', (e) => {
   if (carInput(e, carIo)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
+  if (wcInput(e, wcIoP)) return;
+  if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT') { st.kdraft[e.target.dataset.kf] = e.target.value; return; }
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -11403,6 +11855,7 @@ root.addEventListener('click', (e) => {
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
+  if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
@@ -11811,7 +12264,7 @@ root.addEventListener('click', (e) => {
       }
       toast('Saved. (Sample only.)'); return go(x?.back || 'bills'); }
     case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
-    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
+    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit, cashBack: b.cashBack == null ? '' : String(b.cashBack), storeName: b.storeName || '', storePct: b.storePct == null ? '' : String(b.storePct), closeDay: b.closeDay == null ? '' : String(b.closeDay) }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
     case 'cardRelink': st.cardRelink = !st.cardRelink; return render();
@@ -11846,6 +12299,11 @@ root.addEventListener('click', (e) => {
         st.bills.push(b); st.bankLink[k.fromBank] = { to: name }; st.kdraft = null;
         toast(`${name} added and connected to your bank. Its payment shows with your bills.`); return go(k.back || 'balances'); // back where she came from (Jen, Nov 30)
       }
+      // Rewards and the closing day (Phase 15) are kept on the sample card, so Which card? uses them.
+      const rw = cleanRewards(k);
+      if (rw.error) return toast(rw.error);
+      const kb = k.id && st.bills.find((x) => x.id === k.id);
+      if (kb) { kb.cashBack = rw.cashBack ?? undefined; kb.storeName = rw.storeName || undefined; kb.storePct = rw.storePct ?? undefined; kb.closeDay = rw.closeDay ?? undefined; }
       toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : k.back || 'bills');
     }
     case 'stmtPick': {
@@ -12016,6 +12474,7 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).

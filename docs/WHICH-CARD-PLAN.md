@@ -69,6 +69,18 @@ What Jen has to decide first:
 
 ## Order
 
-1. Rewards and discounts on the card form, and the closing day (both app and prototype).
-2. Which card should I use? in the prototype for Jen to try, then the app, same pull request.
-3. The Haiku check, only if Jen says yes to the privacy question.
+1. Rewards and discounts on the card form, and the closing day (both app and prototype). **Built Dec 1 (0.43.0).**
+2. Which card should I use? in the prototype and the app, same pull request. **Built Dec 1 (0.43.0).**
+3. The Haiku check, only if Jen says yes to the privacy question. **On hold (Jen, Dec 1).**
+
+## Decided while building (Jen, Dec 1)
+
+- Payoff's "Best card for this" line is now a link to Which card should I use?
+- One store discount per card is enough.
+- A card with no paying account (no pay schedule) says the $200 isn't checked, and why.
+- Paychecks count her usual amount into each account; the account that gets what's left gives both
+  tithes (10% + 10% of the whole paycheck). Bills her bank already shows paid aren't counted twice.
+- Everyday spending leaves out bills (by statement name or exact amount), card and other payments,
+  moves between her accounts and checks; ATM cash counts. Her own weekly amount wins.
+- The page: `public/js/screens/cardview.js` (shared word for word by the app and the prototype),
+  the math in `public/js/core/whichcard.js`.

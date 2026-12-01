@@ -3,7 +3,10 @@
 import { billForCar } from './car.js';
 import * as money from '../core/money.js';
 import * as store from '../core/store.js';
-import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDay, paycheckTotal, DEFAULT_DEPOSIT } from '../core/pay.js';
+import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDay, paycheckTotal, paydays, DEFAULT_DEPOSIT } from '../core/pay.js';
+import { everydayWeekly, wcDay } from '../core/whichcard.js';
+import { titheOf } from '../core/tithes.js';
+import { wcAct, wcDetailLines, wcFormHtml, wcInput, wcLinkHtml, wcPageHtml, wcTapNames, wcEditTaps, wcTileHtml } from './cardview.js';
 import { addDays, daysBetween } from '../core/dates.js';
 import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when, zone } from './ui.js';
@@ -12,7 +15,7 @@ import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
 import { secondTitheNow, titheStillToMove, firstTitheLeft } from './tithes.js';
-import { afterSnapshot, chargesToPick, fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
+import { afterSnapshot, chargesToPick, fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, wcBankSide, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
 import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
 import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
@@ -148,7 +151,8 @@ export function moneyHtml() {
       ${cashTileHtml()}
       ${s ? tile('data-act="go" data-to="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd(accountPeriods(true).reduce((t, x) => t + x.due, 0))}</span> due`) : ''}
       ${tile('data-act="go" data-to="bills"', 'bill', 'Bills and cards', nb || nc ? `${plural(nb, 'bill')} · ${plural(nc, 'card')}` : 'None yet', 't-yellow')}
-      ${nc ? tile('data-act="go" data-to="payoff"', 'card', 'Payoff', 'Best card to use', 't-purple') : ''}
+      ${nc ? tile('data-act="go" data-to="payoff"', 'card', 'Payoff', 'Months and interest', 't-purple') : ''}
+      ${nc ? wcTileHtml() : ''}
       ${tile('data-act="go" data-to="spending"', 'list', 'Spending by event', 'Visits, trips, holy days', 't-teal')}
       ${tile('data-act="go" data-to="tithes"', 'tithe', 'Tithes', second == null ? 'Start your second tithe' : `Second tithe <span class="money">${usd(second)}</span>`)}
       ${helperChecksTileHtml()}
@@ -204,7 +208,7 @@ export function cardPageHtml() {
       <span class="muted small">${esc(x.label)}${x.link?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : bankHere() && st.bankSnap ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? (free.length ? pick : '<span class="small">None of your bank\'s cards are free to pick.</span>') : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
-      ${kv('Interest rate', esc(money.rateText(c)))}${kv('Payment due', `on the ${esc(c.dueDay === -1 ? 'last day' : ordinal(c.dueDay))}`)}${kv('Minimum', esc(usd(c.minPayment)))}${c.plannedPayment != null ? kv('You plan to pay', esc(usd(c.plannedPayment))) : ''}${kv('Credit limit', lim ? esc(usd(lim)) : '<span class="muted">Not typed in</span>')}${multiAccounts() ? kv('Paid from', esc(depositFor(s, c.accountId).name)) : ''}</section>
+      ${kv('Interest rate', esc(money.rateText(c)))}${kv('Payment due', `on the ${esc(c.dueDay === -1 ? 'last day' : ordinal(c.dueDay))}`)}${kv('Minimum', esc(usd(c.minPayment)))}${c.plannedPayment != null ? kv('You plan to pay', esc(usd(c.plannedPayment))) : ''}${kv('Credit limit', lim ? esc(usd(lim)) : '<span class="muted">Not typed in</span>')}${wcDetailLines(c)}${multiAccounts() ? kv('Paid from', esc(depositFor(s, c.accountId).name)) : ''}</section>
     ${canEdit() ? `<button class="btn main" data-act="cardEdit" data-id="${esc(r.id)}">Change details</button>` : ''}
     ${x && canEdit() ? `<button class="btn2" data-act="cardRelink" aria-expanded="${!!st.cardRelink}">Change which bank card this is</button>${st.cardRelink ? pick : ''}` : ''}
     <button class="btn2" data-act="go" data-to="${esc(st.cardBack || 'bills')}">Back</button></main>`;
@@ -425,7 +429,7 @@ function payoffHtml() {
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
     ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, so they'd charge back about ${esc(usd(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s ${esc(c.promoApr)}% ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
-    ${ranked.length && !useOwed ? `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(money.bestText(ranked, today()))}</strong></div>` : ''}
+    ${wcLinkHtml()}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
 }
 // A special rate's two questions (Jen, Dec 1): what kind of deal, and what it covers.
@@ -476,6 +480,7 @@ export function cardEditHtml() {
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input" data-kf="dueDay" aria-label="Payment due day">${dayOpts}</select></section>
     <div class="row" style="flex-wrap:nowrap">${field('minPayment', 'Minimum payment', 'inputmode="decimal"')}${field('plannedPayment', 'I plan to pay (optional)', 'inputmode="decimal"')}</div>
     ${field('limit', 'Credit limit (optional)', 'inputmode="decimal" placeholder="For example 5000"')}
+    ${wcFormHtml(d)}
     ${accountPicker('kAcct', d.accountId)}
     ${field('statementName', 'Name on your bank statement (optional)', 'placeholder="For example DISCOVER E-PAYMENT" maxlength="40"')}
     ${bankHere() && st.bankSnap ? `<button class="btn2" data-act="stmtPick" data-f="k" style="margin-top:-0.4rem">Pick it from your bank charges</button>` : ''}
@@ -754,7 +759,7 @@ export async function moneyAction(act, b) {
       set({ screen: back, msg: '' }); return true;
     }
     case 'cardNew': st.kdraft = { ...money.emptyCard(today()), id: null, accountId: '', back: d.back || 'bills' }; set({ screen: 'cardEdit', msg: '' }); return true;
-    case 'cardEdit': { const r = st.cards.find((x) => x.id === d.id); if (!r) return true; const c = r.data; st.kdraft = { ...c, id: r.id, apr: String(c.apr), promoApr: c.promoApr == null ? '' : String(c.promoApr), minPayment: String(c.minPayment), plannedPayment: c.plannedPayment == null ? '' : String(c.plannedPayment), limit: c.limit == null ? '' : String(c.limit), accountId: c.accountId || '' }; set({ screen: 'cardEdit', msg: '' }); return true; }
+    case 'cardEdit': { const r = st.cards.find((x) => x.id === d.id); if (!r) return true; const c = r.data; st.kdraft = { ...c, id: r.id, apr: String(c.apr), promoApr: c.promoApr == null ? '' : String(c.promoApr), minPayment: String(c.minPayment), plannedPayment: c.plannedPayment == null ? '' : String(c.plannedPayment), limit: c.limit == null ? '' : String(c.limit), cashBack: c.cashBack == null ? '' : String(c.cashBack), storeName: c.storeName || '', storePct: c.storePct == null ? '' : String(c.storePct), closeDay: c.closeDay == null ? '' : String(c.closeDay), accountId: c.accountId || '' }; set({ screen: 'cardEdit', msg: '' }); return true; }
     case 'cardSave': {
       const m = st.kdraft, { record, error } = money.cleanCard(m, today());
       if (error) { set({ msg: error }); return true; }
@@ -804,6 +809,55 @@ async function payBill(p, amount, by = null, paidOn = today(), tx = null) {
   });
 }
 
+// ---------- Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md) ----------
+// The page and its taps are shared with the prototype (screens/cardview.js); this is what they read.
+// Each paycheck account that pays a card: its bank side (her phones, once checked), every bill it
+// pays due up to `to`, each paycheck that lands in it by then (her usual amount; the account that
+// gets what's left gives both tithes), and everyday spending (hers if she typed it).
+function wcAccounts(to) {
+  const s = st.settings.pay;
+  if (!s) return { nopay: { id: 'nopay', name: '', why: 'The $200 isn’t checked: set your pay schedule first.' } };
+  const t = today(), all = payList(), hints = st.billHints || {}, deps = depositsOf(s);
+  const recorded = Object.values(st.paychecks || {}).sort((a, b) => b.payday.localeCompare(a.payday));
+  const usual = (d) => (d.fixed != null ? d.fixed : recorded.find((p) => p.deposits?.[d.id]?.amount > 0)?.deposits[d.id].amount ?? null);
+  const total = deps.reduce((n, d) => n + (usual(d) ?? 0), 0), tithes = 2 * titheOf(total);
+  const names = all.map((p) => p.record.statementName).filter(Boolean), amounts = all.map((p) => p.amount);
+  const out = {};
+  for (const d of deps) {
+    const side = wcBankSide(d.id);
+    const why = side.why === 'phone' ? 'The $200 isn’t checked on this phone: her bank balances are on her phones only.'
+      : side.why === 'bank' ? 'The $200 isn’t checked yet: your bank balances come at the next check.'
+        : side.why === 'match' ? `The $200 isn’t checked for ${d.name}: match it on Balances.` : '';
+    const bills = [];
+    for (const p of all.filter((x) => depositFor(s, x.record.accountId).id === d.id)) {
+      const e = money.expected(p);
+      for (const date of money.dueDates(p, to)) if (!(date === p.nextDue && hints[p.id])) bills.push({ name: p.name, amount: e.amount, date });
+    }
+    const amt = usual(d), rest = d.fixed == null;
+    const pay = amt == null ? [] : paydays(s, addDays(t, -7), addDays(to, 7)).map((p) => depositDay(p, d)).filter((day) => day > t && day <= to)
+      .map((day) => ({ date: day, amount: rest ? Math.round((amt - tithes) * 100) / 100 : amt, text: rest ? `Paycheck ${wcDay(day)}, after both tithes` : `Paycheck ${wcDay(day)}` }));
+    const estimate = side.lines ? everydayWeekly(side.lines, { names, amounts }) : 0, typed = st.settings.everyday?.[d.id];
+    out[d.id] = { id: d.id, name: d.name, why, inBank: side.inBank ?? 0, checks: side.checks || 0, bills, pay, weekly: typed ?? estimate, typed: typed != null, estimate };
+  }
+  return out;
+}
+const wcIo = {
+  get st() { return st; },
+  cards: () => {
+    const owed = cardOwed(), s = st.settings.pay;
+    return (st.cards || []).map((r) => ({ id: r.id, ...r.data, owed: typeof owed[r.id] === 'number' ? owed[r.id] : null, from: s ? depositFor(s, r.data.accountId).id : 'nopay' }));
+  },
+  accounts: (to) => wcAccounts(to),
+  async saveWeekly(id, v) {
+    const e = { ...(st.settings.everyday || {}) };
+    if (v == null) delete e[id]; else e[id] = v;
+    st.settings.everyday = e; await store.saveSettings(st.settings);
+  },
+  today: () => today(), canEdit: () => canEdit(), render: () => render(), toast: (t) => toast(t), go: (screen) => set({ screen, msg: '' }),
+};
+// Typing on Which card should I use? (app.js's input listener). True if it was one of its boxes.
+export const wcTyped = (e) => wcInput(e, wcIo);
+
 export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadMoney,
@@ -820,10 +874,13 @@ export const section = {
     cardPage: { tab: 'more', draw: () => withMenu((st.cards || []).find((x) => x.id === st.cardId)?.data.name || 'Card', 'bill', cardPageHtml(), st.cardBack || 'bills') },
     bills: { tab: 'more', draw: () => withMenu('My bills and cards', 'bill', billsHtml(), 'money') },
     payoff: { tab: 'more', draw: () => withMenu('Payoff', 'card', payoffPageHtml(), 'money') },
+    whichCard: { tab: 'more', draw: () => withMenu('Which card should I use?', 'card', wcPageHtml(wcIo), 'money') },
     nextPeriod: { tab: 'more', draw: () => withMenu('Next pay period', 'calendar', nextPeriodHtml(), 'money') },
   },
+  // Which card should I use?'s taps go to the shared handler (screens/cardview.js).
+  taps: Object.fromEntries(wcTapNames.map((name) => [name, (b) => wcAct(name, b.dataset, wcIo)])),
   // Its other taps: true when one was handled.
   act: moneyAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['txFind', 'tpickUse', 'payChange', 'payEditSave', 'payRemove', 'atmOpen', 'atmNo', 'atmSave', 'cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
+  edits: [...wcEditTaps, 'txFind', 'tpickUse', 'payChange', 'payEditSave', 'payRemove', 'atmOpen', 'atmNo', 'atmSave', 'cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
 };

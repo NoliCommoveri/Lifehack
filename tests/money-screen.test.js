@@ -51,7 +51,7 @@ test('Money tiles: what each says, and the ones with nothing behind them', () =>
   reset({ bills: [bill('b1', 'Phone', 65, addDays(T, 20)), bill('b2', 'Water', 40, addDays(T, 21))], cards: [card('c1', 'Discover')], cash: [{ id: 'e1', data: { name: 'Gifts', amount: 60 } }] });
   h = money.moneyHtml();
   assert.match(h, /2 bills · 1 card/);
-  assert.match(h, /data-to="payoff"[\s\S]*Best card to use/);
+  assert.match(h, /data-to="payoff"[\s\S]*Months and interest[\s\S]*data-act="wcOpen"[\s\S]*Which card\?/);
   assert.match(h, /\$60\.00<\/span> in 1 envelope</);
   assert.match(h, /data-to="nextPeriod"[\s\S]*?<span class="money">\$\d[\d,]*(\.\d\d)?<\/span> due/);
 });
@@ -77,7 +77,7 @@ test('The new pages: Next pay period with After that, My bills and cards, Payoff
   assert.doesNotMatch(n, /data-act="billPaid"/, 'only marked paid on Money');
   const b = money.billsHtml();
   assert.match(b, /data-act="billEdit" data-id="b1"[\s\S]*data-act="billNew"[\s\S]*data-act="cardNew"/);
-  assert.match(money.payoffPageHtml(), /Payoff calculator[\s\S]*Best card for this/);
+  assert.match(money.payoffPageHtml(), /Payoff calculator[\s\S]*data-act="wcOpen">Which card should I use\?/);
   // Each page's back arrow goes to Money; the bill and card forms go back to My bills and cards.
   for (const k of ['bills', 'payoff', 'nextPeriod']) assert.ok(money.section.screens[k], k);
   const src = readFileSync(new URL('../public/js/screens/money.js', import.meta.url), 'utf8');

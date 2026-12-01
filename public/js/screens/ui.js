@@ -70,6 +70,8 @@ export const when = (ms) => {
 };
 export const sixDigits = (code) => code.slice(0, 3) + ' ' + code.slice(3);
 export function toast(text) {
+  // One at a time, as the prototype: a new message replaces the last one.
+  for (const old of document.querySelectorAll?.('.toast') || []) old.remove();
   const t = document.createElement('div');
   t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
   document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
