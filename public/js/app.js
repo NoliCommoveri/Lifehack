@@ -29,7 +29,7 @@ import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as study } from './screens/study.js';
 import { studyTyped } from './screens/study.js';
-import { bdayWhoHtml } from './screens/records.js';
+import { bdayWhoHtml, dessertForPicked } from './screens/records.js';
 import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
@@ -200,6 +200,7 @@ root.addEventListener('input', (e) => {
 // Enter in Add an item adds it, like tapping Add.
 root.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'gItem') { e.preventDefault(); root.querySelector('[data-act="gAdd"]')?.click(); }
+  if (e.key === 'Enter' && e.target.id === 'dForNew') { e.preventDefault(); root.querySelector('[data-act="dessertForUse"]')?.click(); }
   if (e.key === 'Enter' && e.target.id === 'bankGroupName') { e.preventDefault(); root.querySelector('[data-act="bankGroupSave"]')?.click(); }
 });
 // Time pickers (selects) report through 'change'.
@@ -212,6 +213,7 @@ root.addEventListener('change', async (e) => {
     return render();
   }
   if (labPicked(id, e.target.value)) return;
+  if (await dessertForPicked(id, e.target.value)) return;
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }

@@ -2988,8 +2988,14 @@ S.bdayEdit = () => {
 S.desserts = () => {
   const lastMade = (d) => st.deliveries.filter((x) => x.d === d).map((x) => x.date).sort().pop();
   const list = DESSERTS.map((d) => ({ d, last: lastMade(d) })).sort((a, b) => (a.last || '').localeCompare(b.last || ''));
+  // Who she usually makes desserts for (Jen, Dec 1): a dropdown of people she's made them for, then
+  // her People contacts A to Z, and Someone else… to type a name. The top button follows it.
+  const who = st.dFor || 'Joan next door';
+  const people = [...new Set([who, ...st.deliveries.map((x) => x.to), ...Object.keys(CONTACTS).filter((n) => CONTACTS[n].kind === 'Family').sort((a, b) => a.localeCompare(b))])];
   return shell('Desserts', 'cake', `<main class="screen">
-    <button class="btn main" data-act="madeToday">Made one today for Joan next door</button>
+    <label class="stack"><span class="label">For</span><select class="input" id="dFor" aria-label="For">${people.map((n) => `<option value="${esc(n)}"${!st.dForTyping && n === who ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+"${st.dForTyping ? ' selected' : ''}>Someone else…</option></select></label>
+    ${st.dForTyping ? `<div class="row" style="flex-wrap:nowrap"><input id="dForNew" class="input" placeholder="For example Joan next door" aria-label="Their name" autocomplete="off"><button class="btn" style="flex:0 0 auto" data-act="dessertForUse">Use</button></div>` : ''}
+    <button class="btn main" data-act="madeToday">Made one today for ${esc(who)}</button>
     <button class="btn2" data-act="logDessert">+ Log a dessert delivery</button>
     <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x, i) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span style="text-align:right"><span class="muted">${esc(shortDate(x.date))}</span><br><button class="link" data-act="dessertDeliveryDelete" data-i="${i}">Delete</button></span></div>`).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
@@ -4207,7 +4213,8 @@ root.addEventListener('click', (e) => {
     case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: pDay('readDate'), time: document.getElementById('readTime')?.value || st.readTime || '08:00', v, tag: st.tag }); st.readDate = ''; st.readTime = ''; st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
     case 'fillOther': st.fillFor = st.fillFor === Number(d.i) ? null : Number(d.i); return render();
     case 'filled': { const m = st.meds[Number(d.i)], on = d.pick ? pDay('fillDate') : TODAY; m.last = on; st.fillFor = null; toast(`${m.name.split(' ')[0]} filled ${on === TODAY ? 'today' : shortDate(on)}. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
-    case 'madeToday': st.add = { step: 2, taps: 1, type: 'Dessert delivered', who: 'Joan next door', day: TODAY }; toast('Joan and today are filled in. Tap which dessert.'); return go('add');
+    case 'madeToday': { const who = st.dFor || 'Joan next door'; st.add = { step: 2, taps: 1, type: 'Dessert delivered', who, day: TODAY }; toast(`${who} and today are filled in. Tap which dessert.`); return go('add'); }
+    case 'dessertForUse': { const v = String(document.getElementById('dForNew')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!v) return; st.dForTyping = false; st.dFor = v; return render(); }
   }
 });
 
@@ -4253,6 +4260,7 @@ root.addEventListener('change', (e) => {
   // Labs' dropdowns: the date shown, the two dates, the two tests.
   if (['labDate', 'labA', 'labB'].includes(e.target.id)) { st[e.target.id] = Number(e.target.value); st.labAsk = null; return render(); }
   if (e.target.id === 'labTrend') { st.labTrend = e.target.value; return render(); }
+  if (e.target.id === 'dFor') { if (e.target.value === '+') { st.dForTyping = true; render(); return document.getElementById('dForNew')?.focus(); } st.dForTyping = false; st.dFor = e.target.value; return render(); }
   if (e.target.id === 'vfDoctor' || e.target.id === 'vfKind') { st.vFilter = e.target.value || 'All visits'; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
