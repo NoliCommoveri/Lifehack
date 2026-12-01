@@ -54,3 +54,12 @@ test('the kinds are the prototype\'s, in its order, and the steps never count ta
   assert.deepEqual(flow.ADD_TYPES.map((t) => t.name), ['Doctor', 'Home upkeep', 'Errand', 'Family', 'Dessert delivered', 'Birthday', 'Reminder', 'Something I bought', 'Car service', 'Big purchase']);
   assert.deepEqual(flow.ADD_STEPS, ['What kind of thing?', 'Who?', 'What for?', 'Which day?', 'What time?']);
 });
+
+test('a visit made by Add shows "Dr. Patel · Checkup", not the name twice', async () => {
+  const { visits: visitList } = await import('../public/js/core/visits.js');
+  const contacts = [{ id: 'c1', data: { name: 'Dr. Patel', kind: 'doctor', specialty: 'Family medicine' } }];
+  const ev = flow.itemFrom({ type: 'Doctor', who: patel, reason: 'Checkup', day: '2026-11-20', time: '10:30' });
+  const v = visitList([{ id: 'e1', data: ev }], contacts, '2026-12-04');
+  assert.equal(v.length, 1);
+  assert.equal(v[0].title, 'Checkup');
+});
