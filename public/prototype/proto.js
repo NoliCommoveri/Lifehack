@@ -1554,6 +1554,7 @@ const ckLine = (c, sub) => `<button class="evrow" data-act="ckPage" data-id="${c
 S.checks = () => {
   const p = checksPage(st.checks), acctName = (id) => { const a = BANKS.find((x) => x.id === id); return a ? bankLabel(a) : 'No account yet'; };
   return shell('Outstanding checks', 'money', `<main class="screen">
+    <button class="btn main" data-act="ckAdd" data-back="checks">${icon('plus', 24)} Write a new check</button>
     <section class="card"><div class="kv total"><span>Outstanding</span><span class="money">${usd2(p.total)}</span></div>
       ${p.groups.map((g) => `<p class="label" style="margin:0.6rem 0 0.3rem">${esc(acctName(g.acct))} · ${usd2(g.total)}</p>${g.list.map((c) => ckLine(c, `Written ${esc(shortDate(c.data.written))}${c.data.note ? ' · ' + esc(c.data.note) : ''}`)).join('')}`).join('') || '<p class="muted" style="margin:0">No checks out.</p>'}</section>
     <section class="card"><p class="label">Cleared checks</p>${p.cleared.map((c) => ckLine(c, `Cleared ${esc(shortDate(c.data.clearedOn))} · ${esc(acctName(c.data.acct))}`)).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
@@ -1758,7 +1759,7 @@ S.balances = () => {
 
 // Write down a check (Nov 29): how much, which account, to, number, when, a note.
 S.ckAdd = () => {
-  const x = st.ckDraft, accts = bankShown().filter((a) => a.kind === 'bank' && !st.bankLink[a.id]?.group);
+  const x = st.ckDraft, accts = bankShown().filter((a) => a.kind === 'bank' && (!st.bankLink[a.id]?.group || a.id === x.acct));
   const names = [...new Set([...st.bills.map((b) => b.name), ...st.checks.map((c) => c.data.to).filter(Boolean)])].sort();
   return shell('I wrote a check', 'money', `<main class="screen">
     <section class="card stack"><p class="label" style="margin:0">How much</p><div class="amount money" aria-live="polite">${usd2(Number(x.pad || 0))}</div>${tPad('ckPad')}</section>
@@ -1770,7 +1771,7 @@ S.ckAdd = () => {
     <p class="muted small" style="margin:0">Also for other payments that haven't cleared, like a bill paid by mail.</p>
     ${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}
     <button class="btn main" data-act="ckSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
-    <button class="btn2" data-go="balances">Cancel</button></main>`, 'balances');
+    <button class="btn2" data-go="${st.ckAddBack || 'balances'}">Cancel</button></main>`, st.ckAddBack || 'balances');
 };
 S.ckPage = () => {
   const c = st.checks.find((x) => x.id === st.ckId);
@@ -2338,7 +2339,8 @@ function titheAct(act, d) {
     case 'cashOpen': st.cashBack = d.back || 'money'; go('cash'); return true;
     case 'envOpen': { const e = st.cash.find((x) => x.id === d.id); st.envDraft = e ? { id: e.id, name: e.name, amount: String(envAmt(e)), tithe: e.tithe } : { id: null, name: '', amount: '', tithe: false, back: d.back || 'cash' }; go('envEdit'); return true; }
     // Checks not taken out yet (Nov 29).
-    case 'ckAdd': st.ckDraft = { acct: d.acct, pad: '', to: '', checkNo: '', written: TODAY, note: '' }; go('ckAdd'); return true;
+    // From Balances an account is picked already; from Outstanding checks she picks it (Jen, Dec 1).
+    case 'ckAdd': st.ckDraft = { acct: d.acct || '', pad: '', to: '', checkNo: '', written: TODAY, note: '' }; st.ckAddBack = d.back || 'balances'; go('ckAdd'); return true;
     case 'ckPad': case 'ckAcct': { const x = st.ckDraft, v = (id, k) => { x[k] = document.getElementById(id)?.value ?? x[k]; };
       v('ckTo', 'to'); v('ckNo', 'checkNo'); v('ckWritten', 'written'); v('ckNote', 'note');
       if (act === 'ckPad') x.pad = padPress(x.pad || '', d.k); else x.acct = d.acct; render(); return true; }
@@ -2348,7 +2350,7 @@ function titheAct(act, d) {
       if (error) { x.msg = error; render(); return true; }
       const rec = { id: 'k' + Date.now(), data }; st.checks.push(rec); st.ckDraft = null; st.bankOpen = data.acct;
       undoBar(`Saved ${checkTitle(data)}: ${usd2(data.amount)}.`, () => { st.checks = st.checks.filter((c) => c !== rec); });
-      go('balances'); return true;
+      go(st.ckAddBack || 'balances'); return true;
     }
     case 'ckPage': st.ckId = d.id; st.ckBack = d.back || 'balances'; go('ckPage'); return true;
     case 'ckClear': case 'ckCancel': case 'ckNot': {

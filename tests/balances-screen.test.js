@@ -113,6 +113,8 @@ test('Checks not taken out yet: to spend on the account, Outstanding checks on t
   const p = checksHtml();
   assert.match(p, /Outstanding<\/span><span class="money">\$150\.00[\s\S]*Checking · \$150\.00[\s\S]*Check 1042 · Church[\s\S]*Cleared checks[\s\S]*Check 1041 · Church[\s\S]*Cleared [A-Z][a-z]{2} \d\d\/\d\d\/\d{4} · /);
   assert.match(p, /data-act="ckPage" data-id="k1" data-back="checks"/);
+  // Write a new check, at the top of the page; she picks the account (Jen, Dec 1).
+  assert.match(p, /^\s*<main class="screen">\s*<button class="btn main" data-act="ckAdd" data-back="checks">[\s\S]*Write a new check<\/button>\s*<section class="card"><div class="kv total"><span>Outstanding/);
   assert.equal(helperChecksTileHtml(), ''); // her phone: it's on Balances
   st.helper = true;
   // A helper's phone: a Her checks tile on Money that opens the list (Money screen plan, Nov 29).

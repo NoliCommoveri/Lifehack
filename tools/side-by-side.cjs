@@ -199,13 +199,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const placesTile = (p) => p.evaluate(() => { const t = document.querySelector('#app main .tile[data-to="places"], #app main .tile[data-go="places"]'); const prev = t?.previousElementSibling; return t ? `${t.className} | ${t.innerText.replace(/\n/g, ' ').replace(/ · \d+ envelopes?$/, '')} | top ${Math.round(t.getBoundingClientRect().top - prev.getBoundingClientRect().top)} | after ${prev.innerText.split('\n')[0]}` : ''; });
   { const a = await placesTile(app), q = await placesTile(pr); checked++; const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); console.log(ok ? `✓ My money places tile: ${a}` : `✗ My money places tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
-  await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
-  await tap('[data-act="ckPage"][data-id="k1"]'); await check('A check opened from Outstanding checks');
-  await tap('[data-act="ckClear"]'); await check('Back on Outstanding checks after Mark cleared', { shot: 'checks2' });
-  // Balances and an account's page name some buttons differently inside (bankSite/bankFix, bankMatch/placeFor):
+  // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
   const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
   const checkShown = async (name, shot) => { const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
+  await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
+  await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
+  for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
+  await tap('[data-act="ckSave"]'); await checkShown('Save with no account picked', 'ckadd-err');
+  await tap('[data-act="ckAcct"][data-acct="wf"]'); await checkShown('Wells Fargo checking picked', 'ckadd-wf');
+  await tap('[data-act="ckSave"]'); await check('Back on Outstanding checks with the new $25 check', { shot: 'checks1' });
+  await tap('[data-act="ckAdd"][data-back="checks"]'); await tap('[data-act="go"][data-to="checks"], [data-go="checks"]'); await check('Cancel comes back to Outstanding checks');
+  await tap('[data-act="ckPage"][data-id="k1"]'); await check('A check opened from Outstanding checks');
+  await tap('[data-act="ckClear"]'); await check('Back on Outstanding checks after Mark cleared', { shot: 'checks2' });
   await goWork('balances'); await checkShown('Balances, Accounts', 'balances');
   await goWork('places'); await tap('[data-act="placeBank"][data-id="wf"]'); await checkShown('Wells Fargo checking in My money places', 'placebank');
   await goWork('places'); await tap('[data-act="placeBank"][data-id="tr"]'); await check('Truist savings in My money places (no checks)');

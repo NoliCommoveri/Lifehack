@@ -237,6 +237,7 @@ export function checksHtml() {
   const p = checks.checksPage(st.checks || []), v = bankView();
   const acctName = (id) => v?.banks.find((x) => x.a.id === id)?.label || st.bankSnap?.accounts.find((a) => a.id === id)?.name || 'No account yet';
   return `<main class="screen">
+    ${canEdit() ? `<button class="btn main" data-act="ckAdd" data-back="checks">${icon('plus', 24)} Write a new check</button>` : ''}
     <section class="card"><div class="kv total"><span>Outstanding</span><span class="money">${esc(usd2(p.total))}</span></div>
       ${p.groups.map((g) => `<p class="label" style="margin:0.6rem 0 0.3rem">${esc(acctName(g.acct))} · ${esc(usd2(g.total))}</p>${g.list.map((c) => ckLine(c, `Written ${esc(shortDay(c.data.written))}${c.data.note ? ' · ' + esc(c.data.note) : ''}`)).join('')}`).join('') || '<p class="muted" style="margin:0">No checks out.</p>'}</section>
     <section class="card"><p class="label">Cleared checks</p>${p.cleared.map((c) => ckLine(c, `Cleared ${esc(shortDay(c.data.clearedOn))} · ${esc(acctName(c.data.acct))}`)).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
@@ -461,8 +462,11 @@ function checksNotes(v) {
 
 // ---------- a check: write one down, or see one ----------
 const bankAccts = () => (st.bankSnap ? bankChoices() : []);
+// The accounts a new check can come out of: her everyday ones, not those under a label like
+// Savings or Not in use, as the prototype shows (Jen, Dec 1). One she started from stays.
+const ckAccts = (keep = '') => bankAccts().filter((a) => !st.bankLinks?.[a.id]?.group || a.id === keep);
 export function ckAddHtml() {
-  const x = st.ckDraft, accts = bankAccts();
+  const x = st.ckDraft, accts = ckAccts(x.acct);
   // Suggestions for To: her bills, earlier checks, and her payees in Contacts (session 7, tidy-up H).
   const payees = (st.contacts || []).filter((c) => c.data?.kind && c.data.kind !== 'person').map((c) => c.data.name);
   const names = [...new Set([...(st.bills || []).map((r) => r.data.name), ...(st.checks || []).map((c) => c.data.to), ...payees].filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -478,7 +482,7 @@ export function ckAddHtml() {
     <p class="muted small" style="margin:0">Also for other payments that haven't cleared, like a bill paid by mail.</p>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="ckSave" ${Number(x.pad || 0) > 0 ? '' : 'disabled'}>Save</button>
-    <button class="btn2" data-act="go" data-to="balances">Cancel</button></main>`;
+    <button class="btn2" data-act="go" data-to="${st.ckAddBack || 'balances'}">Cancel</button></main>`;
 }
 export function ckPageHtml() {
   const c = (st.checks || []).find((x) => x.id === st.ckId);
@@ -618,7 +622,10 @@ export async function balancesAction(act, b) {
   switch (act) {
     case 'ckAdd': {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
-      st.ckDraft = { acct: d.acct || '', pad: '', to: '', checkNo: '', written: today(), note: '' };
+      // From Balances an account is picked already; from Outstanding checks she picks it (Jen, Dec 1),
+      // unless she has only one.
+      const one = ckAccts().length === 1 ? ckAccts()[0].id : '';
+      st.ckDraft = { acct: d.acct || one, pad: '', to: '', checkNo: '', written: today(), note: '' }; st.ckAddBack = d.back || 'balances';
       set({ screen: 'ckAdd', msg: '' }); return true;
     }
     case 'ckPad': st.ckDraft.pad = padPress(st.ckDraft.pad || '', d.k); render(); return true;
@@ -628,7 +635,7 @@ export async function balancesAction(act, b) {
       if (error) { set({ msg: error }); return true; }
       const id = await putCheck(null, data);
       st.ckDraft = null; st.bankOpen = data.acct;
-      set({ screen: 'balances', msg: '' });
+      set({ screen: st.ckAddBack || 'balances', msg: '' });
       offerUndo(`Saved ${checks.checkTitle(data)}: ${usd2(data.amount)}.`, async () => { await store.remove(id); st.checks = st.checks.filter((c) => c.id !== id); });
       autoClear().catch(() => {});
       return true;
@@ -749,7 +756,7 @@ export const section = {
   screens: {
     balances: { tab: 'more', draw: () => withMenu(st.bankState && !st.bankState.connected ? 'Connect my banks' : 'Balances', 'money', balancesHtml(), 'money') },
     herChecks: { tab: 'more', draw: () => withMenu('Her checks', 'money', herChecksHtml(), 'money') },
-    ckAdd: { tab: 'more', draw: () => withMenu('I wrote a check', 'money', ckAddHtml(), 'balances') },
+    ckAdd: { tab: 'more', draw: () => withMenu('I wrote a check', 'money', ckAddHtml(), st.ckAddBack || 'balances') },
     ckPage: { tab: 'more', draw: () => withMenu('Check', 'money', ckPageHtml(), st.ckBack || 'balances') },
     checks: { tab: 'more', draw: () => withMenu('Outstanding checks', 'money', checksHtml(), 'money') },
   },
