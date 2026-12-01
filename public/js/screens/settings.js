@@ -135,12 +135,14 @@ export function remindersChanged() {
   remindTimer = setTimeout(() => uploadReminders().catch(() => {}), 1500);
 }
 export async function uploadReminders(force = false) {
-  if (!pushReady() || !store.isUnlocked()) return;
+  // Only from a phone that has pulled this session: the list replaces the household's, so a phone
+  // opened after a month must not send what it had then (Jen, Dec 1).
+  if (!pushReady() || !store.isUnlocked() || !store.hasPulled()) return;
   const tz = st.settings.home.timeZone;
   const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
-  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
+  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list, appVersion: APP_VERSION } });
   await store.setMeta('remindersSent', sig);
 }
 const b64uToBytes = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));

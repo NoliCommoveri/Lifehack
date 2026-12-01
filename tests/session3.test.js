@@ -12,6 +12,10 @@ import { phone } from './fake-dexie.js';
 import { newHouseholdKey } from '../public/js/core/crypto.js';
 import { createClock } from '../public/js/core/hlc.js';
 import { filesOf, droppedFiles, filesToForget } from '../public/js/core/photos.js';
+import { APP_VERSION } from '../public/js/config.js';
+// The app sends its version with every sync and reminder list (the server turns an older app's saves down).
+const withVersion = (path, b) => (b && typeof b === 'object' && /^\/api\/(sync|reminders)$/.test(path) && !('appVersion' in b) ? { ...b, appVersion: APP_VERSION } : b);
+
 
 // The screens: the router and every section file (Session 4 split them up).
 const app = [new URL('../public/js/app.js', import.meta.url), ...readdirSync(new URL('../public/js/screens/', import.meta.url)).map((f) => new URL('../public/js/screens/' + f, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
@@ -25,7 +29,7 @@ async function server() {
   const requests = [];
   globalThis.fetch = (url, opts = {}) => { requests.push(`${opts.method || 'GET'} ${url}`); return worker.fetch(new Request('https://lifehack.test' + url, opts), env); };
   const call = async (method, path, { token, body: b, headers = {} } = {}) => {
-    const res = await worker.fetch(new Request('https://lifehack.test' + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: b ? JSON.stringify(b) : undefined }), env);
+    const res = await worker.fetch(new Request('https://lifehack.test' + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: b ? JSON.stringify(withVersion(path, b)) : undefined }), env);
     return { status: res.status, data: await res.json() };
   };
   const auth = 'auth-' + Math.random().toString(36).slice(2);

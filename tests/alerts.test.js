@@ -6,6 +6,10 @@ import { sendDue } from '../worker/src/push.js';
 import { checkStale, ALERT_TEXT } from '../worker/src/alerts.js';
 import { fakeD1 } from './fake-d1.js';
 import { applyPending } from '../worker/src/migrate.js';
+import { APP_VERSION } from '../public/js/config.js';
+// The app sends its version with every sync and reminder list (the server turns an older app's saves down).
+const withVersion = (path, b) => (b && typeof b === 'object' && /^\/api\/(sync|reminders)$/.test(path) && !('appVersion' in b) ? { ...b, appVersion: APP_VERSION } : b);
+
 
 const ORIGIN = 'https://lifehack.immotus.app';
 const HOUR = 3600 * 1000;
@@ -25,7 +29,7 @@ async function setup() {
     const headers = { Origin: ORIGIN, 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (secret) headers['X-Setup-Secret'] = secret;
-    const res = await worker.fetch(new Request('https://x' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
+    const res = await worker.fetch(new Request('https://x' + path, { method, headers, body: body ? JSON.stringify(withVersion(path, body)) : undefined }), env);
     return { status: res.status, data: await res.json() };
   };
   const hh = (await call('POST', '/api/households', { secret: 's', body: { deviceName: 'Samsung SM-S731U', publicKey: 'pk', recoveryWrap: 'w', recoveryAuth: 'a' + Math.random().toString(36).slice(2) } })).data;

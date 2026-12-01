@@ -182,7 +182,9 @@ async function takeState(state) {
     const keys = await store.getMeta('deviceKeys');
     st.bankSnap = await openBankSnapshot(state.snapshot, keys.privateKey, (await store.getMeta('householdId')) || '');
   } catch { st.bankSnap = null; st.bankBroken = true; return; }
-  for (const f of afterSnapshot) Promise.resolve().then(f).catch(() => {});
+  // Each one may save; they wait until this phone has pulled what changed since it was last
+  // opened, so a phone opened after a month never saves from what it had then (Jen, Dec 1).
+  for (const f of afterSnapshot) store.afterFirstPull().then(f).catch(() => {});
 }
 let asking = null;
 // What the Worker has for this phone. Money and Balances call it as they draw; it asks at most

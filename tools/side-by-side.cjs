@@ -253,6 +253,17 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     console.log(ok ? '✓ Print this sheet: the same sheet, with Done' : `✗ Print this sheet\n   app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`); if (!ok) diffs++;
     await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
   await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings'; console.log(ok ? '✓ Done goes back to Settings' : `✗ Done: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
+  await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
+  await goWork('settings');
+  await app.evaluate(async () => (await import('/js/screens/install.js')).forceUpdate());
+  await (await pr.$('[data-act="seeUpdate"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+  { const pop = (p) => p.evaluate(() => document.querySelector('.popwrap')?.outerHTML || ''); const a = norm(await pop(app)), q = norm(await pop(pr)); checked++; const ok = a && a === q;
+    console.log(ok ? '✓ Lifehack needs to update (popup)' : `✗ popup\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/popup-app.png` }); await pr.screenshot({ path: `${SHOTS}/popup-proto.png` }); }
+  { await both(async (p) => { await p.evaluate(() => document.querySelector('.menu [data-to="calendar"], .menu [data-go="calendar"]')?.click()); });
+    const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings';
+    console.log(ok ? '✓ a tap behind the popup does nothing, on both' : `✗ behind the popup: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

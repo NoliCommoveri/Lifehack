@@ -34,6 +34,7 @@ import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
 import { section as install } from './screens/install.js';
+import { updateBlocks } from './screens/install.js';
 import { router, st, root, set, toast, canEdit, VIEW_ONLY, LOCK_AFTER_MS, render } from './screens/ui.js';
 import * as store from './core/store.js';
 import { logProblem } from './screens/settings.js';
@@ -64,6 +65,7 @@ root.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || st.busy) return;
   const act = b.dataset.act;
+  if (updateBlocks() && act !== 'appUpdate') return; // only Update now, until the new version is in
   try {
     if (act === 'go') {
       if (b.dataset.to === 'pay') { st.payDraft = null; st.payBack = 0; }

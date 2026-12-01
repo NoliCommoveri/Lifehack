@@ -106,13 +106,17 @@ test('not found is kept; a site that is down is not, and is asked again', async 
   assert.equal(await env.DB.prepare('SELECT COUNT(*) AS n FROM book_cache WHERE isbn = ?1').bind(isbn2).first().then((x) => x.n), 0);
   void down;
   // An old answer (over 30 days) is looked up again.
-  const later = await lookupBook(env, { isbn: ISBN }, { ...opts, now: Date.now() + CACHE_FOR + 1000 });
+  const laterAt = Date.now() + CACHE_FOR + 1000;
+  const later = await lookupBook(env, { isbn: ISBN }, { ...opts, now: laterAt });
   assert.equal(later.body.found, false);
   assert.ok(none.seen.length >= 4);
-  // /ops shows counts only.
+  // /ops shows counts only, for this month. The later lookup counts in the month it falls in: next
+  // month, except early in a 31-day month (Dec 1 + 30 days is still December), so the test works
+  // that out instead of assuming (it failed on Dec 1).
+  const sameMonth = new Date(laterAt).toISOString().slice(0, 7) === new Date().toISOString().slice(0, 7);
   const h = await healthCheck(env);
-  assert.equal(h.books.lookups, 2);
-  assert.equal(h.books.notFound, 1);
+  assert.equal(h.books.lookups, sameMonth ? 3 : 2);
+  assert.equal(h.books.notFound, sameMonth ? 2 : 1);
   assert.equal(h.books.failures, 1);
 });
 
