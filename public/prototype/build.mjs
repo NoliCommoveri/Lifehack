@@ -23,11 +23,16 @@ const inline = (f) => {
 };
 const core = ['js/config.js', 'js/core/dates.js', 'js/core/bible.js', 'js/core/cogwa.js', 'js/core/study.js', 'js/core/fi.js', 'js/core/moves.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/money.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/core/car.js', 'js/core/purchases.js', 'js/icons.js', 'js/screens/studyview.js', 'js/screens/carview.js', 'js/screens/buyview.js']
   .map((f) => `// ---- ${f} ----\n${inline(f)}`).join('\n');
+// Core files whose names clash with others: each in its own box, used as box.name (bank.cleanDescription).
+const boxed = [['js/core/bank.js', 'bankCore']].map(([f, as]) => {
+  const src = inline(f);
+  return `// ---- ${f} (as ${as}) ----\nconst ${as} = (() => {\n${src.split('\n').map((l) => '  ' + l).join('\n')}\n  return { ${named[f.split('/').pop()].join(', ')} };\n})();`;
+}).join('\n');
 // Everything is built into one scope: a name declared twice would quietly use the wrong one
 // (two functions) or fail to load (two consts), so stop here instead.
 {
   const seen = new Map();
-  for (const [, name] of (core + '\n' + read('prototype/proto.js')).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) seen.set(name, (seen.get(name) || 0) + 1);
+  for (const [, name] of (core + '\n' + boxed + '\n' + read('prototype/proto.js')).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) seen.set(name, (seen.get(name) || 0) + 1);
   const twice = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
   if (twice.length) throw new Error('Declared twice in the prototype: ' + twice.join(', '));
 }
@@ -47,6 +52,7 @@ ${css}
 <script>
 (() => {
 ${core}
+${boxed}
 ${app}
 })();
 </script>

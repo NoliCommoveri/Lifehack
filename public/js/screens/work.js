@@ -2,7 +2,7 @@
 // Part of the screens (public/js/app.js is the router).
 import { daysText, workDays, DEFAULT_BLOCKS, weekStart, shiftFor, isWorkday, DAY_SHORT, dayBlocks, earliestTemplate, almanac, timeChoices, blocksOn, afterAt, cleanHours } from '../core/work.js';
 import * as store from '../core/store.js';
-import { addDays, weekday, longDate, hhmmToMinutes, daysBetween, mdy } from '../core/dates.js';
+import { addDays, weekday, longDate, shortDate, hhmmToMinutes, daysBetween, mdy } from '../core/dates.js';
 import { summary as ptoSummaryOf, hrs, ledger, METHODS, planTotal, guessDays, DEFAULT_SETUP, parseHours, feastRange, ratesOf, rateOn, saveSetup } from '../core/pto.js';
 import { icon } from '../icons.js';
 import { sunsetLocal } from '../core/sunset.js';
@@ -176,7 +176,7 @@ export function workBreaksHtml() {
   const week = days.map((d) => `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(DAY_SHORT[weekday(d)])} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(shiftOn(d), breaksOn(d)))}${db[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`).join('');
   return `<main class="screen">
     <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === t ? 'Today' : esc(DAY_SHORT[weekday(d)]) + ' ' + md(d)}</button>`).join('')}</div>
-    <section class="card"><p class="label">${esc(longDate(day))} · ${esc(range12(sh.start, sh.end))}</p>
+    <section class="card"><p class="label">${esc(shortDate(day))} · ${esc(range12(sh.start, sh.end))}</p>
       <div class="dragbar" data-span="${span}" data-day="${day}">${placed.map((b) => { const i = bl.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
       <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
       ${rows}

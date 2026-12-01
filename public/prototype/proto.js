@@ -199,7 +199,7 @@ const st = {
     gRec('Bread', { status: 'past', timesBought: 7, lastBought: '2026-11-27' }), gRec('Coffee', { status: 'past', timesBought: 4, qty: '1 can' }), gRec('Butter', { status: 'past', timesBought: 3 }), gRec('Mustard', { status: 'past', timesBought: 1 })],
   gStores: [{ chain: 'walmart', rule: 'any', usual: true, order: 0 }, { chain: 'publix', rule: 'bogo', usual: false, order: 1 }, { chain: 'foodcity', rule: 'deals', usual: false, order: 2 }, { chain: 'aldi', rule: 'any', usual: false, order: 3 }],
   recipes: SAMPLE_RECIPES, dessertRecipes: { 'Lemon bars': 'r2', 'Banana bread': 'r3', 'Peach cobbler': 'r5', 'Pound cake': 'r1' },
-  payoff: { amt: 'owed', card: 1, months: 6 }, bpHow: 'online', bpAcct: '', cardRelink: false,
+  payoff: { amt: 'owed', card: 0, months: 6 }, bpHow: 'online', bpAcct: '', cardRelink: false,
   devices: [{ id: 'd1', name: 'Samsung SM-S731U', me: true }, { id: 'd2', name: 'Samsung Galaxy Tab', seen: 'Last synced Fri 12/04/2026, 6:12 pm' },
     { id: 'd3', name: "Jen's phone", helper: true, seen: 'Last synced Fri 12/04/2026, 8:03 pm' }, { id: 'd4', name: "Jen's new phone", helper: true, waiting: true }],
   sheetLock: false, removing: null,
@@ -343,7 +343,11 @@ S.recoverEnter = () => `<main class="screen"><h1>Use your recovery sheet</h1>
   <button class="btn main" data-act="recover">Unlock</button><button class="btn2" data-go="lock">Back</button></main>`;
 S.today = () => {
   const sun = sunset(TODAY), bv = billsView();
-  const nextEv = [...st.events].filter((e) => e.date >= TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  // Next up, as the app (Jen, Dec 1): the next item, her own reminders too, with what it's for.
+  const nextEv = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((i) => itemsOn(addDays(TODAY, i)).filter((x) => ['event', 'own'].includes(x.kind) && x.status !== 'cancelled').map((x) => ({ ...x, date: addDays(TODAY, i) })))[0];
+  const nextTitle = nextEv ? (nextEv.kind === 'event' ? [nextEv.title, nextEv.sub.split(' · ')[0]].filter(Boolean).join(' · ') : nextEv.title) : '';
+  // A medicine to refill shows on the Health card, which turns orange (as the app).
+  const refill = st.meds.map((m) => ({ m, left: daysBetween(TODAY, runsOut(m)) })).sort((x, y) => x.left - y.left).find((x) => x.left <= 7);
   const last = st.readings[st.readings.length - 1];
   return shell('Lifehack', 'home', `<main class="screen">
     ${updateBar()}
@@ -358,9 +362,9 @@ S.today = () => {
     ${workCard(TODAY)}
     ${comingUp()}
     <div class="grid2">
-      <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextEv.who)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(t12(nextEv.time))}</div></button>
+      <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextTitle)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(nextEv.time ? t12(nextEv.time) : 'All day')}</div></button>
       <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(mdyShort(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
-      <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div></button>
+      <button class="icard ${refill ? 'warn' : ''}" data-go="health" ${refill ? 'data-tab="meds"' : ''}>${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div>${refill ? `<div class="${refill.left <= 0 ? 'bad' : ''}">${refill.left <= 0 ? 'Out: ' : 'Refill soon: '}${esc(refill.m.name)}</div>` : ''}</button>
       ${titheCard()}
     </div>
     ${bibleBar()}
@@ -696,7 +700,8 @@ function comingUp() {
   const rows = [];
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i);
-    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'car'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
+    // As the app: bills due and holy days count too (Jen, Dec 1).
+    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'car', 'bill', 'holy'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
   }
   const label = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso));
   const count = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
@@ -704,6 +709,7 @@ function comingUp() {
   if (!st.comingOpen) return `<section class="card">${head}</section>`;
   return `<section class="card">${head}${rows.slice(0, 8).map(({ iso, it }) => `<button class="evrow ${it.status || ''}" data-go="calendar" data-sel="${iso}">
       <span class="when">${esc(label(iso))}<br>${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span>${it.status === 'done' ? '<span class="pill paid">Done</span>' : ''}<span class="chev">${icon('chevron')}</span></button>`).join('')}
+    ${rows.length > 8 ? `<p class="muted small">And ${rows.length - 8} more on the calendar.</p>` : ''}
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-go="calendar">See the month</button><button class="btn2" data-go="add">Add</button></div></section>`;
 }
 
@@ -861,7 +867,7 @@ S.add = () => {
     } else {
       const kind = a.type === 'Dessert delivered' ? 'Family' : a.type;
       const who = Object.entries(CONTACTS).filter(([, c]) => c.kind === kind).sort((x, y) => y[1].uses - x[1].uses);
-      body = `<div class="stack">${who.map(([n, c]) => `<button class="icard" data-act="addWho" data-w="${esc(n)}">${icon('phone', 26)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc(c.sub)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      body = `<div class="stack">${who.map(([n, c]) => `<button class="icard" data-act="addWho" data-w="${esc(n)}">${icon('phone', 26)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc(pSub(n, c))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
         <button class="btn2" data-act="newContact" data-from="add">+ Someone new</button></div><p class="muted small">Most used first.</p>`;
     }
   } else if (a.step === 2) {
@@ -1033,10 +1039,9 @@ S.timeoff = () => {
     ${detail}
     <section class="card"><p class="label">Planned</p>${planned.length ? planned.map(groupRow).join('') : '<p class="muted">None planned.</p>'}<p class="muted small">Nothing comes off your hours until the day arrives.</p></section>
     ${taken.length ? `<section class="card"><button class="foldrow" data-act="takenToggle" aria-expanded="${!!st.takenOpen}"><span><span class="label" style="display:block;margin:0">Taken</span><strong>${taken.length} time${taken.length === 1 ? '' : 's'} · ${esc(hrs(taken.flat().reduce((a, u) => a + u.hours, 0)))}</strong></span><span class="chev ${st.takenOpen ? 'up' : ''}">${icon('chevron')}</span></button>${st.takenOpen ? taken.map(groupRow).join('') : ''}</section>` : ''}
-    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(ptoRateText(rateOn(s, TODAY)))}</strong></div>
-      ${ratesOf(s).filter((r) => r.from > TODAY).map((r) => `<div class="muted">From ${esc(mdy(r.from))}: ${esc(ptoRateText(r))}</div>`).join('')}
+    <section class="card stack"><p class="label">How it builds up</p><div><strong>${esc(ptoRateText(rateOn(s, TODAY)))}</strong>${ratesOf(s).length > 1 ? `<span class="muted"> since ${esc(mdy(rateOn(s, TODAY).from))}</span>` : ''}</div>
       <div class="muted">A full day off is ${esc(hrs(s.fullDayHours))}. ${esc({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(s.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' }[yearEndOf(s)])}</div>
-      <div class="muted">${st.pto.holidays.length} company holidays</div><button class="btn2" data-act="ptoSetupFrom" data-back="timeoff">Change</button></section>
+      <div class="muted">${st.pto.holidays.length ? `${st.pto.holidays.length} company holiday${st.pto.holidays.length === 1 ? '' : 's'}` : 'No company holidays yet'}</div><button class="btn2" data-act="ptoSetupFrom" data-back="timeoff">Change</button></section>
   </main>`, 'work');
 };
 
@@ -1103,7 +1108,7 @@ function depositPrompts() {
     const h = depHint(d), day = shortDate(depDay(st.pay.next, d)), wait = st.deposits.filter((x) => x.id !== d.id && st.got[x.id] == null);
     const later = `<button class="btn2" data-act="depLater" data-d="${d.id}">Not now</button>`;
     if (h) return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${esc(h.bank)}: ${usd2(h.amt)} came in ${esc(shortDate(addDays(TODAY, -h.ago)).slice(0, 9))}.</strong>
-      <div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · ${esc(h.desc)}${h.pending ? ' (pending)' : ''}${wait.length ? ` · still waiting on ${esc(wait.map((x) => x.name).join(' and '))}` : ''}</div></div>
+      <div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · ${esc(bankCore.cleanDescription(h.desc))}${h.pending ? ' (pending)' : ''}${wait.length ? ` · still waiting on ${esc(wait.map((x) => x.name).join(' and '))}` : ''}</div></div>
       <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="depRight" data-d="${d.id}" data-amt="${h.amt}" data-k="${h.key}" data-ago="${h.ago}">That's right</button><button class="btn2" data-act="depChange" data-d="${d.id}" data-amt="${h.amt}" data-ago="${h.ago}" data-k="${h.key}">Change it</button></div>
       <div class="row" style="flex-wrap:wrap"><button class="btn2" data-act="depNotPay" data-k="${h.key}">Not my paycheck</button>${later}</div></section>`;
     return `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${d.fixed != null ? `${esc(d.name)}: ${usd0(d.fixed)} should be in ${esc(day)}.` : `${esc(d.name)}: how much came in?`}</strong><div class="small">For your ${esc(shortDate(st.pay.next))} paycheck · preview of ${esc(dayName(depDay(st.pay.next, d)))}</div></div>
@@ -1120,7 +1125,7 @@ function billRowP(r, ahead = false) {
   const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(b.next || addDays(b.due, 30)))}</span>${b.auto ? `<div class="muted small">${usd2(b.paidAmt ?? b.amt)} from your bank</div>` : ''}` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(mdyShort(b.due))}</span>`;
   const h = r.state === 'paid' || ahead ? null : billHint(b);
   return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
-    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd2(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
+    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd2(h.amt)} ${esc(bankCore.cleanDescription(h.desc))}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
     ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}" data-k="${h.key}" data-ago="${h.ago}"` : ''}>Mark paid</button>`}
     ${r.state === 'paid' && !ahead && b.paid ? `<button class="btn2" data-act="payChange" data-id="${b.id}">Change</button>` : ''}</div>`;
 }
@@ -1192,7 +1197,7 @@ S.money = () => {
     ${glanceP(views)}
     ${st.bankOn ? '' : `<button class="icard" data-go="balances">${icon('money', 28)}<div class="body"><div class="title">Connect my banks</div><div class="muted">Bank and card balances, updated automatically</div></div><span class="chev">${icon('chevron')}</span></button>`}
     <div class="tiles moneytiles">
-      ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd0(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
+      ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd2(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
       ${mTile('data-go="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd0(next.reduce((t, v) => t + v.due, 0))}</span> due`)}
       ${mTile('data-go="bills"', 'bill', 'Bills and cards', `${nb} bill${nb === 1 ? '' : 's'} · ${nc} card${nc === 1 ? '' : 's'}`, 't-yellow')}
       ${mTile('data-go="payoff"', 'card', 'Payoff', 'Best card to use', 't-purple')}
@@ -1240,7 +1245,7 @@ S.places = () => {
   const rest = [...banks.filter((a) => linkTo(a) === 'tithe'), ...banks.filter((a) => !depOf(a) && linkTo(a) !== 'tithe' && !st.bankLink[a.id]?.group).sort(byBal)].map(bankRow).join('');
   const groups = bankGroups().map((g) => [g, banks.filter((a) => !depOf(a) && linkTo(a) !== 'tithe' && st.bankLink[a.id]?.group === g).sort(byBal)]).filter(([, l]) => l.length).map(([g, l]) => {
     const open = !!st.bankFolds['p:' + g];
-    return `<button class="foldrow" data-act="bankFold" data-k="p:${esc(g)}" aria-expanded="${open}"><span><span class="title">${esc(g)}</span><div class="muted small">${l.length} account${l.length === 1 ? '' : 's'} · ${usd(l.reduce((t, a) => t + a.bal, 0))}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? l.map(bankRow).join('') : ''}`;
+    return `<button class="foldrow" data-act="bankFold" data-k="p:${esc(g)}" aria-expanded="${open}"><span><span class="title">${esc(g)}</span><div class="muted small">${l.length} account${l.length === 1 ? '' : 's'} · ${usd2(l.reduce((t, a) => t + a.bal, 0))}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? l.map(bankRow).join('') : ''}`;
   }).join('');
   const bk = bankTotals();
   // Cards: hers, with what she owes from her bank (her phone) or what she typed (Jen's phone).
@@ -1574,7 +1579,7 @@ const moveNoteP = (labels, a, i) => { const l = labels[`${a.id}|${i}`]; return l
 // ATM withdrawals still to ask about: not answered with No thanks, Used it to pay something, or an envelope line.
 const atmAsksP = () => (st.bankOn ? atmAsks(protoAccts(), { today: TODAY, answered: [...st.atmDone.filter((x) => !x.split), ...st.cashMoves.map((m) => m.data.atm).filter(Boolean)] }) : []);
 function atmCardsP() {
-  return atmAsksP().slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${usd2(x.amount)} cash from the ATM, ${esc(shortDate(x.day).slice(0, 9))}</strong>
+  return atmAsksP().slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">${icon('money', 28)}<div><strong>${usd2(x.amount)} cash from the ATM, ${esc(shortDate(x.day))}</strong>
       <div class="small">${esc(bankLabel(BANKS.find((a) => a.id === x.acct)))}${x.pending ? ' · pending' : ''}</div></div>
     <p style="margin:0">Would you like to record what it was used for?</p>
     <div class="row" style="flex-wrap:wrap"><button class="btn" data-act="atmOpen" data-k="${x.key}" data-v="split">Put some in envelopes</button><button class="btn2" data-act="atmOpen" data-k="${x.key}" data-v="used">Used it to pay something</button></div>
@@ -1584,7 +1589,8 @@ const atmRestP = () => { const a = st.atm; if (!a) return ''; const rest = Math.
   return rest < -0.004 ? `<span class="bad">That's ${usd2(-rest)} more than you took out.</span>` : `Used to pay something: <strong class="money">${usd2(Math.max(0, rest))}</strong>`; };
 const txLine = (t, kind) => {
   const [ago, amt, desc, pending] = t, plus = kind === 'bank' ? amt > 0 : amt < 0;
-  return `${plus ? '+' : ''}${usd(Math.abs(amt))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : shortDate(addDays(TODAY, -ago)).slice(0, 3))}`;
+  // As the app (Jen, Dec 1): cents, the bank's words tidied, and the day in full.
+  return `${plus ? '+' : ''}${usd2(Math.abs(amt))} ${esc(bankCore.cleanDescription(desc))}${pending ? ' (pending)' : ''}, ${esc(ago === 0 ? 'today' : ago === 1 ? 'yesterday' : shortDate(addDays(TODAY, -ago)))}`;
 };
 // "What kind of bank account is this?" (Jen, Nov 30): one dropdown, then only what that answer
 // needs. Every paycheck account is offered (session 3d): one already on another bank account says
@@ -1639,14 +1645,14 @@ S.balances = () => {
   const byBal = (x, y) => y.bal - x.bal || x.name.localeCompare(y.name);
   // A card's limit (she types it; SimpleFIN doesn't send one): a little bar of how much is used.
   const bar = (a) => { const lim = limitOf(a); if (a.kind !== 'card' || !lim) return ''; const pct = Math.min(100, Math.round((a.bal / lim) * 100));
-    return `<div class="stack" style="gap:0.2rem;margin-top:0.3rem"><div class="progress"><span style="width:${pct}%;${pct >= 90 ? 'background:var(--amber)' : ''}"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div></div>`; };
+    return `<div class="stack" style="gap:0.2rem;margin-top:0.3rem"><div class="progress"><span style="width:${pct}%;${pct >= 90 ? 'background:var(--amber)' : ''}"></span></div><div class="muted small">${usd2(a.bal)} of ${usd0(lim)} · ${usd2(lim - a.bal)} left</div></div>`; };
   const roleText = (a) => (bankRole(a) === 'pay' ? 'Paycheck goes here' : bankRole(a) === 'tithe' ? 'Second tithe account' : '');
   const row = (a) => {
     const open = st.bankOpen === a.id, lim = st.bankLink[a.id]?.limit, mineC = herCard(a);
     return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${a.id}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
-      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `${usd2(toSpend(a.bal, ckOn(a.id)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}`}</strong></div>
+      <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `${usd2(toSpend(a.bal, ckOn(a.id)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${usd2(a.bal)}${a.kind === 'card' ? ' owed' : ''}`}</strong></div>
       ${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(a.bal)} available · ${usd2(ckOn(a.id))} in checks written</div>` : ''}
-      ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
+      ${a.posted ? `<div class="muted small">${usd2(a.posted)} posted · ${usd2(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Reconnect</button></div>` : ''}
@@ -1657,14 +1663,14 @@ S.balances = () => {
         : `${st.kindOpen === a.id ? `<div class="stack" style="margin-top:0.5rem">${kindAsk(a)}</div>` : ''}<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}" aria-expanded="${st.kindOpen === a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`}</div>` : ''}</div>`;
   };
   const foldRow = (key, title, list, kind) => { const open = !!st.bankFolds[key];
-    return `<button class="foldrow" data-act="bankFold" data-k="${esc(key)}" aria-expanded="${open}"><span><span class="title">${esc(title)}</span><div class="muted small">${list.length} ${kind}${list.length === 1 ? '' : 's'}${kind === 'account' ? ` · ${usd(list.reduce((t, a) => t + a.bal, 0))}` : ''}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? list.map(row).join('') : ''}`; };
+    return `<button class="foldrow" data-act="bankFold" data-k="${esc(key)}" aria-expanded="${open}"><span><span class="title">${esc(title)}</span><div class="muted small">${list.length} ${kind}${list.length === 1 ? '' : 's'}${kind === 'account' ? ` · ${usd2(list.reduce((t, a) => t + a.bal, 0))}` : ''}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? list.map(row).join('') : ''}`; };
   const banks = bankShown().filter((a) => a.kind === 'bank');
   const topBanks = [...st.deposits.map((d) => banks.find((a) => linkTo(a) === d.name)).filter(Boolean), ...banks.filter((a) => linkTo(a) === 'tithe'), ...banks.filter((a) => !bankRole(a) && !st.bankLink[a.id]?.group).sort(byBal)];
   const groupRows = bankGroups().map((g) => [g, banks.filter((a) => !bankRole(a) && st.bankLink[a.id]?.group === g).sort(byBal)]).filter(([, l]) => l.length).map(([g, l]) => foldRow('g:' + g, g, l, 'account')).join('');
   const cardsShown = bankShown().filter((a) => a.kind === 'card').sort(byBal), zero = cardsShown.filter((a) => !a.bal);
   const hidden = BANKS.filter((a) => st.bankHidden[a.id] && mine(a));
   const tile = (k, ic, title, total, owed) => `<button class="tile ${k === 'card' ? 't-yellow' : 't-green'}" data-act="bankTab" data-k="${k}" aria-pressed="${tab === k}">${icon(ic, 30)}<span>${title}</span>
-    <span class="money">${usd(total)}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to set up</span>` : ''}</button>`;
+    <span class="money">${usd2(total)}${owed ? ' owed' : ''}</span>${toMatch(k) && tab !== k ? `<span class="small" style="font-weight:400">${toMatch(k)} new to set up</span>` : ''}</button>`;
   const chip = (id, v, l, g = '') => `<button class="chip" data-act="bankMatch" data-id="${id}" data-v="${esc(v)}" data-g="${esc(g)}">${esc(l)}</button>`;
   const askCard = !ask ? '' : ask.kind === 'card' ? `<section class="card note stack"><strong>Link to app record: ${esc(ask.name)}</strong>
       <div class="chips">${st.bills.filter((b) => b.card && !cardBank(b)).map((b) => chip(ask.id, b.name, b.name)).join('')}<button class="chip" data-act="cardFromBank" data-id="${ask.id}">+ Add credit limit and due date</button>${chip(ask.id, 'card', 'Not one of my cards')}${chip(ask.id, 'bank', "It's a bank account")}</div></section>`
@@ -1673,8 +1679,8 @@ S.balances = () => {
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
     <p class="muted" style="margin:0">Checked ${esc(shortDate(TODAY))}, ${st.bankChecked ? 'just now' : BANK_TIME}</p>
-    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
-    : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
+    ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd2(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
+    : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Not counted in totals.</p></section>` : ''}
     <p class="muted small" style="margin:0">Updated about 4 times a day.</p>
     <button class="btn main" data-act="bankCheck">Check now</button>
@@ -1714,7 +1720,8 @@ S.ckPage = () => {
 };
 
 // Payoff calculator and which card (sample cards), with the app's month-by-month math.
-const CARDS = [{ id: 'd', name: 'Discover', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: 'Store card', apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', rate: '0% until March 2027, then 29.99%' }];
+// Her cards, named as on her bills and cards list (Jen, Dec 1: as the app). Kohl's has 0% until March.
+const CARDS = [{ id: 'd', name: 'Discover card', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa card', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: "Kohl's card", apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', rate: '0% until March 2027, then 29.99%' }];
 // Session 3a: a card matched to her bank starts from what she really owes on it.
 const owedOn = (c) => { const b = st.bills.find((x) => x.card && x.name === withCard(c.name)), a = b && cardBank(b); return a && a.bal > 0 ? a.bal : null; };
 function payoffHtml() {
@@ -1728,9 +1735,9 @@ function payoffHtml() {
     <div><strong>On which card?</strong><div class="chips" style="margin-top:0.4rem">${chips('card', CARDS.map((x, i) => [i, `${x.name} · ${x.rate}`]))}</div></div>
     <div><strong>How much?</strong><div class="chips" style="margin-top:0.4rem">${chips('amt', [...(owed != null ? [['owed', `What you owe · ${usd(owed)}`]] : []), [500, '$500'], [1000, '$1,000'], [2500, '$2,500']])}</div>
       <input class="input" inputmode="decimal" placeholder="Or type an amount" style="margin-top:0.4rem">
-      ${owed != null && o.amt === 'owed' ? `<p class="muted small" style="margin:0.3rem 0 0">What your bank shows you owe on ${esc(CARDS[o.card].name)}, checked today.</p>` : ''}</div>
+      ${owed != null && o.amt === 'owed' ? `<p class="muted small" style="margin:0.3rem 0 0">What your bank shows you owe on ${esc(CARDS[o.card].name)}, checked ${esc(shortDate(TODAY))}, ${BANK_TIME}.</p>` : ''}</div>
     <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
-    <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(shortDate(p.doneOn))}</span></div>
+    <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
     ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
     ${o.amt === 'owed' ? '' : `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>`}
@@ -2149,7 +2156,7 @@ S.tithePlan = () => {
       ${f && !f.past ? `<div class="kv"><span>About by the Feast</span><span class="money">${esc(usd(f.have + f.earlier))}</span></div>
       <div class="kv total" style="${pr.notPlanned < 0 ? 'color:var(--amber)' : ''}"><span>${pr.notPlanned < 0 ? 'More than you’ll have' : 'Not planned yet'}</span><span class="money">${esc(usd(Math.abs(pr.notPlanned)))}</span></div>` : ''}</section>
     ${f && pr.notPlanned < 0 ? `<p class="note" style="color:var(--amber);margin:0">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be. You can still keep it.</p>` : ''}
-    <p class="muted small">“By then” counts about ${esc(usd(pr.usual || 0))} from each paycheck still to come, and what’s planned for the holy days before it. After the Last Great Day, next year's plan starts as a copy of this one.</p></main>`, 'tithes');
+    <p class="muted small">“By then” counts about ${esc(usd(pr.usual || 0))} from each paycheck still to come, and what’s planned for the holy days before it.</p></main>`, 'tithes');
 };
 
 S.feastPlan = () => {
@@ -2346,15 +2353,19 @@ S.health = () => {
 
 function sugarHtml() {
   const r = st.readings.filter((x) => x.tag === 'Fasting').slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
-  const W = 340, H = 170, x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((180 - Math.min(180, Math.max(60, v))) / 120) * (H - 34);
+  // The app's chart (Jen, Dec 1): it reaches past her range to every reading, so a high or low
+  // one is always plotted; the scale shows her range and the lowest and highest numbers.
+  const W = 340, H = 170, lo = Math.min(...vals, SUGAR_LO) - 10, hi = Math.max(...vals, SUGAR_HI) + 10;
+  const x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const ticks = [...new Set([Math.round(lo + 10), SUGAR_LO, SUGAR_HI, Math.round(hi - 10)])];
   const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const inRange = vals.filter((v) => v >= 80 && v <= 130).length;
+  const inRange = vals.filter((v) => v >= SUGAR_LO && v <= SUGAR_HI).length;
   const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fasting readings, last 14 days, average ${avg}">
-    <rect x="36" y="${y(130)}" width="${W - 50}" height="${y(80) - y(130)}" fill="var(--tint-green)"/>
-    ${[80, 130, 180].map((v) => `<text x="30" y="${y(v) + 4}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`).join('')}
+    <rect x="36" y="${y(SUGAR_HI).toFixed(1)}" width="${W - 50}" height="${(y(SUGAR_LO) - y(SUGAR_HI)).toFixed(1)}" fill="var(--tint-green)"/>
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
     <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${r.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < 80 || p.v > 130 ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
+    ${r.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < SUGAR_LO || p.v > SUGAR_HI ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
     <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
@@ -2888,8 +2899,8 @@ S.desserts = () => {
   return shell('Desserts', 'cake', `<main class="screen">
     <button class="btn main" data-act="madeToday">Made one today for Joan next door</button>
     <button class="btn2" data-act="logDessert">+ Log a dessert delivery</button>
-    <section class="card"><p class="label">Haven't made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
-    <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span class="muted">${esc(shortDate(x.date))}</span></div>`).join('')}</section>
+    <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
+    <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x, i) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span style="text-align:right"><span class="muted">${esc(shortDate(x.date))}</span><br><button class="link" data-act="dessertDeliveryDelete" data-i="${i}">Delete</button></span></div>`).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
     <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
       ${DESSERTS.map((x, i) => `<div class="kv"><span>${esc(x)}${st.dessertRecipes[x] ? `<br><button class="link" style="min-height:0;padding:0" data-act="recipe" data-id="${st.dessertRecipes[x]}">See the recipe</button>` : `<br><button class="link" style="min-height:0;padding:0" data-act="dLink" data-n="${esc(x)}">Link a recipe</button>`}</span><button class="link" data-act="dRemove" data-i="${i}">Remove</button></div>`).join('')}
       <div class="row" style="flex-wrap:nowrap"><input id="dNew" class="input" placeholder="New dessert" aria-label="New dessert" autocomplete="off"><button class="btn" style="flex:0" data-act="dAdd">Add</button></div></section>
@@ -3284,6 +3295,9 @@ function collMergePicked(from, into) {
 }
 
 // ---------- contacts (Fix 11c) ----------
+// The line under a contact's name, as the app's contacts.subtitle (Jen, Dec 1): a doctor's kind
+// and office; anyone else "Person", "Pharmacy" or "Business", then the office or what they do.
+const pSub = (n, c) => (c.kind === 'Doctor' ? [c.sub, c.office] : c.kind === 'Family' ? ['Person'] : n === 'Pharmacy' ? ['Pharmacy', c.office] : ['Business', c.office || c.sub]).filter(Boolean).join(' · ');
 S.contacts = () => {
   // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
   // Each is folded to the name; tap it for Call, Text, Email, Directions and links right here.
@@ -3293,7 +3307,7 @@ S.contacts = () => {
   const row = ([n, c]) => {
     const open = st.contactOpen === n;
     const links = `${c.phone ? btn(n, 'contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn(n, 'contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn(n, 'contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn(n, 'directions', '', 'pin', 'Directions') : ''}`;
-    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-who="${esc(n)}" aria-expanded="${open}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-who="${esc(n)}" aria-expanded="${open}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc(pSub(n, c))}</div></div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
       ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links ? `<div class="linkgrid">${links}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}
         ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}
         <button class="btn2" data-act="openContact" data-who="${esc(n)}">More about ${esc(n)}</button></div>` : ''}</section>`;
@@ -3309,7 +3323,7 @@ S.contact = () => {
   const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
   const next = st.events.filter((e) => e.who === n && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date));
   return shell(n, 'phone', `<main class="screen">
-    <section class="card stack"><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div>
+    <section class="card stack"><div class="muted">${esc(pSub(n, c))}</div>
       ${c.phone ? `<div class="line"><span>Phone</span><strong>${esc(c.phone)}</strong></div>` : ''}
       ${c.address ? `<div class="line"><span>Address</span><strong style="text-align:right">${esc(c.address)}</strong></div>` : ''}
       <div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
@@ -3341,15 +3355,15 @@ S.contactEdit = () => {
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
-  <button class="icard" data-go="paySetup">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks on Friday · next ${esc(longDate(st.pay.next))} · 2 accounts</div></div><span class="chev">${icon('chevron')}</span></button>
-  <button class="icard" data-act="ptoSetupFrom" data-back="settings">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">${esc(ptoRateText(rateOn(st.pto.setup, TODAY)))} · ${esc({ reset: 'Dec 31: resets', cap: `Dec 31: carries over up to ${hrs(st.pto.setup.carryMax)}`, all: 'Dec 31: all rolls over' }[yearEndOf(st.pto.setup)])}</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-go="paySetup">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks on Friday · next ${esc(longDate(st.pay.next))}</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="ptoSetupFrom" data-back="settings">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">${esc(ptoRateText(rateOn(st.pto.setup, TODAY)))} · ${esc({ reset: 'Dec 31: resets, unused time off goes away.', cap: `Dec 31: carries over up to ${hrs(st.pto.setup.carryMax)}.`, all: 'Dec 31: all unused time off rolls over.' }[yearEndOf(st.pto.setup)])}</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(st.tzName || 'Eastern')}</div></div><span class="chev">${icon('chevron')}</span></button>
   <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
   <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · ${HOME.lat.toFixed(3)}, ${HOME.lng.toFixed(3)}</div><button class="btn2" data-act="locate">Use where I am now</button>
     <p class="small muted">Lifehack asks for your location only when you tap this, and never tracks you.</p></section>
   <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${[10, 15, 20, 30, 45].map((m) => `<button class="chip" aria-pressed="${m === BUFFER}" data-act="noop">${m} min</button>`).join('')}</div></section>
   <section class="card stack"><p class="label">Syncing</p><div>Syncing</div><button class="btn2" data-go="devices">Phones and tablets</button></section>
-  <button class="icard" data-go="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">Every change made from a helper's phone</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-go="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">Every change made from a helper’s phone</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Home screen</p>${st.onHome ? '<div>Lifehack is on your home screen.</div><p class="small muted">It opens from there with one tap, even with no signal.</p>' : '<button class="btn2" data-act="installApp">Add to home screen</button><p class="small muted">Then Lifehack opens with one tap, even with no signal. (If Chrome doesn\'t offer it, this says: In Chrome, tap the three dots at the top right, then Add to home screen.)</p>'}</section>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
@@ -3546,6 +3560,7 @@ root.addEventListener('click', (e) => {
     case 'labAttach': return toast('In the app this picks the PDF or takes a photo. It’s kept with these results.');
     case 'lockSheet': return go('recoverEnter');
     case 'recover': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
