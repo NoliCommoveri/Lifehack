@@ -338,7 +338,7 @@ export function giftsHtml(contactId, back) {
   if (!contactId) return `<section class="card stack"><p class="label" style="margin:0">Gifts</p><p class="muted" style="margin:0">Pick who this is from your contacts (Change), and the gifts you keep for them show here.</p></section>`;
   const g = c.giftsFor(items(), tags(), contactId);
   return `<section class="card stack"><p class="label" style="margin:0">Gifts</p>
-    ${g.toGive.map((r) => row(r, back)).join('') || (g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>')}
+    ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => row(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => row(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => row(r, back)).join('')}` : ''}
     ${canEdit() ? `<button class="btn2" data-act="cGift" data-contact="${esc(contactId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>` : ''}</section>`;
