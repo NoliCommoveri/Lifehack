@@ -22,6 +22,7 @@ import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
+import { carNameOf } from './car.js';
 // ---------- Phase 6: records and extras ----------
 // Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
@@ -97,8 +98,8 @@ export function bdayEditHtml() {
 export function eventExpensesHtml(eventId, date, title) {
   const list = expenses.expensesOn(st.expenses || [], eventId, date);
   return `<section class="card"><p class="label">What it cost</p>
-    ${list.length ? list.map((r) => `<div class="kv"><span>${esc(r.data.kind)}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}${r.data.env ? `<br><span class="muted small">Paid with ${esc((st.cash || []).find((e) => e.id === r.data.env)?.data.name || 'cash')}</span>` : ''}${r.data.file ? `<br>${fileBtn(r.data.file, 'event', `${r.data.kind}, ${title}`, 'Receipt')}` : ''}</span>
-      <span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${canEdit() ? `<br><button class="link" data-act="expChange" data-id="${esc(r.id)}">Change</button> <button class="link" data-act="expDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('')
+    ${list.length ? list.map((r) => `<div class="kv"><span>${esc(r.data.carService ? r.data.title.split(' · ').slice(1).join(' · ') || 'Car service' : r.data.kind)}${r.data.note ? `<br><span class="muted small">${esc(r.data.note)}</span>` : ''}${r.data.env ? `<br><span class="muted small">Paid with ${esc((st.cash || []).find((e) => e.id === r.data.env)?.data.name || 'cash')}</span>` : ''}${r.data.file ? `<br>${fileBtn(r.data.file, 'event', `${r.data.kind}, ${title}`, 'Receipt')}` : ''}</span>
+      <span style="text-align:right"><span class="money">${esc(usd2(r.data.amount))}</span>${!canEdit() ? '' : r.data.carService ? `<br><button class="link" data-act="svcOpen" data-id="${esc(r.data.carService)}">Change</button>` : `<br><button class="link" data-act="expChange" data-id="${esc(r.id)}">Change</button> <button class="link" data-act="expDelete" data-id="${esc(r.id)}">Delete</button>`}</span></div>`).join('')
       + (list.length > 1 ? `<div class="kv total"><span>Total</span><span class="money">${esc(usd2(expenses.total(list)))}</span></div>` : '') : '<p class="muted" style="margin:0">Nothing yet.</p>'}
     ${canEdit() ? `<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="expNew" data-id="${esc(eventId)}" data-d="${date}">+ Add an expense</button>` : ''}</section>`;
 }
@@ -130,7 +131,7 @@ async function expLine(id, data) {
 }
 // Money → Spending by event: each item's expenses, and second tithe by holy day.
 export function spendingHtml() {
-  const groups = expenses.spendingByEvent(st.expenses || [], st.titheExp || [], { holyName: (id) => `${holyName(id)} ${id.slice(0, 4)}`, groupOf: tithes.groupId });
+  const groups = expenses.spendingByEvent(st.expenses || [], st.titheExp || [], { holyName: (id) => `${holyName(id)} ${id.slice(0, 4)}`, groupOf: tithes.groupId, carName: carNameOf });
   if (!groups.length) return '<main class="screen"><section class="card"><p class="muted" style="margin:0">Nothing yet. Add an expense to any calendar item (open it, then + Add an expense), or a second tithe expense in Tithes.</p></section></main>';
   return `<main class="screen">${groups.map((g) => {
     const open = st.spendOpen === g.key;

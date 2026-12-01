@@ -1,6 +1,6 @@
 # Holy Days: the Feast trip (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here, not built yet. Phase 12 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Bible study (`BIBLE-STUDY-PLAN.md`). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
+Jen's asks (Nov 30), planned here, not built yet. Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
 
 Feast **money** stays where it is, in Tithes (the Feast plan, second tithe expenses, Second tithe left at the Feast). This plan adds everything else about the trip.
 

@@ -63,10 +63,11 @@ export function contactCardHtml(r, { open = false } = {}) {
 export function contactListHtml() {
   const list = contacts.search(st.contacts, st.contactSearch || '');
   if (!list.length) return `<p class="muted">${st.contacts.length ? 'No one by that name.' : 'No contacts yet.'}</p>`;
-  return list.map((r) => {
+  // In buckets by kind, People first, A to Z in each (Jen, Dec 1).
+  return contacts.groupContacts(list).map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map((r) => {
     const sub = contacts.subtitle(r.data);
     return `<button class="icard" data-act="openContact" data-id="${esc(r.id)}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(r.data.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`;
-  }).join('');
+  }).join('')).join('');
 }
 export function contactsHtml() {
   return `<main class="screen">

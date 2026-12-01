@@ -12,6 +12,8 @@ import { herSummaryHtml } from './settings.js';
 import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
 import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
+import { carToday } from './car.js';
+import { buyToday } from './purchases.js';
 import { bibleBarHtml } from './study.js';
 import { readingWhen } from './health.js';
 import { breaksOn, holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
@@ -32,6 +34,8 @@ export function todayHtml() {
     ${st.helper ? herSummaryHtml() : ''}
     ${newTitheYearHtml()}
     ${askHtml(iso)}
+    ${carToday()}
+    ${buyToday()}
     ${depositPromptsHtml()}
     ${holyEveQuestion()}
     ${workCardHtml(iso)}
