@@ -103,7 +103,8 @@ const st = {
     { id: 'b1', name: 'Internet', due: '2026-12-03', amt: 70, paid: null, acct: 'a', every: 'Every month', stmt: 'Comcast' },
     { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null, acct: 'a', every: 'Every month', stmt: 'EPB' },
     { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null, acct: 'b', every: 'Every month' },
-    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-01', next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
+    // Not marked by her: Lifehack logged it from Discover's own "Payment, thank you" row (Jen, Dec 1).
+    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
     // Paid online yesterday; her bank took $41.12 under a name Lifehack doesn't know, so Money shows Find it (Jen, Dec 1).
     { id: 'b5', name: 'Water', due: '2026-12-03', amt: 40, paid: '2026-12-03', next: '2027-03-03', acct: 'b', every: 'Every 3 months' },
     { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b', last4: '7721', limit: 2500 },
@@ -1093,7 +1094,7 @@ const paidBar = (v) => `<div class="paidbar"><div class="kv" style="border:0;pad
 // One bill row: Mark paid on this pay period; on the next one it only shows.
 function billRowP(r, ahead = false) {
   const b = r.b, late = r.state === 'late';
-  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
+  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>${b.auto ? `<div class="muted small">${usd2(b.paidAmt ?? b.amt)} from your bank</div>` : ''}` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
   const h = r.state === 'paid' || ahead ? null : billHint(b);
   return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
@@ -1321,15 +1322,17 @@ S.billPay = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'], accts = st.bankOn ? checkAccts() : [];
   const how = (v, l) => `<button class="chip" data-act="bpHow" data-v="${v}" aria-pressed="${st.bpHow === v}">${l}</button>`;
   return shell('Paid', 'bill', `<main class="screen"><section class="card stack"><p class="label">${esc(b.name)} · due ${esc(dayName(b.due))}</p>
-      <div class="amount money">${usd2(Number(st.pad || b.amt))}</div>
+      ${b.card ? '<p style="margin:0;font-weight:700">How much did you pay?</p>' : ''}
+      <div class="amount money">${usd2(Number(st.pad || (b.card ? 0 : b.amt)))}</div>
       ${pad ? `<div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">${b.card ? `Minimum ${usd0(b.amt)}` : 'Amount paid'}</p>` : ''}</section>
+      ${b.card ? ((owed) => `<div class="chips">${[['Minimum', b.amt], ...(owed ? [['All you owe', owed]] : [])].map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(st.pad) === v}">${l} ${usd2(v)}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Type what you paid, or tap one.</p>`)(cardBank(b)?.bal || 0) : '<p class="muted small" style="margin:0">Amount paid</p>'}` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" id="bpNo" inputmode="numeric" maxlength="8" placeholder="For example 1044" value="${esc(st.bpNo || '')}"></label>
         ${accts.length ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${a.id}" aria-pressed="${st.bpAcct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">Added to this account's outstanding checks. It clears when your bank shows it.</p>` : ''}</section>
     ${pDayBox('bpOn', 'Paid on')}
-    <button class="btn main" data-act="bpSave">Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    <button class="btn main" data-act="bpSave" ${b.card && !(Number(st.pad) > 0) ? 'disabled' : ''}>Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
 };
 
 // Change a payment (session 6b): the amount and Paid on, or Remove this payment. One paid by check
@@ -3637,15 +3640,18 @@ root.addEventListener('click', (e) => {
     // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; st.bpTx = d.k || null; st.bpOn = d.ago != null ? addDays(TODAY, -Number(d.ago)) : ''; return go('billPay'); }
     case 'bpHow': case 'bpAcct': st.bpNo = document.getElementById('bpNo')?.value ?? st.bpNo; if (d.act === 'bpHow') st.bpHow = d.v; else st.bpAcct = d.v; return render();
+    case 'bpAmt': st.pad = String(Number(d.v)); return render();
     case 'bpSave': {
-      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx }, amt = Number(st.pad || bill.amt), on = pDay('bpOn'); st.bpOn = '';
+      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx, paidAmt: bill.paidAmt, auto: bill.auto }, amt = Number(st.pad || (bill.card ? 0 : bill.amt)), on = pDay('bpOn'); st.bpOn = '';
+      if (bill.card && !(amt > 0)) return toast('Type how much you paid.');
       let rec = null;
       if (st.bpHow === 'check') {
         const no = document.getElementById('bpNo')?.value ?? st.bpNo;
         const { data } = cleanCheck({ acct: st.bpAcct, amount: amt, to: bill.name.replace(/ card$/, ''), checkNo: no, written: on, from: { bill: bill.id } }, TODAY, { noAcct: true });
         rec = { id: 'k' + Date.now(), data }; st.checks.push(rec);
       }
-      bill.paid = on; bill.amt = amt; bill.check = rec?.id || null; bill.tx = rec ? null : st.bpTx || null; st.pad = ''; st.bpTx = null;
+      // A card keeps its minimum; what she paid is kept as the payment (Jen, Dec 1).
+      bill.paid = on; if (!bill.card) bill.amt = amt; bill.paidAmt = amt; bill.auto = false; bill.check = rec?.id || null; bill.tx = rec ? null : st.bpTx || null; st.pad = ''; st.bpTx = null;
       const a = rec && BANKS.find((x) => x.id === rec.data.acct);
       undoBar(rec ? `${bill.name} paid by ${checkTitle(rec.data).split(' · ')[0].toLowerCase()}${a ? `. It's outstanding on ${bankLabel(a)}` : ''}.` : `${bill.name} paid.`, () => { Object.assign(bill, before); if (rec) st.checks = st.checks.filter((c) => c !== rec); });
       return go('money');

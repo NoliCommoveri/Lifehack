@@ -147,3 +147,81 @@ test('My money places shows posted and pending under the balance', async () => {
   assert.match(h, /\$800\.00<\/div>/);
   assert.match(h, /\$900\.00 posted · \$100\.00 pending/);
 });
+
+// ---------- card payments (Jen, Dec 1): Mark paid asks how much; payments she didn't mark are logged ----------
+test('a card payment on its own account: payments count, refunds and rewards don\'t', () => {
+  for (const d of ['PAYMENT - THANK YOU', 'AUTOPAY PAYMENT', 'ONLINE PYMT', 'INTERNET PAYMENT THANK YOU', 'MOBILE PMT']) assert.ok(bank.isCardPayment(d), d);
+  for (const d of ['AMAZON REFUND', 'RETURN KOHLS', 'CASH BACK REWARD', 'STATEMENT CREDIT', 'PAYMENT REVERSAL']) assert.ok(!bank.isCardPayment(d), d);
+});
+
+const card = (x = {}) => ({ kind: 'card', name: 'Discover', dueDay: 2, minPayment: 35, nextDue: '2026-12-02', payments: [], ...x });
+const RULE = (c) => ({ freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue });
+const row = (day, amount, x = {}) => ({ day, amount, tx: { key: 'dc|' + day + amount, acct: 'dc', amount, day, ...x } });
+
+test('a payment she didn\'t mark is logged from the bank, with its amount, and moves the due date once', () => {
+  const c = card();
+  const a = money.logCardPayment(c, RULE(c), row('2026-11-28', 250));
+  assert.equal(a.nextDue, '2027-01-02');
+  assert.deepEqual(a.payments[0], { due: '2026-12-02', paidOn: '2026-11-28', amount: 250, tx: { key: 'dc|2026-11-28250', acct: 'dc', amount: 250, day: '2026-11-28' }, auto: true });
+  assert.equal(money.logCardPayment(a, RULE(a), row('2026-11-28', 250)), null, 'the same row once');
+  // More before that due date: kept toward the same bill, the due date stays.
+  const b = money.logCardPayment(a, RULE(a), row('2026-12-01', 100));
+  assert.equal(b.nextDue, '2027-01-02');
+  assert.equal(b.payments.length, 2);
+  assert.deepEqual([b.payments[1].due, b.payments[1].amount], ['2026-12-02', 100]);
+  // After it: the next bill.
+  const n = money.logCardPayment(b, RULE(b), row('2026-12-12', 60));
+  assert.deepEqual([n.payments[2].due, n.nextDue], ['2027-01-02', '2027-02-02']);
+});
+
+test('a payment she marked is matched to the bank\'s row, never logged twice; a pending one becomes posted', () => {
+  const c = card({ nextDue: '2027-01-02', payments: [{ due: '2026-12-02', paidOn: '2026-11-27', amount: 200 }] });
+  const a = money.logCardPayment(c, RULE(c), row('2026-11-30', 200));
+  assert.equal(a.payments.length, 1);
+  assert.equal(a.payments[0].tx.key, 'dc|2026-11-30200');
+  assert.equal(a.payments[0].amount, 200, 'her amount');
+  assert.equal(a.nextDue, '2027-01-02');
+  const p = money.logCardPayment(card(), RULE(card()), row('2026-11-29', 180, { pending: true }));
+  const posted = money.logCardPayment(p, RULE(p), { day: '2026-11-30', amount: 180, tx: { key: 'dc|new', acct: 'dc', amount: 180, day: '2026-11-30' } });
+  assert.equal(posted.payments.length, 1);
+  assert.deepEqual(posted.payments[0].tx, { key: 'dc|new', acct: 'dc', amount: 180, day: '2026-11-30' });
+  assert.equal(money.logCardPayment(c, RULE(c), row('2026-11-01', 90)), null, 'older than her latest payment: an earlier one');
+});
+
+test('Money: a card\'s Mark paid asks how much, with Minimum, What you planned and All you owe', async () => {
+  const dc = { id: 'c1', table: 'accounts', data: { ...card(), nextDue: addDays(D, 2), plannedPayment: 150 } };
+  reset({ cards: [dc] });
+  st.bankSnap.accounts.push(A('dc', 'Discover ••4417', -1210.4));
+  st.bankLinks.dc = { acct: 'dc', to: 'card:c1' };
+  await moneyS.section.act('billPaid', { dataset: { id: 'c1' } });
+  assert.equal(st.bpay.pad, '', 'nothing filled in');
+  let h = moneyS.billPayHtml();
+  assert.match(h, /How much did you pay\?/);
+  assert.match(h, /data-act="bpAmt" data-v="35"[^>]*>Minimum \$35\.00/);
+  assert.match(h, /data-act="bpAmt" data-v="150"[^>]*>What you planned \$150\.00/);
+  assert.match(h, /data-act="bpAmt" data-v="1210\.4"[^>]*>All you owe \$1,210\.40/);
+  assert.match(h, /data-act="bpSave" disabled>/);
+  await moneyS.section.act('bpAmt', { dataset: { v: '1210.4' } });
+  h = moneyS.billPayHtml();
+  assert.match(h, /\$1,210\.40<\/div>/);
+  assert.match(h, /data-act="bpSave" >Save/);
+  await moneyS.section.act('bpSave', { dataset: {} });
+  assert.equal(dc.data.payments[0].amount, 1210.4);
+});
+
+test('after a bank check, a card payment she didn\'t mark is logged and shows "from your bank"', async () => {
+  const dc = { id: 'c1', table: 'accounts', data: { ...card(), nextDue: addDays(D, 2) } };
+  reset({ cards: [dc] });
+  st.bankSnap.accounts.push(A('dc', 'Discover ••4417', -900, [tx('p', 310, 'INTERNET PAYMENT THANK YOU', addDays(D, -1)), tx('r', 20, 'AMAZON REFUND', D)]));
+  st.bankLinks.dc = { acct: 'dc', to: 'card:c1' };
+  await moneyS.autoCardPayments();
+  assert.equal(dc.data.payments.length, 1);
+  assert.equal(dc.data.payments[0].amount, 310);
+  assert.ok(dc.data.nextDue > addDays(D, 2), 'on to the next due date');
+  assert.equal(dc.data.payments[0].auto, true);
+  st.paidOpen = { main: true };
+  assert.match(moneyS.moneyHtml(), /\$310\.00 from your bank/);
+  st.helper = true; dc.data.payments = [];
+  await moneyS.autoCardPayments();
+  assert.equal(dc.data.payments.length, 0, 'never on a helper\'s phone');
+});

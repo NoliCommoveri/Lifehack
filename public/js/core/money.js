@@ -15,7 +15,7 @@
 // so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
 // the payments, never stored. Marking paid adds a payment and moves nextDue forward.
-import { addDays, parseISO, toISO, daysInMonth } from './dates.js';
+import { addDays, daysBetween, parseISO, toISO, daysInMonth } from './dates.js';
 import { nextAfter } from './recurrence.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -53,7 +53,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
   ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx) })).slice(-36);
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
 
 export function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -160,6 +160,34 @@ export function markPaid(record, rule, paidOn, amount, extra = {}) {
   return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
+// A card payment her card's own bank account shows (Jen, Dec 1: "if she doesn't mark it through
+// bills, log it from the payment row"). row: { day, amount (dollars paid), tx (as kept on a payment) }.
+// Returns the card's new record, or null when nothing changes:
+// - a row already kept on a payment: nothing;
+// - a pending row kept before, now posted (same account, within $1, within 10 days): the payment
+//   keeps the posted row instead, and the bank's amount when Lifehack logged it;
+// - a payment she marked with no bank row, within 10 days: it keeps this row, and her amount;
+// - a row more than 10 days before her latest payment: nothing (it's an older payment);
+// - otherwise it's logged, marked auto. Paid on or before the due date her latest payment was for,
+//   it's more toward that bill and the due date stays; after it, it pays the next bill.
+export const CARD_MATCH_DAYS = 10;
+export function logCardPayment(record, rule, { day, amount, tx }) {
+  const list = record.payments || [], near = (p) => Math.abs(daysBetween(p.paidOn, day)) <= CARD_MATCH_DAYS;
+  if (list.some((p) => p.tx?.key === tx.key)) return null;
+  const set = (i, patch) => ({ ...record, payments: list.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  if (wasPending >= 0) return set(wasPending, { ...cleanTx(tx), ...(list[wasPending].auto ? { amount: round2(amount) } : {}) });
+  const hers = list.findIndex((p) => !p.tx && !p.check && near(p));
+  if (hers >= 0) return set(hers, cleanTx(tx));
+  const latest = list.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
+  if (latest && day < addDays(latest, -CARD_MATCH_DAYS)) return null;
+  // On or before the due date her latest payment was for: more toward that bill. After it: the next bill.
+  const lastDue = list.reduce((m, p) => (p.due > m ? p.due : m), '');
+  if (lastDue && day <= lastDue) return { ...record, payments: [...list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }].slice(-36) };
+  const r = markPaid(record, rule, day, amount, { tx });
+  r.payments[r.payments.length - 1].auto = true;
+  return r;
+}
 // Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
 export const PICK_BACK = 10;
 // The charge she picked for a payment marked paid online: kept on that payment, so it's never

@@ -71,6 +71,19 @@ export function nameMatches(name, desc) {
   const line = squash(desc);
   return words.every((w) => line.includes(w));
 }
+// A payment on a card's own account (Jen, Dec 1): money in that the card company calls a payment.
+// A refund, a return, a reward or other credit isn't one.
+const CARD_PAY = /PAYMENT|PYMT|\bPMT\b|THANK ?YOU|AUTO ?PAY|AUTOMATIC PAY|E-?PAY/i;
+const NOT_CARD_PAY = /REFUND|RETURN|REVERSAL|ADJUSTMENT|REWARD|CASH ?BACK|STATEMENT CREDIT|\bINTEREST\b|\bFEE\b|DISPUTE/i;
+export const isCardPayment = (desc) => CARD_PAY.test(String(desc || '')) && !NOT_CARD_PAY.test(String(desc || ''));
+// The payments one bank card account shows, oldest first: { day, amount, tx } for logCardPayment.
+export function cardPaymentRows(snap, acct, { tz } = {}) {
+  const a = snap?.accounts.find((x) => x.id === acct);
+  if (!a) return [];
+  return a.tx.filter((t) => t.amount > 0 && isCardPayment(t.desc))
+    .map((t) => { const day = txDay(t, tz); return { day, amount: r2(t.amount), tx: { key: a.id + '|' + t.id, acct: a.id, amount: r2(t.amount), day, ...(t.pending ? { pending: true } : {}) } }; })
+    .sort((x, y) => x.day.localeCompare(y.day));
+}
 // The words to look for next time, from a charge she picked: its cleaned name, in capitals.
 export function statementGuess(desc) {
   const c = cleanDescription(desc, { known: false });
