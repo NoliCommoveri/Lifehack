@@ -44,11 +44,11 @@ function reset(patch = {}) {
   });
 }
 
-test('Money has a wide My money places tile with how many of each', () => {
+test('Money has a purple My money places tile, next to Tithes, with how many of each', () => {
   reset();
   const h = money.moneyHtml();
   // 4 bank accounts in the list + Wells Fargo, a paycheck account not connected; 2 cards + Visa her bank found; 2 envelopes.
-  assert.match(h, /data-to="places" style="grid-column:1\/-1"[\s\S]*My money places[\s\S]*5 accounts · 3 cards · 2 envelopes/);
+  assert.match(h, /Tithes[\s\S]*class="tile t-purple" data-act="go" data-to="places">[\s\S]*My money places[\s\S]*5 accounts · 3 cards · 2 envelopes/);
 });
 
 test('The list: paycheck accounts first, then second tithe, then the rest, labels folded; cards; envelopes', () => {

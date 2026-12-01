@@ -12,6 +12,7 @@ import { busy, esc, poll, render, serverError, set, sixDigits, st, stopPoll, toa
 import { afterUnlock, syncNow } from './session.js';
 import { scanQr } from '../qr.js';
 import { withMenu } from './ui.js';
+import { pickFile, sheetInFile } from './files.js';
 // ---------- setup ----------
 // setupMode 'new': this phone starts her household. 'join': it was paired or restored,
 // and already holds the household key in memory (st.join) while she picks a PIN.
@@ -228,13 +229,31 @@ export function removeSheetHtml() {
   return `<main class="screen"><h2>Scan your recovery sheet once</h2>
     <p>Removing ${esc(name)} locks your information with a new key. Your recovery sheet has to open the new key too, so scan it now. You only do this once.</p>
     ${sheetInput()}
+    ${savedSheetHtml()}
     <button class="btn main" data-act="removeSheetGo">Remove ${esc(name)}</button>
     <button class="btn2" data-act="go" data-to="devices">Cancel</button></main>`;
 }
+// Her sheet may be only a file on her phone, never printed (Jen, Dec 1): it can be opened from
+// this phone's files, or from another device's screen, and once it works she's offered a printed
+// copy of the same sheet. Can't find it: a new sheet.
+function savedSheetHtml() {
+  return `<button class="btn2" data-act="sheetFile">Open my sheet saved on this phone</button>
+    <p class="small muted">Saved on another phone or a computer? Open it there, and scan its QR code with this phone.</p>`;
+}
 export function testSheetHtml() {
+  if (st.sheetWorks) {
+    return `<main class="screen"><section class="card stack"><p class="ok" style="margin:0"><strong>Your sheet works.</strong></p>
+      <p>Print a copy for your file drawer, and give Jen a copy. A sheet saved only on this phone is lost if the phone is.</p>
+      <p class="small muted">It's the same sheet, so the one you saved still works.</p></section>
+      <button class="btn main" data-act="sheetCopy">Print this sheet</button>
+      <button class="btn2" data-act="go" data-to="settings">Done</button></main>`;
+  }
   return `<main class="screen"><p>This checks that your sheet still opens Lifehack. It doesn't change anything.</p>
     ${sheetInput()}
-    <button class="btn main" data-act="testSheet">Test my sheet</button></main>`;
+    ${savedSheetHtml()}
+    <button class="btn main" data-act="testSheet">Test my sheet</button>
+    <p class="small muted">Can't find your sheet? Print a new one. Your old sheet stops working.</p>
+    <button class="btn2" data-act="newRecovery">Print a new recovery sheet</button></main>`;
 }
 export function recoveryHtml() {
   const groups = st.recoveryText.split(' ').map((g) => `<span>${esc(g)}</span>`).join('');
@@ -243,9 +262,9 @@ export function recoveryHtml() {
       ${qrSvg(account.sheetQrText(st.recoveryText), 'Recovery key as a QR code')}
       <p class="small center">A new phone can scan this QR code instead of typing the letters.</p>
       <p class="small">Printed ${esc(longDate(today()))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
-    <p class="small muted noprint">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
+    ${st.sheetCopy ? '' : '<p class="small muted noprint">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>'}
     <button class="btn main noprint" data-act="print">Print this sheet</button>
-    <button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button></main>`;
+    ${st.sheetCopy ? '<button class="btn2 noprint" data-act="sheetCopyDone">Done</button>' : '<button class="btn2 noprint" data-act="recoveryDone">I printed it or wrote it down</button>'}</main>`;
 }
 
 // Taps handled by name. The router looks a tap up here before asking `act`.
@@ -298,9 +317,20 @@ const taps = {
     const text = await scanQr(b.dataset.for === 'rk' ? 'Point the camera at the QR code on your recovery sheet.' : 'Point the camera at the QR code on your other phone.');
     if (!text) return;
     if (b.dataset.for === 'code') st.codeText = /#pair=([A-Za-z0-9]+)/.exec(text)?.[1] || text;
-    else { try { st.rkText = account.readSheet(text) && text.replace(/^LIFEHACK-RECOVERY:/, '').match(/.{1,4}/g).join(' '); } catch { return set({ msg: "That QR code isn't a Lifehack recovery sheet." }); } }
+    else { try { st.rkText = account.sheetText(text); } catch { return set({ msg: "That QR code isn't a Lifehack recovery sheet." }); } }
     return set({ msg: '' });
   },
+  // The sheet saved in this phone's files: a PDF or a picture (Jen, Dec 1).
+  sheetFile: async (b, act) => {
+    const file = await pickFile('application/pdf,image/*');
+    if (!file) return;
+    try { st.rkText = account.sheetText(await busy(() => sheetInFile(file))); return set({ msg: '' }); }
+    catch { return set({ msg: "Lifehack couldn't find your sheet in that file. Try another file, or type the letters and numbers.", msgOk: false }); }
+  },
+  sheetTestOpen: async (b, act) => set({ screen: 'testSheet', sheetWorks: false, rkText: '', msg: '' }),
+  // A printed copy of the sheet that just worked: the same key, so her saved one keeps working.
+  sheetCopy: async (b, act) => set({ screen: 'recovery', recoveryText: account.sheetText(st.rkText), sheetCopy: true }),
+  sheetCopyDone: async (b, act) => set({ screen: 'settings', recoveryText: '', sheetCopy: false, sheetWorks: false, rkText: '', msg: '' }),
   claim: async (b, act) => {
     try {
       await busy(() => account.claimInvite(st.codeText));
@@ -349,7 +379,7 @@ const taps = {
   testSheet: async (b, act) => {
     try {
       const ok = await busy(() => account.testSheet(st.rkText, st.key));
-      return set(ok ? { msg: 'Your sheet works. Keep it somewhere safe.', msgOk: true } : { msg: "That sheet doesn't open Lifehack. If it's an older sheet, print a new one from Settings.", msgOk: false });
+      return set(ok ? { sheetWorks: true, sheetCheck: false, msg: '' } : { msg: "That sheet doesn't open Lifehack. If it's an older sheet, print a new one from Settings.", msgOk: false });
     } catch (err) { return set({ msg: err.code ? serverError(err) : err.message, msgOk: false }); }
   },
   newRecovery: async (b, act) => {
@@ -357,7 +387,7 @@ const taps = {
     if (!confirm('Printing a new sheet makes your old sheet stop working. Continue?')) return;
     try {
       const text = await busy(() => account.newSheet(st.key));
-      return set({ screen: 'recovery', recoveryText: text, sheetReprint: true, sheetBack: 'settings' });
+      return set({ screen: 'recovery', recoveryText: text, sheetReprint: true, sheetBack: 'settings', sheetCopy: false, sheetCheck: false });
     } catch (err) { return toast("Couldn't make a new sheet right now. Your old sheet still works. " + serverError(err)); }
   },
 };

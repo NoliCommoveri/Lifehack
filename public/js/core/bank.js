@@ -221,7 +221,10 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
     banks: [...top, ...groups.flatMap((g) => g.list)], top, groups,
     cards: cardList, owing: cardList.filter((x) => !isZero(x.balance)), noBalance: cardList.filter((x) => isZero(x.balance)),
     hidden: all.filter((x) => x.hidden),
-    inBank: sum(banks), owed: sum(cardList), problems: shown.filter((x) => x.problem).length,
+    // Accounts under Retirement aren't money she can spend: In the bank leaves them out, and
+    // they're added up on their own (null when she has none; Jen, Dec 1).
+    inBank: sum(banks.filter((x) => x.group !== 'Retirement')), retirement: banks.some((x) => x.group === 'Retirement') ? sum(banks.filter((x) => x.group === 'Retirement')) : null,
+    owed: sum(cardList), problems: shown.filter((x) => x.problem).length,
     unmatched: all.filter((x) => !x.hidden && !x.link?.to), // asked once: "Which of your accounts is this?"
     tithe: banks.find((x) => x.role === 'tithe') || null,
     tithes: banks.filter((x) => x.role === 'tithe'), // every account she marked second tithe

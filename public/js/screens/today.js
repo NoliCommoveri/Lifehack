@@ -33,6 +33,7 @@ export function todayHtml() {
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
     ${installCardHtml()}
+    ${sheetCheckHtml()}
     ${st.helper ? herSummaryHtml() : ''}
     ${newTitheYearHtml()}
     ${askHtml(iso)}
@@ -50,6 +51,13 @@ export function todayHtml() {
     </div>
     ${bibleBarHtml()}
   </main>`;
+}
+// Check your recovery sheet once (Jen, Dec 1): her phones only, until any one of them has.
+function sheetCheckHtml() {
+  if (!st.sheetCheck || st.helper) return '';
+  return `<section class="card note stack"><strong>Check your recovery sheet once</strong>
+    <div>If every phone is lost, it's the only way back to your information. Checking it once keeps it working when you remove a phone.</div>
+    <button class="btn main" data-act="sheetTestOpen">Check my sheet</button></section>`;
 }
 // Today's Health card: her last reading, and a refill coming up.
 function healthCardHtml() {

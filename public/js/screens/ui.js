@@ -26,7 +26,7 @@ export const ST_START = { ...st }; // as the app opens: locking goes back to thi
 
 // The router (app.js) fills this in: how to draw the screen she's on, which bottom tab it's
 // under, and every section, in the order they load.
-export const router = { draw: () => '', tab: () => null, sections: [] };
+export const router = { draw: () => '', tab: () => null, overlay: () => '', sections: [] };
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 export const set = (patch) => {
@@ -96,7 +96,7 @@ export function withMenu(title, ic, inner, backTo) {
 export const shortDay = shortDate;
 export function render() {
   const focusAct = document.activeElement?.dataset?.act;
-  root.innerHTML = router.draw();
+  root.innerHTML = router.draw() + (router.overlay?.() || '');
   if (st.undo && store.isUnlocked()) root.insertAdjacentHTML('beforeend', `<div class="undo" role="status"><span>${esc(st.undo.text)}</span><button data-act="undo">Undo</button></div>`);
   if (focusAct) root.querySelector(`[data-act="${focusAct}"]`)?.focus();
 }

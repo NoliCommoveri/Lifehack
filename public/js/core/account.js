@@ -99,7 +99,7 @@ export async function restoreFromSheet(text) {
   const ring = await openRing({ key, version, householdId: out.householdId, chain });
   // This is the sheet that works now: its lock-only key goes to the server (step 9).
   await api('/api/recovery/lock', { method: 'POST', token: out.token, body: {
-    sheetLock: await lockFor(key, version, bytes, out.recoveryWrap), recoveryAuth: await c.recoveryAuth(bytes) } }).catch(() => {});
+    sheetLock: await lockFor(key, version, bytes, out.recoveryWrap), recoveryAuth: await c.recoveryAuth(bytes) } }).then(() => setMeta(SHEET_CHECKED, true)).catch(() => {});
   return { ring, deviceKeys, recoveryWrap: out.recoveryWrap, recoveryVersion: version, chain,
     login: { token: out.token, householdId: out.householdId, deviceId: out.deviceId, kind: 'owner' } };
 }
@@ -154,7 +154,7 @@ export async function testSheet(text, ring) {
   const token = await getMeta('token');
   if (token && !(await isHelper())) {
     await api('/api/recovery/lock', { method: 'POST', token, body: {
-      sheetLock: await lockFor(ring.keys.get(r.version), r.version, bytes, r.recoveryWrap), recoveryAuth: await c.recoveryAuth(bytes) } }).catch(() => {});
+      sheetLock: await lockFor(ring.keys.get(r.version), r.version, bytes, r.recoveryWrap), recoveryAuth: await c.recoveryAuth(bytes) } }).then(() => setMeta(SHEET_CHECKED, true)).catch(() => {});
   }
   return true;
 }
@@ -174,6 +174,7 @@ export async function newSheet(ring) {
   if (token) {
     await api('/api/recovery', { method: 'POST', token, body: { recoveryWrap, recoveryAuth: await c.recoveryAuth(bytes), keyVersion: ring.version,
       sheetLock: await lockFor(ringKey(ring), ring.version, bytes, recoveryWrap) } });
+    await setMeta(SHEET_CHECKED, true);
   }
   await setMeta('recoveryWrap', recoveryWrap); await setMeta('recoveryVersion', ring.version);
   return text;
@@ -215,6 +216,25 @@ async function trustedSheetLock(ring, k) {
   if (!l || l.v !== ring.version || k.keyVersion !== ring.version || !ring.keys.has(l.v)) return '';
   try { return (await c.openSheetLock(ring.keys.get(l.v), l.seal, l.v, k.recoveryWrap)) === l.lockKey ? l.lockKey : ''; } catch { return ''; }
 }
+
+// Check your recovery sheet once (Jen, Dec 1). Her household was set up before the lock-only
+// key existed, so the server has none until a sheet is checked on any one of her phones; until
+// then Remove has to ask for the sheet. The key can only come from the sheet itself (nothing on
+// a phone or the server holds it), so Today asks her to check it, on her phones only. Once any
+// phone has, every phone sees the server's copy and the card goes. A phone that hasn't picked up
+// a newer key yet, or no signal, never shows it.
+const SHEET_CHECKED = 'sheetChecked';
+export async function sheetNeedsCheck(ring) {
+  const token = await getMeta('token');
+  if (!token || (await isHelper()) || (await getMeta(SHEET_CHECKED))) return false;
+  ring = asRing(ring);
+  const k = await api('/api/keys', { token });
+  if (k.keyVersion !== ring.version) return false;
+  if (await trustedSheetLock(ring, k)) { await setMeta(SHEET_CHECKED, true); return false; }
+  return true;
+}
+// The sheet in its 13 groups, from what she typed, scanned or opened.
+export const sheetText = (text) => c.formatRecoveryKey(readSheet(text));
 
 // ---------- pairing: the new device ----------
 export async function claimInvite(code) {
@@ -324,6 +344,7 @@ export async function removeDevice(id, { sheetText = '' } = {}) {
         deviceId: id, keyVersion: n, wraps, chain, recoveryWrap: w, sheetLock: await lockFor(key, n, lockKey, recoveryWrap), ...(recoveryAuth ? { recoveryAuth } : {}),
       } });
       await adoptKey(key, n, { chain: { [n]: chain }, recoveryWrap: out.recoveryWrap });
+      await setMeta(SHEET_CHECKED, true);
       return out;
     } catch (e) {
       // Another phone re-keyed or added a phone at the same moment: start again from the newest key.

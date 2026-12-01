@@ -88,3 +88,22 @@ function mergeSlot(b, o, t, path, known) {
   if (t === GONE) return known && b !== GONE && same(b, o) ? GONE : o;   // the other phone deleted it
   return merge3(b === GONE ? undefined : b, o, t, path, known);
 }
+
+// A change saved by an older version of the app (Jen, Dec 1): that version rebuilt the record
+// from the fields it knew, so a field a newer version added is missing from it, not deleted.
+// Each one missing is put back from the version it started from, in lists item by item too
+// (payments by due date, anything with an id), before the merge.
+export function fillMissing(ours, base, path = []) {
+  if (isObj(ours) && isObj(base)) {
+    const out = { ...ours };
+    for (const k of Object.keys(base)) out[k] = k in ours ? fillMissing(ours[k], base[k], [...path, k]) : base[k];
+    return out;
+  }
+  if (Array.isArray(ours) && Array.isArray(base)) {
+    const key = keyOf(path, [...ours, ...base]);
+    if (!key) return ours;
+    const was = new Map(base.map((x) => [key(x), x]));
+    return ours.map((x) => (was.has(key(x)) ? fillMissing(x, was.get(key(x)), [...path, key(x)]) : x));
+  }
+  return ours;
+}

@@ -8,6 +8,7 @@ import { applyPending } from '../worker/src/migrate.js';
 import { phone } from './fake-dexie.js';
 import { createClock } from '../public/js/core/hlc.js';
 import { newHouseholdKey, encryptRecord } from '../public/js/core/crypto.js';
+import { APP_VERSION } from '../public/js/config.js';
 
 async function household() {
   const env = { DB: fakeD1(), SETUP_SECRET: 's3cret', ALLOWED_ORIGIN: 'https://lifehack.immotus.app' };
@@ -61,26 +62,29 @@ test('step 2: a phone opened again keeps stamping after the newest edit it has, 
 test('step 2: the server sends back the version it kept for an edit it turns down', async () => {
   const h = await household();
   const send = async (changes) => (await globalThis.fetch('/api/sync', { method: 'POST', headers: { Authorization: `Bearer ${h.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cursor: 0, changes }) })).json();
+    body: JSON.stringify({ cursor: 0, changes, appVersion: APP_VERSION }) })).json();
   await send([{ id: 'event-bbbbbbbb', hlc: `${Date.now() + 300000}-00000-fast`, ct: 'v1.fromfast' }]);
   const out = await send([{ id: 'event-bbbbbbbb', hlc: `${Date.now()}-00000-slow`, ct: 'v1.fromslow' }]);
   assert.deepEqual(out.rejected.map((r) => [r.id, r.ct]), [['event-bbbbbbbb', 'v1.fromfast']]);
 });
 
-test('step 2: a phone whose edit was turned down shows the version the server kept', async () => {
+test('step 2 (Dec 1): an edit turned down is merged with the version the server kept; neither is lost', async () => {
   const h = await household();
   const fast = await h.open('fast', () => Date.now() + 5 * 60 * 1000);
   const slow = await h.open('slow');
-  await slow.put('events', { title: 'Old' }, { id: 'event-bbbbbbbb' });
+  await slow.put('events', { title: 'Old', time: '09:00', note: '' }, { id: 'event-bbbbbbbb' });
   await h.sync(slow);
   await h.sync(fast);
-  await fast.put('events', { title: 'From the fast phone' }, { id: 'event-bbbbbbbb' });
+  await fast.put('events', { title: 'From the fast phone', time: '09:00', note: '' }, { id: 'event-bbbbbbbb' });
   await h.sync(fast);
-  // The slow phone edits before it has seen that change; its stamp is older, so the server keeps the other.
-  await slow.put('events', { title: 'From the slow phone' }, { id: 'event-bbbbbbbb' });
+  // The slow phone edits before it has seen that change; its stamp is older, so the server turns it
+  // down. Before Dec 1 the slow phone's whole edit was dropped; now the two are merged.
+  await slow.put('events', { title: 'Old', time: '10:30', note: 'Bring the card' }, { id: 'event-bbbbbbbb' });
   const out = await h.sync(slow);
-  assert.equal((await slow.get('event-bbbbbbbb')).data.title, 'From the fast phone');
+  assert.deepEqual((await slow.get('event-bbbbbbbb')).data, { title: 'From the fast phone', time: '10:30', note: 'Bring the card' });
   assert.ok(out.pulled >= 1, 'counted as a change, so the screens reload');
+  await h.sync(fast);
+  assert.deepEqual((await fast.get('event-bbbbbbbb')).data, { title: 'From the fast phone', time: '10:30', note: 'Bring the card' }, 'the same on both');
 });
 
 test('step 3: a record over 64 KB is set aside and everything else keeps syncing', async () => {
@@ -107,7 +111,7 @@ test("step 3: a record that won't open is set aside, not a reason to stop syncin
   // A record locked with a key this phone doesn't have (as right after a re-key, Session 2).
   const other = await newHouseholdKey();
   await globalThis.fetch('/api/sync', { method: 'POST', headers: { Authorization: `Bearer ${h.token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cursor: 0, changes: [{ id: 'event-eeeeeeee', hlc: `${Date.now()}-00000-zz`, ct: await encryptRecord(other, { table: 'events', date: '', data: {} }, 'event-eeeeeeee') }] }) });
+    body: JSON.stringify({ cursor: 0, appVersion: APP_VERSION, changes: [{ id: 'event-eeeeeeee', hlc: `${Date.now()}-00000-zz`, ct: await encryptRecord(other, { table: 'events', date: '', data: {} }, 'event-eeeeeeee') }] }) });
   const b = await h.open('b');
   const out = await h.sync(b);
   assert.equal((await b.get('event-dddddddd')).data.title, 'Before');

@@ -5,14 +5,14 @@
 //   copy, offline or not, so it never shows half of an old version and half of a new one.
 // - Any change to any file makes a new VERSION (tools/build-sw.mjs), so Chrome finds a new
 //   service worker, copies the new version in the background and keeps it waiting. Today shows
-//   "New version ready · Update"; tapping Update (her tap only) switches over and reopens
-//   Lifehack. If she closes Lifehack instead, the next time she opens it is the new version.
+//   (Dec 1) starts it as soon as it's copied: a locked Lifehack reopens in it, an open one shows
+//   "Lifehack needs to update" with only Update now, and an older one is reopened in it.
 // - Her information never goes through here: /api/ (sync, pairing, balances) always goes to the
 //   server, and nothing she saves is ever in this copy.
 // - The photo and PDF readers (BIG) are copied the first time she uses them and kept through
 //   updates until the file itself changes.
 // ---- made by tools/build-sw.mjs: do not edit by hand ----
-const VERSION = '0.45.0-7b30028df5';
+const VERSION = '0.46.0-5e2862aa07';
 const FILES = [ "/check", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/", "/js/app.js", "/js/check.js", "/js/config.js", "/js/core/account.js", "/js/core/activity.js", "/js/core/addflow.js", "/js/core/bank.js", "/js/core/bible.js", "/js/core/birthdays.js", "/js/core/car.js", "/js/core/cash.js", "/js/core/checks.js", "/js/core/collection.js", "/js/core/contacts.js", "/js/core/crypto.js", "/js/core/datause.js", "/js/core/dates.js", "/js/core/desserts.js", "/js/core/events.js", "/js/core/expenses.js", "/js/core/feel.js", "/js/core/grocery.js", "/js/core/hlc.js", "/js/core/holydays.js", "/js/core/invite.js", "/js/core/keyring.js", "/js/core/labs.js", "/js/core/meds.js", "/js/core/merge.js", "/js/core/money.js", "/js/core/moves.js", "/js/core/pay.js", "/js/core/photos.js", "/js/core/pto.js", "/js/core/purchases.js", "/js/core/recipes.js", "/js/core/recurrence.js", "/js/core/redraw.js", "/js/core/reminders.js", "/js/core/store.js", "/js/core/study.js", "/js/core/sugar.js", "/js/core/sunset.js", "/js/core/tithes.js", "/js/core/unlock.js", "/js/core/visits.js", "/js/core/weight.js", "/js/core/whichcard.js", "/js/core/work.js", "/js/icons.js", "/js/qr.js", "/js/screens/balances.js", "/js/screens/buyview.js", "/js/screens/calendar.js", "/js/screens/car.js", "/js/screens/cardview.js", "/js/screens/carview.js", "/js/screens/cash.js", "/js/screens/collection.js", "/js/screens/contacts.js", "/js/screens/files.js", "/js/screens/food.js", "/js/screens/health.js", "/js/screens/healthview.js", "/js/screens/install.js", "/js/screens/money.js", "/js/screens/places.js", "/js/screens/purchases.js", "/js/screens/records.js", "/js/screens/session.js", "/js/screens/settings.js", "/js/screens/setup.js", "/js/screens/study.js", "/js/screens/studyview.js", "/js/screens/tithes.js", "/js/screens/today.js", "/js/screens/ui.js", "/js/screens/wellness.js", "/js/screens/work.js", "/js/screens/workview.js", "/manifest.webmanifest", "/theme.css", "/vendor/dexie.min.js", "/vendor/fonts/atkinson-hyperlegible-latin-400-normal.woff2", "/vendor/fonts/atkinson-hyperlegible-latin-700-normal.woff2", "/vendor/qrcode.js" ];
 const BIG = { "/js/core/cogwa.js": "d70458f7c757", "/js/core/fi.js": "cd694fb7afb1", "/vendor/pdfjs/pdf.min.mjs": "27fc2a057a00", "/vendor/pdfjs/pdf.worker.min.mjs": "1baa1844c89c", "/vendor/tesseract/eng.traineddata": "5dc5d8d640a2", "/vendor/tesseract/tesseract-core-lstm.wasm.js": "8f04aa0cc81e", "/vendor/tesseract/tesseract-core-simd-lstm.wasm.js": "ce20eda9533c", "/vendor/tesseract/tesseract.esm.min.js": "2537be686335", "/vendor/tesseract/worker.min.js": "aca1229639fc" };
 // ---- end of the made part ----
@@ -28,15 +28,19 @@ self.addEventListener('install', (e) => {
     // A phone that had no copy yet (the first install, or the reminders-only worker from before
     // the install) starts using this one right away. A phone with an older copy keeps it until
     // she taps Update or closes Lifehack.
-    const had = (await caches.keys()).some((k) => k.startsWith('lifehack-app-') && k !== APP);
+    // Since Dec 1 every new version starts as soon as it's copied, and any older Lifehack open on
+    // the phone is reopened in it (activate): an old version never keeps running, because it
+    // could drop what a newer one saved (Jen: a tablet opened after a month).
     const c = await caches.open(APP);
     await c.addAll(FILES.map((u) => new Request(u, { cache: 'reload' })));
-    if (!had) await self.skipWaiting();
+    await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (e) => {
+  let older = false;
   e.waitUntil((async () => {
+    older = (await caches.keys()).some((k) => k.startsWith('lifehack-app-') && k !== APP);
     for (const k of await caches.keys()) if (k.startsWith('lifehack-') && k !== APP && k !== KEEP) await caches.delete(k);
     // A reader file that changed in this version is fetched again the next time she uses it.
     const big = await caches.open(KEEP);
@@ -45,8 +49,25 @@ self.addEventListener('activate', (e) => {
       if (BIG[u.pathname] !== u.searchParams.get('v')) await big.delete(r);
     }
     await self.clients.claim();
-  })());
+  })().then(() => { if (older) reopenAll(); }));
 });
+
+// Each Lifehack open on the phone: a version that knows (Dec 1 on) answers and shows "Lifehack
+// needs to update" over everything, or reopens at once if it's locked; one that doesn't answer
+// (older) is reopened now, in the new version. Only once this version has started: a page can't
+// open through a version that's still starting, so reopening from inside activate would wait forever.
+async function reopenAll() {
+  for (const c of await self.clients.matchAll({ type: 'window' })) {
+    const ch = new MessageChannel();
+    const heard = await new Promise((done) => {
+      const t = setTimeout(() => done(false), 3000);
+      ch.port1.onmessage = () => { clearTimeout(t); done(true); };
+      try { c.postMessage({ type: 'newVersion' }, [ch.port2]); } catch { clearTimeout(t); done(false); }
+    });
+    ch.port1.close();
+    if (!heard) c.navigate(c.url).catch(() => {});
+  }
+}
 
 // Update, tapped on Today.
 self.addEventListener('message', (e) => {

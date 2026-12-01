@@ -9,7 +9,7 @@ import { ST_START, dropUndo, render, root, serverError, set, st } from './ui.js'
 import { BAD_INVITE, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
-import { startInstall } from './install.js';
+import { startInstall, needsUpdate, getUpdate, forceUpdate } from './install.js';
 import { router } from './ui.js';
 // ---------- start ----------
 export async function start() {
@@ -20,7 +20,12 @@ export async function start() {
   const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
   if (pairCode) history.replaceState(null, '', location.pathname);
   st.homeTz = await store.getMeta('homeTz');
-  if (await store.getMeta('setupDone')) return set({ screen: 'lock', prf: !!(await store.getMeta('prf')) });
+  if (await store.getMeta('setupDone')) {
+    // A newer Lifehack is out: it updates before she can unlock (Jen, Dec 1).
+    st.prf = !!(await store.getMeta('prf'));
+    if (await needsUpdate()) { getUpdate(); return set({ screen: 'updating' }); }
+    return set({ screen: 'lock' });
+  }
   if (await account.pendingPair()) return showJoinWait();
   if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
   // A setup link: check it now, so a wrong one stops her before she picks a PIN.
@@ -56,6 +61,8 @@ export async function afterUnlock(key) {
     const left = st.helper ? null : await store.getMeta('setupLeft');
     set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
   }
+  // Check your recovery sheet once (Jen, Dec 1): Today asks until any of her phones has.
+  if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.
   store.removeHeldFiles().catch(() => {});
   syncNow();
@@ -101,6 +108,9 @@ async function syncOnce() {
     await noteHeld(out.held || []);
   } catch (e) {
     st.syncError = e.message;
+    // The server has a newer Lifehack and turns this one's saves down: they wait here, and the
+    // update she can't skip comes up (Jen, Dec 1).
+    if (e.code === 'update_needed') { forceUpdate(); return; }
     if (e.code !== 'offline' && !/^Failed to fetch|NetworkError|Load failed/.test(e.message)) logProblem('Sync: ' + e.message);
   }
   if (!store.isUnlocked()) return;

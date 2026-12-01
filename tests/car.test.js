@@ -269,7 +269,10 @@ test('Reminders: on Today from the remind-me day with Done and Not now; on the c
 });
 
 test('Bills for the car: tick her bills; + Car insurance opens the bill form and comes back ticked', async () => {
-  reset({ bills: [{ id: 'b1', data: { name: 'Electric', amount: 118, nextDue: '2026-12-07', payments: [] } }, { id: 'b2', data: { name: 'Geico', amount: 412, nextDue: '2027-02-14', payments: [] } }] });
+  // Due dates from today, so the test doesn't start failing once a fixed date has passed (found Dec 1).
+  const ahead = (n) => { const d = new Date(T + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const geicoDue = ahead(72), shown = `${geicoDue.slice(5, 7)}/${geicoDue.slice(8, 10)}/${geicoDue.slice(0, 4)}`;
+  reset({ bills: [{ id: 'b1', data: { name: 'Electric', amount: 118, nextDue: ahead(3), payments: [] } }, { id: 'b2', data: { name: 'Geico', amount: 412, nextDue: geicoDue, payments: [] } }] });
   const id = await io.save('cars', null, cc.cleanCar({ name: 'My Corolla' }, T).car);
   st.carId = id;
   let h = view.carBillsHtml(io, view.carCx(io));
@@ -277,7 +280,7 @@ test('Bills for the car: tick her bills; + Car insurance opens the bill form and
   await tap('carBillTick', { id: 'b2' });
   assert.deepEqual(st.cars[0].data.billIds, ['b2']);
   assert.match(view.carPageHtml(io, view.carCx(io)), /Bills<\/span><span class="small">Geico/);
-  assert.match(view.carBillsHtml(io, view.carCx(io)), /Bills for My Corolla[\s\S]*Geico · <span class="money">\$412<\/span>[\s\S]*Due 02\/14\/2027[\s\S]*Which bills go with this car\?/);
+  assert.match(view.carBillsHtml(io, view.carCx(io)), new RegExp(`Bills for My Corolla[\\s\\S]*Geico · <span class="money">\\$412</span>[\\s\\S]*Due ${shown.replace(/\//g, '\\/')}[\\s\\S]*Which bills go with this car\\?`));
   await tap('carBillNew', { n: 'Car insurance' });
   assert.equal(st.screen, 'billEdit');
   assert.equal(st.bdraft.name, 'Car insurance');

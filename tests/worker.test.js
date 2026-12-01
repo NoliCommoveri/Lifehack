@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import worker from '../worker/src/index.js';
 import { fakeD1 } from './fake-d1.js';
 import { applyPending } from '../worker/src/migrate.js';
+import { APP_VERSION } from '../public/js/config.js';
+// The app sends its version with every sync and reminder list (the server turns an older app's saves down).
+const withVersion = (path, b) => (b && typeof b === 'object' && /^\/api\/(sync|reminders)$/.test(path) && !('appVersion' in b) ? { ...b, appVersion: APP_VERSION } : b);
+
 
 const ORIGIN = 'https://lifehack.immotus.app';
 function setup() {
@@ -14,7 +18,7 @@ function setup() {
     if (secret) headers['X-Setup-Secret'] = secret;
     await migrated;
     if (ip) headers['CF-Connecting-IP'] = ip;
-    const res = await worker.fetch(new Request('https://api.example' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
+    const res = await worker.fetch(new Request('https://api.example' + path, { method, headers, body: body ? JSON.stringify(withVersion(path, body)) : undefined }), env);
     return { status: res.status, data: await res.json(), headers: res.headers };
   };
   return { env, call };

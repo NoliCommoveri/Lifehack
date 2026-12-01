@@ -22,6 +22,7 @@ async function openApp(b) {
   await p.click('[data-act="setupNew"]'); await p.waitForTimeout(300);
   for (let r = 0; r < 2; r++) { for (let i = 0; i < 6; i++) { await p.click('[data-act="key"][data-k="1"]'); await p.waitForTimeout(80); } await p.waitForTimeout(700); }
   await p.waitForTimeout(2500);
+  p.sheet = (await p.innerText('.recovery')).split(/\s+/).join(' ');
   await p.click('[data-act="recoveryDone"]'); await p.waitForTimeout(800);
   return p;
 }
@@ -34,7 +35,9 @@ const WEIGHT = [w(122, 191.2), w(108, 190.4), w(94, 189.6), w(80, 188.8, 'After 
 const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, ['tired']), c('f3', 1, '19:40', 4, [], 'Dinner with Jen.'), c('f4', 2, '07:50', 2, ['nose', 'cold'], 'Stayed home from work.'), c('f5', 2, '14:30', 2, ['headache', 'else'], '', 'Sore throat'), c('f6', 3, '09:10', 1, ['cold', 'else', 'tired'], 'Called the doctor.', 'sore throat '), c('f7', 3, '20:00', 2, ['cold']), c('f8', 4, '08:30', 3, ['headache']), c('f9', 6, '10:00', 5, [], 'Sabbath services, saw everyone.'), c('f10', 9, '08:00', 4)];
 
 // New records get random ids on each side; those are left out.
-const norm = (h) => h.replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
+// prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -179,17 +182,52 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     for (const c of [{ id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
       { id: 'k2', data: { acct: 'wf', amount: 30, to: 'Joan next door', checkNo: '1043', written: '2026-12-02', note: 'Half the yard man', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
       { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|6', day: '2026-12-02', pending: false }, notTx: [] } }]) await store.put('checks', c.data, { id: c.id });
-    const links = { wf: { to: 'dep:b' }, ch: { to: 'dep:a' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' }, ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' }, dc: { to: 'card:b4', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'card:b6', auto: true }, ax: { to: 'card' }, ko: { to: 'card:b7', auto: true }, tg: { to: 'card' } };
+    const links = { wf: { to: 'dep:b' }, ch: { to: 'dep:a' }, tr: { to: 'tithe' }, al: { to: 'bank', group: 'Savings' }, rs: { to: 'bank', group: 'Savings' }, ws: { to: 'bank', group: 'Not in use' }, ft: { to: 'bank', group: 'Not in use' }, fd: { to: 'bank', group: 'Retirement' }, dc: { to: 'card:b4', auto: true }, co: { to: 'card', limit: 1000 }, ci: { to: 'card:b6', auto: true }, ax: { to: 'card' }, ko: { to: 'card:b7', auto: true }, tg: { to: 'card' } };
     for (const [acct, l] of Object.entries(links)) await store.put('bankLinks', { acct, hidden: false, ...l }, { id: await bank.linkId(acct) });
     const at = (ago) => Date.UTC(2026, 11, 4 - ago, 17);
     const accounts = BANKS.map((a) => ({ id: a.id, name: a.name, org: a.name.split(' ')[0], conn: 'C' + a.id, balanceDate: Date.now() - (a.stale || 0) * 86400000,
       balance: a.kind === 'card' ? -(a.posted ?? a.bal) : (a.posted ?? a.bal),
       tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], posted: at(t[0]), ...(t[3] ? { pending: true } : {}) })) }));
-    ui.st.bankSnap = { v: 1, fetchedAt: Date.now(), errors: [], accounts };
+    ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: [], accounts }; // 7:02 am, the prototype's last check
     ui.st.bankState = { connected: true, ready: true, status: 'ok' }; ui.st.bankAt = Date.now(); ui.st.synced = true;
     await ms.loadMoney(); await bal.loadLinks();
+    // The prototype's sample second tithe move (titheMoves in proto.js): $120 into Truist on 11/14,
+    // for the 11/13 paycheck. The app finds the Wells Fargo money out itself, as it does for her.
+    const tr = accounts.find((a) => a.id === 'tr'), into = tr.tx.find((t) => t.amount === 120 && new Date(t.posted).toISOString().slice(0, 10) === '2026-11-14');
+    if (into) {
+      const move = { payday: '2026-11-13', amount: 120, on: '2026-11-14', auto: true, tx: 'tr|' + into.id };
+      const out = bal.moveOutFor(move.tx);
+      await store.put('tithe_moves', out ? { ...move, txOut: out } : move, { id: 'tithe-move-2026-11-13', date: '2026-11-13' });
+      await (await import('/js/screens/tithes.js')).loadTithes();
+    }
     ui.render();
   }, { BANKS });
+  // ---- Money: Outstanding checks, the purple My money places tile, an account's big number (Jen, Dec 1) ----
+  await goWork('money');
+  const glanceLine = (p, label) => p.evaluate((label) => [...document.querySelectorAll('#app main .kv')].find((b) => b.querySelector('span')?.innerText === label)?.innerText || '', label);
+  for (const label of ['In the bank', 'Regular spending accounts', 'Outstanding checks', 'Retirement']) { const a = await glanceLine(app, label), q = await glanceLine(pr, label); checked++; const ok = a && a === q; console.log(ok ? `✓ Money at a glance: "${a.replace('\n', ' ')}"` : `✗ Money at a glance ${label}: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  { const order = (p) => p.evaluate(() => [...document.querySelectorAll('#app main .kv > span:first-child')].map((x) => x.innerText).filter((t) => /^(In the bank|Regular spending accounts|Outstanding checks)$/.test(t)).join(' > '));
+    const a = await order(app), q = await order(pr); checked++; const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; console.log(ok ? `✓ Order: ${a}` : `✗ Order: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); checked++; console.log(afterGone ? '✓ No "After outstanding checks" line' : '✗ "After outstanding checks" still shows'); if (!afterGone) diffs++; }
+  const placesTile = (p) => p.evaluate(() => { const t = document.querySelector('#app main .tile[data-to="places"], #app main .tile[data-go="places"]'); const prev = t?.previousElementSibling; return t ? `${t.className} | ${t.innerText.replace(/\n/g, ' ').replace(/ · \d+ envelopes?$/, '')} | top ${Math.round(t.getBoundingClientRect().top - prev.getBoundingClientRect().top)} | after ${prev.innerText.split('\n')[0]}` : ''; });
+  { const a = await placesTile(app), q = await placesTile(pr); checked++; const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); console.log(ok ? `✓ My money places tile: ${a}` : `✗ My money places tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
+  // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
+  // what each shows, word for word, and each button's look, is compared instead.
+  const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
+  const checkShown = async (name, shot) => { const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
+  await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
+  await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
+  for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
+  await tap('[data-act="ckSave"]'); await checkShown('Save with no account picked', 'ckadd-err');
+  await tap('[data-act="ckAcct"][data-acct="wf"]'); await checkShown('Wells Fargo checking picked', 'ckadd-wf');
+  await tap('[data-act="ckSave"]'); await check('Back on Outstanding checks with the new $25 check', { shot: 'checks1' });
+  await tap('[data-act="ckAdd"][data-back="checks"]'); await tap('[data-act="go"][data-to="checks"], [data-go="checks"]'); await check('Cancel comes back to Outstanding checks');
+  await tap('[data-act="ckPage"][data-id="k1"]'); await check('A check opened from Outstanding checks');
+  await tap('[data-act="ckClear"]'); await check('Back on Outstanding checks after Mark cleared', { shot: 'checks2' });
+  await goWork('balances'); await checkShown('Balances, Accounts', 'balances');
+  await goWork('places'); await tap('[data-act="placeBank"][data-id="wf"]'); await checkShown('Wells Fargo checking in My money places', 'placebank');
+  await goWork('places'); await tap('[data-act="placeBank"][data-id="tr"]'); await check('Truist savings in My money places (no checks)');
   await goWork('money');
   await tap('[data-act="wcOpen"]'); await check('Which card should I use? (empty)', { shot: 'wc0' });
   await fill('#wcAmt', '700'); await check('Which card: $700 somewhere else', { shot: 'wc1' });
@@ -230,6 +268,37 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
   { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
+  // ---- Check your recovery sheet once (Jen, Dec 1): Today's card, the test with her sheet saved
+  // on the phone, the printed copy of the same sheet, and Remove asking for it ----
+  await app.evaluate(async () => { globalThis.BarcodeDetector ||= class {}; const ui = await import('/js/screens/ui.js'); ui.st.sheetCheck = true; ui.render(); });
+  await goWork('today');
+  { const a = norm(await todayCard(app, 'sheetTestOpen')), q = norm(await todayCard(pr, 'sheetTestOpen')); checked++; const ok = a && a === q; console.log(ok ? '✓ Today: Check your recovery sheet once' : `✗ Today: sheet card\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/sheetcard-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcard-proto.png`, fullPage: true });
+  await app.evaluate(async () => { const ui = await import('/js/screens/ui.js'); ui.set({ screen: 'removeSheet', removing: { id: 'd2', name: 'Samsung Galaxy Tab' }, rkText: '', msg: '' }); });
+  await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'devRemove'; el.dataset.id = 'd2'; document.querySelector('#app').append(el); });
+  await pr.evaluate(() => { window.confirm = () => true; }); await (await pr.$('#app [data-act="devRemove"][data-id="d2"]')).dispatchEvent('click'); await pr.waitForTimeout(350);
+  await check('Remove a phone: scan your recovery sheet once', { shot: 'removesheet' });
+  await goWork('today');
+  await tap('[data-act="sheetTestOpen"]'); await check('Test my recovery sheet', { shot: 'sheettest' });
+  await fill('#rk', app.sheet); await tap('[data-act="testSheet"]'); await check('Test my recovery sheet: it works', { shot: 'sheetworks' });
+  { const gone = await app.evaluate(async () => !(await import('/js/screens/ui.js')).st.sheetCheck); checked++; console.log(gone ? "✓ Today's card goes once it works" : "✗ Today's card is still on"); if (!gone) diffs++; }
+  await tap('[data-act="sheetCopy"]');
+  { const strip = (h) => norm(h).replace(/<svg class="qr".*?<\/svg>|<div class="center muted small"[^>]*>QR code for a new phone to scan<\/div>/, '[QR]').replace(/Printed [^.]*\./, 'Printed [date].').replace(/<div class="recovery">.*?<\/div>/, '[the 13 groups]');
+    const a = await snap(app), q = await snap(pr); checked++; const ok = strip(a.main) === strip(q.main) && a.main.includes(app.sheet.split(' ')[0]);
+    console.log(ok ? '✓ Print this sheet: the same sheet, with Done' : `✗ Print this sheet\n   app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
+  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings'; console.log(ok ? '✓ Done goes back to Settings' : `✗ Done: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
+  await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
+  await goWork('settings');
+  await app.evaluate(async () => (await import('/js/screens/install.js')).forceUpdate());
+  await (await pr.$('[data-act="seeUpdate"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+  { const pop = (p) => p.evaluate(() => document.querySelector('.popwrap')?.outerHTML || ''); const a = norm(await pop(app)), q = norm(await pop(pr)); checked++; const ok = a && a === q;
+    console.log(ok ? '✓ Lifehack needs to update (popup)' : `✗ popup\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/popup-app.png` }); await pr.screenshot({ path: `${SHOTS}/popup-proto.png` }); }
+  { await both(async (p) => { await p.evaluate(() => document.querySelector('.menu [data-to="calendar"], .menu [data-go="calendar"]')?.click()); });
+    const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings';
+    console.log(ok ? '✓ a tap behind the popup does nothing, on both' : `✗ behind the popup: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

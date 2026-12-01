@@ -7,7 +7,7 @@ import { esc, render, set, st, toast } from './ui.js';
 import { logProblem } from './settings.js';
 import { withMenu } from './ui.js';
 // ---- files: a photo or a PDF, locked on the phone, sent when it can (Wi-Fi only by default) ----
-function pickFile(accept, capture) {
+export function pickFile(accept, capture) {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file'; input.accept = accept;
@@ -94,6 +94,39 @@ export async function pdfText(bytes) {
     for (const y of [...rows.keys()].sort((a, b) => b - a)) lines.push(rows.get(y).sort((a, b) => a.transform[4] - b.transform[4]).map((x) => x.str).join(' '));
   }
   return lines.join('\n');
+}
+// Her recovery sheet saved in this phone's files (Jen, Dec 1): a PDF saved from Print, or a
+// picture of it. Reads the QR code with Chrome's BarcodeDetector; a PDF's own letters and numbers
+// are the fallback. Resolves with what the sheet holds; nothing leaves the phone.
+export async function sheetInFile(file) {
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  const detector = 'BarcodeDetector' in globalThis ? new globalThis.BarcodeDetector({ formats: ['qr_code'] }) : null;
+  const qr = async (pic) => { try { return (await detector.detect(pic)).find((h) => h.rawValue)?.rawValue || ''; } catch { return ''; } };
+  if (!isPdf) {
+    if (!detector) throw new Error('NO_QR');
+    const hit = await qr(await createImageBitmap(file));
+    if (hit) return hit;
+    throw new Error('NO_QR');
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (detector) {
+    const lib = await pdfLib();
+    const doc = await lib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+    for (let i = 1; i <= Math.min(doc.numPages, 3); i++) {
+      const page = await doc.getPage(i), vp = page.getViewport({ scale: 3 });
+      const canvas = document.createElement('canvas');
+      canvas.width = vp.width; canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+      const hit = await qr(canvas);
+      if (hit) return hit;
+    }
+  }
+  const words = (await pdfText(bytes)).toUpperCase().match(/\b[0-9A-Z]{4}\b/g) || [];
+  for (let i = 0; i + 13 <= words.length; i++) {
+    const t = words.slice(i, i + 13).join(' ');
+    if (/^([0-9A-HJKMNP-TV-Z]{4} ){12}[0-9A-HJKMNP-TV-Z]{4}$/.test(t)) return t;
+  }
+  throw new Error('NO_QR');
 }
 // Reads a photo's words on the phone (tesseract.js, loaded only now).
 export async function photoText(blob) {

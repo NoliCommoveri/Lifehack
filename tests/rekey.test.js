@@ -366,3 +366,49 @@ test('step 10: the switch changes nothing if a phone was added, or a sheet print
   env.DB.batch = realBatch;
   await unchanged();
 });
+
+// Jen, Dec 1: her household was set up before the lock-only key and the sheet was never checked,
+// with Lifehack on several phones since. Nothing is lost; Today asks on her phones (not a
+// helper's) until any one of them checks the sheet, and then on none of them.
+test("Check your recovery sheet once: her phones ask until one checks it; nothing was at risk meanwhile", async (t) => {
+  const env = await server();
+  const later = timeTravel(t);
+  const { a, sheet } = await mom();
+  const tablet = await pair(a, 'owner');
+  const jen = await pair(a, 'helper', () => later(DAY + 60000));
+  await noLock(env);
+  // Several phones, no check: everything still syncs both ways and the sheet still restores it all.
+  await a.store.put('events', { title: 'Dentist' }, { id: 'event-dentist1' });
+  await a.sync();
+  await tablet.sync();
+  assert.equal((await tablet.store.get('event-dentist1')).data.title, 'Dentist');
+  await tablet.store.put('events', { title: 'Eye doctor' }, { id: 'event-eyedoc01' });
+  await tablet.sync();
+  await a.sync();
+  assert.equal((await a.store.get('event-eyedoc01')).data.title, 'Eye doctor');
+  const restored = await newPhone();
+  const j = await restored.account.restoreFromSheet(sheet);
+  await restored.open(j.ring);
+  await restored.unlock.setUpJoinedDevice({ ring: j.ring, pin: PIN, deviceKeys: j.deviceKeys, recoveryWrap: j.recoveryWrap, recoveryVersion: j.recoveryVersion, chain: j.chain });
+  await restored.account.finishJoin(j.login);
+  await restored.sync();
+  assert.equal((await restored.store.get('event-eyedoc01')).data.title, 'Eye doctor', 'the sheet brings it all back');
+  // The restore itself left the lock-only key, so the check is done: start again without it.
+  await noLock(env);
+  for (const p of [a, tablet, restored]) await p.store.setMeta('sheetChecked', null);
+  assert.equal(await a.account.sheetNeedsCheck(a.ring()), true, 'her phone asks');
+  assert.equal(await tablet.account.sheetNeedsCheck(tablet.ring()), true, 'her tablet asks');
+  assert.equal(await jen.account.sheetNeedsCheck(jen.ring()), false, "Jen's phone never asks");
+  // She checks it on the tablet: every phone stops asking, and Remove doesn't need the sheet.
+  assert.equal(await tablet.account.testSheet(sheet, tablet.ring()), true);
+  assert.equal(await tablet.account.sheetNeedsCheck(tablet.ring()), false);
+  assert.equal(await a.account.sheetNeedsCheck(a.ring()), false);
+  assert.equal(await a.store.getMeta('sheetChecked'), true, 'remembered, so it stops asking the server');
+  await a.account.removeDevice(await restored.id());
+  assert.equal(a.ring().version, 2);
+  // The printed copy is the same sheet: it still opens everything after the re-key.
+  assert.equal(a.account.sheetText(sheet.toLowerCase()), sheet);
+  const again = await newPhone();
+  const k = await again.account.restoreFromSheet(a.account.sheetText(sheet));
+  assert.deepEqual([...k.ring.keys.keys()].sort(), [1, 2]);
+});

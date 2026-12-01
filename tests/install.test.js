@@ -49,7 +49,7 @@ function chrome({ online = true } = {}) {
       delete: async (r) => m.delete(key(r)),
     };
   };
-  const state = { online, skipped: false, claimed: false };
+  const state = { online, skipped: false, claimed: false, windows: [] };
   async function net(r) {
     const u = typeof r === 'string' ? r : r.url;
     fetched.push(key(u));
@@ -60,7 +60,7 @@ function chrome({ online = true } = {}) {
     location: new URL('https://lifehack.immotus.app/sw.js'),
     addEventListener: (t, f) => { handlers[t] = f; },
     skipWaiting: async () => { state.skipped = true; },
-    clients: { claim: async () => { state.claimed = true; } },
+    clients: { claim: async () => { state.claimed = true; }, matchAll: async () => state.windows },
     registration: {},
   };
   const caches = {
@@ -102,19 +102,38 @@ test('her information and the prototype always go to the server, never the copy'
   assert.equal(await c.get('https://example.com/x.js'), null);
 });
 
-test('a new version waits for Update, then the old copy is removed', async () => {
+// Jen, Dec 1: no older Lifehack keeps running. A new version starts as soon as it's copied; a
+// Lifehack open on the phone that knows (Dec 1 on) is told, and shows the update she can't skip;
+// an older one, which can't answer, is reopened in the new version at once.
+const win = (answers) => {
+  const w = { url: 'https://lifehack.immotus.app/', told: 0, reopened: 0 };
+  w.postMessage = (m, [port]) => { if (m.type === 'newVersion') { w.told++; if (answers) port.postMessage('ok'); } };
+  w.navigate = async (u) => { w.reopened++; return w; };
+  return w;
+};
+test('a new version starts at once: an open new Lifehack is told, an older one is reopened in it', async () => {
   const c = chrome();
   await c.run('install'); await c.run('activate');
-  // The same phone sees a newer sw.js: it keeps the old copy until she taps Update.
   const d = chrome();
   for (const [n, m] of c.stores) d.stores.set(n.replace(/-app-.*/, '-app-0.0.1-old'), new Map(m));
+  const knows = win(true), old = win(false);
+  d.state.windows = [knows, old];
   await d.run('install');
-  assert.equal(d.state.skipped, false, 'never switches by itself while she is using it');
-  await d.run('message', { data: { type: 'update' } });
-  assert.ok(d.state.skipped, 'Update switches');
+  assert.ok(d.state.skipped, 'starts as soon as it is copied, without waiting for a tap');
   await d.run('activate');
+  await new Promise((r) => setTimeout(r, 3300)); // just after it has started: a page can't open through one still starting
   assert.deepEqual([...d.stores.keys()].filter((k) => k.includes('-app-')).length, 1, 'only the new copy is kept');
   assert.ok(d.state.claimed);
+  assert.equal(knows.told, 1); assert.equal(knows.reopened, 0, 'a version that knows shows the popup itself');
+  assert.equal(old.reopened, 1, 'an older version is reopened in the new one');
+});
+
+test('the very first copy reopens nothing', async () => {
+  const c = chrome();
+  const w = win(false);
+  c.state.windows = [w];
+  await c.run('install'); await c.run('activate');
+  assert.equal(w.told + w.reopened, 0);
 });
 
 test('the photo and PDF readers are kept after the first use, and only fetched again when they change', async () => {

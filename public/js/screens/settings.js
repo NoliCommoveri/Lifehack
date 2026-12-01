@@ -118,7 +118,7 @@ export function settingsHtml() {
     ${installSettingsHtml()}
     ${dataUseHtml()}
     <section class="card stack"><p class="label">Safety</p>
-      <button class="btn2" data-act="go" data-to="testSheet">Test my recovery sheet</button>
+      <button class="btn2" data-act="sheetTestOpen">Test my recovery sheet</button>
       ${st.helper ? '' : '<button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>'}
       <a class="btn2" href="check" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Check this phone</a>
       <button class="btn" data-act="lock">Lock Lifehack now</button></section>
@@ -135,12 +135,14 @@ export function remindersChanged() {
   remindTimer = setTimeout(() => uploadReminders().catch(() => {}), 1500);
 }
 export async function uploadReminders(force = false) {
-  if (!pushReady() || !store.isUnlocked()) return;
+  // Only from a phone that has pulled this session: the list replaces the household's, so a phone
+  // opened after a month must not send what it had then (Jen, Dec 1).
+  if (!pushReady() || !store.isUnlocked() || !store.hasPulled()) return;
   const tz = st.settings.home.timeZone;
   const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
-  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list } });
+  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list, appVersion: APP_VERSION } });
   await store.setMeta('remindersSent', sig);
 }
 const b64uToBytes = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));

@@ -10,6 +10,19 @@ import { getDeals, importRecipe, runDealSearch } from './grocery.js';
 import { lookupBook } from './book.js';
 import { bankState, connect as bankConnect, refresh as bankRefresh, disconnect as bankDisconnect, runBankChecks } from './bank.js';
 import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
+// The app and this Worker are one deploy, so this is the newest app there is (Jen, Dec 1).
+import { APP_VERSION } from '../../public/js/config.js';
+
+// An app older than this deploy may not know fields a newer one added, and its save functions
+// rebuild each record from the fields they know, so it would drop the rest. It can still read,
+// but its saves (and its reminder list) are turned down with update_needed until it updates; they
+// wait on the phone and go once it has (Jen, Dec 1: a tablet opened after a month).
+export function olderApp(v, now = APP_VERSION) {
+  if (typeof v !== 'string' || !/^\d+(\.\d+){0,3}$/.test(v)) return true;
+  const a = v.split('.').map(Number), b = now.split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0);
+  return false;
+}
 
 const MAX_CHANGES = 500;          // per push
 const PULL_LIMIT = 500;           // per pull page
@@ -38,6 +51,8 @@ export default {
       // answers 503 maintenance only while that runs or if it failed (then /ops shows why).
       const ready = env.DB ? await schemaReady(env.DB) : false;
       if (route === 'GET /api/health') res = json({ ok: true, sync: !!env.DB && ready, maintenance: !!env.DB && !ready });
+      // The newest app, so a phone can update before it opens (Jen, Dec 1). No sign-in, no data.
+      else if (route === 'GET /api/version') res = json({ version: APP_VERSION });
       else if (!env.DB) res = json({ error: 'sync_not_set_up' }, 503);
       else if (!ready) res = json({ error: 'maintenance' }, 503, { 'Retry-After': '300' });
       else if (ROUTES[route]) res = await ROUTES[route](request, env);
@@ -436,6 +451,7 @@ async function sync(request, env) {
   const changes = Array.isArray(b.changes) ? b.changes : [];
   if (changes.length > MAX_CHANGES) fail(413, 'too_many_changes');
   if (dev.kind === 'helper' && changes.length && b.helperEdit !== true) fail(403, 'helper_read_only');
+  if (changes.length && olderApp(b.appVersion)) fail(409, 'update_needed');
 
   const hh = dev.household_id, now = Date.now(), stmts = [], taken = [], refused = [];
   for (const c of changes) {
@@ -464,10 +480,10 @@ async function sync(request, env) {
   // Which changes were turned down: the stored stamp isn't the one sent. Send back what's kept.
   const rejected = [];
   if (taken.length) {
-    const { results: kept } = await env.DB.prepare('SELECT id, hlc, deleted, ct FROM records WHERE household_id = ?1 AND id IN (SELECT value FROM json_each(?2))')
+    const { results: kept } = await env.DB.prepare('SELECT id, seq, hlc, deleted, ct FROM records WHERE household_id = ?1 AND id IN (SELECT value FROM json_each(?2))')
       .bind(hh, JSON.stringify(taken.map((t) => t.id))).all();
     const sentHlc = new Map(taken.map((t) => [t.id, t.hlc]));
-    for (const r of kept) if (r.hlc !== sentHlc.get(r.id)) rejected.push({ id: r.id, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct });
+    for (const r of kept) if (r.hlc !== sentHlc.get(r.id)) rejected.push({ id: r.id, seq: r.seq, hlc: r.hlc, deleted: !!r.deleted, ct: r.ct });
   }
 
   const { results } = await env.DB.prepare('SELECT id, seq, hlc, deleted, ct FROM records WHERE household_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3')
@@ -740,6 +756,7 @@ async function remindersReplace(request, env) {
   const dev = await authDevice(request, env, { owner: true });
   const b = await body(request, 128 * 1024);
   const list = Array.isArray(b.reminders) ? b.reminders : fail(400, 'missing_fields');
+  if (olderApp(b.appVersion)) fail(409, 'update_needed'); // an old phone's list may be a month out of date
   if (list.length > MAX_REMINDERS) fail(413, 'too_many_reminders');
   const now = Date.now();
   const stmts = [env.DB.prepare('DELETE FROM reminder_queue WHERE household_id = ?1 AND sent_at IS NULL').bind(dev.household_id)];

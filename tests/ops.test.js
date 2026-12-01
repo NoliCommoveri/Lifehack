@@ -113,3 +113,16 @@ test('/ops shows photos and reports: connected, how many, how much space', async
   const off = await (await go({ ...env, FILES: undefined }, '/ops', { cookie })).text();
   assert.match(off, /connected<\/td><td><span class="bad">no/);
 });
+
+test('/ops shows how many recovery sheets are not checked yet (Jen, Dec 1), a count only', async () => {
+  const env = { DB: fakeD1(), OPS_TOKEN: 'opstoken' };
+  const cookie = await signIn(env);
+  await go(env, '/ops', { cookie });
+  await env.DB.prepare("INSERT INTO households (id, seq, recovery_auth_hash, created_at) VALUES ('h1', 0, 'x', 1)").run();
+  let html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /Recovery sheets not checked yet \(her phones ask, Dec 1\)<\/td><td><span class="bad">1/);
+  await env.DB.prepare("INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) VALUES ('h1', 'sheetlock', 0, '{\"lockKey\":\"secret-lock\"}')").run();
+  html = await (await go(env, '/ops', { cookie })).text();
+  assert.match(html, /Recovery sheets not checked yet \(her phones ask, Dec 1\)<\/td><td><span class="ok">0/);
+  assert.doesNotMatch(html, /secret-lock/);
+});
