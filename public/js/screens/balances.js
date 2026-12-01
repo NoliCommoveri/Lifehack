@@ -266,9 +266,15 @@ export function spendFor(x, list, tithe = null) {
   // A payment that kept its bank charge (session 6b) is matched already: never searched for again.
   const online = list.flatMap((p) => p.payments.filter((pay) => !pay.check && !pay.tx && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
   const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.amount, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), card: !!o.p.card, cardAcct: o.p.card ? bank.bankCardOf(st.bankLinks, o.p.id) : '', accts: [acct] })), { tz: zone(), skip: held() });
-  const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true }))];
+  const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true, ref: { id: o.p.id, due: o.pay.due, on: o.pay.paidOn } }))];
   const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
   return { ...s, label: b.label, lost: checks.lostChecks(st.checks || [], bankChoices().map((c) => c.id)).length, titheNote: tithe && !tithe.acct && tithe.amount >= 0.01 ? tithe.amount : 0 };
+}
+// Her bank charges to pick from (Jen, Dec 1: Pick it from your bank charges, and Find it): money out
+// of her bank accounts from `from` to today, not already used for a check, a move or a payment.
+export function chargesToPick(from) {
+  if (!bankHere() || !st.bankSnap) return [];
+  return bank.chargesOut(st.bankSnap, st.bankLinks || {}, { tz: zone(), from, to: today(), skip: held() });
 }
 export const bankName = (acct) => bankChoices().find((a) => a.id === acct)?.label || '';
 // Her second tithe accounts (Jen, Nov 29: she can mark more than one): each one's link, and (on
@@ -331,11 +337,12 @@ function rowHtml(x) {
     <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : owe >= 0.01 ? `${esc(usd2(checks.toSpend(x.balance, owe)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
     ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} available · ${esc(usd2(owe))} in checks written</div>` : ''}
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
-    <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : 'No charges in the last 10 days'}</div>${limitBar(x)}
+    <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : `No charges in the last ${bank.LOOK_BACK} days`}</div>${limitBar(x)}
     ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'Connection problem')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? x.a.tx.map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}</div>`).join('') : '<div class="muted small">None in the last 10 days.</div>'}
+    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? (st.bankAllTx?.[x.a.id] ? x.a.tx : x.a.tx.slice(0, bank.RECENT_SHOWN)).map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}</div>`).join('') : `<div class="muted small">None in the last ${bank.LOOK_BACK} days.</div>`}
+      ${x.a.tx.length > bank.RECENT_SHOWN && !st.bankAllTx?.[x.a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${esc(x.a.id)}">Show all ${x.a.tx.length}</button>` : ''}
       ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
       : x.kind === 'card' ? (canEdit() ? cardToolsHtml(x) : '')
       : `${st.kindOpen === x.a.id ? `<div class="stack" style="margin-top:0.5rem">${kindHtml(x)}</div>` : ''}${canEdit() ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${esc(x.a.id)}" aria-expanded="${st.kindOpen === x.a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button></div>` : ''}`}</div>` : ''}</div>`;
@@ -639,6 +646,7 @@ export async function balancesAction(act, b) {
       offerUndo("OK. It won't be shown as a move.", async () => { st.settings.notMove = before; await store.saveSettings(st.settings); });
       return true;
     }
+    case 'bankAllTx': (st.bankAllTx ||= {})[d.id] = true; render(); return true;
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; render(); return true;
     case 'bankAgain': st.bankReconnect = true; st.bankToken = ''; set({ msg: '' }); return true;
     case 'bankConnect': {

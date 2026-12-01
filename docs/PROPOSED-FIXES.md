@@ -531,6 +531,9 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-01 | 0.40.0 | Card payments: Mark paid asks How much did you pay? (Minimum, What you planned, All you owe); a payment her card's own bank account shows that she didn't mark is logged by itself, matched to hers when she did, shown as from your bank (Jen) |
+| 2026-12-01 | 0.39.0 | Balances are posted less every pending charge everywhere (My money places shows the split too); 30 days of charges kept, every pending one; a statement name matches by its words; Pick it from your bank charges on the bill and card forms; Find it on Money for a bill paid online the bank doesn't show yet; Balances lists 15 charges, then Show all (Jen) |
+| 2026-12-01 | 0.38.2 | Fix: Money at a glance sometimes left out In the bank, Owed on cards and To spend until payday. Money now asks for her bank's latest check itself, instead of only when the glance was empty, so they show on a fresh start without opening Balances first (Jen) |
 | 2026-12-01 | 0.38.1 | Contacts in buckets by kind: People first, then Doctors and offices, Pharmacies and Businesses, A to Z in each (Jen) |
 | 2026-12-01 | 0.38.0 | Car and big purchases, session C2: Make an appointment from a car reminder (Booked; Did it happen? opens Log service filled in; Is this for your car?), and More → Big purchases (Add → Big purchase) with warranties, plans, photos, the manual, its own search, the price as an expense when new, and a one-time note a month before a warranty ends |
 | 2026-11-30 | 0.37.0 | Car, session C1: More → Car, her car's details, Log service (also Add → Car service) with the cost as an expense out of an envelope, reminders by date on Today, the calendar and her phone, bills ticked from Money, Expenses, Sold or gone |

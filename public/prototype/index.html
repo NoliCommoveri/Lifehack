@@ -3174,7 +3174,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
   ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx) })).slice(-36);
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
 
 function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -3281,6 +3281,44 @@ function markPaid(record, rule, paidOn, amount, extra = {}) {
   return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
+// A card payment her card's own bank account shows (Jen, Dec 1: "if she doesn't mark it through
+// bills, log it from the payment row"). row: { day, amount (dollars paid), tx (as kept on a payment) }.
+// Returns the card's new record, or null when nothing changes:
+// - a row already kept on a payment: nothing;
+// - a pending row kept before, now posted (same account, within $1, within 10 days): the payment
+//   keeps the posted row instead, and the bank's amount when Lifehack logged it;
+// - a payment she marked with no bank row, within 10 days: it keeps this row, and her amount;
+// - a row more than 10 days before her latest payment: nothing (it's an older payment);
+// - otherwise it's logged, marked auto. Paid on or before the due date her latest payment was for,
+//   it's more toward that bill and the due date stays; after it, it pays the next bill.
+const CARD_MATCH_DAYS = 10;
+function logCardPayment(record, rule, { day, amount, tx }) {
+  const list = record.payments || [], near = (p) => Math.abs(daysBetween(p.paidOn, day)) <= CARD_MATCH_DAYS;
+  if (list.some((p) => p.tx?.key === tx.key)) return null;
+  const set = (i, patch) => ({ ...record, payments: list.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  if (wasPending >= 0) return set(wasPending, { ...cleanTx(tx), ...(list[wasPending].auto ? { amount: round2(amount) } : {}) });
+  const hers = list.findIndex((p) => !p.tx && !p.check && near(p));
+  if (hers >= 0) return set(hers, cleanTx(tx));
+  const latest = list.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
+  if (latest && day < addDays(latest, -CARD_MATCH_DAYS)) return null;
+  // On or before the due date her latest payment was for: more toward that bill. After it: the next bill.
+  const lastDue = list.reduce((m, p) => (p.due > m ? p.due : m), '');
+  if (lastDue && day <= lastDue) return { ...record, payments: [...list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }].slice(-36) };
+  const r = markPaid(record, rule, day, amount, { tx });
+  r.payments[r.payments.length - 1].auto = true;
+  return r;
+}
+// Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
+const PICK_BACK = 10;
+// The charge she picked for a payment marked paid online: kept on that payment, so it's never
+// looked for again. The bill gets `words` as its statement name when it has none.
+function matchPayment(record, { due, paidOn }, tx, words = '') {
+  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && !p.check && !p.tx);
+  if (i < 0) return record;
+  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...cleanTx(tx) } : p));
+  return { ...record, payments, ...(record.statementName ? {} : { statementName: text(words, 40) }) };
+}
 // A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
 // last one, the bill goes back to Due on that date. Returns the new record, or null when no
 // payment used that check.
@@ -3440,7 +3478,7 @@ const ONLINE_DAYS = 5;
 function spendUntil({ inBank, checks = 0, bills = [], tithe = 0 }) {
   const lines = [{ text: 'In the bank', amount: round2(inBank), bank: true }];
   if (checks >= 0.01) lines.push({ text: 'Outstanding checks', amount: -round2(checks) });
-  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso });
+  for (const b of bills) lines.push({ text: b.online ? `${b.name}, paid online, not at the bank yet` : `${b.name}, due ${b.date}`, amount: -round2(b.amount), bill: true, online: !!b.online, iso: b.iso, ...(b.ref ? { ref: b.ref } : {}) });
   if (tithe >= 0.01) lines.push({ text: 'Second tithe still to move', amount: -round2(tithe) });
   const left = round2(lines.reduce((t, l) => t + l.amount, 0));
   return { left, short: left < 0 ? -left : 0, lines };
@@ -6781,8 +6819,10 @@ const st = {
     { id: 'b1', name: 'Internet', due: '2026-12-03', amt: 70, paid: null, acct: 'a', every: 'Every month', stmt: 'Comcast' },
     { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null, acct: 'a', every: 'Every month', stmt: 'EPB' },
     { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null, acct: 'b', every: 'Every month' },
-    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-01', next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
-    { id: 'b5', name: 'Water', due: '2026-12-15', amt: 40, paid: null, acct: 'b', every: 'Every 3 months' },
+    // Not marked by her: Lifehack logged it from Discover's own "Payment, thank you" row (Jen, Dec 1).
+    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
+    // Paid online yesterday; her bank took $41.12 under a name Lifehack doesn't know, so Money shows Find it (Jen, Dec 1).
+    { id: 'b5', name: 'Water', due: '2026-12-03', amt: 40, paid: '2026-12-03', next: '2027-03-03', acct: 'b', every: 'Every 3 months' },
     { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b', last4: '7721', limit: 2500 },
     // Typed in, not linked to her bank yet: Balances offers "Link to app record" on the Kohl's card ending 2210.
     // Car insurance (session C1): ticked on My Corolla's page.
@@ -6829,7 +6869,7 @@ const st = {
   checks: [
     { id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
     { id: 'k2', data: { acct: 'wf', amount: 30, to: 'Joan next door', checkNo: '1043', written: '2026-12-02', note: 'Half the yard man', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
-    { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|5', day: '2026-12-02', pending: false }, notTx: [] } },
+    { id: 'k3', data: { acct: 'wf', amount: 45, to: 'Bug Busters', checkNo: '1041', written: '2026-11-25', note: 'Quarterly spray', status: 'cleared', clearedOn: '2026-12-02', auto: true, tx: { key: 'wf|6', day: '2026-12-02', pending: false }, notTx: [] } },
   ],
   ckDraft: null, ckId: null,
   envDraft: null, cashBack: 'money', tstart: null,
@@ -7770,7 +7810,7 @@ const paidBar = (v) => `<div class="paidbar"><div class="kv" style="border:0;pad
 // One bill row: Mark paid on this pay period; on the next one it only shows.
 function billRowP(r, ahead = false) {
   const b = r.b, late = r.state === 'late';
-  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
+  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>${b.auto ? `<div class="muted small">${usd2(b.paidAmt ?? b.amt)} from your bank</div>` : ''}` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
   const h = r.state === 'paid' || ahead ? null : billHint(b);
   return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
@@ -7785,10 +7825,10 @@ function spendP(v) {
   const a = st.bankOn ? BANKS.find((x) => x.id === v.d.acct && !st.bankHidden[x.id]) : null;
   if (!a) return null;
   const bills = v.rows.filter((r) => r.state !== 'paid' && !billHint(r.b)).map((r) => ({ name: r.b.name, amount: r.b.amt, date: shortDate(r.b.due).slice(0, 9) }));
-  for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && x.paid >= addDays(TODAY, -5))) {
+  for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && !x.tx && x.paid >= addDays(TODAY, -5))) {
     const own = b.card ? cardBank(b) : null, days = daysBetween(b.paid, TODAY);
-    const seen = (own && own.tx.some((x) => x[1] > 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && x[2].toLowerCase().includes(b.stmt.toLowerCase()))));
-    if (!seen) bills.push({ name: b.name, amount: b.amt, online: true });
+    const seen = (own && own.tx.some((x) => x[1] > 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && nameMatchP(b.stmt, x[2]))));
+    if (!seen) bills.push({ name: b.name, amount: b.amt, online: true, ref: { id: b.id } });
   }
   const last = Object.values(st.titheMoves).filter((m) => m.from).sort((x, y) => y.on.localeCompare(x.on))[0];
   const tithe = last?.from === a.id ? titheOwed().filter((p) => !onItsWay(p)).reduce((t, p) => t + p.amount, 0) : 0;
@@ -7799,7 +7839,7 @@ function spendHtml(v) {
   if (!s) return st.bankOn ? '<p class="muted small" style="margin:0">Match this account on Balances to see what you can spend.</p>' : '';
   const open = st.spendOpen?.[v.d.id];
   return `<button class="foldrow" data-act="spendOpen" data-id="${v.d.id}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? usd0(Math.round(s.short)) : 'About ' + usd0(Math.round(s.left))}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(s.untilDay)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
-    ${open ? `<div>${s.lines.map((l) => `<div class="kv small"><span>${l.bank ? `In ${esc(s.a.name)}` : esc(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${usd2(Math.abs(l.amount))}</span></div>`).join('')}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${usd2(s.short || s.left)}</span></div></div>` : ''}`;
+    ${open ? `<div>${s.lines.map((l) => `<div class="kv small"${l.ref ? ' style="align-items:flex-start;flex-wrap:nowrap"' : ''}><span>${l.bank ? `In ${esc(s.a.name)}` : esc(l.text)}${l.ref ? `<button class="link small" data-act="txFind" data-id="${l.ref.id}" style="display:block;padding:0">Find it</button>` : ''}</span><span class="money">${l.amount < 0 ? '−' : ''}${usd2(Math.abs(l.amount))}</span></div>`).join('')}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${usd2(s.short || s.left)}</span></div></div>` : ''}`;
 }
 // Money at a glance (session 7, part G): her whole money picture in one card at the top of
 // Money, each line a tap to its screen. The bank's lines only once her banks are connected.
@@ -7930,6 +7970,7 @@ S.placeBank = () => {
   const chip = (v, l, gg = '') => `<button class="chip" data-act="placeFor" data-id="${a.id}" data-v="${esc(v)}" data-g="${esc(gg)}" aria-pressed="${on(v, gg)}">${esc(l)}</button>`;
   return shell(bankLabel(a), 'money', `<main class="screen">
     <section class="card stack" style="text-align:center"><p class="label" style="margin:0">In it now · checked today ${st.bankChecked || BANK_TIME}</p><div class="amount money">${usd2(a.bal)}</div>
+      ${a.posted ? `<div class="muted small">${usd2(a.posted)} posted · ${usd2(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       ${ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(toSpend(a.bal, ckOn(a.id)))} after outstanding checks</div>` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">What it's for</p>${kindAsk(a)}
       <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer.</p></section>
@@ -7997,15 +8038,17 @@ S.billPay = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'], accts = st.bankOn ? checkAccts() : [];
   const how = (v, l) => `<button class="chip" data-act="bpHow" data-v="${v}" aria-pressed="${st.bpHow === v}">${l}</button>`;
   return shell('Paid', 'bill', `<main class="screen"><section class="card stack"><p class="label">${esc(b.name)} · due ${esc(dayName(b.due))}</p>
-      <div class="amount money">${usd2(Number(st.pad || b.amt))}</div>
+      ${b.card ? '<p style="margin:0;font-weight:700">How much did you pay?</p>' : ''}
+      <div class="amount money">${usd2(Number(st.pad || (b.card ? 0 : b.amt)))}</div>
       ${pad ? `<div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">${b.card ? `Minimum ${usd0(b.amt)}` : 'Amount paid'}</p>` : ''}</section>
+      ${b.card ? ((owed) => `<div class="chips">${[['Minimum', b.amt], ...(owed ? [['All you owe', owed]] : [])].map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(st.pad) === v}">${l} ${usd2(v)}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Type what you paid, or tap one.</p>`)(cardBank(b)?.bal || 0) : '<p class="muted small" style="margin:0">Amount paid</p>'}` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" id="bpNo" inputmode="numeric" maxlength="8" placeholder="For example 1044" value="${esc(st.bpNo || '')}"></label>
         ${accts.length ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${a.id}" aria-pressed="${st.bpAcct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">Added to this account's outstanding checks. It clears when your bank shows it.</p>` : ''}</section>
     ${pDayBox('bpOn', 'Paid on')}
-    <button class="btn main" data-act="bpSave">Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    <button class="btn main" data-act="bpSave" ${b.card && !(Number(st.pad) > 0) ? 'disabled' : ''}>Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
 };
 
 // Change a payment (session 6b): the amount and Paid on, or Remove this payment. One paid by check
@@ -8049,7 +8092,8 @@ S.billEdit = () => {
     <section class="card stack"><p class="label">Next due</p><input type="date" class="input" id="bDue" value="${d.due}"></section>
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="bAcct" data-v="${x.id}" aria-pressed="${d.acct === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input"><option>None</option><option>City Power</option></select></label>
-    <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" value="${esc(d.stmt || '')}" placeholder="For example EPB"></label>
+    <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" id="bStmt" value="${esc(d.stmt || '')}" placeholder="For example EPB"></label>
+    ${st.bankOn ? '<button class="btn2" data-act="stmtPick" data-f="b" style="margin-top:-0.4rem">Pick it from your bank charges</button>' : ''}
     <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2" placeholder="For example Pay online or by phone"></textarea></label>
     <button class="btn main" data-act="billSave">Save</button>${d.id ? '<button class="btn2" data-act="billSave">Delete</button>' : ''}<button class="btn2" data-go="${d.back || 'bills'}">Cancel</button></main>`, d.back || 'bills');
 };
@@ -8070,7 +8114,7 @@ S.cardPage = () => {
       <div class="kv total" style="border:0;padding:0"><span>Owed</span><span class="money">${usd2(a.bal)}</span></div>
       ${a.bal < 0.01 ? '<div class="small">No payment due.</div>' : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
-      <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], 'card')}` : 'No charges in the last 10 days'}</div>
+      <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], 'card')}` : 'No charges in the last 30 days'}</div>
       ${lim ? `<div class="progress"><span style="width:${Math.min(100, Math.round((a.bal / lim) * 100))}%"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div>` : ''}
       <span class="muted small">${esc(a.name)}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : st.bankOn ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? pick : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
@@ -8079,6 +8123,23 @@ S.cardPage = () => {
     <button class="btn main" data-act="cardEdit" data-id="${b.id}">Change details</button>
     ${a ? `<button class="btn2" data-act="cardRelink" aria-expanded="${st.cardRelink}">Change which bank card this is</button>${st.cardRelink ? pick : ''}` : ''}
     <button class="btn2" data-go="${st.cardBack || 'bills'}">Back</button></main>`, st.cardBack || 'bills');
+};
+
+// Pick the charge (Jen, Dec 1): her bank's money out, to fill in a statement name from the bill or
+// card form, or to match a bill paid online that Lifehack couldn't find (Find it on Money).
+S.txPick = () => {
+  const x = st.tpick, form = x?.form, b = !form && st.bills.find((y) => y.id === x?.id);
+  const back = form === 'k' ? 'cardEdit' : form ? 'billEdit' : 'money';
+  const name = form ? ((form === 'k' ? st.kdraft : st.bdraft)?.name || (form === 'k' ? 'this card' : 'this bill')) : b?.name;
+  const max = form ? 30 : daysBetween(b.paid, TODAY) + 10, used = new Set([...protoUsed(), ...matchedTx()]);
+  const list = BANKS.filter((a) => a.kind === 'bank' && !st.bankHidden[a.id]).flatMap((a) => a.tx.map((t, i) => ({ a, t, key: `${a.id}|${i}` })))
+    .filter(({ t, key }) => t[1] < 0 && t[0] <= max && !used.has(key)).sort((p, q) => p.t[0] - q.t[0]);
+  const rows = list.map(({ a, t, key }) => `<button class="evrow" data-act="tpickUse" data-k="${key}"><span class="what">${esc(t[2])}<div class="muted small" style="font-weight:400;word-break:break-word">${esc(t[2].toUpperCase())}</div><div class="muted small" style="font-weight:400">${esc(bankLabel(a))} · ${esc(t[0] === 0 ? 'today' : shortDate(addDays(TODAY, -t[0])).slice(0, 9))}${t[3] ? ' (pending)' : ''}</div></span><span class="money">${usd2(-t[1])}</span></button>`).join('');
+  return shell('Pick the charge', 'bill', `<main class="screen">
+    <p>${form ? `Tap the charge that paid ${esc(name)}. Lifehack looks for its words on your bank statement from then on.` : `Tap the charge that paid ${esc(name)} (${usd2(b.amt)}, marked paid ${esc(shortDate(b.paid).slice(0, 9))}).`}</p>
+    <section class="card">${rows || '<p class="muted" style="margin:0">No money out of your bank that isn\'t matched already.</p>'}</section>
+    <p class="muted small">Lifehack sees the last 30 days of your bank's charges.</p>
+    <button class="btn2" data-go="${back}">Cancel</button></main>`, back);
 };
 
 S.cardEdit = () => {
@@ -8092,14 +8153,15 @@ S.cardEdit = () => {
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"></label>
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
-    <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" placeholder="For example DISCOVER E-PAYMENT"></label>
+    <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" id="kStmt" value="${esc(c.stmt || '')}" placeholder="For example DISCOVER E-PAYMENT"></label>
+    ${st.bankOn ? '<button class="btn2" data-act="stmtPick" data-f="k" style="margin-top:-0.4rem">Pick it from your bank charges</button>' : ''}
     <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="${c.id ? 'cardPage' : c.back || (c.fromBank ? 'balances' : 'bills')}">Cancel</button></main>`, c.id ? 'cardPage' : 'bills');
 };
 
 // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
 const BANK_TIME = '7:02 am';
 const BANKS = [
-  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1385.22, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
+  { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
@@ -8147,13 +8209,17 @@ const withCard = (n) => (/card$/i.test(n) ? n : n + ' card');
 // Second tithe still to move: each paycheck since she picked the account, not yet Paid it.
 const titheOwed = () => (titheAcct() ? st.paychecks.filter((p) => p.payday >= '2026-11-01' && !st.titheMoves[p.payday]).map((p) => ({ payday: p.payday, amount: titheOf(p.total) })) : []);
 // "Looks paid": a charge in her bank with the bill's statement name, or its exact amount (Jen, Nov 29).
+// A statement name matches by its words, in any order (Jen, Dec 1), as core/bank.js nameMatches.
+const sqP = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const nameMatchP = (name, desc) => sqP(name).length >= 3 && String(name).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).every((w) => sqP(desc).includes(w));
+const matchedTx = () => new Set(st.bills.filter((b) => b.tx).map((b) => b.tx));
 function billHint(b) {
   if (!st.bankOn || b.paid) return null;
   const used = protoUsed();
   for (const a of BANKS.filter((x) => x.kind === 'bank')) for (const t of a.tx) {
     const key = `${a.id}|${a.tx.indexOf(t)}`;
     if (t[1] >= 0 || t[0] > 10 || used.has(key)) continue; // a charge used by a check, another bill, a move or the ATM isn't offered for a bill
-    if ((b.stmt && t[2].toLowerCase().includes(b.stmt.toLowerCase())) || (!b.varies && !b.card && -t[1] === b.amt)) return { amt: -t[1], desc: t[2], ago: t[0], key };
+    if ((b.stmt && nameMatchP(b.stmt, t[2])) || (!b.varies && !b.card && -t[1] === b.amt)) return { amt: -t[1], desc: t[2], ago: t[0], key };
   }
   return null;
 }
@@ -8274,10 +8340,11 @@ S.balances = () => {
       <div class="kv" style="border:0;padding:0"><span class="title">${esc(bankLabel(a))}${roleText(a) ? `<div class="muted small" style="font-weight:400">${roleText(a)}</div>` : ''}</span><strong class="money">${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `${usd2(toSpend(a.bal, ckOn(a.id)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${usd(a.bal)}${a.kind === 'card' ? ' owed' : ''}`}</strong></div>
       ${a.kind === 'bank' && ckOn(a.id) >= 0.01 ? `<div class="muted small">${usd2(a.bal)} available · ${usd2(ckOn(a.id))} in checks written</div>` : ''}
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
-      <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 10 days'}</div>${bar(a)}
+      <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => a.tx.map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 10 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 30 days.</div>'}
+      ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)
         : `${st.kindOpen === a.id ? `<div class="stack" style="margin-top:0.5rem">${kindAsk(a)}</div>` : ''}<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="bankRelink" data-id="${a.id}" aria-expanded="${st.kindOpen === a.id}">Change account type</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`}</div>` : ''}</div>`;
@@ -9952,7 +10019,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -10289,15 +10356,18 @@ root.addEventListener('click', (e) => {
     // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; st.bpTx = d.k || null; st.bpOn = d.ago != null ? addDays(TODAY, -Number(d.ago)) : ''; return go('billPay'); }
     case 'bpHow': case 'bpAcct': st.bpNo = document.getElementById('bpNo')?.value ?? st.bpNo; if (d.act === 'bpHow') st.bpHow = d.v; else st.bpAcct = d.v; return render();
+    case 'bpAmt': st.pad = String(Number(d.v)); return render();
     case 'bpSave': {
-      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx }, amt = Number(st.pad || bill.amt), on = pDay('bpOn'); st.bpOn = '';
+      const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx, paidAmt: bill.paidAmt, auto: bill.auto }, amt = Number(st.pad || (bill.card ? 0 : bill.amt)), on = pDay('bpOn'); st.bpOn = '';
+      if (bill.card && !(amt > 0)) return toast('Type how much you paid.');
       let rec = null;
       if (st.bpHow === 'check') {
         const no = document.getElementById('bpNo')?.value ?? st.bpNo;
         const { data } = cleanCheck({ acct: st.bpAcct, amount: amt, to: bill.name.replace(/ card$/, ''), checkNo: no, written: on, from: { bill: bill.id } }, TODAY, { noAcct: true });
         rec = { id: 'k' + Date.now(), data }; st.checks.push(rec);
       }
-      bill.paid = on; bill.amt = amt; bill.check = rec?.id || null; bill.tx = rec ? null : st.bpTx || null; st.pad = ''; st.bpTx = null;
+      // A card keeps its minimum; what she paid is kept as the payment (Jen, Dec 1).
+      bill.paid = on; if (!bill.card) bill.amt = amt; bill.paidAmt = amt; bill.auto = false; bill.check = rec?.id || null; bill.tx = rec ? null : st.bpTx || null; st.pad = ''; st.bpTx = null;
       const a = rec && BANKS.find((x) => x.id === rec.data.acct);
       undoBar(rec ? `${bill.name} paid by ${checkTitle(rec.data).split(' · ')[0].toLowerCase()}${a ? `. It's outstanding on ${bankLabel(a)}` : ''}.` : `${bill.name} paid.`, () => { Object.assign(bill, before); if (rec) st.checks = st.checks.filter((c) => c !== rec); });
       return go('money');
@@ -10404,6 +10474,25 @@ root.addEventListener('click', (e) => {
       }
       toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : k.back || 'bills');
     }
+    case 'stmtPick': {
+      // Keep what she typed on the form while she picks.
+      const v = (id) => document.getElementById(id)?.value;
+      if (d.f === 'k') { if (v('kName') != null) st.kdraft.name = v('kName'); }
+      else { for (const [k, id] of [['name', 'bName'], ['amt', 'bAmt'], ['due', 'bDue']]) if (v(id) != null) st.bdraft[k] = v(id); }
+      return go('txPick', { tpick: { form: d.f === 'k' ? 'k' : 'b' } });
+    }
+    case 'txFind': return go('txPick', { tpick: { id: d.id } });
+    case 'tpickUse': {
+      const [aid, i] = d.k.split('|'), t = BANKS.find((a) => a.id === aid)?.tx[Number(i)], x = st.tpick;
+      if (!t) return go('money');
+      const words = t[2].toUpperCase().replace(/\b(POS|DEBIT|WEB|ACH|PPD|\d+)\b/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (x.form) { (x.form === 'k' ? st.kdraft : st.bdraft).stmt = words; return go(x.form === 'k' ? 'cardEdit' : 'billEdit', { tpick: null }); }
+      const b = st.bills.find((y) => y.id === x.id), had = b.stmt;
+      b.tx = d.k; if (!b.stmt) b.stmt = words;
+      toast(`${b.name} matched to ${t[2]}.${had ? '' : ` From now on Lifehack looks for “${words}”.`}`);
+      return go('money', { tpick: null });
+    }
+    case 'bankAllTx': (st.bankAllTx ||= {})[d.id] = true; return render();
     case 'bankOpen': st.bankOpen = st.bankOpen === d.id ? null : d.id; st.bankLimitText = null; return render();
     case 'bankCheck': if (st.bankChecked) return toast('Checked a minute ago. You can check again in 15 minutes.'); st.bankChecked = 'just now'; toast('Checked your banks. Everything is up to date.'); return render();
     case 'bankFix': return toast('This opens SimpleFIN, where you sign in to that bank again.');

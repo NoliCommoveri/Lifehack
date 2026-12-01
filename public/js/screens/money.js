@@ -6,13 +6,13 @@ import * as store from '../core/store.js';
 import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDay, paycheckTotal, DEFAULT_DEPOSIT } from '../core/pay.js';
 import { addDays, daysBetween } from '../core/dates.js';
 import { icon } from '../icons.js';
-import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when } from './ui.js';
-import { txText } from '../core/bank.js';
+import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when, zone } from './ui.js';
+import { txText, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
 import { secondTitheNow, titheStillToMove, firstTitheLeft } from './tithes.js';
-import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
+import { afterSnapshot, chargesToPick, fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
 import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
 import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
@@ -54,10 +54,11 @@ const stillDue = (periods) => periods.reduce((t, x) => t + x.still, 0);
 function billRowHtml(r, { ahead = false } = {}) {
   const p = r.p, late = r.state === 'late';
   const amt = `${r.about ? 'about ' : ''}${usd(r.amount)}${p.card && !p.planned && r.state !== 'paid' ? ' minimum' : ''}`;
-  const pill = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(p.nextDue))}</span>`
+  const lastPay = r.state === 'paid' ? money.lastPayment(p) : null;
+  const pill = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(p.nextDue))}</span>${lastPay?.auto ? `<div class="muted small">${esc(usd2(lastPay.amount))} from your bank</div>` : ''}`
     : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(mdyShort(r.date))}</span>`;
   const canPay = !ahead && r.state !== 'paid' && r.date === p.nextDue && canEdit();
-  // Phase 9: a charge in her bank that looks like this bill. Only her tap marks it paid (Fix 8).
+  // Phase 9: a charge in her bank that looks like this bill. Only her tap marks a bill paid (Fix 8); a card payment her card's own account shows is logged by itself (Jen, Dec 1).
   const h = canPay ? st.billHints?.[p.id] : null;
   return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}</div><div>${pill}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${esc(usd2(h.amount))} ${esc(h.desc)}${h.pending ? ' (pending)' : ''}, ${esc(dayInText(h.day))}.</div>` : ''}</div>
@@ -87,7 +88,9 @@ function spendHtml(x, s) {
   if (!s) return '';
   if (s.none) return '<p class="muted small" style="margin:0">Match this account on Balances to see what you can spend.</p>';
   const key = x.d.id, open = st.spendOpen?.[key], until = shortDay(x.arrive.day).slice(0, 9);
-  const rows = s.lines.map((l) => `<div class="kv small"><span>${l.text === 'In the bank' ? `In ${esc(s.label)}` : esc(l.text)}</span><span class="money">${l.amount < 0 ? '−' : ''}${esc(usd2(Math.abs(l.amount)))}</span></div>`).join('');
+  // A bill paid online the bank doesn't show yet: Find it, to pick the charge that paid it (Jen, Dec 1).
+  const find = (l) => (l.ref && canEdit() ? `<button class="link small" data-act="txFind" data-id="${esc(l.ref.id)}" data-due="${esc(l.ref.due)}" data-on="${esc(l.ref.on)}" style="display:block;padding:0">Find it</button>` : '');
+  const rows = s.lines.map((l) => `<div class="kv small"${find(l) ? ' style="align-items:flex-start;flex-wrap:nowrap"' : ''}><span>${l.text === 'In the bank' ? `In ${esc(s.label)}` : esc(l.text)}${find(l)}</span><span class="money">${l.amount < 0 ? '−' : ''}${esc(usd2(Math.abs(l.amount)))}</span></div>`).join('');
   return `<button class="foldrow" data-act="spendOpen" data-id="${esc(key)}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? dollars(s.short) : 'About ' + dollars(s.left)}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(until)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? `<div>${rows}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${esc(usd2(s.short || s.left))}</span></div>
       ${s.titheNote ? `<p class="muted small" style="margin:0">Second tithe still to move: <span class="money">${esc(usd2(s.titheNote))}</span>. Not taken off yet: Lifehack hasn't seen which account it leaves from.</p>` : ''}
@@ -128,6 +131,10 @@ function glanceHtml(periods) {
     ${b?.note ? `<div class="note">${esc(b.note)}</div>` : ''}${b?.unmatched ? `<button class="note" data-act="go" data-to="balances" style="border:0;width:100%;text-align:left;font:inherit;cursor:pointer">${b.unmatched} new account${b.unmatched === 1 ? '' : 's'} to set up</button>` : ''}</section>`;
 }
 export function moneyHtml() {
+  // Her bank's lines (In the bank, Owed on cards, To spend) need her bank's latest check. Ask for
+  // it here, every time Money draws: the glance card used to ask only when it had nothing else to
+  // show, so on a fresh start they stayed off until she opened Balances or Tithes (Jen, Dec 1).
+  if (bankHere()) fetchBank();
   st.billHints = billHintsFor(payList());
   const s = st.settings.pay, periods = accountPeriods(false);
   const nb = (st.bills || []).length, nc = (st.cards || []).length, second = secondTitheNow();
@@ -192,7 +199,7 @@ export function cardPageHtml() {
       <div class="kv total" style="border:0;padding:0"><span>${x.balance < 0 ? 'Credit' : 'Owed'}</span><span class="money">${esc(usd2(Math.abs(x.balance)))}</span></div>
       ${x.balance < 0.01 && !x.problem ? '<div class="small">No payment due.</div>' : ''}
       ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
-      <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}`)(txText(x.last, 'card')) : 'No charges in the last 10 days'}</div>
+      <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}`)(txText(x.last, 'card')) : `No charges in the last ${LOOK_BACK} days`}</div>
       ${lim ? `<div class="progress" role="img" aria-label="${Math.min(100, Math.round((owed / lim) * 100))}% of the limit used"><span style="width:${Math.min(100, Math.round((owed / lim) * 100))}%"></span></div><div class="muted small">${esc(usd(owed))} of ${esc(usd(lim))} · ${lim - owed >= 0 ? `${esc(usd(lim - owed))} left` : `${esc(usd(owed - lim))} over`}</div>` : ''}
       <span class="muted small">${esc(x.label)}${x.link?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : bankHere() && st.bankSnap ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? (free.length ? pick : '<span class="small">None of your bank\'s cards are free to pick.</span>') : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
@@ -315,20 +322,30 @@ export function billPayHtml() {
   const bp = st.bpay, p = payById(bp.id);
   if (!p) return '<main class="screen"><p>Deleted.</p></main>';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'], pad = needsPad(p), accts = bankChoices();
-  const amt = pad ? Number(bp.pad || 0) : p.amount, check = bp.how === 'check';
+  const amt = pad ? Number(bp.pad || 0) : p.amount, check = bp.how === 'check', ready = !pad || (bp.pad !== '' && (p.card ? Number(bp.pad) > 0 : Number(bp.pad) >= 0));
   const how = (v, l) => `<button class="chip" data-act="bpHow" data-v="${v}" aria-pressed="${bp.how === v}">${l}</button>`;
   return `<main class="screen"><section class="card stack"><p class="label">${esc(p.name)} · due ${esc(shortDay(p.nextDue))}</p>
+      ${p.card ? '<p style="margin:0;font-weight:700">How much did you pay?</p>' : ''}
       <div class="amount money" aria-live="polite">${esc(usd2(amt))}</div>
       ${pad ? `<div class="numpad">${keys.map((k) => `<button data-act="bpPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      <p class="muted small" style="margin:0">${p.card ? `Minimum ${esc(usd(p.record.minPayment))}` : 'Amount paid'}</p>` : ''}</section>
+      ${p.card ? cardAmountsHtml(p, bp) : '<p class="muted small" style="margin:0">Amount paid</p>'}` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" data-bpf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1044" value="${esc(bp.checkNo || '')}"></label>
         ${accts.length > 1 || (accts.length && !bp.acct) ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${esc(a.id)}" aria-pressed="${bp.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : bankHere() ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>` : ''}</section>
     <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-bpf="on" value="${esc(bp.on || today())}" max="${esc(today())}"><span class="muted small">Today unless you change it, for a bill you paid earlier.</span></label>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="bpSave" ${!pad || (Number(bp.pad) >= 0 && bp.pad !== '') ? '' : 'disabled'}>Save</button>
+    <button class="btn main" data-act="bpSave" ${ready ? '' : 'disabled'}>Save</button>
     <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
+}
+// A card's Mark paid asks how much (Jen, Dec 1: she rarely pays the minimum, and rarely all of
+// it): nothing is filled in unless her bank already shows the payment, and one tap fills in the
+// minimum, what she planned, or all she owes (from her bank, on her phones).
+function cardAmountsHtml(p, bp) {
+  const row = bankCardRow(p.id), owed = row && row.balance >= 0.01 ? row.balance : null, c = p.record;
+  const picks = [['Minimum', c.minPayment], ...(c.plannedPayment != null ? [['What you planned', c.plannedPayment]] : []), ...(owed ? [['All you owe', owed]] : [])].filter(([, v]) => v > 0);
+  return `<div class="chips">${picks.map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(bp.pad) === v}">${l} ${esc(usd2(v))}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">Type what you paid, or tap one.</p>`;
 }
 // Change a payment (session 6b): its amount and Paid on, or Remove this payment. One paid by check
 // is changed from the check on Balances, where cancelling it already takes the payment off.
@@ -430,6 +447,7 @@ export function billEditHtml() {
     ${accountPicker('bAcct', d.accountId)}
     <label class="stack"><span class="label">Who it's paid to (optional)</span><select class="input" data-bf="payeeId"><option value="">${payees.length ? 'None' : 'Add them in Contacts first'}</option>${payees.map((c) => `<option value="${esc(c.id)}" ${c.id === d.payeeId ? 'selected' : ''}>${esc(c.data.name)}</option>`).join('')}</select></label>
     ${field('statementName', 'Name on your bank statement (optional)', 'placeholder="For example EPB" maxlength="40"')}
+    ${bankHere() && st.bankSnap ? `<button class="btn2" data-act="stmtPick" data-f="b" style="margin-top:-0.4rem">Pick it from your bank charges</button>` : ''}
     <label class="stack"><span class="label">Notes</span><textarea class="input" data-bf="notes" rows="2" placeholder="For example Pay online or by phone">${esc(d.notes)}</textarea></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="billSave">Save</button>
@@ -450,11 +468,57 @@ export function cardEditHtml() {
     ${field('limit', 'Credit limit (optional)', 'inputmode="decimal" placeholder="For example 5000"')}
     ${accountPicker('kAcct', d.accountId)}
     ${field('statementName', 'Name on your bank statement (optional)', 'placeholder="For example DISCOVER E-PAYMENT" maxlength="40"')}
+    ${bankHere() && st.bankSnap ? `<button class="btn2" data-act="stmtPick" data-f="k" style="margin-top:-0.4rem">Pick it from your bank charges</button>` : ''}
     <label class="stack"><span class="label">Notes</span><textarea class="input" data-kf="notes" rows="2">${esc(d.notes)}</textarea></label>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="cardSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="cardDelete">Delete</button>' : ''}
     <button class="btn2" data-act="go" data-to="${cardBack()}">Cancel</button></main>`;
+}
+// Pick the charge (Jen, Dec 1): her bank's money out, to fill in a bill's statement name (from the
+// bill or card form), or to match a payment marked paid online that Lifehack couldn't find (Find it
+// on Money). Picking one for a payment keeps that charge on it, and gives the bill its statement
+// name when it has none, so the next one is found by itself.
+export const PICK_DAYS = 30;
+// Card payments her bank shows that she didn't mark (Jen, Dec 1), logged after each bank check on
+// her phones: each of her cards linked to a bank card, from that card's own account. Two phones
+// doing it at once write the same thing.
+let logging = false;
+export async function autoCardPayments() {
+  if (logging || !bankHere() || !st.bankSnap) return;
+  logging = true;
+  let changed = false;
+  try {
+    for (const c of st.cards || []) {
+      const acct = bankCardOf(st.bankLinks, c.id);
+      if (!acct || !c.data.nextDue) continue;
+      for (const row of cardPaymentRows(st.bankSnap, acct, { tz: zone() })) {
+        const next = money.logCardPayment(c.data, { freq: 'monthly', byMonthDay: c.data.dueDay, anchor: c.data.nextDue }, row);
+        if (next) { c.data = next; await store.put('accounts', next, { id: c.id }); changed = true; }
+      }
+    }
+  } finally { logging = false; }
+  if (changed) render();
+}
+afterSnapshot.push(autoCardPayments);
+function pickTarget() {
+  const x = st.tpick;
+  if (!x) return null;
+  if (x.form) { const d = x.form === 'k' ? st.kdraft : st.bdraft; return d ? { name: d.name || (x.form === 'k' ? 'this card' : 'this bill'), back: x.form === 'k' ? 'cardEdit' : 'billEdit' } : null; }
+  const p = payById(x.id), pay = p?.payments.find((y) => y.due === x.due && y.paidOn === x.on && !y.tx && !y.check);
+  return pay ? { name: p.name, back: 'money', p, pay } : null;
+}
+export function txPickHtml() {
+  const x = st.tpick, t = pickTarget();
+  if (!t) return '<main class="screen"><p>That payment isn\'t waiting on a match now.</p><button class="btn2" data-act="go" data-to="money">Back to Money</button></main>';
+  const from = x.form ? addDays(today(), -PICK_DAYS) : addDays(x.on, -money.PICK_BACK);
+  const list = chargesToPick(from);
+  const rows = list.map((c) => `<button class="evrow" data-act="tpickUse" data-k="${esc(c.key)}"><span class="what">${esc(c.name)}<div class="muted small" style="font-weight:400;word-break:break-word">${esc(c.desc)}</div><div class="muted small" style="font-weight:400">${esc(c.bank)} · ${esc(dayInText(c.day))}${c.pending ? ' (pending)' : ''}</div></span><span class="money">${esc(usd2(c.amount))}</span></button>`).join('');
+  return `<main class="screen">
+    <p>${x.form ? `Tap the charge that paid ${esc(t.name)}. Lifehack looks for its words on your bank statement from then on.` : `Tap the charge that paid ${esc(t.name)} (${esc(usd2(t.pay.amount))}, marked paid ${esc(dayInText(t.pay.paidOn))}).`}</p>
+    <section class="card">${rows || `<p class="muted" style="margin:0">No money out of your bank since ${esc(shortDay(from).slice(0, 9))} that isn't matched already.</p>`}</section>
+    <p class="muted small">Lifehack sees the last ${PICK_DAYS} days of your bank's charges.</p>
+    <button class="btn2" data-act="go" data-to="${t.back}">Cancel</button></main>`;
 }
 // Where the card form goes back to: the card's page, Balances (Add it to my cards), or the list.
 // Back from the card form: where she came from (Jen, Nov 30), never a screen she didn't open.
@@ -500,7 +564,7 @@ export async function moneyAction(act, b) {
       const last = money.lastPayment(p), acct = bankForBill(depositFor(st.settings.pay, p.record.accountId).id) || (bankChoices().length === 1 ? bankChoices()[0].id : '');
       // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
       const h = st.billHints?.[p.id];
-      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : String(p.card ? (p.record.plannedPayment ?? p.record.minPayment) : last?.amount ?? p.amount), how: 'online', checkNo: '', acct, on: h?.day && h.day <= today() ? h.day : today(), tx: h?.tx || null };
+      st.bpay = { id: p.id, pad: !needsPad(p) ? '' : d.amt ? String(Number(d.amt)) : p.card ? '' : String(last?.amount ?? p.amount), how: 'online', checkNo: '', acct, on: h?.day && h.day <= today() ? h.day : today(), tx: h?.tx || null };
       set({ screen: 'billPay', msg: '' }); return true;
     }
     // Change or remove a payment (session 6b, "everything changeable").
@@ -553,10 +617,12 @@ export async function moneyAction(act, b) {
     case 'bpPad': st.bpay.pad = money.padPress(st.bpay.pad, d.k); render(); return true;
     case 'bpHow': st.bpay.how = d.v; set({ msg: '' }); return true;
     case 'bpAcct': st.bpay.acct = d.v; set({ msg: '' }); return true;
+    case 'bpAmt': st.bpay.pad = String(Number(d.v)); render(); return true;
     case 'bpSave': {
       const bp = st.bpay, p = payById(bp.id);
       if (!p) { st.bpay = null; set({ screen: 'money' }); return true; }
       const amount = needsPad(p) ? Number(bp.pad) : p.amount;
+      if (p.card && !(amount > 0)) { set({ msg: 'Type how much you paid.' }); return true; }
       if (bp.how === 'check') {
         if (!bp.acct && bankChoices().length) { set({ msg: 'Pick the account the check comes out of.' }); return true; }
         const { data, error } = checks.cleanCheck({ acct: bp.acct, amount, to: p.name, checkNo: bp.checkNo, written: pastDay(bp.on), from: p.card ? { card: p.id } : { bill: p.id } }, today(), { noAcct: true });
@@ -636,6 +702,20 @@ export async function moneyAction(act, b) {
       set({ screen: st.pcBack || 'money', msg: '' });
       offerUndo(tot.complete ? `Saved. ${usd2(v.second)} second tithe${titheAccount() ? ` to move to ${titheAccount().label || 'your second tithe account'}` : ' counted'}, and ${usd2(v.first)} first tithe to pay.` : `Saved. Still waiting on ${tot.waiting.map((x) => x.name).join(' and ')}.`, () => undoPaycheck(pc.payday, before));
       return true;
+    }
+    case 'stmtPick': st.tpick = { form: d.f === 'k' ? 'k' : 'b' }; set({ screen: 'txPick', msg: '' }); return true;
+    case 'txFind': st.tpick = { id: d.id, due: d.due, on: d.on }; set({ screen: 'txPick', msg: '' }); return true;
+    case 'tpickUse': {
+      const x = st.tpick, t = pickTarget(), c = t && chargesToPick('0000-00-00').find((y) => y.key === d.k);
+      if (!c) { set({ screen: t?.back || 'money' }); return true; }
+      const words = statementGuess(c.desc);
+      if (x.form) { (x.form === 'k' ? st.kdraft : st.bdraft).statementName = words; st.tpick = null; set({ screen: t.back }); return true; }
+      const r = (t.p.card ? st.cards : st.bills).find((y) => y.id === t.p.id), before = r.data;
+      const after = money.matchPayment(before, { due: x.due, paidOn: x.on }, { key: c.key, acct: c.acct, amount: -c.amount, day: c.day, pending: c.pending }, words);
+      await store.put(t.p.table, after, { id: r.id }); r.data = after;
+      st.tpick = null;
+      offerUndo(`${t.name} matched to ${c.name}.${before.statementName ? '' : ` From now on Lifehack looks for “${words}”.`}`, async () => { await store.put(t.p.table, before, { id: r.id }); r.data = before; });
+      set({ screen: 'money', msg: '' }); return true;
     }
     case 'billNew': st.bdraft = { ...money.emptyBill(today()), id: null, accountId: '', back: d.back || 'bills' }; set({ screen: 'billEdit', msg: '' }); return true;
     case 'billEdit': { const r = st.bills.find((x) => x.id === d.id); if (!r) return true; st.bdraft = { ...r.data, amount: String(r.data.amount), id: r.id, accountId: r.data.accountId || '', back: d.back || 'bills' }; set({ screen: 'billEdit', msg: '' }); return true; }
@@ -724,6 +804,7 @@ export const section = {
     payEdit: { tab: 'more', draw: () => withMenu('Change payment', 'bill', payEditHtml(), 'money') },
     atm: { tab: 'more', draw: () => withMenu('Cash from the ATM', 'money', atmHtml(), 'money') },
     billEdit: { tab: 'more', draw: () => withMenu(st.bdraft?.id ? 'Change bill' : 'Add a bill', 'bill', billEditHtml(), st.bdraft?.back || 'bills') },
+    txPick: { tab: 'more', draw: () => withMenu('Pick the charge', 'bill', txPickHtml(), st.tpick?.form === 'k' ? 'cardEdit' : st.tpick?.form ? 'billEdit' : 'money') },
     cardEdit: { tab: 'more', draw: () => withMenu(st.kdraft?.id ? 'Change card' : st.kdraft?.fromBank ? 'Add credit limit and due date' : 'Add a card', 'money', cardEditHtml(), cardBack()) },
     cardPage: { tab: 'more', draw: () => withMenu((st.cards || []).find((x) => x.id === st.cardId)?.data.name || 'Card', 'bill', cardPageHtml(), st.cardBack || 'bills') },
     bills: { tab: 'more', draw: () => withMenu('My bills and cards', 'bill', billsHtml(), 'money') },
@@ -733,5 +814,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: moneyAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['payChange', 'payEditSave', 'payRemove', 'atmOpen', 'atmNo', 'atmSave', 'cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
+  edits: ['txFind', 'tpickUse', 'payChange', 'payEditSave', 'payRemove', 'atmOpen', 'atmNo', 'atmSave', 'cardLink', 'cardRelink', 'billPaid', 'bpSave', 'depositCame', 'depRight', 'depChange', 'depNotPay', 'depLater', 'pcSavedChange', 'pcRemove', 'gotPaid', 'pcSave', 'billNew', 'billEdit', 'billSave', 'billDelete', 'cardNew', 'cardEdit', 'cardSave', 'cardDelete'],
 };

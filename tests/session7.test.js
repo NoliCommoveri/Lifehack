@@ -140,3 +140,19 @@ test('Money at a glance: each line taps to its screen; a helper sees no bank lin
   assert.doesNotMatch(hh, /In the bank|Owed on cards|To spend until payday/);
   assert.match(hh, /<span>Cash<\/span>/);
 });
+
+test('Money asks for her bank check itself, so the glance shows her bank lines on a fresh start', async () => {
+  reset({ screen: 'money', titheSetup: { since: addDays(D, -60), secondNow: 310, firstPaid: 0, counted: [] } });
+  const asked = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { asked.push(String(url)); return new Response(JSON.stringify({ connected: false, ready: true }), { status: 200 }); };
+  try {
+    const h = moneyS.moneyHtml(); // the glance already has Second tithe, so it isn't empty
+    assert.match(h, /Money at a glance/);
+    for (let i = 0; i < 20 && !st.bankState; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(asked.some((u) => u.endsWith('/api/bank')), 'Money asked for her bank');
+    assert.equal(st.bankState?.connected, false);
+    st.helper = true; st.bankAt = 0; asked.length = 0;
+    moneyS.moneyHtml();
+    assert.equal(asked.length, 0, "a helper's phone never asks");
+  } finally { globalThis.fetch = realFetch; }
+});

@@ -15,8 +15,8 @@ import { pushHelpers } from './alerts.js';
 export const CHECK_HOURS = [6, 11, 16, 21];
 export const NOW_GAP = 15 * MIN;       // Check now: once every 15 minutes
 export const DAY_CAP = 20;             // checks a day (SimpleFIN's limit is 24; past it they turn the access off)
-export const TX_DAYS = 10;             // how far back to ask for charges
-export const TX_KEEP = 10;             // charges kept for each account
+export const TX_DAYS = 30;             // how far back to ask for charges (SimpleFIN goes to 90, but warns past 45)
+export const TX_KEEP = 150;            // charges kept for each account, newest first; pending ones are always kept
 export const STALE_MS = 2 * DAY;       // an account not updated in 2 days turns amber on her phone
 const ALERT_EVERY = 3 * DAY;
 export const ALERT_TITLE = 'Lifehack: her banks';
@@ -85,7 +85,9 @@ export function shapeSnapshot(data, now = Date.now()) {
     const tx = (Array.isArray(a.transactions) ? a.transactions : []).map((t) => ({
       id: str(t.id, 100), amount: num(t.amount), desc: str(t.description || t.payee || t.memo, 120),
       posted: ms(t.posted), at: ms(t.transacted_at), pending: !!t.pending || !ms(t.posted),
-    })).filter((t) => t.amount !== null).sort((x, y) => (y.at || y.posted || now) - (x.at || x.posted || now)).slice(0, TX_KEEP);
+    })).filter((t) => t.amount !== null).sort((x, y) => (y.at || y.posted || now) - (x.at || x.posted || now))
+      // Every pending charge is kept, as each one comes off her balance (Jen, Dec 1); then the newest posted ones.
+      .filter(((n) => (t) => t.pending || n++ < TX_KEEP)(0));
     return {
       id: str(a.id, 100), name: str(a.name, 100), conn, org: conns.get(conn) || str(a.org?.name || a.conn_name, 100),
       currency: str(a.currency, 10) || 'USD', balance: num(a.balance), available: a['available-balance'] == null ? null : num(a['available-balance']),
