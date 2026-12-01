@@ -284,7 +284,7 @@ test('Sold or gone keeps its history under Past cars; Remove asks first and take
 
 test('Add → Car service, More → Car, Today, the calendar, Spending and the phone reminders use it', () => {
   const src = (f) => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8');
-  assert.match(src('screens/calendar.js'), /data-act="carAddService"[\s\S]*Car service/);
+  assert.match(src('core/addflow.js'), /name: 'Car service'.*act: 'carAddService'/);
   assert.match(src('screens/settings.js'), /data-to="car"[\s\S]*Car/);
   assert.match(src('screens/settings.js'), /\.\.\.carPushes\(tz\)/);
   assert.match(src('screens/today.js'), /\$\{carToday\(\)\}/);

@@ -46,6 +46,7 @@ const WORDS = {
   labs: { thing: 'lab report', name: (d) => (d.date ? mdy(d.date) : '') },
   expenses: { thing: 'expense', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}` : '') },
   dessert_deliveries: { thing: 'dessert delivery', name: (d) => (d.date ? mdy(d.date) : '') },
+  daynotes: { thing: 'day note', name: (d) => (d.date ? mdy(d.date) : '') },
   cars: { thing: 'car', name: (d) => d.name },
   car_service: { thing: 'car service', name: (d) => [(d.what || []).join(', '), d.on ? mdy(d.on) : ''].filter(Boolean).join(' on ') },
   car_reminders: { thing: 'car reminder', name: (d) => d.what },

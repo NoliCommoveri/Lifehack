@@ -174,7 +174,7 @@ const st = {
   ptoAdd: null, ptoDetail: null,
   meds: [
     { name: 'Vitamin D 2000 IU', how: '1 a day', last: '2026-10-16', qty: 60, perDay: 1 },
-    { name: 'Allergy tablet 10 mg', how: '1 at bedtime', last: '2026-11-04', qty: 34, perDay: 1, for: 'Allergies', from: 'Dr. Patel' },
+    { name: 'Allergy tablet 10 mg', generic: 'Claritin', how: '1 at bedtime', last: '2026-11-04', qty: 34, perDay: 1, for: 'Allergies', from: 'Dr. Patel', pharmacy: 'Pharmacy' },
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', where: 'Memorial Endoscopy Center', when: '2022-03' }, { what: 'Gallbladder removal', who: 'General surgeon', where: 'Erlanger Hospital', when: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', where: '', when: '2015' }],
@@ -212,6 +212,8 @@ const st = {
   },
   brDay: null, weekOpen: false, hoursDraft: null,
   sel: TODAY, calMonth: '2026-12', calView: 'month', marks: {}, moving: null, offerNext: null, remindersOn: true,
+  // A note for the whole day (Jen, Dec 1).
+  dayNotes: { '2026-12-05': 'Church potluck: bring the pecan pie.' },
   add: null, pad: '', undo: null, noteFor: null,
 };
 for (let i = 13; i >= 0; i--) { // sample fasting readings
@@ -226,7 +228,7 @@ st.readings.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 let toastTimer;
 // A day for something she did earlier (Jen, Nov 30): today unless she picks an earlier day.
 const pDay = (id) => { const v = document.getElementById(id)?.value ?? st[id]; return /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v <= TODAY ? v : TODAY; };
-const pDayBox = (id, label) => `<label class="stack"><span class="label">${label}</span><input class="input" type="date" id="${id}" value="${esc(st[id] || TODAY)}" max="${TODAY}"><span class="muted small">Today unless you change it, for one you did earlier.</span></label>`;
+const pDayBox = (id, label, hint = 'for one you did earlier') => `<label class="stack"><span class="label">${label}</span><input class="input" type="date" id="${id}" value="${esc(st[id] || TODAY)}" max="${TODAY}"><span class="muted small">Today unless you change it, ${hint}.</span></label>`;
 function toast(text) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
@@ -330,8 +332,15 @@ S.lock = () => `<main class="screen center" style="min-height:100dvh">
   : `<button class="btn main row" style="align-items:center;justify-content:center" data-act="unlock">${icon('fingerprint', 30)} Unlock with fingerprint</button>
   <p class="muted">In the app, this uses the fingerprint you use for your phone. Here, just tap it.</p>
   <button class="link" data-act="pinMode" data-on="1">Use my PIN instead</button>`}
-  ${st.firstRun ? '' : '<button class="link" data-act="setupDemo">Prototype: see the end of first-time setup</button>'}</main>`;
+  <button class="link" data-act="lockSheet">Use my recovery sheet</button>
+  ${st.firstRun ? '' : '<button class="link" data-act="setupStart">Prototype: see first-time setup</button>'}</main>`;
 
+// Unlock with the recovery sheet, from the lock screen (as the app).
+S.recoverEnter = () => `<main class="screen"><h1>Use your recovery sheet</h1>
+  <p>Type the 13 groups of letters and numbers from your sheet. Spaces don't matter.</p>
+  <textarea class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false" aria-label="Recovery key"></textarea>
+  <button class="btn2" data-act="scanSheet">Scan the QR code on my sheet</button>
+  <button class="btn main" data-act="recover">Unlock</button><button class="btn2" data-go="lock">Back</button></main>`;
 S.today = () => {
   const sun = sunset(TODAY), bv = billsView();
   const nextEv = [...st.events].filter((e) => e.date >= TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
@@ -350,8 +359,8 @@ S.today = () => {
     ${comingUp()}
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextEv.who)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(t12(nextEv.time))}</div></button>
-      <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(shortDate(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
-      <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'This morning' : shortDate(last.date)}</div></button>
+      <button class="icard ${bv.late ? 'warn' : ''}" data-go="money">${icon('bill', 28)}<div class="title">Bills</div><div><strong class="money">${usd0(bv.total)}</strong> still due</div><div class="muted">before payday ${esc(mdyShort(st.pay.next))}</div>${bv.lateRows.slice(0, 2).map((r) => `<div class="bad">${esc(r.b.name)}, ${usd0(r.b.amt)}, was due ${esc(mdyShort(r.b.due))}</div>`).join('')}${bv.late > 2 ? `<div class="bad">and ${bv.late - 2} more past due</div>` : ''}</button>
+      <button class="icard" data-go="health">${icon('drop', 28)}<div class="title">Health</div><div><strong>${last.v}</strong> mg/dL</div><div class="muted">${last.date === TODAY ? 'Today' : last.date === addDays(TODAY, -1) ? 'Yesterday' : shortDate(last.date)}, ${esc(t12(last.time))}</div></button>
       ${titheCard()}
     </div>
     ${bibleBar()}
@@ -390,7 +399,7 @@ function askCard() {
 function winterAsk() {
   if (st.winterFridays || st.winterAsked || weekday(TODAY) !== 5) return '';
   return `<section class="card note stack" style="margin-top:0">${icon('sunset', 28)}<div><strong>Your schedule ends at ${esc(t12(PRESETS.find((p) => p.id === st.weekTpl).end))} on Friday, too close to sunset.</strong> Use your earliest schedule (${esc(range12(PRESETS[0].start, PRESETS[0].end))}) on Fridays?</div>
-    <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes, switch</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
+    <div class="row"><button class="btn" data-act="winterAnswer" data-v="yes">Yes</button><button class="btn2" data-act="winterAnswer" data-v="no">Not now</button></div></section>`;
 }
 
 // ---------- Bible study ----------
@@ -648,7 +657,7 @@ S.recipe = () => {
     ${x.photoOnly ? '<button class="btn main" data-act="soon" data-what="Opening the photo full screen">View the photo</button><p class="muted small" style="margin:0">Kept as a photo. Tap Edit to type it in when you want.</p>' : ''}
     ${x.ingredients.length ? `<section class="card"><p class="label">Ingredients</p>${x.ingredients.map((i) => `<div class="kv"><span>${esc(i.text)}</span></div>`).join('')}</section>` : ''}
     ${x.steps.length ? `<section class="card stack"><p class="label">Steps</p><ol class="steps">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>` : ''}
-    <section class="card stack"><p class="label">My notes</p><p style="margin:0">${x.notes ? esc(x.notes) : '<span class="muted">None yet. Tap Edit to add one, like “Use less sugar”.</span>'}</p></section>
+    <section class="card stack"><p class="label">My notes</p><textarea id="rNotes" class="input" rows="3" placeholder="For example Use less sugar">${esc(x.notes || '')}</textarea><button class="btn2" data-act="rNotesSave">Save my notes</button></section>
     <div class="row"><button class="btn2" data-act="rEdit">Edit</button><button class="btn2" data-act="rDelete">Delete</button></div></main>`, 'food');
 };
 S.recipeList = () => {
@@ -669,7 +678,7 @@ S.recipeAdd = () => {
     <button class="btn main" data-act="rRead">Read the recipe</button>
     <p class="muted small" style="margin:0">Lifehack opens the page and reads the recipe the way most recipe sites publish it. Try “https://recipes.example.com/lemon-bars”, or anything else to see what happens when a page has no recipe.</p>${x.msg ? `<p class="bad">${esc(x.msg)}</p>` : ''}`;
   if (x.mode === 'photo' && !x.read) top = `<div class="row"><button class="btn2" data-act="rPhoto" data-k="camera">${icon('camera', 22)} Take a photo</button><button class="btn2" data-act="rPhoto" data-k="card">Choose a photo</button></div>
-    <p class="muted small" style="margin:0">A recipe card, a cookbook page or a magazine. Lifehack reads printed words right on your phone. Handwriting usually can't be read: use <strong>Just keep the photo</strong>.</p>`;
+    <p class="muted small" style="margin:0">A recipe card, a cookbook page or a magazine. Lifehack reads printed words right on your phone; nothing goes to an outside service. Handwriting usually can't be read: then tap <strong>Just keep the photo</strong>.</p>`;
   const form = x.read ? `${x.mode === 'photo' ? `<div class="note" style="margin:0">Read from the photo. Check each line before you save.${x.photoOnly ? '' : ' <button class="link" data-act="rKeepPhoto">Just keep the photo</button>'}</div>` : ''}
     ${x.mode === 'link' ? `<div class="note" style="margin:0">Read from ${esc(x.host)}. Check it, then Save.</div>` : ''}
     <label class="stack"><span class="label">Title</span><input class="input" data-rf="title" value="${esc(x.title)}" autocomplete="off"></label>
@@ -791,12 +800,19 @@ function weekHtml() {
   const days = weekOf(st.sel);
   const rows = days.map((iso) => {
     const items = itemsOn(iso), work = items.find((x) => x.kind === 'work'), rest = items.filter((x) => x.kind !== 'work');
-    return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(iso === TODAY ? 'Today · ' + dayName(iso) : dayName(iso))}</strong>
-        ${work ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(work.title)}${work.time ? ' ' + esc(t12(work.time)) : ' ·'} ${esc(work.sub)}</button>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
-      ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+    // As the app (Jen, Dec 1): "Work 11:00 am – 8:00 pm", Yesterday / Today / Tomorrow before the
+    // day, and "Repeats" under a repeating item.
+    const lbl = iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : iso === addDays(TODAY, 1) ? 'Tomorrow' : '';
+    const sh = shiftOn(iso), workLine = !work ? '' : work.time ? `Work ${range12(sh.start, sh.end)}${work.sub.includes(' · ') ? ' · ' + work.sub.split(' · ')[1] : ''}` : `${work.title} · ${work.sub}`;
+    const what = (it) => (it.kind === 'event' ? `${it.title} · ${it.sub}` : it.title);
+    const under = (it) => (it.kind === 'own' ? 'Repeats' : it.kind === 'event' ? '' : it.sub);
+    return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(lbl ? lbl + ' · ' + dayName(iso) : dayName(iso))}</strong>
+        ${work ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(workLine)}</button>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
+      ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(what(it))}${under(it) ? `<div class="muted small" style="font-weight:400">${esc(under(it))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
-    <section class="card"><div class="monthnav"><button class="btn2" data-act="weekNav" data-d="-7" aria-label="Previous week">${icon('back')}</button><h2>${esc(dayName(days[0]).slice(4, 9))} – ${esc(dayName(days[6]).slice(4, 9))}</h2><button class="btn2" data-act="weekNav" data-d="7" aria-label="Next week">${icon('chevron')}</button></div></section>
+    <section class="card"><div class="monthnav"><button class="btn2" data-act="weekNav" data-d="-7" aria-label="Previous week">${icon('back')}</button><h2>${esc(dayName(days[0]).slice(4, 9))} – ${esc(dayName(days[6]).slice(4, 9))}</h2><button class="btn2" data-act="weekNav" data-d="7" aria-label="Next week">${icon('chevron')}</button></div>
+      ${days.includes(TODAY) ? '' : `<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="weekNav" data-d="${daysBetween(days[0], weekStart(TODAY))}">Back to this week</button>`}</section>
     ${rows}</main>`);
 }
 
@@ -821,7 +837,9 @@ S.calendar = () => {
         <h2>${esc(monthName)}</h2><button class="btn2" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells.join('')}</div>
       <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div></section>
-    <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2><button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">+ Day note</button></div>${st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
+    <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2>${st.dayNoteOpen ? '' : `<button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">${st.dayNotes?.[st.sel] ? 'Change note' : '+ Day note'}</button>`}</div>
+      ${st.dayNoteOpen ? `<div class="stack" style="margin:0.5rem 0"><textarea id="dayNoteIn" class="input" rows="2" placeholder="For example Church potluck: bring the pecan pie">${esc(st.dayNotes?.[st.sel] || '')}</textarea><div class="row"><button class="btn" data-act="dayNoteSave">Save</button><button class="btn2" data-act="dayNoteCancel">Cancel</button></div></div>`
+        : st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
     <button class="btn main" data-go="add">${icon('plus', 24)} Add something</button>
   </main>`);
 };
@@ -855,8 +873,10 @@ S.add = () => {
         ${a.where === 'other' ? `<label class="stack"><span class="label">Where are you meeting?</span><input class="input" id="addPlace" value="${esc(a.place || '')}" placeholder="For example Cracker Barrel, Ooltewah"></label><button class="btn main" data-act="addPlaceNext">Next</button>` : ''}` : ''}`;
   } else if (a.step === 3) {
     // A date picker (Jen, Nov 29), with Today and Tomorrow one tap away.
-    body = `<div class="chips">${[[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']].map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
-      <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" min="${TODAY}" value="${esc(a.day || '')}"></label>
+    // A dessert was taken already: today or a day before (as the app).
+    const past = a.type === 'Dessert delivered';
+    body = `<div class="chips">${(past ? [[TODAY, 'Today'], [addDays(TODAY, -1), 'Yesterday']] : [[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']]).map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" ${past ? `max="${TODAY}"` : `min="${TODAY}"`} value="${esc(a.day || '')}"></label>
       <button class="btn main" data-act="addDayPick">Next</button>`;
   } else if (a.step === 4) {
     body = `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${["Doesn't repeat", 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="addRepeat" data-r="${r}" aria-pressed="${(a.series || "Doesn't repeat") === r}">${r}</button>`).join('')}</div>
@@ -864,10 +884,12 @@ S.add = () => {
       <button class="btn main" data-act="addTimeSave">Save</button>`;
   } else {
     body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
-      <p class="muted">${a.series && a.series !== "Doesn't repeat" ? esc(a.series) + '. ' : ''}Reminder: the day before.</p>
-      <p class="muted">That took ${a.taps} taps.</p></section>
+      ${(() => { const rep = a.type === 'Reminder' ? (a.repeat && a.repeat !== 'One time' ? a.repeat + '. ' : '') : a.series && a.series !== "Doesn't repeat" ? a.series + '. ' : '';
+        const rem = ['Reminder', 'Dessert delivered'].includes(a.type) || a.home ? '' : 'Reminder: the day before.';
+        return rep || rem ? `<p class="muted">${esc(rep + rem)}</p>` : ''; })()}
+      </section>
       ${carLinkAskHtml(carIo)}
-      <button class="btn main" data-act="seeIt">See it on the calendar</button><button class="btn2" data-act="addAgain">Add something else</button>`;
+      ${a.type === 'Dessert delivered' ? '<button class="btn main" data-go="desserts">See it in Desserts</button>' : '<button class="btn main" data-act="seeIt">See it on the calendar</button>'}<button class="btn2" data-act="addAgain">Add something else</button>`;
   }
   const summary = a.step > 0 && a.step < 5 ? `<p class="muted">${esc([a.car ? 'For ' + (st.cars.find((c) => c.id === a.car)?.data.name || 'your car') : a.type, a.who, a.reason, a.day && dayName(a.day)].filter(Boolean).join(' · '))}</p>` : '';
   return shell('Add', 'plus', `<main class="screen">${a.step < 5 ? `<p class="step">Step ${a.step + 1} of 5</p><h2>${steps[a.step]}</h2>` : ''}${summary}${body}${back}</main>`);
@@ -900,6 +922,7 @@ S.work = () => {
   const tile = (to, ic, title, sub, wide) => `<button class="tile ${wide ? 't-teal' : 't-green'}" data-go="${to}" ${wide ? 'style="grid-column:1/-1"' : ''}>${icon(ic, 30)}<span>${title}</span><span class="small">${sub}</span></button>`;
   return shell('Work', 'briefcase', `<main class="screen">
     ${bar}
+    ${winterAsk()}
     ${workCard(TODAY, false)}
     <div class="tiles worktiles">
       ${tile('workBreaks', 'cup', 'Breaks and lunch', sh ? 'Change today’s, or see the week' : 'See the week', true)}
@@ -1028,11 +1051,11 @@ S.ptoSetup = () => {
     <section class="card stack"><p class="label">How it builds up</p><div class="stack">${METHODS.map((m) => chip('method', m.id, m.label)).join('')}</div>
       ${s.method === 'monthly' ? `<label class="stack"><span>On day</span><select class="input" id="ptoDay">${[...range1(28).map((d) => [d, String(d)]), [-1, 'The last day']].map(([v, l]) => `<option value="${v}" ${s.monthDay === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${s.method === 'paycheck' ? '<p class="muted small" style="margin:0">Uses your pay schedule (every 2 weeks on Friday), so you never type paydays.</p>' : ''}</section>
-    <section class="card stack"><label class="stack"><span class="label">Hours each time</span><input class="input" id="ptoEach" inputmode="decimal" value="${s.hoursEach / 100}"></label>
+    <section class="card stack"><label class="stack"><span class="label">Hours each time</span><input class="input" id="ptoEach" inputmode="decimal" value="${s.hoursEach / 100}"><span class="muted small">For example 80 once a year, 6.67 a month, or 3.08 a paycheck.</span></label>
       <label class="stack"><span class="label">This rate starts</span><input class="input" type="date" id="ptoFrom" value="${TODAY}" min="${s.startDate}"><span class="muted small">Today, unless it changed on another day, like a work anniversary. Hours before it keep their old rate.</span></label>
       ${ratesOf(s).length > 1 ? `<div class="stack" style="gap:0.2rem"><span class="label" style="margin:0">Your rates</span>${ratesOf(s).map((r) => `<span class="small">${esc(ptoRateText(r))}, from ${esc(mdy(r.from))}</span>`).join('')}</div>` : ''}
       <label class="stack"><span class="label">Hours I have now</span><input class="input" id="ptoNow" inputmode="decimal" value="${(ptoSummary().now + ptoOn(TODAY).reduce((a, u) => a + u.hours, 0)) / 100}"><span class="muted small">Change this only to match your pay stub. Then Lifehack counts from today, from your number.</span></label>
-      <label class="stack"><span class="label">A full day off is</span><input class="input" id="ptoFull" inputmode="decimal" value="${s.fullDayHours / 100}"><span class="muted small">hours</span></label></section>
+      <label class="stack"><span class="label">A full day off is (hours)</span><input class="input" id="ptoFull" inputmode="decimal" value="${s.fullDayHours / 100}"></label></section>
     <section class="card stack"><p class="label">At the end of the year (Dec 31)</p>
       <div class="stack">${[['reset', 'Resets (lose unused)'], ['cap', 'Carry over some hours'], ['all', 'Roll over all unused']].map(([v, l]) => `<button class="chip" data-act="ptoYearEnd" data-v="${v}" aria-pressed="${yearEndOf(s) === v}">${l}</button>`).join('')}</div>
       ${yearEndOf(s) === 'cap' ? `<label class="stack"><span>Carry over up to (hours)</span><input class="input" id="ptoMax" inputmode="decimal" value="${s.carryMax / 100}"></label>` : ''}</section>
@@ -1055,7 +1078,7 @@ S.ptoAdd = () => {
     body = `<h2>Which holy day?</h2>${feastFirst.map((h) => `<button class="${h.key === 'tabernacles' ? 'btn main' : 'btn2'}" data-act="ptoHoly" data-id="${h.id}">${esc(h.key === 'tabernacles' ? 'Feast of Tabernacles and the Last Great Day' : h.name)}<span class="muted small" style="display:block">${esc(dayName(h.date))}${h.key === 'tabernacles' ? ' – ' + esc(dayName(f.end).slice(4)) : ''}</span></button>`).join('')}`;
   } else if (a.step === 'other') {
     body = `<h2>Which days?</h2><label class="stack"><span class="label">First day</span><input class="input" type="date" id="ptoFirst" value="${a.first || ''}"></label>
-      <label class="stack"><span class="label">Last day</span><input class="input" type="date" id="ptoLast" value="${a.last || ''}"><span class="muted small">Leave it the same for one day.</span></label><button class="btn main" data-act="ptoRange">Next</button>`;
+      <label class="stack"><span class="label">Last day</span><input class="input" type="date" id="ptoLast" value="${a.last || ''}"><span class="muted small">Leave it empty for one day.</span></label><button class="btn main" data-act="ptoRange">Next</button>`;
   } else {
     const one = a.days.length === 1, t = planTotal(a.days, s.fullDayHours, one && a.some ? a.someHours : null);
     const ends = a.holyId?.endsWith('tabernacles') ? `<div class="row"><button class="btn2" data-act="ptoEnd" data-k="before" data-d="1">+ Day before</button><button class="btn2" data-act="ptoEnd" data-k="before" data-d="-1">− First day</button></div>
@@ -1094,10 +1117,10 @@ const paidBar = (v) => `<div class="paidbar"><div class="kv" style="border:0;pad
 // One bill row: Mark paid on this pay period; on the next one it only shows.
 function billRowP(r, ahead = false) {
   const b = r.b, late = r.state === 'late';
-  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(shortDate(r.date))}</span> <span class="muted small">next due ${esc(shortDate(b.next || addDays(b.due, 30)))}</span>${b.auto ? `<div class="muted small">${usd2(b.paidAmt ?? b.amt)} from your bank</div>` : ''}` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(shortDate(b.due))}</span>`;
+  const state = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(b.next || addDays(b.due, 30)))}</span>${b.auto ? `<div class="muted small">${usd2(b.paidAmt ?? b.amt)} from your bank</div>` : ''}` : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(mdyShort(b.due))}</span>`;
   const h = r.state === 'paid' || ahead ? null : billHint(b);
   return `<div class="billrow"><div class="body"><div class="title">${esc(b.name)}</div><div class="muted money">${b.varies && r.state !== 'paid' ? 'about ' : ''}${usd0(b.amt)}${b.card && r.state !== 'paid' ? ' minimum' : ''}</div><div>${state}</div>
-    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
+    ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${usd2(h.amt)} ${esc(h.desc)}, ${esc(agoDay(h.ago))}.</div>` : ''}</div>
     ${r.state === 'paid' || ahead ? '' : `<button class="btn" data-act="paid" data-id="${b.id}" ${h ? `data-amt="${h.amt}" data-k="${h.key}" data-ago="${h.ago}"` : ''}>Mark paid</button>`}
     ${r.state === 'paid' && !ahead && b.paid ? `<button class="btn2" data-act="payChange" data-id="${b.id}">Change</button>` : ''}</div>`;
 }
@@ -1141,7 +1164,7 @@ function glanceP(views) {
     sum.firstLeft >= 0.01 ? line('data-go="titheFirst"', 'First tithe still to pay', usd0(sum.firstLeft)) : '',
     line('data-go="bills"', 'Bills before payday', `${usd0(views.reduce((t, v) => t + v.still, 0))} due`),
   ].filter(Boolean);
-  return `<section class="card stack" style="gap:0"><p class="label">Money at a glance${st.bankOn ? ` · checked today ${BANK_TIME}` : ''}</p>${rows.join('')}
+  return `<section class="card stack" style="gap:0"><p class="label">Money at a glance${st.bankOn ? ` · checked ${esc(shortDate(TODAY))}, ${BANK_TIME}` : ''}</p>${rows.join('')}
     ${st.bankOn && bk.stale ? `<div class="note">${bk.stale} account needs reconnecting.</div>` : ''}${st.bankOn && newAccts ? `<button class="note" data-go="balances" style="border:0;width:100%;text-align:left;font:inherit;cursor:pointer">${newAccts} new account${newAccts === 1 ? '' : 's'} to set up</button>` : ''}</section>`;
 }
 // Money's tiles (Jen, Nov 29): two across, or one under the other as wide rows with big text.
@@ -1649,7 +1672,7 @@ S.balances = () => {
   return shell('Balances', 'money', `<main class="screen">
     <div class="tiles banktiles">${tile('bank', 'money', 'Accounts', bk.bank)}${tile('card', 'bill', 'Cards', bk.owed, true)}</div>
     ${askCard}
-    <p class="muted" style="margin:0">Checked today ${st.bankChecked || BANK_TIME}</p>
+    <p class="muted" style="margin:0">Checked ${esc(shortDate(TODAY))}, ${st.bankChecked ? 'just now' : BANK_TIME}</p>
     ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd(bk.bank)}</span></div>${afterChecksP() != null ? `<div class="kv"><span>After outstanding checks</span><strong class="money">${usd(afterChecksP())}</strong></div>` : ''}${topBanks.map(row).join('')}${groupRows}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Not counted in totals.</p></section>` : ''}
@@ -1733,11 +1756,12 @@ S.paycheck = () => {
       <div class="kv total"><span>Take-home pay</span><span class="money">${usd2(total)}</span></div>
       <div class="kv"><span>Second tithe (10%)<br><span class="muted small">Counted by itself${titheAcct() ? ', to move to your tithe account' : ''}</span></span><span class="money">${usd2(v.second)}</span></div>
       <div class="kv"><span>First tithe (10%)<br><span class="muted small">To pay. Record it in Tithes when you do.</span></span><span class="money">${usd2(v.first)}</span></div>
-      <div class="kv"><span>Bills due before your next payday (${esc(shortDate(next2))})</span><span class="money">${usd2(v.bills)}</span></div>
+      <div class="kv"><span>Bills due before your next payday (${esc(mdyShort(next2))})</span><span class="money">${usd2(v.bills)}</span></div>
       <div class="kv total" style="${v.short ? 'color:var(--amber)' : ''}"><span>${v.short ? 'More than this paycheck' : 'Left after tithes and bills'}</span><span class="money">${usd2(v.short || v.left)}</span></div></section>
-    ${pDayBox('pcOn', 'Came on')}
+    ${pDayBox('pcOn', 'Came on', 'for money that came earlier')}
     ${st.pcFrom?.k ? `<button class="link" style="align-self:flex-start" data-act="depNotPay" data-k="${st.pcFrom.k}" data-back="1">Not my paycheck</button>` : ''}
     <button class="btn main" data-act="record">Save this paycheck</button>
+    <button class="btn2" data-go="money">Cancel</button>
     ${last ? `<button class="btn2" data-act="pcSavedOpen">Your ${esc(shortDate(last.payday))} paycheck: ${usd2(last.total)} · Change or remove</button>` : ''}
   </main>`, 'money');
 };
@@ -1783,6 +1807,7 @@ S.setupPay = () => shell('Pay schedule', 'money', `<main class="screen">
   <p style="margin:0">One more thing: when do you get paid? Lifehack uses this to show which bills are due before payday.</p>
   <section class="card stack"><p class="label">How often do you get paid?</p><div class="stack">${['Every week', 'Every 2 weeks', 'Twice a month', 'Once a month'].map((f) => `<button class="chip" aria-pressed="${f === 'Every 2 weeks'}" data-act="noop">${f}</button>`).join('')}</div></section>
   ${lastPayHtml()}
+  <section class="card stack"><p class="label">Where it goes</p><p style="margin:0">All in one account, on payday.</p><button class="btn2" data-act="setupMulti">It goes to more than one account</button></section>
   ${st.payPick ? `<section class="card"><div class="title">Every 2 weeks on ${esc(new Date(st.payPick + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' }))}</div><div class="big" style="font-size:var(--text-lg)">Next payday: ${esc(longDate(nextPayFrom(st.payPick)))}</div></section>` : ''}
   <button class="btn main" data-act="setupPayNext" ${st.payPick ? '' : 'disabled'}>Save</button>
   <button class="btn2" data-act="setupPayNext">Set this up later</button>
@@ -1793,7 +1818,6 @@ S.setupTz = () => {
   <p style="margin:0">Last thing: which time zone do you live in? Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
   <div class="stack tzlist">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setupTz" data-l="${esc(l)}" aria-pressed="${z === HOME.timeZone}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
   <button class="btn main" data-act="setupTz" data-l="Eastern">Keep Eastern</button>
-  <p class="muted small">The menu at the bottom shows once you answer. If you close Lifehack first, this question shows again the next time you open it.</p>
   <button class="link" data-act="setupClose">Prototype: close Lifehack before answering</button></main>`);
 };
 
@@ -2137,7 +2161,7 @@ S.feastPlan = () => {
     <section class="card">${rows}<div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(feastPlanned(f)))}</span></div>
       ${pct && left ? `<p class="note" style="margin:0.4rem 0 0">${left > 0 ? `${esc(pctText(left))} not given to a category yet.` : `That's ${esc(pctText(-left))} more than 100%.`}</p>` : ''}</section>
     ${f.cats.length < MAX_CATS ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
-    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day. Other always stays; removing a category moves what was spent on it to Other.</p></main>`, 'tithePlan');
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`, 'tithePlan');
 };
 
 S.titheAmt = () => shell('Plan', 'tithe', `<main class="screen"><section class="card stack"><p class="label">${esc(st.tamt.k === 'feastTotal' ? 'Feast total' : PLAN_NAMES[st.tamt.k])}: how much do you plan to spend?</p>
@@ -2342,7 +2366,10 @@ function sugarHtml() {
 // Recent readings: one line each, grouped by day, coloured in or out of her range. Tap one for Delete.
 const SUGAR_LO = 80, SUGAR_HI = 130;
 function readingsHtml() {
-  const rows = st.readings.map((r, i) => ({ r, i })).sort((a, b) => (b.r.date + b.r.time).localeCompare(a.r.date + a.r.time)).slice(0, 8);
+  const sorted = st.readings.map((r, i) => ({ r, i })).sort((a, b) => (b.r.date + b.r.time).localeCompare(a.r.date + a.r.time));
+  // The last 5 show; See more shows the rest (Jen, Dec 1).
+  const rows = st.rdgMore ? sorted.slice(0, 30) : sorted.slice(0, 5);
+  const more = sorted.length > 5 ? `<button class="link" data-act="rdgMore">${st.rdgMore ? 'See fewer' : `See more (${Math.min(sorted.length, 30) - 5})`}</button>` : '';
   const days = [...new Set(rows.map((x) => x.r.date))];
   const dayLabel = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso));
   const line = ({ r, i }) => {
@@ -2350,18 +2377,24 @@ function readingsHtml() {
     return `<button class="rdg" data-act="rdgOpen" data-i="${i}" aria-expanded="${open}"><span>${esc(t12(r.time))}</span><span class="muted">${esc(r.tag)}</span><span class="rval ${word ? 'out' : 'in'}">${r.v}${word ? ` ${word}` : ''}</span></button>
       ${open ? `<div class="rdgopen"><span>${r.v} mg/dL, ${word ? `${word === 'High' ? 'above' : 'below'} your range` : 'in your range'} (${SUGAR_LO}–${SUGAR_HI})</span><button class="btn2" data-act="rdgDel" data-i="${i}">Delete</button></div>` : ''}`;
   };
-  return `<section class="card"><p class="label">Recent readings</p>${days.map((d) => `<p class="rday">${esc(dayLabel(d))}</p>${rows.filter((x) => x.r.date === d).map(line).join('')}`).join('')}
+  return `<section class="card"><p class="label">Recent readings</p>${days.map((d) => `<p class="rday">${esc(dayLabel(d))}</p>${rows.filter((x) => x.r.date === d).map(line).join('')}`).join('')}${more}
     <p class="muted small" style="margin:0.5rem 0 0">Green is in your range, orange is outside it. Tap a reading to delete it.</p></section>`;
 }
 
 function medsHtml() {
   const rows = st.meds.map((m, i) => ({ m, i, out: runsOut(m) })).sort((a, b) => a.out.localeCompare(b.out));
+  // As the app: folded to its name and "Generic for …"; the chevron opens the rest (Jen, Dec 1).
   return `<button class="btn main" data-act="medAdd">${icon('plus', 24)} Add a medicine</button>`
-    + rows.map(({ m, i, out }) => { const left = daysBetween(TODAY, out), soon = left <= 7; return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap;justify-content:space-between"><div class="title">${esc(m.name)}</div>${soon ? '<span class="pill due">Refill soon</span>' : ''}</div>
+    + rows.map(({ m, i, out }) => { const left = daysBetween(TODAY, out), soon = left <= 7, open = (st.medOpen || []).includes(i);
+      const head = `<button class="foldrow" data-act="medFold" data-i="${i}" aria-expanded="${open}"><span><span class="title" style="display:block">${esc(m.name)}</span>${m.generic ? `<span class="muted">Generic for ${esc(m.generic)}</span>` : ''}</span><span class="row" style="flex:0;flex-wrap:nowrap;align-items:center;gap:0.4rem">${soon ? '<span class="pill due">Refill soon</span>' : ''}<span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></span></button>`;
+      if (!open) return `<section class="card">${head}</section>`;
+      const who = [m.from && 'From ' + m.from, m.pharmacy].filter(Boolean).join(' · ');
+      return `<section class="card stack">${head}
     <div class="muted">${esc(m.how)}${m.for ? ' · for ' + esc(m.for) : ''}</div>
     <div>Runs out about <strong>${esc(shortDate(out))}</strong> · ${left} ${left === 1 ? 'day' : 'days'} left</div>
-    <div class="muted small">Last filled ${esc(shortDate(m.last))}, ${m.qty}${m.from ? ` · From ${esc(m.from)} · Walgreens` : ''}</div>
-    <div class="row"><button class="btn2" data-act="filled" data-i="${i}">Filled today</button><button class="btn2" data-act="medAdd">Change</button></div>
+    <div class="muted small">Last filled ${esc(shortDate(m.last))}, ${m.qty}</div>
+    ${who ? `<div class="muted small">${esc(who)}</div>` : ''}
+    <div class="row"><button class="btn2" data-act="filled" data-i="${i}">Filled today</button><button class="btn2" data-act="medChange" data-i="${i}">Change</button></div>
     ${st.fillFor === i ? `<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="stack"><span class="label">Filled on</span><input class="input" type="date" id="fillDate" max="${TODAY}" value="${TODAY}"></label><button class="btn" style="flex:0" data-act="filled" data-i="${i}" data-pick="1">Save</button></div>`
       : `<button class="link" style="align-self:flex-start;min-height:2.6rem;padding:0" data-act="fillOther" data-i="${i}">Filled on another day</button>`}</section>`; }).join('')
     + `<section class="card"><div class="kv"><span>Allergies</span><strong>Penicillin</strong></div></section>
@@ -2532,33 +2565,45 @@ function historyHtml() {
     { date: '2026-03-02', who: 'Dr. Nguyen', reason: 'Eye exam', note: 'New reading glasses.', spent: 40 },
     { date: '2025-12-09', who: 'Dr. Patel', reason: 'Checkup', note: '', spent: 25 },
   ].sort((a, b) => b.date.localeCompare(a.date));
-  // Filter by doctor, or by kind of doctor (their specialty). One filter at a time.
-  st.vFilter = st.vFilter || 'All visits';
-  const seen = [...new Set(visits.map((v) => v.who))], kinds = [...new Set(seen.map((w) => CONTACTS[w]?.sub).filter(Boolean))];
-  const fchip = (f) => `<button class="chip" data-act="vFilter" data-f="${esc(f)}" aria-pressed="${st.vFilter === f}">${esc(f)}</button>`;
-  const filters = `${fchip('All visits')}</div><p class="label" style="margin:0.3rem 0">By doctor</p><div class="chips">${seen.map(fchip).join('')}</div>
-    <p class="label" style="margin:0.3rem 0">By kind of doctor</p><div class="chips" style="margin-bottom:0.4rem">${kinds.map(fchip).join('')}`;
-  const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter || CONTACTS[v.who]?.sub === st.vFilter);
-  const procs = st.procs.map((p) => `<div class="kv"><span><strong>${esc(p.what)}</strong><br><span class="muted">${esc([p.who, p.where].filter(Boolean).join(' · '))}</span></span><span>${esc(procWhen(p.when))}</span></div>`).join('');
-  const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').sort((a, b) => b[1].uses - a[1].uses).map(([n, c]) => `<div class="item">
-      <div class="what">${esc(n)}</div><div class="muted">${esc(c.sub)} · ${esc(c.office)}</div><div class="muted">${esc(c.address)}</div>
-      ${c.portal ? `<div class="muted small">${esc(c.portal.label)}: ${esc(c.portal.for)} · <span style="word-break:break-all">${esc(new URL(c.portal.url).hostname)}</span></div>` : ''}
-      <div class="acts"><button class="btn2" data-act="contact" data-how="Call" data-who="${esc(n)}">Call</button><button class="btn2" data-act="directions" data-who="${esc(n)}">Map</button>${c.portal ? `<button class="btn2" data-act="portal" data-who="${esc(n)}">Portal</button>` : '<span></span>'}</div></div>`).join('');
-  return `<section class="card"><p class="label">My doctors</p>${docs}
-      <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addDoctor">+ Add a doctor</button></section>
-    <section class="card"><p class="label">Past surgeries and procedures</p>${procs}
+  // As the app (Jen, Dec 1): the 3 most recent visits on top, then colored tiles for My doctors,
+  // Past surgeries and procedures, and All visits; each tile opens its own list (st.hview).
+  const visitRow = (v) => `<button class="evrow" data-go="calendar" data-sel="${v.date}"><span class="what"><span class="muted small" style="font-weight:400">${esc(shortDate(v.date))}</span><br>${esc(v.who)} · ${esc(v.reason)}${v.note ? `<div class="muted small" style="font-weight:400">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted small" style="font-weight:400">Spent ${usd2(v.spent)}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
+  const back = '<button class="btn2" style="align-self:flex-start" data-act="hview" data-v="">‹ History</button>';
+  const note = '<p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>';
+  const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').sort((a, b) => a[0].localeCompare(b[0]));
+  if (st.hview === 'doctors') return `${back}<section class="card"><p class="label">My doctors</p>
+      ${docs.map(([n, c]) => `<button class="evrow" data-act="openContact" data-who="${esc(n)}"><span class="what">${esc(n)}<div class="muted small" style="font-weight:400">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addDoctor">+ Add a doctor</button></section>`;
+  if (st.hview === 'procs') return `${back}<section class="card"><p class="label">Past surgeries and procedures</p>
+      ${st.procs.map((p) => `<button class="evrow" data-act="addProc"><span class="what">${esc(p.what)}${p.who || p.where ? `<div class="muted small" style="font-weight:400">${esc([p.who, p.where].filter(Boolean).join(' · '))}</div>` : ''}</span><span class="muted">${esc(procWhen(p.when))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}
       <button class="btn2" style="width:100%;margin-top:0.6rem" data-act="addProc">+ Add a past surgery or procedure</button></section>
-    <section class="card"><p class="label">Visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
-      ${shown.map((v) => `<div class="item"><div class="when">${esc(longDate(v.date))}</div><div class="what">${esc(v.who)} · ${esc(v.reason)}</div>${v.note ? `<div class="muted">${esc(v.note)}</div>` : ''}${v.spent ? `<div class="muted">Spent ${usd0(v.spent)}</div>` : ''}</div>`).join('')}</section>
-    <div class="row"><button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button><button class="btn2" data-act="print" data-what="the visits you see, with the filter you picked">Print these visits</button></div>
-    <p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>`;
+    <button class="btn2" data-act="print" data-what="your surgery and procedure history">Print history</button>`;
+  if (st.hview === 'visits') {
+    // Filter by doctor, or by kind of doctor (their specialty). One filter at a time.
+    st.vFilter = st.vFilter || 'All visits';
+    const seen = [...new Set(visits.map((v) => v.who))], kinds = [...new Set(seen.map((w) => CONTACTS[w]?.sub).filter(Boolean))];
+    const fchip = (f) => `<button class="chip" data-act="vFilter" data-f="${esc(f)}" aria-pressed="${st.vFilter === f}">${esc(f)}</button>`;
+    const filters = `${fchip('All visits')}</div><p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${seen.map(fchip).join('')}</div>
+      <p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips" style="margin-bottom:0.4rem">${kinds.map(fchip).join('')}`;
+    const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter || CONTACTS[v.who]?.sub === st.vFilter);
+    return `${back}<section class="card"><p class="label">All visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
+      ${shown.map(visitRow).join('')}</section>
+    <button class="btn2" data-act="print" data-what="the visits you see, with the filter you picked">Print these visits</button>${note}`;
+  }
+  const tile = (v, ic, tint, title, sub) => `<button class="tile ${tint}" data-act="hview" data-v="${v}">${icon(ic, 30)}<span>${title}</span><span class="small" style="font-weight:400">${sub}</span></button>`;
+  return `<section class="card"><p class="label">Recent visits</p>${visits.slice(0, 3).map(visitRow).join('')}</section>
+    <div class="tiles">
+      ${tile('doctors', 'heart', 't-teal', 'My doctors', `${docs.length} doctor${docs.length === 1 ? '' : 's'}`)}
+      ${tile('procs', 'list', 't-purple', 'Past surgeries and procedures', st.procs.length ? `${st.procs.length} written down` : 'None yet')}
+      ${tile('visits', 'calendar', 't-green', 'All visits', `${visits.length} visit${visits.length === 1 ? '' : 's'}`)}
+    </div>${note}`;
 }
 
 // Adding lab results, three ways: type them in, read them from a photo or PDF, or just keep the report.
 const LAB_WAYS = [
   ['type', 'edit', 'Type them in', 'Pick each test and type the number. The range comes from last time.'],
-  ['read', 'camera', 'Read them from a photo or PDF', 'Take a photo of the paper, or pick the PDF from the portal. Lifehack reads the numbers, and you check each one.'],
-  ['keep', 'list', 'Just keep the report', 'Save the photo or PDF to look at later. You can type or read the numbers any time.'],
+  ['read', 'camera', 'Read them from a PDF or photo', 'Pick the PDF from your doctor’s portal, or take a photo of the paper. Lifehack reads the numbers on this phone, and you check each one.'],
+  ['keep', 'list', 'Just keep the report', 'Save the PDF or photo to look at later. You can read or type the numbers any time.'],
 ];
 // Find a test as she types: every letter filters the list. Tap one to add it.
 function labFound() {
@@ -2573,9 +2618,11 @@ S.labAdd = () => {
   const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').map(([n]) => n);
   const head = `<section class="card stack"><label class="stack"><span class="label">Date of the blood work</span><input class="input" type="date" value="${esc(x.date)}"></label>
       <div><span class="label">Ordered by</span><div class="chips" style="margin-top:0.3rem">${docs.map((n) => `<button class="chip" data-act="labWho" data-w="${esc(n)}" aria-pressed="${x.who === n}">${esc(n)}</button>`).join('')}</div></div></section>`;
-  const source = (verb) => `<div class="stack"><button class="btn main" data-act="labSrc" data-s="photo">${icon('camera', 24)} Take a photo of the paper</button>
-      <button class="btn2" data-act="labSrc" data-s="pdf">Pick a PDF from the portal</button>
-      <p class="muted small" style="margin:0">${verb} A photo is shrunk and locked on your phone before it's saved, like everything else.</p></div>`;
+  const source = (verb) => `<div class="stack"><button class="btn main" data-act="labSrc" data-s="pdf">${icon('list', 24)} Pick the PDF from the portal</button>
+      <button class="btn2" data-act="labSrc" data-s="photo">${icon('camera', 22)} Take a photo of the paper</button>
+      <button class="btn2" data-act="labSrc" data-s="photo">Pick a photo I already took</button>
+      <p class="muted small" style="margin:0">${verb} It’s locked on this phone before it’s saved, like everything else.</p></div>
+      <section class="note small" style="margin:0">From your doctor’s portal: open the message with the report, tap <strong>Download</strong>, then come back here and tap <strong>Pick the PDF from the portal</strong>.</section>`;
   let body;
   if (!x.how) {
     body = `${head}<p class="label" style="margin:0">How do you want to add them?</p>
@@ -2594,22 +2641,22 @@ S.labAdd = () => {
     body = `${head}<p class="label" style="margin:0">Type the numbers from the report</p>
       <section class="card stack"><label class="stack"><span class="label">Find a test</span><input id="labSearch" class="input" type="search" value="${esc(x.search || '')}" placeholder="Start typing, like A1c or kidney" autocomplete="off"></label><div id="labFound">${labFound()}</div></section>
       ${x.added.length ? `<section class="card"><p class="label">Adding</p>${addedRows}</section>` : ''}
-      <p class="muted small" style="margin:0">Or open the parts your report has. Leave a test empty if it wasn't done.</p>
+      <p class="muted small" style="margin:0">Or open the parts your report has. Leave a test empty if it wasn’t done.</p>
       ${PANELS.map(panel).join('')}
-      <button class="btn2" data-act="labNewTest">+ A test that's not here</button>
+      <button class="btn2" data-act="labNewTest">+ A test that’s not here</button>
       ${x.newTest ? `<section class="card stack" style="margin:0"><label class="stack"><span class="label">Test name, as printed</span><input class="input" placeholder="For example CA 27.29"></label>
         <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Number</span><input class="input" inputmode="decimal"></label><label class="stack" style="flex:1"><span class="label">Unit</span><input class="input" placeholder="U/mL"></label></div>
         <label class="stack"><span class="label">Reference range, as printed</span><input class="input" placeholder="For example 0.0 - 38.6, or >59, or Not Estab."></label>
-        <p class="muted small" style="margin:0">Copy the range from the report. Lifehack never makes one up, and a test with no range is never marked High or Low.</p></section>` : ''}
-      <label class="row check"><input type="checkbox"> <span>Also keep a photo or PDF of the report</span></label>
+        </section>` : ''}
+      <p class="muted small" style="margin:0">Copy each range from the report. Lifehack never makes one up, and a test with no range is never marked High or Low.</p>
+      <button class="btn2" data-act="labAttach">Also keep the PDF or a photo of the report</button>
       <button class="btn main" data-act="labSave">Save these results</button>`;
   } else if (x.how === 'read') {
     const last = LAB_DATES.length - 1;
     const row = (t) => { const v = t.v[last], unsure = t.test === 'Triglycerides', said = flag(t, v) ? flag(t, v)[0] : '';
       return `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${testName(t)}<br><span class="muted small">Range ${esc(t.range)} ${hasRange(t) ? esc(t.unit) : ''}</span>${unsure ? '<br><span class="pill due">Check this one</span>' : ''}${said ? `<br><span class="pill due">Report says ${said}</span>` : ''}</span>
         <input class="input" style="flex:0 0 6.5rem" aria-label="${esc(t.test)}" value="${unsure ? '13' : esc(fmtV(v))}"></div>`; };
-    body = !x.got ? `${head}${source('Lifehack reads the numbers right on your phone.')}
-      <section class="note small" style="margin:0">From the portal: open the message with the report, tap <strong>Download</strong>, then come back here and tap <strong>Pick a PDF from the portal</strong>.</section>`
+    body = !x.got ? `${head}${source('Lifehack reads the numbers right on this phone.')}`
       : `${head}<section class="card stack"><p class="label">Here's what Lifehack read</p><p class="muted small" style="margin:0">Collected ${esc(shortDate(x.date))}, as printed on the report. Check each number against it before you save. Tap a number to fix it.</p>
       ${PANELS.map((p) => `<p class="label" style="margin:0.5rem 0 0">${esc(p)}</p>${LABS.filter((t) => t.panel === p).map(row).join('')}`).join('')}
       <p class="muted small" style="margin:0">It found ${LABS.length} tests. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
@@ -2692,6 +2739,72 @@ S.procEdit = () => shell('Add a past surgery', 'heart', `<main class="screen">
   <label class="stack"><span class="label">Notes (optional)</span><textarea class="input" rows="3"></textarea></label>
   <button class="btn main" data-act="procSave">Save</button><button class="btn2" data-go="health">Cancel</button></main>`, 'health');
 
+// Add a medicine, or Change one: the app's own form (Jen, Dec 1), with Generic for.
+S.medEdit = () => {
+  const m = st.medI != null ? st.meds[st.medI] : null;
+  const chip = (v, on) => `<button class="chip" data-act="noop" aria-pressed="${on}">${esc(v)}</button>`;
+  const f = (label, v = '', ph = '') => `<label class="stack"><span class="label">${label}</span><input class="input" value="${esc(v)}" placeholder="${esc(ph)}" autocomplete="off"></label>`;
+  const docs = Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Doctor').map(([n]) => n), pharm = Object.entries(CONTACTS).filter(([n]) => n === 'Pharmacy').map(([n]) => n);
+  const pick = (label, list, cur) => `<label class="stack"><span class="label">${label}</span><select class="input"><option value="">None</option>${list.map((n) => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  return shell(m ? 'Change medicine' : 'Add a medicine', 'heart', `<main class="screen">
+    ${f('Name and strength', m?.name, 'For example Allergy tablet 10 mg')}
+    ${f('Generic for (optional)', m?.generic, 'For example Claritin')}
+    <section class="card stack"><p class="label">How you take it</p><div class="chips">${['1 a day', '2 a day', '1 in the morning', '1 at bedtime', '1 with each meal', 'As needed'].map((h) => chip(h, (m?.how || '1 a day') === h)).join('')}</div>
+      ${f('Or in your own words', '', 'For example 1 every other day')}</section>
+    <section class="card stack"><p class="label">How many a day</p><div class="chips">${['½', '1', '2', '3', '4'].map((n) => chip(n, String(m?.perDay || 1) === n)).join('')}</div></section>
+    <section class="card stack"><p class="label">How many come in a fill</p><div class="chips">${['30', '60', '90'].map((n) => chip(n, String(m?.qty || 30) === n)).join('')}</div>
+      ${f('Or type it', m?.qty)}</section>
+    <section class="card stack"><p class="label">Last filled</p><input type="date" class="input" value="${esc(m?.last || TODAY)}" max="${TODAY}" aria-label="Last filled">
+      <p class="small muted" style="margin:0">With ${esc(m?.qty || 30)} in it. After this, tap <strong>Filled today</strong> each time you pick it up.</p></section>
+    <section class="card stack"><p class="label">Remind me before it runs out</p><div class="chips">${[3, 5, 7, 10, 14].map((n) => chip(`${n} days`, n === 7)).join('')}${chip('No reminder', false)}</div></section>
+    ${f('What it’s for (optional)', m?.for, 'For example Allergies')}
+    ${pick('Prescribed by', docs, m?.from)}
+    ${pick('Pharmacy', pharm, m?.pharmacy)}
+    <label class="stack"><span class="label">Notes</span><textarea class="input" rows="2"></textarea></label>
+    <label class="row check"><input type="checkbox"> <span>Only as needed (no run-out date)</span></label>
+    ${m ? '<label class="row check"><input type="checkbox"> <span>I stopped taking this</span></label>' : ''}
+    <button class="btn main" data-act="medSaveP">Save</button>
+    ${m ? '<button class="btn2" data-act="medSaveP" data-del="1">Delete</button>' : ''}
+    <button class="btn2" data-go="health">Cancel</button></main>`, 'health');
+};
+// Your numbers from your doctor: the app's own form (Jen, Dec 1).
+S.healthSetup = () => {
+  const num = (label, v) => `<label class="stack" style="flex:1"><span class="label">${label}</span><input class="input" value="${esc(v)}" inputmode="numeric" maxlength="3" autocomplete="off"></label>`;
+  return shell('Your numbers', 'drop', `<main class="screen">
+    <p>Type the numbers your doctor gave you. Lifehack uses them to mark readings, and never picks them for you.</p>
+    <section class="card stack"><p class="label">Your range</p><p class="small muted" style="margin:0">Readings inside it count as "in your range."</p>
+      <div class="row" style="flex-wrap:nowrap">${num('From', SUGAR_LO)}${num('To', SUGAR_HI)}</div></section>
+    <section class="card stack"><p class="label">Alert numbers</p><p class="small muted" style="margin:0">A reading past these shows a note to follow your doctor's plan.</p>
+      <div class="row" style="flex-wrap:nowrap">${num('Under', 70)}${num('Over', 250)}</div></section>
+    <label class="stack card"><span class="label">Allergies, for your printed medicine list</span><input class="input" value="Penicillin" placeholder="For example Penicillin" autocomplete="off"></label>
+    <button class="btn main" data-act="medSaveP">Save</button>
+    <button class="btn2" data-go="health">Cancel</button></main>`, 'health');
+};
+// Edit details on a calendar item: the app's whole item on one page (Jen, Dec 1).
+S.evEdit = () => {
+  const e = st.events.find((x) => x.id === st.editId), o = !e && st.own.find((x) => String(st.editId).startsWith(x.id));
+  const title = e ? (e.home ? `${e.reason} ${e.who}` : `${e.who} · ${e.reason}`) : o?.title || '';
+  const date = e?.date || o?.rule.anchor || TODAY, time = e?.time || o?.time || '', series = !!o;
+  const kind = e ? (e.home ? 'Reminder' : CONTACTS[e.who]?.kind === 'Family' ? 'Event' : 'Appointment') : 'Reminder';
+  const days = [[TODAY, 'Today'], [addDays(TODAY, 1), 'Tomorrow']].map(([x, l]) => `<button class="chip" data-act="noop" aria-pressed="${date === x}">${l}</button>`).join('');
+  const reps = ["Doesn't repeat", 'Every week', 'Every 2 weeks', 'Every month', 'Every 3 months', 'Every 6 months', 'Every year'].map((r) => `<button class="chip" data-act="noop" aria-pressed="${(series ? describe(o.rule) : "Doesn't repeat") === r}">${r}</button>`).join('');
+  const who = Object.entries(CONTACTS).sort((a, b) => b[1].uses - a[1].uses).slice(0, 6).map(([n]) => `<button class="chip" data-act="noop" aria-pressed="${e?.who === n}">${esc(n)}</button>`).join('');
+  return shell('Change', 'plus', `<main class="screen">
+    <label class="stack"><span class="label">What is it?</span><input class="input" value="${esc(title)}" autocomplete="off"></label>
+    <section class="card stack"><p class="label">${series ? 'First day' : 'Which day?'}</p><div class="row">${days}</div>
+      <input type="date" class="input" value="${esc(date)}" aria-label="Pick another day"><div><strong>${esc(longDate(date))}</strong></div></section>
+    <section class="card stack"><p class="label">Who with?${kind === 'Appointment' ? '' : ' (if anyone)'}</p><div class="chips">${who}${e ? '<button class="chip" data-act="noop">No one</button>' : ''}</div>
+      <button class="btn2" data-act="newContact" data-from="add">${icon('plus', 22)} Someone new</button></section>
+    ${kind === 'Event' ? `<section class="card stack"><p class="label">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="noop" aria-pressed="${e.where === v}">${l}</button>`).join('')}</div></section>` : ''}
+    <section class="card stack"><p class="label">What time?</p><div class="row" style="flex-wrap:nowrap;align-items:center"><input type="time" step="300" class="input" value="${esc(time)}" aria-label="What time"><button class="chip" style="flex:0 0 auto" data-act="noop" aria-pressed="${!time}">All day</button></div></section>
+    <section class="card stack"><p class="label">Does it repeat?</p><div class="grid2">${reps}</div></section>
+    <label class="stack"><span class="label">Remind me</span><select class="input">${['No reminder', 'At the time', '30 minutes before', '1 hour before', '2 hours before', time ? 'The day before, same time' : 'The day before, at 6 pm'].map((r, i) => `<option ${(kind === 'Appointment' ? i === 5 : i === 0) ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+    <label class="stack"><span class="label">Notes</span><textarea class="input" rows="3"></textarea></label>
+    ${series ? '<p class="small muted">Changes here apply to every time it repeats.</p>' : ''}
+    <button class="btn main" data-act="medSaveP" data-to="calendar">Save</button>
+    <button class="btn2" data-go="calendar">Cancel</button>
+    ${series ? '<div class="row"><button class="btn2" data-act="noop">Delete just this one</button><button class="btn2" data-act="noop">Delete every one</button></div>' : '<button class="btn2" data-act="noop">Delete</button>'}</main>`, 'calendar');
+};
 S.reading = () => {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
   const tags = ['Fasting', 'Before meal', 'After meal', 'Bedtime'];
@@ -2723,7 +2836,7 @@ S.birthdays = () => {
   const next = st.birthdays.map((b, i) => { let d = bdayIn(b, y); if (d < TODAY) d = bdayIn(b, y + 1); return { ...b, i, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
   return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<button class="evrow" data-act="bdayOpen" data-i="${b.i}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${esc(shortDate(b.d))} · turns ${turns(b, b.d)}</div></span><span class="muted" style="white-space:nowrap">${b.n === 0 ? 'Today' : b.n === 1 ? 'Tomorrow' : `In ${b.n} days`}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>
     <button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
-    <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders arrive as phone notifications.</p></main>`, 'more');
+    <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications.</p></main>`, 'more');
 };
 // A birthday's own page (session 5): when it is, who it is, and the gifts she keeps for them.
 S.bday = () => {
@@ -3173,11 +3286,21 @@ function collMergePicked(from, into) {
 // ---------- contacts (Fix 11c) ----------
 S.contacts = () => {
   // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
+  // Each is folded to the name; tap it for Call, Text, Email, Directions and links right here.
   const kindOfP = ([n, c]) => (c.kind === 'Family' ? 'person' : c.kind === 'Doctor' ? 'doctor' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
   const groups = groupContacts(Object.entries(CONTACTS), kindOfP, ([n]) => n);
+  const btn = (n, act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
+  const row = ([n, c]) => {
+    const open = st.contactOpen === n;
+    const links = `${c.phone ? btn(n, 'contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn(n, 'contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn(n, 'contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn(n, 'directions', '', 'pin', 'Directions') : ''}`;
+    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-who="${esc(n)}" aria-expanded="${open}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links ? `<div class="linkgrid">${links}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}
+        ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}
+        <button class="btn2" data-act="openContact" data-who="${esc(n)}">More about ${esc(n)}</button></div>` : ''}</section>`;
+  };
   return shell('Contacts', 'phone', `<main class="screen">
     <input class="input" type="search" placeholder="Find someone" aria-label="Find someone" data-act="noop">
-    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(([n, c]) => `<button class="icard" data-act="openContact" data-who="${esc(n)}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')).join('')}</div>
+    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(row).join('')).join('')}</div>
     <button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button></main>`, 'more');
 };
 
@@ -3193,53 +3316,70 @@ S.contact = () => {
       ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>
         <p class="small muted" style="margin:0">Your portal password stays in Chrome's password manager, never in Lifehack.</p>` : ''}</section>
     ${next.length ? `<section class="card"><p class="label">Coming up</p>${next.map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
-    <button class="btn2" data-act="soon" data-what="Changing a contact">Change</button></main>`, 'contacts');
+    <div class="row"><button class="btn2" data-act="contactChange">Change</button><button class="btn2" data-act="contactDelete">Delete</button></div></main>`, 'contacts');
 };
 
 // Adding a contact, checked by the app's real rules (contacts.js tidy: https-only links).
 S.contactEdit = () => {
-  const k = st.ckind || 'doctor';
-  const f = (id, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input id="${id}" class="input" autocomplete="off" ${attrs}></label>`;
-  return shell('Add a contact', 'phone', `<main class="screen">
+  const k = st.ckind || 'doctor', c = st.cEdit ? CONTACTS[st.cEdit] : null;
+  const val = { cname: st.cEdit || '', coffice: c?.office || '', cphone: c?.phone || '', cemail: c?.email || '', caddr: c?.address || '', curl: c?.portal?.url || '' };
+  const f = (id, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input id="${id}" class="input" autocomplete="off" value="${esc(val[id] || '')}" ${attrs}></label>`;
+  return shell(c ? 'Change contact' : 'Add a contact', 'phone', `<main class="screen">
     <section class="card stack"><p class="label">Who is it?</p><div class="grid2">${CONTACT_KINDS.map((x) => `<button class="chip" data-act="ckind" data-k="${x.id}" aria-pressed="${k === x.id}">${esc(x.label)}</button>`).join('')}</div></section>
     ${f('cname', 'Name', `placeholder="${k === 'doctor' ? 'For example Dr. Brooks' : 'For example Ann Carter'}"`)}
     ${k === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select id="cspec" class="input">${SPECIALTIES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}
     ${k !== 'person' ? f('coffice', 'Office or business name') : ''}
     ${f('cphone', 'Phone', 'type="tel" inputmode="tel"')}
-    <label class="row check"><input id="ctext" type="checkbox"> <span>This number takes text messages</span></label>
+    <label class="row check"><input id="ctext" type="checkbox" ${c?.canText ? 'checked' : ''}> <span>This number takes text messages</span></label>
     ${f('cemail', 'Email', 'type="email"')}
     ${f('caddr', 'Address, for Directions', 'placeholder="Street, city, state, zip"')}
     ${k !== 'person' ? f('curl', 'Website link (patient portal, scheduling)', 'placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off"') : ''}
     ${st.cmsg ? `<p class="bad">${esc(st.cmsg)}</p>` : ''}
     <button class="btn main" data-act="saveContact">Save</button>
-    <button class="btn2" data-go="${st.cfrom === 'add' ? 'add' : 'contacts'}">Cancel</button></main>`, null);
+    <button class="btn2" data-act="contactCancel">Cancel</button></main>`, null);
 };
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
-  <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
   <button class="icard" data-go="paySetup">${icon('money', 28)}<div class="body"><div class="title">Pay schedule</div><div class="muted">Every 2 weeks on Friday · next ${esc(longDate(st.pay.next))} · 2 accounts</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-act="ptoSetupFrom" data-back="settings">${icon('calendar', 28)}<div class="body"><div class="title">Time off</div><div class="muted">${esc(ptoRateText(rateOn(st.pto.setup, TODAY)))} · ${esc({ reset: 'Dec 31: resets', cap: `Dec 31: carries over up to ${hrs(st.pto.setup.carryMax)}`, all: 'Dec 31: all rolls over' }[yearEndOf(st.pto.setup)])}</div></div><span class="chev">${icon('chevron')}</span></button>
-  <button class="icard" data-act="soon" data-what="Changing the time zone">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">Eastern</div></div><span class="chev">${icon('chevron')}</span></button>
-  <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · Ooltewah, TN</div><button class="btn2" data-act="soon" data-what="Using where you are now">Use where I am now</button></section>
+  <button class="icard" data-go="tz">${icon('sunset', 28)}<div class="body"><div class="title">Time zone</div><div class="muted">${esc(st.tzName || 'Eastern')}</div></div><span class="chev">${icon('chevron')}</span></button>
+  <label class="stack card"><span class="label">Your first name</span><input id="myname" class="input" value="${esc(st.name)}" placeholder="For Happy Sabbath on Saturdays"></label>
+  <section class="card stack"><p class="label">Home, for sunset</p><div>Zip 37363 · ${HOME.lat.toFixed(3)}, ${HOME.lng.toFixed(3)}</div><button class="btn2" data-act="locate">Use where I am now</button>
+    <p class="small muted">Lifehack asks for your location only when you tap this, and never tracks you.</p></section>
   <section class="card stack"><p class="label">Stop work before sunset by</p><div class="row">${[10, 15, 20, 30, 45].map((m) => `<button class="chip" aria-pressed="${m === BUFFER}" data-act="noop">${m} min</button>`).join('')}</div></section>
   <section class="card stack"><p class="label">Syncing</p><div>Syncing</div><button class="btn2" data-go="devices">Phones and tablets</button></section>
   <button class="icard" data-go="activity">${icon('list', 28)}<div class="body"><div class="title">Activity</div><div class="muted">Every change made from a helper's phone</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="reminders">${icon('bell', 28)}<div class="body"><div class="title">Reminders</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
   <section class="card stack"><p class="label">Home screen</p>${st.onHome ? '<div>Lifehack is on your home screen.</div><p class="small muted">It opens from there with one tap, even with no signal.</p>' : '<button class="btn2" data-act="installApp">Add to home screen</button><p class="small muted">Then Lifehack opens with one tap, even with no signal. (If Chrome doesn\'t offer it, this says: In Chrome, tap the three dots at the top right, then Add to home screen.)</p>'}</section>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
-    <p class="small muted">What this phone sent and got while syncing. Lifehack should use under 2 MB a month.</p></section>
+    <p class="small muted">What this phone sent and got while syncing, on Wi-Fi and mobile data together. Lifehack should use under 2 MB a month.</p></section>
   <section class="card stack"><p class="label">Safety</p>
-    <button class="btn2" data-act="soon" data-what="Testing your recovery sheet">Test my recovery sheet</button>
+    <button class="btn2" data-go="testSheet">Test my recovery sheet</button>
     <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
-    <button class="btn2" data-act="soon" data-what="Checking this phone">Check this phone</button>
+    <button class="btn2" data-act="phoneCheck">Check this phone</button>
     <button class="btn" data-go="lock">Lock Lifehack now</button></section>
-  <button class="btn2" data-act="setupDemo">Prototype: see the end of first-time setup</button>
+  <p class="small muted">Lifehack ${APP_VERSION}</p>
+  <button class="btn2" data-act="setupStart">Prototype: see first-time setup</button>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
 
 // The recovery sheet (Session 1 step 4): it shows again each time she opens Lifehack until she
 // taps "I printed it or wrote it down", because her old sheet stopped working when this one was made.
+// First-time setup, as the app (Jen, Dec 1): Welcome, a 6-digit PIN twice, fingerprint, the
+// recovery sheet, then the pay schedule and time zone.
+S.welcome = () => `<main class="screen center"><h1>Welcome to Lifehack</h1>
+  <p>Your day, your appointments, bills and more, in one place. Everything you add is locked so only your phones can read it.</p>
+  <button class="btn main" data-act="setupPin">Set up Lifehack for the first time</button>
+  <button class="btn2" data-act="setupJoin">I already use Lifehack</button></main>`;
+S.pinNew = () => `<main class="screen center"><h1>${st.pinStep === 2 ? 'Enter the same PIN again' : 'Choose a 6-digit PIN'}</h1>
+  <p class="muted">You'll use this if your fingerprint doesn't work.</p>
+  <div class="dots">${[0, 1, 2, 3, 4, 5].map((i) => `<span class="${i < st.pin.length ? 'on' : ''}"></span>`).join('')}</div>
+  <div class="keypad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => k ? `<button data-act="setupKey" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<button class="blank" tabindex="-1" aria-hidden="true"></button>').join('')}</div></main>`;
+S.fingerprint = () => `<main class="screen center"><h1>Open Lifehack with your fingerprint?</h1>
+  <p>You'll use the same fingerprint or face you use to open your phone.</p>
+  <button class="btn main" data-act="setupSheet">Yes, use my fingerprint</button>
+  <button class="btn2" data-act="setupSheet">Not now, I'll use my PIN</button></main>`;
 S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
   <div class="card stack"><p class="label">Lifehack recovery key</p>
     <div class="recovery">${'K7M2 9QXP 4RTV H8NC 2WFJ 6YBD Q3SA M5EG 7KPX R9VT 1NHC 8DJW 4ZQF'.split(' ').map((g) => `<span>${g}</span>`).join('')}</div>
@@ -3247,8 +3387,8 @@ S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
     <p class="small center">A new phone can scan this QR code instead of typing the letters.</p>
     <p class="small">Printed ${esc(longDate(TODAY))}. If you lose every phone, this is the only way to get your money and health records back. Keep it in your file drawer, and give Jen a copy. Never read it to anyone on the phone.</p></div>
   <p class="small muted">If you close Lifehack before printing, this sheet shows again the next time you open it.</p>
-  <button class="btn main" data-act="soon" data-what="Printing">Print this sheet</button>
-  <button class="btn2" data-go="settings">I printed it or wrote it down</button></main>`;
+  <button class="btn main" data-act="print" data-what="your recovery sheet">Print this sheet</button>
+  <button class="btn2" data-act="sheetDone">I printed it or wrote it down</button></main>`;
 
 // Settings → Phones and tablets (review fixes, Session 2). Remove locks her information with a
 // new key the removed phone doesn't have; a helper still in its 24-hour wait is just cancelled.
@@ -3258,7 +3398,30 @@ S.devices = () => shell('Phones and tablets', 'phone', `<main class="screen">
   <section class="card">${st.devices.map((d) => `<div class="device">${icon('phone', 28)}<div class="body"><div class="title">${esc(d.name)}</div>
     <div class="muted">${d.helper ? 'Helper' : 'Yours'} · ${esc(d.me ? 'This phone' : d.waiting ? 'Can open Lifehack after Sat 12/05/2026, 7:40 pm' : d.seen)}</div></div>
     ${d.me ? '' : `<button class="btn2" data-act="devRemove" data-id="${d.id}">${d.waiting ? 'Cancel' : 'Remove'}</button>`}</div>`).join('')}</section>
-  <button class="btn main" data-act="soon" data-what="Adding a phone or tablet">Add a phone or tablet</button></main>`, 'settings');
+  <button class="btn main" data-go="addDevice">Add a phone or tablet</button></main>`, 'settings');
+// Add a phone or tablet, Test my recovery sheet and Time zone: the app's own screens (Jen, Dec 1).
+S.addDevice = () => shell('Add a phone or tablet', 'phone', `<main class="screen"><h2>Whose is it?</h2>
+  <button class="icard" data-act="invite" data-kind="owner">${icon('phone', 28)}<div class="body"><div class="title">Mine</div><div class="muted">Another phone or a tablet of yours</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can open your information 24 hours after you say Yes. You can cancel before then.</div></div><span class="chev">${icon('chevron')}</span></button>
+  </main>`, 'devices');
+S.invite = () => shell('Add a phone or tablet', 'phone', `<main class="screen">
+  <section class="card stack"><p class="label">On the other phone</p>
+    <p>Scan this QR code using its camera or a dedicated QR app, and tap the link. Or open Chrome, go to <strong>lifehack.immotus.app</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
+    <div class="center muted small" style="border:2px dashed var(--line);border-radius:12px;padding:2.5rem 0">QR code for the other phone</div>
+    <div class="bigcode">K7M2 9QXP</div>
+    <p class="small muted">Works once, for 15 minutes. Waiting for the other phone…</p></section>
+  <button class="btn2" data-go="devices">Cancel</button></main>`, 'devices');
+S.testSheet = () => shell('Test my recovery sheet', 'shield', `<main class="screen"><p>This checks that your sheet still opens Lifehack. It doesn't change anything.</p>
+  <textarea id="rk" class="input" rows="4" style="min-height:7rem;padding:0.6rem" autocapitalize="characters" spellcheck="false" aria-label="Recovery key"></textarea>
+  <button class="btn2" data-act="scanSheet">Scan the QR code on my sheet</button>
+  <button class="btn main" data-act="testSheet">Test my sheet</button></main>`, 'settings');
+S.tz = () => {
+  const now = (tz) => new Date().toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  return shell('Time zone', 'gear', `<main class="screen">
+  <p>Lifehack uses it for today's date, sunset, and when reminders arrive.</p>
+  <div class="stack tzlist">${SETUP_ZONES.map(([z, l]) => `<button class="chip" data-act="setTz" data-l="${esc(l)}" aria-pressed="${l === (st.tzName || 'Eastern')}" style="display:flex;justify-content:space-between;align-items:center;text-align:left"><span>${esc(l)}${z === HOME.timeZone ? ' <span class="muted small">(this phone)</span>' : ''}</span><span>${esc(now(z))}</span></button>`).join('')}</div>
+  </main>`, 'settings');
+};
 S.removeSheet = () => {
   const d = st.devices.find((x) => x.id === st.removing);
   return shell('Remove a phone', 'phone', `<main class="screen"><h2>Scan your recovery sheet once</h2>
@@ -3279,7 +3442,7 @@ S.reminders = () => shell('Reminders', 'bell', `<main class="screen">
     <p class="muted">${st.remindersOn ? 'This phone shows a reminder before each item that has one, even when Lifehack is closed.' : 'Turn them on to get a reminder before appointments, even when Lifehack is closed.'}</p>
     ${st.remindersOn ? '<button class="btn main" data-act="remindTest">Send me a test reminder</button><button class="btn2" data-act="remindToggle">Turn off on this phone</button>' : '<button class="btn main" data-act="remindToggle">Turn on reminders</button>'}</section>
   <section class="card"><div class="line"><span>Reminders waiting</span><strong>4</strong></div><div class="line"><span>Next one</span><strong>${esc(shortDate('2026-12-06'))}, 8:00 am</strong></div></section>
-  <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am". Open Lifehack to see the rest.</p></main>`, 'settings');
+  <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am" or "A refill is coming up", because they pass through Lifehack's server. Open Lifehack to see the rest.</p></main>`, 'settings');
 
 // Settings → Activity: changes made from a helper's phone (Fix 7). Sample entries.
 S.activity = () => shell('Activity', 'list', `<main class="screen">
@@ -3303,7 +3466,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3357,13 +3520,34 @@ root.addEventListener('click', (e) => {
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
+    case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
+    case 'setupJoin': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+    case 'setupKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pin = ''; if (st.pinStep === 1) { st.pinStep = 2; return render(); } return go('fingerprint'); } return render(); }
+    case 'setupSheet': st.sheetFirst = true; return go('sheet');
+    case 'sheetDone': if (st.sheetFirst) { st.sheetFirst = false; return go('setupPay', { setupAt: 'setupPay', payPick: null, payBack: 0 }); } return go('settings');
     case 'setupDemo': return go('setupPay', { locked: false, firstRun: true, setupAt: 'setupPay', payPick: null, payBack: 0 });
     case 'setupPayNext': return go('setupTz', { setupAt: 'setupTz' });
     case 'setupClose': toast('Closed. Unlock to open Lifehack again.'); return go('lock', { locked: true });
     case 'setupTz': st.firstRun = false; st.setupAt = null; toast(`Time zone: ${d.l}.`); return go('today');
     case 'help': return toast(`Sent. Jen will get a message: you asked for help on ${st.screen === 'health' ? ({ sugar: 'Blood sugar', meds: 'Medications', labs: 'Lab results', history: 'Health history' })[st.htab] : document.querySelector('.bar h1')?.textContent || 'Today'}.`);
-    case 'medAdd': return toast('In the app: name and strength, how you take it, how many a day, how many come in a fill, the day you last filled it, when to remind you, what it\'s for, the doctor and the pharmacy.');
-    case 'sugarNumbers': return toast('In the app you (or Jen) type the range and alert numbers your doctor gave you. Lifehack never picks them.');
+    case 'medAdd': st.medI = null; return go('medEdit');
+    case 'medChange': st.medI = Number(d.i); return go('medEdit');
+    case 'medSaveP': toast(d.del ? 'Deleted.' : 'Saved.'); return go(d.to || 'health');
+    case 'medFold': { const o = new Set(st.medOpen || []), i = Number(d.i); if (o.has(i)) o.delete(i); else o.add(i); st.medOpen = [...o]; return render(); }
+    case 'rNotesSave': { const r = recipeById(st.recipeId); if (r) r.data.notes = document.getElementById('rNotes').value.trim(); return toast('Saved your notes.'); }
+    case 'locate': return toast('Home set to where you are now.');
+    case 'phoneCheck': return toast('In the app, this opens the phone check page, which tests this phone and copies the results to send to Jen.');
+    case 'invite': return go('invite');
+    case 'testSheet': return toast('Your sheet works. Nothing was changed.');
+    case 'scanSheet': return toast('In the app the camera opens and reads the QR code on your sheet.');
+    case 'setTz': st.tzName = d.l; toast(`Time zone: ${d.l}.`); return go('settings');
+    case 'setupMulti': return toast('In Settings → Pay schedule you can see the accounts it goes to.');
+    case 'labAttach': return toast('In the app this picks the PDF or takes a photo. It’s kept with these results.');
+    case 'lockSheet': return go('recoverEnter');
+    case 'recover': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
+    case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {
       const dv = st.devices.find((x) => x.id === d.id);
@@ -3475,7 +3659,9 @@ root.addEventListener('click', (e) => {
     }
     case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(`Deleted ${b.name}’s birthday.`, () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
     case 'addRepeat': a.series = d.r; return render();
-    case 'dayNote': { st.dayNotes = st.dayNotes || {}; st.dayNotes[st.sel] = 'Church potluck: bring the pecan pie.'; toast('Added an example. In the app you type a note for the whole day.'); return render(); }
+    case 'dayNote': st.dayNoteOpen = true; render(); return document.getElementById('dayNoteIn')?.focus();
+    case 'dayNoteCancel': st.dayNoteOpen = false; return render();
+    case 'dayNoteSave': { const v = (document.getElementById('dayNoteIn')?.value || '').trim(); st.dayNotes = st.dayNotes || {}; if (v) st.dayNotes[st.sel] = v; else delete st.dayNotes[st.sel]; st.dayNoteOpen = false; toast(v ? 'Note saved.' : 'Note taken off.'); return render(); }
     case 'calView': st.calView = d.v; return render();
     case 'weekNav': st.sel = addDays(st.sel, Number(d.d)); st.calMonth = st.sel.slice(0, 7); return render();
     case 'weekOpen': st.sel = d.d; st.calMonth = d.d.slice(0, 7); st.calView = 'month'; return render();
@@ -3521,7 +3707,11 @@ root.addEventListener('click', (e) => {
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
     case 'openContact': st.who = d.who; return go('contact');
-    case 'newContact': st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
+    case 'contactFold': st.contactOpen = st.contactOpen === d.who ? null : d.who; return render();
+    case 'contactChange': st.cEdit = st.who; st.cfrom = 'contact'; st.ckind = { Doctor: 'doctor', Family: 'person' }[CONTACTS[st.who].kind] || (st.who === 'Pharmacy' ? 'pharmacy' : 'vendor'); st.cmsg = ''; return go('contactEdit');
+    case 'contactDelete': toast(`Deleted ${st.who}.`); return go('contacts');
+    case 'contactCancel': { const back = st.cfrom; st.cEdit = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
+    case 'newContact': st.cEdit = null; st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
     case 'ckind': st.ckind = d.k; return render();
     case 'saveContact': return saveContact();
     case 'appUpdate': st.updateReady = false; toast('Prototype: Lifehack reopens with the new version and asks for your fingerprint.'); return render();
@@ -3533,8 +3723,8 @@ root.addEventListener('click', (e) => {
     case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
     case 'directions': { if (d.place) return toast(`In the app, this opens Google Maps to ${d.place}.`); const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
-    case 'addDoctor': return toast('In the app: name, kind of doctor (picked from a list), office, phone, address and the portal link. You enter them once.');
-    case 'editDetails': return toast('In the app, this opens its title, day, time, repeat and reminder, with Delete.');
+    case 'addDoctor': st.cfrom = 'health'; st.ckind = 'doctor'; st.cmsg = ''; st.cEdit = null; return go('contactEdit');
+    case 'editDetails': st.editId = st.changing; return go('evEdit');
     case 'itemChange': st.changing = st.changing === d.id ? null : d.id; return render();
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
     case 'expense': st.expDraft = { id: d.id, kind: 'Copay', pad: '', receipt: false, back: st.screen }; return go('expAdd');
@@ -3569,8 +3759,8 @@ root.addEventListener('click', (e) => {
     case 'addReason': addTap(); a.reason = d.r; a.where = null; a.place = ''; if (ASK_WHERE.includes(d.r)) { a.askWhere = true; return render(); } a.askWhere = false; a.step = 3; return render();
     case 'addWhere': addTap(); a.where = d.v; if (d.v === 'other') return render(); a.step = 3; return render();
     case 'addPlaceNext': { const v = (document.getElementById('addPlace')?.value || '').trim(); if (!v) return toast('Type where you are meeting first.'); a.place = v.slice(0, 80); a.step = 3; return render(); }
-    case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same) return saveAdd(); a.step = 4; return render(); }
-    case 'addDay': addTap(); a.day = d.d; if (a.same) return saveAdd(); a.step = 4; return render();
+    case 'addDayPick': { const v = document.getElementById('addDate')?.value; if (!v) return toast('Pick a day first.'); addTap(); a.day = v; if (a.same || a.type === 'Dessert delivered') return saveAdd(); a.step = 4; return render(); }
+    case 'addDay': addTap(); a.day = d.d; if (a.same || a.type === 'Dessert delivered') return saveAdd(); a.step = 4; return render();
     case 'addTime': addTap(); a.time = d.t; return saveAdd();
     case 'addTimeSave': { const v = document.getElementById('addTimeIn')?.value; if (!v) return toast('Pick a time first.'); addTap(); a.time = minutesToHHMM(Math.round(hhmmToMinutes(v) / 5) * 5); return saveAdd(); }
     case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; return render();
@@ -3843,7 +4033,7 @@ root.addEventListener('click', (e) => {
       const parts = st.deposits.map((x) => ({ d: x.id, amount: got[x.id] ?? x.fixed, on: x.id === typing.id ? pDay('pcOn') : depDay(st.pay.next, x) })), amt = parts.reduce((t, x) => t + x.amount, 0);
       st.got = {}; st.pcFrom = null; st.paychecks.push({ payday: st.pay.next, total: amt, parts }); toast(`Saved. ${usd2(titheOf(amt))} second tithe counted, and ${usd2(titheOf(amt))} first tithe to pay.`); st.pad = ''; return go('tithes'); }
     case 'tag': st.tag = d.t; return render();
-    case 'htab': st.htab = d.t; return render();
+    case 'htab': st.htab = d.t; st.hview = null; return render();
     case 'rdgOpen': st.rdgOpen = st.rdgOpen === Number(d.i) ? null : Number(d.i); return render();
     case 'rdgDel': { const i = Number(d.i), r = st.readings[i]; st.readings.splice(i, 1); st.rdgOpen = null; undoBar(`Deleted ${r.v} from ${t12(r.time)}.`, () => st.readings.splice(i, 0, r)); return render(); }
     case 'labMode': st.labMode = d.m; return render();
@@ -3878,6 +4068,7 @@ root.addEventListener('click', (e) => {
     case 'labPick': st[d.k] = Number(d.i); st.labAsk = null; return render();
     case 'labTest': { const t = d.t; st.labTests = st.labTests.includes(t) ? st.labTests : [st.labTests[1], t]; return render(); }
     case 'vFilter': st.vFilter = d.f; return render();
+    case 'hview': st.hview = d.v || null; st.vFilter = null; render(); return window.scrollTo(0, 0);
     case 'print': return toast(`In the app, this prints ${d.what || 'this page'}, or saves it as a PDF.`);
     case 'addProc': return go('procEdit');
     case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: pDay('readDate'), time: document.getElementById('readTime')?.value || st.readTime || '08:00', v, tag: st.tag }); st.readDate = ''; st.readTime = ''; st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
@@ -3959,8 +4150,11 @@ function saveContact() {
   if (problems.length) { st.cmsg = problems[0]; return render(); }
   const kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
   CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 } };
-  toast(`${contact.name} is in your contacts.`);
-  st.cmsg = '';
+  const was = st.cEdit && CONTACTS[st.cEdit];
+  if (was) { Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub }); if (st.cEdit !== contact.name) delete CONTACTS[st.cEdit]; }
+  toast(was ? 'Saved.' : `${contact.name} is in your contacts.`);
+  st.cmsg = ''; st.cEdit = null;
+  if (st.cfrom === 'health') { st.htab = 'history'; st.hview = 'doctors'; return go('health'); }
   if (st.cfrom === 'add' && st.add) { st.add.who = contact.name; st.add.step = 2; addTap(); return go('add'); }
   st.who = contact.name; return go('contact');
 }
@@ -3970,7 +4164,7 @@ function saveAdd() {
   if (a.type === 'Reminder') {
     const rule = { 'Every week': { freq: 'weekly' }, 'Every 2 weeks': { freq: 'weekly', interval: 2 }, 'Every month': { freq: 'monthly' } }[a.repeat] || { freq: 'once' };
     st.own.push({ id: 'o' + Date.now(), title: a.title, rule: { ...rule, anchor: a.day }, time: a.time || '09:00' });
-    a.summary = `${a.title} · ${describe(rule)}`;
+    a.summary = a.title;
   } else if (a.type === 'Dessert delivered') {
     st.deliveries.unshift({ date: a.day, d: a.reason, to: a.who });
     a.summary = `${a.reason} for ${a.who}`;
@@ -3978,7 +4172,7 @@ function saveAdd() {
     const home = AT_HOME.includes(a.reason) || a.where === 'home';
     const id = 'n' + Date.now();
     st.events.push({ id, date: a.day, time: a.time, who: a.who, reason: a.reason, exp: [], home, where: a.where || null, place: a.place || '', ...(a.car ? { car: a.car, carReminder: a.carReminder || '' } : {}) });
-    a.summary = home ? `Reminder: ${a.reason} ${a.who}` : `${a.who} · ${a.reason}`;
+    a.summary = home ? `${a.reason} ${a.who}` : `${a.who} · ${a.reason}`; a.home = home;
     // "Is this for your car?" once, for an appointment with a shop she's had car service from (C2).
     const car = !a.car && !home ? carLinkWanted(carIo, a.who) : null;
     st.carLinkAsk = car ? { id, car } : null;

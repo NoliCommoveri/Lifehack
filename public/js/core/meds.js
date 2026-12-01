@@ -16,7 +16,7 @@ export const DEFAULT_REMIND = 7;
 export const REFILL_TEXT = 'A refill is coming up';
 
 export function emptyMed() {
-  return { name: '', how: '1 a day', perDay: 1, supply: 30, fills: [], remindDays: DEFAULT_REMIND, forWhat: '', prescriberId: '', pharmacyId: '', notes: '', asNeeded: false, stopped: false };
+  return { name: '', genericFor: '', how: '1 a day', perDay: 1, supply: 30, fills: [], remindDays: DEFAULT_REMIND, forWhat: '', prescriberId: '', pharmacyId: '', notes: '', asNeeded: false, stopped: false };
 }
 
 // "½", "1", "2½"
@@ -38,7 +38,7 @@ export function cleanMed(m) {
     .map((f) => ({ date: f.date, qty: Math.round(f.qty) })).sort((a, b) => a.date.localeCompare(b.date)).slice(-50);
   const remindDays = m.remindDays == null || asNeeded ? null : Math.round(Number(m.remindDays));
   return { med: {
-    name, how: String(m.how || '').trim().slice(0, 60), perDay: asNeeded ? 0 : Math.round(perDay * 2) / 2, supply, fills,
+    name, genericFor: String(m.genericFor || '').trim().slice(0, 80), how: String(m.how || '').trim().slice(0, 60), perDay: asNeeded ? 0 : Math.round(perDay * 2) / 2, supply, fills,
     remindDays: remindDays == null || !(remindDays >= 0 && remindDays <= 60) ? null : remindDays,
     forWhat: String(m.forWhat || '').trim().slice(0, 80), prescriberId: m.prescriberId || '', pharmacyId: m.pharmacyId || '',
     notes: String(m.notes || '').trim().slice(0, 300), asNeeded, stopped: !!m.stopped,

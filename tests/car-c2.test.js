@@ -285,7 +285,9 @@ test('More → Big purchases, Add → Big purchase, Today, the phone reminders, 
   const src = (f) => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8');
   assert.match(src('screens/settings.js'), /data-to="buy"[\s\S]*Big purchases/);
   assert.match(src('screens/settings.js'), /\.\.\.buyPushes\(tz\)/);
-  assert.match(src('screens/calendar.js'), /data-act="buyAdd"[\s\S]*Big purchase/);
+  // Add, one question at a time (Jen, Dec 1): the Big purchase tile opens Add a big purchase.
+  assert.match(src('core/addflow.js'), /name: 'Big purchase'.*act: 'buyAdd'/);
+  assert.match(src('screens/calendar.js'), /data-act="\$\{x\.act \|\| 'addType'\}"/);
   assert.match(src('screens/today.js'), /\$\{buyToday\(\)\}/);
   const proto = readFileSync(new URL('../public/prototype/proto.js', import.meta.url), 'utf8');
   for (const name of ['buyListHtml', 'buyItemHtml', 'buyEditHtml', 'buyTodayHtml', 'buyAct', 'buyInput', 'buyTile', 'carLinkAskHtml', 'carApptLog', 'carLinkWanted']) assert.match(proto, new RegExp(`\\b${name}\\(`), `the prototype uses ${name}`);

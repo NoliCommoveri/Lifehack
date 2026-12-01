@@ -276,6 +276,7 @@ const taps = {
     const key = st.key; st.setupMode = null; await afterUnlock(key); st.payDraft = null; return set({ screen: 'pay', firstRun: true });
   },
   fingerprint: async (b, act) => afterUnlock(await unlock.unlockWithFingerprint()),
+  lockPin: (b) => set({ lockPin: !!b.dataset.on, pin: '', msg: '' }),
   recover: async (b, act) => {
     try { await busy(async () => afterUnlock(await account.unlockWithSheet(st.rkText))); st.rkText = ''; }
     catch (err) { set({ msg: err.code ? serverError(err) : /letters and numbers|used in recovery/.test(err.message) ? err.message : "That key didn't open Lifehack. Check each group and try again." }); }
@@ -412,9 +413,14 @@ export const section = {
         <button class="btn main" data-act="addFingerprint">Yes, use my fingerprint</button>
         <button class="btn2" data-act="skipFingerprint">Not now, I'll use my PIN</button></main>` },
     recovery: { draw: () => recoveryHtml() },
+    // As the prototype (Jen, Dec 1): fingerprint first, and Use my PIN instead for the keypad. A
+    // phone without fingerprint unlock goes straight to the PIN. The recovery sheet stays a way in.
     lock: { draw: () => `<main class="screen center"><div class="lockmark">${icon('lock', 36)}</div><div class="date">${esc(longDate(today()))}</div><h1>Lifehack is locked</h1>
-        ${st.prf ? `<button class="btn main row" style="align-items:center;justify-content:center" data-act="fingerprint">${icon('fingerprint', 30)} Unlock with fingerprint</button><p class="muted">or enter your PIN</p>` : '<p>Enter your PIN</p>'}
-        ${st.msg ? `<p class="${st.msg === 'Checking…' ? 'muted' : 'bad'}">${esc(st.msg)}</p>` : ''}${pinPad()}
+        ${st.prf && !st.lockPin ? `<button class="btn main row" style="align-items:center;justify-content:center" data-act="fingerprint">${icon('fingerprint', 30)} Unlock with fingerprint</button>
+          ${st.msg ? `<p class="${st.msg === 'Checking…' ? 'muted' : 'bad'}">${esc(st.msg)}</p>` : ''}
+          <button class="link" data-act="lockPin" data-on="1">Use my PIN instead</button>`
+        : `<p>Enter your 6-digit PIN</p>${st.msg ? `<p class="${st.msg === 'Checking…' ? 'muted' : 'bad'}">${esc(st.msg)}</p>` : ''}${pinPad()}
+          ${st.prf ? '<button class="link" data-act="lockPin" data-on="">Use my fingerprint instead</button>' : ''}`}
         <button class="link" data-act="go" data-to="recoverEnter">Use my recovery sheet</button></main>` },
     recoverEnter: { draw: () => `<main class="screen"><h1>Use your recovery sheet</h1>
         <p>Type the 13 groups of letters and numbers from your sheet. Spaces don't matter.</p>
