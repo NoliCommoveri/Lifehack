@@ -566,3 +566,6 @@ button.flrow { cursor: pointer; }
 /* Change's Reschedule, Cancel it and Edit details: a word that doesn't fit goes to a second line
    (Re-schedule, Edit / details) instead of spilling out of its button (Jen, Dec 1). */
 .acts3.wrap > button { white-space: normal; line-height: 1.15; padding: 0.3rem 0.3rem; hyphens: manual; overflow-wrap: normal; }
+/* A popup asking one thing (Labs' Compare: Two dates or Two tests; Jen, Dec 1). */
+.popwrap { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }

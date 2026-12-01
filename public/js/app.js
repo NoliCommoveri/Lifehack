@@ -41,7 +41,7 @@ import { syncNow, lockNow, start } from './screens/session.js';
 import { breaksOn, saveWork, setBreak, shiftOn } from './screens/work.js';
 import { afterAt } from './core/work.js';
 import { setDraftField, contactListHtml, pickContact } from './screens/contacts.js';
-import { labFoundHtml } from './screens/health.js';
+import { labFoundHtml, labPicked } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
 import * as recipes from './core/recipes.js';
 import { minutesToHHMM, hhmmToMinutes } from './core/dates.js';
@@ -211,6 +211,7 @@ root.addEventListener('change', async (e) => {
     if (id === 'evremind') st.draft.remind = e.target.value === '' ? null : Number(e.target.value);
     return render();
   }
+  if (labPicked(id, e.target.value)) return;
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }

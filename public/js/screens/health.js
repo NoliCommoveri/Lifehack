@@ -388,12 +388,13 @@ function labsHtml() {
   if (!dated.length) return `${add}<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>${keptHtml}`;
   const mode = dated.length < 2 ? 'date' : st.labMode || 'date';
   const sel = labById(st.labSel) && labById(st.labSel).data.results.length ? labById(st.labSel) : dated[0];
-  const chips = (key, cur) => `<div class="chips">${dated.map((r) => `<button class="chip" data-act="labPick" data-k="${key}" data-id="${esc(r.id)}" aria-pressed="${cur?.id === r.id}">${esc(shortDay(r.data.date))}</button>`).join('')}</div>`;
+  // A dropdown of her dates, the most recent first (Jen, Dec 1: no rows of chips).
+  const dateSel = (key, cur, label) => `<select class="input" id="${key}" aria-label="${label}">${dated.map((r) => `<option value="${esc(r.id)}"${cur?.id === r.id ? ' selected' : ''}>${esc(shortDay(r.data.date))}</option>`).join('')}</select>`;
   let body = '';
   if (mode === 'date') {
     const res = sel.data.results, out = res.filter((x) => labs.flagOf(x));
     const panels = [...new Set(res.map((x) => x.panel))];
-    body = `${chips('labSel', sel)}
+    body = `<div class="row" style="flex-wrap:nowrap">${dateSel('labSel', sel, 'Results from')}${dated.length > 1 ? '<button class="btn2" style="flex:0 0 auto" data-act="labCompare">Compare</button>' : ''}</div>
       ${out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${esc(out.map((x) => `${x.test} ${x.value} ${labs.flagOf(x)}`).join(', '))}.</div>` : ''}
       ${fileBtn(sel.data.file, 'health', 'Lab report, ' + shortDay(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
       ${portalFor(sel.data.orderedBy)}
@@ -408,21 +409,36 @@ function labsHtml() {
     const a = labById(st.labA) || dated[1], b = labById(st.labB) || dated[0];
     const rows = labs.compareDates(a.data, b.data), panels = [...new Set(rows.map((x) => x.panel))];
     const v = (x) => (x == null ? '–' : labs.isNum(x) ? esc(x) : 'Not done');
-    body = `<p class="label" style="margin:0">First date</p>${chips('labA', a)}<p class="label" style="margin:0">Second date</p>${chips('labB', b)}
+    body = `<label class="stack"><span class="label">First date</span>${dateSel('labA', a, 'First date')}</label><label class="stack"><span class="label">Second date</span>${dateSel('labB', b, 'Second date')}</label>
       ${panels.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(mdyShort(a.data.date))} → ${esc(mdyShort(b.data.date))}</span></div>
         ${rows.filter((x) => x.panel === p).map((x) => `<div class="kv"><span>${esc(x.test)}</span><span class="money" style="text-align:right">${v(x.a)} → <strong>${v(x.b)}</strong>${x.change == null ? '' : ` ${x.change > 0 ? '▲' : x.change < 0 ? '▼' : '='} ${Math.abs(x.change)}`}${x.flag ? ' ' + flagPill(x.flag) : ''}</span></div>`).join('')}</section>`).join('')}`;
   } else {
     const done = labs.testsDone(st.labs || []), pick = (st.labTests || []).filter((n) => done.some((d) => d.test === n));
-    const two = pick.length ? pick : done.filter((d) => labs.series(st.labs, d.test).length > 1).slice(0, 2).map((d) => d.test);
+    const usual = done.filter((d) => labs.series(st.labs, d.test).length > 1).map((d) => d.test);
+    const two = [pick[0] || usual[0] || done[0]?.test, pick[1] || usual.find((n) => n !== (pick[0] || usual[0])) || done.find((d) => d.test !== (pick[0] || usual[0]))?.test].filter(Boolean);
     st.labShown = two;
-    body = `<p class="muted" style="margin:0">Pick two tests to see side by side.</p>
-      <div class="grid2">${two.map((n) => labChart(n)).join('')}</div>
-      ${[...new Set(done.map((d) => d.panel))].map((p) => `<p class="label" style="margin:0.4rem 0 0">${esc(p)}</p><div class="chips">${done.filter((d) => d.panel === p).map((d) => `<button class="chip" data-act="labTest" data-t="${esc(d.test)}" aria-pressed="${two.includes(d.test)}">${esc(d.test)}</button>`).join('')}</div>`).join('')}`;
+    const testSel = (i, label) => `<label class="stack"><span class="label">${label}</span><select class="input" id="labT${i + 1}" aria-label="${label}">${[...new Set(done.map((d) => d.panel))].map((p) => `<optgroup label="${esc(p)}">${done.filter((d) => d.panel === p).map((d) => `<option value="${esc(d.test)}"${two[i] === d.test ? ' selected' : ''}>${esc(d.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+    body = `${testSel(0, 'First test')}${testSel(1, 'Second test')}
+      <div class="grid2">${two.map((n) => labChart(n)).join('')}</div>`;
   }
-  const modes = dated.length > 1 ? `<div class="chips">${[['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']].map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${mode === id}">${l}</button>`).join('')}</div>` : '';
-  return `${add}${modes}${body}${keptHtml}
+  // Comparing: Compare asks which kind in a popup; Done comparing goes back to one date.
+  const modes = mode !== 'date' ? `<div class="row"><button class="btn2" data-act="labCompare">Compare something else</button><button class="btn2" data-act="labMode" data-m="date">Done comparing</button></div>` : '';
+  const pop = st.labPop ? labPopHtml() : '';
+  return `${add}${modes}${body}${keptHtml}${pop}
     <p class="muted small">Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
 }
+// Labs' dropdowns: the date shown, the two dates, the two tests. True if it was one of them.
+export function labPicked(id, value) {
+  if (id === 'labSel' || id === 'labA' || id === 'labB') { st[id] = value; st.labAsk = null; render(); return true; }
+  if (id === 'labT1' || id === 'labT2') { const two = [...(st.labShown || [])]; two[id === 'labT1' ? 0 : 1] = value; st.labTests = two; render(); return true; }
+  return false;
+}
+// Compare's popup: which kind of compare (Jen, Dec 1).
+export const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" aria-label="Compare"><section class="card stack">
+    <p style="margin:0"><strong>What would you like to compare?</strong></p>
+    <button class="btn2" data-act="labMode" data-m="dates">Two dates</button>
+    <button class="btn2" data-act="labMode" data-m="tests">Two tests</button>
+    <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 function labChart(name) {
   const pts = labs.series(st.labs || [], name).filter((p) => labs.isNum(p.value));
   if (!pts.length) return '';
@@ -579,10 +595,11 @@ async function historyAction(act, b) {
       return true;
     }
     // Lab results
-    case 'labMode': st.labMode = d.m; render(); return true;
+    case 'labMode': st.labMode = d.m; st.labPop = false; render(); return true;
+    case 'labCompare': st.labPop = true; render(); return true;
+    case 'labPopNo': st.labPop = false; render(); return true;
     case 'labPick': st[d.k] = d.id; st.labAsk = null; render(); return true;
     case 'labFold': { st.labOpen ||= {}; st.labOpen[d.k] = !(st.labOpen[d.k] ?? d.auto === 'true'); render(); return true; }
-    case 'labTest': { const cur = (st.labShown || []).filter((n) => n !== d.t); st.labTests = [...cur.slice(-1), d.t]; render(); return true; }
     case 'labAddOpen': {
       const left = labs.fileToRemoveOnSwap(st.lab); // a file from one she left without saving
       if (left) await store.removeFile(left);
