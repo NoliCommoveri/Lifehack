@@ -18,6 +18,13 @@ export const CONTACT_KINDS = [
   { id: 'person', label: 'Person', hint: 'Family, friends, neighbors' },
   { id: 'vendor', label: 'Business', hint: 'Pest control, the bank, a repair shop' },
 ];
+// The Contacts list in buckets by kind, People first (Jen, Dec 1), then the rest in the order
+// above, A to Z inside each. list: [{ id, data }]; kindOf picks a record's kind id.
+export const CONTACT_GROUPS = [['person', 'People'], ['doctor', 'Doctors and offices'], ['pharmacy', 'Pharmacies'], ['vendor', 'Businesses']];
+export function groupContacts(list, kindOf = (r) => r.data.kind, nameOf = (r) => r.data.name) {
+  const az = (a, b) => String(nameOf(a)).localeCompare(String(nameOf(b)), undefined, { sensitivity: 'base' });
+  return CONTACT_GROUPS.map(([kind, label]) => ({ kind, label, list: list.filter((r) => (CONTACT_GROUPS.some(([k]) => k === kindOf(r)) ? kindOf(r) : 'vendor') === kind).sort(az) })).filter((g) => g.list.length);
+}
 export const kindLabel = (id) => CONTACT_KINDS.find((k) => k.id === id)?.label ?? 'Contact';
 
 // The lookup table for kinds of doctor (Fix 11c). "Other" lets her type her own.

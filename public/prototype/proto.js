@@ -3143,10 +3143,12 @@ function collMergePicked(from, into) {
 
 // ---------- contacts (Fix 11c) ----------
 S.contacts = () => {
-  const list = Object.entries(CONTACTS).sort((a, b) => a[0].localeCompare(b[0]));
+  // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
+  const kindOfP = ([n, c]) => (c.kind === 'Family' ? 'person' : c.kind === 'Doctor' ? 'doctor' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
+  const groups = groupContacts(Object.entries(CONTACTS), kindOfP, ([n]) => n);
   return shell('Contacts', 'phone', `<main class="screen">
     <input class="input" type="search" placeholder="Find someone" aria-label="Find someone" data-act="noop">
-    <div class="stack">${list.map(([n, c]) => `<button class="icard" data-act="openContact" data-who="${esc(n)}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}</div>
+    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(([n, c]) => `<button class="icard" data-act="openContact" data-who="${esc(n)}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')).join('')}</div>
     <button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button></main>`, 'more');
 };
 

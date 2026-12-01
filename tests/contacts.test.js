@@ -71,3 +71,16 @@ test('the week view runs Sunday to Saturday', () => {
   assert.deepEqual(weekOf('2026-12-02'), ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
   assert.equal(weekOf('2026-11-29')[0], '2026-11-29');
 });
+
+test('Contacts in buckets by kind, People first, A to Z in each (Jen, Dec 1)', async () => {
+  const { groupContacts } = await import('../public/js/core/contacts.js');
+  const r = (id, kind, name) => ({ id, data: { kind, name } });
+  const groups = groupContacts([r('1', 'vendor', 'Jiffy Lube'), r('2', 'doctor', 'Dr. Patel'), r('3', 'person', 'joan next door'), r('4', 'person', 'Cousin Beth'), r('5', 'pharmacy', 'CVS'), r('6', 'doctor', 'Dr. Nguyen'), r('7', 'odd', 'Bug Busters')]);
+  assert.deepEqual(groups.map((g) => [g.label, g.list.map((x) => x.data.name)]), [
+    ['People', ['Cousin Beth', 'joan next door']],
+    ['Doctors and offices', ['Dr. Nguyen', 'Dr. Patel']],
+    ['Pharmacies', ['CVS']],
+    ['Businesses', ['Bug Busters', 'Jiffy Lube']],
+  ]);
+  assert.deepEqual(groupContacts([r('1', 'doctor', 'Dr. Patel')]).map((g) => g.label), ['Doctors and offices'], 'empty buckets are left out');
+});

@@ -2974,6 +2974,13 @@ const CONTACT_KINDS = [
   { id: 'person', label: 'Person', hint: 'Family, friends, neighbors' },
   { id: 'vendor', label: 'Business', hint: 'Pest control, the bank, a repair shop' },
 ];
+// The Contacts list in buckets by kind, People first (Jen, Dec 1), then the rest in the order
+// above, A to Z inside each. list: [{ id, data }]; kindOf picks a record's kind id.
+const CONTACT_GROUPS = [['person', 'People'], ['doctor', 'Doctors and offices'], ['pharmacy', 'Pharmacies'], ['vendor', 'Businesses']];
+function groupContacts(list, kindOf = (r) => r.data.kind, nameOf = (r) => r.data.name) {
+  const az = (a, b) => String(nameOf(a)).localeCompare(String(nameOf(b)), undefined, { sensitivity: 'base' });
+  return CONTACT_GROUPS.map(([kind, label]) => ({ kind, label, list: list.filter((r) => (CONTACT_GROUPS.some(([k]) => k === kindOf(r)) ? kindOf(r) : 'vendor') === kind).sort(az) })).filter((g) => g.list.length);
+}
 const kindLabel = (id) => CONTACT_KINDS.find((k) => k.id === id)?.label ?? 'Contact';
 
 // The lookup table for kinds of doctor (Fix 11c). "Other" lets her type her own.
@@ -9807,10 +9814,12 @@ function collMergePicked(from, into) {
 
 // ---------- contacts (Fix 11c) ----------
 S.contacts = () => {
-  const list = Object.entries(CONTACTS).sort((a, b) => a[0].localeCompare(b[0]));
+  // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
+  const kindOfP = ([n, c]) => (c.kind === 'Family' ? 'person' : c.kind === 'Doctor' ? 'doctor' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
+  const groups = groupContacts(Object.entries(CONTACTS), kindOfP, ([n]) => n);
   return shell('Contacts', 'phone', `<main class="screen">
     <input class="input" type="search" placeholder="Find someone" aria-label="Find someone" data-act="noop">
-    <div class="stack">${list.map(([n, c]) => `<button class="icard" data-act="openContact" data-who="${esc(n)}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}</div>
+    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(([n, c]) => `<button class="icard" data-act="openContact" data-who="${esc(n)}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc([c.sub, c.office].filter(Boolean).join(' · '))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')).join('')}</div>
     <button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button></main>`, 'more');
 };
 

@@ -531,6 +531,7 @@ Also:
 
 | Date | Version | Change |
 | --- | --- | --- |
+| 2026-12-01 | 0.38.1 | Contacts in buckets by kind: People first, then Doctors and offices, Pharmacies and Businesses, A to Z in each (Jen) |
 | 2026-12-01 | 0.38.0 | Car and big purchases, session C2: Make an appointment from a car reminder (Booked; Did it happen? opens Log service filled in; Is this for your car?), and More → Big purchases (Add → Big purchase) with warranties, plans, photos, the manual, its own search, the price as an expense when new, and a one-time note a month before a warranty ends |
 | 2026-11-30 | 0.37.0 | Car, session C1: More → Car, her car's details, Log service (also Add → Car service) with the cost as an expense out of an envelope, reminders by date on Today, the calendar and her phone, bills ticked from Money, Expenses, Sold or gone |
 | 2026-11-28 | 0.13.0 | Phase 6 done: More as tiles, birthdays (age worked out), Bible study, medical history and visits with printing, lab results (read from a PDF or photo on the phone, typed, or kept; compared; printed), expenses with receipt photos, Spending by event, and desserts |
