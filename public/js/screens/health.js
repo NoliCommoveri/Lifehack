@@ -376,27 +376,27 @@ function portalFor(contactId) {
 // Deleting a report that has both its PDF or photo and saved results: she says whether the
 // results go too. "No" deletes only the file; the results stay, as if she had typed them in.
 const labAskHtml = (r) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
-      <p class="muted small" style="margin:0">The ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the report from ${esc(shortDay(r.data.date))} will be deleted. Its ${r.data.results.length} result${r.data.results.length === 1 ? '' : 's'} stay in Lifehack unless you tap Yes.</p>
+      <p class="muted small" style="margin:0">The ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the report from ${esc(mdy(r.data.date))} will be deleted. Its ${r.data.results.length} result${r.data.results.length === 1 ? '' : 's'} stay in Lifehack unless you tap Yes.</p>
       <div class="row"><button class="btn2" data-act="labDeleteAll" data-id="${esc(r.id)}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-id="${esc(r.id)}">No, keep them</button></div>
       <button class="link" data-act="labAskNo">Cancel</button></section>`;
 function labsHtml() {
   const dated = labDated(), kept = labKept();
   const add = canEdit() ? `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>` : '';
-  const keptHtml = kept.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${kept.map((r) => `<div class="item"><div class="when">${esc(shortDay(r.data.date))}</div><div class="what">${esc(r.data.title || 'Lab report')}${r.data.orderedBy ? ' · ' + esc(contactName(r.data.orderedBy)) : ''}</div>
+  const keptHtml = kept.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${kept.map((r) => `<div class="item"><div class="when">${esc(mdy(r.data.date))}</div><div class="what">${esc(r.data.title || 'Lab report')}${r.data.orderedBy ? ' · ' + esc(contactName(r.data.orderedBy)) : ''}</div>
       <div class="row" style="margin-top:0.4rem">${fileBtn(r.data.file, 'health', r.data.title || 'Lab report')}${canEdit() && r.data.file ? `<button class="btn2" data-act="labReadKept" data-id="${esc(r.id)}">Read the numbers</button>` : ''}</div>
       ${canEdit() ? `<button class="link" data-act="labDelete" data-id="${esc(r.id)}">Delete this report</button>` : ''}</div>`).join('')}</section>` : '';
   if (!dated.length) return `${add}<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>${keptHtml}`;
   const mode = dated.length < 2 ? 'date' : st.labMode || 'date';
   const sel = labById(st.labSel) && labById(st.labSel).data.results.length ? labById(st.labSel) : dated[0];
   // A dropdown of her dates, the most recent first (Jen, Dec 1: no rows of chips).
-  const dateSel = (key, cur, label) => `<select class="input" id="${key}" aria-label="${label}">${dated.map((r) => `<option value="${esc(r.id)}"${cur?.id === r.id ? ' selected' : ''}>${esc(shortDay(r.data.date))}</option>`).join('')}</select>`;
+  const dateSel = (key, cur, label) => `<select class="input" id="${key}" aria-label="${label}">${dated.map((r) => `<option value="${esc(r.id)}"${cur?.id === r.id ? ' selected' : ''}>${esc(mdy(r.data.date))}</option>`).join('')}</select>`;
   let body = '';
   if (mode === 'date') {
     const res = sel.data.results, out = res.filter((x) => labs.flagOf(x));
     const panels = [...new Set(res.map((x) => x.panel))];
     body = `<div class="row" style="flex-wrap:nowrap">${dateSel('labSel', sel, 'Results from')}${dated.length > 1 ? '<button class="btn2" style="flex:0 0 auto" data-act="labCompare">Compare</button>' : ''}</div>
       ${out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${esc(out.map((x) => `${x.test} ${x.value} ${labs.flagOf(x)}`).join(', '))}.</div>` : ''}
-      ${fileBtn(sel.data.file, 'health', 'Lab report, ' + shortDay(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
+      ${fileBtn(sel.data.file, 'health', 'Lab report, ' + mdy(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
       ${portalFor(sel.data.orderedBy)}
       ${panels.map((p) => {
         const list = res.filter((x) => x.panel === p), flagged = list.filter((x) => labs.flagOf(x)), key = sel.id + '|' + p;
@@ -534,7 +534,7 @@ export function labAddHtml() {
       const panels = [...new Set(x.read.map((r) => r.panel))];
       const row = (r, i) => `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${testLabel(r.test)}<br><span class="muted small">Range ${esc(r.range || 'none')} ${esc(r.unit)}</span>${r.check ? `<br><span class="pill due">Check this one</span> <span class="small">${esc(r.check)}</span>` : ''}${r.reportFlag ? `<br><span class="small">Report says ${r.reportFlag === 'H' ? 'High' : 'Low'}</span>` : ''}</span>
         <input class="input" style="flex:0 0 6.5rem" data-lread="${i}" aria-label="${esc(r.test)}" value="${esc(r.value)}"></div>${!r.range || r.check ? `<input class="input" data-lreadr="${i}" value="${esc(r.range)}" placeholder="Range as printed, like 3.4 - 10.8" aria-label="Range for ${esc(r.test)}">` : ''}`;
-      body = x.read.length ? `${head}<section class="card stack"><p class="label" style="margin:0">Here’s what Lifehack read</p><p class="muted small" style="margin:0">${x.readDate ? `Collected ${esc(shortDay(x.readDate))}, as printed on the report. ` : ''}Check each number against the report before you save. Tap a number to fix it.</p>
+      body = x.read.length ? `${head}<section class="card stack"><p class="label" style="margin:0">Here’s what Lifehack read</p><p class="muted small" style="margin:0">${x.readDate ? `Collected ${esc(mdy(x.readDate))}, as printed on the report. ` : ''}Check each number against the report before you save. Tap a number to fix it.</p>
           ${panels.map((p) => `<p class="label" style="margin:0.5rem 0 0">${esc(p)}</p>${x.read.map((r, i) => (r.panel === p ? row(r, i) : '')).join('')}`).join('')}
           <p class="muted small" style="margin:0">It found ${x.read.length} test${x.read.length === 1 ? '' : 's'}. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
         ${err}<button class="btn main" data-act="labSave">Save these results</button>`
@@ -566,7 +566,7 @@ export async function readLabFile(file) {
 export async function deleteLab(r) {
   await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
   if (st.labSel === r.id) st.labSel = null;
-  const day = shortDay(r.data.date);
+  const day = mdy(r.data.date);
   const text = !r.data.results.length ? `Deleted the lab report from ${day}.` : r.data.file ? `Deleted the lab report from ${day} and its records.` : `Deleted the lab results from ${day}.`;
   offerUndo(text, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs.push(r); }, { files: photos.filesOf('labs', r.data) });
 }
@@ -679,7 +679,7 @@ async function historyAction(act, b) {
       const data = { ...r.data, file: null };
       await store.put('labs', data, { id: r.id, date: data.date });
       st.labs = st.labs.map((x) => (x.id === r.id ? { ...x, data } : x));
-      offerUndo(`Deleted the ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the lab report from ${shortDay(r.data.date)}. Its results are kept.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs = st.labs.map((x) => (x.id === r.id ? r : x)); }, { files: photos.filesOf('labs', r.data) });
+      offerUndo(`Deleted the ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the lab report from ${mdy(r.data.date)}. Its results are kept.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs = st.labs.map((x) => (x.id === r.id ? r : x)); }, { files: photos.filesOf('labs', r.data) });
       return true;
     }
     case 'labAskNo': st.labAsk = null; render(); return true;

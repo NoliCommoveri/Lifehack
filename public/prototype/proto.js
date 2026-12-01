@@ -2580,7 +2580,7 @@ function labsHtml() {
   st.labTests = st.labTests || ['Hemoglobin A1c', 'Glucose'];
   st.labOpen = st.labOpen || {};
   // A dropdown of her dates, the most recent first (Jen, Dec 1: no rows of chips).
-  const dateSel = (key, label) => `<select class="input" id="${key}" aria-label="${label}">${LAB_DATES.map((d, i) => [d, i]).reverse().map(([d, i]) => `<option value="${i}"${st[key] === i ? ' selected' : ''}>${esc(shortDate(d))}</option>`).join('')}</select>`;
+  const dateSel = (key, label) => `<select class="input" id="${key}" aria-label="${label}">${LAB_DATES.map((d, i) => [d, i]).reverse().map(([d, i]) => `<option value="${i}"${st[key] === i ? ' selected' : ''}>${esc(mdy(d))}</option>`).join('')}</select>`;
   let body = '';
   if (!LAB_DATES.length) {
     body = '<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>';
@@ -2613,7 +2613,7 @@ function labsHtml() {
     body = `<label class="stack"><span class="label">Which test?</span><select class="input" id="labTrend" aria-label="Which test?">${PANELS.map((p) => `<optgroup label="${esc(p)}">${LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<option value="${esc(t.test)}"${one.test === t.test ? ' selected' : ''}>${esc(t.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       ${miniChart(one)}`;
   }
-  const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
+  const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(mdy(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
       <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
   return `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>
     ${st.labMode !== 'date' ? '<div class="row"><button class="btn2" data-act="labCompare">Compare something else</button><button class="btn2" data-act="labMode" data-m="date">Done comparing</button></div>' : ''}${body}${kept}${st.labPop ? labPopHtml() : ''}
@@ -2629,7 +2629,7 @@ const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" a
     <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 // Deleting a report that has its PDF or photo and saved results: she says whether the results go too.
 const labAskHtml = (i) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
-    <p class="muted small" style="margin:0">The ${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'} of the report from ${esc(shortDate(LAB_DATES[i]))} will be deleted. Its ${LABS.filter((t) => t.v[i] != null).length} results stay in Lifehack unless you tap Yes.</p>
+    <p class="muted small" style="margin:0">The ${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'} of the report from ${esc(mdy(LAB_DATES[i]))} will be deleted. Its ${LABS.filter((t) => t.v[i] != null).length} results stay in Lifehack unless you tap Yes.</p>
     <div class="row"><button class="btn2" data-act="labDeleteAll" data-i="${i}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-i="${i}">No, keep them</button></div>
     <button class="link" data-act="labAskNo">Cancel</button></section>`;
 
@@ -4194,13 +4194,13 @@ root.addEventListener('click', (e) => {
       const v = d.i != null ? { i: Number(d.i) } : st.labDoc; st.htab = 'labs';
       if (v.k != null) { const k = LAB_KEPT.splice(v.k, 1)[0]; undoBar(`Deleted the lab report from ${shortDate(k.date)}.`, () => LAB_KEPT.splice(v.k, 0, k)); }
       else if (LAB_DOCS[v.i]) return go('health', { labAsk: v.i, labDate: v.i, labMode: 'date' });
-      else { const day = shortDate(LAB_DATES[v.i]); undoBar(`Deleted the lab results from ${day}.`, labDropDate(v.i)); }
+      else { const day = mdy(LAB_DATES[v.i]); undoBar(`Deleted the lab results from ${day}.`, labDropDate(v.i)); }
       return go('health');
     }
-    case 'labDeleteAll': { const i = Number(d.i), day = shortDate(LAB_DATES[i]); st.labAsk = null; undoBar(`Deleted the lab report from ${day} and its records.`, labDropDate(i)); return render(); }
+    case 'labDeleteAll': { const i = Number(d.i), day = mdy(LAB_DATES[i]); st.labAsk = null; undoBar(`Deleted the lab report from ${day} and its records.`, labDropDate(i)); return render(); }
     case 'labDeleteFile': {
       const i = Number(d.i), doc = LAB_DOCS[i]; st.labAsk = null; delete LAB_DOCS[i];
-      undoBar(`Deleted the ${doc.kind === 'PDF' ? 'PDF' : 'photo'} of the lab report from ${shortDate(LAB_DATES[i])}. Its results are kept.`, () => { LAB_DOCS[i] = doc; });
+      undoBar(`Deleted the ${doc.kind === 'PDF' ? 'PDF' : 'photo'} of the lab report from ${mdy(LAB_DATES[i])}. Its results are kept.`, () => { LAB_DOCS[i] = doc; });
       return render();
     }
     case 'labAskNo': st.labAsk = null; return render();
