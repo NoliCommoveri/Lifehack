@@ -20,7 +20,7 @@ import { fileBtn, pdfText, photoText } from './files.js';
 import { addFile } from './files.js';
 import { API_URL } from '../config.js';
 import { withMenu } from './ui.js';
-import { hvTabsHtml, weightTabHtml, feelTabHtml } from './healthview.js';
+import { hvTabsHtml, weightTabHtml, feelTabHtml, hvSugarChart } from './healthview.js';
 import { hvIo } from './wellness.js';
 // ---------- Phase 3: Health (blood sugar and medications) ----------
 // Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
@@ -45,27 +45,15 @@ export function healthHtml() {
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`;
 }
 // ---- blood sugar ----
-function sugarChart(list, range) {
-  if (list.length < 2) return '';
-  const W = 340, H = 170, vals = list.map((r) => r.value);
-  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
-  const x = (i) => 36 + (i / (list.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
-  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
-  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${esc(shortDate(list[0].date))} to ${esc(shortDate(list[list.length - 1].date))}">${band}
-    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
-    <polyline points="${list.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${list.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === list.length - 1 ? 5.5 : 4}" fill="${sugar.against(p.value, range) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(list[list.length - 1].date))}</text></svg>`;
-}
 export function readingWhen(r) {
   const t = today();
   return r.date === t ? `today, ${t12(r.time)}` : r.date === addDays(t, -1) ? `yesterday, ${t12(r.time)}` : `${shortDate(r.date)}, ${t12(r.time)}`;
 }
 function sugarHtml() {
   const hs = st.healthSetup, last = sugar.latest(st.sugar);
-  // Fasting readings on the chart, as the prototype (Jen, Dec 1).
-  const list = sugar.recent(st.sugar, today(), { tag: 'Fasting' });
+  // Every reading on the chart, fasting ones on the line (Jen, Dec 1); the average and In your
+  // range count the fasting ones, as before.
+  const list = sugar.recent(st.sugar, today(), { tag: 'Fasting' }), shown = sugar.recent(st.sugar, today());
   const s = sugar.stats(list, hs.range);
   // Recent readings: one line each, grouped by day, coloured in or out of her range; tap one for
   // Delete. The last 5 show; See more shows the rest of the last 8 days' worth (Jen, Dec 1).
@@ -81,7 +69,7 @@ function sugarHtml() {
     + more + `<p class="muted small" style="margin:0.5rem 0 0">${hs.range ? 'Green is in your range, orange is outside it. ' : ''}Tap a reading to ${canEdit() ? 'delete it' : 'see it'}.</p>`;
   const addBtn = canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : '';
   return `${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(last.date === today() && last.time < '12:00' ? 'this morning' : readingWhen(last))}</div></div>
-      ${list.length ? `${sugarChart(list, hs.range)}
+      ${list.length ? `${hvSugarChart(shown, hs.range, st.sgTip)}
       <div class="kv"><span>Average, 14 days</span><strong>${esc(s.avg)}</strong></div>
       ${s.inRange != null ? `<div class="kv"><span>In your range</span><strong>${esc(s.inRange)} of ${esc(s.count)}</strong></div>` : ''}` : '<p class="muted">No fasting readings in the last 14 days.</p>'}
       ${addBtn}</section>
@@ -209,6 +197,7 @@ export async function healthAction(act, b) {
     case 'medFold': { const o = new Set(st.medOpen || []); if (o.has(d.id)) o.delete(d.id); else o.add(d.id); st.medOpen = [...o]; render(); return true; }
     case 'hview': st.hview = d.v || null; st.vFilter = null; render(); window.scrollTo(0, 0); return true;
     case 'rdgMore': st.rdgMore = !st.rdgMore; render(); return true;
+    case 'sgTip': st.sgTip = st.sgTip === d.k ? null : d.k; render(); return true;
     case 'readingStart': st.pad = ''; st.readDate = ''; st.readTime = ''; set({ screen: 'reading', msg: '' }); return true;
     case 'pad': {
       if (d.k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 3 && !(st.pad === '' && d.k === '0')) st.pad += d.k;
@@ -319,12 +308,12 @@ function historyHtml() {
     <button class="btn2" data-act="go" data-to="visitPrint" data-mode="history">Print history</button>`;
   if (st.hview === 'visits') {
     const f = visits.visitFilters(all), vf = st.vFilter || null;
-    const chip = (label, val, on) => `<button class="chip" data-act="vFilter" data-v="${esc(JSON.stringify(val))}" aria-pressed="${on}">${esc(label)}</button>`;
-    const filters = all.length ? `${chip('All visits', null, !vf)}
-      ${f.doctors.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${f.doctors.map(([id, name]) => chip(name, { doctor: id }, vf?.doctor === id)).join('')}</div>` : ''}
-      ${f.kinds.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips">${f.kinds.map((k) => chip(k, { kind: k }, vf?.kind === k)).join('')}</div>` : ''}` : '';
+    // Two dropdowns, each with All (Jen, Dec 1). One filter at a time: picking a doctor sets the kind back to All.
+    const sel = (id, label, allLabel, opts, cur) => `<label class="stack"><span class="label">${label}</span><select class="input" id="${id}" aria-label="${label}"><option value="">${allLabel}</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    const filters = all.length ? `${f.doctors.length > 1 ? sel('vfDoctor', 'Doctor', 'All doctors', f.doctors, vf?.doctor) : ''}
+      ${f.kinds.length > 1 ? sel('vfKind', 'Kind of doctor', 'All kinds', f.kinds.map((k) => [k, k]), vf?.kind) : ''}` : '';
     const shown = visits.filterVisits(all, vf);
-    return `${back}<section class="card"><p class="label">All visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
+    return `${back}<section class="card"><p class="label">All visits</p>${filters.trim() ? `<div class="stack" style="margin-bottom:0.4rem">${filters}</div>` : ''}
       ${shown.length ? shown.map(visitRow).join('') : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
     <button class="btn2" data-act="go" data-to="visitPrint" data-mode="visits" ${shown.length ? '' : 'disabled'}>Print these visits</button>${note}`;
   }
@@ -387,26 +376,27 @@ function portalFor(contactId) {
 // Deleting a report that has both its PDF or photo and saved results: she says whether the
 // results go too. "No" deletes only the file; the results stay, as if she had typed them in.
 const labAskHtml = (r) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
-      <p class="muted small" style="margin:0">The ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the report from ${esc(shortDay(r.data.date))} will be deleted. Its ${r.data.results.length} result${r.data.results.length === 1 ? '' : 's'} stay in Lifehack unless you tap Yes.</p>
+      <p class="muted small" style="margin:0">The ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the report from ${esc(mdy(r.data.date))} will be deleted. Its ${r.data.results.length} result${r.data.results.length === 1 ? '' : 's'} stay in Lifehack unless you tap Yes.</p>
       <div class="row"><button class="btn2" data-act="labDeleteAll" data-id="${esc(r.id)}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-id="${esc(r.id)}">No, keep them</button></div>
       <button class="link" data-act="labAskNo">Cancel</button></section>`;
 function labsHtml() {
   const dated = labDated(), kept = labKept();
   const add = canEdit() ? `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>` : '';
-  const keptHtml = kept.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${kept.map((r) => `<div class="item"><div class="when">${esc(shortDay(r.data.date))}</div><div class="what">${esc(r.data.title || 'Lab report')}${r.data.orderedBy ? ' · ' + esc(contactName(r.data.orderedBy)) : ''}</div>
+  const keptHtml = kept.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${kept.map((r) => `<div class="item"><div class="when">${esc(mdy(r.data.date))}</div><div class="what">${esc(r.data.title || 'Lab report')}${r.data.orderedBy ? ' · ' + esc(contactName(r.data.orderedBy)) : ''}</div>
       <div class="row" style="margin-top:0.4rem">${fileBtn(r.data.file, 'health', r.data.title || 'Lab report')}${canEdit() && r.data.file ? `<button class="btn2" data-act="labReadKept" data-id="${esc(r.id)}">Read the numbers</button>` : ''}</div>
       ${canEdit() ? `<button class="link" data-act="labDelete" data-id="${esc(r.id)}">Delete this report</button>` : ''}</div>`).join('')}</section>` : '';
   if (!dated.length) return `${add}<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>${keptHtml}`;
   const mode = dated.length < 2 ? 'date' : st.labMode || 'date';
   const sel = labById(st.labSel) && labById(st.labSel).data.results.length ? labById(st.labSel) : dated[0];
-  const chips = (key, cur) => `<div class="chips">${dated.map((r) => `<button class="chip" data-act="labPick" data-k="${key}" data-id="${esc(r.id)}" aria-pressed="${cur?.id === r.id}">${esc(shortDay(r.data.date))}</button>`).join('')}</div>`;
+  // A dropdown of her dates, the most recent first (Jen, Dec 1: no rows of chips).
+  const dateSel = (key, cur, label) => `<select class="input" id="${key}" aria-label="${label}">${dated.map((r) => `<option value="${esc(r.id)}"${cur?.id === r.id ? ' selected' : ''}>${esc(mdy(r.data.date))}</option>`).join('')}</select>`;
   let body = '';
   if (mode === 'date') {
     const res = sel.data.results, out = res.filter((x) => labs.flagOf(x));
     const panels = [...new Set(res.map((x) => x.panel))];
-    body = `${chips('labSel', sel)}
+    body = `<div class="row" style="flex-wrap:nowrap">${dateSel('labSel', sel, 'Results from')}${dated.length > 1 ? '<button class="btn2" style="flex:0 0 auto" data-act="labCompare">Compare</button>' : ''}</div>
       ${out.length ? `<div class="note" style="margin-top:0">${out.length} outside the range on the report: ${esc(out.map((x) => `${x.test} ${x.value} ${labs.flagOf(x)}`).join(', '))}.</div>` : ''}
-      ${fileBtn(sel.data.file, 'health', 'Lab report, ' + shortDay(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
+      ${fileBtn(sel.data.file, 'health', 'Lab report, ' + mdy(sel.data.date), `View the report (${sel.data.file?.kind === 'pdf' ? 'PDF' : 'photo'})`)}
       ${portalFor(sel.data.orderedBy)}
       ${panels.map((p) => {
         const list = res.filter((x) => x.panel === p), flagged = list.filter((x) => labs.flagOf(x)), key = sel.id + '|' + p;
@@ -419,21 +409,36 @@ function labsHtml() {
     const a = labById(st.labA) || dated[1], b = labById(st.labB) || dated[0];
     const rows = labs.compareDates(a.data, b.data), panels = [...new Set(rows.map((x) => x.panel))];
     const v = (x) => (x == null ? '–' : labs.isNum(x) ? esc(x) : 'Not done');
-    body = `<p class="label" style="margin:0">First date</p>${chips('labA', a)}<p class="label" style="margin:0">Second date</p>${chips('labB', b)}
+    body = `<label class="stack"><span class="label">First date</span>${dateSel('labA', a, 'First date')}</label><label class="stack"><span class="label">Second date</span>${dateSel('labB', b, 'Second date')}</label>
       ${panels.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(mdyShort(a.data.date))} → ${esc(mdyShort(b.data.date))}</span></div>
         ${rows.filter((x) => x.panel === p).map((x) => `<div class="kv"><span>${esc(x.test)}</span><span class="money" style="text-align:right">${v(x.a)} → <strong>${v(x.b)}</strong>${x.change == null ? '' : ` ${x.change > 0 ? '▲' : x.change < 0 ? '▼' : '='} ${Math.abs(x.change)}`}${x.flag ? ' ' + flagPill(x.flag) : ''}</span></div>`).join('')}</section>`).join('')}`;
   } else {
-    const done = labs.testsDone(st.labs || []), pick = (st.labTests || []).filter((n) => done.some((d) => d.test === n));
-    const two = pick.length ? pick : done.filter((d) => labs.series(st.labs, d.test).length > 1).slice(0, 2).map((d) => d.test);
-    st.labShown = two;
-    body = `<p class="muted" style="margin:0">Pick two tests to see side by side.</p>
-      <div class="grid2">${two.map((n) => labChart(n)).join('')}</div>
-      ${[...new Set(done.map((d) => d.panel))].map((p) => `<p class="label" style="margin:0.4rem 0 0">${esc(p)}</p><div class="chips">${done.filter((d) => d.panel === p).map((d) => `<button class="chip" data-act="labTest" data-t="${esc(d.test)}" aria-pressed="${two.includes(d.test)}">${esc(d.test)}</button>`).join('')}</div>`).join('')}`;
+    // Test trend (Jen, Dec 1): one test over all her dates, picked from a dropdown.
+    const done = labs.testsDone(st.labs || []), usual = done.filter((d) => labs.series(st.labs, d.test).length > 1).map((d) => d.test);
+    const one = done.some((d) => d.test === st.labTrend) ? st.labTrend : usual[0] || done[0]?.test;
+    body = `<label class="stack"><span class="label">Which test?</span><select class="input" id="labTrend" aria-label="Which test?">${[...new Set(done.map((d) => d.panel))].map((p) => `<optgroup label="${esc(p)}">${done.filter((d) => d.panel === p).map((d) => `<option value="${esc(d.test)}"${one === d.test ? ' selected' : ''}>${esc(d.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      ${one ? labChart(one) : ''}`;
   }
-  const modes = dated.length > 1 ? `<div class="chips">${[['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']].map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${mode === id}">${l}</button>`).join('')}</div>` : '';
-  return `${add}${modes}${body}${keptHtml}
+  // Comparing: Compare asks which kind in a popup; Done comparing goes back to one date.
+  const modes = mode !== 'date' ? `<div class="row"><button class="btn2" data-act="labCompare">Compare something else</button><button class="btn2" data-act="labMode" data-m="date">Done comparing</button></div>` : '';
+  const pop = st.labPop ? labPopHtml() : '';
+  return `${add}${modes}${body}${keptHtml}${pop}
     <p class="muted small">Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
 }
+// Labs' dropdowns: the date shown, the two dates, the two tests. True if it was one of them.
+export function labPicked(id, value) {
+  if (id === 'labSel' || id === 'labA' || id === 'labB') { st[id] = value; st.labAsk = null; render(); return true; }
+  if (id === 'labTrend') { st.labTrend = value; render(); return true; }
+  if (id === 'vfDoctor') { st.vFilter = value ? { doctor: value } : null; render(); return true; }
+  if (id === 'vfKind') { st.vFilter = value ? { kind: value } : null; render(); return true; }
+  return false;
+}
+// Compare's popup: which kind of compare (Jen, Dec 1).
+export const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" aria-label="Compare"><section class="card stack">
+    <p style="margin:0"><strong>What would you like to compare?</strong></p>
+    <button class="btn2" data-act="labMode" data-m="dates">Two test dates</button>
+    <button class="btn2" data-act="labMode" data-m="trend">Test trend</button>
+    <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 function labChart(name) {
   const pts = labs.series(st.labs || [], name).filter((p) => labs.isNum(p.value));
   if (!pts.length) return '';
@@ -529,7 +534,7 @@ export function labAddHtml() {
       const panels = [...new Set(x.read.map((r) => r.panel))];
       const row = (r, i) => `<div class="row" style="align-items:center;flex-wrap:nowrap;padding:0.4rem 0;border-top:1px solid var(--line)"><span style="flex:1">${testLabel(r.test)}<br><span class="muted small">Range ${esc(r.range || 'none')} ${esc(r.unit)}</span>${r.check ? `<br><span class="pill due">Check this one</span> <span class="small">${esc(r.check)}</span>` : ''}${r.reportFlag ? `<br><span class="small">Report says ${r.reportFlag === 'H' ? 'High' : 'Low'}</span>` : ''}</span>
         <input class="input" style="flex:0 0 6.5rem" data-lread="${i}" aria-label="${esc(r.test)}" value="${esc(r.value)}"></div>${!r.range || r.check ? `<input class="input" data-lreadr="${i}" value="${esc(r.range)}" placeholder="Range as printed, like 3.4 - 10.8" aria-label="Range for ${esc(r.test)}">` : ''}`;
-      body = x.read.length ? `${head}<section class="card stack"><p class="label" style="margin:0">Here’s what Lifehack read</p><p class="muted small" style="margin:0">${x.readDate ? `Collected ${esc(shortDay(x.readDate))}, as printed on the report. ` : ''}Check each number against the report before you save. Tap a number to fix it.</p>
+      body = x.read.length ? `${head}<section class="card stack"><p class="label" style="margin:0">Here’s what Lifehack read</p><p class="muted small" style="margin:0">${x.readDate ? `Collected ${esc(mdy(x.readDate))}, as printed on the report. ` : ''}Check each number against the report before you save. Tap a number to fix it.</p>
           ${panels.map((p) => `<p class="label" style="margin:0.5rem 0 0">${esc(p)}</p>${x.read.map((r, i) => (r.panel === p ? row(r, i) : '')).join('')}`).join('')}
           <p class="muted small" style="margin:0">It found ${x.read.length} test${x.read.length === 1 ? '' : 's'}. Missing one? <button class="link" style="min-height:0;padding:0" data-act="labHow" data-h="type">Type it in</button></p></section>
         ${err}<button class="btn main" data-act="labSave">Save these results</button>`
@@ -561,7 +566,7 @@ export async function readLabFile(file) {
 export async function deleteLab(r) {
   await store.remove(r.id); st.labs = st.labs.filter((x) => x.id !== r.id);
   if (st.labSel === r.id) st.labSel = null;
-  const day = shortDay(r.data.date);
+  const day = mdy(r.data.date);
   const text = !r.data.results.length ? `Deleted the lab report from ${day}.` : r.data.file ? `Deleted the lab report from ${day} and its records.` : `Deleted the lab results from ${day}.`;
   offerUndo(text, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs.push(r); }, { files: photos.filesOf('labs', r.data) });
 }
@@ -590,10 +595,11 @@ async function historyAction(act, b) {
       return true;
     }
     // Lab results
-    case 'labMode': st.labMode = d.m; render(); return true;
+    case 'labMode': st.labMode = d.m; st.labPop = false; render(); return true;
+    case 'labCompare': st.labPop = true; render(); return true;
+    case 'labPopNo': st.labPop = false; render(); return true;
     case 'labPick': st[d.k] = d.id; st.labAsk = null; render(); return true;
     case 'labFold': { st.labOpen ||= {}; st.labOpen[d.k] = !(st.labOpen[d.k] ?? d.auto === 'true'); render(); return true; }
-    case 'labTest': { const cur = (st.labShown || []).filter((n) => n !== d.t); st.labTests = [...cur.slice(-1), d.t]; render(); return true; }
     case 'labAddOpen': {
       const left = labs.fileToRemoveOnSwap(st.lab); // a file from one she left without saving
       if (left) await store.removeFile(left);
@@ -673,7 +679,7 @@ async function historyAction(act, b) {
       const data = { ...r.data, file: null };
       await store.put('labs', data, { id: r.id, date: data.date });
       st.labs = st.labs.map((x) => (x.id === r.id ? { ...x, data } : x));
-      offerUndo(`Deleted the ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the lab report from ${shortDay(r.data.date)}. Its results are kept.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs = st.labs.map((x) => (x.id === r.id ? r : x)); }, { files: photos.filesOf('labs', r.data) });
+      offerUndo(`Deleted the ${r.data.file.kind === 'pdf' ? 'PDF' : 'photo'} of the lab report from ${mdy(r.data.date)}. Its results are kept.`, async () => { await store.put('labs', r.data, { id: r.id, date: r.data.date }); st.labs = st.labs.map((x) => (x.id === r.id ? r : x)); }, { files: photos.filesOf('labs', r.data) });
       return true;
     }
     case 'labAskNo': st.labAsk = null; render(); return true;

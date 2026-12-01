@@ -258,6 +258,9 @@ button.icard.warn > .ic { color: var(--amber); }
 .amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .chart { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .sgdot { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chart { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chart .sgtip text { fill: var(--bg); font-size: 14px; font-weight: 700; }
 .helperbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); padding: 0.5rem var(--pad); background: var(--tint-purple); color: var(--ink); }
 .helperbar.on { background: var(--warn-bg); color: var(--warn-ink); }
 .helperbar .btn2 { min-height: 2.75rem; padding: 0 0.9rem; flex: none; }
@@ -560,6 +563,15 @@ button.flrow { cursor: pointer; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 .stepper .btn2 { flex: 0 0 auto; width: 3.6rem; min-height: var(--tap); font-size: var(--text-xl); padding: 0; }
 .stepper strong { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--text-lg); }
+/* Two choices side by side at every width (Today's car reminder: Done and Not now). */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.pair .btn, .pair .btn2 { padding: 0 0.4rem; white-space: nowrap; }
+/* Change's Reschedule, Cancel it and Edit details: a word that doesn't fit goes to a second line
+   (Re-schedule, Edit / details) instead of spilling out of its button (Jen, Dec 1). */
+.acts3.wrap > button { white-space: normal; line-height: 1.15; padding: 0.3rem 0.3rem; hyphens: manual; overflow-wrap: normal; }
+/* A popup asking one thing (Labs' Compare: Two dates or Two tests; Jen, Dec 1). */
+.popwrap { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
@@ -619,7 +631,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.43.0';
+const APP_VERSION = '0.45.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4706,9 +4718,25 @@ function cleanService(s, today) {
   if (cost != null && !(cost >= 0 && cost < 100000)) return { error: 'Type what it cost in dollars, like 49.99, or leave it empty.' };
   const w = s.where || null;
   const where = w?.contactId ? { contactId: w.contactId } : w?.text && carText(w.text, 60) ? { text: carText(w.text, 60) } : null;
-  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
+  const paidWith = cost && !s.env ? carText(s.paidWith, 50) : '';
+  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
 }
 const whatText = (what) => (what || []).join(', ');
+// Paid with one of her bank accounts or cards (Jen, Dec 1): its charges that could be this service,
+// for "Which of these was it?". A charge is money out within 5 days of the day it was done (not
+// after today), whose line has the shop's name in it or looks like car work. Best first, at most 4.
+// charges: [{ key, day, amount (money out is more than 0), desc }]; shop: the shop's name or ''.
+const CAR_TX = /LUBE|\bOIL\b|TIRE|\bAUTO\b|AUTOMOTIVE|CAR ?WASH|VALVOLINE|FIRESTONE|PEP ?BOYS|MIDAS|MEINEKE|JIFFY|GOODYEAR|MONRO|\bNTB\b|BRAKE|MUFFLER|AUTOZONE|O ?REILLY|ADVANCE AUTO|NAPA|GARAGE|MOTORS|TOYOTA|HONDA|\bFORD\b|CHEVROLET|NISSAN|\bKIA\b|HYUNDAI|SUBARU|EMISSIONS|INSPECTION|TAKE ?5|GREASE MONKEY|SERVICE CENTER/i;
+const SHOP_SKIP = new Set(['THE', 'AND', 'AUTO', 'CAR', 'SHOP', 'SERVICE', 'CENTER', 'REPAIR', 'TIRE', 'TIRES', 'LLC', 'INC', 'HWY', 'LEE']);
+function serviceCharges(charges, { on, today, shop = '' } = {}) {
+  const words = String(shop).toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w));
+  const line = (d) => String(d || '').toUpperCase();
+  const score = (c) => (words.length && words.some((w) => line(c.desc).replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line(c.desc)) ? 1 : 0);
+  return (charges || [])
+    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && score(c) > 0)
+    .sort((a, b) => score(b) - score(a) || Math.abs(daysBetween(a.day, on)) - Math.abs(daysBetween(b.day, on)))
+    .slice(0, 4);
+}
 // Her own words for what was done (typed once, then a chip), after the usual ones.
 function myWhats(services) {
   const seen = new Set(CAR_WHATS), out = [];
@@ -5496,7 +5524,7 @@ function booksHtml(v, cx) {
   if (cur) {
     const full = bible.doneIn(m, cur), part = Object.keys(m[cur]?.parts || {}).length, max = bible.chaptersOf(cur);
     const ins = cx.entries.filter((e) => e.data.status !== 'planned' && sd.isKept(e) && sd.covers(e.data.passages, cur));
-    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ ${v.bookBack === 'studyList' ? 'My study' : 'Books'}</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${full} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
+    return `<main class="screen"><section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap"><button class="btn2" style="flex:0 0 auto" data-act="bibleBook" data-b="">‹ ${v.bookBack === 'studyList' ? 'My study' : v.bookBack === 'bibleProgress' ? 'Progress' : 'Books'}</button><div style="text-align:right;flex:1"><strong>${escH(cur)}</strong><div class="muted small">${full} of ${max} chapters${part ? ` · ${part} in part` : ''}</div></div></div>
       ${v.ask ? askHtml(v.ask) : ''}
       ${chGridH({ book: cur, have: (c) => studiedVerses(m, cur, c), open: v.openCh, act: 'bibleCh', vAct: 'bibleV', allAct: 'bibleChAll', offAct: 'bibleChOff', canEdit: cx.canEdit })}
       <p class="muted small" style="margin:0">${cx.canEdit ? 'Tap a chapter to mark it studied today and see its verses. A half-filled chapter has only some verses.' : 'Tap a chapter to see its verses.'}</p>
@@ -5562,15 +5590,25 @@ function classGroupsH(v, cx, list, q) {
   }).join('')}</section>`;
 }
 
-// Progress: the totals, each Testament and each part of the Bible.
-function progressHtml(cx) {
+// Progress: the totals, each Testament and each part of the Bible. Each part opens to its books,
+// each with its own bar, and a book opens to its chapters (Jen, Dec 1).
+function progressHtml(cx, v = {}) {
   const m = cx.studied, tot = bible.totals(m);
-  const part = (sec) => { const ch = sec.books.reduce((a, [, c]) => a + c, 0), d = sec.books.reduce((a, [b]) => a + bible.doneIn(m, b), 0); return `<div>${escH(sec.name)}<span class="small">${d} of ${ch} ch.</span><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></div>`; };
+  const sum = (sec) => ({ ch: sec.books.reduce((a, [, c]) => a + c, 0), d: sec.books.reduce((a, [b]) => a + bible.doneIn(m, b), 0) });
+  const open = bible.SECTIONS.find((x) => x.id === v.progPart);
+  if (open) {
+    const { ch, d } = sum(open);
+    return `<main class="screen"><button class="btn2" style="align-self:flex-start" data-act="progPart" data-s="">‹ All parts</button>
+    <section class="card"><p class="label">${escH(open.name)}</p><div class="kv"><span>Chapters studied</span><strong>${d} of ${ch}</strong></div><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></section>
+    <section class="card">${open.books.map(([b, c]) => { const n = bible.doneIn(m, b); return `<button class="evrow" data-act="bibleBook" data-b="${escH(b)}"><span class="what">${escH(b)}<div class="muted small" style="font-weight:400">${n} of ${c} ch.</div><div class="progress" style="margin-top:0.3rem"><span style="width:${pctH(n, c)}%"></span></div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</section></main>`;
+  }
+  const part = (sec) => { const { ch, d } = sum(sec); return `<button data-act="progPart" data-s="${escH(sec.id)}">${escH(sec.name)}<span class="small">${d} of ${ch} ch.</span><div class="progress"><span style="width:${pctH(d, ch)}%"></span></div></button>`; };
   return `<main class="screen">
     <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)}</strong></div>
       <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
       <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
-    <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div></section></main>`;
+    <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div>
+      <p class="muted small" style="margin:0.4rem 0 0">Tap a part to see its books.</p></section></main>`;
 }
 // ---------- Print (B5) ----------
 // Print on Bible study asks What would you like to print? and (optional) which days, then opens
@@ -5980,7 +6018,7 @@ const allChs = (book) => Array.from({ length: bible.chaptersOf(book) }, (_, i) =
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 // The taps that change her information (a helper's phone that's only looking can't).
 const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave'];
 
@@ -5993,7 +6031,7 @@ async function studyAct(act, d, io) {
     case 'bibleTestament': v.testament = d.t; v.section = null; v.ask = null; io.render(); return true;
     case 'bibleBook': {
       // Back goes where she came from: Books, or an Earlier study tile on My study.
-      if (d.b) { v.bookBack = s.screen === 'studyList' ? 'studyList' : 'bibleBooks'; v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; }
+      if (d.b) { v.bookBack = s.screen === 'studyList' ? 'studyList' : s.screen === 'bibleProgress' ? 'bibleProgress' : 'bibleBooks'; v.testament = bible.NT.some(([b]) => b === d.b) ? 'nt' : 'ot'; }
       const back = v.bookBack || 'bibleBooks';
       v.book = d.b || null; v.ask = null; v.openCh = null; io.go(d.b ? 'bibleBook' : back); return true;
     }
@@ -6001,6 +6039,7 @@ async function studyAct(act, d, io) {
     case 'prWhat': (s.prv ||= {}).what = ['done', 'planned', 'both'].includes(d.w) ? d.w : 'done'; io.render(); return true;
     case 'prClear': Object.assign((s.prv ||= {}), { from: '', to: '' }); io.render(); return true;
     case 'bibleSection': v.section = v.section === d.s ? null : d.s; io.render(); return true;
+    case 'progPart': v.progPart = d.s || null; io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     case 'studyMore': v.listN = (v.listN || 10) + 10; io.render(); return true;
     case 'studyCourse': v.courseOpen = v.courseOpen === d.c ? null : d.c; io.render(); return true;
     case 'studyEarlier': v.earlierOpen = !v.earlierOpen; io.render(); return true;
@@ -6323,6 +6362,48 @@ const HV_TABS = [['sugar', 'drop', 'Sugar'], ['weight', 'scale', 'Weight'], ['fe
 // What the Help button says she was looking at.
 const HV_TAB_WORDS = { sugar: 'Blood sugar', weight: 'Weight', feel: 'How I feel', meds: 'Medications', labs: 'Lab results', history: 'Health history' };
 const hvTabsHtml = (cur) => `<div class="htabs six" role="tablist" aria-label="Health">${HV_TABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${cur === id}" aria-pressed="${cur === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
+
+// ---------- Blood sugar's chart ----------
+// Every reading of the last 14 days (Jen, Dec 1): fasting ones joined by the line, the others
+// (after a meal, bedtime, …) as hollow dots, so a high one after a meal still shows. Orange is
+// outside her range. Tap or hold a dot and a hint shows its day, time, kind and number; tap it
+// again to close. list: [{ date, time, value, tag }] oldest first; range { lo, hi } or null;
+// tip: the shown dot's 'date time' or null.
+const hvSugarKey = (r) => `${r.date} ${r.time}`;
+function hvSugarChart(list, range, tip) {
+  if (list.length < 2) return '';
+  const W = 340, H = 170, vals = list.map((r) => r.value);
+  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
+  const at = (r) => Date.parse(`${r.date}T${r.time}:00Z`), t0 = at(list[0]), span = Math.max(1, at(list[list.length - 1]) - t0);
+  const x = (r) => 36 + ((at(r) - t0) / span) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const out = (r) => !!range && (r.value < range.lo || r.value > range.hi);
+  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
+  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
+  const fasting = list.filter((r) => r.tag === 'Fasting'), lastF = fasting[fasting.length - 1];
+  const line = fasting.length > 1 ? `<polyline points="${fasting.map((r) => `${x(r).toFixed(1)},${y(r.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>` : '';
+  const dot = (r) => {
+    const c = out(r) ? 'var(--amber)' : 'var(--accent)', cx = x(r).toFixed(1), cy = y(r.value).toFixed(1);
+    return r.tag === 'Fasting' ? `<circle cx="${cx}" cy="${cy}" r="${r === lastF ? 5.5 : 4}" fill="${c}"/>`
+      : `<circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--surface)" stroke="${c}" stroke-width="2.5"/>`;
+  };
+  // A bigger, unseen circle round each dot, so a finger finds it.
+  const hit = (r) => `<circle class="sgdot" cx="${x(r).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="13" fill="transparent" data-act="sgTip" data-k="${hvEsc(hvSugarKey(r))}" aria-label="${hvEsc(`${shortDate(r.date)}, ${formatTime(r.time)}, ${r.tag}, ${r.value}`)}"/>`;
+  const shown = tip ? list.find((r) => hvSugarKey(r) === tip) : null;
+  let hint = '';
+  if (shown) {
+    const word = !range ? '' : shown.value > range.hi ? ' High' : shown.value < range.lo ? ' Low' : '';
+    const l1 = `${shortDate(shown.date)}, ${formatTime(shown.time)}`, l2 = `${shown.tag} · ${shown.value}${word}`;
+    const bw = Math.round(Math.max(l1.length, l2.length) * 8.2 + 18), bh = 46, cx = x(shown), cy = y(shown.value);
+    const bx = Math.min(Math.max(cx - bw / 2, 36), W - 14 - bw), by = cy - bh - 12 >= 0 ? cy - bh - 12 : cy + 12;
+    hint = `<g class="sgtip" pointer-events="none"><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh}" rx="6" fill="var(--ink)"/>
+      <text x="${(bx + 9).toFixed(1)}" y="${(by + 19).toFixed(1)}">${hvEsc(l1)}</text><text x="${(bx + 9).toFixed(1)}" y="${(by + 38).toFixed(1)}">${hvEsc(l2)}</text></g>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${hvEsc(shortDate(list[0].date))} to ${hvEsc(shortDate(list[list.length - 1].date))}">${band}
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
+    ${line}${list.map(dot).join('')}${list.map(hit).join('')}
+    <text x="36" y="${H - 4}">${hvEsc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${hvEsc(shortDate(list[list.length - 1].date))}</text>${hint}</svg>
+    <p class="muted small" style="margin:0">The line is your fasting readings, hollow dots are the others. Tap a dot to see it.</p>`;
+}
 
 // ---------- Weight ----------
 function wtChart(shown, goal, from, to) {
@@ -6657,7 +6738,7 @@ function wkPills(sh, offText) {
 const wkDays = (wk) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i));
 
 // ---- js/screens/carview.js ----
-const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
+const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
 // Car screens (Phase 12, session C1, docs/CAR-AND-PURCHASES-PLAN.md), shared word for word by the
 // app and the prototype so the two can't drift: the Car page, her car's details, Log service,
 // Service history, reminders, and which bills go with the car, plus the Today card and the
@@ -6670,6 +6751,8 @@ const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyC
 //   io.cars(), io.services(), io.reminders(), io.expenses()   records [{ id, data }]
 //   io.bills()            her bills [{ id, name, amount, nextDue, paidOn }]
 //   io.envelopes()        her cash envelopes [{ id, name, amount }]
+//   io.bankAccounts()     her bank accounts and cards from her bank, to pay with [{ id, label ("Discover ••4417"),
+//                         charges: [{ key, day, amount (money out is more than 0), desc }] }]
 //   io.payWith()          names for a car's Paid with: her cards and accounts
 //   io.shops()            her Business contacts [{ id, name }]     io.contactName(id)
 //   io.save(table, id, data) → id     io.remove(table, id)
@@ -6723,7 +6806,7 @@ function carTodayHtml(cx) {
   const many = cx.live.length > 1;
   return due.map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="carRemOpen" data-id="${escC(x.id)}"><strong>${escC(x.rem.what)}</strong>${many ? ` · ${escC(carById(cx, x.rem.car)?.data.name || '')}` : ''}<div class="small${x.days < 0 ? ' bad' : ''}" style="font-weight:400">${escC(cc.dueText(x))}</div></button>
-    ${cx.canEdit ? `<div class="acts"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
+    ${cx.canEdit ? `<div class="pair"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
 }
 // Due on a day, for the calendar's day list, week and Coming up.
 const carDueOn = (cx, iso) => cc.dueOnDay(cx.onList, iso);
@@ -6857,6 +6940,28 @@ function svcFormFrom(r, io, back) {
   const d = r.data;
   return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '' };
 }
+// Log service's Paid with, above What it cost (Jen, Dec 1): one dropdown with her accounts and cards
+// from her bank ("Discover ••4417"), An account that's not listed, and her cash envelopes. With an
+// account picked, its charges that could be this one ask "Which of these was it?", and the one she
+// taps fills in what it cost.
+const svcAcct = (f, accts) => f.acct ?? (accts.find((a) => a.label === f.paidWith)?.id || (f.paidWith ? 'other' : ''));
+function payWithHtml(io, f, envs, env, back, typed) {
+  const accts = io.bankAccounts ? io.bankAccounts() : [];
+  if (!accts.length && !envs.length) return '';
+  const acct = env ? '' : svcAcct(f, accts), a = accts.find((x) => x.id === acct);
+  const opt = (v, label, on) => `<option value="${escC(v)}"${on ? ' selected' : ''}>${escC(label)}</option>`;
+  const sel = `<select class="input" data-svcsel="pay" aria-label="Paid with">${accts.length
+    ? `${opt('', 'Pick one', !env && !acct)}<optgroup label="Card or bank">${accts.map((x) => opt('a:' + x.id, x.label, acct === x.id)).join('')}${opt('other', 'An account that’s not listed', acct === 'other')}</optgroup>`
+    : opt('', 'Card or bank', !env)}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name, env?.id === e.id)).join('')}</optgroup>` : ''}</select>`;
+  const shop = f.where?.contactId ? io.contactName(f.where.contactId) : typed;
+  const found = a && !f.txKey && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop }) : [];
+  const picked = a && f.txKey ? a.charges.find((c) => c.key === f.txKey) : null;
+  return `<label class="stack"><span class="label">Paid with</span>${sel}</label>
+      ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}
+      ${found.length ? `<p class="label" style="margin:0">Which of these was it?</p>${found.map((c) => `<button class="btn2" style="text-align:left" data-act="svcTx" data-k="${escC(c.key)}">${escC(mdy(c.day).slice(0, 5))} · ${escC(c.desc)} · ${escC(usdC(c.amount))}</button>`).join('')}<button class="btn2" data-act="svcTx" data-k="">None of these</button>` : ''}
+      ${picked ? `<p class="ok" style="margin:0">${escC(mdy(picked.day).slice(0, 5))} · ${escC(picked.desc)}</p>` : ''}`;
+}
+
 function svcEditHtml(io) {
   const f = io.st.svcForm, cx = carCx(io);
   if (!f) return carPageHtml(io, cx);
@@ -6871,18 +6976,18 @@ function svcEditHtml(io) {
   const appt = f.apptId ? (io.appts ? io.appts() : []).find((a) => a.id === f.apptId) : null;
   return `<main class="screen">${car && cx.cars.length > 1 ? `<p class="muted" style="margin:0">${escC(car.data.name)}</p>` : ''}
     ${f.apptId && !f.id ? `<p class="ok" style="margin:0">From your appointment${appt ? ` on ${escC(mdy(appt.date))}` : ''}. Add the miles, the cost and the receipt if you have them.</p>` : ''}
-    <section class="card stack"><p class="label" style="margin:0">What was done?</p>
-      <div class="chips">${whats.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="${f.what.includes(w)}">${escC(w)}</button>`).join('')}</div>
-      <div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div></section>
+    <section class="card stack"><label class="stack"><span class="label">What was done?</span>
+      <select class="input" data-svcsel="what" aria-label="What was done?"><option value="">${f.what.length ? 'Add another' : 'Pick one'}</option>${whats.filter((w) => !f.what.includes(w)).map((w) => `<option value="${escC(w)}">${escC(w)}</option>`).join('')}<option value="+">Something else…</option></select></label>
+      ${f.what.length ? `<div class="chips">${f.what.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="true" aria-label="Take off ${escC(w)}">${escC(w)} ✕</button>`).join('')}</div>` : ''}
+      ${f.ownOpen || f.own ? `<div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div>` : ''}</section>
     <label class="stack"><span class="label">Done on</span><input class="input" type="date" data-svcf="on" value="${escC(f.on || t)}" max="${escC(t)}"><span class="muted small">Today unless you change it, for one done earlier.</span></label>
     <label class="stack"><span class="label">Miles (optional)</span><input class="input" data-svcf="miles" inputmode="numeric" value="${escC(f.miles)}" placeholder="${mi ? 'Last time: ' + escC(cc.milesText(mi.miles)) : 'From the dashboard, like 82410'}" autocomplete="off"></label>
     <section class="card stack"><p class="label" style="margin:0">Where? (optional)</p>
-      ${shopIds.length ? `<div class="chips">${shopIds.map((id) => `<button class="chip" data-act="svcShop" data-id="${escC(id)}" aria-pressed="${f.where?.contactId === id}">${escC(io.contactName(id))}</button>`).join('')}</div>` : ''}
-      <input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Or type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">
+      ${shopIds.length ? `<select class="input" data-svcsel="where" aria-label="Where?"><option value="">Pick a shop</option>${shopIds.map((id) => `<option value="${escC(id)}"${f.where?.contactId === id ? ' selected' : ''}>${escC(io.contactName(id))}</option>`).join('')}<option value="+"${!f.where && (f.typeShop || typed) ? ' selected' : ''}>Type a shop…</option></select>` : ''}
+      ${!shopIds.length || (!f.where && (f.typeShop || typed)) ? `<input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">` : ''}
       ${typed && !f.where ? `<button class="chip" data-act="svcKeepShop" aria-pressed="${!!f.keepShop}">Also add ${escC(typed)} to my contacts</button>` : ''}</section>
-    <section class="card stack"><label class="stack"><span class="label">What it cost (optional)</span><input class="input" data-svcf="cost" inputmode="decimal" value="${escC(f.cost)}" placeholder="For example 49.99" autocomplete="off"></label>
-      ${envs.length ? `<p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="svcEnv" data-e="" aria-pressed="${!env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="svcEnv" data-e="${escC(e.id)}" aria-pressed="${env?.id === e.id}">${escC(e.name)}</button>`).join('')}</div>
-        ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}` : ''}
+    <section class="card stack">${payWithHtml(io, f, envs, env, back, typed)}
+      <label class="stack"><span class="label">What it cost (optional)</span><input class="input" data-svcf="cost" inputmode="decimal" value="${escC(f.cost)}" placeholder="For example 49.99" autocomplete="off"></label>
       <span class="muted small">It shows in Money → Spending under the car.</span></section>
     ${f.file ? `<section class="card stack"><p class="ok" style="margin:0">Receipt photo added.</p><div class="row">${io.fileHtml(f.file, 'Receipt')}<button class="link" data-act="svcPhotoOff">Take it off</button></div></section>` : `<button class="btn2 linkbtn" data-act="svcPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <label class="stack"><span class="label">Note (optional)</span><input class="input" data-svcf="note" value="${escC(f.note)}" placeholder="For example Back brakes have about 6 months" autocomplete="off"></label>
@@ -6985,6 +7090,23 @@ function carInput(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
   if (s.carForm && ds.carf) { s.carForm[ds.carf] = t.value; return true; }
   if (s.carForm && ds.carins) { s.carForm.insurer[ds.carins] = t.value; return true; }
+  // Log service's two dropdowns: What was done? adds the one picked (Something else… opens a box),
+  // Where? picks a shop (Type a shop… opens a box) (Jen, Dec 1).
+  if (s.svcForm && ds.svcsel) {
+    const f = s.svcForm, v = t.value;
+    if (ds.svcsel === 'pay') {
+      const accts = io.bankAccounts ? io.bankAccounts() : [];
+      f.env = v.startsWith('e:') ? v.slice(2) : ''; f.acct = v.startsWith('a:') ? v.slice(2) : v === 'other' ? 'other' : '';
+      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.txNone = false;
+      io.render(); return true;
+    }
+    if (ds.svcsel === 'what') {
+      if (v === '+') { f.ownOpen = true; io.render(); globalThis.document?.querySelector('[data-svcf="own"]')?.focus(); return true; }
+      if (v && !f.what.includes(v)) f.what = [...f.what, v];
+    } else if (v === '+') { f.where = null; f.typeShop = true; io.render(); globalThis.document?.querySelector('[data-svcf="whereText"]')?.focus(); return true; }
+    else { f.where = v ? { contactId: v } : null; f.typeShop = false; f.whereText = ''; f.keepShop = false; }
+    io.render(); return true;
+  }
   if (s.svcForm && ds.svcf) {
     const f = s.svcForm, before = (f.whereText || '').trim();
     f[ds.svcf] = t.value;
@@ -6998,7 +7120,7 @@ function carInput(e, io) {
 
 // ---------- taps ----------
 const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
-  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
+  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
 // The taps that change her information (a helper's phone that's only looking can't).
@@ -7081,10 +7203,15 @@ async function carAct(act, d, io) {
     case 'svcNew': s.carId = d.car || s.carId; s.svcForm = newSvcForm(d.car || s.carId, io.today(), [], s.screen === 'carHistory' ? 'carHistory' : 'car'); s.carMsg = ''; io.go('carSvc'); return true;
     case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); s.carMsg = ''; io.go('carSvc'); return true; }
     case 'svcWhat': { const f = s.svcForm; f.what = f.what.includes(d.v) ? f.what.filter((w) => w !== d.v) : [...f.what, d.v]; io.render(); return true; }
-    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; io.render(); return true; }
+    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; f.ownOpen = false; io.render(); return true; }
     case 'svcShop': { const f = s.svcForm; f.where = f.where?.contactId === d.id ? null : { contactId: d.id }; if (f.where) f.whereText = ''; io.render(); return true; }
     case 'svcKeepShop': s.svcForm.keepShop = !s.svcForm.keepShop; io.render(); return true;
     case 'svcEnv': s.svcForm.env = d.e || ''; io.render(); return true;
+    case 'svcTx': {
+      const f = s.svcForm, a = (io.bankAccounts ? io.bankAccounts() : []).find((x) => x.id === f.acct), c = a?.charges.find((x) => x.key === d.k);
+      if (c) { f.txKey = c.key; f.cost = c.amount.toFixed(2); } else f.txNone = true;
+      io.render(); return true;
+    }
     case 'svcPhoto': { const f = await io.photo(); if (f) { if (s.svcForm.file && s.svcForm.file.id !== s.svcForm.origFile) io.dropFile(s.svcForm.file); s.svcForm.file = f; io.render(); } return true; }
     case 'svcPhotoOff': { const f = s.svcForm; if (f.file && f.file.id !== f.origFile) io.dropFile(f.file); f.file = null; io.render(); return true; }
     case 'svcCancel': {
@@ -7293,11 +7420,11 @@ const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
 
 // ---------- More's tile line and Today ----------
 const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
-// Today: a warranty ending in the next 30 days, once each, with OK and No thanks (at most 2).
+// Today: a warranty ending in the next 30 days, once each, with one OK (at most 2).
 function buyTodayHtml(io) {
   return pc.endingSoon(io.purchases(), io.today()).slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="buyOpen" data-id="${escB(x.id)}"><strong>${escB(pc.endingText(x))}</strong><div class="small" style="font-weight:400">Anything you’d like looked at before then?</div></button>
-    ${io.canEdit() ? `<div class="acts"><button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button><button class="btn2" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">No thanks</button></div>` : ''}</section>`).join('');
+    ${io.canEdit() ? `<button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button>` : ''}</section>`).join('');
 }
 
 // ---------- the Big purchases page ----------
@@ -8664,7 +8791,7 @@ S.studyFi = () => shell('FI’s classes', 'cap', fiListHtml(st.fiv || {}, studyC
 S.studyFiCourse = () => shell('FI course', 'cap', fiCourseHtml(st.fiv || {}, studyCx(studyIo)), st.fiv?.back || 'studyFi');
 S.studyPlan = () => shell('My plan', 'list', planHtml(st.sv, studyCx(studyIo)), 'bible');
 S.studyBatch = () => shell('Add several', 'list', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible');
-S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo)), 'bible');
+S.bibleProgress = () => shell('Progress', 'check', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible');
 S.studyPrint = () => shell('Print my study', 'print', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible');
 S.studyBooklet = () => shell('My Bible Study', 'print', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint');
 S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planned' ? 'Plan a sermon or class' : st.sForm?.kind === 'own' ? 'Independent study' : 'FI class or sermon', 'book', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm?.back || 'bible');
@@ -8725,6 +8852,9 @@ const carIo = {
   st, cars: () => st.cars, services: () => st.carService, reminders: () => st.carRems, expenses: () => st.carExp,
   bills: () => st.bills.filter((b) => !b.card).map((b) => ({ id: b.id, name: b.name, amount: b.amt, nextDue: b.paid ? b.next || b.due : b.due, paidOn: b.paid || '' })),
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
+  // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
+  bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -9013,7 +9143,7 @@ function itemHtml(it) {
     } else if (it.status === 'planned') {
       // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens Reschedule and Cancel it.
       status = `<div class="acts3"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="itemChange" data-id="${id}" aria-expanded="${st.changing === id}">Change</button><button class="btn2" data-act="note" data-id="${id}">Note</button></div>
-        ${st.changing === id ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
+        ${st.changing === id ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${id}">Re&shy;schedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
     } else {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
@@ -9050,7 +9180,7 @@ function ownItemHtml(it) {
       ${repeats ? '<p class="small muted" style="margin:0">Only this one moves. The rest stay as they are.</p>' : ''}
       <div class="row"><button class="btn" data-act="ownMove" data-id="${o.id}" data-d="${it.iso}">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
   else acts = `<div class="acts3"><button class="btn" data-act="ownDone" data-id="${o.id}" data-d="${it.iso}">Done</button><button class="btn2" data-act="itemChange" data-id="${key}" aria-expanded="${st.changing === key}">Change</button><button class="btn2" data-act="note">Note</button></div>
-      ${st.changing === key ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${key}">Reschedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
+      ${st.changing === key ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${key}">Re&shy;schedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
       ${repeats ? `<button class="btn2" data-act="ownStop" data-id="${o.id}" data-d="${it.iso}">Stop repeating</button>` : ''}` : ''}`;
   return `<div class="item"><div class="when">${esc(it.time ? t12(it.time) : 'All day')}</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${acts}</div>`;
 }
@@ -9751,7 +9881,7 @@ const BANKS = [
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -10666,20 +10796,12 @@ S.health = () => {
 
 function sugarHtml() {
   const r = st.readings.filter((x) => x.tag === 'Fasting').slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
-  // The app's chart (Jen, Dec 1): it reaches past her range to every reading, so a high or low
-  // one is always plotted; the scale shows her range and the lowest and highest numbers.
-  const W = 340, H = 170, lo = Math.min(...vals, SUGAR_LO) - 10, hi = Math.max(...vals, SUGAR_HI) + 10;
-  const x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
-  const ticks = [...new Set([Math.round(lo + 10), SUGAR_LO, SUGAR_HI, Math.round(hi - 10)])];
-  const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  // Every reading of the last 14 days on the chart, fasting ones on the line, the others hollow;
+  // tap a dot for its day, time and kind (Jen, Dec 1). Drawn by the app's own hvSugarChart.
   const inRange = vals.filter((v) => v >= SUGAR_LO && v <= SUGAR_HI).length;
   const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fasting readings, last 14 days, average ${avg}">
-    <rect x="36" y="${y(SUGAR_HI).toFixed(1)}" width="${W - 50}" height="${(y(SUGAR_LO) - y(SUGAR_HI)).toFixed(1)}" fill="var(--tint-green)"/>
-    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
-    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${r.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < SUGAR_LO || p.v > SUGAR_HI ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
+  const shown = st.readings.filter((x) => x.date >= addDays(TODAY, -13) && x.date <= TODAY).map((x) => ({ date: x.date, time: x.time, value: x.v, tag: x.tag }));
+  const chart = hvSugarChart(shown, { lo: SUGAR_LO, hi: SUGAR_HI }, st.sgTip);
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
       <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
@@ -10806,9 +10928,8 @@ function labsHtml() {
   if (LAB_DATES.length < 2) st.labMode = 'date'; // comparing needs two dates
   st.labTests = st.labTests || ['Hemoglobin A1c', 'Glucose'];
   st.labOpen = st.labOpen || {};
-  const modes = [['date', 'By date'], ['dates', 'Compare 2 dates'], ['tests', 'Compare 2 tests']]
-    .map(([id, l]) => `<button class="chip" data-act="labMode" data-m="${id}" aria-pressed="${st.labMode === id}">${l}</button>`).join('');
-  const dateChips = (key) => LAB_DATES.map((d, i) => `<button class="chip" data-act="labPick" data-k="${key}" data-i="${i}" aria-pressed="${st[key] === i}">${esc(shortDate(d))}</button>`).join('');
+  // A dropdown of her dates, the most recent first (Jen, Dec 1: no rows of chips).
+  const dateSel = (key, label) => `<select class="input" id="${key}" aria-label="${label}">${LAB_DATES.map((d, i) => [d, i]).reverse().map(([d, i]) => `<option value="${i}"${st[key] === i ? ' selected' : ''}>${esc(mdy(d))}</option>`).join('')}</select>`;
   let body = '';
   if (!LAB_DATES.length) {
     body = '<section class="card"><p class="muted" style="margin:0">No lab results yet. Add them from the PDF on your doctor’s portal, a photo of the paper, or by typing the numbers.</p></section>';
@@ -10824,7 +10945,7 @@ function labsHtml() {
         <span style="text-align:right">${valText(t, t.v[i])}${f ? `<br><span class="pill due">${f}</span>` : ''}</span></div>`; }).join('');
       return `<section class="card"><button class="foldrow" data-act="labFold" data-p="${esc(p)}" aria-expanded="${open}"><span><span class="label" style="display:block;margin:0">${esc(p)}</span><strong>${flagged.length ? `${flagged.length} outside the range` : 'All in range'}</strong> <span class="muted small">· ${tests.length} tests</span></span><span class="chev">${icon('chevron')}</span></button>${open ? rows : ''}</section>`;
     }).join('');
-    body = `<div class="chips">${dateChips('labDate')}</div>${alert}
+    body = `<div class="row" style="flex-wrap:nowrap">${dateSel('labDate', 'Results from')}${LAB_DATES.length >= 2 ? '<button class="btn2" style="flex:0 0 auto" data-act="labCompare">Compare</button>' : ''}</div>${alert}
       ${LAB_DOCS[i] ? `<button class="btn2 linkbtn" data-act="labView" data-i="${i}">${icon('list', 22)}<span>View the report (${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'})</span></button>` : ''}
       <button class="btn2" data-act="portal" data-who="Dr. Patel">See the full report on Dr. Patel's portal</button>${panels}
       ${st.labAsk === i ? labAskHtml(i) : `<div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button><button class="btn2" data-act="labDocDelete" data-i="${i}">Delete</button></div>`}`;
@@ -10833,25 +10954,31 @@ function labsHtml() {
     const rows = (p) => LABS.filter((t) => t.panel === p).map((t) => { const x = t.v[a], y = t.v[b];
       const d = isNum(x) && isNum(y) ? Math.round((y - x) * 100) / 100 : null;
       return `<div class="kv"><span>${esc(t.test)}</span><span class="money">${fmtV(isNum(x) ? x : null)} → <strong>${fmtV(isNum(y) ? y : null)}</strong>${d == null ? '' : ` ${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)}`}${flag(t, y) ? ` <span class="pill due">${flag(t, y)}</span>` : ''}</span></div>`; }).join('');
-    body = `<p class="label" style="margin:0">First date</p><div class="chips">${dateChips('labA')}</div>
-      <p class="label" style="margin:0">Second date</p><div class="chips">${dateChips('labB')}</div>
-      ${PANELS.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]).slice(4))} → ${esc(shortDate(LAB_DATES[b]).slice(4))}</span></div>${rows(p)}</section>`).join('')}`;
+    body = `<label class="stack"><span class="label">First date</span>${dateSel('labA', 'First date')}</label><label class="stack"><span class="label">Second date</span>${dateSel('labB', 'Second date')}</label>
+      ${PANELS.map((p) => `<section class="card"><p class="label">${esc(p)}</p><div class="kv" style="font-weight:700"><span>Test</span><span>${esc(shortDate(LAB_DATES[a]).slice(4, 9))} → ${esc(shortDate(LAB_DATES[b]).slice(4, 9))}</span></div>${rows(p)}</section>`).join('')}`;
   } else {
-    const chips = (p) => LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<button class="chip" data-act="labTest" data-t="${esc(t.test)}" aria-pressed="${st.labTests.includes(t.test)}">${esc(t.test)}</button>`).join('');
-    body = `<p class="muted">Pick two tests to see side by side.</p><div class="grid2">${st.labTests.map((name) => miniChart(LABS.find((t) => t.test === name))).join('')}</div>
-      ${PANELS.map((p) => `<p class="label" style="margin:0.4rem 0 0">${esc(p)}</p><div class="chips">${chips(p)}</div>`).join('')}`;
+    // Test trend (Jen, Dec 1): one test over all her dates, picked from a dropdown.
+    const one = LABS.find((t) => t.test === st.labTrend) || LABS.find((t) => t.test === 'Hemoglobin A1c');
+    body = `<label class="stack"><span class="label">Which test?</span><select class="input" id="labTrend" aria-label="Which test?">${PANELS.map((p) => `<optgroup label="${esc(p)}">${LABS.filter((t) => t.panel === p && hasRange(t)).map((t) => `<option value="${esc(t.test)}"${one.test === t.test ? ' selected' : ''}>${esc(t.test)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      ${miniChart(one)}`;
   }
-  const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(longDate(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
+  const kept = LAB_KEPT.length ? `<section class="card"><p class="label">Reports kept, numbers not typed in</p>${LAB_KEPT.map((k, j) => `<div class="item"><div class="when">${esc(mdy(k.date))}</div><div class="what">${esc(k.what)} · ${esc(k.who)}</div>
       <div class="row" style="margin-top:0.4rem"><button class="btn2" data-act="labView" data-k="${j}">View it</button><button class="btn2" data-act="labReadKept" data-k="${j}">Read the numbers</button></div></div>`).join('')}</section>` : '';
   return `<button class="btn main" data-act="labAddOpen">${icon('plus', 24)} Add lab results</button>
-    ${LAB_DATES.length >= 2 ? `<div class="chips">${modes}</div>` : ''}${body}${kept}
+    ${st.labMode !== 'date' ? '<div class="row"><button class="btn2" data-act="labCompare">Compare something else</button><button class="btn2" data-act="labMode" data-m="date">Done comparing</button></div>' : ''}${body}${kept}${st.labPop ? labPopHtml() : ''}
     ${st.labMode !== 'date' ? '<div class="row"><button class="btn2" data-act="print" data-what="these lab results">Print</button></div>' : ''}
     <p class="muted small">Sample numbers. Values outside the range printed on the report are marked High or Low. A test the report gives no range for is never marked.</p>`;
 }
 
+// Compare's popup: which kind of compare (Jen, Dec 1).
+const labPopHtml = () => `<div class="popwrap" role="dialog" aria-modal="true" aria-label="Compare"><section class="card stack">
+    <p style="margin:0"><strong>What would you like to compare?</strong></p>
+    <button class="btn2" data-act="labMode" data-m="dates">Two test dates</button>
+    <button class="btn2" data-act="labMode" data-m="trend">Test trend</button>
+    <button class="link" data-act="labPopNo">Cancel</button></section></div>`;
 // Deleting a report that has its PDF or photo and saved results: she says whether the results go too.
 const labAskHtml = (i) => `<section class="card stack"><p style="margin:0"><strong>Delete the records stored in the app’s memory as well?</strong></p>
-    <p class="muted small" style="margin:0">The ${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'} of the report from ${esc(shortDate(LAB_DATES[i]))} will be deleted. Its ${LABS.filter((t) => t.v[i] != null).length} results stay in Lifehack unless you tap Yes.</p>
+    <p class="muted small" style="margin:0">The ${LAB_DOCS[i].kind === 'PDF' ? 'PDF' : 'photo'} of the report from ${esc(mdy(LAB_DATES[i]))} will be deleted. Its ${LABS.filter((t) => t.v[i] != null).length} results stay in Lifehack unless you tap Yes.</p>
     <div class="row"><button class="btn2" data-act="labDeleteAll" data-i="${i}">Yes, delete them too</button><button class="btn2" data-act="labDeleteFile" data-i="${i}">No, keep them</button></div>
     <button class="link" data-act="labAskNo">Cancel</button></section>`;
 
@@ -10877,7 +11004,7 @@ function miniChart(t) {
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t.test)}: ${vals.join(', ')} ${esc(t.unit)}">${band}
       <polyline points="${pts.map(([i, v]) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
       ${pts.map(([i, v]) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${flag(t, v) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-      <text x="14" y="${H - 4}">${LAB_DATES[0].slice(2, 7)}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${LAB_DATES[LAB_DATES.length - 1].slice(2, 7)}</text></svg>
+      <text x="14" y="${H - 4}">${shortDate(LAB_DATES[0]).slice(4, 9)}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${shortDate(LAB_DATES[LAB_DATES.length - 1]).slice(4, 9)}</text></svg>
     <div class="small muted">${vals.map(fmtV).join(' → ')} ${esc(t.unit)}</div></section>`;
 }
 
@@ -10906,11 +11033,12 @@ function historyHtml() {
     // Filter by doctor, or by kind of doctor (their specialty). One filter at a time.
     st.vFilter = st.vFilter || 'All visits';
     const seen = [...new Set(visits.map((v) => v.who))], kinds = [...new Set(seen.map((w) => CONTACTS[w]?.sub).filter(Boolean))];
-    const fchip = (f) => `<button class="chip" data-act="vFilter" data-f="${esc(f)}" aria-pressed="${st.vFilter === f}">${esc(f)}</button>`;
-    const filters = `${fchip('All visits')}</div><p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${seen.map(fchip).join('')}</div>
-      <p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips" style="margin-bottom:0.4rem">${kinds.map(fchip).join('')}`;
+    // Two dropdowns, each with All (Jen, Dec 1). One filter at a time: picking a doctor sets the kind back to All.
+    const sel = (id, label, allLabel, opts) => `<label class="stack"><span class="label">${label}</span><select class="input" id="${id}" aria-label="${label}"><option value="">${allLabel}</option>${opts.map((o) => `<option value="${esc(o)}"${st.vFilter === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const filters = `${sel('vfDoctor', 'Doctor', 'All doctors', seen)}
+      ${sel('vfKind', 'Kind of doctor', 'All kinds', kinds)}`;
     const shown = visits.filter((v) => st.vFilter === 'All visits' || v.who === st.vFilter || CONTACTS[v.who]?.sub === st.vFilter);
-    return `${back}<section class="card"><p class="label">All visits</p><div class="chips" style="margin-bottom:0.4rem">${filters}</div>
+    return `${back}<section class="card"><p class="label">All visits</p><div class="stack" style="margin-bottom:0.4rem">${filters}</div>
       ${shown.map(visitRow).join('')}</section>
     <button class="btn2" data-act="print" data-what="the visits you see, with the filter you picked">Print these visits</button>${note}`;
   }
@@ -11209,9 +11337,14 @@ S.bdayEdit = () => {
 S.desserts = () => {
   const lastMade = (d) => st.deliveries.filter((x) => x.d === d).map((x) => x.date).sort().pop();
   const list = DESSERTS.map((d) => ({ d, last: lastMade(d) })).sort((a, b) => (a.last || '').localeCompare(b.last || ''));
+  // Who she usually makes desserts for (Jen, Dec 1): a dropdown of people she's made them for, then
+  // her People contacts A to Z, and Someone else… to type a name. The top button follows it.
+  const who = st.dFor || 'Joan next door';
+  const people = [...new Set([who, ...st.deliveries.map((x) => x.to), ...Object.keys(CONTACTS).filter((n) => CONTACTS[n].kind === 'Family').sort((a, b) => a.localeCompare(b))])];
   return shell('Desserts', 'cake', `<main class="screen">
-    <button class="btn main" data-act="madeToday">Made one today for Joan next door</button>
-    <button class="btn2" data-act="logDessert">+ Log a dessert delivery</button>
+    <label class="stack"><span class="label">For</span><select class="input" id="dFor" aria-label="For">${people.map((n) => `<option value="${esc(n)}"${!st.dForTyping && n === who ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+"${st.dForTyping ? ' selected' : ''}>Someone else…</option></select></label>
+    ${st.dForTyping ? `<div class="row" style="flex-wrap:nowrap"><input id="dForNew" class="input" placeholder="For example Joan next door" aria-label="Their name" autocomplete="off"><button class="btn" style="flex:0 0 auto" data-act="dessertForUse">Use</button></div>` : ''}
+    <button class="btn main" data-act="madeToday">Made one today for ${esc(who)}</button>
     <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.d)}</span><span class="${!x.last || daysBetween(x.last, TODAY) > 60 ? 'bad' : 'muted'}">${x.last ? esc(shortDate(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${st.deliveries.map((x, i) => `<div class="kv"><span>${esc(x.d)}<br><span class="muted">${esc(x.to)}</span></span><span style="text-align:right"><span class="muted">${esc(shortDate(x.date))}</span><br><button class="link" data-act="dessertDeliveryDelete" data-i="${i}">Delete</button></span></div>`).join('') || '<p class="muted" style="margin:0">None yet.</p>'}</section>
     <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
@@ -11466,7 +11599,7 @@ function cGiftsHtml(contactId) {
   if (!contactId) return `<section class="card stack"><p class="label" style="margin:0">Gifts</p><p class="muted" style="margin:0">Pick who this is from your contacts (Change), and the gifts you keep for them show here.</p></section>`;
   const g = giftsFor(st.cItems, st.cTags, contactId);
   return `<section class="card stack"><p class="label" style="margin:0">Gifts</p>
-    ${g.toGive.map((r) => cRow(r, 'bday')).join('') || (g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>')}
+    ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => cRow(r, 'bday')).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => cRow(r, 'bday')).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => cRow(r, 'bday')).join('')}` : ''}
     <button class="btn2" data-act="cGift" data-contact="${esc(contactId)}">${icon('plus', 20)} Add a gift</button></section>`;
@@ -11881,6 +12014,7 @@ root.addEventListener('click', (e) => {
     case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
     case 'kPromoP': st.kdraft[d.k] = d.v; return render();
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
+    case 'sgTip': st.sgTip = st.sgTip === d.k ? null : d.k; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {
@@ -12387,7 +12521,9 @@ root.addEventListener('click', (e) => {
     case 'htab': st.htab = d.t; st.hview = null; return render();
     case 'rdgOpen': st.rdgOpen = st.rdgOpen === Number(d.i) ? null : Number(d.i); return render();
     case 'rdgDel': { const i = Number(d.i), r = st.readings[i]; st.readings.splice(i, 1); st.rdgOpen = null; undoBar(`Deleted ${r.v} from ${t12(r.time)}.`, () => st.readings.splice(i, 0, r)); return render(); }
-    case 'labMode': st.labMode = d.m; return render();
+    case 'labMode': st.labMode = d.m; st.labPop = false; return render();
+    case 'labCompare': st.labPop = true; return render();
+    case 'labPopNo': st.labPop = false; return render();
     case 'labFold': { const p = d.p, i = st.labDate, auto = LABS.some((t) => t.panel === p && flag(t, t.v[i])); st.labOpen[p] = !(st.labOpen[p] ?? auto); return render(); }
     case 'labAddTest': { const x = st.labAdd; x.added = x.added || []; if (!x.added.includes(d.t)) x.added.push(d.t); x.search = ''; return render(); }
     case 'labTypeFold': st.labAdd.open[d.p] = !st.labAdd.open[d.p]; return render();
@@ -12406,13 +12542,13 @@ root.addEventListener('click', (e) => {
       const v = d.i != null ? { i: Number(d.i) } : st.labDoc; st.htab = 'labs';
       if (v.k != null) { const k = LAB_KEPT.splice(v.k, 1)[0]; undoBar(`Deleted the lab report from ${shortDate(k.date)}.`, () => LAB_KEPT.splice(v.k, 0, k)); }
       else if (LAB_DOCS[v.i]) return go('health', { labAsk: v.i, labDate: v.i, labMode: 'date' });
-      else { const day = shortDate(LAB_DATES[v.i]); undoBar(`Deleted the lab results from ${day}.`, labDropDate(v.i)); }
+      else { const day = mdy(LAB_DATES[v.i]); undoBar(`Deleted the lab results from ${day}.`, labDropDate(v.i)); }
       return go('health');
     }
-    case 'labDeleteAll': { const i = Number(d.i), day = shortDate(LAB_DATES[i]); st.labAsk = null; undoBar(`Deleted the lab report from ${day} and its records.`, labDropDate(i)); return render(); }
+    case 'labDeleteAll': { const i = Number(d.i), day = mdy(LAB_DATES[i]); st.labAsk = null; undoBar(`Deleted the lab report from ${day} and its records.`, labDropDate(i)); return render(); }
     case 'labDeleteFile': {
       const i = Number(d.i), doc = LAB_DOCS[i]; st.labAsk = null; delete LAB_DOCS[i];
-      undoBar(`Deleted the ${doc.kind === 'PDF' ? 'PDF' : 'photo'} of the lab report from ${shortDate(LAB_DATES[i])}. Its results are kept.`, () => { LAB_DOCS[i] = doc; });
+      undoBar(`Deleted the ${doc.kind === 'PDF' ? 'PDF' : 'photo'} of the lab report from ${mdy(LAB_DATES[i])}. Its results are kept.`, () => { LAB_DOCS[i] = doc; });
       return render();
     }
     case 'labAskNo': st.labAsk = null; return render();
@@ -12425,7 +12561,8 @@ root.addEventListener('click', (e) => {
     case 'saveReading': { const v = Number(st.pad); st.readings.push({ date: pDay('readDate'), time: document.getElementById('readTime')?.value || st.readTime || '08:00', v, tag: st.tag }); st.readDate = ''; st.readTime = ''; st.pad = ''; st.htab = 'sugar'; toast(v > 250 ? `${v} is above the alert your doctor set. Follow the plan your doctor gave you.` : `Saved ${v} mg/dL.`); return go('health'); }
     case 'fillOther': st.fillFor = st.fillFor === Number(d.i) ? null : Number(d.i); return render();
     case 'filled': { const m = st.meds[Number(d.i)], on = d.pick ? pDay('fillDate') : TODAY; m.last = on; st.fillFor = null; toast(`${m.name.split(' ')[0]} filled ${on === TODAY ? 'today' : shortDate(on)}. Runs out about ${shortDate(runsOut(m))}.`); return render(); }
-    case 'madeToday': st.add = { step: 2, taps: 1, type: 'Dessert delivered', who: 'Joan next door', day: TODAY }; toast('Joan and today are filled in. Tap which dessert.'); return go('add');
+    case 'madeToday': { const who = st.dFor || 'Joan next door'; st.add = { step: 2, taps: 1, type: 'Dessert delivered', who, day: TODAY }; toast(`${who} and today are filled in. Tap which dessert.`); return go('add'); }
+    case 'dessertForUse': { const v = String(document.getElementById('dForNew')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!v) return; st.dForTyping = false; st.dFor = v; return render(); }
   }
 });
 
@@ -12468,6 +12605,11 @@ function setBreak(day, i, patch) {
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
   if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
+  // Labs' dropdowns: the date shown, the two dates, the two tests.
+  if (['labDate', 'labA', 'labB'].includes(e.target.id)) { st[e.target.id] = Number(e.target.value); st.labAsk = null; return render(); }
+  if (e.target.id === 'labTrend') { st.labTrend = e.target.value; return render(); }
+  if (e.target.id === 'dFor') { if (e.target.value === '+') { st.dForTyping = true; render(); return document.getElementById('dForNew')?.focus(); } st.dForTyping = false; st.dFor = e.target.value; return render(); }
+  if (e.target.id === 'vfDoctor' || e.target.id === 'vfKind') { st.vFilter = e.target.value || 'All visits'; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).

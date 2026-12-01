@@ -10,6 +10,8 @@
 //   io.cars(), io.services(), io.reminders(), io.expenses()   records [{ id, data }]
 //   io.bills()            her bills [{ id, name, amount, nextDue, paidOn }]
 //   io.envelopes()        her cash envelopes [{ id, name, amount }]
+//   io.bankAccounts()     her bank accounts and cards from her bank, to pay with [{ id, label ("Discover ••4417"),
+//                         charges: [{ key, day, amount (money out is more than 0), desc }] }]
 //   io.payWith()          names for a car's Paid with: her cards and accounts
 //   io.shops()            her Business contacts [{ id, name }]     io.contactName(id)
 //   io.save(table, id, data) → id     io.remove(table, id)
@@ -66,7 +68,7 @@ export function carTodayHtml(cx) {
   const many = cx.live.length > 1;
   return due.map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="carRemOpen" data-id="${escC(x.id)}"><strong>${escC(x.rem.what)}</strong>${many ? ` · ${escC(carById(cx, x.rem.car)?.data.name || '')}` : ''}<div class="small${x.days < 0 ? ' bad' : ''}" style="font-weight:400">${escC(cc.dueText(x))}</div></button>
-    ${cx.canEdit ? `<div class="acts"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
+    ${cx.canEdit ? `<div class="pair"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
 }
 // Due on a day, for the calendar's day list, week and Coming up.
 export const carDueOn = (cx, iso) => cc.dueOnDay(cx.onList, iso);
@@ -200,6 +202,28 @@ export function svcFormFrom(r, io, back) {
   const d = r.data;
   return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '' };
 }
+// Log service's Paid with, above What it cost (Jen, Dec 1): one dropdown with her accounts and cards
+// from her bank ("Discover ••4417"), An account that's not listed, and her cash envelopes. With an
+// account picked, its charges that could be this one ask "Which of these was it?", and the one she
+// taps fills in what it cost.
+const svcAcct = (f, accts) => f.acct ?? (accts.find((a) => a.label === f.paidWith)?.id || (f.paidWith ? 'other' : ''));
+function payWithHtml(io, f, envs, env, back, typed) {
+  const accts = io.bankAccounts ? io.bankAccounts() : [];
+  if (!accts.length && !envs.length) return '';
+  const acct = env ? '' : svcAcct(f, accts), a = accts.find((x) => x.id === acct);
+  const opt = (v, label, on) => `<option value="${escC(v)}"${on ? ' selected' : ''}>${escC(label)}</option>`;
+  const sel = `<select class="input" data-svcsel="pay" aria-label="Paid with">${accts.length
+    ? `${opt('', 'Pick one', !env && !acct)}<optgroup label="Card or bank">${accts.map((x) => opt('a:' + x.id, x.label, acct === x.id)).join('')}${opt('other', 'An account that’s not listed', acct === 'other')}</optgroup>`
+    : opt('', 'Card or bank', !env)}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name, env?.id === e.id)).join('')}</optgroup>` : ''}</select>`;
+  const shop = f.where?.contactId ? io.contactName(f.where.contactId) : typed;
+  const found = a && !f.txKey && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop }) : [];
+  const picked = a && f.txKey ? a.charges.find((c) => c.key === f.txKey) : null;
+  return `<label class="stack"><span class="label">Paid with</span>${sel}</label>
+      ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}
+      ${found.length ? `<p class="label" style="margin:0">Which of these was it?</p>${found.map((c) => `<button class="btn2" style="text-align:left" data-act="svcTx" data-k="${escC(c.key)}">${escC(mdy(c.day).slice(0, 5))} · ${escC(c.desc)} · ${escC(usdC(c.amount))}</button>`).join('')}<button class="btn2" data-act="svcTx" data-k="">None of these</button>` : ''}
+      ${picked ? `<p class="ok" style="margin:0">${escC(mdy(picked.day).slice(0, 5))} · ${escC(picked.desc)}</p>` : ''}`;
+}
+
 export function svcEditHtml(io) {
   const f = io.st.svcForm, cx = carCx(io);
   if (!f) return carPageHtml(io, cx);
@@ -214,18 +238,18 @@ export function svcEditHtml(io) {
   const appt = f.apptId ? (io.appts ? io.appts() : []).find((a) => a.id === f.apptId) : null;
   return `<main class="screen">${car && cx.cars.length > 1 ? `<p class="muted" style="margin:0">${escC(car.data.name)}</p>` : ''}
     ${f.apptId && !f.id ? `<p class="ok" style="margin:0">From your appointment${appt ? ` on ${escC(mdy(appt.date))}` : ''}. Add the miles, the cost and the receipt if you have them.</p>` : ''}
-    <section class="card stack"><p class="label" style="margin:0">What was done?</p>
-      <div class="chips">${whats.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="${f.what.includes(w)}">${escC(w)}</button>`).join('')}</div>
-      <div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div></section>
+    <section class="card stack"><label class="stack"><span class="label">What was done?</span>
+      <select class="input" data-svcsel="what" aria-label="What was done?"><option value="">${f.what.length ? 'Add another' : 'Pick one'}</option>${whats.filter((w) => !f.what.includes(w)).map((w) => `<option value="${escC(w)}">${escC(w)}</option>`).join('')}<option value="+">Something else…</option></select></label>
+      ${f.what.length ? `<div class="chips">${f.what.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="true" aria-label="Take off ${escC(w)}">${escC(w)} ✕</button>`).join('')}</div>` : ''}
+      ${f.ownOpen || f.own ? `<div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div>` : ''}</section>
     <label class="stack"><span class="label">Done on</span><input class="input" type="date" data-svcf="on" value="${escC(f.on || t)}" max="${escC(t)}"><span class="muted small">Today unless you change it, for one done earlier.</span></label>
     <label class="stack"><span class="label">Miles (optional)</span><input class="input" data-svcf="miles" inputmode="numeric" value="${escC(f.miles)}" placeholder="${mi ? 'Last time: ' + escC(cc.milesText(mi.miles)) : 'From the dashboard, like 82410'}" autocomplete="off"></label>
     <section class="card stack"><p class="label" style="margin:0">Where? (optional)</p>
-      ${shopIds.length ? `<div class="chips">${shopIds.map((id) => `<button class="chip" data-act="svcShop" data-id="${escC(id)}" aria-pressed="${f.where?.contactId === id}">${escC(io.contactName(id))}</button>`).join('')}</div>` : ''}
-      <input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Or type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">
+      ${shopIds.length ? `<select class="input" data-svcsel="where" aria-label="Where?"><option value="">Pick a shop</option>${shopIds.map((id) => `<option value="${escC(id)}"${f.where?.contactId === id ? ' selected' : ''}>${escC(io.contactName(id))}</option>`).join('')}<option value="+"${!f.where && (f.typeShop || typed) ? ' selected' : ''}>Type a shop…</option></select>` : ''}
+      ${!shopIds.length || (!f.where && (f.typeShop || typed)) ? `<input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">` : ''}
       ${typed && !f.where ? `<button class="chip" data-act="svcKeepShop" aria-pressed="${!!f.keepShop}">Also add ${escC(typed)} to my contacts</button>` : ''}</section>
-    <section class="card stack"><label class="stack"><span class="label">What it cost (optional)</span><input class="input" data-svcf="cost" inputmode="decimal" value="${escC(f.cost)}" placeholder="For example 49.99" autocomplete="off"></label>
-      ${envs.length ? `<p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="svcEnv" data-e="" aria-pressed="${!env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="svcEnv" data-e="${escC(e.id)}" aria-pressed="${env?.id === e.id}">${escC(e.name)}</button>`).join('')}</div>
-        ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}` : ''}
+    <section class="card stack">${payWithHtml(io, f, envs, env, back, typed)}
+      <label class="stack"><span class="label">What it cost (optional)</span><input class="input" data-svcf="cost" inputmode="decimal" value="${escC(f.cost)}" placeholder="For example 49.99" autocomplete="off"></label>
       <span class="muted small">It shows in Money → Spending under the car.</span></section>
     ${f.file ? `<section class="card stack"><p class="ok" style="margin:0">Receipt photo added.</p><div class="row">${io.fileHtml(f.file, 'Receipt')}<button class="link" data-act="svcPhotoOff">Take it off</button></div></section>` : `<button class="btn2 linkbtn" data-act="svcPhoto">${icon('camera', 22)}<span>Add a receipt photo</span></button>`}
     <label class="stack"><span class="label">Note (optional)</span><input class="input" data-svcf="note" value="${escC(f.note)}" placeholder="For example Back brakes have about 6 months" autocomplete="off"></label>
@@ -328,6 +352,23 @@ export function carInput(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
   if (s.carForm && ds.carf) { s.carForm[ds.carf] = t.value; return true; }
   if (s.carForm && ds.carins) { s.carForm.insurer[ds.carins] = t.value; return true; }
+  // Log service's two dropdowns: What was done? adds the one picked (Something else… opens a box),
+  // Where? picks a shop (Type a shop… opens a box) (Jen, Dec 1).
+  if (s.svcForm && ds.svcsel) {
+    const f = s.svcForm, v = t.value;
+    if (ds.svcsel === 'pay') {
+      const accts = io.bankAccounts ? io.bankAccounts() : [];
+      f.env = v.startsWith('e:') ? v.slice(2) : ''; f.acct = v.startsWith('a:') ? v.slice(2) : v === 'other' ? 'other' : '';
+      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.txNone = false;
+      io.render(); return true;
+    }
+    if (ds.svcsel === 'what') {
+      if (v === '+') { f.ownOpen = true; io.render(); globalThis.document?.querySelector('[data-svcf="own"]')?.focus(); return true; }
+      if (v && !f.what.includes(v)) f.what = [...f.what, v];
+    } else if (v === '+') { f.where = null; f.typeShop = true; io.render(); globalThis.document?.querySelector('[data-svcf="whereText"]')?.focus(); return true; }
+    else { f.where = v ? { contactId: v } : null; f.typeShop = false; f.whereText = ''; f.keepShop = false; }
+    io.render(); return true;
+  }
   if (s.svcForm && ds.svcf) {
     const f = s.svcForm, before = (f.whereText || '').trim();
     f[ds.svcf] = t.value;
@@ -341,7 +382,7 @@ export function carInput(e, io) {
 
 // ---------- taps ----------
 export const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
-  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
+  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
 // The taps that change her information (a helper's phone that's only looking can't).
@@ -424,10 +465,15 @@ export async function carAct(act, d, io) {
     case 'svcNew': s.carId = d.car || s.carId; s.svcForm = newSvcForm(d.car || s.carId, io.today(), [], s.screen === 'carHistory' ? 'carHistory' : 'car'); s.carMsg = ''; io.go('carSvc'); return true;
     case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); s.carMsg = ''; io.go('carSvc'); return true; }
     case 'svcWhat': { const f = s.svcForm; f.what = f.what.includes(d.v) ? f.what.filter((w) => w !== d.v) : [...f.what, d.v]; io.render(); return true; }
-    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; io.render(); return true; }
+    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; f.ownOpen = false; io.render(); return true; }
     case 'svcShop': { const f = s.svcForm; f.where = f.where?.contactId === d.id ? null : { contactId: d.id }; if (f.where) f.whereText = ''; io.render(); return true; }
     case 'svcKeepShop': s.svcForm.keepShop = !s.svcForm.keepShop; io.render(); return true;
     case 'svcEnv': s.svcForm.env = d.e || ''; io.render(); return true;
+    case 'svcTx': {
+      const f = s.svcForm, a = (io.bankAccounts ? io.bankAccounts() : []).find((x) => x.id === f.acct), c = a?.charges.find((x) => x.key === d.k);
+      if (c) { f.txKey = c.key; f.cost = c.amount.toFixed(2); } else f.txNone = true;
+      io.render(); return true;
+    }
     case 'svcPhoto': { const f = await io.photo(); if (f) { if (s.svcForm.file && s.svcForm.file.id !== s.svcForm.origFile) io.dropFile(s.svcForm.file); s.svcForm.file = f; io.render(); } return true; }
     case 'svcPhotoOff': { const f = s.svcForm; if (f.file && f.file.id !== f.origFile) io.dropFile(f.file); f.file = null; io.render(); return true; }
     case 'svcCancel': {

@@ -53,6 +53,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     for (const { id, ...d } of WEIGHT) await store.put('weight', d, { id, date: d.date });
     for (const { id, ...d } of FEEL) await store.put('feel', d, { id, date: d.date });
     await store.put('sugar', { date: '2026-12-04', time: '07:05', value: 113, tag: 'Fasting', note: '' }, { date: '2026-12-04' });
+    // The prototype's sample readings and range (Jen, Dec 1): 14 fasting mornings and two after a meal.
+    const day = (n) => { const d = new Date('2026-12-04T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+    for (let i = 13; i >= 1; i--) await store.put('sugar', { date: day(i), time: '07:05', value: Math.round(116 + 11 * Math.sin(i / 2.1) + ((i * 7) % 9) - 4 - (13 - i) * 0.4), tag: 'Fasting', note: '' }, { date: day(i) });
+    for (const [n, time, value] of [[1, '13:10', 162], [3, '18:40', 124]]) await store.put('sugar', { date: day(n), time, value, tag: 'After a meal', note: '' }, { date: day(n) });
+    await store.put('health', { range: { lo: 80, hi: 130 }, alert: { lo: 70, hi: 250 }, allergies: '' }, { id: 'health-setup' });
+    await (await import('/js/screens/health.js')).loadHealth();
     ui.st.settings.name = 'Mom';
     await wl.hvIo.saveSetup({ goalLb: 170, feelRemind: '' });
     await wl.loadWellness();
@@ -99,6 +105,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const a = await card(app, 'app'), q = await card(pr, 'proto'); const wa = (a || '').split('\n').find((l) => l.startsWith('Weight')), wq = (q || '').split('\n').find((l) => l.startsWith('Weight')); checked++; console.log(wa && wa === wq ? `✓ Today's Health card: "${wa}"` : `✗ Today's Health card: app "${wa}" / prototype "${wq}"`); if (!(wa && wa === wq)) diffs++; }
   await goHealth();
   { const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? '✓ tabs on sugar' : '✗ tabs on sugar'); await app.screenshot({ path: `${SHOTS}/sugar-app.png` }); await pr.screenshot({ path: `${SHOTS}/sugar-proto.png` }); }
+  // Blood sugar's chart: every reading, fasting on the line, the others hollow; tap a dot for its hint (Jen, Dec 1).
+  const chartOf = (p) => p.evaluate(() => { const c = document.querySelector('#app main svg.chart'); return c ? c.outerHTML + c.nextElementSibling.outerHTML : ''; });
+  const sameChart = async (name, shot) => { const a = norm(await chartOf(app)), q = norm(await chartOf(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 400)}\n   proto: ${q.slice(0, 400)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png` }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png` }); };
+  await sameChart('sugar chart', 'sugar-chart');
+  await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, 162 after a meal tapped', 'sugar-tip');
+  await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, hint closed', 'sugar-tip-closed');
   await tap('[data-act="htab"][data-t="weight"]'); await check('Weight tab, 3 months', { shot: 'weight' });
   for (const k of ['1m', '6m', '1y']) { await tap(`[data-act="wtRange"][data-k="${k}"]`); await check(`Weight tab, ${k}`); }
   await tap('[data-act="wtMore"]'); await check('Weight tab, See more');
@@ -198,6 +210,26 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const a = await sect(app), q = await sect(pr); const pick = (t) => t.split('\n').filter((l) => /Cash back|Store discount|Statement closes|^1%|On the 7th/.test(l)).join(' | '); checked++; console.log(pick(a) && pick(a) === pick(q) ? `✓ Discover's page: ${pick(a)}` : `✗ Discover's page: app "${pick(a)}" / prototype "${pick(q)}"`); if (pick(a) !== pick(q)) diffs++; }
   await tap('[data-act="cardEdit"]');
   { const box = (h) => norm(h).match(/<section class="card stack"><p class="label">Rewards \(optional\)<\/p>.*?Buying just after it closes gives you the most time to pay\.<\/p><\/section>/)?.[0]; const a = await snap(app), q = await snap(pr); checked++; console.log(box(a.main) && box(a.main) === box(q.main) ? "✓ Discover's form: Rewards and Statement closes" : `✗ Discover's form:\n   app:   ${box(a.main)}\n   proto: ${box(q.main)}`); if (!(box(a.main) && box(a.main) === box(q.main))) diffs++; await app.screenshot({ path: `${SHOTS}/cardform-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/cardform-proto.png`, fullPage: true }); }
+  // ---- Today: the car reminder (Done and Not now side by side) and a warranty ending (one OK) (Jen, Dec 1) ----
+  await app.evaluate(async () => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const car = await import('/js/screens/car.js');
+    const pur = await import('/js/screens/purchases.js'); const pc = await import('/js/core/purchases.js'); const cc = await import('/js/core/car.js');
+    await store.put('cars', { ...cc.emptyCar(), name: 'My Corolla', year: '2019', make: 'Toyota', model: 'Corolla' }, { id: 'car1' });
+    await store.put('car_service', { car: 'car1', what: ['Oil change', 'Tire rotation'], on: '2026-06-08', miles: 78900, where: { text: 'Jiffy Lube' }, cost: 0, env: '', file: null, note: '' }, { id: 'svc1' });
+    await store.put('car_reminders', { car: 'car1', what: 'Oil change', months: 6, from: '2025-12-05', notice: 7, push: true, snoozedTo: '', stopped: false }, { id: 'rem1' });
+    await store.put('purchases', pc.cleanPurchase({ ...pc.emptyPurchase(), what: 'Dishwasher', kind: 'Appliance', bought: '2024-12-28', warranty: { months: 24 } }, '2026-12-04').purchase, { id: 'bp2' });
+    await car.loadCars(); await pur.loadPurchases(); ui.render();
+  });
+  await goWork('today');
+  const todayCard = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
+  for (const [name, act] of [['Today: Oil change, Done and Not now side by side', 'carRemDone'], ['Today: dishwasher warranty, one OK', 'buyTold']]) {
+    const a = norm(await todayCard(app, act)), q = norm(await todayCard(pr, act)); checked++;
+    const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 600)}\n   proto: ${q.slice(0, 600)}`); if (!ok) diffs++;
+  }
+  { const sideBy = await app.evaluate(() => { const b = [...document.querySelectorAll('#app main .pair button')]; return b.length === 2 && b[0].getBoundingClientRect().top === b[1].getBoundingClientRect().top; }); checked++; console.log(sideBy ? '✓ Done and Not now on one line at phone width' : '✗ Done and Not now are not on one line'); if (!sideBy) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
+  await tap('[data-act="buyTold"]');
+  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

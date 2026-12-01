@@ -32,6 +32,7 @@ export async function loadRecords() {
   const dl = (await store.get(DESSERTS_ID))?.data;
   st.dessertList = dl?.names || null;
   st.dessertLinks = dl?.links || {};
+  st.dessertFor = dl?.forWho || '';
   st.deliveries = await store.all('dessert_deliveries');
 }
 const DESSERTS_ID = 'desserts-list';
@@ -147,11 +148,11 @@ export function spendingHtml() {
 // ---- Desserts for next door ----
 export function dessertsHtml() {
   const names = dessertNames(), dl = [...(st.deliveries || [])].sort((a, b) => b.data.date.localeCompare(a.data.date));
-  const who = desserts.usualRecipient(st.deliveries || []);
+  const who = dessertFor();
   const list = desserts.longestAgo(names, st.deliveries || []);
   return `<main class="screen">
-    ${canEdit() && who ? `<button class="btn main" data-act="dessertLogOpen" data-today="1">Made one today for ${esc(who)}</button>` : ''}
-    ${canEdit() ? `<button class="${who ? 'btn2' : 'btn main'}" data-act="dessertLogOpen">+ Log a dessert delivery</button>` : ''}
+    ${canEdit() ? dessertForHtml() : ''}
+    ${canEdit() ? `<button class="btn main" data-act="dessertLogOpen" data-today="1">${who ? `Made one today for ${esc(who)}` : 'Log a dessert delivery'}</button>` : ''}
     <section class="card"><p class="label">Haven’t made in a while</p>${list.map((x) => `<div class="kv"><span>${esc(x.name)}</span><span class="${!x.last || daysBetween(x.last, today()) > desserts.A_WHILE ? 'bad' : 'muted'}">${x.last ? esc(shortDay(x.last)) : 'Never made'}</span></div>`).join('')}</section>
     <section class="card"><p class="label">Delivered</p>${dl.length ? dl.slice(0, 30).map((r) => `<div class="kv"><span>${esc(r.data.dessert)}${r.data.to ? `<br><span class="muted">${esc(r.data.to)}</span>` : ''}</span><span style="text-align:right"><span class="muted">${esc(shortDay(r.data.date))}</span>${canEdit() ? `<br><button class="link" data-act="dessertDeliveryDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">None yet.</p>'}</section>
     <section class="card stack"><p class="label">Desserts I make</p><p class="muted small" style="margin:0">These are the choices when you log a delivery.</p>
@@ -170,9 +171,32 @@ export function dessertLogHtml() {
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="dessertSave">Save</button><button class="btn2" data-act="go" data-to="desserts">Cancel</button></main>`;
 }
-async function saveDessertNames(names) { st.dessertList = names; await store.put('desserts', { names, links: st.dessertLinks || {} }, { id: DESSERTS_ID }); }
+const dessertRec = () => ({ names: dessertNames(), links: st.dessertLinks || {}, ...(st.dessertFor ? { forWho: st.dessertFor } : {}) });
+async function saveDessertNames(names) { st.dessertList = names; await store.put('desserts', dessertRec(), { id: DESSERTS_ID }); }
+// Who she usually makes desserts for, picked on Desserts (Jen, Dec 1). Until she picks, the person
+// from her latest delivery.
+export const dessertFor = () => st.dessertFor || desserts.usualRecipient(st.deliveries || []);
+async function saveDessertFor(who) { st.dessertFor = who; await store.put('desserts', dessertRec(), { id: DESSERTS_ID }); }
+// The For dropdown's names: people she's made desserts for (latest first), then her People contacts A to Z.
+function dessertPeople() {
+  const past = [...(st.deliveries || [])].sort((a, b) => b.data.date.localeCompare(a.data.date)).map((r) => r.data.to).filter(Boolean);
+  const people = (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => r.data.name).sort((a, b) => a.localeCompare(b));
+  return [...new Set([dessertFor(), ...past, ...people].filter(Boolean))];
+}
+// Desserts' For dropdown, with Someone else… to type a new name.
+export function dessertForHtml() {
+  const who = dessertFor(), typing = st.dForTyping;
+  return `<label class="stack"><span class="label">For</span><select class="input" id="dFor" aria-label="For">${who ? '' : '<option value="" selected>Pick who</option>'}${dessertPeople().map((n) => `<option value="${esc(n)}"${!typing && n === who ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+"${typing ? ' selected' : ''}>Someone else…</option></select></label>
+    ${typing ? `<div class="row" style="flex-wrap:nowrap"><input id="dForNew" class="input" placeholder="For example Joan next door" aria-label="Their name" autocomplete="off"><button class="btn" style="flex:0 0 auto" data-act="dessertForUse">Use</button></div>` : ''}`;
+}
+// The For dropdown changed. True if it was it.
+export async function dessertForPicked(id, value) {
+  if (id !== 'dFor') return false;
+  if (value === '+') { st.dForTyping = true; render(); document.getElementById('dForNew')?.focus(); return true; }
+  st.dForTyping = false; if (value) await saveDessertFor(value); render(); return true;
+}
 // A dessert can link to its recipe in the recipe box (Phase 7).
-export async function saveDessertLinks(links) { st.dessertLinks = links; await store.put('desserts', { names: dessertNames(), links }, { id: DESSERTS_ID }); }
+export async function saveDessertLinks(links) { st.dessertLinks = links; await store.put('desserts', dessertRec(), { id: DESSERTS_ID }); }
 export async function recordsAction(act, b) {
   const d = b.dataset;
   switch (act) {
@@ -280,7 +304,8 @@ export async function recordsAction(act, b) {
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; render(); return true;
     case 'texpPhoto': { const f = await addFile('camera'); if (f) { st.texp.file = { id: f.id, kind: f.kind }; render(); } return true; }
     // Desserts
-    case 'dessertLogOpen': st.dlog = { dessert: '', to: desserts.usualRecipient(st.deliveries), date: today() }; set({ screen: 'dessertLog', msg: '' }); return true;
+    case 'dessertForUse': { const v = String(document.getElementById('dForNew')?.value || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (!v) return true; st.dForTyping = false; await saveDessertFor(v); render(); return true; }
+    case 'dessertLogOpen': st.dlog = { dessert: '', to: dessertFor(), date: today() }; set({ screen: 'dessertLog', msg: '' }); return true;
     case 'dessertPick': st.dlog.dessert = d.n; render(); return true;
     case 'dessertDay': st.dlog.date = d.d; render(); return true;
     case 'dessertSave': {
@@ -328,5 +353,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: recordsAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
+  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertForUse', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
 };

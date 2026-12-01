@@ -293,3 +293,21 @@ test('Log whole course completed: asks about days; No logs them as today, Yes ta
   await tap(io, 'fiLogSave');
   assert.deepEqual(io.study.filter((e) => e.data.session !== 2).map((e) => e.data.done), [T, T]);
 });
+
+test('Progress: each part of the Bible opens to its books, each with a bar; a book opens and Back says Progress (Jen, Dec 1)', async () => {
+  const io = makeIo({ marks: { Ruth: { ...ruth } } });
+  io.st.screen = 'bibleProgress';
+  let h = sv.progressHtml(cx(io), io.st.sv);
+  assert.match(h, /<button data-act="progPart" data-s="history">History<span class="small">4 of 249 ch\.<\/span>/);
+  await tap(io, 'progPart', { s: 'history' });
+  h = sv.progressHtml(cx(io), io.st.sv);
+  assert.match(h, /data-act="progPart" data-s="">‹ All parts<\/button>[\s\S]*<p class="label">History<\/p><div class="kv"><span>Chapters studied<\/span><strong>4 of 249<\/strong>/);
+  assert.match(h, /data-act="bibleBook" data-b="Joshua">[\s\S]*data-act="bibleBook" data-b="Ruth"><span class="what">Ruth<div class="muted small" style="font-weight:400">4 of 4 ch\.<\/div><div class="progress" style="margin-top:0.3rem"><span style="width:100(\.0)?%">/);
+  assert.equal((h.match(/data-act="bibleBook"/g) || []).length, 12, 'Joshua to Esther');
+  await tap(io, 'bibleBook', { b: 'Ruth' });
+  assert.equal(io.st.screen, 'bibleBook');
+  assert.match(sv.booksHtml(io.st.sv, cx(io)), /‹ Progress<\/button/);
+  await tap(io, 'bibleBook', { b: '' });
+  assert.equal(io.st.screen, 'bibleProgress', 'back to the part she was looking at');
+  assert.equal(io.st.sv.progPart, 'history');
+});

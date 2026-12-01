@@ -78,9 +78,25 @@ export function cleanService(s, today) {
   if (cost != null && !(cost >= 0 && cost < 100000)) return { error: 'Type what it cost in dollars, like 49.99, or leave it empty.' };
   const w = s.where || null;
   const where = w?.contactId ? { contactId: w.contactId } : w?.text && carText(w.text, 60) ? { text: carText(w.text, 60) } : null;
-  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
+  const paidWith = cost && !s.env ? carText(s.paidWith, 50) : '';
+  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
 }
 export const whatText = (what) => (what || []).join(', ');
+// Paid with one of her bank accounts or cards (Jen, Dec 1): its charges that could be this service,
+// for "Which of these was it?". A charge is money out within 5 days of the day it was done (not
+// after today), whose line has the shop's name in it or looks like car work. Best first, at most 4.
+// charges: [{ key, day, amount (money out is more than 0), desc }]; shop: the shop's name or ''.
+const CAR_TX = /LUBE|\bOIL\b|TIRE|\bAUTO\b|AUTOMOTIVE|CAR ?WASH|VALVOLINE|FIRESTONE|PEP ?BOYS|MIDAS|MEINEKE|JIFFY|GOODYEAR|MONRO|\bNTB\b|BRAKE|MUFFLER|AUTOZONE|O ?REILLY|ADVANCE AUTO|NAPA|GARAGE|MOTORS|TOYOTA|HONDA|\bFORD\b|CHEVROLET|NISSAN|\bKIA\b|HYUNDAI|SUBARU|EMISSIONS|INSPECTION|TAKE ?5|GREASE MONKEY|SERVICE CENTER/i;
+const SHOP_SKIP = new Set(['THE', 'AND', 'AUTO', 'CAR', 'SHOP', 'SERVICE', 'CENTER', 'REPAIR', 'TIRE', 'TIRES', 'LLC', 'INC', 'HWY', 'LEE']);
+export function serviceCharges(charges, { on, today, shop = '' } = {}) {
+  const words = String(shop).toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w));
+  const line = (d) => String(d || '').toUpperCase();
+  const score = (c) => (words.length && words.some((w) => line(c.desc).replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line(c.desc)) ? 1 : 0);
+  return (charges || [])
+    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && score(c) > 0)
+    .sort((a, b) => score(b) - score(a) || Math.abs(daysBetween(a.day, on)) - Math.abs(daysBetween(b.day, on)))
+    .slice(0, 4);
+}
 // Her own words for what was done (typed once, then a chip), after the usual ones.
 export function myWhats(services) {
   const seen = new Set(CAR_WHATS), out = [];

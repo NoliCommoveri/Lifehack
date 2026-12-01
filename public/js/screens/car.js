@@ -10,7 +10,8 @@ import * as cc from '../core/car.js';
 import * as contactsCore from '../core/contacts.js';
 import * as money from '../core/money.js';
 import * as expensesCore from '../core/expenses.js';
-import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
+import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu, zone } from './ui.js';
+import * as bank from '../core/bank.js';
 import { carApptLog, carLinkAskHtml, carLinkWanted, carAboutHtml, carAct, carBillsHtml, carBillSaved, carCx, carDueOn, carEditHtml, carEvRowHtml, carHistoryHtml, carInput, carPageHtml, carRemHtml, carSpentHtml, carTapNames, carEditTaps, carTileText, carTodayHtml, currentCar, remEditHtml, svcEditHtml } from './carview.js';
 import { addFile, fileBtn } from './files.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, envAmount } from './cash.js';
@@ -60,6 +61,11 @@ export const carIo = {
   expenses: () => st.expenses || [],
   bills: () => (st.bills || []).map((r) => ({ id: r.id, name: r.data.name, amount: r.data.amount, nextDue: r.data.nextDue, paidOn: money.lastPayment(r.data)?.paidOn || '' })),
   envelopes: () => allEnvelopes(),
+  // Her accounts and cards from her bank, to pick under Paid with: not hidden, not tagged Savings,
+  // Not in use or Retirement. Each charge's money out is more than 0.
+  bankAccounts: () => (st.bankSnap?.accounts || []).filter((a) => { const l = st.bankLinks?.[a.id]; return !l?.hidden && !l?.group; })
+    .map((a) => ({ id: a.id, label: bank.bankLabel(a),
+      charges: (a.tx || []).map((t) => ({ key: `${a.id}|${t.id}`, day: bank.txDay(t, zone()), amount: Math.round(-t.amount * 100) / 100, desc: bank.cleanDescription(t.desc) })) })),
   payWith: () => [...(st.cards || []).map((r) => r.data.name), ...allEnvelopes().map((e) => e.name)],
   shops: () => (st.contacts || []).filter((r) => r.data.kind === 'vendor' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),

@@ -255,6 +255,9 @@ button.icard.warn > .ic { color: var(--amber); }
 .amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .chart { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .sgdot { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chart { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chart .sgtip text { fill: var(--bg); font-size: 14px; font-weight: 700; }
 .helperbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); padding: 0.5rem var(--pad); background: var(--tint-purple); color: var(--ink); }
 .helperbar.on { background: var(--warn-bg); color: var(--warn-ink); }
 .helperbar .btn2 { min-height: 2.75rem; padding: 0 0.9rem; flex: none; }
@@ -557,3 +560,12 @@ button.flrow { cursor: pointer; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 .stepper .btn2 { flex: 0 0 auto; width: 3.6rem; min-height: var(--tap); font-size: var(--text-xl); padding: 0; }
 .stepper strong { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--text-lg); }
+/* Two choices side by side at every width (Today's car reminder: Done and Not now). */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.pair .btn, .pair .btn2 { padding: 0 0.4rem; white-space: nowrap; }
+/* Change's Reschedule, Cancel it and Edit details: a word that doesn't fit goes to a second line
+   (Re-schedule, Edit / details) instead of spilling out of its button (Jen, Dec 1). */
+.acts3.wrap > button { white-space: normal; line-height: 1.15; padding: 0.3rem 0.3rem; hyphens: manual; overflow-wrap: normal; }
+/* A popup asking one thing (Labs' Compare: Two dates or Two tests; Jen, Dec 1). */
+.popwrap { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }

@@ -151,7 +151,7 @@ test('calendar items show in full on the day: Done, Change, Note; Change opens R
   assert.doesNotMatch(html, /Reschedule/);
   st.changeKey = `e1|${d}`;
   html = calendar.calendarHtml();
-  for (const w of ['Reschedule', 'Cancel it', 'Edit details']) assert.match(html, new RegExp(w));
+  for (const w of ['Reschedule', 'Cancel it', 'Edit details']) assert.match(html.replace(/&shy;/g, ''), new RegExp(w));
   assert.match(html, /\+ Add an expense/);
   // Reschedule: a date and a time picker, not a list of days.
   st.movingKey = `e1|${d}`; st.moveDraft = { date: d, time: '10:30', from: d };

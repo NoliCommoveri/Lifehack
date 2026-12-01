@@ -68,7 +68,7 @@ export const section = {
     studyBatch: { tab: 'more', draw: () => draw('Add several', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible') },
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
     studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), st.fiv?.back || 'studyFi') },
-    bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo)), 'bible') },
+    bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible') },
     studyPrint: { tab: 'more', draw: () => draw('Print my study', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible') },
     studyBooklet: { tab: 'more', draw: () => draw('My Bible Study', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint') },
     studyEdit: { tab: 'more', draw: () => (st.sForm ? draw(st.sForm.id ? 'Change' : st.sForm.status === 'planned' ? 'Plan a sermon or class' : st.sForm.kind === 'own' ? 'Independent study' : 'FI class or sermon', studyFormHtml(st.sForm, studyCx(studyIo), st.sMsg), st.sForm.back || 'bible') : draw('Bible study', pageHtml(st.sv ||= {}, studyCx(studyIo)), 'more')) },

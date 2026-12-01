@@ -32,6 +32,48 @@ export const HV_TABS = [['sugar', 'drop', 'Sugar'], ['weight', 'scale', 'Weight'
 export const HV_TAB_WORDS = { sugar: 'Blood sugar', weight: 'Weight', feel: 'How I feel', meds: 'Medications', labs: 'Lab results', history: 'Health history' };
 export const hvTabsHtml = (cur) => `<div class="htabs six" role="tablist" aria-label="Health">${HV_TABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${cur === id}" aria-pressed="${cur === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
 
+// ---------- Blood sugar's chart ----------
+// Every reading of the last 14 days (Jen, Dec 1): fasting ones joined by the line, the others
+// (after a meal, bedtime, …) as hollow dots, so a high one after a meal still shows. Orange is
+// outside her range. Tap or hold a dot and a hint shows its day, time, kind and number; tap it
+// again to close. list: [{ date, time, value, tag }] oldest first; range { lo, hi } or null;
+// tip: the shown dot's 'date time' or null.
+export const hvSugarKey = (r) => `${r.date} ${r.time}`;
+export function hvSugarChart(list, range, tip) {
+  if (list.length < 2) return '';
+  const W = 340, H = 170, vals = list.map((r) => r.value);
+  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
+  const at = (r) => Date.parse(`${r.date}T${r.time}:00Z`), t0 = at(list[0]), span = Math.max(1, at(list[list.length - 1]) - t0);
+  const x = (r) => 36 + ((at(r) - t0) / span) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const out = (r) => !!range && (r.value < range.lo || r.value > range.hi);
+  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
+  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
+  const fasting = list.filter((r) => r.tag === 'Fasting'), lastF = fasting[fasting.length - 1];
+  const line = fasting.length > 1 ? `<polyline points="${fasting.map((r) => `${x(r).toFixed(1)},${y(r.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>` : '';
+  const dot = (r) => {
+    const c = out(r) ? 'var(--amber)' : 'var(--accent)', cx = x(r).toFixed(1), cy = y(r.value).toFixed(1);
+    return r.tag === 'Fasting' ? `<circle cx="${cx}" cy="${cy}" r="${r === lastF ? 5.5 : 4}" fill="${c}"/>`
+      : `<circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--surface)" stroke="${c}" stroke-width="2.5"/>`;
+  };
+  // A bigger, unseen circle round each dot, so a finger finds it.
+  const hit = (r) => `<circle class="sgdot" cx="${x(r).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="13" fill="transparent" data-act="sgTip" data-k="${hvEsc(hvSugarKey(r))}" aria-label="${hvEsc(`${shortDate(r.date)}, ${formatTime(r.time)}, ${r.tag}, ${r.value}`)}"/>`;
+  const shown = tip ? list.find((r) => hvSugarKey(r) === tip) : null;
+  let hint = '';
+  if (shown) {
+    const word = !range ? '' : shown.value > range.hi ? ' High' : shown.value < range.lo ? ' Low' : '';
+    const l1 = `${shortDate(shown.date)}, ${formatTime(shown.time)}`, l2 = `${shown.tag} · ${shown.value}${word}`;
+    const bw = Math.round(Math.max(l1.length, l2.length) * 8.2 + 18), bh = 46, cx = x(shown), cy = y(shown.value);
+    const bx = Math.min(Math.max(cx - bw / 2, 36), W - 14 - bw), by = cy - bh - 12 >= 0 ? cy - bh - 12 : cy + 12;
+    hint = `<g class="sgtip" pointer-events="none"><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh}" rx="6" fill="var(--ink)"/>
+      <text x="${(bx + 9).toFixed(1)}" y="${(by + 19).toFixed(1)}">${hvEsc(l1)}</text><text x="${(bx + 9).toFixed(1)}" y="${(by + 38).toFixed(1)}">${hvEsc(l2)}</text></g>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${hvEsc(shortDate(list[0].date))} to ${hvEsc(shortDate(list[list.length - 1].date))}">${band}
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
+    ${line}${list.map(dot).join('')}${list.map(hit).join('')}
+    <text x="36" y="${H - 4}">${hvEsc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${hvEsc(shortDate(list[list.length - 1].date))}</text>${hint}</svg>
+    <p class="muted small" style="margin:0">The line is your fasting readings, hollow dots are the others. Tap a dot to see it.</p>`;
+}
+
 // ---------- Weight ----------
 function wtChart(shown, goal, from, to) {
   if (shown.length < 2) return '';
