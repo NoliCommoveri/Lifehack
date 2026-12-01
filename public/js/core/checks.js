@@ -63,6 +63,12 @@ export function heldCharges(checks, accounts) {
 // first. A check number in the bank's description wins over the amount; a charge with a
 // different check number never matches. Each charge is used once (`taken` holds ones already
 // used, as 'account|charge').
+// A bank line a check could be: it says check (not a check card or a check deposit), or it has no
+// words at all. A transfer, an online or card payment, Zelle and the like never are.
+export const looksLikeCheck = (desc) => {
+  const d = String(desc || '').trim();
+  return !d || (/\b(?:CHECK|CHK|CHEQUE|DRAFT)\b/i.test(d) && !/CHECK ?CARD|CHECK(?: ITEM)? DEP|DEPOSIT/i.test(d));
+};
 export function matchChecks(checks, accounts, taken = new Set()) {
   const used = new Set(taken), out = {};
   const open = (checks || []).filter((c) => c.data.status === 'pending').sort((x, y) => x.data.written.localeCompare(y.data.written) || (x.data.checkNo || '').localeCompare(y.data.checkNo || ''));
@@ -75,11 +81,12 @@ export function matchChecks(checks, accounts, taken = new Set()) {
     const t = a?.tx.find((x) => fits(c, a, x) && checkNoIn(x.desc) === c.data.checkNo);
     if (t) take(c, a, t);
   }
-  // Then: by amount, within a cent.
+  // Then: by amount, within a cent, but only a bank line that looks like a check (Jen, Dec 1: a
+  // $120 "Online transfer to Truist" was taken for her $120 check to the church).
   for (const c of open) {
     if (out[c.id]) continue;
     const a = accounts.find((x) => x.id === c.data.acct);
-    const t = a?.tx.filter((x) => fits(c, a, x) && Math.abs(-x.amount - c.data.amount) < 0.01)
+    const t = a?.tx.filter((x) => fits(c, a, x) && looksLikeCheck(x.desc) && Math.abs(-x.amount - c.data.amount) < 0.01)
       .filter((x) => { const n = checkNoIn(x.desc); return !n || !c.data.checkNo || n === c.data.checkNo; })
       .sort((x, y) => x.day.localeCompare(y.day))[0];
     if (t) take(c, a, t);

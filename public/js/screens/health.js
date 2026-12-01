@@ -41,7 +41,7 @@ export function healthHtml() {
   const toggle = `<div class="htabs four" role="tablist" aria-label="Health">${HTABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${st.htab === id}" aria-pressed="${st.htab === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
   const body = st.htab === 'sugar' ? sugarHtml() : st.htab === 'meds' ? medsHtml() : st.htab === 'labs' ? labsHtml() : historyHtml();
   return `<main class="screen">${toggle}${body}
-    <p class="muted small">Lifehack shows your numbers and the ranges your doctor gave you. It doesn't give medical advice.</p></main>`;
+    <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`;
 }
 // ---- blood sugar ----
 function sugarChart(list, range) {
@@ -55,7 +55,7 @@ function sugarChart(list, range) {
     ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
     <polyline points="${list.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
     ${list.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === list.length - 1 ? 5.5 : 4}" fill="${sugar.against(p.value, range) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(mdyShort(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(mdyShort(list[list.length - 1].date))}</text></svg>`;
+    <text x="36" y="${H - 4}">${esc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(list[list.length - 1].date))}</text></svg>`;
 }
 export function readingWhen(r) {
   const t = today();
@@ -63,31 +63,35 @@ export function readingWhen(r) {
 }
 function sugarHtml() {
   const hs = st.healthSetup, last = sugar.latest(st.sugar);
-  st.sugarTag ??= 'Fasting';
-  const list = sugar.recent(st.sugar, today(), { tag: st.sugarTag });
+  // Fasting readings on the chart, as the prototype (Jen, Dec 1).
+  const list = sugar.recent(st.sugar, today(), { tag: 'Fasting' });
   const s = sugar.stats(list, hs.range);
-  const tags = [['Fasting', 'Fasting'], ['', 'All']].concat(sugar.TAGS.filter((t) => t !== 'Fasting' && st.sugar.some((r) => r.tag === t)).map((t) => [t, t]));
-  // Recent readings: one line each, grouped by day, coloured in or out of her range; tap one for Delete.
-  const recent = [...st.sugar].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 8);
+  // Recent readings: one line each, grouped by day, coloured in or out of her range; tap one for
+  // Delete. The last 5 show; See more shows the rest of the last 8 days' worth (Jen, Dec 1).
+  const all = [...st.sugar].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const recent = st.rdgMore ? all.slice(0, 30) : all.slice(0, 5);
   const line = (r) => {
     const a = sugar.against(r.value, hs.range), word = a === 'high' ? 'High' : a === 'low' ? 'Low' : '', open = st.rdgOpen === r.id;
     return `<button class="rdg" data-act="rdgOpen" data-id="${esc(r.id)}" aria-expanded="${open}"><span>${esc(t12(r.time))}</span><span class="muted">${esc(r.tag)}</span><span class="rval ${!hs.range ? '' : word ? 'out' : 'in'}">${esc(r.value)}${word ? ` ${word}` : ''}</span></button>
       ${open ? `<div class="rdgopen"><span>${esc(r.value)} mg/dL${hs.range ? `, ${word ? `${word === 'High' ? 'above' : 'below'} your range` : 'in your range'} (${esc(hs.range.lo)}–${esc(hs.range.hi)})` : ''}</span>${canEdit() ? `<button class="btn2" data-act="sugarDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</div>` : ''}`;
   };
+  const more = all.length > 5 ? `<button class="link" data-act="rdgMore">${st.rdgMore ? 'See fewer' : `See more (${Math.min(all.length, 30) - 5})`}</button>` : '';
   const recentRows = [...new Set(recent.map((r) => r.date))].map((d) => `<p class="rday">${esc(dayLabel(d))}</p>${recent.filter((r) => r.date === d).map(line).join('')}`).join('')
-    + `<p class="muted small" style="margin:0.5rem 0 0">${hs.range ? 'Green is in your range, orange is outside it. ' : ''}Tap a reading to ${canEdit() ? 'delete it' : 'see it'}.</p>`;
-  return `${canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : ''}
-    ${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(readingWhen(last))}</div></div>
-      <div class="chips" role="group" aria-label="Which readings">${tags.map(([id, l]) => `<button class="chip" data-act="sugarTag" data-t="${esc(id)}" aria-pressed="${st.sugarTag === id}">${esc(l)}</button>`).join('')}</div>
+    + more + `<p class="muted small" style="margin:0.5rem 0 0">${hs.range ? 'Green is in your range, orange is outside it. ' : ''}Tap a reading to ${canEdit() ? 'delete it' : 'see it'}.</p>`;
+  const addBtn = canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : '';
+  return `${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(last.date === today() && last.time < '12:00' ? 'this morning' : readingWhen(last))}</div></div>
       ${list.length ? `${sugarChart(list, hs.range)}
       <div class="kv"><span>Average, 14 days</span><strong>${esc(s.avg)}</strong></div>
-      ${s.inRange != null ? `<div class="kv"><span>In your range (${esc(hs.range.lo)}–${esc(hs.range.hi)})</span><strong>${esc(s.inRange)} of ${esc(s.count)}</strong></div>` : ''}` : `<p class="muted">No ${st.sugarTag ? esc(st.sugarTag.toLowerCase()) + ' ' : ''}readings in the last 14 days.</p>`}
-    </section>
+      ${s.inRange != null ? `<div class="kv"><span>In your range</span><strong>${esc(s.inRange)} of ${esc(s.count)}</strong></div>` : ''}` : '<p class="muted">No fasting readings in the last 14 days.</p>'}
+      ${addBtn}</section>
     <section class="card"><p class="label">Recent readings</p>${recentRows}</section>`
-    : '<section class="card"><p>No readings yet. Tap <strong>Add a reading</strong> after you check your blood sugar.</p></section>'}
+    : `${addBtn}<section class="card"><p>No readings yet. Tap <strong>Add a reading</strong> after you check your blood sugar.</p></section>`}
     <button class="icard" data-act="${canEdit() ? 'healthSetupOpen' : 'noop'}">${icon('drop', 28)}<div class="body"><div class="title">Your numbers from your doctor</div>
       <div class="muted">${hs.range ? `Range ${esc(hs.range.lo)}–${esc(hs.range.hi)}` : 'No range set yet'}${hs.alert ? ` · alert under ${esc(hs.alert.lo)} or over ${esc(hs.alert.hi)}` : ''}</div></div>${canEdit() ? `<span class="chev">${icon('chevron')}</span>` : ''}</button>`;
 }
+// The kinds of reading she picks from, as the prototype: Fasting, Before meal, After meal,
+// Bedtime (Jen, Dec 1). Saved under the words readings always had.
+const READ_TAGS = [['Fasting', 'Fasting'], ['Before a meal', 'Before meal'], ['After a meal', 'After meal'], ['Bedtime', 'Bedtime']];
 // Add a reading: a big number pad, then which kind. Saved with the time now.
 export function readingHtml() {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
@@ -95,7 +99,7 @@ export function readingHtml() {
   return `<main class="screen">
     <div class="amount" aria-live="polite">${esc(st.pad || '–')} <span class="muted" style="font-size:var(--text)">mg/dL</span></div>
     <div class="numpad">${keys.map((k) => (k ? `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>` : '<span></span>')).join('')}</div>
-    <div class="grid2" role="group" aria-label="When">${sugar.TAGS.map((t) => `<button class="chip" data-act="readTag" data-t="${esc(t)}" aria-pressed="${st.readTag === t}">${esc(t)}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="When">${READ_TAGS.map(([t, l]) => `<button class="chip" data-act="readTag" data-t="${esc(t)}" aria-pressed="${st.readTag === t}">${esc(l)}</button>`).join('')}</div>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <div class="row"><label class="stack"><span class="label">Day</span><input class="input" type="date" id="readDate" value="${esc(st.readDate || today())}" max="${esc(today())}"></label>
       <label class="stack"><span class="label">Time</span><input class="input" type="time" id="readTime" value="${esc(st.readTime || nowHHMM())}"></label></div>
@@ -125,8 +129,12 @@ function medCardHtml(r) {
     : s.state === 'out' ? `<strong class="bad">Ran out ${s.daysLeft === 0 ? 'today' : esc(shortDate(s.out))}</strong>`
     : `Runs out about <strong>${esc(shortDate(s.out))}</strong> · ${esc(s.daysLeft)} ${s.daysLeft === 1 ? 'day' : 'days'} left`;
   const who = [contactName(m.prescriberId) && 'From ' + contactName(m.prescriberId), contactName(m.pharmacyId)].filter(Boolean).join(' · ');
-  return `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap;justify-content:space-between">
-      <div class="title">${esc(m.name)}</div>${s.state === 'soon' ? '<span class="pill due">Refill soon</span>' : s.state === 'out' ? '<span class="pill late">Out</span>' : ''}</div>
+  // Folded to its name and "Generic for …"; the chevron opens everything else (Jen, Dec 1).
+  const open = (st.medOpen || []).includes(r.id);
+  const pill = s.state === 'soon' ? '<span class="pill due">Refill soon</span>' : s.state === 'out' ? '<span class="pill late">Out</span>' : '';
+  const head = `<button class="foldrow" data-act="medFold" data-id="${esc(r.id)}" aria-expanded="${open}"><span><span class="title" style="display:block">${esc(m.name)}</span>${m.genericFor ? `<span class="muted">Generic for ${esc(m.genericFor)}</span>` : ''}</span><span class="row" style="flex:0;flex-wrap:nowrap;align-items:center;gap:0.4rem">${pill}<span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></span></button>`;
+  if (!open) return `<section class="card">${head}</section>`;
+  return `<section class="card stack">${head}
     ${sub ? `<div class="muted">${esc(sub)}</div>` : ''}
     <div>${when}</div>
     ${lf ? `<div class="muted small">Last filled ${esc(shortDate(lf.date))}, ${esc(lf.qty)}</div>` : ''}
@@ -154,6 +162,7 @@ export function medEditHtml() {
   };
   return `<main class="screen">
     ${field('name', 'Name and strength', 'placeholder="For example Allergy tablet 10 mg"')}
+    ${field('genericFor', 'Generic for (optional)', 'placeholder="For example Claritin"')}
     <section class="card stack"><p class="label">How you take it</p><div class="chips">${meds.HOW_CHOICES.map((h) => chip('medHow', h, h, d.how === h)).join('')}</div>
       ${field('how', 'Or in your own words', 'placeholder="For example 1 every other day"')}</section>
     ${d.asNeeded ? '' : `<section class="card stack"><p class="label">How many a day</p><div class="chips">${meds.PER_DAY_CHOICES.map((n) => chip('medPerDay', n, meds.perDayText(n), Number(d.perDay) === n)).join('')}</div></section>`}
@@ -183,7 +192,7 @@ export function medPrintHtml() {
     <section class="card stack"><h2 style="margin:0">${name ? esc(name) + '’s medicines' : 'My medicines'}</h2><div class="muted">${esc(longDate(today()))}</div>
       <div><strong>Allergies:</strong> ${esc(st.healthSetup.allergies || 'None written down')}</div>
       <table class="medlist"><thead><tr><th>Medicine</th><th>How I take it</th><th>For</th><th>Prescribed by</th></tr></thead><tbody>
-      ${list.map((r) => `<tr><td><strong>${esc(r.data.name)}</strong></td><td>${esc(r.data.how || (r.data.asNeeded ? 'As needed' : ''))}</td><td>${esc(r.data.forWhat)}</td><td>${esc(contactName(r.data.prescriberId))}</td></tr>`).join('')}
+      ${list.map((r) => `<tr><td><strong>${esc(r.data.name)}</strong>${r.data.genericFor ? `<br><span class="small">Generic for ${esc(r.data.genericFor)}</span>` : ''}</td><td>${esc(r.data.how || (r.data.asNeeded ? 'As needed' : ''))}</td><td>${esc(r.data.forWhat)}</td><td>${esc(contactName(r.data.prescriberId))}</td></tr>`).join('')}
       </tbody></table>
       ${(() => { const ph = [...new Set(list.map((r) => r.data.pharmacyId).filter(Boolean))].map((id) => contactById(id)?.data).filter(Boolean); return ph.length ? `<div><strong>Pharmacy:</strong> ${ph.map((p) => esc(p.name) + (p.phone ? ' · ' + esc(p.phone) : '')).join('; ')}</div>` : ''; })()}
       <p class="small muted" style="margin:0">From Lifehack.</p></section></main>`;
@@ -195,8 +204,10 @@ function medDraftOf(r) {
 export async function healthAction(act, b) {
   const d = b.dataset;
   switch (act) {
-    case 'htab': st.htab = d.t; render(); return true;
-    case 'sugarTag': st.sugarTag = d.t; render(); return true;
+    case 'htab': st.htab = d.t; st.hview = null; render(); return true;
+    case 'medFold': { const o = new Set(st.medOpen || []); if (o.has(d.id)) o.delete(d.id); else o.add(d.id); st.medOpen = [...o]; render(); return true; }
+    case 'hview': st.hview = d.v || null; st.vFilter = null; render(); window.scrollTo(0, 0); return true;
+    case 'rdgMore': st.rdgMore = !st.rdgMore; render(); return true;
     case 'readingStart': st.pad = ''; st.readDate = ''; st.readTime = ''; set({ screen: 'reading', msg: '' }); return true;
     case 'pad': {
       if (d.k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 3 && !(st.pad === '' && d.k === '0')) st.pad += d.k;
@@ -291,25 +302,40 @@ const doctorRecords = () => (st.contacts || []).filter((r) => r.data.kind === 'd
 const visitList = () => visits.visits(st.events || [], st.contacts || [], today());
 const spentOn = (eventId, date) => expenses.total(expenses.expensesOn(st.expenses || [], eventId, date));
 function shownVisits() { return visits.filterVisits(visitList(), st.vFilter || null); }
+// History (Jen, Dec 1): the 3 most recent visits on top, then colored tiles for My doctors,
+// Past surgeries and procedures, and All visits; each tile opens its own list (st.hview).
 function historyHtml() {
-  const docs = doctorRecords(), all = visitList(), f = visits.visitFilters(all), vf = st.vFilter || null;
-  const chip = (label, val, on) => `<button class="chip" data-act="vFilter" data-v="${esc(JSON.stringify(val))}" aria-pressed="${on}">${esc(label)}</button>`;
-  const filters = all.length ? `${chip('All visits', null, !vf)}
-    ${f.doctors.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${f.doctors.map(([id, name]) => chip(name, { doctor: id }, vf?.doctor === id)).join('')}</div>` : ''}
-    ${f.kinds.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips">${f.kinds.map((k) => chip(k, { kind: k }, vf?.kind === k)).join('')}</div>` : ''}` : '';
-  const shown = visits.filterVisits(all, vf);
-  const procs = visits.procedureOrder(st.procs || []);
-  return `<section class="card"><p class="label">My doctors</p>
+  const docs = doctorRecords(), all = visitList(), procs = visits.procedureOrder(st.procs || []);
+  const visitRow = (v) => { const spent = spentOn(v.id, v.date); return `<button class="evrow" data-act="openOcc" data-id="${esc(v.id)}" data-d="${v.date}"><span class="what"><span class="muted small" style="font-weight:400">${esc(shortDay(v.date))}</span><br>${esc(v.doctor)} · ${esc(v.title)}${v.notes ? `<div class="muted small" style="font-weight:400">${esc(v.notes)}</div>` : ''}${spent ? `<div class="muted small" style="font-weight:400">Spent ${esc(usd2(spent))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`; };
+  const back = '<button class="btn2" style="align-self:flex-start" data-act="hview" data-v="">‹ History</button>';
+  const note = '<p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>';
+  if (st.hview === 'doctors') return `${back}<section class="card"><p class="label">My doctors</p>
       ${docs.length ? docs.map((r) => `<button class="evrow" data-act="openContact" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc(contacts.subtitle(r.data) || 'Doctor')}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">No doctors yet.</p>'}
-      ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="newDoctor">+ Add a doctor</button>' : ''}</section>
-    <section class="card"><p class="label">Past surgeries and procedures</p>
+      ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="newDoctor">+ Add a doctor</button>' : ''}</section>`;
+  if (st.hview === 'procs') return `${back}<section class="card"><p class="label">Past surgeries and procedures</p>
       ${procs.length ? procs.map((r) => `<button class="evrow" data-act="procOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.what)}${r.data.who || r.data.where ? `<div class="muted small" style="font-weight:400">${esc([r.data.who, r.data.where].filter(Boolean).join(' · '))}</div>` : ''}</span><span class="muted">${esc(procWhen(r.data.when))}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted" style="margin:0">None written down yet.</p>'}
       ${canEdit() ? '<button class="btn2" style="width:100%;margin-top:0.6rem" data-act="procNew">+ Add a past surgery or procedure</button>' : ''}</section>
-    <section class="card"><p class="label">Visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
-      ${shown.length ? shown.map((v) => { const spent = spentOn(v.id, v.date); return `<button class="evrow" data-act="openOcc" data-id="${esc(v.id)}" data-d="${v.date}"><span class="what"><span class="muted small" style="font-weight:400">${esc(shortDay(v.date))}</span><br>${esc(v.doctor)} · ${esc(v.title)}${v.notes ? `<div class="muted small" style="font-weight:400">${esc(v.notes)}</div>` : ''}${spent ? `<div class="muted small" style="font-weight:400">Spent ${esc(usd2(spent))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('')
-        : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
-    <div class="row"><button class="btn2" data-act="go" data-to="visitPrint" data-mode="history">Print history</button><button class="btn2" data-act="go" data-to="visitPrint" data-mode="visits" ${shown.length ? '' : 'disabled'}>Print these visits</button></div>
-    <p class="muted small">Doctor appointments become visits by themselves once the day passes, unless you marked them cancelled. Lifehack still asks the next morning if it happened.</p>`;
+    <button class="btn2" data-act="go" data-to="visitPrint" data-mode="history">Print history</button>`;
+  if (st.hview === 'visits') {
+    const f = visits.visitFilters(all), vf = st.vFilter || null;
+    const chip = (label, val, on) => `<button class="chip" data-act="vFilter" data-v="${esc(JSON.stringify(val))}" aria-pressed="${on}">${esc(label)}</button>`;
+    const filters = all.length ? `${chip('All visits', null, !vf)}
+      ${f.doctors.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By doctor</p><div class="chips">${f.doctors.map(([id, name]) => chip(name, { doctor: id }, vf?.doctor === id)).join('')}</div>` : ''}
+      ${f.kinds.length > 1 ? `<p class="label" style="margin:0.4rem 0 0.2rem">By kind of doctor</p><div class="chips">${f.kinds.map((k) => chip(k, { kind: k }, vf?.kind === k)).join('')}</div>` : ''}` : '';
+    const shown = visits.filterVisits(all, vf);
+    return `${back}<section class="card"><p class="label">All visits</p>${filters ? `<div class="chips" style="margin-bottom:0.4rem">${filters}</div>` : ''}
+      ${shown.length ? shown.map(visitRow).join('') : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
+    <button class="btn2" data-act="go" data-to="visitPrint" data-mode="visits" ${shown.length ? '' : 'disabled'}>Print these visits</button>${note}`;
+  }
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const tile = (v, ic, tint, title, sub) => `<button class="tile ${tint}" data-act="hview" data-v="${v}">${icon(ic, 30)}<span>${title}</span><span class="small" style="font-weight:400">${sub}</span></button>`;
+  return `<section class="card"><p class="label">Recent visits</p>
+      ${all.length ? all.slice(0, 3).map(visitRow).join('') : '<p class="muted" style="margin:0">No visits yet. A doctor appointment becomes a visit once its day has passed.</p>'}</section>
+    <div class="tiles">
+      ${tile('doctors', 'heart', 't-teal', 'My doctors', esc(docs.length ? n(docs.length, 'doctor', 'doctors') : 'None yet'))}
+      ${tile('procs', 'list', 't-purple', 'Past surgeries and procedures', esc(procs.length ? procs.length + ' written down' : 'None yet'))}
+      ${tile('visits', 'calendar', 't-green', 'All visits', esc(all.length ? n(all.length, 'visit', 'visits') : 'None yet'))}
+    </div>${note}`;
 }
 const procWhen = (w) => (!w ? '' : w.length === 7 ? `${w.slice(5)}/${w.slice(0, 4)}` : w);
 export function procEditHtml() {
@@ -334,7 +360,7 @@ export function visitPrintHtml() {
     <h3 style="margin:0.6rem 0 0">Past surgeries and procedures</h3>
     ${(st.procs || []).length ? `<table class="medlist"><thead><tr><th>What</th><th>Who and where</th><th>When</th></tr></thead><tbody>${visits.procedureOrder(st.procs).map((r) => `<tr><td>${esc(r.data.what)}${r.data.notes ? `<br><span class="small">${esc(r.data.notes)}</span>` : ''}</td><td>${esc(r.data.who)}${r.data.where ? `${r.data.who ? '<br>' : ''}<span class="small">${esc(r.data.where)}</span>` : ''}</td><td>${esc(procWhen(r.data.when))}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
     <h3 style="margin:0.6rem 0 0">My doctors</h3>
-    ${doctorRecords().length ? `<table class="medlist"><tbody>${doctorRecords().map((r) => `<tr><td><strong>${esc(r.data.name)}</strong></td><td>${esc(contacts.subtitle(r.data))}</td><td>${esc(r.data.phone || '')}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
+    ${doctorRecords().length ? `<table class="medlist"><tbody>${doctorRecords().map((r) => `<tr><td><strong>${esc(r.data.name)}</strong>${r.data.genericFor ? `<br><span class="small">Generic for ${esc(r.data.genericFor)}</span>` : ''}</td><td>${esc(contacts.subtitle(r.data))}</td><td>${esc(r.data.phone || '')}</td></tr>`).join('')}</tbody></table>` : '<p style="margin:0">None written down.</p>'}
     <h3 style="margin:0.6rem 0 0">Visits</h3>` : '';
   return `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to send.</p></div>

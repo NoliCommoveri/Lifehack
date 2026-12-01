@@ -19,6 +19,22 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **New version ready · Update** (Fix 18): a new version copies itself in the background, and the bar shows at the top of Today. **Update** reopens Lifehack on the new version (she unlocks again). It never reopens by itself while she's using it; if she just closes Lifehack, the next time she opens it is the new version.
 - Behind the scenes: `public/sw.js` holds the version and the list of app files, kept current by `tools/build-sw.mjs` (Claude runs it before each commit; a test fails if it was forgotten, so a change can't reach her phone without its Update). Reminder pushes work as before.
 
+### The prototype and the app match (version 0.41.0, Jen, Dec 1)
+
+Jen went through every screen of the prototype next to the app and picked which one is right; both now show the same thing (checked side by side with the same sample data).
+
+- **Add, one question at a time:** **What kind of thing?** (Doctor, Home upkeep, Errand, Family, Dessert delivered, Birthday, Reminder, Something I bought, Car service, Big purchase), then **Who?** (most used first, or **+ Someone new**), **What for?** (with **Same as last time**), **Which day?** and **What time?** with whether it repeats. Then **Saved**, with **See it on the calendar** and **Add something else**. A Family visit or dinner asks **Where?**; a call, or a visit at her house, is a Reminder. **Dessert delivered** asks who, which dessert and the day (today or before).
+- **Lock screen:** the fingerprint first, and **Use my PIN instead** for the keypad ("Enter your 6-digit PIN"); a phone without fingerprint goes straight to the PIN. **Use my recovery sheet** stays there too.
+- **Calendar:** **+ Day note** on any day (a note for the whole day, like "Church potluck: bring the pecan pie"), **Add something** at the bottom, and an appointment shows who and what for on two lines, then the office and kind of doctor.
+- **Health → Sugar:** the last reading ("fasting, this morning"), the chart with her range in green, **Add a reading** under it, the last 5 readings and **See more**. Reading kinds are Fasting, Before meal, After meal and Bedtime.
+- **Health → Meds:** each medicine folded to its name and **Generic for …** (a new box on the medicine), with a chevron for everything else.
+- **Health → History:** the 3 most recent visits on top, then tiles for **My doctors**, **Past surgeries and procedures** and **All visits**, each opening its own list.
+- **Lab reports:** **Share** next to Print, on phones that can share files (email, Messages, Drive).
+- **Contacts:** each one folded to its name; a tap shows Call, Text, Email, Directions and her links right in the list, with **More about …** for the rest.
+- **Checks:** a check is only taken off as cleared by a bank line that looks like a check (it says check, or has no words). A $120 online transfer no longer clears her $120 check, and one cleared that way before goes back to not taken out.
+- **Card deals:** a card's special rate asks **What kind of deal is it?** (the rate until then, or **No interest if paid in full by then**) and **What does it cover?** (new purchases, a balance moved over, or both). Payoff counts the interest that comes back if a no-interest deal isn't paid in full, and Best card for this skips a deal that only covers moved balances.
+- **Smaller wording:** the Health line says "the ranges printed on your reports"; Time off says "every 2 weeks on Friday".
+
 ### Phase 0 (foundations)
 
 - Setup on her phone: a 6-digit PIN, then fingerprint unlock (passkey + PRF), then a printable recovery sheet (13 groups of 4 characters, plus a QR code of the same key).
@@ -43,10 +59,10 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 
 ### Phase 1 (Today and Calendar)
 
-- **Calendar:** **Month** or **Week** at the top. The month's dots are coloured by kind (appointment, bill, birthday, holy day), with a key under the month. Tapping a day brings its list up into view. The week shows Sunday to Saturday, each day's items and work hours, with a **+** on each day. Tap **Add for today** (or another day) to add on that day.
+- **Calendar:** **Month** or **Week** at the top. The month's dots are coloured by kind (appointment, bill, birthday, holy day), with a key under the month. Tapping a day brings its list up into view. The week shows Sunday to Saturday, each day's items and work hours, with a **+** on each day. Tap **Add something** under a day to add (version 0.41.0).
 - **Work on the calendar** (version 0.18.0): tapping the Work line on a day (or in the week) offers **Take time off** (or **Change time off**) and **Edit schedule**, which opens This week's times on that day.
 - **Where?** on an Event (a visit, a dinner): **At my house** (shown like a Reminder, no costs), **At their place** (Directions to their address) or **Somewhere else** (she types it, and Directions go there) (Jen, Nov 29).
-- **Add:** Appointment, Event or Reminder (things at home, like trash day or calling someone; it was called Something to do, and has its own dot on the month). Recent titles are one tap. **Who with?** picks a contact in one tap (most used first; an empty title takes the name), or **Someone new** adds one without leaving the form. Pick the day, the time (or all day), whether it repeats (every week up to every year), a reminder and notes. A repeat doctor visit is 5 taps: **Add → Appointment → Dr. Patel → Every 6 months → Save**.
+- **Add:** one question at a time since version 0.41.0 (see "The prototype and the app match" above). **Edit details** on an item still opens it whole: title, day, who with, time (or all day), repeat (every week up to every year), a reminder and notes.
 - **Contacts** (Fix 11c): **More → Contacts**. The list is in buckets by kind (version 0.38.1, Jen, Dec 1): **People** first, then **Doctors and offices**, **Pharmacies** and **Businesses**, A to Z in each. Doctors (with the kind of doctor from a list, or her own words), pharmacy, people and businesses, with office, phone, "takes texts", email, address and up to 3 website links (https only, each button shows the site's address). Each contact, and every item with one, shows **Call**, **Text**, **Email**, **Directions** (Google Maps) and the portal buttons. Delete has **Undo**.
 - **Done, Change, Note** side by side on each item, above Call and Text (Jen, Nov 29); **Change** opens **Reschedule** and **Cancel it**, and on a repeating item **Stop repeating** (version 0.18.0: none from that day on, the days before stay), and **Note** opens a note box. With **Undo**. **Edit details** changes the title, day or repeat. Moving one of a repeating series moves only that one. Delete just this one, or every one.
 - **Today:** sunset's time shows once, at the top (the work bar keeps its orange sunset line). Coming up is one row, "5 items over the next seven days"; tap it to see them. **Next up** shows the next thing on her calendar; tap it for that day. On Saturdays the work card says **Happy Sabbath, [her name]!** and that the Sabbath ends at sunset (her first name is in **More → Settings → Your first name**; without it, just "Happy Sabbath!"). The morning after an appointment it asks "Did this appointment happen?" (Yes · Moved it · Cancelled), and offers to put the next one on the calendar.
@@ -79,7 +95,7 @@ She can fill in something she did on an earlier day, not only today: **Paid on**
 ### Phase 3 (meds, blood sugar, Help and helper edits)
 
 - **Health** opens with one row of four tabs at the top: **Sugar**, **Meds**, **Labs** and **History** (Phase 6).
-- **Blood sugar:** **Add a reading** with a big number pad and Fasting, Before a meal, After a meal, Bedtime or Other. It shows her last reading, a 14-day chart, her average and how many were in her range, plus her recent readings: one line each, grouped by day, green inside her range and orange outside it ("162 High"). Tap a reading for **Delete** (with Undo). **Your numbers from your doctor** holds her range and alert numbers, typed in by her or Jen; Lifehack never picks them. A reading past an alert number says so and points her to her doctor's plan.
+- **Blood sugar:** **Add a reading** with a big number pad and Fasting, Before meal, After meal or Bedtime (version 0.41.0). It shows her last reading, a 14-day chart, her average and how many were in her range, plus her recent readings: one line each, grouped by day, green inside her range and orange outside it ("162 High"). Tap a reading for **Delete** (with Undo). **Your numbers from your doctor** holds her range and alert numbers, typed in by her or Jen; Lifehack never picks them. A reading past an alert number says so and points her to her doctor's plan.
 - **Medications:** **Add a medicine** with its strength, how she takes it, how many a day (½ to 4, or only as needed), how many come in a fill, the day she last filled it, what it's for, the doctor and the pharmacy (from Contacts). Each card shows when it runs out and how many days are left (an early refill adds to what's left), **Refill soon** inside her reminder days, **Filled today** with Undo, and **Change**. **I stopped taking this** keeps it off the list without deleting it.
 - **Refill reminders:** 3 to 14 days before one runs out (7 by default), at 9 am, saying only "A refill is coming up". No reminders to take a dose.
 - **Print my list:** her medicines with how she takes each, what it's for, who prescribed it, her allergies and pharmacy, on one page (or saved as a PDF).
@@ -229,6 +245,8 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
+- **Next: what Mom asked for (Dec 1)** (`docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md`): a **Weight** tab with a line graph and a goal, a **How I feel** tab with face check-ins, sick-day symptoms, notes and a print, and **future work weeks** up to 8 weeks ahead. Prototype first, then the app in the same pull request.
+- **Then: Which card should I use?** (Jen, Dec 1; `docs/WHICH-CARD-PLAN.md`): rewards and store discounts per card, then the pick by room, deal, the $200 cushion on the first payment, cost and when to buy. The Haiku bill check waits on Jen's privacy answer.
 - **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (all built Nov 30, versions 0.20.0 to 0.30.0; Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
   1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29, version 0.20.0).
   2. The Money screen tidied: tiles two across above the bills due and Mark paid, big-text fixes (version 0.21.0).
@@ -253,7 +271,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/VzX1VEirpe7Q13nSKh2ra2 (updated Dec 1 with version 0.40.0: card payments ask how much and are logged from her bank; balances posted less pending, Pick it from your bank charges and Find it on Money; it shows the prototype on the branch being worked on, before its pull request is merged). Other copies (https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc, through version 0.35.0; https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk, updated through version 0.33.0, and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts; Claude updates whichever one the session's account can open. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/VzX1VEirpe7Q13nSKh2ra2 (updated Dec 1 with version 0.41.0: the prototype and the app match, side by side with the same sample data). Other copies (https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc, through version 0.35.0; https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk, updated through version 0.33.0, and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts; Claude updates whichever one the session's account can open. Claude rebuilds it when the app changes.
 
 ## Tests
 

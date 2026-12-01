@@ -17,7 +17,9 @@ export function visits(events, contacts, today) {
     .filter((o) => o.kind === 'appointment' && o.status !== 'cancelled' && byId.get(o.ev.contactId)?.kind === 'doctor')
     .map((o) => {
       const c = byId.get(o.ev.contactId);
-      return { id: o.id, date: o.date, time: o.time, title: o.title, contactId: o.ev.contactId, doctor: c.name, specialty: c.specialty || '', notes: o.ev.notes || '', status: o.status };
+      // Add saves "Dr. Patel · Checkup" (Jen, Dec 1): the doctor is shown already, so the title is what for.
+      const title = o.title.startsWith(c.name + ' · ') ? o.title.slice(c.name.length + 3) : o.title;
+      return { id: o.id, date: o.date, time: o.time, title, contactId: o.ev.contactId, doctor: c.name, specialty: c.specialty || '', notes: o.ev.notes || '', status: o.status };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time || '').localeCompare(a.time || ''));
 }

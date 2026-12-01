@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { amountOf, cleanMove, countedMove, movesOf, startId, startMove, withAmounts } from '../public/js/core/cash.js';
-import { checkNoIn, checkTitle, cleanCheck, heldCharges, lostChecks, matchChecks, oldChecks, pendingTotal, registerOf, toSpend } from '../public/js/core/checks.js';
+import { checkNoIn, checkTitle, cleanCheck, heldCharges, looksLikeCheck, lostChecks, matchChecks, oldChecks, pendingTotal, registerOf, toSpend } from '../public/js/core/checks.js';
 import { billHints } from '../public/js/core/bank.js';
 
 const env = (id, amount, extra = {}) => ({ id, data: { name: id, amount, tithe: false, ...extra } });
@@ -128,4 +128,12 @@ test('the register: open newest first, taken out for 30 days, old ones noted, lo
   assert.deepEqual(r.cleared.map((c) => c.id), ['c']);
   assert.deepEqual(oldChecks(list, '2026-11-29').map((c) => c.id), ['f']);
   assert.deepEqual(lostChecks(list, ['wf', 'ch']).map((c) => c.id), ['f']);
+});
+
+test('by amount, only a bank line that looks like a check (Jen, Dec 1)', () => {
+  // Her $120 check to the church was taken by a $120 transfer to her tithe account.
+  assert.deepEqual(matchChecks([chk('a', {})], accts([t('x', -120, '2026-11-25', 'Online transfer to Truist', true)])), {});
+  for (const d of ['ONLINE PAYMENT TO VISA', 'ZELLE TO JOAN', 'POS PURCHASE KROGER', 'CHECKCARD 1124 SHELL', 'ACH DEBIT GEICO']) assert.equal(looksLikeCheck(d), false, d);
+  for (const d of ['CHECK', 'Check paid', 'CHK', '', 'SHARE DRAFT']) assert.equal(looksLikeCheck(d), true, d);
+  assert.ok(matchChecks([chk('a', {})], accts([t('x', -120, '2026-11-25', '')])).a, 'a line with no words still can');
 });

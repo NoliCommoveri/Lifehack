@@ -86,13 +86,26 @@ export async function putCheck(id, data) {
 }
 // After each new snapshot: a check the bank shows taken out (pending or posted) is marked so.
 async function autoClear() {
-  if (!st.bankSnap || !(st.checks || []).some((c) => c.data.status === 'pending')) return;
+  if (!st.bankSnap) return;
+  // A check Lifehack marked taken out by a line that isn't a check (before Dec 1 it matched by the
+  // amount alone, so a $120 transfer took her $120 check) goes back to not taken out.
+  const ch = charges();
+  let undone = 0;
+  for (const c of (st.checks || []).filter((x) => x.data.status === 'cleared' && x.data.auto && x.data.tx)) {
+    const a = ch.find((x) => c.data.tx.key.startsWith(x.id + '|')), t = a?.tx.find((x) => a.id + '|' + x.id === c.data.tx.key);
+    if (t && !checks.looksLikeCheck(t.desc) && !checks.checkNoIn(t.desc)) {
+      const { clearedOn, auto, tx, ...rest } = c.data;
+      await putCheck(c.id, { ...rest, status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [...(c.data.notTx || []), c.data.tx.key] });
+      undone++;
+    }
+  }
+  if (!(st.checks || []).some((c) => c.data.status === 'pending')) { if (undone) render(); return; }
   const found = checks.matchChecks(st.checks, charges(), held());
   for (const [id, m] of Object.entries(found)) {
     const c = st.checks.find((x) => x.id === id);
     await putCheck(id, { ...c.data, status: 'cleared', clearedOn: m.day, auto: true, tx: { key: m.key, day: m.day, pending: m.pending } });
   }
-  if (Object.keys(found).length) render();
+  if (Object.keys(found).length || undone) render();
 }
 // Run after each new snapshot opens (Tithes uses it to mark a second tithe move paid).
 export const afterSnapshot = [];

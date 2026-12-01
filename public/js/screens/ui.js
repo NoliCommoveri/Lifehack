@@ -21,7 +21,7 @@ import { helperBarHtml } from './settings.js';
 import { t12 } from './today.js';
 export const root = document.getElementById('app');
 export const LOCK_AFTER_MS = 5 * 60 * 1000;
-export const st = { screen: 'loading', pin: '', pinFirst: '', msg: '', recoveryText: '', settings: null, key: null, busy: false };
+export const st = { screen: 'loading', pin: '', pinFirst: '', msg: '', recoveryText: '', settings: null, key: null, busy: false, lockPin: false };
 export const ST_START = { ...st }; // as the app opens: locking goes back to this (lockNow)
 
 // The router (app.js) fills this in: how to draw the screen she's on, which bottom tab it's

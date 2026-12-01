@@ -8,6 +8,10 @@ import { addDays, longDate, daysInMonth, weekday } from '../core/dates.js';
 import { hrs } from '../core/pto.js';
 import { timeChoices } from '../core/work.js';
 import * as contacts from '../core/contacts.js';
+import * as flow from '../core/addflow.js';
+import { cleanDelivery } from '../core/desserts.js';
+import { hhmmToMinutes, minutesToHHMM } from '../core/dates.js';
+import { dessertNames, saveDelivery } from './records.js';
 import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today, whenText } from './ui.js';
 import { payList, usd, usd2 } from './money.js';
 import { range12, t12 } from './today.js';
@@ -71,7 +75,11 @@ function itemBlockHtml(o) {
     status = `<div><span class="pill paid">Done</span>${canEdit() ? ` <button class="link" data-act="occPlanned" data-id="${id}" data-d="${o.date}">Undo</button>` : ''}</div>`;
   }
   const links = c ? contactLinksHtml(c, { where: ev.where || '', place: ev.place || '' }) : ev.where === 'other' && ev.place ? { btns: `<a class="btn2 linkbtn" href="${esc(contacts.placeMapsLink(ev.place))}" target="_blank" rel="noopener noreferrer">${icon('pin', 22)}<span>Directions</span></a>`, portals: '' } : null;
-  return `<div class="item"><div class="when">${esc(whenText(o))}</div><div class="what">${esc(o.title)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}${c && contacts.subtitle(c) ? `<div class="muted">${esc(c.name)} · ${esc(contacts.subtitle(c))}</div>` : ''}
+  // Who, then what for, on two lines (Jen, Dec 1, as the prototype): "Dr. Patel" / "Follow-up",
+  // then "Ooltewah Family Practice · Family medicine".
+  const reason = c && o.title.startsWith(c.name + ' · ') ? o.title.slice(c.name.length + 3) : '';
+  const place = c ? [c.office, c.kind === 'doctor' ? c.specialty : ''].filter(Boolean).join(' · ') : '';
+  return `<div class="item"><div class="when">${esc(whenText(o))}</div><div class="what">${esc(reason ? c.name : o.title)}</div>${reason ? `<div>${esc(reason)}</div>` : ''}${sub ? `<div class="muted">${esc(sub)}</div>` : ''}${place ? `<div class="muted">${esc(place)}</div>` : ''}
     ${remind}${note}${spent}${status}${links?.btns ? `<div class="linkgrid">${links.btns}</div>` : ''}${links?.portals || ''}
     ${!home && canEdit() ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expNew" data-id="${id}" data-d="${o.date}">+ Add an expense</button>` : ''}</div>`;
 }
@@ -88,6 +96,16 @@ function workItemHtml(iso) {
   const first = hol ? '' : full ? '<button class="btn" data-act="go" data-to="timeoff">Change time off</button>' : `<button class="btn" data-act="ptoStart" data-d="${iso}">Take time off</button>`;
   const acts = open ? `<div class="acts">${first}<button class="btn2" data-act="workEdit" data-d="${iso}">Edit schedule</button><button class="btn2" data-act="workTap" data-d="">Close</button></div>` : '';
   return `<div class="item"><button class="tapline" data-act="workTap" data-d="${open ? '' : iso}" aria-expanded="${open}"><span><span class="when">${esc(when)}</span><span class="what">${esc(what)}</span><span class="muted">${esc(sub)}</span></span><span class="chev">${icon('chevron')}</span></button>${acts}</div>`;
+}
+// A note for the whole day (Jen, Dec 1, as the prototype): "Church potluck: bring the pecan pie."
+// One record per day (table 'daynotes', { date, text }); an empty note is deleted.
+export async function loadDayNotes() { st.dayNotes = await store.all('daynotes'); }
+const dayNoteOf = (iso) => (st.dayNotes || []).find((r) => r.data.date === iso) || null;
+function dayNoteHtml(iso) {
+  const r = dayNoteOf(iso);
+  if (st.dayNoteOpen) return `<div class="stack" style="margin:0.5rem 0"><textarea id="dayNote" class="input" rows="2" placeholder="For example Church potluck: bring the pecan pie">${esc(r?.data.text || '')}</textarea>
+    <div class="row"><button class="btn" data-act="dayNoteSave" data-d="${iso}">Save</button><button class="btn2" data-act="dayNoteOpen" data-close="1">Cancel</button></div></div>`;
+  return r ? `<div class="note">${icon('list', 20)} ${esc(r.data.text)}</div>` : '';
 }
 // Bills due on a day, from their next due date on (Phase 4). Tapping one opens Money.
 const billsOn = (from, to) => money.dueByDay(payList(), from, to);
@@ -181,9 +199,10 @@ export function calendarHtml() {
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
       <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
-      ${m !== t.slice(0, 7) || sel !== t ? '<button class="btn2" data-act="calToday">Back to today</button>' : ''}</section>
-    <section class="card" id="dayList"><h2 style="margin:0">${esc(longDate(sel))}</h2>${dayListHtml(sel)}</section>
-    ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} ${sel === t ? 'Add for today' : 'Add on ' + esc(shortDay(sel))}</button>`}
+      </section>
+    <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(sel))}</h2>${canEdit() && !st.dayNoteOpen ? `<button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNoteOpen">${dayNoteOf(sel) ? 'Change note' : '+ Day note'}</button>` : ''}</div>
+      ${dayNoteHtml(sel)}${dayListHtml(sel)}</section>
+    ${!canEdit() ? '' : `<button class="btn main" data-act="addOn" data-d="${sel}">${icon('plus', 24)} Add something</button>`}
   </main>`;
 }
 // Everything on a day, in time order, cancelled ones left off (Jen, Nov 29).
@@ -194,17 +213,125 @@ function dayListHtml(sel) {
   const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + carRowsOn(sel).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
   return html || '<p class="muted">Nothing on this day.</p>';
 }
+// Add, one question at a time (Jen, Dec 1, as the prototype): what kind of thing, who, what for,
+// which day, what time; then Saved. Birthday, Something I bought, Car service and Big purchase
+// open their own screens. Edit details still opens the whole item on one page (editHtml).
 export function addHtml() {
-  return `<main class="screen"><h2>What are you adding?</h2>
-    ${KINDS.map((k) => `<button class="icard" data-act="addKind" data-k="${k.id}">${icon(KIND_ICON[k.id], 28)}<div class="body"><div class="title">${esc(k.label)}</div><div class="muted">${esc(k.hint)}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
-    <p class="small muted">Adding on ${esc(longDate(st.addDate || today()))}. You can change the day next.</p>
-    <button class="icard" data-act="addBirthday">${icon('gift', 28)}<div class="body"><div class="title">Birthday</div><div class="muted">Shows every year, with the age they turn</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="carAddService">${icon('car', 28)}<div class="body"><div class="title">Car service</div><div class="muted">An oil change, tires, a repair, with the receipt</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="buyAdd">${icon('washer', 28)}<div class="body"><div class="title">Big purchase</div><div class="muted">A fridge, a washer, a TV, with the warranty</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="cNew">${icon('box', 28)}<div class="body"><div class="title">Something I bought</div><div class="muted">Goes in My Collection, with photos</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="dessertLogOpen">${icon('cake', 28)}<div class="body"><div class="title">Dessert delivered</div><div class="muted">A dessert you took next door</div></div><span class="chev">${icon('chevron')}</span></button>
-    <p class="small muted">Bills and cards are added in More → Money.</p></main>`;
+  const a = st.add || (st.add = { step: 0 }), t = today();
+  const back = a.step > 0 && a.step < 5 ? '<button class="btn2" data-act="addBack">Back</button>' : '';
+  let body = '';
+  if (a.step === 0) {
+    body = `<div class="typetiles">${flow.ADD_TYPES.map((x) => `<button class="tile ${x.tint}" data-act="${x.act || 'addType'}" data-t="${esc(x.name)}">${icon(x.icon, 32)}${esc(x.name)}</button>`).join('')}</div>`;
+  } else if (a.step === 1 && a.type === 'Reminder') {
+    const recent = recentTitles(st.events, 'item');
+    body = `<label class="stack"><span class="label">What is it?</span><input id="addTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…" autocomplete="off"></label>
+      ${recent.length ? `<div class="chips">${recent.map((x) => `<button class="chip" data-act="addOwnTitle" data-t="${esc(x)}" aria-pressed="${a.title === x}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <p class="muted small">You type it once. After that it's a choice in the list.</p>
+      <span class="label">How often?</span><div class="chips">${flow.OWN_REPEATS.map(([l]) => `<button class="chip" data-act="addOwnRepeat" data-r="${esc(l)}" aria-pressed="${(a.often || 'One time') === l}">${esc(l)}</button>`).join('')}</div>
+      <button class="btn main" data-act="addOwnNext">Next</button>`;
+  } else if (a.step === 1) {
+    const who = flow.whoFor(a.type, st.contacts, st.events);
+    body = `<div class="stack">${who.map((c) => `<button class="icard" data-act="addWho" data-id="${esc(c.id)}">${icon('phone', 26)}<div class="body"><div class="title">${esc(c.data.name)}</div><div class="muted">${esc(contacts.subtitle(c.data))}</div></div><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      <button class="btn2" data-act="addNewContact">+ Someone new</button></div>${who.length ? '<p class="muted small">Most used first.</p>' : ''}`;
+  } else if (a.step === 2) {
+    const dessert = a.type === 'Dessert delivered', last = dessert ? null : flow.lastWith(st.events, a.who.id, a.who.name);
+    const own = dessert ? [] : st.events.filter((r) => r.data.contactId === a.who.id).map((r) => flow.reasonOf(r.data.title, a.who.name)).filter((x) => x && !/^Call |^Visit |^Dinner /.test(x));
+    const reasons = dessert ? dessertNames() : [...new Set([...(flow.addType(a.type).reasons || []), ...own])].slice(0, 10);
+    body = `${last ? `<button class="btn main" data-act="addSame">Same as last time: ${esc(last.reason)}${last.time ? ', ' + esc(t12(last.time)) : ''}</button><p class="muted" style="text-align:center">or pick</p>` : ''}
+      <div class="chips">${reasons.map((r) => `<button class="chip" data-act="addReason" data-r="${esc(r)}" aria-pressed="${a.reason === r}">${esc(r)}</button>`).join('')}</div>
+      ${a.askWhere ? `<p class="label" style="margin:0.4rem 0 0">Where?</p><div class="chips">${WHERE.map(([v, l]) => `<button class="chip" data-act="addWhere" data-v="${v}" aria-pressed="${a.where === v}">${l}</button>`).join('')}</div>
+        ${a.where === 'other' ? `<label class="stack"><span class="label">Where are you meeting?</span><input class="input" id="addPlace" value="${esc(a.place || '')}" placeholder="For example Cracker Barrel, Ooltewah"></label><button class="btn main" data-act="addPlaceNext">Next</button>` : ''}` : ''}`;
+  } else if (a.step === 3) {
+    // A dessert was taken already: today or a day before. Everything else: today or later.
+    const past = a.type === 'Dessert delivered';
+    const quick = past ? [[t, 'Today'], [addDays(t, -1), 'Yesterday']] : [[t, 'Today'], [addDays(t, 1), 'Tomorrow']];
+    body = `<div class="chips">${quick.map(([d, l]) => `<button class="chip" data-act="addDay" data-d="${d}" aria-pressed="${a.day === d}">${l}</button>`).join('')}</div>
+      <label class="stack"><span class="label">Or pick a day</span><input class="input" type="date" id="addDate" ${past ? `max="${t}"` : `min="${t}"`} value="${esc(a.day || (st.addDate && st.addDate !== t ? st.addDate : ''))}"></label>
+      ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+      <button class="btn main" data-act="addDayPick">Next</button>`;
+  } else if (a.step === 4) {
+    const repeats = a.type === 'Reminder' ? [] : flow.TIME_REPEATS;
+    body = `${repeats.length ? `<p class="label" style="margin:0">Does it repeat?</p><div class="chips">${repeats.map(([l]) => `<button class="chip" data-act="addRepeat" data-r="${esc(l)}" aria-pressed="${(a.series || "Doesn't repeat") === l}">${esc(l)}</button>`).join('')}</div>` : ''}
+      <label class="stack" style="margin-top:0.4rem"><span class="label">What time?</span><input class="input" type="time" step="300" id="addTimeIn" value="${esc(a.time || '09:00')}"></label>
+      ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+      <button class="btn main" data-act="addTimeSave">Save</button>`;
+  } else {
+    body = `<section class="card empty">${icon('calendar', 44)}<h2>Saved</h2><p><strong>${esc(a.summary)}</strong></p><p>${esc(a.when)}</p>
+      ${a.note ? `<p class="muted">${esc(a.note)}</p>` : ''}</section>
+      ${carLinkAsk()}
+      ${a.type === 'Dessert delivered' ? '<button class="btn main" data-act="go" data-to="desserts">See it in Desserts</button>' : '<button class="btn main" data-act="addSeeIt">See it on the calendar</button>'}<button class="btn2" data-act="addAgain">Add something else</button>`;
+  }
+  const summary = a.step > 0 && a.step < 5 ? `<p class="muted">${esc([a.type, a.who?.name, a.reason, a.day && shortDay(a.day)].filter(Boolean).join(' · '))}</p>` : '';
+  return `<main class="screen">${a.step < 5 ? `<p class="step">Step ${a.step + 1} of 5</p><h2>${flow.ADD_STEPS[a.step]}</h2>` : ''}${summary}${body}${back}</main>`;
 }
+// Saves what she picked: a calendar item, or a dessert delivery. Then the Saved screen.
+async function saveAdd() {
+  const a = st.add;
+  if (a.type === 'Dessert delivered') {
+    const { delivery, error } = cleanDelivery({ date: a.day, dessert: a.reason, to: a.who.name });
+    if (error) return set({ msg: error });
+    if (delivery.date > today()) return set({ msg: 'Pick today or a day that has passed.' });
+    await saveDelivery(delivery);
+    Object.assign(a, { step: 5, summary: `${delivery.dessert} for ${delivery.to}`, when: longDate(delivery.date), note: '' });
+    return set({ msg: '' });
+  }
+  const data = flow.itemFrom(a);
+  if (!data) return set({ msg: 'Something is missing. Tap Back and check each step.' });
+  const id = await putEvent(null, data);
+  st.carLinkAsk = data.kind === 'appointment' ? carLinkFor(id, data.contactId) : null;
+  remindersChanged();
+  st.calDay = data.date; st.calMonth = data.date.slice(0, 7);
+  const rep = data.repeat ? repeatLabel(data.repeat) + '. ' : '';
+  Object.assign(a, { step: 5, summary: data.title, when: `${longDate(data.date)}${data.time ? ' at ' + t12(data.time) : ''}`, note: rep + (pushReady() && data.remind === 1440 ? 'Reminder: the day before.' : '') });
+  set({ msg: '' });
+}
+async function addAction(act, b) {
+  const a = st.add || (st.add = { step: 0 }), dd = b.dataset;
+  const step = (n) => { a.step = n; set({ msg: '' }); };
+  switch (act) {
+    case 'addType': st.add = { step: 1, type: dd.t }; return set({ msg: '' });
+    case 'addOwnTitle': a.title = dd.t; return render();
+    case 'addOwnRepeat': a.title = document.getElementById('addTitle')?.value ?? a.title; a.often = dd.r; return render();
+    case 'addOwnNext': {
+      a.title = String(document.getElementById('addTitle')?.value ?? a.title ?? '').trim();
+      if (!a.title) return set({ msg: '' }), toast('Type what it is first.');
+      a.repeat = flow.OWN_REPEATS.find(([l]) => l === (a.often || 'One time'))[1]; a.reason = a.often || 'One time';
+      return step(3);
+    }
+    case 'addWho': { const c = contactById(dd.id); a.who = { id: c.id, name: c.data.name }; return step(2); }
+    case 'addNewContact': {
+      const kind = (flow.addType(a.type)?.who || ['person'])[0];
+      st.cdraft = { ...contacts.emptyContact(kind), id: null }; st.cReturn = 'add';
+      return set({ screen: 'contactEdit', msg: '' });
+    }
+    case 'addSame': { const l = flow.lastWith(st.events, a.who.id, a.who.name); a.reason = l.reason; a.time = l.time; a.same = true; a.askWhere = false; return step(3); }
+    case 'addReason':
+      a.reason = dd.r; a.where = null; a.place = ''; a.same = false;
+      if (a.type === 'Family' && flow.ASK_WHERE.includes(dd.r)) { a.askWhere = true; return render(); }
+      a.askWhere = false; return step(3);
+    case 'addWhere': a.where = dd.v; if (dd.v === 'other') return render(); return step(3);
+    case 'addPlaceNext': { const v = String(document.getElementById('addPlace')?.value || '').trim(); if (!v) return toast('Type where you are meeting first.'); a.place = v.slice(0, 80); return step(3); }
+    case 'addDay': case 'addDayPick': {
+      const v = act === 'addDay' ? dd.d : document.getElementById('addDate')?.value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return set({ msg: 'Pick a day first.' });
+      a.day = v;
+      if (a.same || a.type === 'Dessert delivered') return saveAdd();
+      return step(4);
+    }
+    case 'addRepeat': a.series = dd.r; a.time = document.getElementById('addTimeIn')?.value || a.time; return render();
+    case 'addTimeSave': {
+      const v = document.getElementById('addTimeIn')?.value;
+      if (!/^\d{2}:\d{2}$/.test(v || '')) return set({ msg: 'Pick a time first.' });
+      a.time = minutesToHHMM(Math.round(hhmmToMinutes(v) / 5) * 5);
+      if (a.type !== 'Reminder') a.repeat = flow.TIME_REPEATS.find(([l]) => l === (a.series || "Doesn't repeat"))[1];
+      return saveAdd();
+    }
+    case 'addBack': a.step = a.type === 'Reminder' && a.step === 3 ? 1 : Math.max(0, a.step - 1); a.same = false; if (a.step === 0) st.add = { step: 0 }; return set({ msg: '' });
+    case 'addAgain': st.add = { step: 0 }; st.carLinkAsk = null; return set({ msg: '' });
+    case 'addSeeIt': st.calView = 'month'; st.calDay = a.day; st.calMonth = a.day.slice(0, 7); st.add = { step: 0 }; set({ screen: 'calendar' }); document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return;
+  }
+}
+const ADD_ACTS = ['addType', 'addOwnTitle', 'addOwnRepeat', 'addOwnNext', 'addWho', 'addNewContact', 'addSame', 'addReason', 'addWhere', 'addPlaceNext', 'addDay', 'addDayPick', 'addRepeat', 'addTimeSave', 'addBack', 'addAgain', 'addSeeIt'];
 function newDraft(kind, date, from = {}) {
   return { id: null, kind, title: '', date, time: '', repeat: 'none', remind: kind === 'appointment' ? 120 : null, notes: '', contactId: null, ...from };
 }
@@ -300,8 +427,9 @@ export function eventHtml() {
 }
 // Calendar actions. Returns true when it handled the tap.
 export async function calendarAction(act, b) {
+  if (ADD_ACTS.includes(act)) { await addAction(act, b); return true; }
   switch (act) {
-    case 'calDay': st.calDay = b.dataset.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
+    case 'calDay': st.dayNoteOpen = false; st.calDay = b.dataset.d; render(); document.getElementById('dayList')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
     case 'nextUp': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); set({ screen: 'calendar' }); return true;
     case 'calView': st.calView = b.dataset.v; render(); return true;
     case 'weekWork': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); st.workTap = canEdit() ? b.dataset.d : null; render(); document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return true;
@@ -309,15 +437,22 @@ export async function calendarAction(act, b) {
       const d = addDays(st.calDay || today(), 7 * Number(b.dataset.n));
       st.calDay = d; st.calMonth = d.slice(0, 7); render(); return true;
     }
+    case 'dayNoteOpen': st.dayNoteOpen = !b.dataset.close; render(); if (st.dayNoteOpen) document.getElementById('dayNote')?.focus(); return true;
+    case 'dayNoteSave': {
+      const iso = b.dataset.d, text = String(document.getElementById('dayNote')?.value || '').trim().slice(0, 300), r = dayNoteOf(iso);
+      if (r && !text) { await store.remove(r.id); st.dayNotes = st.dayNotes.filter((x) => x.id !== r.id); }
+      else if (text) { const id = await store.put('daynotes', { date: iso, text }, r ? { id: r.id, date: iso } : { date: iso }); st.dayNotes = [...(st.dayNotes || []).filter((x) => x.id !== id), { id, table: 'daynotes', date: iso, data: { date: iso, text } }]; }
+      st.dayNoteOpen = false; toast(text ? 'Note saved.' : 'Note taken off.'); render(); return true;
+    }
     case 'calToday': st.calDay = today(); st.calMonth = today().slice(0, 7); render(); return true;
-    case 'calDayAdd': st.calDay = b.dataset.d; st.addDate = b.dataset.d; set({ screen: 'add' }); return true;
+    case 'calDayAdd': st.calDay = b.dataset.d; st.addDate = b.dataset.d; st.add = { step: 0 }; set({ screen: 'add' }); return true;
     case 'calMonth': {
       const m = st.calMonth || today().slice(0, 7);
       const n = addMonths(m, Number(b.dataset.n));
       st.calMonth = n; st.calDay = n === today().slice(0, 7) ? today() : n + '-01';
       render(); return true;
     }
-    case 'addOn': st.addDate = b.dataset.d; set({ screen: 'add' }); return true;
+    case 'addOn': st.addDate = b.dataset.d; st.add = { step: 0 }; set({ screen: 'add' }); return true;
     case 'addKind': st.draft = newDraft(b.dataset.k, st.addDate || today()); set({ screen: 'edit', msg: '' }); return true;
     case 'pickTitle': {
       st.draft.title = b.dataset.t;
@@ -439,7 +574,7 @@ function addMonths(m, n) {
 
 export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
-  load: loadEvents,
+  load: async () => { await loadEvents(); await loadDayNotes(); },
   screens: {
     calendar: { tab: 'calendar', draw: () => withMenu('Calendar', 'calendar', calendarHtml().replace('<main class="screen">', () => '<main class="screen">' + carLinkAsk())) },
     add: { tab: 'add', draw: () => withMenu('Add', 'plus', addHtml()) },
@@ -449,5 +584,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: calendarAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['occStop', 'workEdit', 'addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
+  edits: ['dayNoteOpen', 'dayNoteSave', ...ADD_ACTS.filter((x) => !['addBack', 'addAgain', 'addSeeIt', 'addOwnTitle', 'addOwnRepeat', 'addRepeat', 'addWhere'].includes(x)), 'occStop', 'workEdit', 'addOn', 'calDayAdd', 'newContactForEvent', 'addKind', 'saveEvent', 'occDone', 'occChange', 'occNote', 'occNoteSave', 'pickAllDay', 'pickWhere', 'occCancel', 'occPlanned', 'askMoved', 'occMove', 'moveSave', 'editEvent', 'delOne', 'delAll', 'offerNextYes'],
 };

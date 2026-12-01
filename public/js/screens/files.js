@@ -54,6 +54,7 @@ export async function openFile(file, back, title = '') {
   try {
     const bytes = await store.getFile(file.id, API_URL, await store.getMeta('token'));
     if (!bytes) { st.fileView.error = "This one hasn't reached this phone yet. Try again on Wi-Fi."; return render(); }
+    st.fileView.bytes = bytes; // for Share; gone when Lifehack locks, with the rest of st
     if (file.kind === 'pdf') { st.fileView.pages = await pdfPages(bytes); }
     else st.fileView.url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
   } catch (e) { st.fileView.error = 'This one can’t be opened: ' + e.message; }
@@ -100,6 +101,10 @@ export async function photoText(blob) {
   const worker = await createWorker('eng', 1, { workerPath: '/vendor/tesseract/worker.min.js', corePath: '/vendor/tesseract', langPath: '/vendor/tesseract', gzip: false, workerBlobURL: false, cacheMethod: 'none' });
   try { return (await worker.recognize(blob)).data.text; } finally { await worker.terminate(); }
 }
+// Share a report or photo (Jen, Dec 1, as the prototype): the phone's own share sheet, so she
+// picks who gets it (email, Messages, Drive). Only where the phone can share files.
+const shareFileOf = (f) => (f?.bytes ? new File([f.bytes], `${(f.title || 'Lifehack').replace(/[^\w .,-]+/g, '').trim() || 'Lifehack'}.${f.kind === 'pdf' ? 'pdf' : 'jpg'}`, { type: f.kind === 'pdf' ? 'application/pdf' : 'image/jpeg' }) : null);
+const canShareFile = (f) => { try { const x = shareFileOf(f); return !!x && !!navigator.canShare?.({ files: [x] }); } catch { return false; } };
 export function fileViewHtml() {
   const f = st.fileView;
   const body = f.error ? `<section class="card"><p class="bad" style="margin:0">${esc(f.error)}</p></section>`
@@ -107,11 +112,19 @@ export function fileViewHtml() {
     : f.pages ? f.pages.map((src, i) => `<img class="docimg" src="${src}" alt="Page ${i + 1}">`).join('')
     : '<section class="card"><p class="muted" style="margin:0">Opening…</p></section>';
   return `<main class="screen">${f.title ? `<p class="muted small" style="margin:0">${esc(f.title)}${f.pages ? ` · ${f.pages.length} page${f.pages.length === 1 ? '' : 's'}` : ''}. Pinch to zoom.</p>` : ''}${body}
-    ${f.url || f.pages ? '<button class="btn2 noprint" data-act="print">Print</button>' : ''}</main>`;
+    ${f.url || f.pages ? `<div class="row noprint"><button class="btn2" data-act="print">Print</button>${canShareFile(f) ? '<button class="btn2" data-act="fileShare">Share</button>' : ''}</div>` : ''}</main>`;
 }
 export const fileBtn = (file, back, title, label = 'View it') => file ? `<button class="btn2 linkbtn" data-act="fileOpen" data-id="${esc(file.id)}" data-k="${esc(file.kind)}" data-back="${esc(back)}" data-title="${esc(title)}">${icon(file.kind === 'pdf' ? 'list' : 'camera', 22)}<span>${esc(label)}</span></button>` : '';
 
 export const section = {
+  taps: {
+    fileShare: async () => {
+      const x = shareFileOf(st.fileView);
+      if (!x) return;
+      try { await navigator.share({ files: [x], title: st.fileView.title || 'From Lifehack' }); }
+      catch (e) { if (e?.name !== 'AbortError') toast('This phone couldn’t share it. Try Print, then Save as PDF.'); }
+    },
+  },
   screens: {
     fileView: { tab: () => ({ health: 'health', event: 'calendar', spending: 'more', recipe: 'more' })[st.fileView?.back] ?? null, draw: () => withMenu(st.fileView?.kind === 'pdf' ? 'Report' : 'Photo', 'list', fileViewHtml(), st.fileView?.back || 'today') },
   },

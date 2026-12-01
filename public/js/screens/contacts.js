@@ -66,7 +66,11 @@ export function contactListHtml() {
   // In buckets by kind, People first, A to Z in each (Jen, Dec 1).
   return contacts.groupContacts(list).map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map((r) => {
     const sub = contacts.subtitle(r.data);
-    return `<button class="icard" data-act="openContact" data-id="${esc(r.id)}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(r.data.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`;
+    // Folded to the name; tap it for Call, Text, Email, Directions and her links right here,
+    // and More for the whole contact (Jen, Dec 1).
+    const open = st.contactOpen === r.id, links = open ? contactLinksHtml(r.data) : null;
+    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-id="${esc(r.id)}" aria-expanded="${open}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(r.data.name)}</div>${sub ? `<div class="muted">${esc(sub)}</div>` : ''}</div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links.btns ? `<div class="linkgrid">${links.btns}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}${links.portals || ''}<button class="btn2" data-act="openContact" data-id="${esc(r.id)}">More about ${esc(r.data.name)}</button></div>` : ''}</section>`;
   }).join('')).join('');
 }
 export function contactsHtml() {
@@ -134,6 +138,7 @@ export function setDraftField(path, value) {
 export async function contactAction(act, b) {
   switch (act) {
     case 'openContact': st.contactId = b.dataset.id; st.contactBack = ['event', 'health', 'bday'].includes(st.screen) ? st.screen : 'contacts'; set({ screen: 'contact' }); return true;
+    case 'contactFold': st.contactOpen = st.contactOpen === b.dataset.id ? null : b.dataset.id; render(); return true;
     case 'newContact': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
       const r = contactById(st.contactId);
@@ -148,7 +153,7 @@ export async function contactAction(act, b) {
     }
     case 'cPortalAdd': st.cdraft.portals.push({ label: contacts.PORTAL_LABELS[0], url: '' }); render(); return true;
     case 'cPortalRemove': st.cdraft.portals.splice(Number(b.dataset.i), 1); render(); return true;
-    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts', msg: '' }); return true; }
+    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts', msg: '' }); return true; }
     case 'saveContact': {
       const { id, ownSpecialty, ...draft } = st.cdraft;
       if (ownSpecialty && !draft.specialty.trim()) draft.specialty = 'Other';
@@ -161,6 +166,8 @@ export async function contactAction(act, b) {
       st.cdraft = null;
       toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);
       if (back === 'edit' && st.draft) { pickContact(newId); return set({ screen: 'edit', msg: '' }), true; }
+      // From Add → Who? → Someone new: she's picked, and Add goes on to What for?
+      if (back === 'add' && st.add) { st.add.who = { id: newId, name: contact.name }; st.add.step = 2; return set({ screen: 'add', msg: '' }), true; }
       if (back === 'health') { st.htab = 'history'; return set({ screen: 'health', msg: '' }), true; }
       st.contactId = newId; st.contactBack = 'contacts';
       set({ screen: 'contact', msg: '' }); return true;
@@ -187,7 +194,7 @@ export const section = {
   screens: {
     contacts: { tab: 'more', draw: () => withMenu('Contacts', 'phone', contactsHtml(), 'more') },
     contact: { tab: 'more', draw: () => withMenu(contactById(st.contactId)?.data.name || 'Contact', 'phone', contactHtml(), st.contactBack || 'contacts') },
-    contactEdit: { tab: () => (st.cReturn === 'health' ? 'health' : st.cReturn === 'edit' ? 'add' : 'more'), draw: () => withMenu(st.cdraft?.id ? 'Change contact' : 'Add a contact', 'phone', contactEditHtml(), null) },
+    contactEdit: { tab: () => (st.cReturn === 'health' ? 'health' : st.cReturn === 'edit' || st.cReturn === 'add' ? 'add' : 'more'), draw: () => withMenu(st.cdraft?.id ? 'Change contact' : 'Add a contact', 'phone', contactEditHtml(), null) },
   },
   // Its other taps: true when one was handled.
   act: contactAction,

@@ -36,7 +36,12 @@ export async function loadRecords() {
 }
 const DESSERTS_ID = 'desserts-list';
 const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, contactId: null, newContact: false, phone: '', back });
-const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
+export const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
+// A dessert delivery, saved (Log a dessert, or Add → Dessert delivered).
+export async function saveDelivery(delivery) {
+  const id = await store.put('dessert_deliveries', delivery, { date: delivery.date });
+  st.deliveries.push({ id, table: 'dessert_deliveries', date: delivery.date, data: delivery });
+}
 // ---- Birthdays ----
 export function bdaysOn(iso) { return birthdays.birthdaysOn(st.bdays || [], iso); }
 export function bdayEvRow(iso, b, showDay = false) {
@@ -282,8 +287,7 @@ export async function recordsAction(act, b) {
       const { delivery, error } = desserts.cleanDelivery(st.dlog);
       if (error) { set({ msg: error }); return true; }
       if (delivery.date > today()) { set({ msg: 'Pick today or a day that has passed.' }); return true; }
-      const id = await store.put('dessert_deliveries', delivery, { date: delivery.date });
-      st.deliveries.push({ id, table: 'dessert_deliveries', date: delivery.date, data: delivery });
+      await saveDelivery(delivery);
       st.dlog = null; set({ screen: 'desserts', msg: '' }); toast(`Logged ${delivery.dessert.toLowerCase()}.`); return true;
     }
     case 'dessertDeliveryDelete': {

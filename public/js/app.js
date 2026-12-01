@@ -65,7 +65,8 @@ root.addEventListener('click', async (e) => {
     if (act === 'go') {
       if (b.dataset.to === 'pay') { st.payDraft = null; st.payBack = 0; }
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
-      if (b.dataset.to === 'add') st.addDate = null;
+      // Add starts again at its first question, unless she's partway through it (as the prototype).
+      if (b.dataset.to === 'add') { st.addDate = null; if (st.screen !== 'add' || !st.add || st.add.step === 5) st.add = { step: 0 }; }
       if (b.dataset.to === 'contacts') st.contactSearch = '';
       if (b.dataset.htab) st.htab = b.dataset.htab;
       if (b.dataset.tab && b.dataset.to === 'balances') st.bankTab = b.dataset.tab; // Money at a glance: Owed on cards opens Cards
