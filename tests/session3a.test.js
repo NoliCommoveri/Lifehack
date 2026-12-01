@@ -292,11 +292,10 @@ test('Payoff starts from what she owes on a card matched to her bank', () => {
   let h = moneyS.payoffPageHtml();
   assert.match(h, /On which card\?[\s\S]*How much\?/);
   assert.match(h, /aria-pressed="true">What you owe · \$1,273\.80/);
-  assert.doesNotMatch(h, /Best card for this/, 'paying off this card, not picking one');
+  assert.match(h, /data-act="wcOpen">Which card should I use\?/, 'picking a card is its own page (Phase 15)');
   st.po.card = 'k2'; st.po.amt = 'owed';
   h = moneyS.payoffPageHtml();
   assert.doesNotMatch(h, /What you owe/, 'a card not matched to the bank: no real balance');
-  assert.match(h, /Best card for this/);
 });
 
 test('First tithe: By check asks which account, with the last one picked, and goes on Not taken out yet', async () => {

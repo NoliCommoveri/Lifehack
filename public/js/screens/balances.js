@@ -283,6 +283,20 @@ export function spendFor(x, list, tithe = null) {
   const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
   return { ...s, label: b.label, lost: checks.lostChecks(st.checks || [], bankChoices().map((c) => c.id)).length, titheNote: tithe && !tithe.acct && tithe.amount >= 0.01 ? tithe.amount : 0 };
 }
+// Which card should I use? (Phase 15): the bank's side of one paycheck account. Its balance,
+// checks not taken out yet, and its money out over the last 30 days that isn't already a check, a
+// bill's payment or a move between her accounts (ATM cash counts: it's spending). When it can't be
+// read here: { why: 'phone' | 'bank' | 'match' }.
+export function wcBankSide(depId) {
+  if (!bankHere()) return { why: 'phone' };
+  if (!st.bankSnap) return { why: 'bank' };
+  const acct = bankForDeposit(depId), b = acct && view().banks.find((y) => y.a.id === acct);
+  if (!b) return { why: 'match' };
+  const skip = held(), from = addDays(today(), -30), to = today();
+  const tx = bankAccounts().find((a) => a.id === acct)?.tx || [];
+  const lines = tx.filter((t) => t.amount < 0 && t.day >= from && t.day <= to && (!skip.has(acct + '|' + t.id) || moves.isAtm(t.desc, t.amount))).map((t) => ({ amount: -t.amount, desc: t.desc }));
+  return { inBank: b.balance, checks: pendingOn(acct), lines };
+}
 // Her bank charges to pick from (Jen, Dec 1: Pick it from your bank charges, and Find it): money out
 // of her bank accounts from `from` to today, not already used for a check, a move or a payment.
 export function chargesToPick(from) {

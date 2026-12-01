@@ -104,14 +104,15 @@ const st = {
     { id: 'b2', name: 'Electric', due: '2026-12-07', amt: 118, varies: true, paid: null, acct: 'a', every: 'Every month', stmt: 'EPB' },
     { id: 'b3', name: 'Phone', due: '2026-12-09', amt: 60, paid: null, acct: 'b', every: 'Every month' },
     // Not marked by her: Lifehack logged it from Discover's own "Payment, thank you" row (Jen, Dec 1).
-    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000 },
+    { id: 'b4', name: 'Discover card', due: '2026-12-02', amt: 35, card: true, paid: '2026-12-02', paidAmt: 35, auto: true, next: '2027-01-02', acct: 'b', last4: '4417', limit: 3000, cashBack: 1, closeDay: 7 },
     // Paid online yesterday; her bank took $41.12 under a name Lifehack doesn't know, so Money shows Find it (Jen, Dec 1).
     { id: 'b5', name: 'Water', due: '2026-12-03', amt: 40, paid: '2026-12-03', next: '2027-03-03', acct: 'b', every: 'Every 3 months' },
     { id: 'b6', name: 'Visa card', due: '2026-12-21', amt: 40, card: true, paid: null, acct: 'b', last4: '7721', limit: 2500 },
     // Typed in, not linked to her bank yet: Balances offers "Link to app record" on the Kohl's card ending 2210.
     // Car insurance (session C1): ticked on My Corolla's page.
     { id: 'b8', name: 'Car insurance', due: '2027-02-14', amt: 412, paid: null, acct: 'b', every: 'Every 6 months', stmt: 'GEICO' },
-    { id: 'b7', name: "Kohl's card", due: '2026-12-18', amt: 25, card: true, paid: null, acct: 'b', last4: '2210', limit: 800 },
+    // Phase 15: Discover gives 1% cash back and its statement closes on the 7th; Kohl's gives 15% off at Kohl's.
+    { id: 'b7', name: "Kohl's card", due: '2026-12-18', amt: 25, card: true, paid: null, acct: 'b', last4: '2210', limit: 800, storeName: 'Kohl’s', storePct: 15 },
   ],
   pay: { usual: 1200, next: '2026-12-11', every: 14, last: '2026-11-27' },
   // Where the paycheck goes (Phase 4): a flat amount Wednesday, what's left Thursday. Payday stays Friday.
@@ -1239,7 +1240,8 @@ S.money = () => {
       ${mTile('data-act="cashOpen" data-back="money"', 'money', 'Cash', st.cash.length ? `<span class="money">${usd2(cashTotalP())}</span> in ${st.cash.length} envelope${st.cash.length === 1 ? '' : 's'}` : 'Add your cash', 't-teal')}
       ${mTile('data-go="nextPeriod"', 'calendar', 'Next pay period', `<span class="money">${usd0(next.reduce((t, v) => t + v.due, 0))}</span> due`)}
       ${mTile('data-go="bills"', 'bill', 'Bills and cards', `${nb} bill${nb === 1 ? '' : 's'} · ${nc} card${nc === 1 ? '' : 's'}`, 't-yellow')}
-      ${mTile('data-go="payoff"', 'card', 'Payoff', 'Best card to use', 't-purple')}
+      ${mTile('data-go="payoff"', 'card', 'Payoff', 'Months and interest', 't-purple')}
+      ${wcTileHtml()}
       ${mTile('data-go="spending"', 'list', 'Spending by event', 'Visits, trips, holy days', 't-teal')}
       ${mTile('data-go="tithes"', 'tithe', 'Tithes', `Second tithe <span class="money">${usd0(sum.balance)}</span>`)}
       ${mTile('data-go="places" style="grid-column:1/-1"', 'list', 'My money places', placesSub())}
@@ -1470,7 +1472,7 @@ S.cardPage = () => {
       <span class="muted small">${esc(a.name)}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : st.bankOn ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? pick : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
-      ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}</section>
+      ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${wcDetailLines(b)}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}</section>
     <button class="btn main" data-act="cardEdit" data-id="${b.id}">Change details</button>
     ${a ? `<button class="btn2" data-act="cardRelink" aria-expanded="${st.cardRelink}">Change which bank card this is</button>${st.cardRelink ? pick : ''}` : ''}
     <button class="btn2" data-go="${st.cardBack || 'bills'}">Back</button></main>`, st.cardBack || 'bills');
@@ -1509,6 +1511,7 @@ S.cardEdit = () => {
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input"><option>The ${c.dueDay || 2}${[, 'st', 'nd', 'rd'][c.dueDay || 2] || 'th'}</option></select></section>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"></label>
+    ${wcFormHtml(c)}
     <section class="card stack"><p class="label">Paid from</p><div class="chips">${st.deposits.map((x) => `<button class="chip" data-act="kAcct" data-v="${x.id}" aria-pressed="${(c.acct || 'b') === x.id}">${esc(x.name)}</button>`).join('')}</div></section>
     <label class="stack"><span class="label">Name on your bank statement (optional)</span><input class="input" id="kStmt" value="${esc(c.stmt || '')}" placeholder="For example DISCOVER E-PAYMENT"></label>
     ${st.bankOn ? '<button class="btn2" data-act="stmtPick" data-f="k" style="margin-top:-0.4rem">Pick it from your bank charges</button>' : ''}
@@ -1785,9 +1788,52 @@ function payoffHtml() {
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
     ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, so they'd charge back about ${usd0(Math.round(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
-    ${o.amt === 'owed' ? '' : `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>`}
+    ${wcLinkHtml()}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
 }
+
+// ---------- Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md) ----------
+// The page and its taps are the app's own (js/screens/cardview.js, built in); this is what they
+// read, from the sample cards, bills, paychecks and bank, by the app's rules (screens/money.js wcAccounts).
+const WC_EVERY = { 'Every month': 1, 'Every 2 months': 2, 'Every 3 months': 3, 'Every 6 months': 6, 'Every year': 12 };
+function wcAccountsP(to) {
+  const fixed = st.deposits.reduce((t, d) => t + (d.fixed ?? 0), 0), last = st.paychecks[st.paychecks.length - 1];
+  const usual = (d) => (d.fixed != null ? d.fixed : last ? last.total - fixed : null);
+  const total = st.deposits.reduce((t, d) => t + (usual(d) ?? 0), 0), tithes = 2 * titheOf(total);
+  const amountOf = (b) => { const a = b.card ? cardBank(b) : null; return a ? Math.min(b.amt, Math.round(a.bal * 100) / 100) : b.amt; };
+  const mine = st.bills.filter((b) => !(b.card && cardBank(b) && cardBank(b).bal < 0.01));
+  const names = mine.map((b) => b.stmt).filter(Boolean), amounts = mine.map(amountOf), used = protoUsed();
+  const out = {};
+  for (const d of st.deposits) {
+    const a = st.bankOn ? BANKS.find((x) => x.id === d.acct && !st.bankHidden[x.id]) : null;
+    const why = !st.bankOn ? 'The $200 isn’t checked yet: your bank balances come at the next check.' : !a ? `The $200 isn’t checked for ${d.name}: match it on Balances.` : '';
+    const bills = [];
+    for (const b of mine.filter((x) => x.acct === d.id)) {
+      const first = b.paid ? b.next || addDays(b.due, 30) : b.due, step = b.card ? 1 : WC_EVERY[b.every] || 1, hint = billHint(b);
+      for (let i = 0, day = first; day <= to && i < 60; i++, day = addMonths(first, i * step)) if (!(day === first && hint)) bills.push({ name: b.name, amount: amountOf(b), date: day });
+    }
+    const amt = usual(d), rest = d.fixed == null, pay = [];
+    if (amt != null) for (let k = -1; k < 12; k++) {
+      const day = depDay(addDays(st.pay.next, k * st.pay.every), d);
+      if (day > TODAY && day <= to) pay.push({ date: day, amount: rest ? Math.round((amt - tithes) * 100) / 100 : amt, text: rest ? `Paycheck ${wcDay(day)}, after both tithes` : `Paycheck ${wcDay(day)}` });
+    }
+    const lines = a ? a.tx.map((t, i) => ({ t, key: `${a.id}|${i}` })).filter(({ t, key }) => t[1] < 0 && t[0] <= 30 && (!used.has(key) || isAtm(t[2], t[1]))).map(({ t }) => ({ amount: -t[1], desc: t[2] })) : null;
+    const estimate = lines ? everydayWeekly(lines, { names, amounts }) : 0, typed = st.everyday?.[d.id];
+    out[d.id] = { id: d.id, name: d.name, why, inBank: a ? a.bal : 0, checks: a ? ckOn(a.id) : 0, bills, pay, weekly: typed ?? estimate, typed: typed != null, estimate };
+  }
+  return out;
+}
+const wcIoP = {
+  st,
+  cards: () => st.bills.filter((b) => b.card).map((b) => {
+    const c = CARDS.find((x) => b.name.startsWith(x.name)) || { apr: b.apr ?? 24.99, promoApr: null, promoEnds: '' }, a = cardBank(b);
+    return { id: b.id, name: b.name, apr: c.apr, promoApr: c.promoApr ?? null, promoEnds: c.promoEnds || '', promoKind: c.promoKind, promoFor: c.promoFor, dueDay: Number((b.next && b.paid ? b.next : b.due).slice(8)), limit: b.limit, owed: a ? a.bal : null, from: b.acct, cashBack: b.cashBack, storeName: b.storeName, storePct: b.storePct, closeDay: b.closeDay };
+  }),
+  accounts: (to) => wcAccountsP(to),
+  saveWeekly: async (id, v) => { st.everyday = { ...(st.everyday || {}) }; if (v == null) delete st.everyday[id]; else st.everyday[id] = v; },
+  today: () => TODAY, canEdit: () => true, render: () => render(), toast: (t) => toast(t), go: (screen) => go(screen),
+};
+S.whichCard = () => shell('Which card should I use?', 'card', wcPageHtml(wcIoP), 'money');
 
 // I got paid: Wednesday's flat amount is one tap; Thursday's "what's left" is typed. Once both
 // are in, she sees the whole paycheck and records both tithes from the total.
@@ -3525,7 +3571,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3539,6 +3585,8 @@ root.addEventListener('input', (e) => {
   if (carInput(e, carIo)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
+  if (wcInput(e, wcIoP)) return;
+  if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT') { st.kdraft[e.target.dataset.kf] = e.target.value; return; }
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -3578,6 +3626,7 @@ root.addEventListener('click', (e) => {
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
+  if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
@@ -3986,7 +4035,7 @@ root.addEventListener('click', (e) => {
       }
       toast('Saved. (Sample only.)'); return go(x?.back || 'bills'); }
     case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
-    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
+    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit, cashBack: b.cashBack == null ? '' : String(b.cashBack), storeName: b.storeName || '', storePct: b.storePct == null ? '' : String(b.storePct), closeDay: b.closeDay == null ? '' : String(b.closeDay) }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
     case 'cardRelink': st.cardRelink = !st.cardRelink; return render();
@@ -4021,6 +4070,11 @@ root.addEventListener('click', (e) => {
         st.bills.push(b); st.bankLink[k.fromBank] = { to: name }; st.kdraft = null;
         toast(`${name} added and connected to your bank. Its payment shows with your bills.`); return go(k.back || 'balances'); // back where she came from (Jen, Nov 30)
       }
+      // Rewards and the closing day (Phase 15) are kept on the sample card, so Which card? uses them.
+      const rw = cleanRewards(k);
+      if (rw.error) return toast(rw.error);
+      const kb = k.id && st.bills.find((x) => x.id === k.id);
+      if (kb) { kb.cashBack = rw.cashBack ?? undefined; kb.storeName = rw.storeName || undefined; kb.storePct = rw.storePct ?? undefined; kb.closeDay = rw.closeDay ?? undefined; }
       toast('Saved. (Sample only.)'); return go(k.id ? 'cardPage' : k.back || 'bills');
     }
     case 'stmtPick': {
@@ -4191,6 +4245,7 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).

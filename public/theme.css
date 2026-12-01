@@ -553,3 +553,7 @@ button.flrow { cursor: pointer; }
   .flprint .flph { break-after: avoid; }
 }
 .wkdates { display: block; font-weight: 400; }
+/* Which card should I use? (Phase 15): − 8 months + */
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+.stepper .btn2 { flex: 0 0 auto; width: 3.6rem; min-height: var(--tap); font-size: var(--text-xl); padding: 0; }
+.stepper strong { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--text-lg); }

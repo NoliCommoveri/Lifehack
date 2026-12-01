@@ -6,7 +6,8 @@
 // A card (table 'accounts', kind 'card'). Its payment shows with the bills, so it's never typed twice:
 //   { kind: 'card', name, last4, apr, promoApr, promoEnds, dueDay (1-28 | -1), minPayment,
 //     plannedPayment, nextDue, notes, statementName, limit (credit limit, dollars, optional),
-//     payments: [{ due, paidOn, amount }] }
+//     payments: [{ due, paidOn, amount }], and (Phase 15, all optional) cashBack (%), storeName and
+//     storePct (one store discount), closeDay (the statement's closing day, 1-28 | -1) }
 // A payment made by check (session 3a) also keeps `check`: the id of its record in 'checks', so
 // the check is never typed twice, and cancelling the check puts the bill back to Due.
 // A payment marked paid from "Payment found" (session 6b) keeps `tx`: the bank charge it was
@@ -17,6 +18,7 @@
 // the payments, never stored. Marking paid adds a payment and moves nextDue forward.
 import { addDays, daysBetween, parseISO, toISO, daysInMonth } from './dates.js';
 import { nextAfter } from './recurrence.js';
+import { cleanRewards } from './whichcard.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
 const USD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -101,12 +103,16 @@ export function cleanCard(c, today) {
   if (planned != null && !(planned >= 0 && planned < 100000)) return { error: 'Type what you plan to pay, or leave it empty.' };
   const limit = String(c.limit ?? '') === '' ? null : money(c.limit);
   if (limit != null && !(limit > 0 && limit < 1000000)) return { error: 'Type the credit limit in dollars, like 5000, or leave it empty.' };
+  // Rewards and the statement's closing day (Phase 15, Which card should I use?), all optional.
+  const rw = cleanRewards(c);
+  if (rw.error) return { error: rw.error };
   // A new due day moves the next due date; otherwise it stays where Mark paid put it.
   const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
     kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '', ...(hasPromo ? { promoKind, promoFor } : {}),
-    dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
+    dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue,
+    ...(rw.cashBack != null ? { cashBack: rw.cashBack } : {}), ...(rw.storeName ? { storeName: rw.storeName, storePct: rw.storePct } : {}), ...(rw.closeDay != null ? { closeDay: rw.closeDay } : {}), notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
 
