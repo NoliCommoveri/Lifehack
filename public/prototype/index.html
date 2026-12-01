@@ -6848,7 +6848,7 @@ const bankCore = (() => {
     return acct.balance < 0 || CARD_WORDS.test(`${acct.name} ${acct.org}`) ? 'card' : 'bank';
   }
   const last4Of = (name) => /(\d{4})\)?\s*$/.exec(String(name || ''))?.[1] || '';
-  // A character the bank's name lost on the way (a ® shows as "��"; Jen, Nov 29) is left out.
+  // A character the bank's name lost on the way (a ® shows as "\uFFFD\uFFFD"; Jen, Nov 29) is left out.
   const clean = (v) => String(v ?? '').replace(/\uFFFD+/g, '').replace(/\s{2,}/g, ' ').trim();
   const TAIL4 = /\s*\(?(?:x+|\.+|•+|\*+)?(\d{4})\)?\s*$/i;
   // The bank's own name for an account: "Regions Checking ••1234". The last 4 numbers show once,

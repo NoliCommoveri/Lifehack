@@ -25,7 +25,7 @@ const core = ['js/config.js', 'js/core/dates.js', 'js/core/bible.js', 'js/core/c
   .map((f) => `// ---- ${f} ----\n${inline(f)}`).join('\n');
 // Core files whose names clash with others: each in its own box, used as box.name (bank.cleanDescription).
 const boxed = [['js/core/bank.js', 'bankCore']].map(([f, as]) => {
-  const src = inline(f);
+  const src = inline(f).replace(/\uFFFD/g, '\\uFFFD'); // a lost-character mark in a comment, kept as text
   return `// ---- ${f} (as ${as}) ----\nconst ${as} = (() => {\n${src.split('\n').map((l) => '  ' + l).join('\n')}\n  return { ${named[f.split('/').pop()].join(', ')} };\n})();`;
 }).join('\n');
 // Everything is built into one scope: a name declared twice would quietly use the wrong one
