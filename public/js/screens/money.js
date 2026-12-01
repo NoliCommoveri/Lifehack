@@ -12,7 +12,7 @@ import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
 import { secondTitheNow, titheStillToMove, firstTitheLeft } from './tithes.js';
-import { needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
+import { fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
 import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
 import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
@@ -128,6 +128,10 @@ function glanceHtml(periods) {
     ${b?.note ? `<div class="note">${esc(b.note)}</div>` : ''}${b?.unmatched ? `<button class="note" data-act="go" data-to="balances" style="border:0;width:100%;text-align:left;font:inherit;cursor:pointer">${b.unmatched} new account${b.unmatched === 1 ? '' : 's'} to set up</button>` : ''}</section>`;
 }
 export function moneyHtml() {
+  // Her bank's lines (In the bank, Owed on cards, To spend) need her bank's latest check. Ask for
+  // it here, every time Money draws: the glance card used to ask only when it had nothing else to
+  // show, so on a fresh start they stayed off until she opened Balances or Tithes (Jen, Dec 1).
+  if (bankHere()) fetchBank();
   st.billHints = billHintsFor(payList());
   const s = st.settings.pay, periods = accountPeriods(false);
   const nb = (st.bills || []).length, nc = (st.cards || []).length, second = secondTitheNow();
