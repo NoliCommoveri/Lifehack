@@ -210,6 +210,26 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const a = await sect(app), q = await sect(pr); const pick = (t) => t.split('\n').filter((l) => /Cash back|Store discount|Statement closes|^1%|On the 7th/.test(l)).join(' | '); checked++; console.log(pick(a) && pick(a) === pick(q) ? `✓ Discover's page: ${pick(a)}` : `✗ Discover's page: app "${pick(a)}" / prototype "${pick(q)}"`); if (pick(a) !== pick(q)) diffs++; }
   await tap('[data-act="cardEdit"]');
   { const box = (h) => norm(h).match(/<section class="card stack"><p class="label">Rewards \(optional\)<\/p>.*?Buying just after it closes gives you the most time to pay\.<\/p><\/section>/)?.[0]; const a = await snap(app), q = await snap(pr); checked++; console.log(box(a.main) && box(a.main) === box(q.main) ? "✓ Discover's form: Rewards and Statement closes" : `✗ Discover's form:\n   app:   ${box(a.main)}\n   proto: ${box(q.main)}`); if (!(box(a.main) && box(a.main) === box(q.main))) diffs++; await app.screenshot({ path: `${SHOTS}/cardform-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/cardform-proto.png`, fullPage: true }); }
+  // ---- Today: the car reminder (Done and Not now side by side) and a warranty ending (one OK) (Jen, Dec 1) ----
+  await app.evaluate(async () => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const car = await import('/js/screens/car.js');
+    const pur = await import('/js/screens/purchases.js'); const pc = await import('/js/core/purchases.js'); const cc = await import('/js/core/car.js');
+    await store.put('cars', { ...cc.emptyCar(), name: 'My Corolla', year: '2019', make: 'Toyota', model: 'Corolla' }, { id: 'car1' });
+    await store.put('car_service', { car: 'car1', what: ['Oil change', 'Tire rotation'], on: '2026-06-08', miles: 78900, where: { text: 'Jiffy Lube' }, cost: 0, env: '', file: null, note: '' }, { id: 'svc1' });
+    await store.put('car_reminders', { car: 'car1', what: 'Oil change', months: 6, from: '2025-12-05', notice: 7, push: true, snoozedTo: '', stopped: false }, { id: 'rem1' });
+    await store.put('purchases', pc.cleanPurchase({ ...pc.emptyPurchase(), what: 'Dishwasher', kind: 'Appliance', bought: '2024-12-28', warranty: { months: 24 } }, '2026-12-04').purchase, { id: 'bp2' });
+    await car.loadCars(); await pur.loadPurchases(); ui.render();
+  });
+  await goWork('today');
+  const todayCard = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
+  for (const [name, act] of [['Today: Oil change, Done and Not now side by side', 'carRemDone'], ['Today: dishwasher warranty, one OK', 'buyTold']]) {
+    const a = norm(await todayCard(app, act)), q = norm(await todayCard(pr, act)); checked++;
+    const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 600)}\n   proto: ${q.slice(0, 600)}`); if (!ok) diffs++;
+  }
+  { const sideBy = await app.evaluate(() => { const b = [...document.querySelectorAll('#app main .pair button')]; return b.length === 2 && b[0].getBoundingClientRect().top === b[1].getBoundingClientRect().top; }); checked++; console.log(sideBy ? '✓ Done and Not now on one line at phone width' : '✗ Done and Not now are not on one line'); if (!sideBy) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
+  await tap('[data-act="buyTold"]');
+  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
   console.log(`\n${checked} checks, ${diffs} with differences`);
   await b.close();
 })();

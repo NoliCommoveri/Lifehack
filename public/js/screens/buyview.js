@@ -30,11 +30,11 @@ const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
 
 // ---------- More's tile line and Today ----------
 export const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
-// Today: a warranty ending in the next 30 days, once each, with OK and No thanks (at most 2).
+// Today: a warranty ending in the next 30 days, once each, with one OK (at most 2).
 export function buyTodayHtml(io) {
   return pc.endingSoon(io.purchases(), io.today()).slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="buyOpen" data-id="${escB(x.id)}"><strong>${escB(pc.endingText(x))}</strong><div class="small" style="font-weight:400">Anything you’d like looked at before then?</div></button>
-    ${io.canEdit() ? `<div class="acts"><button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button><button class="btn2" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">No thanks</button></div>` : ''}</section>`).join('');
+    ${io.canEdit() ? `<button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button>` : ''}</section>`).join('');
 }
 
 // ---------- the Big purchases page ----------

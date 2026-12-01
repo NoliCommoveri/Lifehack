@@ -791,7 +791,7 @@ function itemHtml(it) {
     } else if (it.status === 'planned') {
       // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens Reschedule and Cancel it.
       status = `<div class="acts3"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="itemChange" data-id="${id}" aria-expanded="${st.changing === id}">Change</button><button class="btn2" data-act="note" data-id="${id}">Note</button></div>
-        ${st.changing === id ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
+        ${st.changing === id ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${id}">Re&shy;schedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
     } else {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
@@ -828,7 +828,7 @@ function ownItemHtml(it) {
       ${repeats ? '<p class="small muted" style="margin:0">Only this one moves. The rest stay as they are.</p>' : ''}
       <div class="row"><button class="btn" data-act="ownMove" data-id="${o.id}" data-d="${it.iso}">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
   else acts = `<div class="acts3"><button class="btn" data-act="ownDone" data-id="${o.id}" data-d="${it.iso}">Done</button><button class="btn2" data-act="itemChange" data-id="${key}" aria-expanded="${st.changing === key}">Change</button><button class="btn2" data-act="note">Note</button></div>
-      ${st.changing === key ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${key}">Reschedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
+      ${st.changing === key ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${key}">Re&shy;schedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
       ${repeats ? `<button class="btn2" data-act="ownStop" data-id="${o.id}" data-d="${it.iso}">Stop repeating</button>` : ''}` : ''}`;
   return `<div class="item"><div class="when">${esc(it.time ? t12(it.time) : 'All day')}</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${acts}</div>`;
 }

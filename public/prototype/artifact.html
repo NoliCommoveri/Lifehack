@@ -563,6 +563,12 @@ button.flrow { cursor: pointer; }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 .stepper .btn2 { flex: 0 0 auto; width: 3.6rem; min-height: var(--tap); font-size: var(--text-xl); padding: 0; }
 .stepper strong { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: var(--text-lg); }
+/* Two choices side by side at every width (Today's car reminder: Done and Not now). */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.pair .btn, .pair .btn2 { padding: 0 0.4rem; white-space: nowrap; }
+/* Change's Reschedule, Cancel it and Edit details: a word that doesn't fit goes to a second line
+   (Re-schedule, Edit / details) instead of spilling out of its button (Jen, Dec 1). */
+.acts3.wrap > button { white-space: normal; line-height: 1.15; padding: 0.3rem 0.3rem; hyphens: manual; overflow-wrap: normal; }
 
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
@@ -6768,7 +6774,7 @@ function carTodayHtml(cx) {
   const many = cx.live.length > 1;
   return due.map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="carRemOpen" data-id="${escC(x.id)}"><strong>${escC(x.rem.what)}</strong>${many ? ` · ${escC(carById(cx, x.rem.car)?.data.name || '')}` : ''}<div class="small${x.days < 0 ? ' bad' : ''}" style="font-weight:400">${escC(cc.dueText(x))}</div></button>
-    ${cx.canEdit ? `<div class="acts"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
+    ${cx.canEdit ? `<div class="pair"><button class="btn" data-act="carRemDone" data-id="${escC(x.id)}">Done</button><button class="btn2" data-act="carSnooze" data-id="${escC(x.id)}">Not now</button></div>` : ''}</section>`).join('');
 }
 // Due on a day, for the calendar's day list, week and Coming up.
 const carDueOn = (cx, iso) => cc.dueOnDay(cx.onList, iso);
@@ -6916,14 +6922,15 @@ function svcEditHtml(io) {
   const appt = f.apptId ? (io.appts ? io.appts() : []).find((a) => a.id === f.apptId) : null;
   return `<main class="screen">${car && cx.cars.length > 1 ? `<p class="muted" style="margin:0">${escC(car.data.name)}</p>` : ''}
     ${f.apptId && !f.id ? `<p class="ok" style="margin:0">From your appointment${appt ? ` on ${escC(mdy(appt.date))}` : ''}. Add the miles, the cost and the receipt if you have them.</p>` : ''}
-    <section class="card stack"><p class="label" style="margin:0">What was done?</p>
-      <div class="chips">${whats.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="${f.what.includes(w)}">${escC(w)}</button>`).join('')}</div>
-      <div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div></section>
+    <section class="card stack"><label class="stack"><span class="label">What was done?</span>
+      <select class="input" data-svcsel="what" aria-label="What was done?"><option value="">${f.what.length ? 'Add another' : 'Pick one'}</option>${whats.filter((w) => !f.what.includes(w)).map((w) => `<option value="${escC(w)}">${escC(w)}</option>`).join('')}<option value="+">Something else…</option></select></label>
+      ${f.what.length ? `<div class="chips">${f.what.map((w) => `<button class="chip" data-act="svcWhat" data-v="${escC(w)}" aria-pressed="true" aria-label="Take off ${escC(w)}">${escC(w)} ✕</button>`).join('')}</div>` : ''}
+      ${f.ownOpen || f.own ? `<div class="row" style="flex-wrap:nowrap"><input class="input" data-svcf="own" value="${escC(f.own)}" placeholder="Something else" aria-label="Something else" autocomplete="off"><button class="btn2" style="flex:0 0 auto" data-act="svcWhatAdd">Add</button></div>` : ''}</section>
     <label class="stack"><span class="label">Done on</span><input class="input" type="date" data-svcf="on" value="${escC(f.on || t)}" max="${escC(t)}"><span class="muted small">Today unless you change it, for one done earlier.</span></label>
     <label class="stack"><span class="label">Miles (optional)</span><input class="input" data-svcf="miles" inputmode="numeric" value="${escC(f.miles)}" placeholder="${mi ? 'Last time: ' + escC(cc.milesText(mi.miles)) : 'From the dashboard, like 82410'}" autocomplete="off"></label>
     <section class="card stack"><p class="label" style="margin:0">Where? (optional)</p>
-      ${shopIds.length ? `<div class="chips">${shopIds.map((id) => `<button class="chip" data-act="svcShop" data-id="${escC(id)}" aria-pressed="${f.where?.contactId === id}">${escC(io.contactName(id))}</button>`).join('')}</div>` : ''}
-      <input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Or type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">
+      ${shopIds.length ? `<select class="input" data-svcsel="where" aria-label="Where?"><option value="">Pick a shop</option>${shopIds.map((id) => `<option value="${escC(id)}"${f.where?.contactId === id ? ' selected' : ''}>${escC(io.contactName(id))}</option>`).join('')}<option value="+"${!f.where && (f.typeShop || typed) ? ' selected' : ''}>Type a shop…</option></select>` : ''}
+      ${!shopIds.length || (!f.where && (f.typeShop || typed)) ? `<input class="input" data-svcf="whereText" value="${escC(f.whereText)}" placeholder="${shopIds.length ? 'Type the shop' : 'The shop, like Jiffy Lube on Lee Hwy'}" aria-label="The shop" autocomplete="off">` : ''}
       ${typed && !f.where ? `<button class="chip" data-act="svcKeepShop" aria-pressed="${!!f.keepShop}">Also add ${escC(typed)} to my contacts</button>` : ''}</section>
     <section class="card stack"><label class="stack"><span class="label">What it cost (optional)</span><input class="input" data-svcf="cost" inputmode="decimal" value="${escC(f.cost)}" placeholder="For example 49.99" autocomplete="off"></label>
       ${envs.length ? `<p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with"><button class="chip" data-act="svcEnv" data-e="" aria-pressed="${!env}">Card or bank</button>${envs.map((e) => `<button class="chip" data-act="svcEnv" data-e="${escC(e.id)}" aria-pressed="${env?.id === e.id}">${escC(e.name)}</button>`).join('')}</div>
@@ -7030,6 +7037,17 @@ function carInput(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
   if (s.carForm && ds.carf) { s.carForm[ds.carf] = t.value; return true; }
   if (s.carForm && ds.carins) { s.carForm.insurer[ds.carins] = t.value; return true; }
+  // Log service's two dropdowns: What was done? adds the one picked (Something else… opens a box),
+  // Where? picks a shop (Type a shop… opens a box) (Jen, Dec 1).
+  if (s.svcForm && ds.svcsel) {
+    const f = s.svcForm, v = t.value;
+    if (ds.svcsel === 'what') {
+      if (v === '+') { f.ownOpen = true; io.render(); globalThis.document?.querySelector('[data-svcf="own"]')?.focus(); return true; }
+      if (v && !f.what.includes(v)) f.what = [...f.what, v];
+    } else if (v === '+') { f.where = null; f.typeShop = true; io.render(); globalThis.document?.querySelector('[data-svcf="whereText"]')?.focus(); return true; }
+    else { f.where = v ? { contactId: v } : null; f.typeShop = false; f.whereText = ''; f.keepShop = false; }
+    io.render(); return true;
+  }
   if (s.svcForm && ds.svcf) {
     const f = s.svcForm, before = (f.whereText || '').trim();
     f[ds.svcf] = t.value;
@@ -7126,7 +7144,7 @@ async function carAct(act, d, io) {
     case 'svcNew': s.carId = d.car || s.carId; s.svcForm = newSvcForm(d.car || s.carId, io.today(), [], s.screen === 'carHistory' ? 'carHistory' : 'car'); s.carMsg = ''; io.go('carSvc'); return true;
     case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); s.carMsg = ''; io.go('carSvc'); return true; }
     case 'svcWhat': { const f = s.svcForm; f.what = f.what.includes(d.v) ? f.what.filter((w) => w !== d.v) : [...f.what, d.v]; io.render(); return true; }
-    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; io.render(); return true; }
+    case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; f.ownOpen = false; io.render(); return true; }
     case 'svcShop': { const f = s.svcForm; f.where = f.where?.contactId === d.id ? null : { contactId: d.id }; if (f.where) f.whereText = ''; io.render(); return true; }
     case 'svcKeepShop': s.svcForm.keepShop = !s.svcForm.keepShop; io.render(); return true;
     case 'svcEnv': s.svcForm.env = d.e || ''; io.render(); return true;
@@ -7338,11 +7356,11 @@ const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
 
 // ---------- More's tile line and Today ----------
 const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
-// Today: a warranty ending in the next 30 days, once each, with OK and No thanks (at most 2).
+// Today: a warranty ending in the next 30 days, once each, with one OK (at most 2).
 function buyTodayHtml(io) {
   return pc.endingSoon(io.purchases(), io.today()).slice(0, 2).map((x) => `<section class="card note stack" style="margin-top:0">
     <button class="plain" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit" data-act="buyOpen" data-id="${escB(x.id)}"><strong>${escB(pc.endingText(x))}</strong><div class="small" style="font-weight:400">Anything you’d like looked at before then?</div></button>
-    ${io.canEdit() ? `<div class="acts"><button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button><button class="btn2" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">No thanks</button></div>` : ''}</section>`).join('');
+    ${io.canEdit() ? `<button class="btn" data-act="buyTold" data-id="${escB(x.id)}" data-e="${escB(x.ends)}">OK</button>` : ''}</section>`).join('');
 }
 
 // ---------- the Big purchases page ----------
@@ -9058,7 +9076,7 @@ function itemHtml(it) {
     } else if (it.status === 'planned') {
       // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens Reschedule and Cancel it.
       status = `<div class="acts3"><button class="btn" data-act="mark" data-s="done" data-id="${id}">Done</button><button class="btn2" data-act="itemChange" data-id="${id}" aria-expanded="${st.changing === id}">Change</button><button class="btn2" data-act="note" data-id="${id}">Note</button></div>
-        ${st.changing === id ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${id}">Reschedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
+        ${st.changing === id ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${id}">Re&shy;schedule</button><button class="btn2" data-act="mark" data-s="cancelled" data-id="${id}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>` : ''}`;
     } else {
       status = `<div><span class="pill ${it.status === 'done' ? 'paid' : 'due'}">${it.status === 'done' ? 'Done' : 'Cancelled'}</span> <button class="link" data-act="mark" data-s="planned" data-id="${id}">Undo</button></div>`;
     }
@@ -9095,7 +9113,7 @@ function ownItemHtml(it) {
       ${repeats ? '<p class="small muted" style="margin:0">Only this one moves. The rest stay as they are.</p>' : ''}
       <div class="row"><button class="btn" data-act="ownMove" data-id="${o.id}" data-d="${it.iso}">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
   else acts = `<div class="acts3"><button class="btn" data-act="ownDone" data-id="${o.id}" data-d="${it.iso}">Done</button><button class="btn2" data-act="itemChange" data-id="${key}" aria-expanded="${st.changing === key}">Change</button><button class="btn2" data-act="note">Note</button></div>
-      ${st.changing === key ? `<div class="acts3"><button class="btn2" data-act="moveStart" data-id="${key}">Reschedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
+      ${st.changing === key ? `<div class="acts3 wrap"><button class="btn2" data-act="moveStart" data-id="${key}">Re&shy;schedule</button><button class="btn2" data-act="ownSkip" data-id="${o.id}" data-d="${it.iso}">Cancel it</button><button class="btn2" data-act="editDetails">Edit details</button></div>
       ${repeats ? `<button class="btn2" data-act="ownStop" data-id="${o.id}" data-d="${it.iso}">Stop repeating</button>` : ''}` : ''}`;
   return `<div class="item"><div class="when">${esc(it.time ? t12(it.time) : 'All day')}</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${acts}</div>`;
 }

@@ -69,7 +69,7 @@ function itemBlockHtml(o) {
       <div class="row"><button class="btn" data-act="moveSave">Move it</button><button class="btn2" data-act="moveCancel">Cancel</button></div></div>`;
   } else if (o.status === 'planned') {
     status = !canEdit() ? '' : `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${o.date}">Done</button><button class="btn2" data-act="occChange" data-k="${esc(k)}" aria-expanded="${st.changeKey === k}">Change</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Note</button></div>
-      ${st.changeKey === k ? `<div class="acts3"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${o.date}">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${o.date}">Cancel it</button><button class="btn2" data-act="editEvent" data-id="${id}" data-d="${o.date}">Edit details</button></div>
+      ${st.changeKey === k ? `<div class="acts3 wrap"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${o.date}">Re&shy;schedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${o.date}">Cancel it</button><button class="btn2" data-act="editEvent" data-id="${id}" data-d="${o.date}">Edit details</button></div>
       ${o.repeats ? `<button class="btn2" data-act="occStop" data-id="${id}" data-d="${o.date}">Stop repeating</button>` : ''}` : ''}`;
   } else {
     status = `<div><span class="pill paid">Done</span>${canEdit() ? ` <button class="link" data-act="occPlanned" data-id="${id}" data-d="${o.date}">Undo</button>` : ''}</div>`;
