@@ -32,6 +32,7 @@ Jen went through every screen of the prototype next to the app and picked which 
 - **Lab reports:** **Share** next to Print, on phones that can share files (email, Messages, Drive).
 - **Contacts:** each one folded to its name; a tap shows Call, Text, Email, Directions and her links right in the list, with **More about …** for the rest.
 - **Checks:** a check is only taken off as cleared by a bank line that looks like a check (it says check, or has no words). A $120 online transfer no longer clears her $120 check, and one cleared that way before goes back to not taken out.
+- **Card deals:** a card's special rate asks **What kind of deal is it?** (the rate until then, or **No interest if paid in full by then**) and **What does it cover?** (new purchases, a balance moved over, or both). Payoff counts the interest that comes back if a no-interest deal isn't paid in full, and Best card for this skips a deal that only covers moved balances.
 - **Smaller wording:** the Health line says "the ranges printed on your reports"; Time off says "every 2 weeks on Friday".
 
 ### Phase 0 (foundations)

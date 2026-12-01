@@ -88,6 +88,11 @@ export function cleanCard(c, today) {
   const promoApr = hasPromo ? money(c.promoApr || 0) : null;
   if (hasPromo && !(promoApr >= 0 && promoApr < 100)) return { error: 'Type the special rate, like 0.' };
   if (hasPromo && !isDate(c.promoEnds)) return { error: 'Pick the day the special rate ends.' };
+  // The deal's kind (Jen, Dec 1): a plain 0% until the date ('plain'), or "no interest if paid in
+  // full by" the date ('deferred': store cards; if any is left, all the interest comes back). And
+  // what it covers: new purchases, a balance she moved over, or both.
+  const promoKind = c.promoKind === 'deferred' ? 'deferred' : 'plain';
+  const promoFor = ['purchases', 'transfers', 'both'].includes(c.promoFor) ? c.promoFor : 'purchases';
   const dueDay = Number(c.dueDay);
   if (!(dueDay === -1 || (dueDay >= 1 && dueDay <= 28))) return { error: 'Pick the day the payment is due each month.' };
   const minPayment = money(c.minPayment);
@@ -100,7 +105,7 @@ export function cleanCard(c, today) {
   const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
-    kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '',
+    kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '', ...(hasPromo ? { promoKind, promoFor } : {}),
     dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
@@ -303,28 +308,51 @@ export function payoffPlan(balance, card, months, startISO) {
   for (let i = 1; i <= months; i++) {
     const date = addMonths(startISO, i);
     const promo = card.promoApr != null && card.promoEnds && date <= card.promoEnds;
-    rates.push({ date, apr: promo ? card.promoApr : card.apr || 0 });
+    rates.push({ date, apr: promo ? card.promoApr : card.apr || 0, promo });
   }
-  // Balance after n months is B·G − P·S, linear in P; solve for 0.
+  // "No interest if paid in full by" (Jen, Dec 1): if any is left when the deal ends, the card
+  // charges the interest of every month before, at its regular rate. That lands at the end of the
+  // deal, so the even payment that pays it all off is found again with it (a few rounds settle it).
+  const deferred = card.promoKind === 'deferred' && card.promoApr != null && !!card.promoEnds;
+  const lastPromo = rates.reduce((k, r, i) => (r.promo ? i : k), -1);
+  const run = (payment, backAt) => {
+    let bal = balance, interest = 0, promoLeft = null, back = 0, owedAtRate = 0;
+    const schedule = [];
+    rates.forEach((r, i) => {
+      const int = bal * (r.apr / 1200);
+      if (r.promo) owedAtRate += bal * ((card.apr || 0) / 1200);
+      interest += int; bal = bal + int - payment;
+      if (i === lastPromo) {
+        promoLeft = round2(Math.max(0, bal));
+        if (deferred && backAt && bal > 0.005) { back = owedAtRate; interest += back; bal += back; }
+      }
+      schedule.push({ month: i + 1, date: r.date, rate: r.apr, interest: round2(int), balance: round2(Math.max(0, bal)) });
+    });
+    return { bal, interest, promoLeft, back, schedule };
+  };
+  // Balance after n months is B·G − P·S (+ the interest that comes back, grown after it lands); solve for 0.
   let G = 1, S = 0;
   for (const r of rates) { const f = 1 + r.apr / 1200; G *= f; S = S * f + 1; }
-  const payment = (balance * G) / S;
-  const schedule = [];
-  let bal = balance, interest = 0, promoLeft = null;
-  rates.forEach((r, i) => {
-    const int = bal * (r.apr / 1200);
-    interest += int; bal = bal + int - payment;
-    schedule.push({ month: i + 1, date: r.date, rate: r.apr, interest: round2(int), balance: round2(Math.max(0, bal)) });
-    if (promoLeft == null && card.promoEnds && r.date <= card.promoEnds && rates[i + 1] && rates[i + 1].date > card.promoEnds) promoLeft = round2(Math.max(0, bal));
-  });
-  return { payment: round2(payment), interest: round2(interest), doneOn: rates[rates.length - 1].date, promoLeft, schedule };
+  let payment = (balance * G) / S;
+  if (deferred && lastPromo >= 0 && lastPromo < rates.length - 1) {
+    const after = rates.slice(lastPromo + 1).reduce((g, r) => g * (1 + r.apr / 1200), 1);
+    for (let k = 0; k < 8; k++) {
+      const { back } = run(payment, true);
+      const next = (balance * G + back * after) / S;
+      if (Math.abs(next - payment) < 0.005) { payment = next; break; }
+      payment = next;
+    }
+  }
+  const r = run(payment, true);
+  return { payment: round2(payment), interest: round2(r.interest), doneOn: rates[rates.length - 1].date, promoLeft: lastPromo >= 0 && lastPromo < rates.length - 1 ? r.promoLeft : null, backInterest: round2(r.back), schedule: r.schedule };
 }
 
 // Which card for a planned purchase: least interest over the months she picks, then the lower
 // rate. Returns [{ id, card, plan, covered (the special rate lasts until it's paid off) }].
 export function rankCards(cards, amount, months, startISO) {
   return cards.map((r) => {
-    const card = r.data || r, plan = payoffPlan(amount, card, months, startISO);
+    // A deal only for a balance she moved over doesn't help a new purchase (Jen, Dec 1).
+    const own = r.data || r, card = own.promoFor === 'transfers' ? { ...own, promoApr: null, promoEnds: '' } : own, plan = payoffPlan(amount, card, months, startISO);
     const covered = card.promoApr != null && !!card.promoEnds && plan.doneOn <= card.promoEnds;
     return { id: r.id, card, plan, covered };
   }).sort((a, b) => a.plan.interest - b.plan.interest || (a.card.apr || 0) - (b.card.apr || 0) || a.card.name.localeCompare(b.card.name));
@@ -332,14 +360,16 @@ export function rankCards(cards, amount, months, startISO) {
 
 const pct = (n) => `${Number(n).toString()}%`;
 const monthYear = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
-export const rateText = (c) => (c.promoApr != null && c.promoEnds ? `${pct(c.promoApr)} until ${monthYear(c.promoEnds)}, then ${pct(c.apr)}` : pct(c.apr));
+export const rateText = (c) => (c.promoApr != null && c.promoEnds ? `${c.promoKind === 'deferred' ? `No interest if paid in full by ${monthYear(c.promoEnds)}` : `${pct(c.promoApr)} until ${monthYear(c.promoEnds)}`}, then ${pct(c.apr)}` : pct(c.apr));
 
 // "Store card: 0% until March 2027, and you pay it off before then."
 export function bestText(ranked, today) {
   const b = ranked[0];
   if (!b) return '';
   const promoLive = (c) => c.promoApr != null && c.promoEnds && c.promoEnds >= today;
-  if (b.covered && promoLive(b.card)) return `${b.card.name}: ${pct(b.card.promoApr)} until ${monthYear(b.card.promoEnds)}, and you pay it off before then.`;
+  if (b.covered && promoLive(b.card)) return b.card.promoKind === 'deferred'
+    ? `${b.card.name}: no interest if it's paid in full by ${monthYear(b.card.promoEnds)}, and your plan does that. If any is left then, all the interest comes back.`
+    : `${b.card.name}: ${pct(b.card.promoApr)} until ${monthYear(b.card.promoEnds)}, and you pay it off before then.`;
   if (ranked.length === 1) return `${b.card.name}: your only card here.`;
   if (promoLive(b.card)) return `${b.card.name}: the least interest, even after its ${pct(b.card.promoApr)} ends in ${monthYear(b.card.promoEnds)}.`;
   const promoOther = ranked.slice(1).find((r) => promoLive(r.card) && !r.covered);

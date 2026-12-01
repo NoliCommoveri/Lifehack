@@ -3225,6 +3225,11 @@ function cleanCard(c, today) {
   const promoApr = hasPromo ? money(c.promoApr || 0) : null;
   if (hasPromo && !(promoApr >= 0 && promoApr < 100)) return { error: 'Type the special rate, like 0.' };
   if (hasPromo && !isDate(c.promoEnds)) return { error: 'Pick the day the special rate ends.' };
+  // The deal's kind (Jen, Dec 1): a plain 0% until the date ('plain'), or "no interest if paid in
+  // full by" the date ('deferred': store cards; if any is left, all the interest comes back). And
+  // what it covers: new purchases, a balance she moved over, or both.
+  const promoKind = c.promoKind === 'deferred' ? 'deferred' : 'plain';
+  const promoFor = ['purchases', 'transfers', 'both'].includes(c.promoFor) ? c.promoFor : 'purchases';
   const dueDay = Number(c.dueDay);
   if (!(dueDay === -1 || (dueDay >= 1 && dueDay <= 28))) return { error: 'Pick the day the payment is due each month.' };
   const minPayment = money(c.minPayment);
@@ -3237,7 +3242,7 @@ function cleanCard(c, today) {
   const nextDue = isDate(c.nextDue) && Number(c.nextDue.slice(8)) === (dueDay === -1 ? daysInMonth(+c.nextDue.slice(0, 4), +c.nextDue.slice(5, 7)) : dueDay)
     ? c.nextDue : nextOnDay(today, dueDay);
   return { record: {
-    kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '',
+    kind: 'card', name, last4, apr, promoApr: hasPromo ? promoApr : null, promoEnds: hasPromo ? c.promoEnds : '', ...(hasPromo ? { promoKind, promoFor } : {}),
     dueDay, minPayment, plannedPayment: planned, ...(limit != null ? { limit } : {}), nextDue, notes: text(c.notes, 300), statementName: text(c.statementName, 40), payments: cleanPayments(c.payments),
   } };
 }
@@ -3440,28 +3445,51 @@ function payoffPlan(balance, card, months, startISO) {
   for (let i = 1; i <= months; i++) {
     const date = addMonths(startISO, i);
     const promo = card.promoApr != null && card.promoEnds && date <= card.promoEnds;
-    rates.push({ date, apr: promo ? card.promoApr : card.apr || 0 });
+    rates.push({ date, apr: promo ? card.promoApr : card.apr || 0, promo });
   }
-  // Balance after n months is B·G − P·S, linear in P; solve for 0.
+  // "No interest if paid in full by" (Jen, Dec 1): if any is left when the deal ends, the card
+  // charges the interest of every month before, at its regular rate. That lands at the end of the
+  // deal, so the even payment that pays it all off is found again with it (a few rounds settle it).
+  const deferred = card.promoKind === 'deferred' && card.promoApr != null && !!card.promoEnds;
+  const lastPromo = rates.reduce((k, r, i) => (r.promo ? i : k), -1);
+  const run = (payment, backAt) => {
+    let bal = balance, interest = 0, promoLeft = null, back = 0, owedAtRate = 0;
+    const schedule = [];
+    rates.forEach((r, i) => {
+      const int = bal * (r.apr / 1200);
+      if (r.promo) owedAtRate += bal * ((card.apr || 0) / 1200);
+      interest += int; bal = bal + int - payment;
+      if (i === lastPromo) {
+        promoLeft = round2(Math.max(0, bal));
+        if (deferred && backAt && bal > 0.005) { back = owedAtRate; interest += back; bal += back; }
+      }
+      schedule.push({ month: i + 1, date: r.date, rate: r.apr, interest: round2(int), balance: round2(Math.max(0, bal)) });
+    });
+    return { bal, interest, promoLeft, back, schedule };
+  };
+  // Balance after n months is B·G − P·S (+ the interest that comes back, grown after it lands); solve for 0.
   let G = 1, S = 0;
   for (const r of rates) { const f = 1 + r.apr / 1200; G *= f; S = S * f + 1; }
-  const payment = (balance * G) / S;
-  const schedule = [];
-  let bal = balance, interest = 0, promoLeft = null;
-  rates.forEach((r, i) => {
-    const int = bal * (r.apr / 1200);
-    interest += int; bal = bal + int - payment;
-    schedule.push({ month: i + 1, date: r.date, rate: r.apr, interest: round2(int), balance: round2(Math.max(0, bal)) });
-    if (promoLeft == null && card.promoEnds && r.date <= card.promoEnds && rates[i + 1] && rates[i + 1].date > card.promoEnds) promoLeft = round2(Math.max(0, bal));
-  });
-  return { payment: round2(payment), interest: round2(interest), doneOn: rates[rates.length - 1].date, promoLeft, schedule };
+  let payment = (balance * G) / S;
+  if (deferred && lastPromo >= 0 && lastPromo < rates.length - 1) {
+    const after = rates.slice(lastPromo + 1).reduce((g, r) => g * (1 + r.apr / 1200), 1);
+    for (let k = 0; k < 8; k++) {
+      const { back } = run(payment, true);
+      const next = (balance * G + back * after) / S;
+      if (Math.abs(next - payment) < 0.005) { payment = next; break; }
+      payment = next;
+    }
+  }
+  const r = run(payment, true);
+  return { payment: round2(payment), interest: round2(r.interest), doneOn: rates[rates.length - 1].date, promoLeft: lastPromo >= 0 && lastPromo < rates.length - 1 ? r.promoLeft : null, backInterest: round2(r.back), schedule: r.schedule };
 }
 
 // Which card for a planned purchase: least interest over the months she picks, then the lower
 // rate. Returns [{ id, card, plan, covered (the special rate lasts until it's paid off) }].
 function rankCards(cards, amount, months, startISO) {
   return cards.map((r) => {
-    const card = r.data || r, plan = payoffPlan(amount, card, months, startISO);
+    // A deal only for a balance she moved over doesn't help a new purchase (Jen, Dec 1).
+    const own = r.data || r, card = own.promoFor === 'transfers' ? { ...own, promoApr: null, promoEnds: '' } : own, plan = payoffPlan(amount, card, months, startISO);
     const covered = card.promoApr != null && !!card.promoEnds && plan.doneOn <= card.promoEnds;
     return { id: r.id, card, plan, covered };
   }).sort((a, b) => a.plan.interest - b.plan.interest || (a.card.apr || 0) - (b.card.apr || 0) || a.card.name.localeCompare(b.card.name));
@@ -3469,14 +3497,16 @@ function rankCards(cards, amount, months, startISO) {
 
 const pct = (n) => `${Number(n).toString()}%`;
 const monthYear = (iso) => new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
-const rateText = (c) => (c.promoApr != null && c.promoEnds ? `${pct(c.promoApr)} until ${monthYear(c.promoEnds)}, then ${pct(c.apr)}` : pct(c.apr));
+const rateText = (c) => (c.promoApr != null && c.promoEnds ? `${c.promoKind === 'deferred' ? `No interest if paid in full by ${monthYear(c.promoEnds)}` : `${pct(c.promoApr)} until ${monthYear(c.promoEnds)}`}, then ${pct(c.apr)}` : pct(c.apr));
 
 // "Store card: 0% until March 2027, and you pay it off before then."
 function bestText(ranked, today) {
   const b = ranked[0];
   if (!b) return '';
   const promoLive = (c) => c.promoApr != null && c.promoEnds && c.promoEnds >= today;
-  if (b.covered && promoLive(b.card)) return `${b.card.name}: ${pct(b.card.promoApr)} until ${monthYear(b.card.promoEnds)}, and you pay it off before then.`;
+  if (b.covered && promoLive(b.card)) return b.card.promoKind === 'deferred'
+    ? `${b.card.name}: no interest if it's paid in full by ${monthYear(b.card.promoEnds)}, and your plan does that. If any is left then, all the interest comes back.`
+    : `${b.card.name}: ${pct(b.card.promoApr)} until ${monthYear(b.card.promoEnds)}, and you pay it off before then.`;
   if (ranked.length === 1) return `${b.card.name}: your only card here.`;
   if (promoLive(b.card)) return `${b.card.name}: the least interest, even after its ${pct(b.card.promoApr)} ends in ${monthYear(b.card.promoEnds)}.`;
   const promoOther = ranked.slice(1).find((r) => promoLive(r.card) && !r.covered);
@@ -8682,7 +8712,13 @@ S.cardEdit = () => {
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Card name</span><input class="input" id="kName" value="${esc(c.name)}" placeholder="For example Discover"></label><label class="stack" style="max-width:8rem"><span class="label">Last 4 numbers</span><input class="input" id="kLast4" inputmode="numeric" maxlength="4" value="${esc(c.last4 || '')}"></label></div>
     <label class="stack"><span class="label">Interest rate (APR %)</span><input class="input" inputmode="decimal" value="${c.apr ?? ''}" placeholder="For example 24.99"></label>
     <section class="card stack"><p class="label">A special rate (optional)</p><p class="small muted" style="margin:0">e.g. 0% for 12 months</p>
-      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Rate %</span><input class="input" inputmode="decimal" value="${c.promo ? '0' : ''}"></label><label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" value="${c.promo ? '2027-03-31' : ''}"></label></div></section>
+      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Rate %</span><input class="input" inputmode="decimal" value="${c.promo ? '0' : ''}"></label><label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" value="${c.promo ? '2027-03-31' : ''}"></label></div>
+      ${(() => { const chip = (k, v, label) => `<button class="chip" data-act="kPromoP" data-k="${k}" data-v="${v}" aria-pressed="${(c[k] || (k === 'promoKind' ? 'plain' : 'purchases')) === v}">${label}</button>`;
+        return `<p class="label" style="margin:0.4rem 0 0">What kind of deal is it?</p>
+      <div class="stack">${chip('promoKind', 'plain', 'The rate until then; regular interest only after')}${chip('promoKind', 'deferred', 'No interest if paid in full by then')}</div>
+      <p class="small muted" style="margin:0">Store cards (Home Depot, Lowe’s) are usually the second kind: if any is left on that day, they charge all the interest back to the day you bought it.</p>
+      <p class="label" style="margin:0.4rem 0 0">What does it cover?</p>
+      <div class="chips">${chip('promoFor', 'purchases', 'New purchases')}${chip('promoFor', 'transfers', 'A balance I moved over')}${chip('promoFor', 'both', 'Both')}</div>`; })()}</section>
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input"><option>The ${c.dueDay || 2}${[, 'st', 'nd', 'rd'][c.dueDay || 2] || 'th'}</option></select></section>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"></label>
@@ -8943,7 +8979,7 @@ S.ckPage = () => {
 
 // Payoff calculator and which card (sample cards), with the app's month-by-month math.
 // Her cards, named as on her bills and cards list (Jen, Dec 1: as the app). Kohl's has 0% until March.
-const CARDS = [{ id: 'd', name: 'Discover card', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa card', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: "Kohl's card", apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', rate: '0% until March 2027, then 29.99%' }];
+const CARDS = [{ id: 'd', name: 'Discover card', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa card', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: "Kohl's card", apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', promoKind: 'deferred', promoFor: 'purchases', rate: 'No interest if paid in full by March 2027, then 29.99%' }];
 // Session 3a: a card matched to her bank starts from what she really owes on it.
 const owedOn = (c) => { const b = st.bills.find((x) => x.card && x.name === withCard(c.name)), a = b && cardBank(b); return a && a.bal > 0 ? a.bal : null; };
 function payoffHtml() {
@@ -8961,7 +8997,7 @@ function payoffHtml() {
     <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
-    ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
+    ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, so they'd charge back about ${usd0(Math.round(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
     ${o.amt === 'owed' ? '' : `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>`}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
 }
@@ -10783,6 +10819,7 @@ root.addEventListener('click', (e) => {
     case 'lockSheet': return go('recoverEnter');
     case 'recover': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
     case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
+    case 'kPromoP': st.kdraft[d.k] = d.v; return render();
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
@@ -11148,7 +11185,7 @@ root.addEventListener('click', (e) => {
       }
       toast('Saved. (Sample only.)'); return go(x?.back || 'bills'); }
     case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
-    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
+    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
     case 'cardRelink': st.cardRelink = !st.cardRelink; return render();

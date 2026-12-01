@@ -1460,7 +1460,13 @@ S.cardEdit = () => {
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Card name</span><input class="input" id="kName" value="${esc(c.name)}" placeholder="For example Discover"></label><label class="stack" style="max-width:8rem"><span class="label">Last 4 numbers</span><input class="input" id="kLast4" inputmode="numeric" maxlength="4" value="${esc(c.last4 || '')}"></label></div>
     <label class="stack"><span class="label">Interest rate (APR %)</span><input class="input" inputmode="decimal" value="${c.apr ?? ''}" placeholder="For example 24.99"></label>
     <section class="card stack"><p class="label">A special rate (optional)</p><p class="small muted" style="margin:0">e.g. 0% for 12 months</p>
-      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Rate %</span><input class="input" inputmode="decimal" value="${c.promo ? '0' : ''}"></label><label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" value="${c.promo ? '2027-03-31' : ''}"></label></div></section>
+      <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Rate %</span><input class="input" inputmode="decimal" value="${c.promo ? '0' : ''}"></label><label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" value="${c.promo ? '2027-03-31' : ''}"></label></div>
+      ${(() => { const chip = (k, v, label) => `<button class="chip" data-act="kPromoP" data-k="${k}" data-v="${v}" aria-pressed="${(c[k] || (k === 'promoKind' ? 'plain' : 'purchases')) === v}">${label}</button>`;
+        return `<p class="label" style="margin:0.4rem 0 0">What kind of deal is it?</p>
+      <div class="stack">${chip('promoKind', 'plain', 'The rate until then; regular interest only after')}${chip('promoKind', 'deferred', 'No interest if paid in full by then')}</div>
+      <p class="small muted" style="margin:0">Store cards (Home Depot, Lowe’s) are usually the second kind: if any is left on that day, they charge all the interest back to the day you bought it.</p>
+      <p class="label" style="margin:0.4rem 0 0">What does it cover?</p>
+      <div class="chips">${chip('promoFor', 'purchases', 'New purchases')}${chip('promoFor', 'transfers', 'A balance I moved over')}${chip('promoFor', 'both', 'Both')}</div>`; })()}</section>
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input"><option>The ${c.dueDay || 2}${[, 'st', 'nd', 'rd'][c.dueDay || 2] || 'th'}</option></select></section>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:1"><span class="label">Minimum payment</span><input class="input" inputmode="decimal" value="${c.min ?? ''}"></label><label class="stack" style="flex:1"><span class="label">I plan to pay (optional)</span><input class="input" inputmode="decimal"></label></div>
     <label class="stack"><span class="label">Credit limit (optional)</span><input class="input" id="kLimit" inputmode="decimal" value="${c.limit ?? ''}" placeholder="For example 5000"></label>
@@ -1721,7 +1727,7 @@ S.ckPage = () => {
 
 // Payoff calculator and which card (sample cards), with the app's month-by-month math.
 // Her cards, named as on her bills and cards list (Jen, Dec 1: as the app). Kohl's has 0% until March.
-const CARDS = [{ id: 'd', name: 'Discover card', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa card', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: "Kohl's card", apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', rate: '0% until March 2027, then 29.99%' }];
+const CARDS = [{ id: 'd', name: 'Discover card', apr: 24.99, promoApr: null, promoEnds: '', rate: '24.99%' }, { id: 'v', name: 'Visa card', apr: 19.99, promoApr: null, promoEnds: '', rate: '19.99%' }, { id: 's', name: "Kohl's card", apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', promoKind: 'deferred', promoFor: 'purchases', rate: 'No interest if paid in full by March 2027, then 29.99%' }];
 // Session 3a: a card matched to her bank starts from what she really owes on it.
 const owedOn = (c) => { const b = st.bills.find((x) => x.card && x.name === withCard(c.name)), a = b && cardBank(b); return a && a.bal > 0 ? a.bal : null; };
 function payoffHtml() {
@@ -1739,7 +1745,7 @@ function payoffHtml() {
     <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
-    ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
+    ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, so they'd charge back about ${usd0(Math.round(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s 0% ends ${esc(shortDate(c.promoEnds))}. About ${usd0(Math.round(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
     ${o.amt === 'owed' ? '' : `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(bestText(ranked, TODAY))}</strong></div>`}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
 }
@@ -3561,6 +3567,7 @@ root.addEventListener('click', (e) => {
     case 'lockSheet': return go('recoverEnter');
     case 'recover': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
     case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
+    case 'kPromoP': st.kdraft[d.k] = d.v; return render();
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
@@ -3926,7 +3933,7 @@ root.addEventListener('click', (e) => {
       }
       toast('Saved. (Sample only.)'); return go(x?.back || 'bills'); }
     case 'cardNew': st.kdraft = { name: '', acct: 'b', back: d.back || 'bills' }; return go('cardEdit');
-    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
+    case 'cardEdit': { const b = st.bills.find((x) => x.id === d.id), c = CARDS.find((x) => b.name.startsWith(x.name)); st.kdraft = { id: b.id, promoKind: c?.promoKind, promoFor: c?.promoFor, name: c?.name || b.name.replace(/ card$/, ''), apr: c?.apr ?? b.apr, promo: c?.promoApr != null, min: b.amt, dueDay: Number(b.due.slice(8)), acct: b.acct, last4: b.last4 || '', limit: b.limit }; return go('cardEdit'); }
     // One card, one page (session 3a).
     case 'cardPage': st.cardId = d.id; st.cardRelink = false; st.cardBack = d.back || 'bills'; return go('cardPage');
     case 'cardRelink': st.cardRelink = !st.cardRelink; return render();

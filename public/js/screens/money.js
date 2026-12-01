@@ -424,9 +424,18 @@ function payoffHtml() {
     <div><strong>Pay it off in</strong><div class="chips" style="margin-top:0.4rem">${chips('months', [3, 6, 12, 18, 24].map((m) => [m, m + ' months']))}</div></div>
     <div class="kv total"><span>${usd2(p.payment)} a month</span><span class="small">paid off about ${esc(mdyShort(p.doneOn))}</span></div>
     <div class="kv"><span>Interest</span><span class="money">${usd2(p.interest)} total</span></div>
-    ${promoWarn ? `<div class="note" style="margin:0">${esc(c.name)}'s ${esc(c.promoApr)}% ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, and that gets charged interest.</div>` : ''}
+    ${promoWarn ? `<div class="note" style="margin:0">${c.promoKind === 'deferred' ? `${esc(c.name)}'s deal ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, so they'd charge back about ${esc(usd(p.backInterest || 0))} of interest from the day you bought it.` : `${esc(c.name)}'s ${esc(c.promoApr)}% ends ${esc(shortDay(c.promoEnds))}. About ${esc(usd(p.promoLeft || 0))} would be left then, and that gets charged interest.`}</div>` : ''}
     ${ranked.length && !useOwed ? `<div class="kv"><span>Best card for this</span><strong style="text-align:right">${esc(money.bestText(ranked, today()))}</strong></div>` : ''}
     <p class="muted small" style="margin:0">Estimates, not financial advice.</p></section>`;
+}
+// A special rate's two questions (Jen, Dec 1): what kind of deal, and what it covers.
+export function promoQuestionsHtml(d, act) {
+  const chip = (k, v, label) => `<button class="chip" data-act="${act}" data-k="${k}" data-v="${v}" aria-pressed="${(d[k] || (k === 'promoKind' ? 'plain' : 'purchases')) === v}">${label}</button>`;
+  return `<p class="label" style="margin:0.4rem 0 0">What kind of deal is it?</p>
+      <div class="stack">${chip('promoKind', 'plain', 'The rate until then; regular interest only after')}${chip('promoKind', 'deferred', 'No interest if paid in full by then')}</div>
+      <p class="small muted" style="margin:0">Store cards (Home Depot, Lowe’s) are usually the second kind: if any is left on that day, they charge all the interest back to the day you bought it.</p>
+      <p class="label" style="margin:0.4rem 0 0">What does it cover?</p>
+      <div class="chips">${chip('promoFor', 'purchases', 'New purchases')}${chip('promoFor', 'transfers', 'A balance I moved over')}${chip('promoFor', 'both', 'Both')}</div>`;
 }
 // ---- adding and changing bills and cards ----
 function accountPicker(field, value) {
@@ -462,7 +471,8 @@ export function cardEditHtml() {
     <div class="row" style="flex-wrap:nowrap">${field('name', 'Card name', 'placeholder="For example Discover"')}${field('last4', 'Last 4 numbers', 'inputmode="numeric" maxlength="4" style="max-width:8rem"')}</div>
     ${field('apr', 'Interest rate (APR %)', 'inputmode="decimal" placeholder="For example 24.99"')}
     <section class="card stack"><p class="label">A special rate (optional)</p><p class="small muted" style="margin:0">e.g. 0% for 12 months</p>
-      <div class="row" style="flex-wrap:nowrap">${field('promoApr', 'Rate %', 'inputmode="decimal" placeholder="0"')}<label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" data-kf="promoEnds" value="${esc(d.promoEnds)}" aria-label="Special rate ends"></label></div></section>
+      <div class="row" style="flex-wrap:nowrap">${field('promoApr', 'Rate %', 'inputmode="decimal" placeholder="0"')}<label class="stack" style="flex:2"><span class="label">Ends</span><input type="date" class="input" data-kf="promoEnds" value="${esc(d.promoEnds)}" aria-label="Special rate ends"></label></div>
+      ${promoQuestionsHtml(d, 'kPromo')}</section>
     <section class="card stack"><p class="label">Payment due each month on</p><select class="input" data-kf="dueDay" aria-label="Payment due day">${dayOpts}</select></section>
     <div class="row" style="flex-wrap:nowrap">${field('minPayment', 'Minimum payment', 'inputmode="decimal"')}${field('plannedPayment', 'I plan to pay (optional)', 'inputmode="decimal"')}</div>
     ${field('limit', 'Credit limit (optional)', 'inputmode="decimal" placeholder="For example 5000"')}
@@ -722,6 +732,7 @@ export async function moneyAction(act, b) {
     case 'bEvery': st.bdraft.every = Number(d.v); render(); return true;
     case 'bAcct': st.bdraft.accountId = d.v; render(); return true;
     case 'kAcct': st.kdraft.accountId = d.v; render(); return true;
+    case 'kPromo': st.kdraft[d.k] = d.v; render(); return true;
     case 'billSave': {
       const m = st.bdraft, back = m.back || 'bills', { record, error } = money.cleanBill(m);
       if (error) { set({ msg: error }); return true; }

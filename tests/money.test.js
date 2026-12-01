@@ -206,3 +206,24 @@ test('a due date that passed while she owed nothing moves to the next one, with 
   assert.equal(after.nextDue, '2027-03-03');
   assert.deepEqual(after.payments, []);
 });
+
+test('"no interest if paid in full by": if any is left, the interest of every month before comes back (Jen, Dec 1)', async () => {
+  const { payoffPlan, rankCards, cleanCard } = await import('../public/js/core/money.js');
+  const plain = { apr: 29.99, promoApr: 0, promoEnds: '2027-03-31', promoKind: 'plain' };
+  const deferred = { ...plain, promoKind: 'deferred' };
+  // Paid off inside the deal: no interest either way.
+  assert.equal(payoffPlan(700, deferred, 3, '2026-12-04').interest, 0);
+  assert.equal(payoffPlan(700, deferred, 3, '2026-12-04').backInterest, 0);
+  // Six months, deal ends after the 3rd: a plain 0% charges only months 4–6; deferred adds back months 1–3 at 29.99%.
+  const p = payoffPlan(700, plain, 6, '2026-12-04'), d = payoffPlan(700, deferred, 6, '2026-12-04');
+  assert.ok(d.backInterest > 30 && d.backInterest < 45, String(d.backInterest));
+  assert.ok(d.interest > p.interest + d.backInterest - 1, 'the back interest is counted');
+  assert.equal(d.schedule[d.schedule.length - 1].balance, 0, 'the even payment still pays it all off');
+  // A deal only for a moved balance doesn't help a new purchase.
+  const r = rankCards([{ id: 'k', data: { name: 'Store', apr: 29.99, promoApr: 0, promoEnds: '2027-12-31', promoFor: 'transfers' } }, { id: 'v', data: { name: 'Visa', apr: 19.99 } }], 700, 6, '2026-12-04');
+  assert.equal(r[0].id, 'v');
+  // The card form keeps both answers.
+  const c = cleanCard({ name: 'Home Depot', apr: 29.99, promoApr: 0, promoEnds: '2027-06-30', promoKind: 'deferred', promoFor: 'purchases', dueDay: 5, minPayment: 25 }, '2026-12-04').record;
+  assert.equal(c.promoKind, 'deferred'); assert.equal(c.promoFor, 'purchases');
+  assert.equal(cleanCard({ name: 'Visa', apr: 19.99, dueDay: 5, minPayment: 25 }, '2026-12-04').record.promoKind, undefined);
+});
