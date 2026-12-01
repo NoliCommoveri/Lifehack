@@ -224,7 +224,7 @@ test('Big purchases: add one small, More details, the price out of an envelope, 
   h = bv.buyEditHtml(io);
   assert.match(h, /Kind \(optional\)[\s\S]*Brand[\s\S]*From[\s\S]*Price[\s\S]*Paid with[\s\S]*Fridge fund[\s\S]*Maker’s warranty[\s\S]*Extended warranty[\s\S]*Photos[\s\S]*The manual[\s\S]*Tell me a month before/);
   Object.assign(st.buyForm, { what: 'Fridge', bought: T, from: 'Lowe’s', price: '849' });
-  await buyTap('buyPaid', { v: 'Fridge fund', e: 'e1' });
+  assert.ok(buy.buyTyped({ target: { dataset: { buysel: 'pay' }, value: 'e:e1' } }), 'Paid with is a dropdown (C3)');
   await buyTap('buyWarranty', { m: '12' });
   await buyTap('buySave');
   const r = st.purchases[0];

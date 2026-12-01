@@ -16,7 +16,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 8. **Insurance and tags link to her bills** (from the review): the car page shows her existing bills; it doesn't keep its own renewal reminders.
 9. **The car's page** (Jen, Nov 30, while C1 was built): **Coming up** stays full width; **Service history**, **About this car**, **Bills** and **Expenses** are tiles.
 
-**C1 built Nov 30 (version 0.37.0). C2 built Dec 1 (version 0.38.0). C3 planned Dec 1 (see "C3 in detail"), to be version 0.47.0.**
+**C1 built Nov 30 (version 0.37.0). C2 built Dec 1 (version 0.38.0). C3 built Dec 1 (version 0.47.0, see "C3 in detail").**
 
 ## What she'll be able to do
 
@@ -149,7 +149,7 @@ Encrypted and synced like her other records, one record per item so two phones n
 | --- | --- | --- |
 | **C1** (built, 0.37.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
 | **C2** (built, 0.38.0) | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
-| **C3** (planned Dec 1, see "C3 in detail") | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
+| **C3** (built, 0.47.0) | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
 
 Nothing for Jen to do but merge each pull request.
 
@@ -184,7 +184,9 @@ What C2 adds, screen by screen, and the choices made where the plan above left r
 - Calendar `events` made for the car have `car` and `carReminder` (a reminder id, or '' for "Just the car").
 - Expenses from a purchase: `{ purchase: id, date, title, kind: 'Big purchase', amount, env? }`.
 
-## C3 in detail (planned Dec 1)
+## C3 in detail (planned and built Dec 1)
+
+**As built (0.47.0):** everything below, with the three questions at the end built as planned. Charges that look like car work are offered both ways; an unanswered offer goes after 10 days; bank accounts count. The store name uses the bank's tidied name (bank.cleanDescription), and her own spelling when she's bought there before. Kept charges join Balances' one list of used charges (`heldNow`), and Today, Find it and Which of these was it? all read it.
 
 What C3 adds, screen by screen, and the choices made where sections 4 and 5 left room. Prototype first, then the app, in one pull request, version **0.47.0**. Only on her phones that check her banks (helper phones never see charges, as today); with no bank connection every screen looks as it does now.
 

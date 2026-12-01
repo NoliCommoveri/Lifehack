@@ -8,13 +8,15 @@
 //     from, price: number | '', paidWith: text, env: envelope id | '',
 //     warranty: { months } | { ends } | null (the maker's), plans: [{ id, company, number, phone, ends, cost }],
 //     photos: [{ id, kind, what: 'item' | 'receipt' | 'label' }], manual: { url } | { file: { id, kind } } | null,
-//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow }
+//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow,
+//     tx?: the card charge it came from (C3, core/keep.js) }
 // Its photos and plans have ids, so two phones changing it at once keep both (core/merge.js).
 // Bought in the last 60 days with a price, it has an expense (table 'expenses', id buyExpenseId(id))
 // with kind 'Big purchase', shown in Money → Spending under Big purchases, and paid from an
 // envelope it takes the cash out (Jen, Nov 30). Older things are records only.
 import { addDays, daysBetween, localToUtc, mdy } from './dates.js';
 import { addMonths, readAmount } from './money.js';
+import { cleanKept } from './keep.js';
 
 export const BUY_KINDS = ['Appliance', 'Electronics', 'Furniture', 'Tools', 'Other'];
 export const BUY_PHOTO = [['item', 'The item'], ['receipt', 'The receipt'], ['label', 'The label']];
@@ -71,6 +73,7 @@ export function cleanPurchase(p, today) {
     warranty, plans, photos: (p.photos || []).filter((x) => x?.id).map((x) => ({ id: x.id, kind: x.kind || 'photo', what: BUY_PHOTO.some(([k]) => k === x.what) ? x.what : 'item' })),
     manual, note: bText(p.note, 300), remind: p.remind !== false, told: [...new Set((p.told || []).filter(bIsDate))],
     gone: bIsDate(p.gone) ? p.gone : '', goneHow: bIsDate(p.gone) && BUY_GONE.includes(p.goneHow) ? p.goneHow : '',
+    ...(cleanKept(p.tx) ? { tx: cleanKept(p.tx) } : {}),
   } };
 }
 

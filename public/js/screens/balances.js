@@ -14,6 +14,7 @@ import { depositsOf } from '../core/pay.js';
 import { addDays } from '../core/dates.js';
 import * as money from '../core/money.js';
 import * as moves from '../core/moves.js';
+import { keptKeys, keptOf } from '../core/keep.js';
 import { padPress, unpay, usd, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
 import { busy, canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
@@ -43,6 +44,8 @@ function heldBase(accts) {
   for (const k of moves.heldBy(money.paymentCharges([...(st.bills || []), ...(st.cards || [])]), accts, base)) base.add(k);
   // An ATM withdrawal is cash, never a bill's payment or a check (session 6b).
   for (const a of accts) if (a.kind === 'bank') for (const t of a.tx) if (moves.isAtm(t.desc, t.amount)) base.add(a.id + '|' + t.id);
+  // A big purchase or car service kept from a charge (C3): never a bill's payment, a check or a move.
+  for (const k of keptKeys(keptOf(st.purchases || [], st.carService || []), accts, base)) base.add(k);
   return base;
 }
 // Moves between her own bank accounts (session 6b): { [key]: { other, acct, dir } }.
@@ -58,6 +61,16 @@ const held = () => {
   for (const k of Object.keys(bankMoves())) out.add(k);
   return out;
 };
+// Every charge already used (C3): the list above, plus second tithe's money in and out, and the
+// paycheck deposits she marked, so Today's $300 offer and Find it pass them by.
+export function heldNow() {
+  const out = held();
+  for (const m of Object.values(st.titheMoves || {})) { if (m?.tx) out.add(m.tx); if (m?.txOut?.key) out.add(m.txOut.key); }
+  return out;
+}
+// More to say under a charge on Balances (C3, screens/purchases.js adds Keep as big purchase):
+// each is (account id) → (charge) → html.
+export const chargeExtras = [];
 // What a charge on Balances says it was (session 6b): "Moved to Truist savings" (a move between
 // her accounts, or second tithe's), with Not a move for one Lifehack paired by itself.
 function moveLabels() {
@@ -112,6 +125,12 @@ export const afterSnapshot = [];
 afterSnapshot.push(() => autoClear());
 afterSnapshot.push(() => matchCards());
 afterSnapshot.push(() => skipPaidOffCards());
+// Today's $300 offer (C3) starts the day her phone first has her bank after C3, so charges from
+// before then are never offered (her first morning isn't a pile of cards).
+afterSnapshot.push(async () => {
+  if (!bankHere() || !st.bankSnap || st.settings?.purchaseOfferSince) return;
+  st.settings.purchaseOfferSince = today(); await store.saveSettings(st.settings);
+});
 // ---------- her cards and the bank's cards (session 3a) ----------
 // Cards whose last 4 numbers match are linked with no question, and a limit typed on Balances
 // before moves onto her card (it lives on the card now). Her phones only, after each new
@@ -375,6 +394,7 @@ function registerHtml(x) {
 }
 function rowHtml(x) {
   const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
+  const extras = open ? chargeExtras.map((f) => f(x.a.id)) : [];
   return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${esc(x.a.id)}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
     <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : owe >= 0.01 ? `${esc(usd2(checks.toSpend(x.balance, owe)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
     ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} available · ${esc(usd2(owe))} in checks written</div>` : ''}
@@ -383,7 +403,7 @@ function rowHtml(x) {
     ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
     ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'Connection problem')}
       <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? (st.bankAllTx?.[x.a.id] ? x.a.tx : x.a.tx.slice(0, bank.RECENT_SHOWN)).map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}</div>`).join('') : `<div class="muted small">None in the last ${bank.LOOK_BACK} days.</div>`}
+    ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? (st.bankAllTx?.[x.a.id] ? x.a.tx : x.a.tx.slice(0, bank.RECENT_SHOWN)).map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}${extras.map((f) => f(t)).join('')}</div>`).join('') : `<div class="muted small">None in the last ${bank.LOOK_BACK} days.</div>`}
       ${x.a.tx.length > bank.RECENT_SHOWN && !st.bankAllTx?.[x.a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${esc(x.a.id)}">Show all ${x.a.tx.length}</button>` : ''}
       ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
       : x.kind === 'card' ? (canEdit() ? cardToolsHtml(x) : '')

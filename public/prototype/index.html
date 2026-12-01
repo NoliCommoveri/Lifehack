@@ -638,7 +638,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.46.0';
+const APP_VERSION = '0.47.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -1820,6 +1820,126 @@ function findMoves(accounts = [], { held = new Set(), notMove = new Set(), noIn 
     out[hit.key] = { other: o.key, acct: o.a.id, dir: 'from' };
   }
   return out;
+}
+
+// ---- js/core/keep.js ----
+// Car and big purchases, session C3 (docs/CAR-AND-PURCHASES-PLAN.md, "C3 in detail"): keeping a
+// big purchase or a car service straight from a card charge, and the one-time offer on Today for
+// charges of $300 or more. Plain math, no screen code; the app and the prototype both use it.
+//
+// Charges come in as accounts, the shape core/moves.js reads, plus the name she sees for each
+// account and each charge's tidied store name:
+//   [{ id, label ("Discover ••4417"), kind, tx: [{ id, amount (money out is negative), desc, name, day, pending }] }]
+// A charge is 'account|charge'.
+//
+// The copy a purchase or service keeps of its charge (`tx`) is the one bills already keep
+// (moves.savedCharge), plus the store name and the account's name, so its page reads right after
+// the bank's list has moved on: { key, acct, amount (signed, as the bank shows it), day, pending?,
+// desc, label }. It's never refreshed from the bank. A pending charge that posts under a new id is
+// still found (moves.findSaved).
+//
+// "Never ask again" for the offer: one record per charge in table 'purchaseOfferSeen', { tx }, so a
+// No thanks on one phone is gone from both.
+
+const OFFER_MIN = 300;  // Jen, Nov 30: a charge this big is offered once
+const OFFER_DAYS = 10;  // offered for this many days after the charge, then let go quietly
+const FIND_DAYS = 7;    // Find it in my card charges: this many days either side of Bought on
+const FIND_MAX = 4;
+
+const kR2 = (n) => Math.round(n * 100) / 100;
+const kText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const kUsd = (v) => '$' + Number(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// Money out that's never a purchase: a payment to a card, a move, a check, cash, a fee.
+const NOT_BOUGHT = /PAYMENT|TRANSFER|\bXFER\b|E-?PAY|AUTOPAY|ZELLE|VENMO|CASH ?APP|\bCHECK\b|WITHDRAWAL|\bATM\b|DEPOSIT|INTEREST|\bFEE\b/i;
+
+// The copy kept with a purchase or service. t: a charge in the accounts shape.
+function keepCopy(acct, t, label) {
+  return { ...savedCharge(acct.id || acct, t), desc: kText(t.name || t.desc, 60), label: kText(label ?? acct.label, 60) };
+}
+// What a saved record holds, checked: the copy, or null.
+function cleanKept(x) {
+  if (!isSaved(x)) return null;
+  return { key: x.key, acct: x.acct, amount: kR2(x.amount), day: x.day, ...(x.pending ? { pending: true } : {}), desc: kText(x.desc, 60), label: kText(x.label, 60) };
+}
+// "From your Discover ••4417: 12/01 · Lowe's · $849.00"
+const keptLine = (x) => `From your ${x.label || 'card'}: ${mdy(x.day).slice(0, 5)} · ${x.desc} · ${kUsd(Math.abs(x.amount))}`;
+// A charge as a button's words: "12/01 · Lowe's · $849.00"
+const chargeText = (c) => `${mdy(c.day).slice(0, 5)} · ${c.name} · ${kUsd(c.amount)}`;
+
+// ---- what's kept ----
+// Every purchase and service that keeps a charge: [{ tx, kind: 'buy' | 'svc', id, what }].
+function keptOf(purchases = [], services = []) {
+  return [
+    ...purchases.filter((r) => isSaved(r.data?.tx)).map((r) => ({ tx: r.data.tx, kind: 'buy', id: r.id, what: r.data.what })),
+    ...services.filter((r) => isSaved(r.data?.tx)).map((r) => ({ tx: r.data.tx, kind: 'svc', id: r.id, what: (r.data.what || []).join(', ') })),
+  ];
+}
+// The charges they hold now, as { 'account|charge': kept }.
+function keptNow(kept, accounts = [], held = new Set()) {
+  const now = findSaved(kept.map((k) => k.tx), accounts, held), out = {};
+  for (const k of kept) { const key = now.get(k.tx.key); if (key && !out[key]) out[key] = k; }
+  return out;
+}
+// The charges they hold, for the one list of charges already used (bills, checks, moves, ATM cash).
+const keptKeys = (kept, accounts, held = new Set()) => heldBy(kept.map((k) => k.tx), accounts, held);
+// "Kept: Fridge", "Car service: Oil change"
+const keptText = (k) => (k.kind === 'buy' ? `Kept: ${k.what}` : `Car service: ${k.what}`);
+// Another purchase or service that kept the same charge (two phones at once): its words, or ''.
+function alsoKept(kept, kind, id, tx) {
+  const o = tx && kept.find((k) => !(k.kind === kind && k.id === id) && k.tx.key === tx.key);
+  return o ? (o.kind === 'buy' ? `Also kept as ${o.what}` : `Also kept as car service: ${o.what}`) : '';
+}
+
+// ---- one charge ----
+// The charge with this key, ready for a form: { key, acct, label, amount (positive), day, pending, desc, name, copy } or null.
+function chargeAt(accounts, key) {
+  for (const a of accounts) for (const t of a.tx) {
+    if (a.id + '|' + t.id !== key) continue;
+    return { key, acct: a.id, label: a.label, kind: a.kind, amount: kR2(-t.amount), day: t.day, pending: !!t.pending, desc: t.desc, name: t.name || t.desc, copy: keepCopy(a, t, a.label) };
+  }
+  return null;
+}
+// Money out that could be something she bought (not a payment, a move, a check or cash).
+const couldBeBought = (t) => t.amount < 0 && !NOT_BOUGHT.test(String(t.desc || ''));
+
+// ---- the offer on Today (Jen, Nov 30: $300, once) ----
+// Charges of $300 or more from the last 10 days, from the day C3 first opened on her phone
+// (`since`), that nothing has claimed (`held`: bills, checks, moves, ATM cash, second tithe, paychecks,
+// purchases and services) and she hasn't answered (`seen`: the saved copies). Oldest first.
+function offersOf(accounts = [], { today, since, held = new Set(), seen = [] } = {}) {
+  if (!since) return [];
+  const done = heldBy(seen, accounts, held), out = [];
+  for (const a of accounts) for (const t of a.tx) {
+    const key = a.id + '|' + t.id;
+    if (!(t.amount <= -OFFER_MIN) || !couldBeBought(t) || held.has(key) || done.has(key)) continue;
+    if (t.day > today || t.day < addDays(today, -OFFER_DAYS) || t.day < since) continue;
+    out.push(chargeAt([a], key));
+  }
+  return out.sort((x, y) => x.day.localeCompare(y.day) || x.key.localeCompare(y.key));
+}
+
+// ---- Find it in my card charges ----
+// One account's money out from 7 days before Bought on to 7 days after (not after today), within
+// 10% of the price when there is one, that nothing has claimed. Closest first, at most 4.
+function chargesFor(acct, { on = '', price = '', today, held = new Set() } = {}) {
+  if (!acct) return [];
+  const p = Number(String(price).replace(/[$,\s]/g, '')) || 0;
+  const near = (c) => (on ? Math.abs(daysBetween(c.day, on)) : 0);
+  return acct.tx.map((t) => chargeAt([acct], acct.id + '|' + t.id))
+    .filter((c) => c.amount > 0 && c.day <= today && couldBeBought({ amount: -c.amount, desc: c.desc }) && !held.has(c.key)
+      && (!on || near(c) <= FIND_DAYS) && (!p || Math.abs(c.amount - p) <= Math.max(1, p * 0.1)))
+    .sort((x, y) => (p ? Math.abs(x.amount - p) - Math.abs(y.amount - p) : 0) || near(x) - near(y) || y.day.localeCompare(x.day))
+    .slice(0, FIND_MAX);
+}
+
+// ---- the store name ----
+// The bank's tidied name, or a store she has typed before when it's the same letters
+// ("Lowes" → "Lowe’s", her spelling). Only a starting point; she can change it.
+const letters = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function storeName(name, stores = []) {
+  const n = letters(name);
+  if (!n) return '';
+  return stores.find((s) => letters(s) === n) || stores.find((s) => letters(s).length >= 4 && (n.startsWith(letters(s)) || letters(s).startsWith(n))) || name;
 }
 
 // ---- js/core/sunset.js ----
@@ -4741,7 +4861,8 @@ function cleanService(s, today) {
   const w = s.where || null;
   const where = w?.contactId ? { contactId: w.contactId } : w?.text && carText(w.text, 60) ? { text: carText(w.text, 60) } : null;
   const paidWith = cost && !s.env ? carText(s.paidWith, 50) : '';
-  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
+  const tx = cleanKept(s.tx); // the card charge it came from (C3)
+  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}), ...(tx ? { tx } : {}) } };
 }
 const whatText = (what) => (what || []).join(', ');
 // Paid with one of her bank accounts or cards (Jen, Dec 1): its charges that could be this service,
@@ -4750,12 +4871,20 @@ const whatText = (what) => (what || []).join(', ');
 // charges: [{ key, day, amount (money out is more than 0), desc }]; shop: the shop's name or ''.
 const CAR_TX = /LUBE|\bOIL\b|TIRE|\bAUTO\b|AUTOMOTIVE|CAR ?WASH|VALVOLINE|FIRESTONE|PEP ?BOYS|MIDAS|MEINEKE|JIFFY|GOODYEAR|MONRO|\bNTB\b|BRAKE|MUFFLER|AUTOZONE|O ?REILLY|ADVANCE AUTO|NAPA|GARAGE|MOTORS|TOYOTA|HONDA|\bFORD\b|CHEVROLET|NISSAN|\bKIA\b|HYUNDAI|SUBARU|EMISSIONS|INSPECTION|TAKE ?5|GREASE MONKEY|SERVICE CENTER/i;
 const SHOP_SKIP = new Set(['THE', 'AND', 'AUTO', 'CAR', 'SHOP', 'SERVICE', 'CENTER', 'REPAIR', 'TIRE', 'TIRES', 'LLC', 'INC', 'HWY', 'LEE']);
-function serviceCharges(charges, { on, today, shop = '' } = {}) {
-  const words = String(shop).toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w));
-  const line = (d) => String(d || '').toUpperCase();
-  const score = (c) => (words.length && words.some((w) => line(c.desc).replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line(c.desc)) ? 1 : 0);
+const shopWords = (shops) => [...new Set((Array.isArray(shops) ? shops : [shops]).flatMap((s) => String(s || '').toUpperCase().split(/[^A-Z0-9]+/)).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w)))];
+const carScore = (desc, words) => {
+  const line = String(desc || '').toUpperCase();
+  return (words.length && words.some((w) => line.replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line) ? 1 : 0);
+};
+// A charge that looks like car work (C3: Car service beside Keep as big purchase): the name of a
+// shop she's used, or words like lube, oil, tire, auto.
+const looksLikeCar = (desc, shops = []) => carScore(desc, shopWords(shops)) > 0;
+// `skip`: charges already kept or used for something else (C3).
+function serviceCharges(charges, { on, today, shop = '', skip = new Set() } = {}) {
+  const words = shopWords(shop);
+  const score = (c) => carScore(c.desc, words);
   return (charges || [])
-    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && score(c) > 0)
+    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && !skip.has(c.key) && score(c) > 0)
     .sort((a, b) => score(b) - score(a) || Math.abs(daysBetween(a.day, on)) - Math.abs(daysBetween(b.day, on)))
     .slice(0, 4);
 }
@@ -4888,7 +5017,8 @@ function billState(bill, today) {
 //     from, price: number | '', paidWith: text, env: envelope id | '',
 //     warranty: { months } | { ends } | null (the maker's), plans: [{ id, company, number, phone, ends, cost }],
 //     photos: [{ id, kind, what: 'item' | 'receipt' | 'label' }], manual: { url } | { file: { id, kind } } | null,
-//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow }
+//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow,
+//     tx?: the card charge it came from (C3, core/keep.js) }
 // Its photos and plans have ids, so two phones changing it at once keep both (core/merge.js).
 // Bought in the last 60 days with a price, it has an expense (table 'expenses', id buyExpenseId(id))
 // with kind 'Big purchase', shown in Money → Spending under Big purchases, and paid from an
@@ -4949,6 +5079,7 @@ function cleanPurchase(p, today) {
     warranty, plans, photos: (p.photos || []).filter((x) => x?.id).map((x) => ({ id: x.id, kind: x.kind || 'photo', what: BUY_PHOTO.some(([k]) => k === x.what) ? x.what : 'item' })),
     manual, note: bText(p.note, 300), remind: p.remind !== false, told: [...new Set((p.told || []).filter(bIsDate))],
     gone: bIsDate(p.gone) ? p.gone : '', goneHow: bIsDate(p.gone) && BUY_GONE.includes(p.goneHow) ? p.goneHow : '',
+    ...(cleanKept(p.tx) ? { tx: cleanKept(p.tx) } : {}),
   } };
 }
 
@@ -6760,7 +6891,7 @@ function wkPills(sh, offText) {
 const wkDays = (wk) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i));
 
 // ---- js/screens/carview.js ----
-const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
+const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, looksLikeCar, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
 // Car screens (Phase 12, session C1, docs/CAR-AND-PURCHASES-PLAN.md), shared word for word by the
 // app and the prototype so the two can't drift: the Car page, her car's details, Log service,
 // Service history, reminders, and which bills go with the car, plus the Today card and the
@@ -6774,7 +6905,8 @@ const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyC
 //   io.bills()            her bills [{ id, name, amount, nextDue, paidOn }]
 //   io.envelopes()        her cash envelopes [{ id, name, amount }]
 //   io.bankAccounts()     her bank accounts and cards from her bank, to pay with [{ id, label ("Discover ••4417"),
-//                         charges: [{ key, day, amount (money out is more than 0), desc }] }]
+//                         charges: [{ key, day, amount (money out is more than 0), desc, pending }] }]
+//   io.held()             charges already used or kept for something else ('account|charge', C3)
 //   io.payWith()          names for a car's Paid with: her cards and accounts
 //   io.shops()            her Business contacts [{ id, name }]     io.contactName(id)
 //   io.save(table, id, data) → id     io.remove(table, id)
@@ -6956,11 +7088,25 @@ function carEditHtml(io) {
 
 // ---------- Log service ----------
 function newSvcForm(carId, today, what = [], back = 'car') {
-  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back, apptId: '' };
+  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back, apptId: '', tx: null, txKey: '' };
 }
 function svcFormFrom(r, io, back) {
   const d = r.data;
-  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '' };
+  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '',
+    tx: d.tx || null, txKey: d.tx?.key || '', ...(d.tx ? { acct: d.tx.acct } : {}) };
+}
+// Log service filled in from a card charge (C3: Car service on Balances, or on Today's offer):
+// the day, the cost, the card and the charge, and the shop when it's one in her contacts (else
+// the store's name typed in). False when she has no car.
+function svcFromCharge(io, c, back) {
+  const cx = carCx(io), car = currentCar(io, cx) || cx.live[0];
+  if (!car) return false;
+  const shops = io.shops(), name = storeName(c.name, shops.map((x) => x.name)), shop = shops.find((x) => x.name === name);
+  io.st.carId = car.id; io.st.carMsg = '';
+  io.st.svcForm = { ...newSvcForm(car.id, io.today(), [], back), on: c.day > io.today() ? io.today() : c.day, acct: c.acct, paidWith: c.label, txKey: c.key, tx: c.copy, cost: c.amount.toFixed(2),
+    ...(shop ? { where: { contactId: shop.id } } : { whereText: c.name, typeShop: true }) };
+  io.go('carSvc');
+  return true;
 }
 // Log service's Paid with, above What it cost (Jen, Dec 1): one dropdown with her accounts and cards
 // from her bank ("Discover ••4417"), An account that's not listed, and her cash envelopes. With an
@@ -6976,12 +7122,11 @@ function payWithHtml(io, f, envs, env, back, typed) {
     ? `${opt('', 'Pick one', !env && !acct)}<optgroup label="Card or bank">${accts.map((x) => opt('a:' + x.id, x.label, acct === x.id)).join('')}${opt('other', 'An account that’s not listed', acct === 'other')}</optgroup>`
     : opt('', 'Card or bank', !env)}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name, env?.id === e.id)).join('')}</optgroup>` : ''}</select>`;
   const shop = f.where?.contactId ? io.contactName(f.where.contactId) : typed;
-  const found = a && !f.txKey && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop }) : [];
-  const picked = a && f.txKey ? a.charges.find((c) => c.key === f.txKey) : null;
+  const found = a && !f.tx && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop, skip: io.held ? io.held() : new Set() }) : [];
   return `<label class="stack"><span class="label">Paid with</span>${sel}</label>
       ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}
       ${found.length ? `<p class="label" style="margin:0">Which of these was it?</p>${found.map((c) => `<button class="btn2" style="text-align:left" data-act="svcTx" data-k="${escC(c.key)}">${escC(mdy(c.day).slice(0, 5))} · ${escC(c.desc)} · ${escC(usdC(c.amount))}</button>`).join('')}<button class="btn2" data-act="svcTx" data-k="">None of these</button>` : ''}
-      ${picked ? `<p class="ok" style="margin:0">${escC(mdy(picked.day).slice(0, 5))} · ${escC(picked.desc)}</p>` : ''}`;
+      ${f.tx ? `<p class="ok" style="margin:0">${escC(keptLine(f.tx))}</p><button class="link" style="min-height:0;padding:0" data-act="svcTxOff">Unlink</button>` : ''}`;
 }
 
 function svcEditHtml(io) {
@@ -7119,7 +7264,7 @@ function carInput(e, io) {
     if (ds.svcsel === 'pay') {
       const accts = io.bankAccounts ? io.bankAccounts() : [];
       f.env = v.startsWith('e:') ? v.slice(2) : ''; f.acct = v.startsWith('a:') ? v.slice(2) : v === 'other' ? 'other' : '';
-      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.txNone = false;
+      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.tx = null; f.txNone = false;
       io.render(); return true;
     }
     if (ds.svcsel === 'what') {
@@ -7142,7 +7287,7 @@ function carInput(e, io) {
 
 // ---------- taps ----------
 const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
-  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
+  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcTxOff', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
 // The taps that change her information (a helper's phone that's only looking can't).
@@ -7231,9 +7376,11 @@ async function carAct(act, d, io) {
     case 'svcEnv': s.svcForm.env = d.e || ''; io.render(); return true;
     case 'svcTx': {
       const f = s.svcForm, a = (io.bankAccounts ? io.bankAccounts() : []).find((x) => x.id === f.acct), c = a?.charges.find((x) => x.key === d.k);
-      if (c) { f.txKey = c.key; f.cost = c.amount.toFixed(2); } else f.txNone = true;
+      // The charge is kept with the service (C3), so it's never used for anything else.
+      if (c) { f.txKey = c.key; f.tx = { key: c.key, acct: a.id, amount: -c.amount, day: c.day, ...(c.pending ? { pending: true } : {}), desc: c.desc, label: a.label }; f.cost = c.amount.toFixed(2); } else f.txNone = true;
       io.render(); return true;
     }
+    case 'svcTxOff': { const f = s.svcForm; f.tx = null; f.txKey = ''; f.txNone = false; io.render(); return true; }
     case 'svcPhoto': { const f = await io.photo(); if (f) { if (s.svcForm.file && s.svcForm.file.id !== s.svcForm.origFile) io.dropFile(s.svcForm.file); s.svcForm.file = f; io.render(); } return true; }
     case 'svcPhotoOff': { const f = s.svcForm; if (f.file && f.file.id !== f.origFile) io.dropFile(f.file); f.file = null; io.render(); return true; }
     case 'svcCancel': {
@@ -7430,6 +7577,14 @@ const pc = { BUY_KINDS, BUY_PHOTO, BUY_GONE, BUY_YEARS, BUY_NEW_DAYS, BUY_WARN_D
 //   io.photo(kind) → { id, kind } | null ('camera' or 'pdf')    io.fileHtml(file, title)    io.dropFile(file)
 //   io.copy(text)  io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn, files)  io.confirm(text)
 //   io.today()  io.canEdit()  io.changed() (her reminders changed: send the pushes)
+// From a card charge (C3, core/keep.js):
+//   io.bankTx()           her accounts and cards from her bank, on her phones (else []), not hidden:
+//                         [{ id, label ("Discover ••4417"), kind, group, tx: [{ id, amount (money out < 0), desc, name, day, pending }] }]
+//   io.held()             the charges already used: bills, checks, moves, ATM cash, second tithe, kept ones ('account|charge')
+//   io.seen()             offers she answered, records [{ id, data: { tx } }]    io.saveSeen(tx) → id    io.removeSeen(id)
+//   io.offerSince()       the day C3 first opened on her phone ('' until then)
+//   io.services()         her car services    io.hasCar()    io.carShops() (names of shops she's used)
+//   io.logService(charge, back)  Log service, filled in from a charge    io.openService(id)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
 // other files it builds in.
 
@@ -7439,6 +7594,38 @@ const chevB = () => `<span class="chev">${icon('chevron')}</span>`;
 const msgB = (m) => (m ? `<p class="bad" role="alert">${escB(m)}</p>` : '');
 const buyById = (io, id) => io.purchases().find((r) => r.id === id);
 const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const usd2B = (v) => '$' + Number(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const linkB = 'class="link" style="min-height:0;padding:0"';
+
+// ---------- from a card charge (C3) ----------
+// What Balances needs once per account it opens: what each charge was kept as, and what's used.
+function keepCx(io) {
+  const accts = io.bankTx(), kept = keptOf(io.purchases(), io.services());
+  return { accts, kept, now: keptNow(kept, accts), held: io.held(), car: io.hasCar(), shops: io.carShops() };
+}
+// Under a charge on Balances: what it was kept as (a tap opens it), or Keep as big purchase, with
+// Car service beside it when it looks like car work. Nothing under one used for something else.
+// t: the charge, as core/moves.js reads it.
+function chargeKeepHtml(io, cx, acct, t) {
+  const key = acct + '|' + t.id, k = cx.now[key];
+  if (k) return `<div class="small" style="font-weight:700"><button ${linkB} data-act="keptOpen" data-t="${k.kind}" data-id="${escB(k.id)}">${escB(keptText(k))}</button></div>`;
+  if (!io.canEdit() || cx.held.has(key) || !couldBeBought(t)) return '';
+  const car = cx.car && looksLikeCar(t.desc, cx.shops);
+  return `<div class="small"><button ${linkB} data-act="buyFromTx" data-k="${escB(key)}" data-b="balances">Keep as big purchase</button>${car ? ` · <button ${linkB} data-act="svcFromTx" data-k="${escB(key)}" data-b="balances">Car service</button>` : ''}</div>`;
+}
+// Today: a charge of $300 or more, once (Jen, Nov 30). One at a time, oldest first.
+const buyOffers = (io) => offersOf(io.bankTx(), { today: io.today(), since: io.offerSince(), held: io.held(), seen: io.seen().map((r) => r.data.tx) });
+function buyOfferHtml(io) {
+  if (!io.canEdit()) return '';
+  const x = buyOffers(io)[0];
+  if (!x) return '';
+  const car = io.hasCar() && looksLikeCar(x.desc, io.carShops());
+  return `<section class="card note stack" style="margin-top:0">${icon('washer', 28)}<div><strong>${escB(usd2B(x.amount))} at ${escB(storeName(x.name, pc.storesUsed(io.purchases())))}</strong>
+      <div class="small">On your ${escB(x.label)}, ${escB(mdy(x.day).slice(0, 5))}${x.pending ? ' · pending' : ''}</div></div>
+    <p style="margin:0">${car ? 'Would you like to keep it?' : 'Would you like to keep it as a big purchase?'}</p>
+    <div class="row" style="flex-wrap:wrap">${car ? `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Big purchase</button><button class="btn2" data-act="svcFromTx" data-k="${escB(x.key)}" data-b="today">Car service</button>` : `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Yes</button>`}</div>
+    <div class="row"><button class="btn2" data-act="buyOfferNo" data-k="${escB(x.key)}">No thanks</button></div></section>`;
+}
 
 // ---------- More's tile line and Today ----------
 const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
@@ -7492,13 +7679,14 @@ function buyItemHtml(io) {
     p.manual?.url ? `<div class="kv"><span>The manual</span><span><a class="link" href="${escB(p.manual.url)}" target="_blank" rel="noopener">Open it</a></span></div>` : ''].join('');
   const expense = io.expenses().find((x) => x.id === pc.buyExpenseId(r.id));
   const goneAsk = s.buyGone && s.buyGone.id === r.id ? s.buyGone : null;
+  const also = p.tx ? alsoKept(keptOf(io.purchases(), io.services()), 'buy', r.id, p.tx) : '';
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escB(p.what)}</strong></p>
       ${[p.brand, p.model].filter(Boolean).length ? `<p class="muted" style="margin:0">${escB([p.brand, p.model].filter(Boolean).join(' '))}</p>` : ''}
       ${c ? `<p style="margin:0"><span class="pill ${c.ended ? 'due' : 'paid'}">${escB(pc.coverText(c))}</span></p>` : ''}
       ${p.gone ? `<p style="margin:0"><span class="pill due">${escB(p.goneHow || 'Gone')} ${escB(mdy(p.gone))}</span></p>` : ''}</section>
     ${about ? `<section class="card"><p class="label">About it</p>${about}</section>` : ''}
-    ${buy ? `<section class="card"><p class="label">Buying it</p>${buy}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
+    ${buy || p.tx ? `<section class="card"><p class="label">Buying it</p>${buy}${p.tx ? `<p class="small" style="margin:0.6rem 0 0">${escB(keptLine(p.tx))}</p>${also ? `<p class="small" style="margin:0.2rem 0 0;color:var(--amber)">${escB(also)}</p>` : ''}${edit ? `<button ${linkB} data-act="buyUnlink">Unlink</button>` : ''}` : ''}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
     ${warranty || plans ? `<section class="card"><p class="label">Warranty</p>${warranty}${plans}
       ${p.remind === false ? '' : '<p class="muted small" style="margin:0.6rem 0 0">You’ll be told a month before it ends.</p>'}</section>` : ''}
     ${files ? `<section class="card"><p class="label">Photos and the manual</p>${files}</section>` : ''}
@@ -7514,14 +7702,37 @@ function buyItemHtml(io) {
 
 // ---------- adding or changing one ----------
 function newBuyForm(back) {
-  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back };
+  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back, acct: '', tx: null, find: false };
 }
 function buyFormFrom(r, back) {
   const p = r.data, w = p.warranty;
   return { ...pc.emptyPurchase(), ...p, price: p.price === '' || p.price == null ? '' : String(p.price),
     plans: (p.plans || []).map((x) => ({ ...x, cost: x.cost === '' || x.cost == null ? '' : String(x.cost) })), photos: [...(p.photos || [])],
     id: r.id, noDay: !p.bought && !!p.boughtYear, wMode: w?.ends ? 'ends' : w?.months ? 'months' : '', wMonths: w?.months ? String(w.months) : '', wEnds: w?.ends || '',
-    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back };
+    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back,
+    acct: p.tx?.acct || '', tx: p.tx || null, find: false };
+}
+// Paid with (C3): one dropdown, as Log service's: her cards and accounts from her bank
+// ("Discover ••4417", or her card names on a phone without her bank), her envelopes, Check and
+// Don't remember. With a card or account from her bank, Find it in my card charges links the charge.
+const buyPayAccts = (io) => io.bankTx().filter((a) => !a.group);
+function buyPayHtml(io, f, envs) {
+  const accts = buyPayAccts(io), a = accts.find((x) => x.id === f.acct);
+  const names = accts.length ? [] : io.payWith().filter((n) => !envs.some((e) => e.name === n));
+  const other = ['Check', 'Don’t remember'];
+  const own = f.paidWith && !f.env && !a && !names.includes(f.paidWith) && !other.includes(f.paidWith) ? [f.paidWith] : [];
+  const cur = f.env ? 'e:' + f.env : a ? 'a:' + a.id : f.paidWith ? 'n:' + f.paidWith : '';
+  const opt = (v, label) => `<option value="${escB(v)}"${cur === v ? ' selected' : ''}>${escB(label)}</option>`;
+  const cards = [...accts.map((x) => opt('a:' + x.id, x.label)), ...[...names, ...own].map((n) => opt('n:' + n, n))].join('');
+  const sel = `<select class="input" data-buysel="pay" aria-label="Paid with">${opt('', 'Pick one')}${cards ? `<optgroup label="Card or bank">${cards}</optgroup>` : ''}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name)).join('')}</optgroup>` : ''}<optgroup label="Other">${other.map((n) => opt('n:' + n, n)).join('')}</optgroup></select>`;
+  let tx = '';
+  if (f.tx) tx = `<p class="ok" style="margin:0">${escB(keptLine(f.tx))}</p><button ${linkB} data-act="buyTxOff">Unlink</button>`;
+  else if (a && f.find) {
+    const list = chargesFor(a, { on: f.noDay ? '' : f.bought, price: f.price, today: io.today(), held: io.held() });
+    tx = list.length ? `<p class="label" style="margin:0">Which of these was it?</p>${list.map((c) => `<button class="btn2" style="text-align:left" data-act="buyTx" data-k="${escB(c.key)}">${escB(chargeText(c))}</button>`).join('')}<button class="btn2" data-act="buyTx" data-k="">None of these</button>`
+      : `<p class="muted small" style="margin:0">Nothing on ${escB(a.label)} near that day and price.</p><button class="btn2" data-act="buyTx" data-k="">OK</button>`;
+  } else if (a) tx = '<button class="btn2" data-act="buyFind">Find it in my card charges</button>';
+  return `<label class="stack"><span class="label">Paid with</span>${sel}</label>${tx}`;
 }
 function buyEditHtml(io) {
   const f = io.st.buyForm, t = io.today();
@@ -7529,7 +7740,6 @@ function buyEditHtml(io) {
   const box = (k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyf="${k}" value="${escB(f[k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const planBox = (i, k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyplan="${i}" data-k="${k}" value="${escB(f.plans[i][k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const envs = io.envelopes(), stores = pc.storesUsed(io.purchases());
-  const pays = [...new Set([...io.payWith(), ...envs.map((e) => e.name), 'Check', 'Don’t remember'])];
   const env = f.env && envs.find((e) => e.id === f.env);
   const was = f.id ? io.expenses().find((x) => x.id === pc.buyExpenseId(f.id)) : null, back = env && was?.data.env === env.id ? was.data.amount : 0;
   const what = Object.fromEntries(pc.BUY_PHOTO);
@@ -7549,7 +7759,7 @@ function buyEditHtml(io) {
     <section class="card stack"><p class="label" style="margin:0">Buying it (optional)</p>
       ${box('from', 'From', 'For example Lowe’s', 'list="buyStores"')}<datalist id="buyStores">${stores.map((x) => `<option value="${escB(x)}"></option>`).join('')}</datalist>
       ${box('price', 'Price', 'For example 849.99', 'inputmode="decimal"')}
-      <p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with">${pays.map((n) => { const e = envs.find((x) => x.name === n); return `<button class="chip" data-act="buyPaid" data-v="${escB(n)}" data-e="${escB(e?.id || '')}" aria-pressed="${e ? f.env === e.id : !f.env && f.paidWith === n}">${escB(n)}</button>`; }).join('')}</div>
+      ${buyPayHtml(io, f, envs)}
       ${env ? `<p class="muted small" style="margin:0">If you bought it in the last 60 days, it comes out of ${escB(env.name)}: ${escB(usdB(env.amount + back))} now.</p>` : ''}
       <span class="muted small">Bought in the last 60 days, the price shows in Money → Spending under Big purchases. Older things are just kept here.</span></section>
     <section class="card stack"><p class="label" style="margin:0">Maker’s warranty</p>
@@ -7592,15 +7802,22 @@ function buyInput(e, io) {
   if (ds.buygone && s.buyGone) { s.buyGone.on = tg.value; return true; }
   if (!s.buyForm) return false;
   if (ds.buyf) { s.buyForm[ds.buyf] = tg.value; return true; }
+  if (ds.buysel === 'pay') {
+    const f = s.buyForm, v = tg.value, acct = v.startsWith('a:') ? v.slice(2) : '';
+    f.env = v.startsWith('e:') ? v.slice(2) : '';
+    f.paidWith = acct ? buyPayAccts(io).find((x) => x.id === acct)?.label || '' : v.startsWith('n:') ? v.slice(2) : '';
+    if (acct !== f.acct) { f.tx = null; f.find = false; }
+    f.acct = acct; io.render(); return true;
+  }
   if (ds.buyplan != null && ds.k) { const x = s.buyForm.plans[Number(ds.buyplan)]; if (x) x[ds.k] = tg.value; return true; }
   return false;
 }
 
 // ---------- taps ----------
 const buyTapNames = ['buyNew', 'buyAdd', 'buyOpen', 'buyGoneFold', 'buyCopy', 'buyChange', 'buyGone', 'buyGoneHow', 'buyGoneSave', 'buyGoneCancel', 'buyBack', 'buyRemove', 'buyTold',
-  'buyNoDay', 'buyMore', 'buyKind', 'buyPaid', 'buyWarranty', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
+  'buyNoDay', 'buyMore', 'buyKind', 'buyWarranty', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'keptOpen', 'buyFind', 'buyTx', 'buyTxOff', 'buyUnlink', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore'];
+const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'buyUnlink'];
 
 // A form's new files (not the ones it was opened with) are dropped when she cancels.
 const newFiles = (f) => [...f.photos, ...(f.manual?.file ? [f.manual.file] : [])].filter((x) => !f.origFiles.includes(x.id));
@@ -7666,10 +7883,45 @@ async function buyAct(act, d, io) {
     case 'buyNoDay': { const f = s.buyForm; f.noDay = !f.noDay; if (f.noDay) { f.boughtYear = f.boughtYear || (f.bought ? f.bought.slice(0, 4) : ''); } io.render(); return true; }
     case 'buyMore': s.buyForm.more = true; io.render(); return true;
     case 'buyKind': s.buyForm.kind = s.buyForm.kind === d.v ? '' : d.v; io.render(); return true;
-    case 'buyPaid': {
-      const f = s.buyForm, on = d.e ? f.env === d.e : !f.env && f.paidWith === d.v;
-      f.paidWith = on ? '' : d.v; f.env = on ? '' : d.e || '';
+
+    // ---- from a card charge (C3) ----
+    case 'buyFromTx': case 'svcFromTx': {
+      const c = chargeAt(io.bankTx(), d.k);
+      if (!c) return io.toast('That charge isn’t in your bank list any more.'), true;
+      if (act === 'svcFromTx') { io.logService(c, d.b || 'balances'); return true; }
+      s.buyForm = { ...newBuyForm(d.b || 'balances'), more: true, bought: c.day > io.today() ? io.today() : c.day, from: storeName(c.name, pc.storesUsed(io.purchases())),
+        price: c.amount.toFixed(2), paidWith: c.label, acct: c.acct, tx: c.copy };
+      s.buyMsg = ''; io.go('buyEdit'); return true;
+    }
+    case 'buyOfferNo': {
+      const c = buyOffers(io).find((x) => x.key === d.k); if (!c) return true;
+      const id = await io.saveSeen(c.copy);
+      io.render();
+      io.undo('OK. It won’t ask about that charge again.', async () => { await io.removeSeen(id); io.render(); });
+      return true;
+    }
+    case 'keptOpen': if (d.t === 'svc') io.openService(d.id); else { s.buyId = d.id; s.buyGone = null; io.go('buyItem'); } return true;
+    case 'buyFind': s.buyForm.find = true; io.render(); return true;
+    case 'buyTx': {
+      const f = s.buyForm, c = d.k ? chargeAt(io.bankTx(), d.k) : null;
+      f.find = false;
+      if (c) {
+        f.tx = c.copy;
+        if (!String(f.price).trim()) f.price = c.amount.toFixed(2);
+        if (!String(f.from).trim()) f.from = storeName(c.name, pc.storesUsed(io.purchases()));
+        if (!f.bought && !f.noDay) f.bought = c.day > io.today() ? io.today() : c.day;
+      }
       io.render(); return true;
+    }
+    case 'buyTxOff': s.buyForm.tx = null; io.render(); return true;
+    case 'buyUnlink': {
+      const r = rec(); if (!r?.data.tx) return true;
+      if (!io.confirm('Unlink this charge? It stays in your bank list. Nothing else changes.')) return true;
+      const before = r.data, { tx, ...rest } = before;
+      await io.save(r.id, rest);
+      io.render();
+      io.undo('Unlinked. The charge is free for something else.', async () => { await io.save(r.id, before); io.render(); });
+      return true;
     }
     case 'buyWarranty': {
       const f = s.buyForm;
@@ -8734,6 +8986,7 @@ S.today = () => {
     ${askCard()}
     ${carTodayHtml(carCx(carIo))}
     ${buyTodayHtml(buyIo)}
+    ${buyOfferHtml(buyIo)}
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
@@ -8895,7 +9148,8 @@ const carIo = {
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
   // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
   bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
-    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: bankCore.cleanDescription(t[2]), pending: !!t[3] })) })),
+  held: () => heldP(),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -8956,7 +9210,8 @@ const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.c
 // day, and a TV bought last month on her Discover card (so it's in her spending).
 const buyRec = (id, p) => ({ id, data: cleanPurchase({ ...emptyPurchase(), ...p }, TODAY).purchase });
 st.purchases = [
-  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.' }),
+  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.',
+    tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } }), // kept from its card charge (C3)
   buyRec('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, photos: [{ id: 'f3', kind: 'photo', what: 'receipt' }] }),
   buyRec('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' }),
   buyRec('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 }, photos: [{ id: 'f4', kind: 'photo', what: 'receipt' }] }),
@@ -8989,7 +9244,22 @@ const buyIo = {
   copy: () => toast('Copied.'),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   confirm: (t) => confirm(t), today: () => TODAY, canEdit: () => true, changed: () => {},
+  // From a card charge (C3): the sample BANKS, as the app reads her bank.
+  bankTx: () => (st.bankOn ? bankShown() : []).map((a) => ({ id: a.id, label: a.name, kind: a.kind, group: st.bankLink[a.id]?.group || '',
+    tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], name: bankCore.cleanDescription(t[2]), day: addDays(TODAY, -t[0]), pending: !!t[3] })) })),
+  held: () => heldP(),
+  seen: () => st.offerSeen,
+  async saveSeen(tx) { const id = 'os' + Date.now() + Math.random().toString(36).slice(2, 6); st.offerSeen.push({ id, data: { tx } }); return id; },
+  async removeSeen(id) { st.offerSeen = st.offerSeen.filter((r) => r.id !== id); },
+  offerSince: () => st.offerSince,
+  services: () => st.carService,
+  hasCar: () => st.cars.some((r) => !r.data.gone),
+  carShops: () => shopsUsed(st.carService).map((w) => (w.contactId ? carIo.contactName(w.contactId) : w.text)).filter(Boolean),
+  logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
+  openService: (id) => carAct('svcOpen', { id }, carIo),
 };
+// Today's $300 offer (C3) starts the day C3 first opened on her phone; here, before the sample's Lowe's charge.
+st.offerSince = '2026-11-20'; st.offerSeen = [];
 S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
 S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
 S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
@@ -9932,7 +10202,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -10025,10 +10295,14 @@ function protoBase() {
   const out = new Set(st.checks.filter((c) => c.data.status === 'cleared' && c.data.tx?.key).map((c) => c.data.tx.key));
   for (const b of st.bills) if (b.paid && b.tx) out.add(b.tx);
   for (const a of protoAccts()) if (a.kind === 'bank') for (const t of a.tx) if (isAtm(t.desc, t.amount)) out.add(a.id + '|' + t.id);
+  // A big purchase or car service kept from a charge (C3): never a bill's payment, a check or a move.
+  for (const k of keptKeys(keptOf(st.purchases, st.carService), protoAccts(), out)) out.add(k);
   return out;
 }
 const protoMoves = () => (st.bankOn ? findMoves(protoAccts(), { held: protoBase(), notMove: new Set(st.notMove), noIn: titheAcct() ? [titheAcct().id] : [], isPay: (d) => PAY_IN.test(d) }) : {});
 const protoUsed = () => new Set([...protoBase(), ...Object.keys(protoMoves())]);
+// Every charge already used (C3), as the app's heldNow: the above, and second tithe's money in and out.
+const heldP = () => { const out = protoUsed(); for (const k of Object.keys(moveLabelsP())) out.add(k); return out; };
 // What a charge says it was: "Moved to Truist savings" (a move, or second tithe's), with Not a move.
 function moveLabelsP() {
   const out = {}, name = (id) => bankLabel(BANKS.find((a) => a.id === id));
@@ -10124,7 +10398,7 @@ S.balances = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 30 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)
