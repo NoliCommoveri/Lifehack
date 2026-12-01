@@ -178,7 +178,7 @@ const st = {
     { name: 'Fish oil 1000 mg', how: '2 a day', last: '2026-11-07', qty: 140, perDay: 2 },
   ],
   procs: [{ what: 'Colonoscopy', who: 'GI doctor', where: 'Memorial Endoscopy Center', when: '2022-03' }, { what: 'Gallbladder removal', who: 'General surgeon', where: 'Erlanger Hospital', when: '2019' }, { what: 'Knee scope, left', who: 'Orthopedic surgeon', where: '', when: '2015' }],
-  winterFridays: false, winterAsked: false, weekTpl: 'D',
+  winterFridays: false, winterAsked: false, weekTpl: 'D', pWeeks: {}, wkAt: null,
   // Bible study (B1): her Phase 6 marks (shown as Earlier study), and a few things she recorded.
   bibleMarks: Object.fromEntries([['Genesis', 50, '2026-10-02'], ['Ruth', 4, '2026-10-20'], ['Jonah', 4, '2026-10-24'], ['Mark', 16, '2026-11-08'], ['James', 5, '2026-11-12'], ['John', 10, '2026-11-20'], ['Proverbs', 5, '2026-12-01']].map(([b, n, date]) => [b, { book: b, chapters: range1(n), last: { ch: n, date, at: Date.parse(date) } }])),
   study: [
@@ -236,7 +236,8 @@ function toast(text) {
 }
 function go(screen, patch = {}) { Object.assign(st, patch); const moved = screen !== st.screen; st.screen = screen; render(); if (moved) window.scrollTo(0, 0); }
 const sunset = (iso) => sunsetLocal(iso, HOME.lat, HOME.lng, HOME.timeZone);
-const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId: st.weekTpl }, overrides: st.overrides || {}, winterFridays: st.winterFridays });
+// This week uses weekTpl, her usual schedule; a week ahead she set has its own (pWeeks, Jen, Dec 1).
+const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId: st.pWeeks?.[weekStart(iso)] || st.weekTpl }, overrides: st.overrides || {}, winterFridays: st.winterFridays });
 function greeting() { return 'Good morning!'; }
 function runsOut(m) { return addDays(m.last, Math.floor(m.qty / m.perDay)); }
 
@@ -272,7 +273,7 @@ function holyDays() {
 
 // ---------- time off (Fix 25): sample setup, every paycheck ----------
 const PTO_PAY = { frequency: 'biweekly', lastPaid: '2026-11-27' };
-const ptoWeeks = () => ({ [weekStart(TODAY)]: { templateId: st.weekTpl } });
+const ptoWeeks = () => ({ ...Object.fromEntries(Object.entries(st.pWeeks || {}).map(([k, id]) => [k, { templateId: id }])), [weekStart(TODAY)]: { templateId: st.weekTpl } });
 const ptoWork = (iso) => isWorkday(iso, { templates: PRESETS, weeks: ptoWeeks(), usualId: st.weekTpl, overrides: st.overrides || {}, holidays: st.pto.holidays.map((h) => h.date) });
 const ptoOn = (iso) => st.pto.used.filter((u) => u.date === iso);
 const holidayOn = (iso) => st.pto.holidays.find((h) => h.date === iso);
@@ -973,43 +974,51 @@ S.work = () => {
 // Breaks and lunch, one day at a time (Jen, Nov 29). Type a time, or drag it along the bar
 // (5-minute steps). A day she hasn't changed uses the day before's.
 S.workBreaks = () => {
-  const days = weekDays().filter((d) => shiftOn(d)), day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
+  const wk = viewWkP(), thisWk = weekStart(TODAY), days = wkDays(wk).filter((d) => shiftOn(d));
+  const nav = `<section class="card stack">${wkNavHtml(wk, thisWk, { set: !!st.pWeeks[wk] })}</section>`;
+  if (!days.length) return shell('Breaks and lunch', 'cup', `<main class="screen">${nav}<section class="card"><p style="margin:0">${wk === thisWk ? 'No work this week, so no breaks to set. Pick this week\'s schedule on Work first.' : 'No work that week, so no breaks to set.'}</p></section></main>`, 'work');
+  const day = days.includes(st.brDay) ? st.brDay : days.includes(TODAY) ? TODAY : days[0];
   const sh = shiftOn(day), bl = breaksOn(day), placed = dayBlocks(sh, bl), span = hhmmToMinutes(sh.end) - hhmmToMinutes(sh.start);
   const from = st.dayBreaks[day] ? null : Object.keys(st.dayBreaks).filter((d) => d < day).sort().pop();
   const rows = bl.map((b, i) => { const at = placed.find((x) => x.kind === b.kind);
     return `<div class="kv" style="align-items:center"><strong>${esc(b.label)}</strong><span class="row" style="flex:0 0 auto;flex-wrap:nowrap;gap:0.4rem">
-      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)">
-      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
-  const week = days.map((d) => { const s2 = shiftOn(d); return `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(dayName(d).slice(0, 3))} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(s2, breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`; }).join('');
-  return shell('Breaks and lunch', 'cup', `<main class="screen">
-    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(dayName(d).slice(0, 3)) + ' ' + md(d)}</button>`).join('')}</div>
-    <section class="card"><p class="label">${esc(dayName(day))} · ${esc(range12(sh.start, sh.end))}</p>
+      <input class="input" type="time" step="300" data-bt="${i}" data-day="${day}" value="${at ? at.start : ''}" aria-label="${esc(b.label)} starts" style="width:7.4rem;padding:0 0.4rem;font-size:var(--text)" >
+      <select class="input" data-bl="${i}" data-day="${day}" aria-label="How long" style="width:5.6rem;padding:0 0.3rem;font-size:var(--text)" >${[5, 10, 15, 20, 30, 45, 60].map((m) => `<option value="${m}" ${b.len === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></span></div>`; }).join('');
+  const week = days.map((d) => `<button class="evrow" data-act="brDay" data-d="${d}" ${d === day ? 'style="background:var(--accent-soft)"' : ''}><span class="when">${esc(DAY_SHORT[weekday(d)])} ${md(d)}</span><span class="what" style="font-weight:400">${esc(breaksText(shiftOn(d), breaksOn(d)))}${st.dayBreaks[d] ? '' : ' <span class="muted small">(same as before)</span>'}</span></button>`).join('');
+  return shell('Breaks and lunch', 'cup', `<main class="screen">${nav}
+    <div class="chips">${days.map((d) => `<button class="chip" data-act="brDay" data-d="${d}" aria-pressed="${d === day}">${d === TODAY ? 'Today' : esc(DAY_SHORT[weekday(d)]) + ' ' + md(d)}</button>`).join('')}</div>
+    <section class="card"><p class="label">${esc(shortDate(day))} · ${esc(range12(sh.start, sh.end))}</p>
       <div class="dragbar" data-span="${span}" data-day="${day}">${placed.map((b) => { const i = bl.findIndex((x) => x.kind === b.kind); return `<button class="blk ${b.kind === 'lunch' ? 'lunch' : ''}" data-drag="${i}" style="left:${(b.left + b.width / 2).toFixed(2)}%" aria-label="${esc(b.label)} at ${esc(t12(b.start))}"><span>${esc(b.label)}</span></button>`; }).join('')}</div>
       <div class="ticks" aria-hidden="true"><span>${esc(t12(sh.start))}</span><span>${esc(t12(sh.end))}</span></div>
       ${rows}
-      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(dayName(from).slice(0, 3))}’s times until you change one.` : 'Only this day changes.'}</p></section>
-    <section class="card"><p class="label">This week</p>${week}</section>
+      <p class="muted small" style="margin:0.5rem 0 0">Type a time, or drag one along the bar. ${from ? `Using ${esc(DAY_SHORT[weekday(from)])}’s times until you change one.` : 'Only this day changes.'}</p></section>
+    <section class="card"><p class="label">${esc(wkName(wk, thisWk))}</p>${week}</section>
   </main>`, 'work');
 };
+// The week This week's times and Breaks and lunch show (Jen, Dec 1): this one, or up to 8 ahead.
+const viewWkP = () => wkClamp(st.wkAt, weekStart(TODAY));
 
 // This week's times: each day, and Change for that day only (a schedule, or her own hours).
 S.workWeek = () => {
-  const days = weekDays().map((d) => {
+  const wk = viewWkP(), thisWk = weekStart(TODAY);
+  // Up to 8 weeks ahead (Jen, Dec 1): the arrows, Set, and which schedule that week starts.
+  const top = `<section class="card stack">${wkNavHtml(wk, thisWk, { set: !!st.pWeeks[wk] })}${wkPickHtml(wk, thisWk, PRESETS.map((p) => ({ id: p.id, text: presetText(p) })), st.pWeeks[wk] || st.weekTpl)}</section>`;
+  const days = wkDays(wk).map((d) => {
     const sh = shiftOn(d), off = ptoOn(d), hol = holidayOn(d), full = off.some((u) => u.full);
     const hours = hol ? esc(hol.name) : full ? 'Time off' : sh ? esc(range12(sh.start, sh.end)) : 'Off';
-    const pills = hol || full ? '' : `${sh?.why === 'changed' ? ' <span class="pill due">Changed</span>' : ''}${off.length ? ` <span class="pill due">${esc(hrs(off.reduce((s, u) => s + u.hours, 0)))} off</span>` : ''}`;
-    return `<button class="evrow" data-act="changeDay" data-d="${d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''}><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(dayName(d).slice(0, 3))}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
+    const pills = hol || full ? '' : wkPills(sh, off.length ? hrs(off.reduce((s, u) => s + u.hours, 0)) : '');
+    return `<button class="evrow" data-act="changeDay" data-d="${d === st.changeDay ? '' : d}" ${d === st.changeDay ? 'style="background:var(--accent-soft)"' : ''} aria-label="Change ${esc(longDate(d))}"><span class="when" style="width:3rem;${d === TODAY ? 'color:var(--accent)' : ''}">${esc(DAY_SHORT[weekday(d)])}</span><span class="what" style="font-weight:400">${hours}${pills}</span><span class="muted">${icon('edit', 20)}</span></button>`;
   }).join('');
   const cd = st.changeDay, cur = cd && (st.overrides || {})[cd], h = st.hoursDraft || {};
-  const change = cd ? `<section class="card stack"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
-    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="override" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
+  const change = cd ? `<section class="card stack" id="changeday"><h2>${esc(longDate(cd))}</h2><p class="muted" style="margin:0">This day only. The rest of the week stays.</p>
+    <div class="stack">${PRESETS.map((p) => `<button class="chip" data-act="dayTo" data-id="${p.id}" aria-pressed="${cur === p.id}">${esc(range12(p.start, p.end))}</button>`).join('')}</div>
     <p class="label" style="margin:0">Or type the hours</p>
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="gap:0.2rem"><span class="small">Starts</span><input class="input" type="time" step="300" id="hStart" value="${esc(h.start || shiftOn(cd)?.start || '')}"></label>
       <label class="stack" style="gap:0.2rem"><span class="small">Ends</span><input class="input" type="time" step="300" id="hEnd" value="${esc(h.end || shiftOn(cd)?.end || '')}"></label></div>
     <button class="btn" data-act="hoursSave">Save these hours</button>
-    ${cur ? `<button class="link" data-act="overrideClear">Use the week’s schedule</button>` : ''}
+    ${cur ? `<button class="link" data-act="dayTo" data-id="">Use the week’s schedule</button>` : ''}
     <div class="row"><button class="btn2" data-act="ptoStart" data-d="${cd}">Time off this day</button><button class="btn2" data-act="changeDay" data-d="">Cancel</button></div></section>` : '';
-  return shell('This week’s times', 'clock', `<main class="screen">${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
+  return shell('This week’s times', 'clock', `<main class="screen">${top}${change}<section class="card">${days}</section><p class="muted small" style="margin:0">Tap a day to change it. Only that day changes.</p></main>`, 'work');
 };
 
 // Sunset almanac, with Winter Fridays.
@@ -1020,7 +1029,7 @@ S.workSun = () => {
     <section class="card"><p class="muted small" style="margin-top:0">Sunset at home, and your stop time (${BUFFER} min before).</p>${alm}</section>
     <section class="card stack"><p class="label">Winter Fridays</p>
       <p style="margin:0">${st.winterFridays ? `On. Fridays use your earliest schedule (${esc(range12(early.start, early.end))}).` : 'Off. Fridays use the week’s schedule.'} Lifehack asks when sunset gets early, and again in spring.</p>
-      <button class="btn2" data-act="winterToggle">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
+      <button class="btn2" data-act="winter" data-v="${st.winterFridays ? 'spring' : 'yes'}">${st.winterFridays ? 'Turn off now' : 'Turn on now'}</button></section>
   </main>`, 'work');
 };
 
@@ -3821,9 +3830,18 @@ root.addEventListener('click', (e) => {
     case 'addAgain': st.add = { step: 0, taps: 1 }; return render();
     case 'seeIt': st.sel = a.day; st.calMonth = a.day.slice(0, 7); return go('calendar');
     case 'week': st.weekTpl = d.id; st.weekOpen = false; return render();
-    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; return render();
-    case 'override': st.overrides = { ...(st.overrides || {}), [st.changeDay]: d.id }; st.changeDay = null; return render();
-    case 'overrideClear': { const o = { ...(st.overrides || {}) }; delete o[st.changeDay]; st.overrides = o; st.changeDay = null; return render(); }
+    case 'changeDay': st.changeDay = d.d || null; st.hoursDraft = null; render(); if (st.changeDay) document.getElementById('changeday')?.scrollIntoView({ block: 'start' }); return;
+    // A day changed to one of her schedules, or back to the week's (as the app, with Undo).
+    case 'dayTo': {
+      const iso = st.changeDay, before = (st.overrides || {})[iso], o = { ...(st.overrides || {}) };
+      if (d.id) o[iso] = d.id; else delete o[iso];
+      st.overrides = o; st.changeDay = null;
+      undoBar(d.id ? `${shortDate(iso)} changed.` : `${shortDate(iso)} uses the week’s schedule again.`, () => { const x = { ...st.overrides }; if (before) x[iso] = before; else delete x[iso]; st.overrides = x; });
+      return render();
+    }
+    // Which start a week uses, on This week's times (Jen, Dec 1): this week is her usual one.
+    case 'pickWeek': if (!d.wk || d.wk === weekStart(TODAY)) st.weekTpl = d.id; else st.pWeeks = { ...st.pWeeks, [d.wk]: d.id }; return render();
+    case 'wkMove': st.wkAt = wkClamp(addDays(viewWkP(), 7 * Number(d.n)), weekStart(TODAY)); st.changeDay = null; st.hoursDraft = null; st.brDay = null; return render();
     case 'ptoDetail': st.ptoDetail = d.k || null; return render();
     case 'takenToggle': st.takenOpen = !st.takenOpen; return render();
     case 'ptoStart': st.changeDay = null; st.ptoAdd = d.d ? ptoDaysStep({ first: d.d, last: d.d }) : { step: 'kind' }; return go('ptoAdd');
@@ -3870,7 +3888,7 @@ root.addEventListener('click', (e) => {
     }
     case 'holAdd': { const name = document.getElementById('holName')?.value.trim(), date = document.getElementById('holDate')?.value; if (!name || !date) return toast('Type the name and pick the day.'); st.pto.holidays.push({ name, date }); st.pto.holidays.sort((a, b) => a.date.localeCompare(b.date)); return render(); }
     case 'holRemove': st.pto.holidays.splice(Number(d.i), 1); return render();
-    case 'winterToggle': st.winterFridays = !st.winterFridays; return render();
+    case 'winter': st.winterFridays = d.v === 'yes'; st.winterAsked = true; return render(); // as the app: asked this Friday
     case 'editPreset': st.editPreset = d.id; return go('preset');
     case 'addPreset': return toast('This adds Schedule E. (Sample only.)');
     case 'presetDay': { const p = PRESETS.find((x) => x.id === st.editPreset); const set = new Set(workDays(p)); const n = Number(d.d); if (set.has(n)) set.delete(n); else set.add(n); p.days = [...set].sort(); return render(); }
@@ -3878,8 +3896,11 @@ root.addEventListener('click', (e) => {
     case 'workWeekBar': st.weekOpen = !st.weekOpen; return render();
     case 'brDay': st.brDay = d.d; return render();
     case 'hoursSave': { const r = cleanHours(document.getElementById('hStart')?.value, document.getElementById('hEnd')?.value);
-      if (r.error) return toast(r.error);
-      st.overrides = { ...(st.overrides || {}), [st.changeDay]: { name: 'Changed', start: r.start, end: r.end } }; toast(`${dayName(st.changeDay).slice(0, 3)}: ${range12(r.start, r.end)}.`); st.changeDay = null; st.hoursDraft = null; return render(); }
+      if (r.error) { st.hoursDraft = { start: document.getElementById('hStart')?.value, end: document.getElementById('hEnd')?.value }; return toast(r.error); }
+      const iso = st.changeDay, before = (st.overrides || {})[iso];
+      st.overrides = { ...(st.overrides || {}), [iso]: { name: 'Changed', start: r.start, end: r.end } }; st.changeDay = null; st.hoursDraft = null;
+      undoBar(`${shortDate(iso)}: ${range12(r.start, r.end)}.`, () => { const x = { ...st.overrides }; if (before) x[iso] = before; else delete x[iso]; st.overrides = x; });
+      return render(); }
     // Mark paid (session 3a): every bill opens Paid, with "How did you pay?" (online or by check).
     // Session 6b: with Payment found, Paid on starts on the bank's day and the payment keeps that charge.
     case 'paid': { const bill = st.bills.find((x) => x.id === d.id); st.bpay = bill.id; st.pad = d.amt || ''; st.bpHow = 'online'; st.bpNo = ''; st.bpAcct = depBank(bill.acct)?.id || ''; st.bpTx = d.k || null; st.bpOn = d.ago != null ? addDays(TODAY, -Number(d.ago)) : ''; return go('billPay'); }

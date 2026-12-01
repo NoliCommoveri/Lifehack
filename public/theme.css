@@ -528,8 +528,8 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .htabs.six .chip { min-height: 3.2rem; padding: 0 0.3rem; gap: 0.3rem; font-size: var(--text-sm); }
 /* Weight: a weigh-in's line is day, note, pounds. */
 .rdg.wrow { grid-template-columns: auto 1fr auto; }
-.chips.wtranges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
-.chips.wtranges .chip { padding: 0 0.2rem; font-size: var(--text-sm); line-height: 1.15; }
+.chips.wtranges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.chips.wtranges .chip { padding: 0 0.3rem; }
 /* How I feel: the faces, each with its word; a check-in's line; the month's days. */
 .flface { font-size: 1.6rem; line-height: 1; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 .flface.big { font-size: 2.4rem; }
@@ -552,3 +552,4 @@ button.flrow { cursor: pointer; }
   .flprint .pill { border: 1px solid #999; background: none; color: #000; }
   .flprint .flph { break-after: avoid; }
 }
+.wkdates { display: block; font-weight: 400; }

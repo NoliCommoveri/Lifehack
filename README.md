@@ -19,6 +19,20 @@ Jen moved this ahead of Phase 8 (Nov 29). The icon is Jen's picture (the spiral 
 - **New version ready · Update** (Fix 18): a new version copies itself in the background, and the bar shows at the top of Today. **Update** reopens Lifehack on the new version (she unlocks again). It never reopens by itself while she's using it; if she just closes Lifehack, the next time she opens it is the new version.
 - Behind the scenes: `public/sw.js` holds the version and the list of app files, kept current by `tools/build-sw.mjs` (Claude runs it before each commit; a test fails if it was forgotten, so a change can't reach her phone without its Update). Reminder pushes work as before.
 
+### Weight, How I feel, and future work weeks (version 0.42.0, Mom asked Dec 1)
+
+From Mom's message (plan: `docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md`). The prototype shows the same screens: Weight, Feel and the week arrows are drawn by the same code in both (`public/js/screens/healthview.js` and `workview.js`), and every screen this touched was checked side by side in a browser with the same sample data on the same day, with no differences.
+
+- **Health has six tabs**, three to a line: **Sugar · Weight · Feel**, then **Meds · Labs · History**.
+- **Health → Weight:** **Add a weigh-in** (pounds, the day, today unless she changes it, and a note if she wants). Her latest weight, a line graph with **1 month / 3 months / 6 months / 1 year**, and the change across it ("−6.4 lb since 09/15"). **Your goal weight** (optional) is a dashed line across the graph, with how far to go. Her weigh-ins are listed underneath, newest first (5, then **See more**); tap one to change it or **Delete this weigh-in**, with **Undo**. Today's Health card shows her latest weight under her blood sugar.
+- **Health → Feel:** **How are you feeling?** as often as she wants: five faces, each with its word (😄 Great, 🙂 Good, 😐 Okay, 🙁 Low, 😢 Bad), **Feeling sick? No / Yes** (Yes shows Headache, Stomach, Vomiting, Stuffy / runny nose, Cold or flu, Tired, Dizzy, Back pain, Other pain and **Something else**, which she types), a note, and the day and time (now unless she changes it). **Today** shows the day's overall face (the average of its check-ins, rounded to the nearest face) and each check-in; tap one to change it or delete it, with **Undo**. The month (with arrows back) lists each day with its overall face and a badge for every symptom she marked that day; tap a day for its check-ins.
+- **Print how I feel:** **Last 7 days / Last 30 days / Last 3 months** or her own first and last day, grouped by **Day** (each day's overall face and badges, then each check-in's time, face, symptoms and note) or by **Symptom** (a heading for each symptom she marked, with the day, time and face word of each; no notes; symptoms she didn't mark take no space, and the same Something else words typed differently share a heading).
+- **Daily reminder** on the Feel tab: off, or on at a time she picks; her phone says just "How are you feeling today?"
+- **Work → This week's times** has arrows up to **8 weeks ahead**, with **Which start that week?** for each week and **Change** for single days, as for this week. A week she has set shows **Set**; one she hasn't says "Not set yet, so your usual schedule". With **Winter Fridays** on, a Friday ahead uses her earliest schedule and shows a **Winter Friday** tag, unless she changed that day. Picking a week ahead doesn't change her usual schedule.
+- **Work → Breaks and lunch** has the same arrows, so she can set a day's breaks ahead; a day she hasn't set uses the last one before it ("same as before").
+- **Weeks ahead show everywhere a week does:** the Calendar's Work line, Today, time off's work days and totals, and the holy-day evening question.
+- The prototype's Undo bar now stays 7 seconds, and its **Change** for a day, typed hours and Sunset almanac's **Turn on now** work as the app's (with Undo).
+
 ### The prototype and the app match (version 0.41.0, Jen, Dec 1)
 
 Jen went through every screen of the prototype next to the app and picked which one is right; both now show the same thing (checked side by side with the same sample data).
@@ -245,8 +259,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **Next: what Mom asked for (Dec 1)** (`docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md`): a **Weight** tab with a line graph and a goal, a **How I feel** tab with face check-ins, sick-day symptoms, notes and a print, and **future work weeks** up to 8 weeks ahead. Prototype first, then the app in the same pull request.
-- **Then: Which card should I use?** (Jen, Dec 1; `docs/WHICH-CARD-PLAN.md`): rewards and store discounts per card, then the pick by room, deal, the $200 cushion on the first payment, cost and when to buy. The Haiku bill check waits on Jen's privacy answer.
+- **Next: Which card should I use?** (Jen, Dec 1; `docs/WHICH-CARD-PLAN.md`): rewards and store discounts per card, then the pick by room, deal, the $200 cushion on the first payment, cost and when to buy. The Haiku bill check waits on Jen's privacy answer.
 - **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (all built Nov 30, versions 0.20.0 to 0.30.0; Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
   1. Envelope history, and checks not taken out yet with what's left to spend (Nov 29, version 0.20.0).
   2. The Money screen tidied: tiles two across above the bills due and Mark paid, big-text fixes (version 0.21.0).
@@ -271,7 +284,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Prototype to show her
 
-`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/VzX1VEirpe7Q13nSKh2ra2 (updated Dec 1 with version 0.41.0: the prototype and the app match, side by side with the same sample data). Other copies (https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc, through version 0.35.0; https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk, updated through version 0.33.0, and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts; Claude updates whichever one the session's account can open. Claude rebuilds it when the app changes.
+`public/prototype/` is a clickable prototype with sample data, built from the app's own theme, icons and core logic so it never drifts from the real rules. It's online at `/prototype/`. On claude.ai it's the "Lifehack Prototype" page: https://claude.ai/artifact/VzX1VEirpe7Q13nSKh2ra2 (updated Dec 1 with version 0.42.0: Weight, How I feel and future work weeks, checked side by side with the app). Other copies (https://claude.ai/artifact/7suYbfrk5S7EixbXAuvLPc, through version 0.35.0; https://claude.ai/artifact/W3gZ9NKgq8v6gqKbSZATNk, updated through version 0.33.0, and https://claude.ai/artifact/TG2urWxJq73yr78USavTKo) are in other Claude accounts; Claude updates whichever one the session's account can open. Claude rebuilds it when the app changes.
 
 ## Tests
 
