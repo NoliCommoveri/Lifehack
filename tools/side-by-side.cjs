@@ -53,6 +53,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     for (const { id, ...d } of WEIGHT) await store.put('weight', d, { id, date: d.date });
     for (const { id, ...d } of FEEL) await store.put('feel', d, { id, date: d.date });
     await store.put('sugar', { date: '2026-12-04', time: '07:05', value: 113, tag: 'Fasting', note: '' }, { date: '2026-12-04' });
+    // The prototype's sample readings and range (Jen, Dec 1): 14 fasting mornings and two after a meal.
+    const day = (n) => { const d = new Date('2026-12-04T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+    for (let i = 13; i >= 1; i--) await store.put('sugar', { date: day(i), time: '07:05', value: Math.round(116 + 11 * Math.sin(i / 2.1) + ((i * 7) % 9) - 4 - (13 - i) * 0.4), tag: 'Fasting', note: '' }, { date: day(i) });
+    for (const [n, time, value] of [[1, '13:10', 162], [3, '18:40', 124]]) await store.put('sugar', { date: day(n), time, value, tag: 'After a meal', note: '' }, { date: day(n) });
+    await store.put('health', { range: { lo: 80, hi: 130 }, alert: { lo: 70, hi: 250 }, allergies: '' }, { id: 'health-setup' });
+    await (await import('/js/screens/health.js')).loadHealth();
     ui.st.settings.name = 'Mom';
     await wl.hvIo.saveSetup({ goalLb: 170, feelRemind: '' });
     await wl.loadWellness();
@@ -99,6 +105,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const a = await card(app, 'app'), q = await card(pr, 'proto'); const wa = (a || '').split('\n').find((l) => l.startsWith('Weight')), wq = (q || '').split('\n').find((l) => l.startsWith('Weight')); checked++; console.log(wa && wa === wq ? `✓ Today's Health card: "${wa}"` : `✗ Today's Health card: app "${wa}" / prototype "${wq}"`); if (!(wa && wa === wq)) diffs++; }
   await goHealth();
   { const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? '✓ tabs on sugar' : '✗ tabs on sugar'); await app.screenshot({ path: `${SHOTS}/sugar-app.png` }); await pr.screenshot({ path: `${SHOTS}/sugar-proto.png` }); }
+  // Blood sugar's chart: every reading, fasting on the line, the others hollow; tap a dot for its hint (Jen, Dec 1).
+  const chartOf = (p) => p.evaluate(() => { const c = document.querySelector('#app main svg.chart'); return c ? c.outerHTML + c.nextElementSibling.outerHTML : ''; });
+  const sameChart = async (name, shot) => { const a = norm(await chartOf(app)), q = norm(await chartOf(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 400)}\n   proto: ${q.slice(0, 400)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png` }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png` }); };
+  await sameChart('sugar chart', 'sugar-chart');
+  await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, 162 after a meal tapped', 'sugar-tip');
+  await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, hint closed', 'sugar-tip-closed');
   await tap('[data-act="htab"][data-t="weight"]'); await check('Weight tab, 3 months', { shot: 'weight' });
   for (const k of ['1m', '6m', '1y']) { await tap(`[data-act="wtRange"][data-k="${k}"]`); await check(`Weight tab, ${k}`); }
   await tap('[data-act="wtMore"]'); await check('Weight tab, See more');

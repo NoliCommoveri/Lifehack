@@ -255,6 +255,9 @@ button.icard.warn > .ic { color: var(--amber); }
 .amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .chart { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .sgdot { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chart { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chart .sgtip text { fill: var(--bg); font-size: 14px; font-weight: 700; }
 .helperbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); padding: 0.5rem var(--pad); background: var(--tint-purple); color: var(--ink); }
 .helperbar.on { background: var(--warn-bg); color: var(--warn-ink); }
 .helperbar .btn2 { min-height: 2.75rem; padding: 0 0.9rem; flex: none; }

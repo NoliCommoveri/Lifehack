@@ -20,7 +20,7 @@ import { fileBtn, pdfText, photoText } from './files.js';
 import { addFile } from './files.js';
 import { API_URL } from '../config.js';
 import { withMenu } from './ui.js';
-import { hvTabsHtml, weightTabHtml, feelTabHtml } from './healthview.js';
+import { hvTabsHtml, weightTabHtml, feelTabHtml, hvSugarChart } from './healthview.js';
 import { hvIo } from './wellness.js';
 // ---------- Phase 3: Health (blood sugar and medications) ----------
 // Health opens with a 4-way toggle at the top (Blood sugar, Medications, Lab results, History),
@@ -45,27 +45,15 @@ export function healthHtml() {
     <p class="muted small">Lifehack shows your numbers and the ranges printed on your reports. It doesn't give medical advice.</p></main>`;
 }
 // ---- blood sugar ----
-function sugarChart(list, range) {
-  if (list.length < 2) return '';
-  const W = 340, H = 170, vals = list.map((r) => r.value);
-  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
-  const x = (i) => 36 + (i / (list.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
-  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
-  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${esc(shortDate(list[0].date))} to ${esc(shortDate(list[list.length - 1].date))}">${band}
-    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
-    <polyline points="${list.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${list.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === list.length - 1 ? 5.5 : 4}" fill="${sugar.against(p.value, range) ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(list[list.length - 1].date))}</text></svg>`;
-}
 export function readingWhen(r) {
   const t = today();
   return r.date === t ? `today, ${t12(r.time)}` : r.date === addDays(t, -1) ? `yesterday, ${t12(r.time)}` : `${shortDate(r.date)}, ${t12(r.time)}`;
 }
 function sugarHtml() {
   const hs = st.healthSetup, last = sugar.latest(st.sugar);
-  // Fasting readings on the chart, as the prototype (Jen, Dec 1).
-  const list = sugar.recent(st.sugar, today(), { tag: 'Fasting' });
+  // Every reading on the chart, fasting ones on the line (Jen, Dec 1); the average and In your
+  // range count the fasting ones, as before.
+  const list = sugar.recent(st.sugar, today(), { tag: 'Fasting' }), shown = sugar.recent(st.sugar, today());
   const s = sugar.stats(list, hs.range);
   // Recent readings: one line each, grouped by day, coloured in or out of her range; tap one for
   // Delete. The last 5 show; See more shows the rest of the last 8 days' worth (Jen, Dec 1).
@@ -81,7 +69,7 @@ function sugarHtml() {
     + more + `<p class="muted small" style="margin:0.5rem 0 0">${hs.range ? 'Green is in your range, orange is outside it. ' : ''}Tap a reading to ${canEdit() ? 'delete it' : 'see it'}.</p>`;
   const addBtn = canEdit() ? `<button class="btn main" data-act="readingStart">${icon('plus', 24)} Add a reading</button>` : '';
   return `${last ? `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${esc(last.value)}</div><div>mg/dL · ${esc(last.tag.toLowerCase())}, ${esc(last.date === today() && last.time < '12:00' ? 'this morning' : readingWhen(last))}</div></div>
-      ${list.length ? `${sugarChart(list, hs.range)}
+      ${list.length ? `${hvSugarChart(shown, hs.range, st.sgTip)}
       <div class="kv"><span>Average, 14 days</span><strong>${esc(s.avg)}</strong></div>
       ${s.inRange != null ? `<div class="kv"><span>In your range</span><strong>${esc(s.inRange)} of ${esc(s.count)}</strong></div>` : ''}` : '<p class="muted">No fasting readings in the last 14 days.</p>'}
       ${addBtn}</section>
@@ -209,6 +197,7 @@ export async function healthAction(act, b) {
     case 'medFold': { const o = new Set(st.medOpen || []); if (o.has(d.id)) o.delete(d.id); else o.add(d.id); st.medOpen = [...o]; render(); return true; }
     case 'hview': st.hview = d.v || null; st.vFilter = null; render(); window.scrollTo(0, 0); return true;
     case 'rdgMore': st.rdgMore = !st.rdgMore; render(); return true;
+    case 'sgTip': st.sgTip = st.sgTip === d.k ? null : d.k; render(); return true;
     case 'readingStart': st.pad = ''; st.readDate = ''; st.readTime = ''; set({ screen: 'reading', msg: '' }); return true;
     case 'pad': {
       if (d.k === '⌫') st.pad = st.pad.slice(0, -1); else if (st.pad.length < 3 && !(st.pad === '' && d.k === '0')) st.pad += d.k;

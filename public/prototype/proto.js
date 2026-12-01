@@ -2444,20 +2444,12 @@ S.health = () => {
 
 function sugarHtml() {
   const r = st.readings.filter((x) => x.tag === 'Fasting').slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
-  // The app's chart (Jen, Dec 1): it reaches past her range to every reading, so a high or low
-  // one is always plotted; the scale shows her range and the lowest and highest numbers.
-  const W = 340, H = 170, lo = Math.min(...vals, SUGAR_LO) - 10, hi = Math.max(...vals, SUGAR_HI) + 10;
-  const x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
-  const ticks = [...new Set([Math.round(lo + 10), SUGAR_LO, SUGAR_HI, Math.round(hi - 10)])];
-  const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  // Every reading of the last 14 days on the chart, fasting ones on the line, the others hollow;
+  // tap a dot for its day, time and kind (Jen, Dec 1). Drawn by the app's own hvSugarChart.
   const inRange = vals.filter((v) => v >= SUGAR_LO && v <= SUGAR_HI).length;
   const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fasting readings, last 14 days, average ${avg}">
-    <rect x="36" y="${y(SUGAR_HI).toFixed(1)}" width="${W - 50}" height="${(y(SUGAR_LO) - y(SUGAR_HI)).toFixed(1)}" fill="var(--tint-green)"/>
-    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
-    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${r.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < SUGAR_LO || p.v > SUGAR_HI ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
+  const shown = st.readings.filter((x) => x.date >= addDays(TODAY, -13) && x.date <= TODAY).map((x) => ({ date: x.date, time: x.time, value: x.v, tag: x.tag }));
+  const chart = hvSugarChart(shown, { lo: SUGAR_LO, hi: SUGAR_HI }, st.sgTip);
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
       <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
@@ -3659,6 +3651,7 @@ root.addEventListener('click', (e) => {
     case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
     case 'kPromoP': st.kdraft[d.k] = d.v; return render();
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
+    case 'sgTip': st.sgTip = st.sgTip === d.k ? null : d.k; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {

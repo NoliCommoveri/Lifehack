@@ -258,6 +258,9 @@ button.icard.warn > .ic { color: var(--amber); }
 .amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .chart { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .sgdot { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chart { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chart .sgtip text { fill: var(--bg); font-size: 14px; font-weight: 700; }
 .helperbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); padding: 0.5rem var(--pad); background: var(--tint-purple); color: var(--ink); }
 .helperbar.on { background: var(--warn-bg); color: var(--warn-ink); }
 .helperbar .btn2 { min-height: 2.75rem; padding: 0 0.9rem; flex: none; }
@@ -619,7 +622,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.43.0';
+const APP_VERSION = '0.44.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -6324,6 +6327,48 @@ const HV_TABS = [['sugar', 'drop', 'Sugar'], ['weight', 'scale', 'Weight'], ['fe
 const HV_TAB_WORDS = { sugar: 'Blood sugar', weight: 'Weight', feel: 'How I feel', meds: 'Medications', labs: 'Lab results', history: 'Health history' };
 const hvTabsHtml = (cur) => `<div class="htabs six" role="tablist" aria-label="Health">${HV_TABS.map(([id, ic, label]) => `<button role="tab" class="chip" data-act="htab" data-t="${id}" aria-selected="${cur === id}" aria-pressed="${cur === id}">${icon(ic, 24)}${label}</button>`).join('')}</div>`;
 
+// ---------- Blood sugar's chart ----------
+// Every reading of the last 14 days (Jen, Dec 1): fasting ones joined by the line, the others
+// (after a meal, bedtime, …) as hollow dots, so a high one after a meal still shows. Orange is
+// outside her range. Tap or hold a dot and a hint shows its day, time, kind and number; tap it
+// again to close. list: [{ date, time, value, tag }] oldest first; range { lo, hi } or null;
+// tip: the shown dot's 'date time' or null.
+const hvSugarKey = (r) => `${r.date} ${r.time}`;
+function hvSugarChart(list, range, tip) {
+  if (list.length < 2) return '';
+  const W = 340, H = 170, vals = list.map((r) => r.value);
+  const lo = Math.min(...vals, range?.lo ?? Infinity) - 10, hi = Math.max(...vals, range?.hi ?? -Infinity) + 10;
+  const at = (r) => Date.parse(`${r.date}T${r.time}:00Z`), t0 = at(list[0]), span = Math.max(1, at(list[list.length - 1]) - t0);
+  const x = (r) => 36 + ((at(r) - t0) / span) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
+  const out = (r) => !!range && (r.value < range.lo || r.value > range.hi);
+  const ticks = [...new Set([Math.round(lo + 10), range?.lo, range?.hi, Math.round(hi - 10)].filter((v) => v != null))];
+  const band = range ? `<rect x="36" y="${y(range.hi).toFixed(1)}" width="${W - 50}" height="${(y(range.lo) - y(range.hi)).toFixed(1)}" fill="var(--tint-green)"/>` : '';
+  const fasting = list.filter((r) => r.tag === 'Fasting'), lastF = fasting[fasting.length - 1];
+  const line = fasting.length > 1 ? `<polyline points="${fasting.map((r) => `${x(r).toFixed(1)},${y(r.value).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>` : '';
+  const dot = (r) => {
+    const c = out(r) ? 'var(--amber)' : 'var(--accent)', cx = x(r).toFixed(1), cy = y(r.value).toFixed(1);
+    return r.tag === 'Fasting' ? `<circle cx="${cx}" cy="${cy}" r="${r === lastF ? 5.5 : 4}" fill="${c}"/>`
+      : `<circle cx="${cx}" cy="${cy}" r="4.5" fill="var(--surface)" stroke="${c}" stroke-width="2.5"/>`;
+  };
+  // A bigger, unseen circle round each dot, so a finger finds it.
+  const hit = (r) => `<circle class="sgdot" cx="${x(r).toFixed(1)}" cy="${y(r.value).toFixed(1)}" r="13" fill="transparent" data-act="sgTip" data-k="${hvEsc(hvSugarKey(r))}" aria-label="${hvEsc(`${shortDate(r.date)}, ${formatTime(r.time)}, ${r.tag}, ${r.value}`)}"/>`;
+  const shown = tip ? list.find((r) => hvSugarKey(r) === tip) : null;
+  let hint = '';
+  if (shown) {
+    const word = !range ? '' : shown.value > range.hi ? ' High' : shown.value < range.lo ? ' Low' : '';
+    const l1 = `${shortDate(shown.date)}, ${formatTime(shown.time)}`, l2 = `${shown.tag} · ${shown.value}${word}`;
+    const bw = Math.round(Math.max(l1.length, l2.length) * 8.2 + 18), bh = 46, cx = x(shown), cy = y(shown.value);
+    const bx = Math.min(Math.max(cx - bw / 2, 36), W - 14 - bw), by = cy - bh - 12 >= 0 ? cy - bh - 12 : cy + 12;
+    hint = `<g class="sgtip" pointer-events="none"><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw}" height="${bh}" rx="6" fill="var(--ink)"/>
+      <text x="${(bx + 9).toFixed(1)}" y="${(by + 19).toFixed(1)}">${hvEsc(l1)}</text><text x="${(bx + 9).toFixed(1)}" y="${(by + 38).toFixed(1)}">${hvEsc(l2)}</text></g>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings, ${hvEsc(shortDate(list[0].date))} to ${hvEsc(shortDate(list[list.length - 1].date))}">${band}
+    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
+    ${line}${list.map(dot).join('')}${list.map(hit).join('')}
+    <text x="36" y="${H - 4}">${hvEsc(shortDate(list[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${hvEsc(shortDate(list[list.length - 1].date))}</text>${hint}</svg>
+    <p class="muted small" style="margin:0">The line is your fasting readings, hollow dots are the others. Tap a dot to see it.</p>`;
+}
+
 // ---------- Weight ----------
 function wtChart(shown, goal, from, to) {
   if (shown.length < 2) return '';
@@ -10666,20 +10711,12 @@ S.health = () => {
 
 function sugarHtml() {
   const r = st.readings.filter((x) => x.tag === 'Fasting').slice(-14), vals = r.map((x) => x.v), last = r[r.length - 1];
-  // The app's chart (Jen, Dec 1): it reaches past her range to every reading, so a high or low
-  // one is always plotted; the scale shows her range and the lowest and highest numbers.
-  const W = 340, H = 170, lo = Math.min(...vals, SUGAR_LO) - 10, hi = Math.max(...vals, SUGAR_HI) + 10;
-  const x = (i) => 36 + (i / (r.length - 1)) * (W - 50), y = (v) => 12 + ((hi - v) / (hi - lo)) * (H - 34);
-  const ticks = [...new Set([Math.round(lo + 10), SUGAR_LO, SUGAR_HI, Math.round(hi - 10)])];
-  const pts = r.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  // Every reading of the last 14 days on the chart, fasting ones on the line, the others hollow;
+  // tap a dot for its day, time and kind (Jen, Dec 1). Drawn by the app's own hvSugarChart.
   const inRange = vals.filter((v) => v >= SUGAR_LO && v <= SUGAR_HI).length;
   const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
-  const chart = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Fasting readings, last 14 days, average ${avg}">
-    <rect x="36" y="${y(SUGAR_HI).toFixed(1)}" width="${W - 50}" height="${(y(SUGAR_LO) - y(SUGAR_HI)).toFixed(1)}" fill="var(--tint-green)"/>
-    ${ticks.map((v) => `<text x="30" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text><line x1="36" x2="${W - 14}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/>`).join('')}
-    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
-    ${r.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === r.length - 1 ? 5.5 : 4}" fill="${p.v < SUGAR_LO || p.v > SUGAR_HI ? 'var(--amber)' : 'var(--accent)'}"/>`).join('')}
-    <text x="36" y="${H - 4}">${esc(shortDate(r[0].date))}</text><text x="${W - 14}" y="${H - 4}" text-anchor="end">${esc(shortDate(last.date))}</text></svg>`;
+  const shown = st.readings.filter((x) => x.date >= addDays(TODAY, -13) && x.date <= TODAY).map((x) => ({ date: x.date, time: x.time, value: x.v, tag: x.tag }));
+  const chart = hvSugarChart(shown, { lo: SUGAR_LO, hi: SUGAR_HI }, st.sgTip);
   return `<section class="card stack"><div class="row" style="align-items:baseline;flex-wrap:nowrap"><div class="amount" style="text-align:left;flex:0">${last.v}</div><div>mg/dL · fasting, ${last.date === TODAY ? 'this morning' : esc(shortDate(last.date))}</div></div>
       ${chart}<div class="kv"><span>Average, 14 days</span><strong>${avg}</strong></div><div class="kv"><span>In your range</span><strong>${inRange} of ${vals.length}</strong></div>
       <button class="btn main" data-go="reading">${icon('plus', 24)} Add a reading</button></section>
@@ -11881,6 +11918,7 @@ root.addEventListener('click', (e) => {
     case 'dessertDeliveryDelete': { const x = st.deliveries.splice(Number(d.i), 1)[0]; undoBar(`Deleted ${x.d.toLowerCase()} on ${shortDate(x.date)}.`, () => { st.deliveries.splice(Number(d.i), 0, x); }); return render(); }
     case 'kPromoP': st.kdraft[d.k] = d.v; return render();
     case 'rdgMore': st.rdgMore = !st.rdgMore; return render();
+    case 'sgTip': st.sgTip = st.sgTip === d.k ? null : d.k; return render();
     case 'sugarNumbers': return go('healthSetup');
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {
