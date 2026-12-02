@@ -254,3 +254,29 @@ export function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 }
 // A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
 export const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
+
+// ---------- Find covers (Jen, Dec 2: "grab covers for photos") ----------
+// Movies with no picture yet get their cover from The Movie Database, looked up by title and year.
+// cv: { running, n, total, found, missed, error, done } while it runs and after.
+export const cvNeedsCover = (i) => ccol.itemType(i.data) === 'movie' && !i.data.wish && !i.data.photos?.box && !i.data.photos?.finished;
+const COVER_ERRORS = { no_key: 'The movie site isn’t set up yet, so covers can’t be found. Ask Jen.', offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The movie site didn’t answer. Try again later; it carries on with the ones still without a picture.' };
+export function cvCoversHtml(cv, need) {
+  const c = cv || {};
+  const back = '<button class="btn2" data-act="go" data-to="coll">Back to My Collection</button>';
+  if (c.running) {
+    const pct = c.total ? Math.round((c.n / c.total) * 100) : 0;
+    return `<main class="screen"><section class="card stack"><p style="margin:0"><strong>Finding covers…</strong> ${c.n} of ${c.total}</p>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="muted small">Found ${c.found} so far. You can keep using your phone; stay on this screen until it's done.</span></section>
+      <button class="btn2" data-act="cCoversStop">Stop</button></main>`;
+  }
+  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${c.error ? `<p class="bad" role="alert" style="margin:0">${escV(COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed)}</p>` : ''}</section>` : '';
+  if (!need) return `<main class="screen">${done}<p style="margin:0">Every movie in your collection has a picture.</p>${back}</main>`;
+  return `<main class="screen">${done}
+    <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
+    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
+    <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${back}</main>`;
+}
+// The Find covers button on My Collection, when any movie has no picture.
+export const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');

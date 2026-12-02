@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.53.0';
+const APP_VERSION = '0.54.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -9223,6 +9223,32 @@ function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 // A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
 const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
 
+// ---------- Find covers (Jen, Dec 2: "grab covers for photos") ----------
+// Movies with no picture yet get their cover from The Movie Database, looked up by title and year.
+// cv: { running, n, total, found, missed, error, done } while it runs and after.
+const cvNeedsCover = (i) => ccol.itemType(i.data) === 'movie' && !i.data.wish && !i.data.photos?.box && !i.data.photos?.finished;
+const COVER_ERRORS = { no_key: 'The movie site isn’t set up yet, so covers can’t be found. Ask Jen.', offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The movie site didn’t answer. Try again later; it carries on with the ones still without a picture.' };
+function cvCoversHtml(cv, need) {
+  const c = cv || {};
+  const back = '<button class="btn2" data-act="go" data-to="coll">Back to My Collection</button>';
+  if (c.running) {
+    const pct = c.total ? Math.round((c.n / c.total) * 100) : 0;
+    return `<main class="screen"><section class="card stack"><p style="margin:0"><strong>Finding covers…</strong> ${c.n} of ${c.total}</p>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="muted small">Found ${c.found} so far. You can keep using your phone; stay on this screen until it's done.</span></section>
+      <button class="btn2" data-act="cCoversStop">Stop</button></main>`;
+  }
+  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${c.error ? `<p class="bad" role="alert" style="margin:0">${escV(COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed)}</p>` : ''}</section>` : '';
+  if (!need) return `<main class="screen">${done}<p style="margin:0">Every movie in your collection has a picture.</p>${back}</main>`;
+  return `<main class="screen">${done}
+    <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
+    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
+    <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${back}</main>`;
+}
+// The Find covers button on My Collection, when any movie has no picture.
+const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');
+
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
 const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
@@ -14037,6 +14063,7 @@ S.coll = () => {
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
     <button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
+    ${cvCoversButton(st.cItems)}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
     <p class="muted small" style="margin:0">${st.cItems.filter((i) => !i.data.wish).length} thing${st.cItems.filter((i) => !i.data.wish).length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`, 'more');
@@ -14193,6 +14220,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
+S.collCovers = () => shell('Find covers', 'camera', cvCoversHtml(st.cCov, st.cItems.filter(cvNeedsCover).length), 'coll');
 
 // ---- Wish list (Jen, Nov 30) ----
 S.collWish = () => {
@@ -14318,6 +14346,17 @@ function collAct(act, d) {
       st.cImp = null; st.cSearch = '';
       undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
+    }
+    // Find covers (Jen, Dec 2): in the app each cover comes from The Movie Database; sample covers here.
+    case 'cCovers': st.cCov = null; go('collCovers'); return true;
+    case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
+    case 'cCoversGo': {
+      const list = st.cItems.filter(cvNeedsCover), cv = st.cCov = { running: false, done: true, n: list.length, total: list.length, found: 0, missed: 0 }, changed = [];
+      for (const it of list) { const pic = samplePic(it.data.name.slice(0, 3), (it.data.name.length * 37) % 360); changed.push({ it, was: structuredClone(it.data) }); it.data.photos = { ...it.data.photos, box: { id: 'p' + Date.now() + cv.found, kind: 'photo', pic } }; it.data.preview ||= pic; cv.found++; }
+      toast('Prototype: sample covers stand in for the real ones.');
+      render();
+      if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
+      return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;

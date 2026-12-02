@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -97,6 +97,7 @@ export function collHtml() {
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${w}</span></button>${tiles}${canEdit() ? `<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button>` : ''}</div>
     ${canEdit() ? `<button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
+    ${canEdit() ? cvCoversButton(items()) : ''}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>` : ''}
     <p class="muted small" style="margin:0">${n} thing${n === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`;
@@ -527,6 +528,52 @@ export async function collAction(act, b) {
       offerUndo(done, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
       return true;
     }
+    // Find covers (Jen, Dec 2): each movie with no picture gets its cover from TMDB, by its title
+    // and year, one at a time, with Stop and Undo. One line on a helper's Activity list.
+    case 'cCovers': st.cCov = null; set({ screen: 'collCovers', msg: '' }); return true;
+    case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
+    case 'cCoversGo': {
+      if (st.cCov?.running) return true;
+      const list = items().filter(cvNeedsCover), token = await store.getMeta('token');
+      const cv = st.cCov = { running: true, n: 0, total: list.length, found: 0, missed: 0, changed: [] };
+      render();
+      await store.withoutLog(async () => {
+        for (let i = 0, tries = 0; i < list.length && !cv.stop; i++) {
+          const it = list[i];
+          // At most about 4 a second, under Lifehack's own speed limit, so it never has to stop.
+          const started = Date.now();
+          let r;
+          try { r = await account.api('/api/item/cover', { method: 'POST', body: { title: it.data.name, year: it.data.year || null, tv: /TV series/i.test(it.data.category || '') }, token }); }
+          catch (e) {
+            if ((e.code === 'busy' || e.code === 'slow_down') && tries++ < 3) { await new Promise((ok) => setTimeout(ok, 15000)); i--; continue; }
+            cv.error = e.code || 'lookup_failed'; break;
+          }
+          tries = 0; cv.n = i + 1;
+          const cur = items().find((y) => y.id === it.id);
+          if (r?.found && cur && !cur.data.photos?.box && !cur.data.photos?.finished) {
+            try {
+              const bytes = await shrinkPhoto(new Blob([Uint8Array.from(atob(r.cover), (ch) => ch.charCodeAt(0))]));
+              const id = await store.putFile(bytes), preview = await previewOf(bytes).catch(() => '');
+              const data = { ...cur.data, photos: { ...cur.data.photos, box: { id, kind: 'photo' } }, preview: cur.data.preview || preview };
+              await store.put('collection', data, { id: cur.id });
+              cv.changed.push({ id: cur.id, was: cur.data, file: id }); cv.found++;
+              st.cItems = items().map((y) => (y.id === cur.id ? { ...y, data } : y));
+            } catch { cv.missed++; }
+          } else cv.missed++;
+          if (st.screen === 'collCovers') render();
+          const wait = 260 - (Date.now() - started); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+        }
+      });
+      cv.running = false; cv.done = true;
+      if (cv.found && st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: `Found ${cv.found} covers in My Collection` }, { date: today() });
+      if (st.screen === 'collCovers') render();
+      sendFilesNow(token).catch(() => {});
+      if (cv.found) offerUndo(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, async () => {
+        await store.withoutLog(async () => { for (const ch of cv.changed) { await store.put('collection', ch.was, { id: ch.id }); await store.removeFile(ch.file).catch(() => {}); } });
+        st.cItems = items().map((y) => { const ch = cv.changed.find((x) => x.id === y.id); return ch ? { ...y, data: ch.was } : y; });
+      });
+      return true;
+    }
     case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;
     case 'cWish': set({ screen: 'collWish', msg: '' }); return true;
     case 'cBought': {
@@ -727,7 +774,8 @@ export const section = {
     collWish: { tab: 'more', draw: () => withMenu('Wish list', 'list', wishHtml(), 'coll') },
     collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
+    collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover).length), 'coll') },
   },
   act: collAction,
-  edits: ['cImport', 'cImportAdd', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
+  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
 };

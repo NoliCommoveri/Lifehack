@@ -3227,6 +3227,7 @@ S.coll = () => {
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
     <button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
+    ${cvCoversButton(st.cItems)}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
     <p class="muted small" style="margin:0">${st.cItems.filter((i) => !i.data.wish).length} thing${st.cItems.filter((i) => !i.data.wish).length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`, 'more');
@@ -3383,6 +3384,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
+S.collCovers = () => shell('Find covers', 'camera', cvCoversHtml(st.cCov, st.cItems.filter(cvNeedsCover).length), 'coll');
 
 // ---- Wish list (Jen, Nov 30) ----
 S.collWish = () => {
@@ -3508,6 +3510,17 @@ function collAct(act, d) {
       st.cImp = null; st.cSearch = '';
       undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
+    }
+    // Find covers (Jen, Dec 2): in the app each cover comes from The Movie Database; sample covers here.
+    case 'cCovers': st.cCov = null; go('collCovers'); return true;
+    case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
+    case 'cCoversGo': {
+      const list = st.cItems.filter(cvNeedsCover), cv = st.cCov = { running: false, done: true, n: list.length, total: list.length, found: 0, missed: 0 }, changed = [];
+      for (const it of list) { const pic = samplePic(it.data.name.slice(0, 3), (it.data.name.length * 37) % 360); changed.push({ it, was: structuredClone(it.data) }); it.data.photos = { ...it.data.photos, box: { id: 'p' + Date.now() + cv.found, kind: 'photo', pic } }; it.data.preview ||= pic; cv.found++; }
+      toast('Prototype: sample covers stand in for the real ones.');
+      render();
+      if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
+      return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;
