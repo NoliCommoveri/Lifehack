@@ -21,6 +21,7 @@ import { remindersChanged } from './settings.js';
 import { expand } from '../core/events.js';
 import { addDays } from '../core/dates.js';
 import { evById, putEvent } from './calendar.js';
+import { heldNow } from './balances.js';
 
 export async function loadCars() {
   st.cars = await store.all('cars');
@@ -65,7 +66,8 @@ export const carIo = {
   // Not in use or Retirement. Each charge's money out is more than 0.
   bankAccounts: () => (st.bankSnap?.accounts || []).filter((a) => { const l = st.bankLinks?.[a.id]; return !l?.hidden && !l?.group; })
     .map((a) => ({ id: a.id, label: bank.bankLabel(a),
-      charges: (a.tx || []).map((t) => ({ key: `${a.id}|${t.id}`, day: bank.txDay(t, zone()), amount: Math.round(-t.amount * 100) / 100, desc: bank.cleanDescription(t.desc) })) })),
+      charges: (a.tx || []).map((t) => ({ key: `${a.id}|${t.id}`, day: bank.txDay(t, zone()), amount: Math.round(-t.amount * 100) / 100, desc: bank.cleanDescription(t.desc), pending: !!t.pending })) })),
+  held: () => heldNow(),
   payWith: () => [...(st.cards || []).map((r) => r.data.name), ...allEnvelopes().map((e) => e.name)],
   shops: () => (st.contacts || []).filter((r) => r.data.kind === 'vendor' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),

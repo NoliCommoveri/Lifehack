@@ -361,6 +361,7 @@ S.today = () => {
     ${askCard()}
     ${carTodayHtml(carCx(carIo))}
     ${buyTodayHtml(buyIo)}
+    ${buyOfferHtml(buyIo)}
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
@@ -522,7 +523,8 @@ const carIo = {
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
   // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
   bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
-    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: bankCore.cleanDescription(t[2]), pending: !!t[3] })) })),
+  held: () => heldP(),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -583,7 +585,8 @@ const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.c
 // day, and a TV bought last month on her Discover card (so it's in her spending).
 const buyRec = (id, p) => ({ id, data: cleanPurchase({ ...emptyPurchase(), ...p }, TODAY).purchase });
 st.purchases = [
-  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.' }),
+  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.',
+    tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } }), // kept from its card charge (C3)
   buyRec('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, photos: [{ id: 'f3', kind: 'photo', what: 'receipt' }] }),
   buyRec('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' }),
   buyRec('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 }, photos: [{ id: 'f4', kind: 'photo', what: 'receipt' }] }),
@@ -616,7 +619,22 @@ const buyIo = {
   copy: () => toast('Copied.'),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   confirm: (t) => confirm(t), today: () => TODAY, canEdit: () => true, changed: () => {},
+  // From a card charge (C3): the sample BANKS, as the app reads her bank.
+  bankTx: () => (st.bankOn ? bankShown() : []).map((a) => ({ id: a.id, label: a.name, kind: a.kind, group: st.bankLink[a.id]?.group || '',
+    tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], name: bankCore.cleanDescription(t[2]), day: addDays(TODAY, -t[0]), pending: !!t[3] })) })),
+  held: () => heldP(),
+  seen: () => st.offerSeen,
+  async saveSeen(tx) { const id = 'os' + Date.now() + Math.random().toString(36).slice(2, 6); st.offerSeen.push({ id, data: { tx } }); return id; },
+  async removeSeen(id) { st.offerSeen = st.offerSeen.filter((r) => r.id !== id); },
+  offerSince: () => st.offerSince,
+  services: () => st.carService,
+  hasCar: () => st.cars.some((r) => !r.data.gone),
+  carShops: () => shopsUsed(st.carService).map((w) => (w.contactId ? carIo.contactName(w.contactId) : w.text)).filter(Boolean),
+  logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
+  openService: (id) => carAct('svcOpen', { id }, carIo),
 };
+// Today's $300 offer (C3) starts the day C3 first opened on her phone; here, before the sample's Lowe's charge.
+st.offerSince = '2026-11-20'; st.offerSeen = [];
 S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
 S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
 S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
@@ -1559,7 +1577,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -1652,10 +1670,14 @@ function protoBase() {
   const out = new Set(st.checks.filter((c) => c.data.status === 'cleared' && c.data.tx?.key).map((c) => c.data.tx.key));
   for (const b of st.bills) if (b.paid && b.tx) out.add(b.tx);
   for (const a of protoAccts()) if (a.kind === 'bank') for (const t of a.tx) if (isAtm(t.desc, t.amount)) out.add(a.id + '|' + t.id);
+  // A big purchase or car service kept from a charge (C3): never a bill's payment, a check or a move.
+  for (const k of keptKeys(keptOf(st.purchases, st.carService), protoAccts(), out)) out.add(k);
   return out;
 }
 const protoMoves = () => (st.bankOn ? findMoves(protoAccts(), { held: protoBase(), notMove: new Set(st.notMove), noIn: titheAcct() ? [titheAcct().id] : [], isPay: (d) => PAY_IN.test(d) }) : {});
 const protoUsed = () => new Set([...protoBase(), ...Object.keys(protoMoves())]);
+// Every charge already used (C3), as the app's heldNow: the above, and second tithe's money in and out.
+const heldP = () => { const out = protoUsed(); for (const k of Object.keys(moveLabelsP())) out.add(k); return out; };
 // What a charge says it was: "Moved to Truist savings" (a move, or second tithe's), with Not a move.
 function moveLabelsP() {
   const out = {}, name = (id) => bankLabel(BANKS.find((a) => a.id === id));
@@ -1751,7 +1773,7 @@ S.balances = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 30 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)

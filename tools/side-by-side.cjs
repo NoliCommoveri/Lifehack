@@ -268,6 +268,49 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
   { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
+  // ---- Car C3: a big purchase or car service straight from a card charge, and the $300 offer ----
+  // The app gets the prototype's other big purchases (the fridge keeps its Lowe's charge), the day
+  // the offer started, and Jiffy Lube as a contact, as the prototype has.
+  await app.evaluate(async () => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const pur = await import('/js/screens/purchases.js'); const pc = await import('/js/core/purchases.js');
+    const put = (id, p) => store.put('purchases', pc.cleanPurchase({ ...pc.emptyPurchase(), ...p }, '2026-12-04').purchase, { id });
+    await put('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, note: 'Delivered and installed by Lowe’s.', tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } });
+    await put('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, told: ['2026-12-28'] });
+    await put('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' });
+    await put('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 } });
+    ui.st.settings.purchaseOfferSince = '2026-11-20'; await store.saveSettings(ui.st.settings);
+    await pur.loadPurchases(); ui.render();
+  });
+  const section = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
+  const sameSection = async (name, act, shot, strip = (h) => h) => { const a = strip(norm(await section(app, act))), q = strip(norm(await section(pr, act))); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 900)}\n   proto: ${q.slice(0, 900)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  await goWork('today');
+  await sameSection("Today: $849.00 at Lowe’s, keep it as a big purchase?", 'buyOfferNo', 'offer');
+  await tap('[data-act="buyOfferNo"]');
+  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo && a.undo === q.undo; console.log(ok ? `✓ No thanks: "${a.undo}"` : `✗ No thanks: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ No thanks: the offer is gone' : `✗ No thanks: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  await both(async (p) => { await p.evaluate(() => document.querySelector('.undo button')?.click()); }); await app.waitForTimeout(400); await pr.waitForTimeout(400);
+  await sameSection('Undo brings the offer back', 'buyOfferNo');
+  // Envelopes are the prototype's sample only (the app has none here): that part of Paid with is left out.
+  const noEnv = (h) => h.replace(/<optgroup label="Cash envelope">.*?<\/optgroup>/, '');
+  const buying = (h) => noEnv(norm(h)).match(/<section class="card stack"><p class="label" style="margin:0">Buying it \(optional\)<\/p>.*?<\/section>/)?.[0] || '';
+  const sameBuying = async (name, shot) => { const a = buying(await app.evaluate(() => document.querySelector('#app main').outerHTML)), q = buying(await pr.evaluate(() => document.querySelector('#app main').outerHTML)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 1200)}\n   proto: ${q.slice(0, 1200)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  await tap('[data-act="buyFromTx"][data-b="today"]');
+  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Add a big purchase' && a.title === q.title; console.log(ok ? '✓ Yes opens Add a big purchase' : `✗ Yes: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  await sameBuying('Filled in from the charge: Bought on, From (her spelling), Price, Paid with, the charge', 'buyfromtx');
+  await tap('[data-act="buyTxOff"]'); await sameBuying('Unlink on the form: Find it in my card charges');
+  await tap('[data-act="buyFind"]'); await sameBuying('Find it: Which of these was it?', 'buyfind');
+  await tap('[data-act="buyTx"][data-k="dc|4"]'); await sameBuying('Picked: the charge is linked again');
+  await fill('[data-buyf="what"]', 'Washer'); await both(async (p) => { await p.dispatchEvent('[data-buyf="what"]', 'input'); });
+  await tap('[data-act="buySave"]'); await check('The new washer’s page, with its charge', { shot: 'buyitem' });
+  await goWork('today');
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ Kept: the offer is gone from Today' : `✗ Kept: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  await goWork('balances'); await tap('[data-act="bankTab"][data-k="card"]'); await tap('[data-act="bankOpen"][data-id="dc"]');
+  const discover = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act="bankOpen"][data-id="dc"]')); const recent = r ? [...r.querySelectorAll('.muted.small')].filter((x) => x.style.padding) : []; return recent.map((x) => x.innerText + ' | ' + [...x.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.dataset.k || (b.dataset.id ? 'id' : '')}:${b.className}:${b.getAttribute('style')}`).join(',')).join('\n'); });
+  { const a = await discover(app), q = await discover(pr); checked++; const ok = a && a === q && /Kept: Washer/.test(a) && /svcFromTx/.test(a); console.log(ok ? `✓ Balances, Discover's charges:\n${a}` : `✗ Balances, Discover's charges\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/balances-dc-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/balances-dc-proto.png`, fullPage: true }); }
+  await tap('[data-act="svcFromTx"][data-k="dc|3"]');
+  const paid = (p) => p.evaluate(() => [...document.querySelectorAll('#app main section')].find((x) => x.querySelector('[data-svcsel="pay"]'))?.outerHTML || '');
+  { const a = noEnv(norm(await paid(app))), q = noEnv(norm(await paid(pr))), t = await snap(app), u = await snap(pr); checked++; const ok = a && a === q && t.title === 'Log service' && u.title === t.title; console.log(ok ? '✓ Car service: Log service with the Jiffy Lube charge' : `✗ Car service\n   app:   ${t.title} ${a.slice(0, 900)}\n   proto: ${u.title} ${q.slice(0, 900)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/svcfromtx-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/svcfromtx-proto.png`, fullPage: true }); }
+  await tap('[data-act="svcCancel"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Balances' && q.title === 'Balances'; console.log(ok ? '✓ Cancel goes back to Balances' : `✗ Cancel: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   // ---- Check your recovery sheet once (Jen, Dec 1): Today's card, the test with her sheet saved
   // on the phone, the printed copy of the same sheet, and Remove asking for it ----
   await app.evaluate(async () => { globalThis.BarcodeDetector ||= class {}; const ui = await import('/js/screens/ui.js'); ui.st.sheetCheck = true; ui.render(); });

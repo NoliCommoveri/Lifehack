@@ -7,15 +7,22 @@
 import * as store from '../core/store.js';
 import * as pc from '../core/purchases.js';
 import * as expensesCore from '../core/expenses.js';
-import { canEdit, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { buyAct, buyEditHtml, buyEditTaps, buyInput, buyItemHtml, buyListHtml, buyTapNames, buyTile, buyTodayHtml } from './buyview.js';
+import * as bank from '../core/bank.js';
+import * as cc from '../core/car.js';
+import { canEdit, offerUndo, render, set, st, toast, today, withMenu, zone } from './ui.js';
+import { buyAct, buyEditHtml, buyEditTaps, buyInput, buyItemHtml, buyListHtml, buyOfferHtml, buyTapNames, buyTile, buyTodayHtml, chargeKeepHtml, keepCx } from './buyview.js';
+import { carAct, svcFromCharge } from './carview.js';
+import { carIo } from './car.js';
+import { bankHere, chargeExtras, heldNow } from './balances.js';
+import { contactName } from './health.js';
 import { addFile, fileBtn } from './files.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
 import { remindersChanged } from './settings.js';
 import { depositsOf } from '../core/pay.js';
 
-export async function loadPurchases() { st.purchases = await store.all('purchases'); }
+// Table 'purchaseOfferSeen' (C3): the $300 offers she said No thanks to, { tx }, one per charge.
+export async function loadPurchases() { st.purchases = await store.all('purchases'); st.offerSeen = await store.all('purchaseOfferSeen'); }
 
 // A purchase's expense: saved or taken off with its envelope line, as a car service's is.
 // Returns a function that puts back what was there before.
@@ -66,10 +73,29 @@ export const buyIo = {
   today: () => today(),
   canEdit: () => canEdit(),
   changed: () => remindersChanged(),
+  // From a card charge (C3): her phones only, with her bank.
+  bankTx: () => (bankHere() && st.bankSnap ? st.bankSnap.accounts.filter((a) => !st.bankLinks?.[a.id]?.hidden).map((a) => {
+    const l = st.bankLinks?.[a.id];
+    return { id: a.id, label: bank.bankLabel(a), kind: bank.kindOf(a, l), group: l?.group || '',
+      tx: (a.tx || []).map((t) => ({ id: t.id, amount: t.amount, desc: t.desc, name: bank.cleanDescription(t.desc), day: bank.txDay(t, zone()), pending: !!t.pending })) };
+  }) : []),
+  held: () => heldNow(),
+  seen: () => st.offerSeen || [],
+  async saveSeen(tx) { const id = await store.put('purchaseOfferSeen', { tx }); st.offerSeen = [...(st.offerSeen || []), { id, table: 'purchaseOfferSeen', data: { tx } }]; return id; },
+  async removeSeen(id) { await store.remove(id); st.offerSeen = (st.offerSeen || []).filter((r) => r.id !== id); },
+  offerSince: () => st.settings?.purchaseOfferSince || '',
+  services: () => st.carService || [],
+  hasCar: () => (st.cars || []).some((r) => !r.data.gone),
+  carShops: () => cc.shopsUsed(st.carService || []).map((w) => (w.contactId ? contactName(w.contactId) : w.text)).filter(Boolean),
+  logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
+  openService: (id) => carAct('svcOpen', { id }, carIo),
 };
+// Under each charge on Balances (C3): what it was kept as, or Keep as big purchase.
+chargeExtras.push((acct) => { const cx = keepCx(buyIo); return (t) => chargeKeepHtml(buyIo, cx, acct, t); });
 // For the rest of the app: More's tile, Today's card, the phone reminders.
 export const buyTileLine = () => buyTile(buyIo);
 export const buyToday = () => buyTodayHtml(buyIo);
+export const buyOffer = () => buyOfferHtml(buyIo);
 export const buyPushes = (tz) => pc.warrantyPushes(st.purchases || [], today(), tz);
 // Typing in a Big purchases box (app.js's input listener). True if it was one.
 export const buyTyped = (e) => buyInput(e, buyIo);
