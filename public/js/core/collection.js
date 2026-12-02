@@ -12,7 +12,10 @@
 //                           publisher (a movie's studio), minutes (running time, play time), series, volume
 //                           (a game's series is "Expansion of"), category (comma separated), summary,
 //                           format, rating (movies), gameKind, players, ages (games),
-//                           lent: { to: tagId | '', on: date } | null (Lent to, all three) }
+//                           lent: { to: tagId | '', on: date } | null (Lent to, all three),
+//                           animated: true | false | null (movies: Animated or Live action; null when not set) }
+//                           format is the version she has: DVD or Blu-ray for a movie, Hardcover or Paperback
+//                           for a book, the console for a video game (Jen, Dec 2: copies).
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
 //   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
 //                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
@@ -61,7 +64,16 @@ export const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'
 export const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games']];
 export const FORMATS = ['DVD', 'Blu-ray', '4K', 'VHS'];
 export const RATINGS = ['G', 'PG', 'PG-13', 'R', 'Not rated'];
-export const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Other'];
+export const BOOK_FORMATS = ['Hardcover', 'Paperback', 'Board book', 'Audiobook'];
+// Video games (Jen, Dec 2): the console is the game's format, so a Wii and a PC copy are two copies.
+export const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Video game', 'Other'];
+export const CONSOLES = ['PlayStation 5', 'PlayStation 4', 'PlayStation 3', 'PlayStation 2', 'Xbox', 'Nintendo Switch', 'Wii U', 'Wii', 'Nintendo DS', 'PC'];
+// A video game saved before Video game was a kind ("Other" with "Video game · Wii" as its category),
+// as it reads now: { gameKind: 'Video game', format: 'Wii', category: '' }.
+export function videoGame(d) {
+  const m = d?.gameKind === 'Other' && /^Video game(?: · (.+))?$/.exec(String(d.category || '').trim());
+  return m ? { gameKind: 'Video game', format: d.format || m[1] || '', category: '' } : null;
+}
 export const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
@@ -73,9 +85,9 @@ export const itemType = (d) => (['book', 'movie', 'game'].includes(d?.type) ? d.
 export function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
-  if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
-  // A video game says its console ("Video game · Wii") rather than Other (Jen, Dec 2).
-  if (t === 'game') return [d.gameKind === 'Other' && /^Video game/.test(d.category || '') ? d.category : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
+  // A video game says its console ("Video game · Wii") (Jen, Dec 2).
+  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', v.format].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -119,6 +131,46 @@ export function closeEnough(a, b) {
   if (x === y) return true;
   return Math.min(x.length, y.length) >= 5 && digitsOf(x) === digitsOf(y) && oneEdit(x, y);
 }
+
+// ---- A to Z and copies (Jen, Dec 2) ----
+// Her lists are A to Z, the way a shelf is: "The", "A" and "An" at the start don't count, so The
+// Lion King is under L. Names starting with a number are under #.
+export const sortName = (s) => plain(s).replace(/^(the|a|an) /, '');
+export const letterOf = (s) => { const ch = sortName(s).charAt(0).toUpperCase(); return /[A-Z]/.test(ch) ? ch : '#'; };
+export const byName = (list) => [...list].sort((a, b) => sortName(a.data.name).localeCompare(sortName(b.data.name)) || (a.data.format || '').localeCompare(b.data.format || '') || (a.data.bought || '').localeCompare(b.data.bought || ''));
+// Two copies of the same thing: the same type and title, and the same year (and author, for a book)
+// when both have one. The format can differ: a DVD and a Blu-ray, a hardcover and a paperback, or
+// a Wii and a PC game are copies too. Toy Story 2 and 3, or a remake from another year, are not.
+export function sameThing(a, b) {
+  if (itemType(a) !== itemType(b) || !core(a.name) || core(a.name) !== core(b.name)) return false;
+  if (a.year && b.year && Number(a.year) !== Number(b.year)) return false;
+  return !(itemType(a) === 'book' && a.author && b.author && core(a.author) !== core(b.author));
+}
+// A list with copies together: [{ item: the first, copies: [every copy, the first one too] }], in
+// the list's order. Wish list items are never copies of what she owns.
+export function groupCopies(list) {
+  const out = [], byKey = new Map();
+  for (const i of list) {
+    const k = `${itemType(i.data)}|${core(i.data.name)}|${!!i.data.wish}`;
+    const g = (byKey.get(k) || []).find((x) => sameThing(x.item.data, i.data));
+    if (g) { g.copies.push(i); continue; }
+    const n = { item: i, copies: [i] };
+    out.push(n); byKey.set(k, [...(byKey.get(k) || []), n]);
+  }
+  return out;
+}
+// Every copy she has of an item (it too), A to Z by format.
+export const copiesOf = (items, item) => byName(items.filter((i) => i.id === item.id || (!!i.data.wish === !!item.data.wish && sameThing(i.data, item.data))));
+// What tells one copy from another: "Blu-ray · Diamond Edition", "Paperback", "Wii".
+export const copyLine = (d) => [(videoGame(d) || d).format, d.note].filter(Boolean).join(' · ');
+// Groups under their first letter: [{ letter, groups }], A to Z, with # first.
+export function byLetter(groups) {
+  const out = [];
+  for (const g of groups) { const l = letterOf(g.item.data.name); const last = out[out.length - 1]; if (last?.letter === l) last.groups.push(g); else out.push({ letter: l, groups: [g] }); }
+  return out;
+}
+// A movie she marked Animated or Live action; filter: 'yes' | 'no' | '' (all).
+export const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => i.data.animated === true) : filter === 'no' ? list.filter((i) => i.data.animated === false) : list);
 
 // ---- tags ----
 // A tag after any merges: the id it now counts as (a merge chain is followed, at most 10 steps).
@@ -241,7 +293,7 @@ export function alreadyHave(items, cand, exceptId = null) {
 // ---- an item ----
 export function emptyItem(today, tags = []) {
   return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
-    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null };
+    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null, animated: null };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -272,6 +324,9 @@ export function cleanCollItem(d, today) {
   const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';
   const txt = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
   const pick = (v, list) => (list.includes(v) ? v : '');
+  const vg = type === 'game' ? videoGame(d) : null;
+  if (vg) d = { ...d, ...vg };
+  const format = type === 'movie' ? pick(d.format, FORMATS) : type === 'book' ? pick(d.format, BOOK_FORMATS) : type === 'game' && d.gameKind === 'Video game' ? txt(d.format, 30) : '';
   const preview = typeof d.preview === 'string' && d.preview.startsWith('data:image/') && d.preview.length <= 24000 ? d.preview : '';
   return {
     data: {
@@ -282,9 +337,10 @@ export function cleanCollItem(d, today) {
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
       given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '', wish,
       type, publisher: txt(d.publisher, 80), minutes: num(d.minutes, 6000), series: txt(d.series, 80), volume: txt(d.volume, 10),
-      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format: type === 'movie' ? pick(d.format, FORMATS) : '',
+      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format,
       rating: type === 'movie' ? pick(d.rating, RATINGS) : '', gameKind: type === 'game' ? pick(d.gameKind, GAME_KINDS) : '',
       players: type === 'game' ? txt(d.players, 12) : '', ages: type === 'game' ? txt(d.ages, 8) : '', lent,
+      animated: type === 'movie' && typeof d.animated === 'boolean' ? d.animated : null,
     },
   };
 }
@@ -355,6 +411,7 @@ export function applyLooked(x, l) {
   if (['book', 'movie', 'game'].includes(l.type) && !['book', 'movie', 'game'].includes(x.type)) x.type = l.type;
   for (const k of LOOKED) if ((x[k] == null || x[k] === '') && l[k] != null && l[k] !== '') x[k] = l[k];
   x.lookup = '';
+  if (x.type === 'game') Object.assign(x, videoGame(x) || {});
   return x;
 }
 // The line under a looked-up title on Scan: "2012 · 320 pages", "DVD · 2010 · G · 103 min", "Video game · Wii · Nintendo".
@@ -401,8 +458,11 @@ export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today
 // list (JSON: [{ type, name, author, year, … }] or { items: [...] }). Pasted or picked as a file on
 // her phone or Jen's, it's checked here: each row cleaned like a typed item, and marked when she
 // already has it (the same ISBN or barcode, title and author, or a name close enough), so those
-// start unticked. { rows: [{ data, have: item | null }], skipped: n } or { error }.
-const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags'];
+// start unticked. Copies (Jen, Dec 2): each line of the list is one thing on her shelf, so the same
+// title twice in one list is two copies (a DVD and a Blu-ray), and so is one she has in another
+// format; those are marked as another copy and stay ticked.
+// { rows: [{ data, have: item | null, copy: bool }], skipped: n } or { error }.
+const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
 export function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
   try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
@@ -421,8 +481,11 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (d.barcode) d.barcode = codeKey(d.barcode);
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
-    const have = alreadyHave([...items, ...seen], r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type)[0]?.item || null;
-    rows.push({ data: r.data, have });
+    const mine = alreadyHave(items, r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type);
+    const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
+    const have = mine.find((x) => x.why === 'isbn' || x.why === 'barcode' || !sameThing(x.item.data, r.data) || sameFormat(x.item))?.item || null;
+    const copy = !have && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    rows.push({ data: r.data, have, copy });
     seen.push({ id: 'import-' + rows.length, data: r.data });
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };

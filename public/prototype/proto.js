@@ -3164,7 +3164,13 @@ Object.assign(st, {
     { id: 'ci7', data: { ...emptyItem(''), wish: true, name: 'Enchanted Library Book Nook', tags: ['ctag-book-nook'], from: 'Hobby Lobby or Amazon', note: 'The one with the green lamp' } },
     { id: 'ci8', data: { ...emptyItem(''), wish: true, name: 'Minecraft Creeper plushy', tags: ['ctag-minecraft', 'ctag-plushy', 'ctag-beth'], forWho: 'ctag-beth' } },
     { id: 'ci5', data: { ...emptyItem('2026-08-30'), type: 'book', name: 'Wonder', author: 'R. J. Palacio', isbn: '9780375869020', year: 2012, pages: 320, category: 'Family', publisher: 'Knopf', tags: ['ctag-book'], from: 'Books-A-Million', preview: samplePic('W', 200), photos: { finished: null, box: { id: 's6', kind: 'photo' } } } },
-    { id: 'ci9', data: { ...emptyItem('2025-12-20'), type: 'movie', name: 'The Princess Bride', format: 'DVD', year: 1987, rating: 'PG', minutes: 98, category: 'Comedy', barcode: '0794043478027', lent: { to: 'ctag-beth', on: '2026-11-15' } } },
+    { id: 'ci9', data: { ...emptyItem('2025-12-20'), type: 'movie', name: 'The Princess Bride', format: 'DVD', year: 1987, rating: 'PG', minutes: 98, category: 'Comedy', barcode: '0794043478027', animated: false, lent: { to: 'ctag-beth', on: '2026-11-15' } } },
+    // Some of her movies (Jen, Dec 2): A to Z with Jump to, copies on one row, Animated or Live action.
+    ...[['Aladdin', 1992, 'Blu-ray', true, 'Diamond Edition'], ['Aladdin', 1992, 'DVD', true, 'Special Edition'], ['Bambi', 1942, 'Blu-ray', true], ['Cars', 2006, 'DVD', true, 'Full Screen'], ['Cars', 2006, 'Blu-ray', true],
+      ['Epic', 2013, 'DVD', true], ['Frozen', 2013, 'DVD', true], ['The Lion King', 1994, 'DVD', true, 'Special Edition'], ['Mary Poppins', 1964, 'Blu-ray', false, '50th Anniversary Edition'], ['Moana', 2016, 'Blu-ray', true],
+      ['The Sound of Music', 1965, 'DVD', false, '40th Anniversary Edition'], ['Toy Story', 1995, 'Blu-ray', true], ['Up', 2009, 'DVD', true], ['Zootopia', 2016, 'Blu-ray', true]]
+      .map(([name, year, format, animated, note], n) => ({ id: 'cm' + n, data: { ...emptyItem('2024-06-01'), type: 'movie', name, year, format, animated, note: note || '', category: animated ? 'Animated' : 'Musical' } })),
+    { id: 'ci11', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Wii Fit', gameKind: 'Video game', format: 'Wii', players: '1', year: 2008, publisher: 'Nintendo' } },
     { id: 'ci10', data: { ...emptyItem('2026-02-14'), type: 'game', name: 'Ticket to Ride', gameKind: 'Board', players: '2 to 5', ages: '8+', minutes: 60, publisher: 'Days of Wonder', from: 'Target' } },
   ],
   cSearch: '', cbSearch: '', cNotDone: false,
@@ -3180,19 +3186,20 @@ const cWhenLine = (d, kit) => [d.wish ? 'On your Wish list' : `Bought ${cDay(d.b
 // "Given to Cousin Beth 7/04" (the year only when it isn't this year).
 const cGivenText = (g) => { const [y, m, dd] = String(g.on || '').split('-'); return `Given${g.to ? ` to ${cTagName(g.to)}` : ''}${y ? ` ${m}/${dd}${y === TODAY.slice(0, 4) ? '' : '/' + y}` : ''}`; };
 // One row: its picture, name, tags, Bought · Purchased from, Done or Not done yet for kits, See photos.
-function cRow(r, back) {
+// copies: every copy she has of it (Jen, Dec 2), shown as "2 copies" and what they are.
+function cRow(r, back, copies = [r]) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), has = d.photos?.finished || d.photos?.box;
-  const tags = itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '') + cvLentTag(d, cTagName, TODAY.slice(0, 4));
+  const tags = cvCopiesTag(copies) + itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '') + cvLentTag(d, cTagName, TODAY.slice(0, 4));
   return `<div class="citem"><button class="open" data-act="cOpen" data-id="${r.id}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 28)}</span>`}
     <span class="what"><span class="name">${esc(d.name)}</span>${tags ? `<span class="ctags">${tags}${kit ? `<span class="ctag ${d.done ? '' : 'todo'}">${d.done ? 'Done' : 'Not done yet'}</span>` : ''}</span>` : ''}
-      ${cvRowLine(d)}<span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
+      ${cvRowLine(d, copies)}${cvCopiesLine(copies)}<span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
     ${d.wish ? `<button class="btn2" data-act="cBought" data-id="${r.id}">${icon('check', 20)} I bought it</button>` : ''}
     ${has ? `<button class="btn2" data-act="cPhotos" data-id="${r.id}" data-back="${back}">${icon('camera', 20)} See photos</button>` : ''}</div>`;
 }
 const cFound = () => {
   const q = st.cSearch.trim(), list = searchItems(st.cItems, q, { tags: st.cTags, contacts: cContacts() });
   if (!q) return '';
-  return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.map((r) => cRow(r, 'coll')).join('')}
+  return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'coll', cp), { search: true }) : ''}
     ${list.length ? '' : `<p style="margin:0 0 0.6rem"><strong>Not in your collection yet.</strong></p>`}<button class="btn2" data-act="cNew" data-name="${esc(q)}" style="width:100%">${icon('plus', 20)} Add ${list.length ? 'another' : 'it'}</button></section>`;
 };
 S.coll = () => {
@@ -3216,7 +3223,7 @@ S.collBucket = () => {
     <div class="searchrow"><input id="cbSearch" class="input" type="search" placeholder="Search ${esc(b.data.name)}" aria-label="Search ${esc(b.data.name)}" autocomplete="off" value="${esc(st.cbSearch)}"></div>
     <button class="link" style="min-height:0;align-self:flex-start;padding:0" data-act="cEverything">Search everything</button>
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
-    <section class="card" id="cbList">${list.length ? list.map((r) => cRow(r, 'collBucket')).join('') : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
+    <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
@@ -3236,6 +3243,7 @@ S.collItem = () => {
     ${d.lookup === 'pending' ? `<section class="card note stack"><span>Saved by its number (${esc(d.isbn)}). The title fills in by itself when there's a signal.</span><button class="btn2" data-act="cLookNow">Look it up now</button></section>` : ''}
     ${!itemType(d) && (d.author || d.year || d.pages) ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     ${cvBasicsHtml(d, pastCategories(st.cItems, itemType(d)))}
+    ${cvCopiesHtml(d, d.id ? copiesOf(st.cItems, { id: d.id, data: st.cItems.find((r) => r.id === d.id)?.data || d }) : [], { canEdit: true, back: d.back || 'coll', day: cDay })}
     <div class="cphotos">${cvPhotoSlots(d).map(([k, l]) => photo(k, l)).join('')}</div>
     ${wish ? '' : `<label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${TODAY}"></label>`}
     <label class="stack"><span class="label">${wish ? 'Where to look (optional)' : 'Purchased from (optional)'}</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off" maxlength="60"></label>
@@ -3324,15 +3332,15 @@ S.collPrint = () => {
   return shell('Print ' + b.data.name, 'print', `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(TODAY))}</div>
-      ${list.map((r) => cPrintRow(r)).join('') || '<p class="muted">Nothing to print.</p>'}
+      ${groupCopies(st.cbSearch.trim() ? list : byName(list)).map((g) => cPrintRow(g.item, g.copies)).join('') || '<p class="muted">Nothing to print.</p>'}
       <p class="small muted" style="margin:0">From Lifehack.</p></section>
     <button class="btn2 noprint" data-go="collBucket">Back</button></main>`, 'collBucket');
 };
-function cPrintRow(r) {
+function cPrintRow(r, copies = [r]) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), line = (k, v) => (v ? `<div><strong>${k}:</strong> ${esc(v)}</div>` : '');
   return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
     ${line('Tags', itemTagIds(r, st.cTags).map(cTagName).join(', '))}${line('Bought', cDay(d.bought))}${line('Purchased from', d.from)}${kit ? line(d.done ? 'Completed' : 'Done', d.done ? (/^\d{4}-/.test(d.done) ? cDay(d.done) : 'Yes') : 'Not done yet') : ''}
-    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${itemType(d) ? cvPrintLines(d) : line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${d.lent ? `<div>${esc(cvLentText(d.lent, cTagName, TODAY.slice(0, 4)))}</div>` : ''}${line('Note', d.note)}</div></div>`;
+    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${itemType(d) ? cvPrintLines(d) : line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${d.lent ? `<div>${esc(cvLentText(d.lent, cTagName, TODAY.slice(0, 4)))}</div>` : ''}${line('Note', d.note)}${copies.length > 1 ? line('Copies', `${copies.length} (${copies.map((x, n) => copyLine(x.data) || `copy ${n + 1}`).join(', ')})`) : ''}</div></div>`;
 }
 // ---- Scan (session 5) ----
 // The prototype can't reach the book sites, so a few sample books stand in for the Worker's lookup.
@@ -3433,7 +3441,11 @@ function collAct(act, d) {
   const keep = () => { for (const el of document.querySelectorAll('[data-itf]')) { if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; } else if (el.dataset.itf === 'lentOn') { if (st.cDraft.lent) st.cDraft.lent.on = el.value; } else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; } else st.cDraft[el.dataset.itf] = el.value; } };
   const keepB = () => { for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
   switch (act) {
-    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; go('collBucket'); return true;
+    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; go('collBucket'); return true;
+    case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
+    case 'cJump': cvJump(d.v); return true;
+    case 'cCopy': { keep(); const x = st.cDraft; st.cDraft = { ...cvNewCopy(x, TODAY), back: x.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cDetails = false; st.cTagNew = null; go('collItem'); toast(`A new copy of ${x.name}. Pick its format, and Save.`); return true; }
+    case 'cAnim': { keep(); const v = d.v === 'yes'; st.cDraft.animated = st.cDraft.animated === v ? null : v; render(); return true; }
     case 'cEverything': st.cSearch = st.cbSearch; go('coll'); return true;
     case 'cNotDone': st.cNotDone = !!d.v; render(); return true;
     case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; go('collTags'); return true;
@@ -3442,7 +3454,7 @@ function collAct(act, d) {
       st.cDraft = { ...emptyItem(TODAY, b ? b.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : b ? 'collBucket' : 'coll', wish: !!d.wish, type: ['book', 'movie', 'game'].includes(b?.data.kind) ? b.data.kind : '' };
       st.cMsg = ''; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; go('collItem'); return true;
     }
-    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null; go('collItem'); return true; }
+    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; if (itemType(r.data) === 'game') Object.assign(st.cDraft, videoGame(r.data) || {}); st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
     case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
@@ -3517,7 +3529,7 @@ function collAct(act, d) {
       if (error) { st.cMsg = error; render(); return true; }
       data.photos = x.photos; // the prototype keeps its sample pictures
       const dup = alreadyHave(st.cItems, data, x.id)[0];
-      if (dup && !d.anyway && !x.id) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; st.cMsg = ''; render(); return true; }
+      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; st.cMsg = ''; render(); return true; }
       const was = x.id ? st.cItems.find((r) => r.id === x.id) : null, id = x.id || 'ci' + Date.now();
       if (was) was.data = data; else st.cItems.push({ id, data });
       st.cDup = null; st.cDraft = null;
