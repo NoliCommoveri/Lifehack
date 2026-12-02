@@ -37,7 +37,7 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // New records get random ids on each side; those are left out.
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -395,11 +395,14 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
     await goWork('settings'); }
-  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip and its Family contacts go into the app ----
+  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);
     await app.evaluate(async (sample) => {
       const store = await import('/js/core/store.js'); const feast = await import('/js/screens/feast.js'); const ui = await import('/js/screens/ui.js');
-      for (const p of sample.people) { const data = { name: p.name, kind: 'person', phone: p.phone }; await store.put('contacts', data, { id: 'c:' + p.name }); ui.st.contacts = [...(ui.st.contacts || []).filter((r) => r.id !== 'c:' + p.name), { id: 'c:' + p.name, table: 'contacts', data }]; }
+      for (const r of sample.contacts) await store.put('contacts', r.data, { id: r.id });
+      for (const r of sample.families) await store.put('families', r.data, { id: r.id });
+      for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
+      await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
@@ -448,21 +451,72 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     // Shared costs (H2): what Jen and Ashley owe her, Paid me back, and what they paid for her
     await goWork('feast'); await check('Feast 2026: five tiles, Shared costs owed', { shot: 'feast-2026' });
     await tap('[data-act="fShared"]'); await check('Shared costs: Ashley owes, Jen paid back, paid for you', { shot: 'feast-shared' });
-    await tap('[data-act="fbNew"][data-k="n:Ashley"]'); await check('Paid me back: Ashley owes $413.33', { shot: 'feast-back' });
+    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back: Ashley owes $413.33', { shot: 'feast-back' });
     await fill('[data-ff="amount"]', '500'); await tap('[data-act="fbSave"]'); await check('More than she owes asks again');
     await fill('[data-ff="amount"]', '200'); await tap('[data-act="fbTo"][data-v="cash:c1"]'); await tap('[data-act="fbSave"]'); await check('Ashley paid back $200 into Feast cash, still owes the rest', { toast: true, shot: 'feast-shared-part' });
     await tap('[data-act="fsNew"]'); await check('I paid for something shared: Me, Jen and Ashley picked', { shot: 'feast-sharedform' });
     await fill('[data-ff="what"]', 'Condo deposit'); await fill('[data-ff="amount"]', '300'); await check('Split evenly: $100 each');
-    await tap('[data-act="fsEven"][data-v=""]'); await fill('[data-ff="share"][data-k="n:Jen"]', '150'); await check('Different amounts: $50 too much');
-    await tap('[data-act="fsEven"][data-v="1"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
+    await tap('[data-act="fsSplit"][data-v="amounts"]'); await fill('[data-ff="share"][data-k="c:Jen"]', '150'); await check('Different amounts: $50 too much');
+    await tap('[data-act="fsSplit"][data-v="even"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
     await tap('[data-act="fsSave"]'); await check('Saved Condo deposit, added to second tithe', { toast: true });
     await tap('[data-act="fsOpen"]'); await check('Change a shared cost: saved as a second tithe expense');
     await tap('[data-act="fsRemove"]'); await check('Remove asks about the second tithe expense');
     await tap('[data-act="fsRemoveNo"]'); await tap('[data-act="fShared"]');
     await tap('[data-act="fgNew"]'); await check('Someone paid for something: Jen picked', { shot: 'feast-gift' });
     await fill('[data-ff="what"]', 'Mini golf for the kids'); await fill('[data-ff="amount"]', '48'); await tap('[data-act="fgSave"]'); await check('Paid for you: 2 things', { toast: true });
+    // Families (F1): a whole family as one line, split evenly or by people with kids at half
+    await tap('[data-act="fsNew"]'); await tap('[data-act="fsPerson"][data-v="c:Jen"]'); await tap('[data-act="fsPerson"][data-v="c:Ashley"]'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
+    await fill('[data-ff="what"]', 'Beach house, 8 nights'); await fill('[data-ff="amount"]', '2400'); await check('Split with the two families: $800 each', { shot: 'fam-split-even' });
+    await tap('[data-act="fsSplit"][data-v="people"]'); await check('Split by people: kids full', { shot: 'fam-split-people' });
+    await tap('[data-act="fsKids"][data-v="0.5"]'); await check('Split by people: kids at half', { shot: 'fam-split-half' });
+    await tap('[data-act="fsSave"]'); await check('Saved: Jen’s family and Ashley’s family owe, split by people', { toast: true, shot: 'fam-shared' });
+    await tap('[data-act="fbNew"][data-k="f:fam-ashley"]'); await check('Paid me back: Ashley’s family', { shot: 'fam-back' });
+    await tap('[data-act="fbTo"][data-v="own"]'); await tap('[data-act="fbSave"]'); await check('Ashley’s family paid back', { toast: true });
+    // I'll cover it (Jen, Dec 2): a family's share she pays herself
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family, with I’ll cover it', { shot: 'fam-cover' });
+    await tap('[data-act="fbCover"]'); await check('Covering Jen’s family’s share: no longer owed', { toast: true, undo: true, shot: 'fam-covered' });
+    await tap('[data-act="fsFold"]'); await check('All paid back (1): the beach house, with You’re covering $900 for Jen’s family', { shot: 'fam-covered-fold' });
+    await tap('[data-act="fbUndo"][data-cover="1"]'); await check('They’ll pay me back: Jen’s family owes again', { undo: true });
+    // Cover just some of a family; the rest still pay theirs (Jen, Dec 2)
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tap('[data-act="fbSome"][data-v="c:Emma"]'); await tap('[data-act="fbSome"][data-v="c:Noah"]'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
+    await tap('[data-act="fbCoverSome"]'); await check('Covering Emma and Noah; Jen’s family still owes $600', { toast: true, undo: true, shot: 'fam-covered-some' });
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family $600, Emma and Noah already covered');
+    await tap('[data-act="fShared"]');
+    // I'll cover it for one person too
+    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back for one person: I’ll cover it, no some of them');
+    await tap('[data-act="fbCover"]'); await check('Covering Ashley’s share', { toast: true, undo: true });
+    // Paid for her: a gift, or she'll pay them back, changed on the list (Jen, Dec 2)
+    await tap('[data-act="fgRepay"][data-id="fg1"][data-v="1"]'); await check('Dinner at the Crab Shack: I’ll pay them back, You owe Jen $64', { shot: 'gift-owe' });
+    await tap('[data-act="fgPay"][data-id="fg1"]'); await check('Paid them back: when, and from your second tithe?', { shot: 'gift-pay' });
+    await tap('[data-act="fpTithe"][data-v="1"]'); await check('Paid them back from second tithe: the Feast plan’s parts');
+    await tap('[data-act="fgPaySave"]'); await check('You paid Jen back $64, added to your second tithe', { toast: true, undo: true, shot: 'gift-paid' });
+    await tap('[data-act="fgUnpay"][data-id="fg1"]'); await check('Not paid back yet: you owe Jen $64 again', { undo: true });
+    await tap('[data-act="fgRepay"][data-id="fg1"][data-v=""]'); await check('Back to a gift');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('settings'); }
+  // ---- Contacts and families (F1, Jen, Dec 2): the shared screens, with the same contacts, families and birthdays ----
+  { await goWork('contacts'); await check('Contacts: the two families, then other people, doctors, pharmacies, businesses', { shot: 'contacts' });
+    await tap('[data-act="contactFold"][data-id="c:Jen"]'); await check('Contacts: Jen open, with Call and Text');
+    await tap('[data-act="contactFold"][data-id="c:Dr. Patel"]'); await check('Contacts: Dr. Patel open, with her portal');
+    await fill('#csearch', 'gr'); await check('Find someone: “gr” finds Grace in Ashley’s family');
+    await fill('#csearch', ''); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
+    await tap('[data-act="openContact"][data-id="c:Caleb"]'); await check('Caleb: Grandson, an adult at 18 from his birthday, in Ashley’s family', { shot: 'contact-caleb' });
+    await tap('[data-act="editContact"]'); await check('Change Caleb: relationship, kid or adult from the birthday, family', { shot: 'contact-form' });
+    await tap('[data-act="cancelContact"]'); await tap('[data-act="famOpen"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });
+    await tap('[data-act="famPick"][data-id="c:Emma"]'); await check('Picking Emma: she moves from Jen’s family');
+    await tap('[data-act="famPick"][data-id="c:Emma"]'); await tap('[data-act="famNewOne"]'); await fill('[data-famf="newName"]', 'Ruby'); await both(async (p) => { await p.selectOption('[data-famf="newRelation"]', 'Granddaughter'); });
+    await tap('[data-act="famNewKid"][data-v="kid"]'); await check('Add someone new: Ruby, Granddaughter, Kid', { shot: 'family-new' });
+    await tap('[data-act="famAddNew"]'); await check('Ruby is in your contacts and picked', { toast: true });
+    await tap('[data-act="famSave"]'); await check('Saved: Ashley’s family with Ruby', { toast: true });
+    await tap('[data-act="openContact"][data-id="c:Grace"]'); await tap('[data-act="editContact"]'); await tap('[data-act="cKidAdult"][data-v="kid"]');
+    await both(async (p) => { await p.selectOption('[data-cf="relationPick"]', '+'); }); await fill('[data-cf="relation"]', 'Youngest grandbaby'); await check('Grace: her own words and Kid', { shot: 'contact-own' });
+    await tap('[data-act="saveContact"]'); await check('Grace saved: Youngest grandbaby · Kid', { toast: true });
+    await goWork('contacts'); await tap('[data-act="famNew"]'); await check('Make a family: the empty form');
+    await tap('[data-act="famSave"]'); await check('A family needs a name');
+    await fill('[data-famf="name"]', 'Cousins'); await tap('[data-act="famPick"][data-id="c:Cousin Beth"]'); await tap('[data-act="famSave"]'); await check('Saved: Cousins', { toast: true });
+    await tap('[data-act="famRemove"]'); await check('Removed Cousins, with Undo', { undo: true });
+    await tap('[data-act="newContact"]'); await tap('[data-act="cKind"][data-k="person"]'); await check('Add a contact: a person, with relationship and kid or adult', { shot: 'contact-new' });
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');
@@ -481,6 +535,41 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('add'); await tap('[data-act="addType"]'); await back(); await check('Back partway through Add: the step before', { shot: 'addback' });
     await backTo('Back on Add\'s first step: Today', todayTitle);
     await goWork('settings'); }
+  // ---- A helper asks from their own phone (Jen, Dec 2): Add a phone, then Jen's phone (a fresh
+  // phone with its own storage) makes the link, her phone opens it and taps Accept. ----
+  await goWork('addDevice'); await check('Add a phone or tablet', { shot: 'adddevice' });
+  {
+    const ctx = await b.newContext({ viewport: { width: 360, height: 860 } });
+    const jen = await ctx.newPage(); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
+    jen.on('pageerror', (e) => console.log('JEN ERR', e.message));
+    await jen.goto('http://localhost:8787/'); await jen.waitForTimeout(800);
+    await goWork('settings'); await (await pr.$('[data-act="setupStart"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+    const LINK = /https?:\/\/[^<\s"]*#help=[A-Za-z0-9._-]+/g;
+    const pair = async (name, shot) => {
+      const a = await snap(jen), q = await snap(pr); checked++;
+      const x = norm(a.main).replace(LINK, 'LINK'), y = norm(q.main).replace(LINK, 'LINK'); const out = [];
+      if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
+      if (x !== y) { let i = 0; while (i < x.length && x[i] === y[i]) i++; out.push(`page differs at ${i}:\n   app:   …${x.slice(Math.max(0, i - 120), i + 200)}\n   proto: …${y.slice(Math.max(0, i - 120), i + 200)}`); }
+      if (await jen.evaluate(() => document.documentElement.scrollWidth > innerWidth)) out.push('the app page is wider than the phone');
+      if (shot) { await jen.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); }
+      console.log(out.length ? `✗ ${name}\n  ${out.join('\n  ')}` : `✓ ${name}`); diffs += out.length ? 1 : 0;
+    };
+    const jenTap = async (aSel, qSel) => { await (await jen.$(aSel)).dispatchEvent('click'); await (await pr.$(qSel)).dispatchEvent('click'); await jen.waitForTimeout(600); await pr.waitForTimeout(300); };
+    await jenTap('[data-act="go"][data-to="join"]', '[data-act="setupJoin"]'); await pair("Jen's phone: Bring Lifehack to this phone", 'join');
+    await jenTap('[data-act="go"][data-to="askStart"]', '[data-go="askStart"]'); await pair("Jen's phone: Ask to be her helper", 'askstart');
+    await jen.fill('#askName', 'Jen'); await pr.fill('#askName', 'Jen');
+    await jenTap('[data-act="askMake"]', '[data-act="askMake"]'); await jen.waitForTimeout(800); await pair("Jen's phone: Send her your request", 'askwait');
+    const link = await jen.evaluate(() => document.querySelector('.note')?.innerText || '');
+    await app.evaluate((h) => { location.hash = h; }, new URL(link).hash); await app.waitForTimeout(1200);
+    await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'askSee'; document.querySelector('#app').append(el); el.click(); }); await pr.waitForTimeout(300);
+    await check("Her phone: Jen's phone wants to be your helper", { shot: 'helpaccept' });
+    await tap('[data-act="helpAccept"]'); await app.waitForTimeout(1500); await check('Her phone: Added', { shot: 'helpadded' });
+    await jen.waitForTimeout(6000);
+    { const t = await jen.evaluate(() => document.querySelector('h1')?.innerText || ''); checked++; const ok = t === 'Choose a 6-digit PIN';
+      console.log(ok ? "✓ Jen's phone moved on by itself to Choose a 6-digit PIN" : `✗ Jen's phone after Accept shows "${t}"`); if (!ok) diffs++; }
+    await ctx.close();
+    await goWork('settings');
+  }
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');

@@ -45,7 +45,8 @@ import { logProblem } from './screens/settings.js';
 import { syncNow, lockNow, start, holdBack } from './screens/session.js';
 import { breaksOn, saveWork, setBreak, shiftOn } from './screens/work.js';
 import { afterAt } from './core/work.js';
-import { setDraftField, contactListHtml, pickContact } from './screens/contacts.js';
+import { pickContact, contactIo } from './screens/contacts.js';
+import { contactViewInput, contactViewChange } from './screens/contactview.js';
 import { labFoundHtml, labPicked } from './screens/health.js';
 import { gSuggestHtml, recipeListHtml } from './screens/food.js';
 import * as recipes from './core/recipes.js';
@@ -148,6 +149,7 @@ root.addEventListener('input', (e) => {
   if (studyTyped(e)) return; // Bible study: a sermon, a speaker, a congregation, Speakers' search
   if (carTyped(e)) return; // Car: its details, Log service, a reminder
   if (feastTyped(e)) return; // Holy Days: the Feast trip's forms
+  if (contactViewInput(e, contactIo)) return; // Contacts: the search, the contact form and the family form
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
   if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending
@@ -160,7 +162,6 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'title' && st.draft) st.draft.title = e.target.value;
   if (e.target.id === 'notes' && st.draft) st.draft.notes = e.target.value;
   if (e.target.id === 'evplace' && st.draft) st.draft.place = e.target.value;
-  if (e.target.dataset.cf && st.cdraft && e.target.tagName !== 'SELECT' && e.target.type !== 'checkbox') setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
   if (e.target.dataset.pf && st.ptoDraft) st.ptoDraft.text[e.target.dataset.pf] = e.target.value;
   if (e.target.dataset.hf) (st.holDraft ||= {})[e.target.dataset.hf] = e.target.value;
   if (e.target.dataset.af && st.ptoAdd) st.ptoAdd[e.target.dataset.af] = e.target.value;
@@ -214,7 +215,6 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'cImportText' && st.cImp) st.cImp.text = e.target.value;
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const box = document.getElementById('cbList'); if (box) box.innerHTML = collBucketList(); }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = collTagSug(); }
-  if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
 });
 // Enter in Add an item adds it, like tapping Add.
 root.addEventListener('keydown', (e) => {
@@ -270,11 +270,7 @@ root.addEventListener('change', async (e) => {
     o[ds.yf || ds.lf || ds.df6] = e.target.value;
     return render();
   }
-  if (e.target.dataset.cf && st.cdraft && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) {
-    if (e.target.dataset.cf === 'specialtyPick') { st.cdraft.ownSpecialty = e.target.value === 'Other'; st.cdraft.specialty = e.target.value === 'Other' ? '' : e.target.value; }
-    else setDraftField(e.target.dataset.cf, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
-    return render();
-  }
+  if (contactViewChange(e, contactIo)) return; // Contacts: the form's dropdowns and the text-messages box
   if (st.moveDraft && (id === 'movedate' || id === 'movetime')) {
     st.moveDraft[id === 'movedate' ? 'date' : 'time'] = e.target.value;
     return render();

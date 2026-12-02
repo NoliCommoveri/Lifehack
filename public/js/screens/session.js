@@ -8,7 +8,7 @@ import { shouldRedraw } from '../core/redraw.js';
 import { ST_START, dropUndo, render, root, serverError, set, st, today } from './ui.js';
 import * as unlock from '../core/unlock.js';
 import { lockChoice, lockDue } from '../core/leaving.js';
-import { BAD_INVITE, showJoinWait } from './setup.js';
+import { BAD_INVITE, openHelpAsk, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
 import { startInstall, needsUpdate, getUpdate, forceUpdate } from './install.js';
@@ -21,6 +21,10 @@ export async function start() {
   // A pairing link (the QR code on her other phone) opens here as …/#pair=CODE.
   const pairCode = new URLSearchParams(location.hash.slice(1)).get('pair');
   if (pairCode) history.replaceState(null, '', location.pathname);
+  // A helper's request link (Jen, Dec 2) opens here as …/#help=CODE.FINGERPRINT. Shown once
+  // she's in, or straight away if Lifehack is already open.
+  takeHelpLink();
+  addEventListener('hashchange', () => { if (takeHelpLink() && st.key) { const l = helpLink; helpLink = null; openHelpAsk(l); } });
   st.homeTz = await store.getMeta('homeTz');
   if (await store.getMeta('setupDone')) {
     // A newer Lifehack is out: it updates before she can unlock (Jen, Dec 1).
@@ -33,6 +37,7 @@ export async function start() {
   }
   if (await account.pendingPair()) return showJoinWait();
   if (pairCode) return set({ screen: 'joinCode', codeText: pairCode });
+  if (helpLink) { helpLink = null; return set({ screen: 'welcome', msg: "This link is for her phone, where Lifehack is set up. To help her from this phone, tap I already use Lifehack, then I'm her helper." }); }
   // A setup link: check it now, so a wrong one stops her before she picks a PIN.
   st.invite = account.inviteFromHash();
   if (st.invite) {
@@ -43,6 +48,14 @@ export async function start() {
     }
   }
   set({ screen: 'welcome', msg: '' });
+}
+let helpLink = null;
+function takeHelpLink() {
+  const l = account.helpFromLink(location.hash);
+  if (!l) return false;
+  history.replaceState(history.state, '', location.pathname);
+  helpLink = l;
+  return true;
 }
 // `key`: every household key this phone has (a ring, keyring.js; Session 2).
 export async function afterUnlock(key) {
@@ -68,6 +81,7 @@ export async function afterUnlock(key) {
     const left = st.helper ? null : await store.getMeta('setupLeft');
     set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
   }
+  if (helpLink) { const l = helpLink; helpLink = null; openHelpAsk(l); }
   // Check your recovery sheet once (Jen, Dec 1): Today asks until any of her phones has.
   if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.

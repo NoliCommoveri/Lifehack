@@ -115,6 +115,14 @@ export async function makeInvite(kind) {
     } catch (e) { st.msg = serverError(e); render(); }
   });
 }
+// Her phone, after unlocking with a helper's link waiting (Jen, Dec 2).
+const askGone = (err) => err?.code === 'bad_code' ? 'This link was already answered or ran out. Ask Jen to send a new one.' : "Couldn't open this link right now. " + serverError(err);
+export async function openHelpAsk(link) {
+  if (st.helper) return toast('This link is for her phone. Open it there.');
+  set({ screen: 'helpAccept', helpAsk: { ...link, name: '' } });
+  try { const who = await account.lookAsk(link); if (st.screen === 'helpAccept') set({ helpAsk: { ...link, name: who.name } }); }
+  catch (err) { if (st.screen === 'helpAccept') set({ helpAsk: { ...link, name: '', gone: askGone(err) } }); }
+}
 // ---------- PIN pad ----------
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
 export function pinPad() {
@@ -152,30 +160,62 @@ export function joinWaitHtml() {
   const p = st.pair;
   if (!p) return `<main class="screen center"><p>Checking…</p>${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}</main>`;
   if (p.state === 'refused' || p.state === 'removed') {
-    return `<main class="screen center"><h1>The other phone said No</h1><p>This phone wasn't added. You can start again.</p>
+    return p.ask ? `<main class="screen center"><h1>She said No thanks</h1><p>This phone wasn't added. You can ask again.</p>
+      <button class="btn main" data-act="pairCancel">Start again</button></main>`
+      : `<main class="screen center"><h1>The other phone said No</h1><p>This phone wasn't added. You can start again.</p>
       <button class="btn main" data-act="pairCancel">Start again</button></main>`;
   }
-  if (p.state === 'approved') {
-    return `<main class="screen center"><h1>Approved</h1>
-      <p>This is a helper's phone, so it can open Lifehack after <strong>${esc(when(p.keyAvailableAt))}</strong>. The wait keeps her safe if someone ever tricks her into adding a phone.</p>
-      <p class="muted">Open Lifehack again after then. It finishes setting up by itself.</p>
-      ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
-      <button class="btn2" data-act="pairCheck">Check again</button></main>`;
+  if (p.state === 'expired') {
+    return `<main class="screen center"><h1>The link ran out</h1><p>A link works for 3 days. Make a new one and send it to her.</p>
+      <button class="btn main" data-act="pairCancel">Start again</button></main>`;
   }
+  if (p.ask) return askWaitHtml(p.ask);
   return `<main class="screen center"><h1>Almost done</h1>
     <p>Your other phone should show this number:</p><div class="bigcode">${esc(sixDigits(p.match))}</div>
     <p>If it matches, tap <strong>Yes</strong> on the other phone. This screen moves on by itself.</p>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
     <button class="btn2" data-act="pairCancel">Cancel</button></main>`;
 }
+// The helper's phone, once its request is made (Jen, Dec 2): send her the link, then wait.
+export function askWaitHtml(ask) {
+  return `<main class="screen"><h1>Send her your request</h1>
+    <section class="card stack"><p>Text this link to her. When she taps it, Lifehack opens on her phone and she taps <strong>Accept</strong>.</p>
+      <div class="note small" style="margin:0;overflow-wrap:anywhere">${esc(ask.link)}</div>
+      <p class="small muted">Works for 3 days. Waiting for her to tap Accept… This screen moves on by itself.</p></section>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="askSend">Send it to her</button>
+    <button class="btn2" data-act="askCopy">Copy the link</button>
+    <button class="btn2" data-act="pairCancel">Cancel</button></main>`;
+}
+// The helper's phone: who's asking (Jen, Dec 2).
+export function askStartHtml() {
+  return `<main class="screen"><h1>Ask to be her helper</h1>
+    <p>Lifehack makes a link for you to text her. She taps it, then taps <strong>Accept</strong>. Nothing to type on her phone.</p>
+    <label class="stack card"><span class="label">Your first name</span><input id="askName" class="input" autocomplete="given-name" maxlength="40" placeholder="For example Jen" value="${esc(st.askName || '')}"></label>
+    ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
+    <button class="btn main" data-act="askMake" ${st.busy ? 'disabled' : ''}>Make my link</button>
+    <button class="btn2" data-act="go" data-to="join">Back</button></main>`;
+}
+// Her phone, opening the helper's link (Jen, Dec 2).
+export function helpAcceptHtml() {
+  const a = st.helpAsk;
+  if (!a?.name) return `<main class="screen">${a?.gone ? `<section class="card stack"><p>${esc(a.gone)}</p></section>
+      <button class="btn main" data-act="go" data-to="today">OK</button>` : '<p class="muted">Loading…</p>'}</main>`;
+  return `<main class="screen">
+    <section class="card stack"><h2 style="margin:0">${esc(a.name)} wants to be your helper</h2>
+      <p>It can see your information, so it can help you. It changes things only when the helper taps <strong>Make changes</strong>, and every change shows in your <strong>Activity</strong>. You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
+    <section class="note stack"><strong>Only tap Accept if Jen sent you this link.</strong>
+      <span>Never for someone who called you or a message you weren't expecting.</span></section>
+    <button class="btn main" data-act="helpAccept">Accept</button>
+    <button class="btn2" data-act="helpDecline">No thanks</button></main>`;
+}
 export function devicesHtml() {
   if (!st.synced) return `<main class="screen"><section class="card"><p>Syncing isn't turned on yet. Once it is, your other phones and your helpers' phones are added here.</p></section></main>`;
   const list = st.devices ? st.devices.map((d) => {
-    const waiting = d.keyAvailableAt > Date.now();
-    const status = d.isMe ? 'This phone' : waiting ? `Can open Lifehack after ${when(d.keyAvailableAt)}` : d.lastSyncAt ? `Last synced ${when(d.lastSyncAt)}` : 'Not synced yet';
+    const status = d.isMe ? 'This phone' : d.lastSyncAt ? `Last synced ${when(d.lastSyncAt)}` : 'Not synced yet';
     return `<div class="device">${icon('phone', 28)}<div class="body"><div class="title">${esc(d.name)}</div>
       <div class="muted">${d.kind === 'helper' ? 'Helper' : 'Yours'} · ${esc(status)}</div></div>
-      ${!d.isMe && !st.helper ? `<button class="btn2" data-act="removeDevice" data-id="${esc(d.id)}" data-name="${esc(d.name)}">${waiting ? 'Cancel' : 'Remove'}</button>` : ''}</div>`;
+      ${!d.isMe && !st.helper ? `<button class="btn2" data-act="removeDevice" data-id="${esc(d.id)}" data-name="${esc(d.name)}">Remove</button>` : ''}</div>`;
   }).join('') : '<p class="muted">Loading…</p>';
   return `<main class="screen">
     <section class="card">${list}</section>
@@ -186,7 +226,8 @@ export function devicesHtml() {
 export function addDeviceHtml() {
   return `<main class="screen"><h2>Whose is it?</h2>
     <button class="icard" data-act="invite" data-kind="owner">${icon('phone', 28)}<div class="body"><div class="title">Mine</div><div class="muted">Another phone or a tablet of yours</div></div><span class="chev">${icon('chevron')}</span></button>
-    <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can open your information 24 hours after you say Yes. You can cancel before then.</div></div><span class="chev">${icon('chevron')}</span></button>
+    <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can see your information as soon as you say Yes. You can remove it any time.</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="small muted">Or Jen can send you a link from her phone, and you just tap Accept.</p>
   </main>`;
 }
 export function inviteHtml() {
@@ -218,9 +259,8 @@ export function approveHtml() {
 export function approvedHtml() {
   const a = st.approvedInfo;
   return `<main class="screen"><section class="card stack">
-    ${a.helper ? `<p><strong>${esc(a.name)}</strong> can open your information after <strong>${esc(when(a.keyAvailableAt))}</strong>.</p>
-      <p>If you didn't mean to add it, go to <strong>Phones and tablets</strong> and tap <strong>Cancel</strong> before then.</p>`
-    : `<p><strong>${esc(a.name)}</strong> is added. It's finishing setting up now.</p>`}</section>
+    <p><strong>${esc(a.name)}</strong> is added. It's finishing setting up now.</p>
+    <p class="small muted">You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
     <button class="btn main" data-act="devices">Done</button></main>`;
 }
 // Remove, the first time on a phone with no lock-only key for her sheet (Session 2 step 9).
@@ -340,6 +380,38 @@ const taps = {
   },
   pairCancel: async (b, act) => { stopPoll(); await account.cancelPair(); return set({ screen: 'welcome', pair: null, msg: '' }); },
   pairCheck: async (b, act) => showJoinWait(),
+  // A helper asks from their own phone (Jen, Dec 2).
+  askMake: async (b, act) => {
+    st.askName = document.getElementById('askName')?.value || '';
+    try { await busy(() => account.askToHelp(st.askName, location.origin + location.pathname)); }
+    catch (err) { return set({ msg: serverError(err) }); }
+    return showJoinWait();
+  },
+  askSend: async (b, act) => {
+    const link = st.pair?.ask?.link;
+    if (!link) return;
+    const text = `Tap this to let me help you in Lifehack: ${link}`;
+    try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e?.name === 'AbortError') return; }
+    location.href = 'sms:?body=' + encodeURIComponent(text);
+  },
+  askCopy: async (b, act) => {
+    const link = st.pair?.ask?.link;
+    navigator.clipboard?.writeText(link).then(() => toast('Copied.'), () => toast(link));
+  },
+  helpAccept: async (b, act) => {
+    const a = st.helpAsk;
+    try {
+      const r = await busy(() => account.acceptAsk(a, st.key));
+      st.helpAsk = null;
+      return set({ screen: 'approved', approvedInfo: { name: r.name } });
+    } catch (err) { return set({ helpAsk: { ...a, name: '', gone: askGone(err) } }); }
+  },
+  helpDecline: async (b, act) => {
+    const a = st.helpAsk;
+    try { await busy(() => account.declineAsk(a)); } catch { /* the link just lapses */ }
+    st.helpAsk = null; toast('Not added.');
+    return set({ screen: 'today' });
+  },
   restore: async (b, act) => {
     try {
       st.join = await busy(() => account.restoreFromSheet(st.rkText));
@@ -355,20 +427,14 @@ const taps = {
     const d = st.approving;
     try {
       if (act === 'approveNo') { await busy(() => account.refuseDevice(d)); toast('Not added.'); return openDevices(); }
-      const r = await busy(() => account.approveDevice(d, st.key));
-      return set({ screen: 'approved', approvedInfo: { name: d.name, helper: d.kind === 'helper', keyAvailableAt: r.keyAvailableAt } });
+      await busy(() => account.approveDevice(d, st.key));
+      return set({ screen: 'approved', approvedInfo: { name: d.name } });
     } catch (err) { toast(serverError(err)); return openDevices(); }
   },
   approveNo: (b, act) => taps.approveYes(b, act),
   removeDevice: async (b, act) => {
     const d = (st.devices || []).find((x) => x.id === b.dataset.id);
     if (!d) return;
-    // A helper still in the 24-hour wait never got the key: Cancel signs it out, nothing more.
-    if (d.keyAvailableAt > Date.now()) {
-      if (!confirm(`Cancel ${d.name}? It stops syncing and can't open Lifehack unless you add it again.`)) return;
-      try { await busy(() => account.cancelDevice(d.id)); toast('Cancelled.'); } catch (err) { toast(serverError(err)); }
-      return openDevices();
-    }
     if (!confirm(`Remove ${d.name}? It stops syncing, and anything you add from now on is locked with a new key it doesn't have.`)) return;
     return removeWithNewKey(d);
   },
@@ -420,6 +486,7 @@ export const section = {
         <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
         <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
         <button class="icard" data-act="go" data-to="restoreSheet">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
+        <button class="icard" data-act="go" data-to="askStart">${icon('help', 28)}<div class="body"><div class="title">I'm her helper</div><div class="muted">Text her a link from this phone. She taps Accept.</div></div><span class="chev">${icon('chevron')}</span></button>
         <button class="btn2" data-act="go" data-to="welcome">Back</button></main>` },
     joinCode: { draw: () => `<main class="screen"><h1>Type the code from your other phone</h1>
         <p>On your other phone: <strong>More → Settings → Phones and tablets → Add a phone or tablet</strong>. It shows 8 letters and numbers.</p>
@@ -429,6 +496,7 @@ export const section = {
         ${canScan() ? '<button class="btn2" data-act="scan" data-for="code">Scan the QR code instead</button>' : ''}
         <button class="btn2" data-act="go" data-to="join">Back</button></main>` },
     joinWait: { draw: () => joinWaitHtml() },
+    askStart: { draw: () => askStartHtml() },
     restoreSheet: { draw: () => `<main class="screen"><h1>Use your recovery sheet</h1>
         <p>Type the 13 groups of letters and numbers from your sheet. Spaces don't matter.</p>
         ${sheetInput()}
@@ -461,6 +529,7 @@ export const section = {
     invite: { tab: 'more', draw: () => withMenu('Add a phone or tablet', 'phone', inviteHtml(), 'devices') },
     approve: { tab: 'more', draw: () => withMenu('Add this phone?', 'phone', approveHtml()) },
     approved: { tab: 'more', draw: () => withMenu('Added', 'phone', approvedHtml()) },
+    helpAccept: { tab: 'more', draw: () => withMenu('A helper', 'help', helpAcceptHtml(), 'today') },
     testSheet: { tab: 'more', draw: () => withMenu('Test my recovery sheet', 'shield', testSheetHtml(), 'settings') },
     removeSheet: { tab: 'more', draw: () => withMenu('Remove a phone', 'phone', removeSheetHtml(), 'devices') },
   },

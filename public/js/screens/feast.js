@@ -11,7 +11,7 @@ import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
-  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle } from './feastview.js';
+  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml } from './feastview.js';
 
 const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 export async function loadFeast() {
@@ -40,6 +40,10 @@ export const feastIo = {
   async cashDrop(id) { const m = await removeMove(id); return m ? async () => restoreMove(m) : null; },
   people: () => (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),
+  // Families (F1): a whole family can be one line of a shared cost, and a split by people counts heads.
+  families: () => st.families || [],
+  contactsAll: () => st.contacts || [],
+  birthdays: () => st.bdays || [],
   async save(table, id, data) {
     const key = TABLE_KEY[table];
     id = await store.put(table, data, id ? { id } : {});
@@ -87,6 +91,7 @@ export const section = {
     feastSharedEdit: { tab: 'more', draw: () => draw(sharedEditTitle(feastIo), sharedEditHtml(feastIo), 'feastShared') },
     feastBack: { tab: 'more', draw: () => draw('Paid me back', backHtml(feastIo), 'feastShared') },
     feastGift: { tab: 'more', draw: () => draw(giftTitle(feastIo), giftHtml(feastIo), 'feastShared') },
+    feastGiftPay: { tab: 'more', draw: () => draw('Paid them back', giftPayHtml(feastIo), 'feastShared') },
   },
   // Every tap goes to the shared handler.
   taps: Object.fromEntries(feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)])),

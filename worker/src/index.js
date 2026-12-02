@@ -33,7 +33,7 @@ const HLC_RE = /^\d{13}-\d{5}-[A-Za-z0-9_-]{1,64}$/;
 const B64_RE = /^[A-Za-z0-9_-]+$/;
 const INVITE_MS = 15 * MIN;       // an "add a device" code works for 15 minutes
 const PENDING_MS = 30 * MIN;      // a claimed code must be approved within 30 minutes
-const HELPER_WAIT_MS = DAY;     // Fix 2: a helper gets the key a day after she approves
+const ASK_MS = 3 * DAY;           // a helper's request link works for 3 days (Jen, Dec 2)
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford: no I, L, O or U
 
 export default {
@@ -102,6 +102,8 @@ export async function housekeeping(env, { now = Date.now() } = {}) {
   // A pairing code works once, for 15 minutes.
   const codes = await db.prepare('DELETE FROM pair_invites WHERE used_by IS NOT NULL OR expires_at < ?1').bind(now).run();
   const help = await db.prepare('DELETE FROM help_requests WHERE at < ?1').bind(now - HELP_KEEP_MS).run();
+  // A helper's request: kept a day past its link so the helper's phone can still hear the answer.
+  await db.prepare('DELETE FROM helper_asks WHERE expires_at < ?1').bind(now - DAY).run();
   // A restore that was never finished: the server adds the phone as soon as the sheet is read,
   // before she picks a PIN. One that never synced in a day is signed out, so it doesn't sit in
   // Phones and tablets. It loses its copies of the key and its push address, as a removed one does.
@@ -242,6 +244,9 @@ const ROUTES = {
   'POST /api/pair/approve': pairApprove,
   'POST /api/pair/refuse': pairRefuse,
   'GET /api/pair/status': pairStatus,
+  'POST /api/pair/ask': pairAsk,
+  'POST /api/pair/asked': pairAsked,
+  'POST /api/pair/answer': pairAnswer,
   'GET /api/push/key': pushKey,
   'POST /api/push/subscribe': pushSubscribe,
   'POST /api/push/unsubscribe': pushUnsubscribe,
@@ -673,7 +678,7 @@ async function pairApprove(request, env) {
   // The wrap is for the current key (Session 2); one made with an older key changes nothing.
   const v = b.keyVersion === undefined ? 1 : keyNumber(b.keyVersion);
   if (v !== (await keyVersion(env, hh))) fail(409, 'new_key');
-  const keyAt = target.kind === 'helper' ? now + HELPER_WAIT_MS : now;
+  const keyAt = now; // no 24-hour wait for helpers any more (Jen, Dec 2)
   await env.DB.batch([
     env.DB.prepare(`UPDATE devices SET approved_at = ?2, key_available_at = ?3 WHERE id = ?4 AND ${KEY_NOW} = ?5`).bind(hh, now, keyAt, target.id, v),
     env.DB.prepare(`INSERT INTO key_wraps (household_id, wrapped_for, key_version, data) SELECT ?1, ?2, ?4, ?3 WHERE ${KEY_NOW} = ?4
@@ -692,14 +697,21 @@ async function pairRefuse(request, env) {
   return json({ ok: true });
 }
 
-// The new device asks how it's going. Its key arrives here once approved (and, for a
-// helper, once the 24 hours have passed). Answers even after a No, so it can say so.
+// The new device asks how it's going. Its key arrives here once approved. Answers even after a
+// No, so it can say so. A helper's request (below) has no device row until she accepts.
 async function pairStatus(request, env) {
   const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
   if (!m) fail(401, 'no_token');
+  const tokenHash = await sha256(m[1]);
   const dev = await env.DB.prepare('SELECT id, household_id, kind, approved_at, key_available_at, removed_at FROM devices WHERE token_hash = ?1')
-    .bind(await sha256(m[1])).first();
-  if (!dev) fail(401, 'bad_token');
+    .bind(tokenHash).first();
+  if (!dev) {
+    const ask = await env.DB.prepare('SELECT device_id, answer, expires_at FROM helper_asks WHERE token_hash = ?1').bind(tokenHash).first();
+    if (!ask) fail(401, 'bad_token');
+    await limit(env, 'dev:' + ask.device_id, 300, MIN);
+    const state = ask.answer === 'no' ? 'refused' : ask.expires_at < Date.now() ? 'expired' : 'waiting';
+    return json({ deviceId: ask.device_id, householdId: null, kind: 'helper', state, expiresAt: ask.expires_at });
+  }
   await limit(env, 'dev:' + dev.id, 300, MIN);
   const base = { deviceId: dev.id, householdId: dev.household_id, kind: dev.kind };
   if (dev.removed_at) return json({ ...base, state: dev.approved_at ? 'removed' : 'refused' });
@@ -709,6 +721,58 @@ async function pairStatus(request, env) {
   const wrap = await env.DB.prepare('SELECT key_version, data FROM key_wraps WHERE household_id = ?1 AND wrapped_for = ?2 ORDER BY key_version DESC LIMIT 1').bind(hh, dev.id).first();
   return json({ ...base, state: 'ready', keyAvailableAt: dev.key_available_at, wrap: wrap ? JSON.parse(wrap.data) : null, keyVersion: wrap?.key_version ?? 1,
     chain: await keyChain(env, hh), recoveryWrap: await getRecoveryWrap(env, hh), recoveryVersion: await keyVersion(env, hh) });
+}
+
+// ---------- a helper asks (Jen, Dec 2) ----------
+// 1. The helper's phone (not set up yet) sends its name and public key, and gets a code and a
+// login. 2. It texts her a link with the code and a fingerprint of its key. 3. Her phone opens
+// the link, shows the name, and she taps Accept or No thanks. 4. Accept adds the phone to her
+// household (pairAnswer) and her phone locks the key for it (pairApprove, as for a code), after
+// checking the key matches the link's fingerprint, so the server can't swap in another phone.
+
+async function pairAsk(request, env) {
+  await limit(env, 'ask:' + ip(request), 10, HOUR);
+  const b = await body(request, 16 * 1024);
+  const name = field(b.deviceName, 80), publicKey = field(b.publicKey, 200, true);
+  const code = newCode(), deviceId = newId(), token = newId(32), now = Date.now();
+  await env.DB.prepare('INSERT INTO helper_asks (code_hash, token_hash, device_id, name, public_key, created_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+    .bind(await sha256(code), await sha256(token), deviceId, name, publicKey, now, now + ASK_MS).run();
+  return json({ code, deviceId, token, expiresAt: now + ASK_MS }, 201);
+}
+
+async function openAsk(env, code) {
+  const c = normalizeCode(code);
+  if (c.length !== 8) fail(404, 'bad_code');
+  const ask = await env.DB.prepare('SELECT code_hash, token_hash, device_id, name, public_key FROM helper_asks WHERE code_hash = ?1 AND answer IS NULL AND expires_at > ?2')
+    .bind(await sha256(c), Date.now()).first();
+  if (!ask) fail(404, 'bad_code');
+  return ask;
+}
+
+// Her phone, opening the link: who is asking.
+async function pairAsked(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'asked:' + dev.id, 30, HOUR);
+  const ask = await openAsk(env, (await body(request, 4096)).code);
+  return json({ name: ask.name, publicKey: ask.public_key });
+}
+
+// Accept: the phone joins her household, waiting for her phone to lock the key for it
+// (pairApprove). No thanks: the helper's phone is told No.
+async function pairAnswer(request, env) {
+  const dev = await authDevice(request, env, { owner: true });
+  await limit(env, 'asked:' + dev.id, 30, HOUR);
+  const b = await body(request, 4096);
+  const ask = await openAsk(env, b.code);
+  if (b.accept !== true) {
+    await env.DB.prepare("UPDATE helper_asks SET answer = 'no' WHERE code_hash = ?1").bind(ask.code_hash).run();
+    return json({ ok: true });
+  }
+  // Taken once: a second tap (or a No on another phone at the same moment) finds it answered.
+  const taken = await env.DB.prepare("UPDATE helper_asks SET answer = 'yes' WHERE code_hash = ?1 AND answer IS NULL").bind(ask.code_hash).run();
+  if (!changed(taken)) fail(404, 'bad_code');
+  await insertDevice(env, { id: ask.device_id, householdId: dev.household_id, tokenHash: ask.token_hash, name: ask.name, kind: 'helper', publicKey: ask.public_key, now: Date.now(), addedBy: dev.id }).run();
+  return json({ device: { id: ask.device_id, name: ask.name, kind: 'helper', publicKey: ask.public_key } });
 }
 
 // ---------- reminder pushes (Fix 3) ----------

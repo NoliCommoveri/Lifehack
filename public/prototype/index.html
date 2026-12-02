@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.51.1';
+const APP_VERSION = '0.52.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3316,6 +3316,130 @@ function search(contacts, text = '') {
 // One line under the name: "Eye doctor · Clear View Eye Care".
 const subtitle = (c) => [c.kind === 'doctor' ? c.specialty : kindLabel(c.kind), c.office].filter(Boolean).join(' · ');
 
+// ---- js/core/families.js ----
+// Families, relationships, kids and adults (docs/FAMILIES-PLAN.md, session F1, Jen, Dec 2).
+// No page code here. Encrypted like every other record.
+//
+// A person contact gains:
+//   relation: one of RELATIONS, or her own words, or '' (always her relationship to Mom: Jen is Daughter)
+//   kidAdult: 'kid' | 'adult' | ''   (used only when there's no birthday for them)
+// families: { name, members: [contactId], note }   one level (Jen, Dec 2); a person is in one family at most.
+// A kid is under KID_AGE on the day that matters (today on Contacts, the Feast's first day on a Feast cost).
+// A birthday always wins over the Kid or adult choice, so a kid who turns 18 becomes an adult by herself.
+
+const KID_AGE = 18;
+const RELATIONS = ['Daughter', 'Son', 'Granddaughter', 'Grandson', 'Great-grandchild', 'Son-in-law', 'Daughter-in-law',
+  'Sister', 'Brother', 'Niece', 'Nephew', 'Cousin', 'Friend', 'Neighbor'];
+
+const famText = (v, max = 40) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const cleanRelation = (v) => famText(v, 40);
+const cleanKidAdult = (v) => (v === 'kid' || v === 'adult' ? v : '');
+
+// Whole years from a birth date to a day (both 'YYYY-MM-DD').
+function ageOn(born, day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(born || '') || !/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return null;
+  let a = Number(day.slice(0, 4)) - Number(born.slice(0, 4));
+  if (day.slice(5) < born.slice(5)) a -= 1;
+  return a;
+}
+// The birthday tied to a contact (Birthdays' "Who is this?"): its birth date, or ''.
+// birthdays: [{ data: { date, contactId } }]
+const bornOf = (birthdays, contactId) => (contactId && (birthdays || []).find((b) => b.data?.contactId === contactId)?.data.date) || '';
+
+// Kid or adult on a day: { is: 'kid' | 'adult' | '', age: number | null, from: 'birthday' | 'choice' | '' }.
+function ageGroup(contact, born, day) {
+  const age = born ? ageOn(born, day) : null;
+  if (age != null && age >= 0) return { is: age < KID_AGE ? 'kid' : 'adult', age, from: 'birthday' };
+  const k = cleanKidAdult(contact?.kidAdult);
+  return { is: k, age: null, from: k ? 'choice' : '' };
+}
+// "Kid, 9", "Adult, 41", "Kid", "Adult", or ''.
+const ageGroupText = (g) => (!g.is ? '' : (g.is === 'kid' ? 'Kid' : 'Adult') + (g.age != null ? `, ${g.age}` : ''));
+// The line under a person's name: "Daughter · Adult, 41", "Grandson · Kid", or "Person".
+const personLine = (contact, g) => [cleanRelation(contact?.relation), ageGroupText(g)].filter(Boolean).join(' · ') || 'Person';
+
+// ---------- families ----------
+// The family a contact is in, or null. families: [{ id, data }]
+const familyOf = (families, contactId) => (contactId && (families || []).find((f) => (f.data.members || []).includes(contactId))) || null;
+const familiesAZ = (families) => [...(families || [])].sort((a, b) => a.data.name.localeCompare(b.data.name, undefined, { sensitivity: 'base' }));
+
+// Who's in a family, as people on a day: [{ id, name, contact, group }].
+// contacts: [{ id, data }]. Members whose contact is gone are left out.
+function membersOf(fam, contacts, birthdays, day) {
+  const out = [];
+  for (const id of fam?.data.members || []) {
+    const c = (contacts || []).find((r) => r.id === id);
+    if (!c) continue;
+    out.push({ id, name: c.data.name, contact: c.data, group: ageGroup(c.data, bornOf(birthdays, id), day) });
+  }
+  // Adults A to Z, then kids oldest first, then anyone not set.
+  const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : 2);
+  return out.sort((a, b) => rank(a) - rank(b) || (a.group.is === 'kid' ? (b.group.age ?? -1) - (a.group.age ?? -1) : 0) || a.name.localeCompare(b.name));
+}
+// { adults, kids, unset } on a day. Someone not set counts as an adult in a split (see headsOf).
+function familyCounts(fam, contacts, birthdays, day) {
+  const n = { adults: 0, kids: 0, unset: 0 };
+  for (const m of membersOf(fam, contacts, birthdays, day)) n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
+  return n;
+}
+const famPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// "2 adults, 5 kids", "2 adults, 5 kids, 1 not set", "No one yet".
+function countsText(n) {
+  const parts = [n.adults ? famPlural(n.adults, 'adult', 'adults') : '', n.kids ? famPlural(n.kids, 'kid', 'kids') : '', n.unset ? `${n.unset} not set` : ''].filter(Boolean);
+  return parts.join(', ') || 'No one yet';
+}
+// Heads for a split by people: { adults, kids }. Someone not set counts as an adult.
+const headsOfCounts = (n) => ({ adults: n.adults + n.unset, kids: n.kids });
+// "2 adults, 4 kids" for a split line (never "not set").
+const headsText = (h) => [h.adults ? famPlural(h.adults, 'adult', 'adults') : '', h.kids ? famPlural(h.kids, 'kid', 'kids') : ''].filter(Boolean).join(', ') || 'No one';
+
+// The family form: { name, members: [contactId], note }. Returns { data } or { error }.
+function cleanFamily(d, contacts) {
+  const name = famText(d.name, 40);
+  if (!name) return { error: 'Type a name for the family, like Jen’s family.' };
+  const ids = new Set((contacts || []).map((r) => r.id));
+  const members = [...new Set((d.members || []).filter((id) => ids.has(id)))];
+  return { data: { name, members, note: String(d.note || '').trim().slice(0, 300) } };
+}
+// Others' families after someone joins this one (a person is in one family at most):
+// [{ id, data }] of the families that changed.
+function takeOutOfOthers(families, famId, members) {
+  const out = [];
+  for (const f of families || []) {
+    if (f.id === famId) continue;
+    const kept = (f.data.members || []).filter((m) => !members.includes(m));
+    if (kept.length !== (f.data.members || []).length) out.push({ id: f.id, data: { ...f.data, members: kept } });
+  }
+  return out;
+}
+// Someone a family's people are being picked from: her person contacts, A to Z, with the family
+// they're in now (if another one). [{ id, name, inOther: family name | '' }]
+function memberChoices(contacts, families, famId) {
+  return (contacts || []).filter((r) => r.data.kind === 'person' && r.data.name)
+    .map((r) => { const f = familyOf(families, r.id); return { id: r.id, name: r.data.name, inOther: f && f.id !== famId ? f.data.name : '' }; })
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+// ---------- splitting by people ----------
+const famCents = (v) => Math.round(Number(v) * 100);
+const KID_SHARES = [{ v: 1, label: 'Full' }, { v: 0.5, label: 'Half' }, { v: 0, label: 'Free' }];
+const cleanKidShare = (v) => (Number(v) === 0.5 ? 0.5 : Number(v) === 0 && v !== '' && v != null ? 0 : 1);
+// lines: [{ key, adults, kids }]. Each line pays for its heads, a kid counting as kidShare of an adult.
+// Pennies that don't divide go to her line ('me'), else the first. Returns { key: amount }.
+function splitByPeople(amount, lines, kidShare = 1) {
+  const total = famCents(amount), w = lines.map((l) => (l.adults || 0) + (l.kids || 0) * kidShare), sum = w.reduce((t, x) => t + x, 0);
+  if (!(total > 0) || !(sum > 0)) return Object.fromEntries(lines.map((l) => [l.key, 0]));
+  const each = lines.map((l, i) => Math.floor((total * w[i]) / sum));
+  const extra = total - each.reduce((t, x) => t + x, 0), who = Math.max(0, lines.findIndex((l) => l.key === 'me'));
+  each[who] += extra;
+  return Object.fromEntries(lines.map((l, i) => [l.key, each[i] / 100]));
+}
+// "4 adults, 9 kids at half" for a split by people.
+function peopleSplitText(lines, kidShare) {
+  const a = lines.reduce((t, l) => t + (l.adults || 0), 0), k = lines.reduce((t, l) => t + (l.kids || 0), 0);
+  return [a ? famPlural(a, 'adult', 'adults') : '', k ? famPlural(k, 'kid', 'kids') + (kidShare === 0.5 ? ' at half' : kidShare === 0 ? ' free' : '') : ''].filter(Boolean).join(', ');
+}
+
 // ---- js/core/money.js ----
 // Money math (Phase 4). These are estimates to help her plan, not advice.
 //
@@ -5409,6 +5533,7 @@ function buyTileText(purchases, today) {
 }
 
 // ---- js/core/feast.js ----
+const famc = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md). The rules only: no
 // screens, no storage. Shared by the app and the prototype.
 //
@@ -5427,7 +5552,8 @@ function buyTileText(purchases, today) {
 // Shared costs (H2, Dec 2):
 //   feast_shared  { year, what, amount, paidOn, even, shares: [{ key, who, name, amount, me? }], titheExpense: id | null }
 //                 key: 'me', a contact id, or 'n:<name>'. titheExpense: the second tithe expense saved with it.
-//   feast_backs   { shared: id, key, name, amount, on, to: 'cash' | 'account' | 'own', env?: id }
+//   feast_backs   { shared: id, key, name, amount, on, to: 'cash' | 'account' | 'own' | 'covered', env?: id }
+//                 'covered': she'll pay a family's share herself (I'll cover it, Jen, Dec 2): no longer owed, no money came back.
 //                 one per payback, so two phones marking paybacks at once both keep theirs
 //   feast_gifts   { year, key, who, name, what, amount | null, on, note }   what someone paid for her
 // Feast money stays in Tithes (Feast plan, second tithe expenses). A shared cost can save a second
@@ -5657,8 +5783,13 @@ function sharesLeftText(amount, shares) {
   const diff = cents(amount) - shares.reduce((t, x) => t + cents(Number(String(x ?? '').replace(/[$,\s]/g, '')) || 0), 0);
   return diff === 0 ? '' : diff > 0 ? `${usdFe(diff / 100)} left to give someone` : `${usdFe(-diff / 100)} too much`;
 }
-// The form: { what, amount, paidOn, people: [{ key, who, name }], me, even, amounts: { key: typed }, titheExpense }.
-function cleanShared(d, year, today) {
+// The form: { what, amount, paidOn, people: [{ key, who, name }], me, split, kidShare, amounts: { key: typed }, titheExpense }.
+// split: 'even' (each line the same), 'people' (by heads, kids at kidShare: families F1, Jen, Dec 2) or
+// 'amounts' (typed). An older form's even: false reads as 'amounts'. A line's key is 'me', a contact id,
+// 'n:<name>' or 'f:<family id>' (a whole family, one line: F1). headsOf(key) → { adults, kids } for a split by people.
+const splitOf = (d) => (['even', 'people', 'amounts'].includes(d.split) ? d.split : d.even === false ? 'amounts' : 'even');
+const keyWho = (k) => (k.startsWith('n:') || k.startsWith('f:') || k === 'me' ? null : k);
+function cleanShared(d, year, today, headsOf = () => ({ adults: 1, kids: 0 })) {
   const what = fText(d.what, 80);
   if (!what) return { error: 'Type what it was, like Hotel, 8 nights.' };
   const a = fMoney(d.amount, 1200);
@@ -5668,17 +5799,23 @@ function cleanShared(d, year, today) {
   const people = (d.people || []).filter((p) => p.name || p.who);
   if (!people.length) return { error: 'Pick who you’re splitting it with.' };
   const all = [...(d.me !== false ? [{ key: 'me', who: null, name: 'Me', me: true }] : []), ...people.map((p) => ({ key: personKey(p), who: p.who || null, name: fText(p.name, 80) }))];
-  let amounts;
-  if (d.even !== false) amounts = splitEven(a.v, all.map((x) => x.key));
-  else {
+  const split = splitOf(d), kidShare = famc.cleanKidShare(d.kidShare);
+  let amounts, heads = {};
+  if (split === 'even') amounts = splitEven(a.v, all.map((x) => x.key));
+  else if (split === 'people') {
+    for (const x of all) heads[x.key] = headsOf(x.key) || { adults: 1, kids: 0 };
+    amounts = famc.splitByPeople(a.v, all.map((x) => ({ key: x.key, ...heads[x.key] })), kidShare);
+  } else {
     amounts = {};
     for (const x of all) { const v = fMoney(d.amounts?.[x.key], 400); if (v.error) return { error: `Type ${x.me ? 'your share' : x.name + '’s share'} in dollars, like 400.` }; amounts[x.key] = v.v || 0; }
     const left = sharesLeftText(a.v, Object.values(amounts));
     if (left) return { error: `The shares need to add up to ${usdFe(a.v)}: ${left}.` };
   }
-  const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}) }));
-  return { data: { year, what, amount: a.v, paidOn: on, even: d.even !== false, shares, titheExpense: d.titheExpense || null } };
+  const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}), ...(split === 'people' ? { adults: heads[x.key].adults, kids: heads[x.key].kids } : {}) }));
+  return { data: { year, what, amount: a.v, paidOn: on, even: split === 'even', split, ...(split === 'people' ? { kidShare } : {}), shares, titheExpense: d.titheExpense || null } };
 }
+// "Split by people: 4 adults, 9 kids at half", or ''.
+const splitLine = (r) => (splitOf(r) === 'people' ? `Split by people: ${famc.peopleSplitText(r.shares, r.kidShare ?? 1)}` : '');
 // What each person (not her) still owes on one shared cost: [{ key, who, name, share, back, owed, backs }].
 function sharedOwed(rec, backs) {
   const mine = backs.filter((b) => b.data.shared === rec.id);
@@ -5715,6 +5852,42 @@ function cleanBack(d, owed, today) {
   if (to === 'cash' && !d.env) return { error: 'Pick which second tithe cash it went into.' };
   return { data: { amount: a.v, on, to, ...(to === 'cash' ? { env: d.env } : {}) } };
 }
+// I'll cover it (Jen, Dec 2): a line she pays herself (a person's or a whole family's), so it stops
+// showing as owed. With members: only those people in a family (she covers Emma and Noah, the rest
+// of Jen's family still pays theirs): { members: [contactId], names: 'Emma and Noah' }.
+const coverBack = (p, today, part = null) => ({ key: p.key, name: p.name, amount: part ? part.amount : p.owed, on: today, to: 'covered', ...(part ? { members: part.members, names: part.names } : {}) });
+// Each person's part of a family's share: by people (a kid at the split's kid share) on a split by
+// people, else everyone the same. members: [{ id, name, is: 'kid' | 'adult' | '' }]. → [{ id, name, amount }]
+function memberParts(share, members, split = 'even', kidShare = 1) {
+  const each = famc.splitByPeople(share, members.map((m) => ({ key: m.id, adults: m.is === 'kid' ? 0 : 1, kids: m.is === 'kid' ? 1 : 0 })), split === 'people' ? kidShare : 1);
+  return members.map((m) => ({ id: m.id, name: m.name, amount: each[m.id] || 0 }));
+}
+// The people in a family she already covers on one shared cost.
+const coveredMembers = (backs, sharedId, key) => backs.filter((b) => b.data.shared === sharedId && b.data.key === key && b.data.to === 'covered').flatMap((b) => b.data.members || []);
+// "Emma", "Emma and Noah", "Emma, Noah and Lily"
+const namesText = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+// Cover some of a family: the picked people's parts, never more than is still owed.
+function coverSome(parts, picked, owed) {
+  const pick = parts.filter((x) => picked.includes(x.id));
+  if (!pick.length) return { error: 'Pick who you’re covering.' };
+  return { amount: Math.min(owed, fromCents(pick.reduce((t, x) => t + cents(x.amount), 0))), members: pick.map((x) => x.id), names: namesText(pick.map((x) => x.name)) };
+}
+
+// ---------- paid for her: a gift, or she'll pay them back (Jen, Dec 2) ----------
+// feast_gifts gain repay: true (she'll pay them back; a gift unless she says so) and
+// paid: { on, titheExpense: id | null } once she has.
+const giftOwed = (g) => (g.repay && g.amount > 0 && !g.paid ? g.amount : 0);
+function youOwe(gifts, year, nameOf = () => '') {
+  const by = new Map();
+  for (const r of giftsOf(gifts, year)) { const o = giftOwed(r.data); if (!o) continue; const k = r.data.key; by.set(k, { name: (r.data.who && nameOf(r.data.who)) || r.data.name, owed: fromCents(cents(by.get(k)?.owed || 0) + cents(o)) }); }
+  const people = [...by.values()].sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  return { total: fromCents(people.reduce((t, p) => t + cents(p.owed), 0)), people };
+}
+function cleanGiftPaid(d, today) {
+  const on = fDay(d.on, today);
+  if (!on) return { error: 'Pick the day you paid them back. It can’t be after today.' };
+  return { on };
+}
 const BACK_WORDS = { cash: 'into your second tithe cash', account: 'to your second tithe account', own: 'as your own money' };
 function cleanGift(d, year, today) {
   if (!d.who && !fText(d.name, 80)) return { error: 'Pick who paid, or type their name.' };
@@ -5724,7 +5897,7 @@ function cleanGift(d, year, today) {
   if (a.error) return { error: a.error };
   const on = fDay(d.on, today);
   if (!on) return { error: 'Pick the day. It can’t be after today.' };
-  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300) } };
+  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300), ...(d.repay && a.v > 0 ? { repay: true, paid: d.paid || null } : {}) } };
 }
 // Her Feast people for a year: that year's, or else the year before's (remembered year to year).
 const feastPeople = (trips, year) => tripOf(trips, year)?.data.people || tripOf(trips, year - 1)?.data.people || [];
@@ -5734,7 +5907,7 @@ function titheBacks(shared, backs) {
   for (const r of shared) {
     const e = r.data.titheExpense;
     if (!e) continue;
-    const c = backs.filter((b) => b.data.shared === r.id && b.data.to !== 'own').reduce((t, b) => t + cents(b.data.amount), 0);
+    const c = backs.filter((b) => b.data.shared === r.id && b.data.to !== 'own' && b.data.to !== 'covered').reduce((t, b) => t + cents(b.data.amount), 0);
     if (c) out[e] = fromCents(cents(out[e] || 0) + c);
   }
   return out;
@@ -8939,7 +9112,8 @@ function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
 
 // ---- js/screens/feastview.js ----
-const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, cleanShared, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
+const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
+const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md), shared word for word
 // by the app and the prototype so the two can't drift: the Holy Days page, the Feast trip page and
 // its tiles (Where you're staying, Places to eat, Things to do, Friends going), their forms, and
@@ -8954,7 +9128,9 @@ const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText
 //   io.save(table, id, data) → id     io.remove(table, id)     io.addPerson(name) → id (a new person contact)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()  io.canEdit()
 //   io.openDay(iso)       the calendar on that day     io.openFeastMoney()   Tithes' Feast plan
-// Shared costs (H2):
+// Families (F1):
+//   io.families()  [{ id, data: { name, members } }]     io.contactsAll()  [{ id, data }]     io.birthdays()  [{ data: { date, contactId } }]
+// Shared costs (H2): io.st also has fGiftPay (Paid them back).
 //   io.shared(), io.backs(), io.gifts()   records [{ id, data }]
 //   io.titheReady()       Tithes is started      io.feastCats(year) → [{ id, name }]   the Feast plan's categories
 //   io.titheCash()        her second tithe envelopes [{ id, name }]
@@ -9208,13 +9384,30 @@ function friendEditHtml(io) {
 // ---------- Shared costs (H2) ----------
 const dayF = (label, key, value, max) => `<label class="stack"><span class="label">${escF(label)}</span><input class="input" type="date" data-ff="${key}" value="${escF(value || '')}" max="${escF(max)}"></label>`;
 // A person's name as she sees it now: the contact's, else the name kept with the record.
-const nameOfF = (io, key, name) => (key && key.startsWith('n:') ? key.slice(2) : (key && key !== 'me' && io.contactName(key)) || name || 'Someone');
+const famRecF = (io, key) => (key && key.startsWith('f:') ? (io.families?.() || []).find((f) => f.id === key.slice(2)) : null) || null;
+const nameOfF = (io, key, name) => (key && key.startsWith('n:') ? key.slice(2) : key && key.startsWith('f:') ? famRecF(io, key)?.data.name || name || 'A family' : (key && key !== 'me' && io.contactName(key)) || name || 'Someone');
+// A family's people on the Feast's first day: [{ id, name, is }].
+function membersF(io, key, year) {
+  const f = famRecF(io, key), day = fc.feastDays(year)?.start || io.today();
+  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
+}
+// Heads on a line of a split by people, on the Feast's first day (Jen, Dec 2: under 18 is a kid).
+// Her: an adult. A family: its adults and kids (someone not set counts as an adult). A contact: a kid
+// or an adult by their birthday or choice. A name she typed: an adult.
+function headsF(io, key, year) {
+  const day = fc.feastDays(year)?.start || io.today(), all = io.contactsAll?.() || [], bdays = io.birthdays?.() || [];
+  if (key === 'me' || key.startsWith('n:')) return { adults: 1, kids: 0 };
+  const f = famRecF(io, key);
+  if (key.startsWith('f:')) return f ? famv.headsOfCounts(famv.familyCounts(f, all, bdays, day)) : { adults: 0, kids: 0 };
+  const c = all.find((r) => r.id === key);
+  return famv.ageGroup(c?.data, famv.bornOf(bdays, key), day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
+}
 // Her Feast people for the year, plus whoever is picked on the form, as { key, who, name }.
-function peopleChoices(io, year, picked = []) {
-  const out = [];
+function peopleChoices(io, year, picked = [], withFamilies = false) {
+  const out = withFamilies ? famv.familiesAZ(io.families?.() || []).map((f) => ({ key: 'f:' + f.id, who: null, name: f.data.name })) : [];
   for (const k of [...fc.feastPeople(io.trips(), year), ...picked.map((p) => fc.personKey(p))]) {
     if (out.some((x) => x.key === k)) continue;
-    out.push({ key: k, who: k.startsWith('n:') ? null : k, name: nameOfF(io, k, picked.find((p) => fc.personKey(p) === k)?.name) });
+    out.push({ key: k, who: fc.keyWho(k), name: nameOfF(io, k, picked.find((p) => fc.personKey(p) === k)?.name) });
   }
   return out;
 }
@@ -9223,36 +9416,52 @@ function sharedHtml(io) {
   const open = cx.shared.filter((r) => !fc.allBack(r, cx.backs)), done = cx.shared.filter((r) => fc.allBack(r, cx.backs));
   const card = (r) => { const d = r.data, mine = fc.myShare(r), exp = d.titheExpense ? io.titheExpense(d.titheExpense) : null;
     const lines = fc.sharedOwed(r, cx.backs).map((p) => { const who = nameOfF(io, p.key, p.name);
-      return `${p.backs.map((b) => `<div class="kv" style="align-items:center"><span>${escF(who)} paid you back ${escF(usdF(b.data.amount))} on ${escF(day9(b.data.on))}<div class="muted small">${escF(b.data.to === 'cash' ? `Into ${(io.titheCash().find((e) => e.id === b.data.env) || {}).name || 'your second tithe cash'}` : fc.BACK_WORDS[b.data.to].replace(/^./, (c) => c.toUpperCase()))}</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}">Not paid back yet</button>` : ''}</div>`).join('')}
+      return `${p.backs.map((b) => b.data.to === 'covered' ? `<div class="kv" style="align-items:center"><span>You’re covering ${escF(usdF(b.data.amount))} for ${escF(b.data.names || who)}<div class="muted small">${escF(b.data.names ? `${who} · ` : '')}You won’t wait for it back.</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}" data-cover="1">They’ll pay me back</button>` : ''}</div>`
+        : `<div class="kv" style="align-items:center"><span>${escF(who)} paid you back ${escF(usdF(b.data.amount))} on ${escF(day9(b.data.on))}<div class="muted small">${escF(b.data.to === 'cash' ? `Into ${(io.titheCash().find((e) => e.id === b.data.env) || {}).name || 'your second tithe cash'}` : fc.BACK_WORDS[b.data.to].replace(/^./, (c) => c.toUpperCase()))}</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}">Not paid back yet</button>` : ''}</div>`).join('')}
         ${p.owed ? `<div class="kv" style="align-items:center"><span><strong>${escF(who)} owes ${escF(usdF(p.owed))}</strong></span>${cx.canEdit ? `<button class="btn2" data-act="fbNew" data-id="${escF(r.id)}" data-k="${escF(p.key)}">Paid me back</button>` : ''}</div>` : ''}`; }).join('');
-    return `<section class="card"><button class="evrow" data-act="fsOpen" data-id="${escF(r.id)}" style="border:0"><span class="what">${escF(d.what)}<div class="muted small" style="font-weight:400">${escF([usdF(d.amount), day9(d.paidOn), mine != null ? `Your share ${usdF(mine)}` : '', exp ? `Second tithe: ${exp.catName}` : ''].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>${lines}</section>`; };
-  const gift = (r) => { const d = r.data; return `<button class="evrow" data-act="fgOpen" data-id="${escF(r.id)}"><span class="what">${escF([nameOfF(io, d.key, d.name), d.what, d.amount != null ? usdF(d.amount) : ''].filter(Boolean).join(' · '))}<div class="muted small" style="font-weight:400">${escF([day9(d.on), d.note].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>`; };
+    return `<section class="card"><button class="evrow" data-act="fsOpen" data-id="${escF(r.id)}" style="border:0"><span class="what">${escF(d.what)}<div class="muted small" style="font-weight:400">${escF([usdF(d.amount), day9(d.paidOn), mine != null ? `Your share ${usdF(mine)}` : '', fc.splitLine(d), exp ? `Second tithe: ${exp.catName}` : ''].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>${lines}</section>`; };
+  // Each one is a gift unless she says she'll pay them back (Jen, Dec 2); she changes it here, not on the form.
+  const gift = (r) => { const d = r.data, who = nameOfF(io, d.key, d.name), exp = d.paid?.titheExpense ? io.titheExpense(d.paid.titheExpense) : null;
+    return `<button class="evrow" data-act="fgOpen" data-id="${escF(r.id)}"><span class="what">${escF([who, d.what, d.amount != null ? usdF(d.amount) : ''].filter(Boolean).join(' · '))}<div class="muted small" style="font-weight:400">${escF([day9(d.on), d.note].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>
+      ${d.amount > 0 && cx.canEdit && !d.paid ? `<div class="chips" style="padding-bottom:0.6rem">${[['', !d.repay, 'A gift'], ['1', !!d.repay, 'I’ll pay them back']].map(([v, on, label]) => `<button class="chip" data-act="fgRepay" data-v="${v}" data-id="${escF(r.id)}" aria-pressed="${on}">${label}</button>`).join('')}</div>` : ''}
+      ${d.repay && d.amount > 0 ? (d.paid ? `<div class="kv" style="align-items:center"><span>You paid ${escF(who)} back ${escF(usdF(d.amount))} on ${escF(day9(d.paid.on))}<div class="muted small">${escF(exp ? `From your second tithe: ${exp.catName}` : 'From your own money')}</div></span>${cx.canEdit ? `<button class="btn2" data-act="fgUnpay" data-id="${escF(r.id)}">Not paid back yet</button>` : ''}</div>`
+        : `<div class="kv" style="align-items:center"><span><strong>You owe ${escF(who)} ${escF(usdF(d.amount))}</strong></span>${cx.canEdit ? `<button class="btn2" data-act="fgPay" data-id="${escF(r.id)}">Paid them back</button>` : ''}</div>`) : ''}`; };
+  const iOwe = fc.youOwe(io.gifts(), cx.year, io.contactName);
   return `<main class="screen">
     ${cx.shared.length ? `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escF(t.total ? `Owed to you: ${usdF(t.total)}` : 'All paid back.')}</strong></p>${t.total ? `<p class="muted" style="margin:0">${escF(fc.owedWho(t))}</p>` : ''}</section>` : ''}
     ${cx.canEdit ? `<button class="btn main" data-act="fsNew">${icon('plus', 24)} I paid for something shared</button>` : ''}
     <p class="label" style="margin:0.4rem 0 0">Paid by me</p>
     ${cx.shared.length ? open.map(card).join('') : '<section class="card"><p style="margin:0">Did you pay for something you’re sharing, like the hotel? Keep it here and tick off who’s paid you back.</p></section>'}
     ${done.length ? `<button class="foldrow" data-act="fsFold" aria-expanded="${!!s.fsShowDone}"><span><strong>All paid back (${done.length})</strong></span><span class="chev ${s.fsShowDone ? 'up' : ''}">${icon('chevron')}</span></button>${s.fsShowDone ? done.map(card).join('') : ''}` : ''}
+    ${iOwe.total ? `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escF(`You owe: ${usdF(iOwe.total)}`)}</strong></p><p class="muted" style="margin:0">${escF(fc.owedWho(iOwe))}</p></section>` : ''}
     <p class="label" style="margin:0.4rem 0 0">${escF(cx.gifts.length ? `Paid for you: ${cx.gifts.length} thing${cx.gifts.length === 1 ? '' : 's'}` : 'Paid for you')}</p>
     <section class="card">${cx.gifts.length ? cx.gifts.map(gift).join('') : '<p class="muted" style="margin:0">Did someone pay for something for you? Keep a list so you remember.</p>'}</section>
     ${cx.canEdit ? `<button class="btn2" data-act="fgNew">${icon('plus', 20)} Someone paid for something</button>` : ''}
   </main>`;
 }
 const sharedEditTitle = (io) => (io.st.fShared?.id ? 'Change a shared cost' : 'I paid for something shared');
-// The even split or the typed shares, redrawn as she types.
+// The split, redrawn as she types: even, by people (each line's adults and kids) or typed shares.
+const amtF = (v) => Number(String(v || '').replace(/[$,\s]/g, '')) || 0;
+const linesF = (io, d) => [...(d.me !== false ? [{ key: 'me', name: 'Me' }] : []), ...d.people.map((p) => ({ key: fc.personKey(p), name: nameOfF(io, fc.personKey(p), p.name) }))];
 function splitHtml(io) {
-  const d = io.st.fShared, all = [...(d.me !== false ? [{ key: 'me', name: 'Me' }] : []), ...d.people.map((p) => ({ key: fc.personKey(p), name: nameOfF(io, fc.personKey(p), p.name) }))];
+  const d = io.st.fShared, all = linesF(io, d), split = fc.splitOf(d);
   if (!all.length) return '';
-  if (d.even !== false) { const each = fc.splitEven(Number(String(d.amount || '').replace(/[$,\s]/g, '')) || 0, all.map((x) => x.key));
-    return all.map((x) => `<div class="kv"><span>${escF(x.key === 'me' ? 'Your share' : x.name)}</span><span class="money">${escF(usdF(each[x.key]))}</span></div>`).join(''); }
-  const left = fc.sharesLeftText(Number(String(d.amount || '').replace(/[$,\s]/g, '')) || 0, all.map((x) => d.amounts[x.key]));
-  return `${all.map((x) => `<label class="kv" style="align-items:center"><span>${escF(x.key === 'me' ? 'Your share' : x.name)}</span><input class="input" data-ff="share" data-k="${escF(x.key)}" value="${escF(d.amounts[x.key] ?? '')}" inputmode="decimal" placeholder="0" style="max-width:8rem"></label>`).join('')}
+  const who = (x) => (x.key === 'me' ? 'Your share' : x.name);
+  if (split === 'even') { const each = fc.splitEven(amtF(d.amount), all.map((x) => x.key));
+    return all.map((x) => `<div class="kv"><span>${escF(who(x))}</span><span class="money">${escF(usdF(each[x.key]))}</span></div>`).join(''); }
+  if (split === 'people') {
+    const lines = all.map((x) => ({ ...x, ...headsF(io, x.key, d.year) })), ks = famv.cleanKidShare(d.kidShare), each = famv.splitByPeople(amtF(d.amount), lines, ks);
+    return `${lines.map((x) => `<div class="kv"><span>${escF(who(x))}<div class="muted small">${escF(famv.headsText(x))}</div></span><span class="money">${escF(usdF(each[x.key]))}</span></div>`).join('')}
+      <p class="muted small" style="margin:0">${escF(famv.peopleSplitText(lines, ks))}. Kids are under ${famv.KID_AGE} on the Feast’s first day.</p>`;
+  }
+  const left = fc.sharesLeftText(amtF(d.amount), all.map((x) => d.amounts[x.key]));
+  return `${all.map((x) => `<label class="kv" style="align-items:center"><span>${escF(who(x))}</span><input class="input" data-ff="share" data-k="${escF(x.key)}" value="${escF(d.amounts[x.key] ?? '')}" inputmode="decimal" placeholder="0" style="max-width:8rem"></label>`).join('')}
     <p class="${left ? 'muted' : 'ok'} small" id="fsLeft" style="margin:0">${escF(left || 'Adds up.')}</p>`;
 }
 function sharedEditHtml(io) {
   const s = io.st, d = s.fShared;
   if (!d) return '<main class="screen"></main>';
-  const year = d.year, choices = peopleChoices(io, year, d.people), on = (k) => d.people.some((p) => fc.personKey(p) === k);
+  const year = d.year, choices = peopleChoices(io, year, d.people, true), on = (k) => d.people.some((p) => fc.personKey(p) === k);
   const exp = d.titheExpense ? io.titheExpense(d.titheExpense) : null, cats = io.feastCats(year), envs = io.titheCash();
   const tithe = exp ? `<p style="margin:0">Saved as a second tithe expense: ${escF(exp.catName)}, ${escF(usdF(exp.amount))}.</p><p class="muted small" style="margin:0">To change it, delete it in Tithes, then pick Yes here again.</p>`
     : !io.titheReady() ? '<p class="muted small" style="margin:0">Once you start Tithes, you can save it as a second tithe expense here too.</p>'
@@ -9267,7 +9476,8 @@ function sharedEditHtml(io) {
     <section class="card stack"><span class="label">Split with</span>
       <div class="chips">${chipF('fsMe', '', d.me !== false, 'Me')}${choices.map((p) => chipF('fsPerson', p.key, on(p.key), p.name)).join('')}${d.finding ? '' : chipF('fsSomeone', '', false, '+ Someone else')}</div>
       ${d.finding ? finderF(io) : ''}
-      <div class="chips">${chipF('fsEven', '1', d.even !== false, 'Split evenly')}${chipF('fsEven', '', d.even === false, 'Different amounts')}</div>
+      <div class="chips">${chipF('fsSplit', 'even', fc.splitOf(d) === 'even', 'Split evenly')}${chipF('fsSplit', 'people', fc.splitOf(d) === 'people', 'Split by people')}${chipF('fsSplit', 'amounts', fc.splitOf(d) === 'amounts', 'Different amounts')}</div>
+      ${fc.splitOf(d) === 'people' ? `<div><span class="label">Kids count as</span><div class="chips">${famv.KID_SHARES.map((k) => chipF('fsKids', String(k.v), famv.cleanKidShare(d.kidShare) === k.v, k.label)).join('')}</div></div>` : ''}
       <div id="fsSplit" class="stack" style="gap:0">${splitHtml(io)}</div></section>
     <section class="card stack"><span class="label">Was this from your second tithe?</span>${tithe}
       ${msgF(s.fMsg)}</section>
@@ -9291,6 +9501,10 @@ function backHtml(io) {
         ${chipF('fbTo', 'own', d.to === 'own', 'No, it’s my own money')}</div>
       ${msgF(s.fMsg)}</section>
     <button class="btn main" data-act="fbSave">Save</button>
+    <section class="card stack"><span class="label">Paying it yourself?</span><p style="margin:0">Then ${escF(d.name)} won’t owe you ${escF(usdF(d.owed))} any more.</p><button class="btn2" data-act="fbCover">I’ll cover it</button>
+      ${d.parts?.length > 1 ? (() => { const left = d.parts.filter((x) => !d.covered.includes(x.id)), some = fc.coverSome(d.parts, d.some, d.owed);
+        return `<span class="label">Or just some of them</span><div class="chips">${left.map((x) => `<button class="chip" data-act="fbSome" data-v="${escF(x.id)}" aria-pressed="${d.some.includes(x.id)}">${escF(x.name)} ${escF(usdF(x.amount))}</button>`).join('')}</div>
+        ${some.error ? '<p class="muted small" style="margin:0">Pick the ones you’re paying for. The rest still owe you.</p>' : `<button class="btn2" data-act="fbCoverSome">I’ll cover ${escF(usdF(some.amount))} for ${escF(some.names)}</button>`}`; })() : ''}</section>
     <button class="btn2" data-act="fShared">Cancel</button></main>`;
 }
 const giftTitle = (io) => (io.st.fGift?.id ? 'Change it' : 'Someone paid for something');
@@ -9311,6 +9525,24 @@ function giftHtml(io) {
     <button class="btn main" data-act="fgSave">Save</button>
     <button class="btn2" data-act="fShared">Cancel</button>
     ${d.id ? '<button class="btn2" data-act="fgRemove">Remove</button>' : ''}</main>`;
+}
+
+// Paid them back (Jen, Dec 2): when, and whether it came from her second tithe.
+function giftPayHtml(io) {
+  const s = io.st, d = s.fGiftPay;
+  if (!d) return '<main class="screen"></main>';
+  const cats = io.feastCats(d.year), envs = io.titheCash();
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>You owe ${escF(d.name)} ${escF(usdF(d.amount))}</strong></p><p class="muted" style="margin:0">For ${escF(d.what)}</p>
+      ${dayF('When did you pay them back?', 'on', d.on, io.today())}</section>
+    <section class="card stack"><span class="label">Was this from your second tithe?</span>
+      ${!io.titheReady() ? '<p class="muted small" style="margin:0">Once you start Tithes, you can count it as a second tithe expense here too.</p>'
+        : `<div class="chips">${chipF('fpTithe', '', !d.tithe, 'No')}${chipF('fpTithe', '1', d.tithe, 'Yes, add it as a Feast expense')}</div>
+      ${d.tithe ? `<div><span class="label">Which part of the Feast plan?</span><div class="chips">${cats.map((c) => chipF('fpCat', c.id, d.catId === c.id, c.name)).join('')}</div></div>
+        ${envs.length ? `<div><span class="label">Paid with</span><div class="chips">${chipF('fpEnv', '', !d.env, 'Not cash')}${envs.map((e) => chipF('fpEnv', e.id, d.env === e.id, e.name)).join('')}</div></div>` : ''}` : ''}`}
+      ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fgPaySave">Save</button>
+    <button class="btn2" data-act="fShared">Cancel</button></main>`;
 }
 
 // ---------- Past Feasts ----------
@@ -9337,12 +9569,12 @@ function feastInput(e, io) {
     if (k === 'share') s.fShared.amounts[t.dataset.k] = t.value; else s.fShared.amount = t.value;
     // The split under it follows her typing; the box she's in is left alone.
     const doc = globalThis.document;
-    if (k === 'amount' && s.fShared.even !== false) { const box = doc?.getElementById('fsSplit'); if (box) box.innerHTML = splitHtml(io); }
-    if (k === 'share' || s.fShared.even === false) { const all = [...(s.fShared.me !== false ? ['me'] : []), ...s.fShared.people.map((p) => fc.personKey(p))]; const el = doc?.getElementById('fsLeft'); const left = fc.sharesLeftText(Number(String(s.fShared.amount || '').replace(/[$,\s]/g, '')) || 0, all.map((x) => s.fShared.amounts[x])); if (el) { el.textContent = left || 'Adds up.'; el.className = `${left ? 'muted' : 'ok'} small`; } }
+    if (k === 'amount' && fc.splitOf(s.fShared) !== 'amounts') { const box = doc?.getElementById('fsSplit'); if (box) box.innerHTML = splitHtml(io); }
+    if (k === 'share' || fc.splitOf(s.fShared) === 'amounts') { const all = [...(s.fShared.me !== false ? ['me'] : []), ...s.fShared.people.map((p) => fc.personKey(p))]; const el = doc?.getElementById('fsLeft'); const left = fc.sharesLeftText(Number(String(s.fShared.amount || '').replace(/[$,\s]/g, '')) || 0, all.map((x) => s.fShared.amounts[x])); if (el) { el.textContent = left || 'Adds up.'; el.className = `${left ? 'muted' : 'ok'} small`; } }
     return true;
   }
   // The form on screen (another one left open behind Back keeps what it had).
-  const form = { feastStay: s.fStay, feastPlace: s.fPlace, feastFriend: s.fFriend, feastSharedEdit: s.fShared, feastBack: s.fBack, feastGift: s.fGift }[s.screen];
+  const form = { feastStay: s.fStay, feastPlace: s.fPlace, feastFriend: s.fFriend, feastSharedEdit: s.fShared, feastBack: s.fBack, feastGift: s.fGift, feastGiftPay: s.fGiftPay }[s.screen];
   if (!form) return false;
   form[k] = t.value;
   return true;
@@ -9351,12 +9583,12 @@ function feastInput(e, io) {
 const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast', 'fBack', 'fSite', 'fSiteSave', 'fSiteClear', 'fStays', 'fStayNew', 'fStayOpen', 'fStayBooked', 'fStayCal', 'fStaySave', 'fStayRemove',
   'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
   'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort',
-  'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsEven', 'fsTithe', 'fsCat', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
-  'fbNew', 'fbTo', 'fbSave', 'fbUndo', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
+  'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsSplit', 'fsKids', 'fsTithe', 'fsCat', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
+  'fbNew', 'fbTo', 'fbSave', 'fbCover', 'fbSome', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fpTithe', 'fpCat', 'fpEnv', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
   'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear',
-  'fsNew', 'fsOpen', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsWhoNew', 'fbNew', 'fbSave', 'fbUndo', 'fgNew', 'fgOpen', 'fgSave', 'fgRemove', 'fgWhoNew'];
+  'fsNew', 'fsOpen', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsWhoNew', 'fbNew', 'fbSave', 'fbCover', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgSave', 'fgRemove', 'fgWhoNew'];
 
 // ---------- one tap ----------
 async function feastAct(act, d, io) {
@@ -9502,16 +9734,16 @@ async function feastAct(act, d, io) {
     // ---- shared costs (H2) ----
     case 'fShared': s.fShared = null; s.fBack = null; s.fGift = null; s.fMsg = ''; io.go('feastShared'); return true;
     case 'fsFold': s.fsShowDone = !s.fsShowDone; io.render(); return true;
-    case 'fsNew': { const y = year(), people = fc.feastPeople(io.trips(), y).map((k) => ({ key: k, who: k.startsWith('n:') ? null : k, name: nameOfF(io, k) }));
-      s.fShared = { id: null, year: y, what: '', amount: '', paidOn: io.today(), people, me: true, even: true, amounts: {}, tithe: false, catId: '', env: '', titheExpense: null };
+    case 'fsNew': { const y = year(), people = fc.feastPeople(io.trips(), y).map((k) => ({ key: k, who: fc.keyWho(k), name: nameOfF(io, k) }));
+      s.fShared = { id: null, year: y, what: '', amount: '', paidOn: io.today(), people, me: true, split: 'even', kidShare: 1, amounts: {}, tithe: false, catId: '', env: '', titheExpense: null };
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsOpen': { const r = recOf(io.shared(), d.id); if (!r) return true; const x = r.data;
-      s.fShared = { id: r.id, year: x.year, what: x.what, amount: String(x.amount), paidOn: x.paidOn, people: x.shares.filter((p) => !p.me).map((p) => ({ key: p.key, who: p.who, name: p.name })), me: x.shares.some((p) => p.me), even: x.even !== false,
+      s.fShared = { id: r.id, year: x.year, what: x.what, amount: String(x.amount), paidOn: x.paidOn, people: x.shares.filter((p) => !p.me).map((p) => ({ key: p.key, who: p.who, name: p.name })), me: x.shares.some((p) => p.me), split: fc.splitOf(x), kidShare: x.kidShare ?? 1,
         amounts: Object.fromEntries(x.shares.map((p) => [p.key, String(p.amount)])), tithe: false, catId: '', env: '', titheExpense: x.titheExpense || null };
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsMe': s.fShared.me = s.fShared.me === false; io.render(); return true;
     case 'fsPerson': { const f = s.fShared, has = f.people.some((p) => fc.personKey(p) === d.v);
-      f.people = has ? f.people.filter((p) => fc.personKey(p) !== d.v) : [...f.people, { key: d.v, who: d.v.startsWith('n:') ? null : d.v, name: nameOfF(io, d.v) }]; io.render(); return true; }
+      f.people = has ? f.people.filter((p) => fc.personKey(p) !== d.v) : [...f.people, { key: d.v, who: fc.keyWho(d.v), name: nameOfF(io, d.v) }]; io.render(); return true; }
     case 'fsSomeone': s.fShared.finding = true; s.fFind = ''; s.fWhoFor = 'shared'; io.render(); globalThis.document?.getElementById('fFindText')?.focus(); return true;
     case 'fgSomeone': s.fGift.finding = true; s.fFind = ''; s.fWhoFor = 'gift'; io.render(); globalThis.document?.getElementById('fFindText')?.focus(); return true;
     case 'fsWho': case 'fsWhoNew': case 'fgWho': case 'fgWhoNew': {
@@ -9523,9 +9755,10 @@ async function feastAct(act, d, io) {
       else Object.assign(s.fGift, { key: id, who: id, name, finding: false });
       s.fFind = ''; s.fMsg = ''; io.render(); return true;
     }
-    case 'fsEven': { const f = s.fShared; f.even = !!d.v;
-      if (!f.even) { const keys = [...(f.me !== false ? ['me'] : []), ...f.people.map((p) => fc.personKey(p))], each = fc.splitEven(Number(String(f.amount || '').replace(/[$,\s]/g, '')) || 0, keys); for (const k of keys) if (f.amounts[k] == null || f.amounts[k] === '') f.amounts[k] = each[k] ? String(each[k]) : ''; }
+    case 'fsSplit': { const f = s.fShared; f.split = d.v;
+      if (d.v === 'amounts') { const keys = linesF(io, f).map((x) => x.key), each = fc.splitEven(amtF(f.amount), keys); for (const k of keys) if (f.amounts[k] == null || f.amounts[k] === '') f.amounts[k] = each[k] ? String(each[k]) : ''; }
       io.render(); return true; }
+    case 'fsKids': s.fShared.kidShare = Number(d.v); io.render(); return true;
     case 'fsTithe': { const f = s.fShared; f.tithe = !!d.v;
       if (f.tithe && !f.catId) { const cats = io.feastCats(f.year), stays = io.stays().filter((r) => r.data.year === f.year).map((r) => r.data.name.toLowerCase());
         const lodging = /hotel|motel|\binn\b|condo|cabin|lodg|resort|airbnb|vrbo|rental/i.test(f.what) || stays.some((n) => n && String(f.what).toLowerCase().includes(n));
@@ -9534,7 +9767,7 @@ async function feastAct(act, d, io) {
     case 'fsCat': s.fShared.catId = d.v; io.render(); return true;
     case 'fsEnv': s.fShared.env = d.v; io.render(); return true;
     case 'fsSave': {
-      const f = s.fShared, r = fc.cleanShared(f, f.year, io.today());
+      const f = s.fShared, r = fc.cleanShared(f, f.year, io.today(), (k) => headsF(io, k, f.year));
       if (r.error) return msg(r.error);
       const linked = f.titheExpense && io.titheExpense(f.titheExpense);
       let expId = linked ? f.titheExpense : null;
@@ -9553,7 +9786,7 @@ async function feastAct(act, d, io) {
       const madeExp = expId && !linked;
       s.fShared = null; s.fMsg = ''; io.go('feastShared');
       const owe = r.data.shares.filter((x) => !x.me);
-      io.undo(`Saved ${r.data.what}.${owe.length && r.data.even ? ` ${owe.length === 1 ? `${nameOfF(io, owe[0].key, owe[0].name)} owes` : 'Each owes'} you ${usdF(owe[0].amount)}.` : ''}${madeExp ? ' Added to your second tithe.' : ''}`,
+      io.undo(`Saved ${r.data.what}.${owe.length && r.data.split === 'even' ? ` ${owe.length === 1 ? `${nameOfF(io, owe[0].key, owe[0].name)} owes` : 'Each owes'} you ${usdF(owe[0].amount)}.` : ''}${madeExp ? ' Added to your second tithe.' : ''}`,
         async () => { if (was) await io.save('feast_shared', was.id, was.data); else await io.remove('feast_shared', id); if (madeExp) await io.removeTitheExpense(expId); io.render(); });
       return true;
     }
@@ -9574,7 +9807,8 @@ async function feastAct(act, d, io) {
       const r = recOf(io.shared(), d.id), p = r && fc.sharedOwed(r, io.backs()).find((x) => x.key === d.k);
       if (!p) return true;
       const env = io.titheCash()[0], linked = r.data.titheExpense && io.titheExpense(r.data.titheExpense);
-      s.fBack = { shared: r.id, key: p.key, name: nameOfF(io, p.key, p.name), what: r.data.what, owed: p.owed, amount: String(p.owed), on: io.today(), to: linked ? (env ? 'cash' : 'account') : 'own', env: linked && env ? env.id : '' };
+      const covered = fc.coveredMembers(io.backs(), r.id, p.key), parts = p.key.startsWith('f:') ? fc.memberParts(p.share, membersF(io, p.key, r.data.year), fc.splitOf(r.data), r.data.kidShare ?? 1) : [];
+      s.fBack = { shared: r.id, key: p.key, name: nameOfF(io, p.key, p.name), what: r.data.what, owed: p.owed, amount: String(p.owed), parts, covered, some: [], on: io.today(), to: linked ? (env ? 'cash' : 'account') : 'own', env: linked && env ? env.id : '' };
       s.fMsg = ''; io.go('feastBack'); return true;
     }
     case 'fbTo': { const [to, env] = d.v.split(':'); Object.assign(s.fBack, { to, env: env || '' }); io.render(); return true; }
@@ -9589,10 +9823,28 @@ async function feastAct(act, d, io) {
       io.undo(`${b.name} paid you back ${usdF(data.amount)}.${env ? ` Added to ${env.name}.` : ''}`, async () => { await io.remove('feast_backs', id); if (env) await io.cashDrop('fb-' + id); io.render(); });
       return true;
     }
+    case 'fbCover': {
+      const b = s.fBack, data = { shared: b.shared, ...fc.coverBack(b, io.today()) };
+      const id = await io.save('feast_backs', null, data);
+      s.fBack = null; s.fMsg = ''; io.go('feastShared');
+      io.undo(`You’re covering ${usdF(data.amount)} for ${b.name}.`, async () => { await io.remove('feast_backs', id); io.render(); });
+      return true;
+    }
+    case 'fbSome': { const b = s.fBack; b.some = b.some.includes(d.v) ? b.some.filter((x) => x !== d.v) : [...b.some, d.v]; io.render(); return true; }
+    case 'fbCoverSome': {
+      const b = s.fBack, part = fc.coverSome(b.parts, b.some, b.owed);
+      if (part.error) return msg(part.error);
+      const data = { shared: b.shared, ...fc.coverBack(b, io.today(), part) };
+      const id = await io.save('feast_backs', null, data);
+      s.fBack = null; s.fMsg = ''; io.go('feastShared');
+      io.undo(`You’re covering ${usdF(data.amount)} for ${part.names}. The rest of ${b.name} still owes you.`, async () => { await io.remove('feast_backs', id); io.render(); });
+      return true;
+    }
     case 'fbUndo': {
       const was = recOf(io.backs(), d.id);
       if (!was) return true;
       await io.remove('feast_backs', was.id);
+      if (was.data.to === 'covered') { io.undo(`OK. ${was.data.names ? `${was.data.names} (${was.data.name})` : was.data.name} ${was.data.names && was.data.names.includes(' and ') ? 'owe' : 'owes'} you ${usdF(was.data.amount)} again.`, async () => { await io.save('feast_backs', was.id, was.data); io.render(); }); io.render(); return true; }
       const put = was.data.to === 'cash' ? await io.cashDrop('fb-' + was.id) : null;
       io.undo(`OK. ${was.data.name} hasn’t paid that back yet.${put ? ' It came out of your second tithe cash.' : ''}`, async () => { await io.save('feast_backs', was.id, was.data); if (put) await put(); io.render(); });
       io.render(); return true;
@@ -9601,13 +9853,44 @@ async function feastAct(act, d, io) {
       s.fGift = { id: null, year: y, key: first || '', who: first && !first.startsWith('n:') ? first : null, name: first ? nameOfF(io, first) : '', what: '', amount: '', on: io.today(), note: '', finding: false };
       s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
     case 'fgOpen': { const r = recOf(io.gifts(), d.id); if (!r) return true; s.fGift = { ...r.data, id: r.id, amount: r.data.amount ?? '', finding: false }; s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
-    case 'fgPerson': Object.assign(s.fGift, { key: d.v, who: d.v.startsWith('n:') ? null : d.v, name: nameOfF(io, d.v) }); io.render(); return true;
+    case 'fgPerson': Object.assign(s.fGift, { key: d.v, who: fc.keyWho(d.v), name: nameOfF(io, d.v) }); io.render(); return true;
     case 'fgSave': {
       const g = s.fGift, r = fc.cleanGift(g, g.year, io.today());
       if (r.error) return msg(r.error);
       await io.save('feast_gifts', g.id, r.data);
       s.fGift = null; s.fMsg = ''; io.go('feastShared'); io.toast(`Saved: ${nameOfF(io, r.data.key, r.data.name)} paid for ${r.data.what}.`); return true;
     }
+    case 'fgRepay': { const r = recOf(io.gifts(), d.id); if (!r || r.data.paid) return true;
+      const data = { ...r.data }; if (d.v) data.repay = true; else { delete data.repay; delete data.paid; }
+      await io.save('feast_gifts', r.id, data); io.render(); return true; }
+    case 'fgPay': { const r = recOf(io.gifts(), d.id); if (!r) return true;
+      s.fGiftPay = { id: r.id, year: r.data.year, name: nameOfF(io, r.data.key, r.data.name), what: r.data.what, amount: r.data.amount, on: io.today(), tithe: false, catId: io.feastCats(r.data.year)[0]?.id || '', env: '' };
+      s.fMsg = ''; io.go('feastGiftPay'); return true; }
+    case 'fpTithe': s.fGiftPay.tithe = !!d.v; io.render(); return true;
+    case 'fpCat': s.fGiftPay.catId = d.v; io.render(); return true;
+    case 'fpEnv': s.fGiftPay.env = d.v; io.render(); return true;
+    case 'fgPaySave': {
+      const p = s.fGiftPay, r = recOf(io.gifts(), p.id), ok = fc.cleanGiftPaid(p, io.today());
+      if (!r) return true;
+      if (ok.error) return msg(ok.error);
+      let expId = null;
+      if (p.tithe && io.titheReady()) {
+        const e = await io.addTitheExpense({ date: ok.on, holyDayId: `${p.year}-tabernacles`, catId: p.catId, amount: String(p.amount), note: `Paid ${p.name} back: ${p.what}`.slice(0, 80), env: p.env || '' });
+        if (e.error) return msg(e.error);
+        expId = e.id;
+      }
+      const was = r.data;
+      await io.save('feast_gifts', r.id, { ...was, repay: true, paid: { on: ok.on, titheExpense: expId } });
+      s.fGiftPay = null; s.fMsg = ''; io.go('feastShared');
+      io.undo(`You paid ${p.name} back ${usdF(p.amount)}.${expId ? ' Added to your second tithe.' : ''}`, async () => { await io.save('feast_gifts', r.id, was); if (expId) await io.removeTitheExpense(expId); io.render(); });
+      return true;
+    }
+    case 'fgUnpay': { const r = recOf(io.gifts(), d.id); if (!r?.data.paid) return true;
+      const was = r.data, { paid, ...rest } = was;
+      await io.save('feast_gifts', r.id, rest);
+      const expBack = paid.titheExpense ? await io.removeTitheExpense(paid.titheExpense) : null;
+      io.undo(`OK. You still owe ${nameOfF(io, was.key, was.name)} ${usdF(was.amount)}.${expBack ? ' Its second tithe expense is gone too.' : ''}`, async () => { await io.save('feast_gifts', r.id, was); if (expBack) await expBack(); io.render(); });
+      io.render(); return true; }
     case 'fgRemove': {
       const was = s.fGift?.id && recOf(io.gifts(), s.fGift.id);
       if (!was) return true;
@@ -9626,6 +9909,306 @@ async function feastAct(act, d, io) {
   }
 }
 const addDayF = (iso) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+
+// ---- js/screens/contactview.js ----
+const contacts = { CONTACT_KINDS, CONTACT_GROUPS, groupContacts, kindLabel, SPECIALTIES, PORTAL_LABELS, emptyContact, phoneDigits, formatPhone, dialable, telLink, smsLink, validEmail, mailLink, addressText, mapsLink, placeMapsLink, cleanPortalUrl, portalHost, tidy, useCounts, pickerOrder, search, subtitle };
+const fam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+// Contacts and families (Fix 11c; families F1, docs/FAMILIES-PLAN.md, Jen, Dec 2), shared word for
+// word by the app and the prototype so the two can't drift: the Contacts list (families first, then
+// People, Doctors and offices, Pharmacies, Businesses), a contact's page, the contact form, and a
+// family's page and form. Jen's rules: nothing is required, everything can be changed or removed.
+//
+// Everything here draws from what it's given and changes only the state object and the records
+// through `io`, which the app (screens/contacts.js) and the prototype (prototype/proto.js) supply:
+//   io.st              the screen state (contactSearch, contactOpen, contactId, cdraft, msg, famId, famDraft, famMsg)
+//   io.contacts()      [{ id, data }] (data as core/contacts.js)      io.families()  [{ id, data }]
+//   io.birthdays()     [{ data: { date, contactId } }]                io.today()  io.canEdit()  io.viewOnly
+//   io.comingHtml(id)  rows for a contact's Coming up ('' when nothing)
+//   io.saveFamily(id, data) → id     io.removeFamily(id)     io.addPerson(contact) → id (a new person contact)
+//   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+
+const escK = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const chipK = (act, v, on, label) => `<button class="chip" data-act="${act}" data-v="${escK(v)}" aria-pressed="${!!on}">${escK(label)}</button>`;
+
+// ---------- what a person's line says ----------
+const groupOfK = (io, id, data, day) => fam.ageGroup(data, fam.bornOf(io.birthdays(), id), day || io.today());
+// The line under a contact's name: a doctor's kind and office; a person's relationship and kid or
+// adult ("Daughter · Adult, 41"); "Pharmacy" or "Business", then the office or what they do.
+function contactLineK(io, r) {
+  return r.data.kind === 'person' ? fam.personLine(r.data, groupOfK(io, r.id, r.data)) : contacts.subtitle(r.data);
+}
+
+// ---------- Call, Text, Email, Directions and her links ----------
+// Real links, so the phone opens its dialer, Messages, email, Google Maps or Chrome.
+// where: 'home' leaves out Directions; place: Directions go there instead.
+function contactLinksK(c, { where = '', place = '' } = {}) {
+  const link = (href, ic, label, extra = '') => href ? `<a class="btn2 linkbtn" href="${escK(href)}"${extra}>${icon(ic, 22)}<span>${escK(label)}</span></a>` : '';
+  const ext = ' target="_blank" rel="noopener noreferrer"';
+  const btns = [
+    link(contacts.telLink(c), 'phone', 'Call'),
+    link(contacts.smsLink(c), 'chat', 'Text'),
+    link(contacts.mailLink(c), 'mail', 'Email'),
+    where === 'home' ? '' : link(where === 'other' && place ? contacts.placeMapsLink(place) : contacts.mapsLink(c), 'pin', 'Directions', ext),
+  ].filter(Boolean).join('');
+  const portals = (c.portals || []).map((p) => `<a class="btn2 linkbtn portal" href="${escK(p.url)}"${ext}>${icon('globe', 22)}<span>${escK(p.label)}<span class="host">${escK(contacts.portalHost(p.url))}</span></span></a>`).join('');
+  return { btns, portals };
+}
+// The card on an appointment and on a contact's own page.
+function contactCardK(io, r, { open = false } = {}) {
+  const c = r.data, sub = io ? contactLineK(io, r) : contacts.subtitle(c), addr = contacts.addressText(c.address);
+  const { btns, portals } = contactLinksK(c);
+  return `<section class="card stack">
+    ${open ? `<button class="icard plainbtn" data-act="openContact" data-id="${escK(r.id)}">${icon(c.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${escK(c.name)}</div>${sub ? `<div class="muted">${escK(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`
+      : sub ? `<div class="muted">${escK(sub)}</div>` : ''}
+    ${c.phone ? `<div class="line"><span>Phone</span><strong>${escK(c.phone)}</strong></div>` : ''}
+    ${addr ? `<div class="line"><span>Address</span><strong style="text-align:right">${escK(addr)}</strong></div>` : ''}
+    ${btns ? `<div class="linkgrid">${btns}</div>` : ''}
+    ${portals ? `<div class="stack">${portals}</div><p class="small muted" style="margin:0">Your portal password stays in Chrome's password manager, never in Lifehack.</p>` : ''}
+  </section>`;
+}
+
+// ---------- the Contacts list ----------
+// Folded to the name; a tap shows Call, Text, Email, Directions and her links right there, and
+// More about … for the rest (Jen, Dec 1).
+function rowK(io, r) {
+  const sub = contactLineK(io, r), open = io.st.contactOpen === r.id, links = open ? contactLinksK(r.data) : null;
+  return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-id="${escK(r.id)}" aria-expanded="${open}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${escK(r.data.name)}</div>${sub ? `<div class="muted">${escK(sub)}</div>` : ''}</div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links.btns ? `<div class="linkgrid">${links.btns}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}${links.portals || ''}<button class="btn2" data-act="openContact" data-id="${escK(r.id)}">More about ${escK(r.data.name)}</button></div>` : ''}</section>`;
+}
+const famHeadK = (io, f, n) => `<button class="foldrow" data-act="famOpen" data-id="${escK(f.id)}" style="margin-top:0.6rem"><span><span class="label" style="margin:0">${escK(f.data.name)}</span><span class="muted small"> · ${escK(fam.countsText(n))}</span></span><span class="chev" style="transform:none">${icon('chevron')}</span></button>`;
+function contactListK(io) {
+  const all = io.contacts(), list = contacts.search(all, io.st.contactSearch || ''), searching = !!(io.st.contactSearch || '').trim();
+  if (!list.length) return `<p class="muted">${all.length ? 'No one by that name.' : 'No contacts yet.'}</p>`;
+  const families = fam.familiesAZ(io.families()), today = io.today();
+  const inFam = new Set(families.flatMap((f) => f.data.members || []));
+  // Each family as a group, adults first (Jen, Dec 2), then the rest in buckets by kind, People first.
+  const famHtml = families.map((f) => {
+    const people = fam.membersOf(f, all, io.birthdays(), today).map((m) => list.find((r) => r.id === m.id)).filter(Boolean);
+    if (searching && !people.length) return '';
+    return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today)) + people.map((r) => rowK(io, r)).join('');
+  }).join('');
+  const rest = contacts.groupContacts(list.filter((r) => !inFam.has(r.id)));
+  return famHtml + rest.map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(families.length && g.kind === 'person' ? 'Other people' : g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
+}
+function contactsK(io) {
+  const n = io.contacts().length;
+  return `<main class="screen">
+    ${n > 6 ? `<input id="csearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escK(io.st.contactSearch || '')}" autocomplete="off">` : ''}
+    <div class="stack" id="clist">${contactListK(io)}</div>
+    ${!io.canEdit() ? `<p class="small muted">${escK(io.viewOnly)}</p>` : `<button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button>
+    <button class="btn2" data-act="famNew">${icon('plus', 22)} Make a family</button>`}
+  </main>`;
+}
+
+// ---------- a contact's page ----------
+const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === id) : null) || null;
+function contactK(io) {
+  const r = contactByK(io, io.st.contactId);
+  if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
+  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), r.id) : null, coming = io.comingHtml(r.id);
+  return `<main class="screen">
+    ${contactCardK(io, r)}
+    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.contacts(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
+    ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
+    ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
+    ${!io.canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
+  </main>`;
+}
+
+// ---------- the contact form ----------
+// st.cdraft: the contact's fields, plus id, ownSpecialty, ownRelation, family (a family id or '').
+const contactFormTitleK = (io) => (io.st.cdraft?.id ? 'Change contact' : 'Add a contact');
+function newDraftK(io, kind, r = null) {
+  const base = contacts.emptyContact(kind);
+  if (!r) return { ...base, relation: '', kidAdult: '', id: null, family: '' };
+  const f = fam.familyOf(io.families(), r.id);
+  return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), id: r.id, family: f ? f.id : '' };
+}
+function personFieldsK(io, c) {
+  const inList = fam.RELATIONS.includes(c.relation), own = c.ownRelation || (c.relation && !inList);
+  const opts = `<option value="">None</option>${fam.RELATIONS.map((x) => `<option ${!own && x === c.relation ? 'selected' : ''}>${escK(x)}</option>`).join('')}<option value="+" ${own ? 'selected' : ''}>In your own words</option>`;
+  const g = c.id ? fam.ageGroup(c, fam.bornOf(io.birthdays(), c.id), io.today()) : { from: '' };
+  const families = fam.familiesAZ(io.families());
+  return `<section class="card stack">
+      <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-cf="relationPick">${opts}</select></label>
+      ${own ? `<label class="stack"><span class="label">In your own words</span><input class="input" data-cf="relation" value="${escK(c.relation)}" placeholder="For example Goddaughter" maxlength="40" autocomplete="off"></label>` : ''}
+      <span class="label">Kid or adult?</span>
+      ${g.from === 'birthday' ? `<p style="margin:0">${escK(fam.ageGroupText(g))}, from their birthday.</p>`
+        : `<div class="chips">${chipK('cKidAdult', 'kid', c.kidAdult === 'kid', 'Kid')}${chipK('cKidAdult', 'adult', c.kidAdult === 'adult', 'Adult')}</div>
+      <span class="muted small">A birthday in Birthdays works it out instead: under ${fam.KID_AGE} is a kid.</span>`}
+      ${families.length ? `<label class="stack"><span class="label">Family</span><select class="input" data-cf="family"><option value="">None</option>${families.map((f) => `<option value="${escK(f.id)}" ${c.family === f.id ? 'selected' : ''}>${escK(f.data.name)}</option>`).join('')}</select></label>` : ''}
+    </section>`;
+}
+function contactFormK(io) {
+  const c = io.st.cdraft;
+  if (!c) return '<main class="screen"></main>';
+  const kinds = contacts.CONTACT_KINDS.map((k) => `<button class="chip" data-act="cKind" data-k="${k.id}" aria-pressed="${c.kind === k.id}">${escK(k.label)}</button>`).join('');
+  const inList = contacts.SPECIALTIES.includes(c.specialty);
+  const own = c.ownSpecialty || (c.specialty && !inList);
+  const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${escK(x)}</option>`).join('');
+  const field = (f, label, v, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-cf="${f}" value="${escK(v)}" autocomplete="off" ${attrs}></label>`;
+  const portals = c.portals || [];
+  const portalRows = portals.map((p, i) => `<div class="stack portalrow">
+      <select class="input" data-cf="portals.${i}.label" aria-label="What the link is for">${[...new Set([...contacts.PORTAL_LABELS, p.label].filter(Boolean))].map((l) => `<option ${l === p.label ? 'selected' : ''}>${escK(l)}</option>`).join('')}</select>
+      <input class="input" data-cf="portals.${i}.url" value="${escK(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
+      <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
+  return `<main class="screen">
+    ${c.id ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
+    ${field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
+    ${c.kind === 'person' ? personFieldsK(io, c) : ''}
+    ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
+      ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
+    ${c.kind !== 'person' ? field('office', 'Office or business name', c.office) : ''}
+    ${field('phone', 'Phone', c.phone, 'type="tel" inputmode="tel"')}
+    <label class="row check"><input type="checkbox" data-cf="canText" ${c.canText ? 'checked' : ''}> <span>This number takes text messages</span></label>
+    ${field('email', 'Email', c.email, 'type="email" inputmode="email" autocapitalize="off" spellcheck="false"')}
+    <section class="card stack"><p class="label">Address, for Directions</p>
+      ${field('address.street', 'Street', c.address.street)}
+      ${field('address.city', 'City', c.address.city)}
+      <div class="row">${field('address.state', 'State', c.address.state, 'maxlength="20"')}${field('address.zip', 'Zip', c.address.zip, 'inputmode="numeric" maxlength="10"')}</div></section>
+    ${c.kind !== 'person' ? `<section class="card stack"><p class="label">Website links</p>
+      <p class="small muted" style="margin:0">From the office's card, paper or email: a patient portal, online scheduling or bill pay. Only secure (https) links.</p>
+      ${portalRows}
+      ${portals.length < 3 ? `<button class="btn2" data-act="cPortalAdd">${icon('plus', 22)} Add a link</button>` : ''}</section>` : ''}
+    <label class="stack"><span class="label">Notes</span><textarea class="input" data-cf="notes" rows="3">${escK(c.notes)}</textarea></label>
+    ${io.st.msg ? `<p class="bad">${escK(io.st.msg)}</p>` : ''}
+    <button class="btn main" data-act="saveContact">Save</button>
+    <button class="btn2" data-act="cancelContact">Cancel</button>
+  </main>`;
+}
+// The draft, ready for contacts.tidy: { draft, family }. A person keeps relation and kidAdult.
+function draftForSaveK(d) {
+  const { id, ownSpecialty, ownRelation, family, ...draft } = d;
+  if (ownSpecialty && !String(draft.specialty || '').trim()) draft.specialty = 'Other';
+  if (draft.kind === 'person') { draft.relation = fam.cleanRelation(draft.relation); draft.kidAdult = fam.cleanKidAdult(draft.kidAdult); }
+  else { delete draft.relation; delete draft.kidAdult; }
+  return { id, draft, family: draft.kind === 'person' ? family || '' : '' };
+}
+// After a contact is saved: put them in the family picked on the form (and out of any other).
+async function setFamilyK(io, contactId, famId) {
+  for (const f of io.families()) {
+    const has = (f.data.members || []).includes(contactId), want = f.id === famId;
+    if (has === want) continue;
+    await io.saveFamily(f.id, { ...f.data, members: want ? [...(f.data.members || []), contactId] : f.data.members.filter((m) => m !== contactId) });
+  }
+}
+// After a contact is deleted: out of their family. Returns an undo function (back into it), or null.
+async function dropFromFamilyK(io, contactId) {
+  const f = fam.familyOf(io.families(), contactId);
+  if (!f) return null;
+  const before = f.data;
+  await io.saveFamily(f.id, { ...before, members: before.members.filter((m) => m !== contactId) });
+  return async () => { const now = io.families().find((x) => x.id === f.id); if (now) await setFamilyK(io, contactId, f.id); };
+}
+// Typing or picking in the contact form ("address.city", "portals.0.url", relationPick and so on).
+function setDraftFieldK(io, path, value) {
+  const d = io.st.cdraft;
+  if (path === 'specialtyPick') { d.ownSpecialty = value === 'Other'; d.specialty = value === 'Other' ? '' : value; return true; }
+  if (path === 'relationPick') { d.ownRelation = value === '+'; d.relation = value === '+' ? '' : value; return true; }
+  const keys = path.split('.');
+  let o = d;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys[keys.length - 1]] = value;
+  return false;
+}
+
+// ---------- a family ----------
+const familyByK = (io, id) => io.families().find((f) => f.id === id) || null;
+const familyTitleK = (io) => familyByK(io, io.st.famId)?.data.name || 'Family';
+function familyK(io) {
+  const f = familyByK(io, io.st.famId);
+  if (!f) return `<main class="screen"><section class="card"><p>This family isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
+  const all = io.contacts(), today = io.today(), people = fam.membersOf(f, all, io.birthdays(), today);
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escK(fam.countsText(fam.familyCounts(f, all, io.birthdays(), today)))}</strong></p>
+      ${people.length ? '' : '<p class="muted" style="margin:0">No one in it yet. Tap Change to pick who’s in it.</p>'}</section>
+    ${people.length ? `<section class="card">${people.map((m) => `<button class="evrow" data-act="openContact" data-id="${escK(m.id)}"><span class="what">${escK(m.name)}<div class="muted small" style="font-weight:400">${escK(fam.personLine(m.contact, m.group))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
+    ${f.data.note ? `<section class="card"><p class="label">Note</p><div style="white-space:pre-wrap">${escK(f.data.note)}</div></section>` : ''}
+    ${!io.canEdit() ? '' : '<button class="btn2" data-act="famChange">Change</button><button class="btn2" data-act="famRemove">Remove this family</button>'}
+  </main>`;
+}
+const familyFormTitleK = (io) => (io.st.famDraft?.id ? 'Change the family' : 'Make a family');
+function familyFormK(io) {
+  const d = io.st.famDraft;
+  if (!d) return '<main class="screen"></main>';
+  const choices = fam.memberChoices(io.contacts(), io.families(), d.id);
+  const moving = choices.filter((p) => p.inOther && d.members.includes(p.id));
+  const n = d.newOne;
+  return `<main class="screen">
+    <label class="stack"><span class="label">Name</span><input class="input" data-famf="name" value="${escK(d.name)}" placeholder="For example Jen’s family" maxlength="40" autocomplete="off"></label>
+    <section class="card stack"><span class="label">Who’s in it?</span>
+      ${choices.length ? `<div class="chips">${choices.map((p) => `<button class="chip" data-act="famPick" data-id="${escK(p.id)}" aria-pressed="${d.members.includes(p.id)}">${escK(p.name)}</button>`).join('')}</div>` : '<p class="muted" style="margin:0">No people in your contacts yet. Add someone new here.</p>'}
+      ${moving.length ? `<p class="muted small" style="margin:0">${escK(moving.map((p) => `${p.name} moves from ${p.inOther}`).join('. '))}.</p>` : ''}
+      ${n ? `<div class="stack" style="gap:0.6rem">
+        <label class="stack"><span class="label">Their name</span><input class="input" data-famf="newName" value="${escK(n.name)}" placeholder="For example Emma" maxlength="80" autocomplete="off"></label>
+        <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-famf="newRelation"><option value="">None</option>${fam.RELATIONS.map((x) => `<option ${x === n.relation ? 'selected' : ''}>${escK(x)}</option>`).join('')}</select></label>
+        <span class="label">Kid or adult?</span><div class="chips">${chipK('famNewKid', 'kid', n.kidAdult === 'kid', 'Kid')}${chipK('famNewKid', 'adult', n.kidAdult === 'adult', 'Adult')}</div>
+        <button class="btn" data-act="famAddNew">Add to the family</button></div>`
+        : `<button class="btn2" data-act="famNewOne">${icon('plus', 22)} Add someone new</button>`}</section>
+    <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-famf="note" rows="2">${escK(d.note)}</textarea></label>
+    ${io.st.famMsg ? `<p class="bad" role="alert">${escK(io.st.famMsg)}</p>` : ''}
+    <button class="btn main" data-act="famSave">Save</button>
+    <button class="btn2" data-act="famCancel">Cancel</button>
+  </main>`;
+}
+
+// ---------- taps and typing ----------
+const contactViewTaps = ['contactFold', 'famOpen', 'famNew', 'famChange', 'famPick', 'famNewOne', 'famNewKid', 'famAddNew', 'famSave', 'famCancel', 'famRemove', 'cKidAdult'];
+const contactViewEdits = ['famNew', 'famChange', 'famAddNew', 'famSave', 'famRemove'];
+async function contactViewAct(act, ds, io) {
+  const s = io.st;
+  switch (act) {
+    case 'contactFold': s.contactOpen = s.contactOpen === ds.id ? null : ds.id; return io.render();
+    case 'famOpen': s.famId = ds.id; return io.go('family');
+    case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'contacts' }; s.famMsg = ''; return io.go('familyEdit');
+    case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }
+    case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : [...d.members, ds.id]; return io.render(); }
+    case 'famNewOne': s.famDraft.newOne = { name: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newName"]')?.focus();
+    case 'famNewKid': { const n = s.famDraft.newOne; n.kidAdult = n.kidAdult === ds.v ? '' : ds.v; return io.render(); }
+    case 'famAddNew': {
+      const n = s.famDraft.newOne, { contact, problems } = contacts.tidy({ ...contacts.emptyContact('person'), name: n.name });
+      if (problems.length) { s.famMsg = 'Type their name first.'; return io.render(); }
+      const id = await io.addPerson({ ...contact, relation: fam.cleanRelation(n.relation), kidAdult: fam.cleanKidAdult(n.kidAdult) });
+      s.famDraft.members = [...s.famDraft.members, id]; s.famDraft.newOne = null; s.famMsg = '';
+      io.toast(`${contact.name} is in your contacts.`); return io.render();
+    }
+    case 'famSave': {
+      const d = s.famDraft, { data, error } = fam.cleanFamily(d, io.contacts());
+      if (error) { s.famMsg = error; return io.render(); }
+      const id = await io.saveFamily(d.id, data);
+      for (const o of fam.takeOutOfOthers(io.families(), id, data.members)) await io.saveFamily(o.id, o.data);
+      s.famDraft = null; s.famMsg = ''; s.famId = id;
+      io.toast(d.id ? 'Saved.' : `Made ${data.name}.`); return io.go('family');
+    }
+    case 'famCancel': { const back = s.famDraft?.back || 'contacts'; s.famDraft = null; s.famMsg = ''; return io.go(back); }
+    case 'famRemove': {
+      const f = familyByK(io, s.famId); if (!f) return;
+      await io.removeFamily(f.id);
+      io.go('contacts');
+      // Its people stay in Contacts as they are.
+      return io.undo(`Removed ${f.data.name}. Its people are still in your contacts.`, async () => { await io.saveFamily(f.id, f.data); });
+    }
+    case 'cKidAdult': { const d = s.cdraft; d.kidAdult = d.kidAdult === ds.v ? '' : ds.v; return io.render(); }
+  }
+}
+// Typing: the search box, the contact form and the family form. True if it was one.
+function contactViewInput(e, io) {
+  const t = e.target, ds = t.dataset, s = io.st;
+  if (t.id === 'csearch') { s.contactSearch = t.value; const list = globalThis.document?.getElementById('clist'); if (list) list.innerHTML = contactListK(io); return true; }
+  if (ds.famf && s.famDraft) {
+    if (ds.famf === 'newName' || ds.famf === 'newRelation') { s.famDraft.newOne[ds.famf === 'newName' ? 'name' : 'relation'] = t.value; return true; }
+    s.famDraft[ds.famf] = t.value; return true;
+  }
+  if (ds.cf && s.cdraft && t.tagName !== 'SELECT' && t.type !== 'checkbox') { setDraftFieldK(io, ds.cf, t.value); return true; }
+  return false;
+}
+// Picking in the contact form (dropdowns and the text-messages box). True if it was one.
+function contactViewChange(e, io) {
+  const t = e.target, ds = t.dataset, s = io.st;
+  if (ds.cf && s.cdraft && (t.tagName === 'SELECT' || t.type === 'checkbox')) { setDraftFieldK(io, ds.cf, t.type === 'checkbox' ? t.checked : t.value); io.render(); return true; }
+  return false;
+}
 
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
@@ -10144,8 +10727,18 @@ const CONTACTS = {
   'Cool Air': { kind: 'Home upkeep', sub: 'Heating and air', phone: '(423) 555-0163', uses: 2, last: { reason: 'Tune-up', time: '13:00', len: 60 } },
   Pharmacy: { kind: 'Errand', sub: 'Pickup', phone: '(423) 555-0174', uses: 7, last: { reason: 'Pickup', time: '11:00', len: 15 } },
   'Post office': { kind: 'Errand', sub: 'Mail', uses: 2, last: { reason: 'Mail', time: '10:00', len: 15 } },
-  'Cousin Beth': { kind: 'Family', sub: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
-  'Joan next door': { kind: 'Family', sub: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
+  'Cousin Beth': { kind: 'Family', sub: 'Cousin', relation: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
+  'Joan next door': { kind: 'Family', sub: 'Neighbor', relation: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
+  // Her two families (F1, Jen, Dec 2): each person's relationship is to her; kids from a birthday or the Kid or adult choice.
+  Jen: { kind: 'Family', sub: '', relation: 'Daughter', kidAdult: 'adult', phone: '(423) 555-0110', canText: true, uses: 0 },
+  Mike: { kind: 'Family', sub: '', relation: 'Son-in-law', kidAdult: 'adult', uses: 0 },
+  Emma: { kind: 'Family', sub: '', relation: 'Granddaughter', uses: 0 },
+  Noah: { kind: 'Family', sub: '', relation: 'Grandson', kidAdult: 'kid', uses: 0 },
+  Ashley: { kind: 'Family', sub: '', relation: 'Daughter', kidAdult: 'adult', phone: '(423) 555-0122', canText: true, uses: 0 },
+  David: { kind: 'Family', sub: '', relation: 'Son-in-law', kidAdult: 'adult', uses: 0 },
+  Caleb: { kind: 'Family', sub: '', relation: 'Grandson', uses: 0 },
+  Lily: { kind: 'Family', sub: '', relation: 'Granddaughter', kidAdult: 'kid', uses: 0 },
+  Grace: { kind: 'Family', sub: '', relation: 'Granddaughter', uses: 0 },
 };
 // Reasons she does at home, so they're Reminders, not appointments (Jen, Nov 29).
 const AT_HOME = ['Call'];
@@ -10209,7 +10802,10 @@ const st = {
     { id: 'o2', title: 'Call Cousin Beth', rule: { freq: 'weekly', anchor: '2026-11-01' }, time: '18:00' },
   ],
   // Each birthday can be tied to a contact (Who is this?, session 5); Gifts on its page come through it.
-  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09', contactId: 'c:Cousin Beth' }, { name: 'Joan next door', date: '1949-12-02', contactId: 'c:Joan next door' }, { name: 'Aunt Ruth', date: '1950-01-14', contactId: null }, { name: 'Friend Carol', date: '1961-02-21', contactId: null }],
+  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09', contactId: 'c:Cousin Beth' }, { name: 'Joan next door', date: '1949-12-02', contactId: 'c:Joan next door' }, { name: 'Aunt Ruth', date: '1950-01-14', contactId: null }, { name: 'Friend Carol', date: '1961-02-21', contactId: null },
+    { name: 'Emma', date: '2016-03-14', contactId: 'c:Emma' }, { name: 'Caleb', date: '2008-11-02', contactId: 'c:Caleb' }],
+  // Families (F1): one level, a person in one family at most.
+  families: [{ id: 'fam-jen', data: { name: 'Jen’s family', members: ['c:Jen', 'c:Mike', 'c:Emma', 'c:Noah'], note: '' } }, { id: 'fam-ashley', data: { name: 'Ashley’s family', members: ['c:Ashley', 'c:David', 'c:Caleb', 'c:Lily', 'c:Grace'], note: 'Grace is the baby.' } }],
   deliveries: [
     { date: '2026-11-24', d: 'Pecan pie', to: 'Joan next door' }, { date: '2026-11-15', d: 'Banana bread', to: 'Joan next door' },
     { date: '2026-11-03', d: 'Lemon bars', to: 'Joan next door' }, { date: '2026-10-06', d: 'Pound cake', to: 'Joan next door' },
@@ -10318,7 +10914,7 @@ const st = {
   recipes: SAMPLE_RECIPES, dessertRecipes: { 'Lemon bars': 'r2', 'Banana bread': 'r3', 'Peach cobbler': 'r5', 'Pound cake': 'r1' },
   payoff: { amt: 'owed', card: 0, months: 6 }, bpHow: 'online', bpAcct: '', cardRelink: false,
   devices: [{ id: 'd1', name: 'Samsung SM-S731U', me: true }, { id: 'd2', name: 'Samsung Galaxy Tab', seen: 'Last synced Fri 12/04/2026, 6:12 pm' },
-    { id: 'd3', name: "Jen's phone", helper: true, seen: 'Last synced Fri 12/04/2026, 8:03 pm' }, { id: 'd4', name: "Jen's new phone", helper: true, waiting: true }],
+    { id: 'd3', name: "Jen's phone", helper: true, seen: 'Last synced Fri 12/04/2026, 8:03 pm' }],
   sheetLock: false, removing: null,
   name: 'Mom', comingOpen: false, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
@@ -10695,7 +11291,7 @@ S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(c
 // ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
 // records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
 Object.assign(st, {
-  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['n:Jen', 'n:Ashley'] } }],
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['c:Jen', 'c:Ashley'] } }],
   feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
   feastPlaces: [
     { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', cat: 'Seafood', costAdult: 28, costKid: 12, items: [{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }], starsThem: 4.6, starsUs: 5, ate: [{ who: 'Me', what: 'Prime rib' }, { who: 'Jen', what: 'Fish tacos' }], where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
@@ -10707,9 +11303,9 @@ Object.assign(st, {
   feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
   // Shared costs (H2): the hotel split three ways with Jen and Ashley, Jen paid back into the Feast cash.
   feastShared: [{ id: 'fsh1', data: { year: 2026, what: 'Hampton Inn, 9 nights', amount: 1240, paidOn: '2026-09-20', even: true, titheExpense: null,
-    shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'n:Jen', who: null, name: 'Jen', amount: 413.33 }, { key: 'n:Ashley', who: null, name: 'Ashley', amount: 413.33 }] } }],
-  feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'n:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
-  feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'n:Jen', who: null, name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
+    shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'c:Jen', who: 'c:Jen', name: 'Jen', amount: 413.33 }, { key: 'c:Ashley', who: 'c:Ashley', name: 'Ashley', amount: 413.33 }] } }],
+  feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'c:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
+  feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
 const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 const feastIo = {
@@ -10733,6 +11329,8 @@ const feastIo = {
   async cashDrop(id) { const m = dropLine(id); return m ? async () => { st.cashMoves.push(m); } : null; },
   people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
+  // Families (F1).
+  families: () => st.families, contactsAll: () => cRecsP(), birthdays: () => bdayRecsP(),
   async save(table, id, data) {
     const list = st[feastTable[table]]; id = id || 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
     const r = list.find((x) => x.id === id); if (r) r.data = data; else list.push({ id, data });
@@ -10759,6 +11357,7 @@ S.feastShared = () => shell('Shared costs', 'sunset', sharedHtml(feastIo), 'feas
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
+S.feastGiftPay = () => shell('Paid them back', 'sunset', giftPayHtml(feastIo), 'feastShared');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------
@@ -13711,64 +14310,33 @@ function collMergePicked(from, into) {
   st.cTagOpen = null; toast(`Merged ${a} into ${b}.`); render();
 }
 
-// ---------- contacts (Fix 11c) ----------
-// The line under a contact's name, as the app's contacts.subtitle (Jen, Dec 1): a doctor's kind
-// and office; anyone else "Person", "Pharmacy" or "Business", then the office or what they do.
+// ---------- contacts (Fix 11c) and families (F1) ----------
+// The screens are the app's own (screens/contactview.js); her contacts here are the sample CONTACTS,
+// kept by name, read as the app's records ({ id: 'c:<name>', data }).
+// The line under a contact's name in Add's Who? list, as the app's contacts.subtitle (Jen, Dec 1).
 const pSub = (n, c) => (c.kind === 'Doctor' ? [c.sub, c.office] : c.kind === 'Family' ? ['Person'] : n === 'Pharmacy' ? ['Pharmacy', c.office] : ['Business', c.office || c.sub]).filter(Boolean).join(' · ');
-S.contacts = () => {
-  // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
-  // Each is folded to the name; tap it for Call, Text, Email, Directions and links right here.
-  const kindOfP = ([n, c]) => (c.kind === 'Family' ? 'person' : c.kind === 'Doctor' ? 'doctor' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
-  const groups = groupContacts(Object.entries(CONTACTS), kindOfP, ([n]) => n);
-  const btn = (n, act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const row = ([n, c]) => {
-    const open = st.contactOpen === n;
-    const links = `${c.phone ? btn(n, 'contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn(n, 'contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn(n, 'contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn(n, 'directions', '', 'pin', 'Directions') : ''}`;
-    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-who="${esc(n)}" aria-expanded="${open}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc(pSub(n, c))}</div></div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
-      ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links ? `<div class="linkgrid">${links}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}
-        ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}
-        <button class="btn2" data-act="openContact" data-who="${esc(n)}">More about ${esc(n)}</button></div>` : ''}</section>`;
-  };
-  return shell('Contacts', 'phone', `<main class="screen">
-    <input class="input" type="search" placeholder="Find someone" aria-label="Find someone" data-act="noop">
-    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(row).join('')).join('')}</div>
-    <button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button></main>`, 'more');
+const kindOfCP = (n, c) => (c.kind === 'Doctor' ? 'doctor' : c.kind === 'Family' ? 'person' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
+function cRecP(n, c) {
+  const kind = kindOfCP(n, c);
+  return { id: 'c:' + n, data: { kind, name: n, specialty: kind === 'doctor' ? c.sub || '' : '', office: kind === 'vendor' ? c.office || c.sub || '' : kind === 'person' ? '' : c.office || '',
+    phone: c.phone || '', canText: !!c.canText, email: c.email || '', address: { street: c.address || '', city: '', state: '', zip: '' },
+    portals: c.portal ? [{ label: c.portal.label, url: c.portal.url }] : [], notes: c.notes || '', ...(kind === 'person' ? { relation: c.relation || '', kidAdult: c.kidAdult || '' } : {}) } };
+}
+const cRecsP = () => Object.entries(CONTACTS).map(([n, c]) => cRecP(n, c));
+const bdayRecsP = () => st.birthdays.map((b) => ({ data: b }));
+const contactIoP = {
+  st, contacts: cRecsP, families: () => st.families, birthdays: bdayRecsP, today: () => TODAY, canEdit: () => true, viewOnly: '',
+  comingHtml: (id) => st.events.filter((e) => 'c:' + e.who === id && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date)).map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join(''),
+  async saveFamily(id, data) { id = id || 'fam' + Date.now() + Math.random().toString(36).slice(2, 5); const r = st.families.find((f) => f.id === id); if (r) r.data = data; else st.families.push({ id, data }); return id; },
+  async removeFamily(id) { st.families = st.families.filter((f) => f.id !== id); },
+  async addPerson(c) { CONTACTS[c.name] = { kind: 'Family', sub: '', relation: c.relation || '', kidAdult: c.kidAdult || '', phone: c.phone || '', canText: !!c.canText, uses: 0 }; return 'c:' + c.name; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, async () => { await fn(); render(); }); render(); },
 };
-
-S.contact = () => {
-  const n = st.who, c = CONTACTS[n];
-  const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const next = st.events.filter((e) => e.who === n && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date));
-  return shell(n, 'phone', `<main class="screen">
-    <section class="card stack"><div class="muted">${esc(pSub(n, c))}</div>
-      ${c.phone ? `<div class="line"><span>Phone</span><strong>${esc(c.phone)}</strong></div>` : ''}
-      ${c.address ? `<div class="line"><span>Address</span><strong style="text-align:right">${esc(c.address)}</strong></div>` : ''}
-      <div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
-      ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>
-        <p class="small muted" style="margin:0">Your portal password stays in Chrome's password manager, never in Lifehack.</p>` : ''}</section>
-    ${next.length ? `<section class="card"><p class="label">Coming up</p>${next.map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
-    <div class="row"><button class="btn2" data-act="contactChange">Change</button><button class="btn2" data-act="contactDelete">Delete</button></div></main>`, 'contacts');
-};
-
-// Adding a contact, checked by the app's real rules (contacts.js tidy: https-only links).
-S.contactEdit = () => {
-  const k = st.ckind || 'doctor', c = st.cEdit ? CONTACTS[st.cEdit] : null;
-  const val = { cname: st.cEdit || '', coffice: c?.office || '', cphone: c?.phone || '', cemail: c?.email || '', caddr: c?.address || '', curl: c?.portal?.url || '' };
-  const f = (id, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input id="${id}" class="input" autocomplete="off" value="${esc(val[id] || '')}" ${attrs}></label>`;
-  return shell(c ? 'Change contact' : 'Add a contact', 'phone', `<main class="screen">
-    <section class="card stack"><p class="label">Who is it?</p><div class="grid2">${CONTACT_KINDS.map((x) => `<button class="chip" data-act="ckind" data-k="${x.id}" aria-pressed="${k === x.id}">${esc(x.label)}</button>`).join('')}</div></section>
-    ${f('cname', 'Name', `placeholder="${k === 'doctor' ? 'For example Dr. Brooks' : 'For example Ann Carter'}"`)}
-    ${k === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select id="cspec" class="input">${SPECIALTIES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}
-    ${k !== 'person' ? f('coffice', 'Office or business name') : ''}
-    ${f('cphone', 'Phone', 'type="tel" inputmode="tel"')}
-    <label class="row check"><input id="ctext" type="checkbox" ${c?.canText ? 'checked' : ''}> <span>This number takes text messages</span></label>
-    ${f('cemail', 'Email', 'type="email"')}
-    ${f('caddr', 'Address, for Directions', 'placeholder="Street, city, state, zip"')}
-    ${k !== 'person' ? f('curl', 'Website link (patient portal, scheduling)', 'placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off"') : ''}
-    ${st.cmsg ? `<p class="bad">${esc(st.cmsg)}</p>` : ''}
-    <button class="btn main" data-act="saveContact">Save</button>
-    <button class="btn2" data-act="contactCancel">Cancel</button></main>`, null);
-};
+S.contacts = () => shell('Contacts', 'phone', contactsK(contactIoP), 'more');
+S.contact = () => shell(st.who, 'phone', contactK({ ...contactIoP, st: Object.assign(st, { contactId: 'c:' + st.who }) }), 'contacts');
+S.contactEdit = () => shell(contactFormTitleK(contactIoP), 'phone', contactFormK(contactIoP), null);
+S.family = () => shell(familyTitleK(contactIoP), 'home', familyK(contactIoP), 'contacts');
+S.familyEdit = () => shell(familyFormTitleK(contactIoP), 'home', familyFormK(contactIoP), null);
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
@@ -13795,6 +14363,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <p class="small muted">Lifehack ${APP_VERSION}</p>
   <button class="btn2" data-act="setupStart">Prototype: see first-time setup</button>
   <button class="btn2" data-act="seeUpdate">Prototype: see the update she can't skip</button>
+  <button class="btn2" data-act="askSee">Prototype: see Jen's helper link open on her phone</button>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
 
@@ -13825,19 +14394,52 @@ S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
   ${st.sheetCopy ? '<button class="btn2 noprint" data-act="sheetCopyDone">Done</button>' : '<button class="btn2 noprint" data-act="sheetDone">I printed it or wrote it down</button>'}</main>`;
 
 // Settings → Phones and tablets (review fixes, Session 2). Remove locks her information with a
-// new key the removed phone doesn't have; a helper still in its 24-hour wait is just cancelled.
+// new key the removed phone doesn't have. No 24-hour wait for a helper any more (Jen, Dec 2).
 // The first time on a phone that has no lock-only copy of her recovery sheet's key, Remove asks
 // her to scan the sheet once (removeSheet). Sample phones.
 S.devices = () => shell('Phones and tablets', 'phone', `<main class="screen">
   <section class="card">${st.devices.map((d) => `<div class="device">${icon('phone', 28)}<div class="body"><div class="title">${esc(d.name)}</div>
-    <div class="muted">${d.helper ? 'Helper' : 'Yours'} · ${esc(d.me ? 'This phone' : d.waiting ? 'Can open Lifehack after Sat 12/05/2026, 7:40 pm' : d.seen)}</div></div>
-    ${d.me ? '' : `<button class="btn2" data-act="devRemove" data-id="${d.id}">${d.waiting ? 'Cancel' : 'Remove'}</button>`}</div>`).join('')}</section>
+    <div class="muted">${d.helper ? 'Helper' : 'Yours'} · ${esc(d.me ? 'This phone' : d.seen)}</div></div>
+    ${d.me ? '' : `<button class="btn2" data-act="devRemove" data-id="${d.id}">Remove</button>`}</div>`).join('')}</section>
   <button class="btn main" data-go="addDevice">Add a phone or tablet</button></main>`, 'settings');
 // Add a phone or tablet, Test my recovery sheet and Time zone: the app's own screens (Jen, Dec 1).
 S.addDevice = () => shell('Add a phone or tablet', 'phone', `<main class="screen"><h2>Whose is it?</h2>
   <button class="icard" data-act="invite" data-kind="owner">${icon('phone', 28)}<div class="body"><div class="title">Mine</div><div class="muted">Another phone or a tablet of yours</div></div><span class="chev">${icon('chevron')}</span></button>
-  <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can open your information 24 hours after you say Yes. You can cancel before then.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can see your information as soon as you say Yes. You can remove it any time.</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="small muted">Or Jen can send you a link from her phone, and you just tap Accept.</p>
   </main>`, 'devices');
+// A helper asks from their own phone (Jen, Dec 2): Jen's phone makes a link and texts it to her;
+// her phone opens it and she taps Accept. Sample link.
+const ASK_LINK = 'https://lifehack.immotus.app/#help=K7M29QXP.f3Qa8LwZ0pYc1RtE';
+S.join = () => `<main class="screen"><h1>Bring Lifehack to this phone</h1>
+  <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
+  <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="go" data-to="restoreSheet">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-go="askStart">${icon('help', 28)}<div class="body"><div class="title">I'm her helper</div><div class="muted">Text her a link from this phone. She taps Accept.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="btn2" data-go="welcome">Back</button></main>`;
+S.askStart = () => `<main class="screen"><h1>Ask to be her helper</h1>
+  <p>Lifehack makes a link for you to text her. She taps it, then taps <strong>Accept</strong>. Nothing to type on her phone.</p>
+  <label class="stack card"><span class="label">Your first name</span><input id="askName" class="input" autocomplete="given-name" maxlength="40" placeholder="For example Jen" value="${esc(st.askName || '')}"></label>
+  <button class="btn main" data-act="askMake">Make my link</button>
+  <button class="btn2" data-go="join">Back</button></main>`;
+S.askWait = () => `<main class="screen"><h1>Send her your request</h1>
+  <section class="card stack"><p>Text this link to her. When she taps it, Lifehack opens on her phone and she taps <strong>Accept</strong>.</p>
+    <div class="note small" style="margin:0;overflow-wrap:anywhere">${esc(ASK_LINK)}</div>
+    <p class="small muted">Works for 3 days. Waiting for her to tap Accept… This screen moves on by itself.</p></section>
+  <button class="btn main" data-act="askSend">Send it to her</button>
+  <button class="btn2" data-act="askCopy">Copy the link</button>
+  <button class="btn2" data-act="pairCancel">Cancel</button></main>`;
+S.helpAccept = () => shell('A helper', 'help', `<main class="screen">
+  <section class="card stack"><h2 style="margin:0">${esc(st.askWho)} wants to be your helper</h2>
+    <p>It can see your information, so it can help you. It changes things only when the helper taps <strong>Make changes</strong>, and every change shows in your <strong>Activity</strong>. You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
+  <section class="note stack"><strong>Only tap Accept if Jen sent you this link.</strong>
+    <span>Never for someone who called you or a message you weren't expecting.</span></section>
+  <button class="btn main" data-act="helpAccept">Accept</button>
+  <button class="btn2" data-act="helpDecline">No thanks</button></main>`, 'today');
+S.approved = () => shell('Added', 'phone', `<main class="screen"><section class="card stack">
+    <p><strong>${esc(st.askWho)}</strong> is added. It's finishing setting up now.</p>
+    <p class="small muted">You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
+  <button class="btn main" data-act="devices">Done</button></main>`, null);
 S.invite = () => shell('Add a phone or tablet', 'phone', `<main class="screen">
   <section class="card stack"><p class="label">On the other phone</p>
     <p>Scan this QR code using its camera or a dedicated QR app, and tap the link. Or open Chrome, go to <strong>lifehack.immotus.app</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
@@ -13912,7 +14514,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -13934,6 +14536,7 @@ root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
   if (feastInput(e, feastIo)) return;
+  if (contactViewInput(e, contactIoP)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (wcInput(e, wcIoP)) return;
@@ -13962,6 +14565,14 @@ root.addEventListener('input', (e) => {
 // ---------- actions ----------
 const addTap = () => { st.add.taps = (st.add.taps || 0) + 1; };
 root.addEventListener('click', (e) => {
+  // The app's real links (Call, Text, Email, Directions, her websites): here they say what the app does.
+  const ln = e.target.closest('a[href]');
+  if (ln && !st.mustUpdate) {
+    const h = ln.getAttribute('href');
+    const say = h.startsWith('tel:') ? `In the app, this opens your dialer with ${h.slice(4)}.` : h.startsWith('sms:') ? `In the app, this opens Messages to ${h.slice(4)}.` : h.startsWith('mailto:') ? `In the app, this opens your email to ${decodeURIComponent(h.slice(7))}.`
+      : /google\.com\/maps/.test(h) ? `In the app, this opens Google Maps to ${decodeURIComponent((h.split('query=')[1] || '').replace(/\+/g, ' '))}.` : /^https:/.test(h) ? `In the app, this opens ${new URL(h).hostname} in Chrome. Your passwords stay in your password manager.` : '';
+    if (say) { e.preventDefault(); return toast(say); }
+  }
   // Only Update now, until the new version is in (Jen, Dec 1).
   if (st.mustUpdate && !e.target.closest('[data-act="appUpdate"]')) return;
   const g = e.target.closest('[data-go]');
@@ -13980,17 +14591,27 @@ root.addEventListener('click', (e) => {
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
+  if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
-    case 'go': return go(d.to); // a shared screen's data-act="go" (collview.js)
+    case 'go': if (d.to === 'joinCode' || d.to === 'restoreSheet') return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+      return go(d.to); // a shared screen's data-act="go" (collview.js)
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
     case 'lockAfter': st.lockAfter = lockChoice(d.v === 'day' ? 'day' : Number(d.v)); return render();
     case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
     case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
-    case 'setupJoin': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+    case 'setupJoin': return go('join');
+    case 'askMake': st.askName = document.getElementById('askName')?.value || ''; return go('askWait');
+    case 'askSend': return toast('In the app this opens your phone\'s Share menu (or Messages), with the link in a text for her.');
+    case 'askCopy': return toast('Copied.');
+    case 'pairCancel': return go('welcome');
+    case 'devices': return go('devices');
+    case 'askSee': return go('helpAccept', { locked: false, firstRun: false, setupAt: null, askWho: "Jen's phone" });
+    case 'helpAccept': if (!st.devices.some((x) => x.name === st.askWho && x.id === 'd5')) st.devices.push({ id: 'd5', name: st.askWho, helper: true, seen: 'Not synced yet' }); return go('approved');
+    case 'helpDecline': toast('Not added.'); return go('today');
     case 'setupKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pin = ''; if (st.pinStep === 1) { st.pinStep = 2; return render(); } return go('fingerprint'); } return render(); }
     case 'setupSheet': st.sheetFirst = true; return go('sheet');
     case 'sheetDone': if (st.sheetFirst) { st.sheetFirst = false; return go('setupPay', { setupAt: 'setupPay', payPick: null, payBack: 0 }); } return go('settings');
@@ -14027,10 +14648,6 @@ root.addEventListener('click', (e) => {
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {
       const dv = st.devices.find((x) => x.id === d.id);
-      if (dv.waiting) {
-        if (!confirm(`Cancel ${dv.name}? It stops syncing and can't open Lifehack unless you add it again.`)) return;
-        st.devices = st.devices.filter((x) => x !== dv); toast('Cancelled.'); return render();
-      }
       if (!confirm(`Remove ${dv.name}? It stops syncing, and anything you add from now on is locked with a new key it doesn't have.`)) return;
       if (!st.sheetLock) return go('removeSheet', { removing: dv.id });
       return removeDevice(dv);
@@ -14182,13 +14799,20 @@ root.addEventListener('click', (e) => {
       undoBar(`Moved to ${dayName(nd)}.`, () => { ev.date = from; ev.time = fromT; st.sel = from; st.calMonth = from.slice(0, 7); }); return render(); }
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
-    case 'openContact': st.who = d.who; return go('contact');
-    case 'contactFold': st.contactOpen = st.contactOpen === d.who ? null : d.who; return render();
-    case 'contactChange': st.cEdit = st.who; st.cfrom = 'contact'; st.ckind = { Doctor: 'doctor', Family: 'person' }[CONTACTS[st.who].kind] || (st.who === 'Pharmacy' ? 'pharmacy' : 'vendor'); st.cmsg = ''; return go('contactEdit');
-    case 'contactDelete': toast(`Deleted ${st.who}.`); return go('contacts');
-    case 'contactCancel': { const back = st.cfrom; st.cEdit = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
-    case 'newContact': st.cEdit = null; st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
-    case 'ckind': st.ckind = d.k; return render();
+    case 'openContact': st.who = d.who || String(d.id || '').replace(/^c:/, ''); return go('contact');
+    case 'editContact': { st.cfrom = 'contact'; st.cdraft = newDraftK(contactIoP, cRecP(st.who, CONTACTS[st.who]).data.kind, cRecP(st.who, CONTACTS[st.who])); st.msg = ''; return go('contactEdit'); }
+    case 'deleteContact': {
+      // As the app: out of her contacts and her family, with Undo.
+      const n = st.who, was = CONTACTS[n], fam0 = st.families.find((f) => f.data.members.includes('c:' + n));
+      delete CONTACTS[n]; if (fam0) fam0.data = { ...fam0.data, members: fam0.data.members.filter((m) => m !== 'c:' + n) };
+      undoBar(`Deleted ${n}.`, () => { CONTACTS[n] = was; if (fam0 && !fam0.data.members.includes('c:' + n)) fam0.data = { ...fam0.data, members: [...fam0.data.members, 'c:' + n] }; render(); });
+      return go('contacts');
+    }
+    case 'cancelContact': { const back = st.cfrom; st.cdraft = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
+    case 'newContact': st.cfrom = d.from || 'contacts'; st.cdraft = newDraftK(contactIoP, st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'); st.msg = ''; return go('contactEdit');
+    case 'cKind': { const k = d.k; st.cdraft.kind = k; if (k !== 'doctor') { st.cdraft.specialty = ''; st.cdraft.ownSpecialty = false; } return render(); }
+    case 'cPortalAdd': st.cdraft.portals.push({ label: PORTAL_LABELS[0], url: '' }); return render();
+    case 'cPortalRemove': st.cdraft.portals.splice(Number(d.i), 1); return render();
     case 'saveContact': return saveContact();
     case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version, still open (Settings → Lock Lifehack after).'); return go('today', { locked: false, pinMode: false });
     case 'seeUpdate': return go(st.screen, { mustUpdate: true });
@@ -14201,7 +14825,7 @@ root.addEventListener('click', (e) => {
     case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
     case 'directions': { if (d.place) return toast(`In the app, this opens Google Maps to ${d.place}.`); const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
-    case 'addDoctor': st.cfrom = 'health'; st.ckind = 'doctor'; st.cmsg = ''; st.cEdit = null; return go('contactEdit');
+    case 'addDoctor': st.cfrom = 'health'; st.cdraft = newDraftK(contactIoP, 'doctor'); st.msg = ''; return go('contactEdit');
     case 'editDetails': st.editId = st.changing; return go('evEdit');
     case 'itemChange': st.changing = st.changing === d.id ? null : d.id; return render();
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
@@ -14615,6 +15239,7 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  if (contactViewChange(e, contactIoP)) return;
   if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
   // Labs' dropdowns: the date shown, the two dates, the two tests.
   if (['labDate', 'labA', 'labB'].includes(e.target.id)) { st[e.target.id] = Number(e.target.value); st.labAsk = null; return render(); }
@@ -14648,17 +15273,26 @@ function undoBar(text, fn) {
   st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
 }
 
-function saveContact() {
-  const v = (id) => document.getElementById(id)?.value || '';
-  const k = st.ckind || 'doctor';
-  const { contact, problems } = tidy({ ...emptyContact(k), name: v('cname'), specialty: v('cspec'), office: v('coffice'), phone: v('cphone'), canText: !!document.getElementById('ctext')?.checked, email: v('cemail'), address: { street: v('caddr'), city: '', state: '', zip: '' }, portals: v('curl') ? [{ label: 'Patient portal', url: v('curl') }] : [] });
-  if (problems.length) { st.cmsg = problems[0]; return render(); }
-  const kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
-  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 } };
-  const was = st.cEdit && CONTACTS[st.cEdit];
-  if (was) { Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub }); if (st.cEdit !== contact.name) delete CONTACTS[st.cEdit]; }
+async function saveContact() {
+  const { id, draft, family } = draftForSaveK(st.cdraft);
+  const { contact, problems } = tidy(draft);
+  if (problems.length) { st.msg = problems[0]; return render(); }
+  const k = contact.kind, kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
+  const was = id ? CONTACTS[id.slice(2)] : null, oldName = id ? id.slice(2) : null;
+  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), notes: contact.notes, portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 }, ...(k === 'person' ? { relation: contact.relation, kidAdult: contact.kidAdult } : {}) };
+  if (was) {
+    Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub });
+    // A new name is a new key here: her families and birthdays follow it.
+    if (oldName !== contact.name) {
+      delete CONTACTS[oldName];
+      for (const f of st.families) f.data.members = f.data.members.map((m) => (m === id ? 'c:' + contact.name : m));
+      for (const b of st.birthdays) if (b.contactId === id) b.contactId = 'c:' + contact.name;
+    }
+  }
+  const newId = 'c:' + contact.name;
+  if (k === 'person' || id) await setFamilyK(contactIoP, newId, family);
   toast(was ? 'Saved.' : `${contact.name} is in your contacts.`);
-  st.cmsg = ''; st.cEdit = null;
+  st.msg = ''; st.cdraft = null;
   if (st.cfrom === 'health') { st.htab = 'history'; st.hview = 'doctors'; return go('health'); }
   if (st.cfrom === 'add' && st.add) { st.add.who = contact.name; st.add.step = 2; addTap(); return go('add'); }
   st.who = contact.name; return go('contact');
@@ -14695,7 +15329,7 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
 
 })();
 </script>
