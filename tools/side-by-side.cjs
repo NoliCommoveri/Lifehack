@@ -387,11 +387,14 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
     await goWork('settings'); }
-  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip and its Family contacts go into the app ----
+  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);
     await app.evaluate(async (sample) => {
       const store = await import('/js/core/store.js'); const feast = await import('/js/screens/feast.js'); const ui = await import('/js/screens/ui.js');
-      for (const p of sample.people) { const data = { name: p.name, kind: 'person', phone: p.phone }; await store.put('contacts', data, { id: 'c:' + p.name }); ui.st.contacts = [...(ui.st.contacts || []).filter((r) => r.id !== 'c:' + p.name), { id: 'c:' + p.name, table: 'contacts', data }]; }
+      for (const r of sample.contacts) await store.put('contacts', r.data, { id: r.id });
+      for (const r of sample.families) await store.put('families', r.data, { id: r.id });
+      for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
+      await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
@@ -440,21 +443,52 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     // Shared costs (H2): what Jen and Ashley owe her, Paid me back, and what they paid for her
     await goWork('feast'); await check('Feast 2026: five tiles, Shared costs owed', { shot: 'feast-2026' });
     await tap('[data-act="fShared"]'); await check('Shared costs: Ashley owes, Jen paid back, paid for you', { shot: 'feast-shared' });
-    await tap('[data-act="fbNew"][data-k="n:Ashley"]'); await check('Paid me back: Ashley owes $413.33', { shot: 'feast-back' });
+    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back: Ashley owes $413.33', { shot: 'feast-back' });
     await fill('[data-ff="amount"]', '500'); await tap('[data-act="fbSave"]'); await check('More than she owes asks again');
     await fill('[data-ff="amount"]', '200'); await tap('[data-act="fbTo"][data-v="cash:c1"]'); await tap('[data-act="fbSave"]'); await check('Ashley paid back $200 into Feast cash, still owes the rest', { toast: true, shot: 'feast-shared-part' });
     await tap('[data-act="fsNew"]'); await check('I paid for something shared: Me, Jen and Ashley picked', { shot: 'feast-sharedform' });
     await fill('[data-ff="what"]', 'Condo deposit'); await fill('[data-ff="amount"]', '300'); await check('Split evenly: $100 each');
-    await tap('[data-act="fsEven"][data-v=""]'); await fill('[data-ff="share"][data-k="n:Jen"]', '150'); await check('Different amounts: $50 too much');
-    await tap('[data-act="fsEven"][data-v="1"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
+    await tap('[data-act="fsSplit"][data-v="amounts"]'); await fill('[data-ff="share"][data-k="c:Jen"]', '150'); await check('Different amounts: $50 too much');
+    await tap('[data-act="fsSplit"][data-v="even"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
     await tap('[data-act="fsSave"]'); await check('Saved Condo deposit, added to second tithe', { toast: true });
     await tap('[data-act="fsOpen"]'); await check('Change a shared cost: saved as a second tithe expense');
     await tap('[data-act="fsRemove"]'); await check('Remove asks about the second tithe expense');
     await tap('[data-act="fsRemoveNo"]'); await tap('[data-act="fShared"]');
     await tap('[data-act="fgNew"]'); await check('Someone paid for something: Jen picked', { shot: 'feast-gift' });
     await fill('[data-ff="what"]', 'Mini golf for the kids'); await fill('[data-ff="amount"]', '48'); await tap('[data-act="fgSave"]'); await check('Paid for you: 2 things', { toast: true });
+    // Families (F1): a whole family as one line, split evenly or by people with kids at half
+    await tap('[data-act="fsNew"]'); await tap('[data-act="fsPerson"][data-v="c:Jen"]'); await tap('[data-act="fsPerson"][data-v="c:Ashley"]'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
+    await fill('[data-ff="what"]', 'Beach house, 8 nights'); await fill('[data-ff="amount"]', '2400'); await check('Split with the two families: $800 each', { shot: 'fam-split-even' });
+    await tap('[data-act="fsSplit"][data-v="people"]'); await check('Split by people: kids full', { shot: 'fam-split-people' });
+    await tap('[data-act="fsKids"][data-v="0.5"]'); await check('Split by people: kids at half', { shot: 'fam-split-half' });
+    await tap('[data-act="fsSave"]'); await check('Saved: Jen’s family and Ashley’s family owe, split by people', { toast: true, shot: 'fam-shared' });
+    await tap('[data-act="fbNew"][data-k="f:fam-ashley"]'); await check('Paid me back: Ashley’s family', { shot: 'fam-back' });
+    await tap('[data-act="fbTo"][data-v="own"]'); await tap('[data-act="fbSave"]'); await check('Ashley’s family paid back', { toast: true });
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('settings'); }
+  // ---- Contacts and families (F1, Jen, Dec 2): the shared screens, with the same contacts, families and birthdays ----
+  { await goWork('contacts'); await check('Contacts: the two families, then other people, doctors, pharmacies, businesses', { shot: 'contacts' });
+    await tap('[data-act="contactFold"][data-id="c:Jen"]'); await check('Contacts: Jen open, with Call and Text');
+    await tap('[data-act="contactFold"][data-id="c:Dr. Patel"]'); await check('Contacts: Dr. Patel open, with her portal');
+    await fill('#csearch', 'gr'); await check('Find someone: “gr” finds Grace in Ashley’s family');
+    await fill('#csearch', ''); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
+    await tap('[data-act="openContact"][data-id="c:Caleb"]'); await check('Caleb: Grandson, an adult at 18 from his birthday, in Ashley’s family', { shot: 'contact-caleb' });
+    await tap('[data-act="editContact"]'); await check('Change Caleb: relationship, kid or adult from the birthday, family', { shot: 'contact-form' });
+    await tap('[data-act="cancelContact"]'); await tap('[data-act="famOpen"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });
+    await tap('[data-act="famPick"][data-id="c:Emma"]'); await check('Picking Emma: she moves from Jen’s family');
+    await tap('[data-act="famPick"][data-id="c:Emma"]'); await tap('[data-act="famNewOne"]'); await fill('[data-famf="newName"]', 'Ruby'); await both(async (p) => { await p.selectOption('[data-famf="newRelation"]', 'Granddaughter'); });
+    await tap('[data-act="famNewKid"][data-v="kid"]'); await check('Add someone new: Ruby, Granddaughter, Kid', { shot: 'family-new' });
+    await tap('[data-act="famAddNew"]'); await check('Ruby is in your contacts and picked', { toast: true });
+    await tap('[data-act="famSave"]'); await check('Saved: Ashley’s family with Ruby', { toast: true });
+    await tap('[data-act="openContact"][data-id="c:Grace"]'); await tap('[data-act="editContact"]'); await tap('[data-act="cKidAdult"][data-v="kid"]');
+    await both(async (p) => { await p.selectOption('[data-cf="relationPick"]', '+'); }); await fill('[data-cf="relation"]', 'Youngest grandbaby'); await check('Grace: her own words and Kid', { shot: 'contact-own' });
+    await tap('[data-act="saveContact"]'); await check('Grace saved: Youngest grandbaby · Kid', { toast: true });
+    await goWork('contacts'); await tap('[data-act="famNew"]'); await check('Make a family: the empty form');
+    await tap('[data-act="famSave"]'); await check('A family needs a name');
+    await fill('[data-famf="name"]', 'Cousins'); await tap('[data-act="famPick"][data-id="c:Cousin Beth"]'); await tap('[data-act="famSave"]'); await check('Saved: Cousins', { toast: true });
+    await tap('[data-act="famRemove"]'); await check('Removed Cousins, with Undo', { undo: true });
+    await tap('[data-act="newContact"]'); await tap('[data-act="cKind"][data-k="person"]'); await check('Add a contact: a person, with relationship and kid or adult', { shot: 'contact-new' });
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

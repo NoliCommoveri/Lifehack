@@ -40,6 +40,10 @@ export const feastIo = {
   async cashDrop(id) { const m = await removeMove(id); return m ? async () => restoreMove(m) : null; },
   people: () => (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),
+  // Families (F1): a whole family can be one line of a shared cost, and a split by people counts heads.
+  families: () => st.families || [],
+  contactsAll: () => st.contacts || [],
+  birthdays: () => st.bdays || [],
   async save(table, id, data) {
     const key = TABLE_KEY[table];
     id = await store.put(table, data, id ? { id } : {});

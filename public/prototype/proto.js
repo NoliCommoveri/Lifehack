@@ -29,8 +29,18 @@ const CONTACTS = {
   'Cool Air': { kind: 'Home upkeep', sub: 'Heating and air', phone: '(423) 555-0163', uses: 2, last: { reason: 'Tune-up', time: '13:00', len: 60 } },
   Pharmacy: { kind: 'Errand', sub: 'Pickup', phone: '(423) 555-0174', uses: 7, last: { reason: 'Pickup', time: '11:00', len: 15 } },
   'Post office': { kind: 'Errand', sub: 'Mail', uses: 2, last: { reason: 'Mail', time: '10:00', len: 15 } },
-  'Cousin Beth': { kind: 'Family', sub: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
-  'Joan next door': { kind: 'Family', sub: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
+  'Cousin Beth': { kind: 'Family', sub: 'Cousin', relation: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
+  'Joan next door': { kind: 'Family', sub: 'Neighbor', relation: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
+  // Her two families (F1, Jen, Dec 2): each person's relationship is to her; kids from a birthday or the Kid or adult choice.
+  Jen: { kind: 'Family', sub: '', relation: 'Daughter', kidAdult: 'adult', phone: '(423) 555-0110', canText: true, uses: 0 },
+  Mike: { kind: 'Family', sub: '', relation: 'Son-in-law', kidAdult: 'adult', uses: 0 },
+  Emma: { kind: 'Family', sub: '', relation: 'Granddaughter', uses: 0 },
+  Noah: { kind: 'Family', sub: '', relation: 'Grandson', kidAdult: 'kid', uses: 0 },
+  Ashley: { kind: 'Family', sub: '', relation: 'Daughter', kidAdult: 'adult', phone: '(423) 555-0122', canText: true, uses: 0 },
+  David: { kind: 'Family', sub: '', relation: 'Son-in-law', kidAdult: 'adult', uses: 0 },
+  Caleb: { kind: 'Family', sub: '', relation: 'Grandson', uses: 0 },
+  Lily: { kind: 'Family', sub: '', relation: 'Granddaughter', kidAdult: 'kid', uses: 0 },
+  Grace: { kind: 'Family', sub: '', relation: 'Granddaughter', uses: 0 },
 };
 // Reasons she does at home, so they're Reminders, not appointments (Jen, Nov 29).
 const AT_HOME = ['Call'];
@@ -94,7 +104,10 @@ const st = {
     { id: 'o2', title: 'Call Cousin Beth', rule: { freq: 'weekly', anchor: '2026-11-01' }, time: '18:00' },
   ],
   // Each birthday can be tied to a contact (Who is this?, session 5); Gifts on its page come through it.
-  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09', contactId: 'c:Cousin Beth' }, { name: 'Joan next door', date: '1949-12-02', contactId: 'c:Joan next door' }, { name: 'Aunt Ruth', date: '1950-01-14', contactId: null }, { name: 'Friend Carol', date: '1961-02-21', contactId: null }],
+  birthdays: [{ name: 'Cousin Beth', date: '1988-12-09', contactId: 'c:Cousin Beth' }, { name: 'Joan next door', date: '1949-12-02', contactId: 'c:Joan next door' }, { name: 'Aunt Ruth', date: '1950-01-14', contactId: null }, { name: 'Friend Carol', date: '1961-02-21', contactId: null },
+    { name: 'Emma', date: '2016-03-14', contactId: 'c:Emma' }, { name: 'Caleb', date: '2008-11-02', contactId: 'c:Caleb' }],
+  // Families (F1): one level, a person in one family at most.
+  families: [{ id: 'fam-jen', data: { name: 'Jen’s family', members: ['c:Jen', 'c:Mike', 'c:Emma', 'c:Noah'], note: '' } }, { id: 'fam-ashley', data: { name: 'Ashley’s family', members: ['c:Ashley', 'c:David', 'c:Caleb', 'c:Lily', 'c:Grace'], note: 'Grace is the baby.' } }],
   deliveries: [
     { date: '2026-11-24', d: 'Pecan pie', to: 'Joan next door' }, { date: '2026-11-15', d: 'Banana bread', to: 'Joan next door' },
     { date: '2026-11-03', d: 'Lemon bars', to: 'Joan next door' }, { date: '2026-10-06', d: 'Pound cake', to: 'Joan next door' },
@@ -580,7 +593,7 @@ S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(c
 // ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
 // records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
 Object.assign(st, {
-  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['n:Jen', 'n:Ashley'] } }],
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['c:Jen', 'c:Ashley'] } }],
   feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
   feastPlaces: [
     { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', cat: 'Seafood', costAdult: 28, costKid: 12, items: [{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }], starsThem: 4.6, starsUs: 5, ate: [{ who: 'Me', what: 'Prime rib' }, { who: 'Jen', what: 'Fish tacos' }], where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
@@ -592,9 +605,9 @@ Object.assign(st, {
   feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
   // Shared costs (H2): the hotel split three ways with Jen and Ashley, Jen paid back into the Feast cash.
   feastShared: [{ id: 'fsh1', data: { year: 2026, what: 'Hampton Inn, 9 nights', amount: 1240, paidOn: '2026-09-20', even: true, titheExpense: null,
-    shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'n:Jen', who: null, name: 'Jen', amount: 413.33 }, { key: 'n:Ashley', who: null, name: 'Ashley', amount: 413.33 }] } }],
-  feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'n:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
-  feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'n:Jen', who: null, name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
+    shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'c:Jen', who: 'c:Jen', name: 'Jen', amount: 413.33 }, { key: 'c:Ashley', who: 'c:Ashley', name: 'Ashley', amount: 413.33 }] } }],
+  feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'c:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
+  feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
 const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 const feastIo = {
@@ -618,6 +631,8 @@ const feastIo = {
   async cashDrop(id) { const m = dropLine(id); return m ? async () => { st.cashMoves.push(m); } : null; },
   people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
+  // Families (F1).
+  families: () => st.families, contactsAll: () => cRecsP(), birthdays: () => bdayRecsP(),
   async save(table, id, data) {
     const list = st[feastTable[table]]; id = id || 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
     const r = list.find((x) => x.id === id); if (r) r.data = data; else list.push({ id, data });
@@ -3584,64 +3599,33 @@ function collMergePicked(from, into) {
   st.cTagOpen = null; toast(`Merged ${a} into ${b}.`); render();
 }
 
-// ---------- contacts (Fix 11c) ----------
-// The line under a contact's name, as the app's contacts.subtitle (Jen, Dec 1): a doctor's kind
-// and office; anyone else "Person", "Pharmacy" or "Business", then the office or what they do.
+// ---------- contacts (Fix 11c) and families (F1) ----------
+// The screens are the app's own (screens/contactview.js); her contacts here are the sample CONTACTS,
+// kept by name, read as the app's records ({ id: 'c:<name>', data }).
+// The line under a contact's name in Add's Who? list, as the app's contacts.subtitle (Jen, Dec 1).
 const pSub = (n, c) => (c.kind === 'Doctor' ? [c.sub, c.office] : c.kind === 'Family' ? ['Person'] : n === 'Pharmacy' ? ['Pharmacy', c.office] : ['Business', c.office || c.sub]).filter(Boolean).join(' · ');
-S.contacts = () => {
-  // In buckets by kind, People first, A to Z in each (Jen, Dec 1), with the app's own rule.
-  // Each is folded to the name; tap it for Call, Text, Email, Directions and links right here.
-  const kindOfP = ([n, c]) => (c.kind === 'Family' ? 'person' : c.kind === 'Doctor' ? 'doctor' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
-  const groups = groupContacts(Object.entries(CONTACTS), kindOfP, ([n]) => n);
-  const btn = (n, act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const row = ([n, c]) => {
-    const open = st.contactOpen === n;
-    const links = `${c.phone ? btn(n, 'contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn(n, 'contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn(n, 'contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn(n, 'directions', '', 'pin', 'Directions') : ''}`;
-    return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-who="${esc(n)}" aria-expanded="${open}">${icon(c.kind === 'Doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${esc(n)}</div><div class="muted">${esc(pSub(n, c))}</div></div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
-      ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links ? `<div class="linkgrid">${links}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}
-        ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>` : ''}
-        <button class="btn2" data-act="openContact" data-who="${esc(n)}">More about ${esc(n)}</button></div>` : ''}</section>`;
-  };
-  return shell('Contacts', 'phone', `<main class="screen">
-    <input class="input" type="search" placeholder="Find someone" aria-label="Find someone" data-act="noop">
-    <div class="stack">${groups.map((g) => `<p class="label" style="margin:0.6rem 0 0">${esc(g.label)}</p>` + g.list.map(row).join('')).join('')}</div>
-    <button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button></main>`, 'more');
+const kindOfCP = (n, c) => (c.kind === 'Doctor' ? 'doctor' : c.kind === 'Family' ? 'person' : n === 'Pharmacy' ? 'pharmacy' : 'vendor');
+function cRecP(n, c) {
+  const kind = kindOfCP(n, c);
+  return { id: 'c:' + n, data: { kind, name: n, specialty: kind === 'doctor' ? c.sub || '' : '', office: kind === 'vendor' ? c.office || c.sub || '' : kind === 'person' ? '' : c.office || '',
+    phone: c.phone || '', canText: !!c.canText, email: c.email || '', address: { street: c.address || '', city: '', state: '', zip: '' },
+    portals: c.portal ? [{ label: c.portal.label, url: c.portal.url }] : [], notes: c.notes || '', ...(kind === 'person' ? { relation: c.relation || '', kidAdult: c.kidAdult || '' } : {}) } };
+}
+const cRecsP = () => Object.entries(CONTACTS).map(([n, c]) => cRecP(n, c));
+const bdayRecsP = () => st.birthdays.map((b) => ({ data: b }));
+const contactIoP = {
+  st, contacts: cRecsP, families: () => st.families, birthdays: bdayRecsP, today: () => TODAY, canEdit: () => true, viewOnly: '',
+  comingHtml: (id) => st.events.filter((e) => 'c:' + e.who === id && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date)).map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join(''),
+  async saveFamily(id, data) { id = id || 'fam' + Date.now() + Math.random().toString(36).slice(2, 5); const r = st.families.find((f) => f.id === id); if (r) r.data = data; else st.families.push({ id, data }); return id; },
+  async removeFamily(id) { st.families = st.families.filter((f) => f.id !== id); },
+  async addPerson(c) { CONTACTS[c.name] = { kind: 'Family', sub: '', relation: c.relation || '', kidAdult: c.kidAdult || '', phone: c.phone || '', canText: !!c.canText, uses: 0 }; return 'c:' + c.name; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, async () => { await fn(); render(); }); render(); },
 };
-
-S.contact = () => {
-  const n = st.who, c = CONTACTS[n];
-  const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(n)}">${icon(ic, 22)}<span>${label}</span></button>`;
-  const next = st.events.filter((e) => e.who === n && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date));
-  return shell(n, 'phone', `<main class="screen">
-    <section class="card stack"><div class="muted">${esc(pSub(n, c))}</div>
-      ${c.phone ? `<div class="line"><span>Phone</span><strong>${esc(c.phone)}</strong></div>` : ''}
-      ${c.address ? `<div class="line"><span>Address</span><strong style="text-align:right">${esc(c.address)}</strong></div>` : ''}
-      <div class="linkgrid">${c.phone ? btn('contact', 'Call', 'phone', 'Call') : ''}${c.phone && c.canText ? btn('contact', 'Text', 'chat', 'Text') : ''}${c.email ? btn('contact', 'Email', 'mail', 'Email') : ''}${c.address ? btn('directions', '', 'pin', 'Directions') : ''}</div>
-      ${c.portal ? `<button class="btn2 linkbtn portal" data-act="portal" data-who="${esc(n)}">${icon('globe', 22)}<span>${esc(c.portal.label)}<span class="host">${esc(portalHost(c.portal.url))}</span></span></button>
-        <p class="small muted" style="margin:0">Your portal password stays in Chrome's password manager, never in Lifehack.</p>` : ''}</section>
-    ${next.length ? `<section class="card"><p class="label">Coming up</p>${next.map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
-    <div class="row"><button class="btn2" data-act="contactChange">Change</button><button class="btn2" data-act="contactDelete">Delete</button></div></main>`, 'contacts');
-};
-
-// Adding a contact, checked by the app's real rules (contacts.js tidy: https-only links).
-S.contactEdit = () => {
-  const k = st.ckind || 'doctor', c = st.cEdit ? CONTACTS[st.cEdit] : null;
-  const val = { cname: st.cEdit || '', coffice: c?.office || '', cphone: c?.phone || '', cemail: c?.email || '', caddr: c?.address || '', curl: c?.portal?.url || '' };
-  const f = (id, label, attrs = '') => `<label class="stack"><span class="label">${label}</span><input id="${id}" class="input" autocomplete="off" value="${esc(val[id] || '')}" ${attrs}></label>`;
-  return shell(c ? 'Change contact' : 'Add a contact', 'phone', `<main class="screen">
-    <section class="card stack"><p class="label">Who is it?</p><div class="grid2">${CONTACT_KINDS.map((x) => `<button class="chip" data-act="ckind" data-k="${x.id}" aria-pressed="${k === x.id}">${esc(x.label)}</button>`).join('')}</div></section>
-    ${f('cname', 'Name', `placeholder="${k === 'doctor' ? 'For example Dr. Brooks' : 'For example Ann Carter'}"`)}
-    ${k === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select id="cspec" class="input">${SPECIALTIES.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>` : ''}
-    ${k !== 'person' ? f('coffice', 'Office or business name') : ''}
-    ${f('cphone', 'Phone', 'type="tel" inputmode="tel"')}
-    <label class="row check"><input id="ctext" type="checkbox" ${c?.canText ? 'checked' : ''}> <span>This number takes text messages</span></label>
-    ${f('cemail', 'Email', 'type="email"')}
-    ${f('caddr', 'Address, for Directions', 'placeholder="Street, city, state, zip"')}
-    ${k !== 'person' ? f('curl', 'Website link (patient portal, scheduling)', 'placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off"') : ''}
-    ${st.cmsg ? `<p class="bad">${esc(st.cmsg)}</p>` : ''}
-    <button class="btn main" data-act="saveContact">Save</button>
-    <button class="btn2" data-act="contactCancel">Cancel</button></main>`, null);
-};
+S.contacts = () => shell('Contacts', 'phone', contactsK(contactIoP), 'more');
+S.contact = () => shell(st.who, 'phone', contactK({ ...contactIoP, st: Object.assign(st, { contactId: 'c:' + st.who }) }), 'contacts');
+S.contactEdit = () => shell(contactFormTitleK(contactIoP), 'phone', contactFormK(contactIoP), null);
+S.family = () => shell(familyTitleK(contactIoP), 'home', familyK(contactIoP), 'contacts');
+S.familyEdit = () => shell(familyFormTitleK(contactIoP), 'home', familyFormK(contactIoP), null);
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
@@ -3785,7 +3769,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -3807,6 +3791,7 @@ root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
   if (feastInput(e, feastIo)) return;
+  if (contactViewInput(e, contactIoP)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (wcInput(e, wcIoP)) return;
@@ -3835,6 +3820,14 @@ root.addEventListener('input', (e) => {
 // ---------- actions ----------
 const addTap = () => { st.add.taps = (st.add.taps || 0) + 1; };
 root.addEventListener('click', (e) => {
+  // The app's real links (Call, Text, Email, Directions, her websites): here they say what the app does.
+  const ln = e.target.closest('a[href]');
+  if (ln && !st.mustUpdate) {
+    const h = ln.getAttribute('href');
+    const say = h.startsWith('tel:') ? `In the app, this opens your dialer with ${h.slice(4)}.` : h.startsWith('sms:') ? `In the app, this opens Messages to ${h.slice(4)}.` : h.startsWith('mailto:') ? `In the app, this opens your email to ${decodeURIComponent(h.slice(7))}.`
+      : /google\.com\/maps/.test(h) ? `In the app, this opens Google Maps to ${decodeURIComponent((h.split('query=')[1] || '').replace(/\+/g, ' '))}.` : /^https:/.test(h) ? `In the app, this opens ${new URL(h).hostname} in Chrome. Your passwords stay in your password manager.` : '';
+    if (say) { e.preventDefault(); return toast(say); }
+  }
   // Only Update now, until the new version is in (Jen, Dec 1).
   if (st.mustUpdate && !e.target.closest('[data-act="appUpdate"]')) return;
   const g = e.target.closest('[data-go]');
@@ -3853,6 +3846,7 @@ root.addEventListener('click', (e) => {
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
+  if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
@@ -4055,13 +4049,20 @@ root.addEventListener('click', (e) => {
       undoBar(`Moved to ${dayName(nd)}.`, () => { ev.date = from; ev.time = fromT; st.sel = from; st.calMonth = from.slice(0, 7); }); return render(); }
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
-    case 'openContact': st.who = d.who; return go('contact');
-    case 'contactFold': st.contactOpen = st.contactOpen === d.who ? null : d.who; return render();
-    case 'contactChange': st.cEdit = st.who; st.cfrom = 'contact'; st.ckind = { Doctor: 'doctor', Family: 'person' }[CONTACTS[st.who].kind] || (st.who === 'Pharmacy' ? 'pharmacy' : 'vendor'); st.cmsg = ''; return go('contactEdit');
-    case 'contactDelete': toast(`Deleted ${st.who}.`); return go('contacts');
-    case 'contactCancel': { const back = st.cfrom; st.cEdit = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
-    case 'newContact': st.cEdit = null; st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
-    case 'ckind': st.ckind = d.k; return render();
+    case 'openContact': st.who = d.who || String(d.id || '').replace(/^c:/, ''); return go('contact');
+    case 'editContact': { st.cfrom = 'contact'; st.cdraft = newDraftK(contactIoP, cRecP(st.who, CONTACTS[st.who]).data.kind, cRecP(st.who, CONTACTS[st.who])); st.msg = ''; return go('contactEdit'); }
+    case 'deleteContact': {
+      // As the app: out of her contacts and her family, with Undo.
+      const n = st.who, was = CONTACTS[n], fam0 = st.families.find((f) => f.data.members.includes('c:' + n));
+      delete CONTACTS[n]; if (fam0) fam0.data = { ...fam0.data, members: fam0.data.members.filter((m) => m !== 'c:' + n) };
+      undoBar(`Deleted ${n}.`, () => { CONTACTS[n] = was; if (fam0 && !fam0.data.members.includes('c:' + n)) fam0.data = { ...fam0.data, members: [...fam0.data.members, 'c:' + n] }; render(); });
+      return go('contacts');
+    }
+    case 'cancelContact': { const back = st.cfrom; st.cdraft = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
+    case 'newContact': st.cfrom = d.from || 'contacts'; st.cdraft = newDraftK(contactIoP, st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'); st.msg = ''; return go('contactEdit');
+    case 'cKind': { const k = d.k; st.cdraft.kind = k; if (k !== 'doctor') { st.cdraft.specialty = ''; st.cdraft.ownSpecialty = false; } return render(); }
+    case 'cPortalAdd': st.cdraft.portals.push({ label: PORTAL_LABELS[0], url: '' }); return render();
+    case 'cPortalRemove': st.cdraft.portals.splice(Number(d.i), 1); return render();
     case 'saveContact': return saveContact();
     case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version, still open (Settings → Lock Lifehack after).'); return go('today', { locked: false, pinMode: false });
     case 'seeUpdate': return go(st.screen, { mustUpdate: true });
@@ -4074,7 +4075,7 @@ root.addEventListener('click', (e) => {
     case 'contact': { const c = CONTACTS[d.who]; return toast(d.how === 'Call' ? `In the app, this opens your dialer with ${c.phone}.` : d.how === 'Text' ? `In the app, this opens Messages to ${d.who}.` : `In the app, this opens your email to ${c.email}.`); }
     case 'directions': { if (d.place) return toast(`In the app, this opens Google Maps to ${d.place}.`); const c = CONTACTS[d.who]; return toast(`In the app, this opens Google Maps to ${c.address}.`); }
     case 'portal': { const c = CONTACTS[d.who]; return toast(`In the app, this opens ${c.office}'s ${c.portal.label.toLowerCase()} at ${new URL(c.portal.url).hostname}. Your passwords stay in your password manager.`); }
-    case 'addDoctor': st.cfrom = 'health'; st.ckind = 'doctor'; st.cmsg = ''; st.cEdit = null; return go('contactEdit');
+    case 'addDoctor': st.cfrom = 'health'; st.cdraft = newDraftK(contactIoP, 'doctor'); st.msg = ''; return go('contactEdit');
     case 'editDetails': st.editId = st.changing; return go('evEdit');
     case 'itemChange': st.changing = st.changing === d.id ? null : d.id; return render();
     case 'note': return toast('In the app, you type a note once, like "Bring my med list."');
@@ -4488,6 +4489,7 @@ function setBreak(day, i, patch) {
 // Typed times (5-minute steps) and lengths on Breaks and lunch.
 root.addEventListener('change', (e) => {
   const ds = e.target.dataset;
+  if (contactViewChange(e, contactIoP)) return;
   if (ds.kf && st.kdraft && e.target.tagName === 'SELECT') { st.kdraft[ds.kf] = e.target.value; return render(); }
   // Labs' dropdowns: the date shown, the two dates, the two tests.
   if (['labDate', 'labA', 'labB'].includes(e.target.id)) { st[e.target.id] = Number(e.target.value); st.labAsk = null; return render(); }
@@ -4521,17 +4523,26 @@ function undoBar(text, fn) {
   st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
 }
 
-function saveContact() {
-  const v = (id) => document.getElementById(id)?.value || '';
-  const k = st.ckind || 'doctor';
-  const { contact, problems } = tidy({ ...emptyContact(k), name: v('cname'), specialty: v('cspec'), office: v('coffice'), phone: v('cphone'), canText: !!document.getElementById('ctext')?.checked, email: v('cemail'), address: { street: v('caddr'), city: '', state: '', zip: '' }, portals: v('curl') ? [{ label: 'Patient portal', url: v('curl') }] : [] });
-  if (problems.length) { st.cmsg = problems[0]; return render(); }
-  const kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
-  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 } };
-  const was = st.cEdit && CONTACTS[st.cEdit];
-  if (was) { Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub }); if (st.cEdit !== contact.name) delete CONTACTS[st.cEdit]; }
+async function saveContact() {
+  const { id, draft, family } = draftForSaveK(st.cdraft);
+  const { contact, problems } = tidy(draft);
+  if (problems.length) { st.msg = problems[0]; return render(); }
+  const k = contact.kind, kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
+  const was = id ? CONTACTS[id.slice(2)] : null, oldName = id ? id.slice(2) : null;
+  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), notes: contact.notes, portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 }, ...(k === 'person' ? { relation: contact.relation, kidAdult: contact.kidAdult } : {}) };
+  if (was) {
+    Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub });
+    // A new name is a new key here: her families and birthdays follow it.
+    if (oldName !== contact.name) {
+      delete CONTACTS[oldName];
+      for (const f of st.families) f.data.members = f.data.members.map((m) => (m === id ? 'c:' + contact.name : m));
+      for (const b of st.birthdays) if (b.contactId === id) b.contactId = 'c:' + contact.name;
+    }
+  }
+  const newId = 'c:' + contact.name;
+  if (k === 'person' || id) await setFamilyK(contactIoP, newId, family);
   toast(was ? 'Saved.' : `${contact.name} is in your contacts.`);
-  st.cmsg = ''; st.cEdit = null;
+  st.msg = ''; st.cdraft = null;
   if (st.cfrom === 'health') { st.htab = 'history'; st.hview = 'doctors'; return go('health'); }
   if (st.cfrom === 'add' && st.add) { st.add.who = contact.name; st.add.step = 2; addTap(); return go('add'); }
   st.who = contact.name; return go('contact');
@@ -4568,4 +4579,4 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });

@@ -24,6 +24,7 @@
 // the Feast plan counts as spent (Jen's question 2, Dec 2: her share).
 import { addDays, daysBetween, mdy, shortDate } from './dates.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
+import * as famc from './families.js';
 
 export const feastTripId = (year) => `feasttrip-${year}`;
 const fText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -248,8 +249,13 @@ export function sharesLeftText(amount, shares) {
   const diff = cents(amount) - shares.reduce((t, x) => t + cents(Number(String(x ?? '').replace(/[$,\s]/g, '')) || 0), 0);
   return diff === 0 ? '' : diff > 0 ? `${usdFe(diff / 100)} left to give someone` : `${usdFe(-diff / 100)} too much`;
 }
-// The form: { what, amount, paidOn, people: [{ key, who, name }], me, even, amounts: { key: typed }, titheExpense }.
-export function cleanShared(d, year, today) {
+// The form: { what, amount, paidOn, people: [{ key, who, name }], me, split, kidShare, amounts: { key: typed }, titheExpense }.
+// split: 'even' (each line the same), 'people' (by heads, kids at kidShare: families F1, Jen, Dec 2) or
+// 'amounts' (typed). An older form's even: false reads as 'amounts'. A line's key is 'me', a contact id,
+// 'n:<name>' or 'f:<family id>' (a whole family, one line: F1). headsOf(key) → { adults, kids } for a split by people.
+export const splitOf = (d) => (['even', 'people', 'amounts'].includes(d.split) ? d.split : d.even === false ? 'amounts' : 'even');
+export const keyWho = (k) => (k.startsWith('n:') || k.startsWith('f:') || k === 'me' ? null : k);
+export function cleanShared(d, year, today, headsOf = () => ({ adults: 1, kids: 0 })) {
   const what = fText(d.what, 80);
   if (!what) return { error: 'Type what it was, like Hotel, 8 nights.' };
   const a = fMoney(d.amount, 1200);
@@ -259,17 +265,23 @@ export function cleanShared(d, year, today) {
   const people = (d.people || []).filter((p) => p.name || p.who);
   if (!people.length) return { error: 'Pick who you’re splitting it with.' };
   const all = [...(d.me !== false ? [{ key: 'me', who: null, name: 'Me', me: true }] : []), ...people.map((p) => ({ key: personKey(p), who: p.who || null, name: fText(p.name, 80) }))];
-  let amounts;
-  if (d.even !== false) amounts = splitEven(a.v, all.map((x) => x.key));
-  else {
+  const split = splitOf(d), kidShare = famc.cleanKidShare(d.kidShare);
+  let amounts, heads = {};
+  if (split === 'even') amounts = splitEven(a.v, all.map((x) => x.key));
+  else if (split === 'people') {
+    for (const x of all) heads[x.key] = headsOf(x.key) || { adults: 1, kids: 0 };
+    amounts = famc.splitByPeople(a.v, all.map((x) => ({ key: x.key, ...heads[x.key] })), kidShare);
+  } else {
     amounts = {};
     for (const x of all) { const v = fMoney(d.amounts?.[x.key], 400); if (v.error) return { error: `Type ${x.me ? 'your share' : x.name + '’s share'} in dollars, like 400.` }; amounts[x.key] = v.v || 0; }
     const left = sharesLeftText(a.v, Object.values(amounts));
     if (left) return { error: `The shares need to add up to ${usdFe(a.v)}: ${left}.` };
   }
-  const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}) }));
-  return { data: { year, what, amount: a.v, paidOn: on, even: d.even !== false, shares, titheExpense: d.titheExpense || null } };
+  const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}), ...(split === 'people' ? { adults: heads[x.key].adults, kids: heads[x.key].kids } : {}) }));
+  return { data: { year, what, amount: a.v, paidOn: on, even: split === 'even', split, ...(split === 'people' ? { kidShare } : {}), shares, titheExpense: d.titheExpense || null } };
 }
+// "Split by people: 4 adults, 9 kids at half", or ''.
+export const splitLine = (r) => (splitOf(r) === 'people' ? `Split by people: ${famc.peopleSplitText(r.shares, r.kidShare ?? 1)}` : '');
 // What each person (not her) still owes on one shared cost: [{ key, who, name, share, back, owed, backs }].
 export function sharedOwed(rec, backs) {
   const mine = backs.filter((b) => b.data.shared === rec.id);
