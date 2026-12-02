@@ -180,6 +180,17 @@ Sessions 4 and 5 of the combined order in `MONEY-PROFILE-PLAN.md`:
 
 Questions 1 and 2 are answered (Jen, Nov 30), so session 4 can start.
 
+## Books, Movies and Games, Lent to, Add many at once (Jen, Dec 2, version 0.47.0, built)
+
+Her collections are books, DVDs and board and card games. Jen asked for each to have its own fields, a way to bring in a whole shelf at once, and a Scan that opens the camera on her phone and keeps every barcode.
+
+- **What is it?** (Book, Movie, Game, Something else) on each item, and **What kind of bucket?** (Plain, Kit, Books, Movies, Games). A typed bucket shows every item of its type plus anything with its tags; Books, Movies and Games buckets are added once (fixed ids; her own Books bucket becomes the Books kind).
+- Fields (Jen: the same kind of detail on the same line for all three; "make most of those optional, she probably won't know"): only the title is needed. Basics on the form: a book's Author and Category, a movie's Format and Genre, a game's Kind and Players. Under **More details**: maker (Director, Designer), series and volume (Expansion of), Publisher / Studio / Publisher, year, Pages / Running time / Play time, rating (movies), ages (games), ISBN or barcode, summary.
+- **Lent to** on all three (and anything else), the only extra Jen picked (no read/watched, no missing pieces).
+- **Add many at once** on both phones: Claude makes a JSON list (`[{ type, name, author, year, pages, publisher, minutes, series, volume, category, summary, format, rating, gameKind, players, ages, isbn, barcode, note }]`). It's pasted or picked as a file, checked on the phone (records are locked on the phones, so not even the server can add them), and added in one go, listed as one Activity line on a helper's phone. Rules in `core/collection.js` (`readImport`).
+- **Scan**: the phone's own barcode reader if it has one, else the one Lifehack carries (`vendor/zxing`, loaded on the first Scan). When a scan finds nothing, **Is it one you already have?** saves the barcode on the item she picks.
+- The form, row, print and import pieces are shared by the app and the prototype (`screens/collview.js`).
+
 ## Questions for Jen
 
 1. Her kits: what are they called, so the words fit? Is "Finished photo" and "In the box photo" right? **Kit is a kind of bucket; her first is Book Nooks; every item gets an optional Purchased from (Jen, Nov 30).** The photo words stay "Finished photo" and "In the box photo" unless Jen says otherwise.

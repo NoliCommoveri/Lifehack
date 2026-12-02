@@ -1,0 +1,137 @@
+// My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
+// and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
+// "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
+// (built in by prototype/build.mjs), so the two always show the same thing.
+// Only the title is needed. Her form shows each type's few basics; everything else is under a
+// folded More details that Claude's list or the book lookup fill in.
+import * as ccol from '../core/collection.js';
+import { icon } from '../icons.js';
+
+const escV = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fieldV = (label, key, value, extra = '') => `<label class="stack"><span class="label">${escV(label)}</span><input class="input" data-itf="${key}" value="${escV(value ?? '')}" autocomplete="off"${extra}></label>`;
+const chipsV = (act, list, now) => `<div class="chips">${list.map((v) => `<button class="chip" data-act="${act}" data-v="${escV(v)}" aria-pressed="${now === v}">${escV(v)}</button>`).join('')}</div>`;
+
+// What is it? Book, Movie, Game or Something else.
+export function cvTypeHtml(d) {
+  const t = ccol.itemType(d);
+  return `<section class="card stack"><p class="label" style="margin:0">What is it?</p><div class="chips">${ccol.ITEM_TYPES.map(([v, w]) => `<button class="chip" data-act="cType" data-v="${v}" aria-pressed="${t === v}">${escV(w)}</button>`).join('')}</div></section>`;
+}
+// The name box's label and example for her item's type.
+export const cvNameLabel = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].name : 'Name');
+export const cvNameExample = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].example : 'For example Raptor Roar');
+// The photo boxes: a book or movie has a cover, a game a box photo; everything else keeps both.
+export const cvPhotoSlots = (d) => (ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
+
+// Category (Genre for movies): typed, with the ones she's used before to tap.
+function categoryV(d, past) {
+  const w = ccol.TYPE_WORDS[ccol.itemType(d)];
+  const have = String(d.category || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const sug = past.slice(0, 8);
+  return `<label class="stack"><span class="label">${w.category} (optional)</span><input class="input" data-itf="category" value="${escV(d.category)}" placeholder="${ccol.itemType(d) === 'movie' ? 'For example Comedy' : 'For example Mystery'}" autocomplete="off"></label>
+    ${sug.length ? `<div class="chips">${sug.map((k) => `<button class="chip" data-act="cCat" data-v="${escV(k)}" aria-pressed="${have.includes(k.toLowerCase())}">${escV(k)}</button>`).join('')}</div>` : ''}`;
+}
+// Each type's basics, under the name. `past`: her categories for this type (pastCategories).
+export function cvBasicsHtml(d, past = []) {
+  const t = ccol.itemType(d);
+  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}${categoryV(d, past)}`;
+  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}</section>${categoryV(d, past)}`;
+  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}</section>
+    ${fieldV('Players (optional)', 'players', d.players, ' placeholder="For example 2 to 6" maxlength="12"')}`;
+  return '';
+}
+// More details, folded: what she probably won't know (Jen, Dec 2). The strip lists what's filled in.
+export function cvMoreHtml(d, open) {
+  const t = ccol.itemType(d);
+  if (!t) return '';
+  const w = ccol.TYPE_WORDS[t];
+  const filled = [[w.maker, t !== 'book' && d.author], [w.series, d.series], [w.company, d.publisher], ['Year', d.year], [w.length.replace(/ \(minutes\)/, ''), t === 'book' ? d.pages : d.minutes], ['Rating', d.rating], ['Ages', d.ages], [w.code, t === 'book' ? d.isbn : d.barcode], ['Summary', d.summary]].filter(([, v]) => v).map(([k]) => k);
+  const strip = `<button class="foldrow" data-act="cDetails" aria-expanded="${!!open}"><span><strong>More details</strong> <span class="muted small">${filled.length ? escV(filled.join(', ')) : 'All optional'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
+  if (!open) return strip;
+  const num = ' inputmode="numeric"';
+  const series = w.volume ? `<div class="row" style="flex-wrap:nowrap"><div style="flex:3">${fieldV(w.series, 'series', d.series)}</div><div style="flex:1">${fieldV(w.volume, 'volume', d.volume, ' maxlength="10"')}</div></div>` : fieldV(w.series, 'series', d.series, ' placeholder="The game it adds to"');
+  const code = t === 'book' ? fieldV('ISBN', 'isbn', d.isbn, num) : fieldV('Barcode', 'barcode', d.barcode, num);
+  return `${strip}<section class="card stack">
+    ${t !== 'book' ? fieldV(w.maker, 'author', d.author) : ''}${series}
+    ${fieldV(w.company, 'publisher', d.publisher)}
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1">${fieldV(t === 'book' ? 'Published' : 'Year', 'year', d.year, num + ' placeholder="For example 1987"')}</div><div style="flex:1">${fieldV(w.length, t === 'book' ? 'pages' : 'minutes', t === 'book' ? d.pages : d.minutes, num)}</div></div>
+    ${t === 'movie' ? `<p class="label" style="margin:0">Rating</p>${chipsV('cRating', ccol.RATINGS, d.rating)}` : ''}
+    ${t === 'game' ? fieldV('Ages', 'ages', d.ages, ' placeholder="For example 8+" maxlength="8"') : ''}
+    ${code}
+    <label class="stack"><span class="label">Summary</span><textarea class="input" data-itf="summary" rows="3" maxlength="1500">${escV(d.summary)}</textarea></label></section>`;
+}
+
+// Lent to (all three types, and anything else): who has it and since when. `people`: her person
+// tags [{ id, name }]. Not on a Wish list item or one she gave away.
+export function cvLentHtml(d, people, todayIso) {
+  if (d.wish || d.given) return '';
+  const l = d.lent;
+  return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
+    ${l ? `<span class="label">Lent to</span><div class="chips">${people.map((p) => `<button class="chip" data-act="cLentTo" data-v="${escV(p.id)}" aria-pressed="${l.to === p.id}">${escV(p.name)}</button>`).join('')}<button class="chip" data-act="cLentTo" data-v="" aria-pressed="${!l.to}">Someone else</button></div>
+    <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
+    <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
+}
+// "Lent to Cousin Beth 12/02" (the year only when it isn't this year).
+export function cvLentText(l, nameOf, year) {
+  const [y, m, dd] = String(l.on || '').split('-');
+  return `Lent${l.to ? ` to ${nameOf(l.to)}` : ''}${y ? ` ${m}/${dd}${y === year ? '' : '/' + y}` : ''}`;
+}
+// The picture an item without a photo shows: a book, a film, dice, or a box.
+export const cvIconName = (d) => ({ book: 'book', movie: 'film', game: 'dice' })[ccol.itemType(d)] || 'box';
+// A bucket's tile icon.
+export const cvBucketIcon = (kind) => ({ kit: 'box', book: 'book', movie: 'film', game: 'dice' })[kind] || 'tag';
+// What kind of bucket? Plain, Kit, Books, Movies or Games, and what each one shows.
+export function cvBucketKindHtml(d) {
+  const words = { plain: 'Anything with its tags shows here.', kit: 'Kits have Done, a finished photo and an in the box photo.', book: 'Every book shows here, and anything with its tags.', movie: 'Every movie shows here, and anything with its tags.', game: 'Every game shows here, and anything with its tags.' };
+  const k = ccol.BUCKET_KINDS.some(([v]) => v === d.kind) ? d.kind : 'plain';
+  return `<div class="chips">${ccol.BUCKET_KINDS.map(([v, w]) => `<button class="chip" data-act="cbKind" data-v="${v}" aria-pressed="${k === v}">${escV(w)}</button>`).join('')}</div>
+      <span class="muted small">${words[k]}</span>`;
+}
+// The list row's extras: the type's short line and the Lent tag.
+export const cvRowLine = (d) => { const l = ccol.detailLine(d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
+export const cvLentTag = (d, nameOf, year) => (d.lent ? `<span class="ctag todo">${escV(cvLentText(d.lent, nameOf, year))}</span>` : '');
+// The print page's lines for a typed item (only what's filled in).
+export function cvPrintLines(d) {
+  const t = ccol.itemType(d);
+  if (!t) return '';
+  const w = ccol.TYPE_WORDS[t], line = (k, v) => (v ? `<div><strong>${escV(k)}:</strong> ${escV(v)}</div>` : '');
+  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line('Format', d.format) + line('Kind', d.gameKind)
+    + line('Players', d.players) + line(w.company, d.publisher) + line('Year', d.year) + line(w.length.replace(/ \(minutes\)/, ''), t === 'book' ? (d.pages ? `${d.pages}` : '') : d.minutes ? `${d.minutes} min` : '')
+    + line('Rating', d.rating) + line('Ages', d.ages) + line(w.code, t === 'book' ? d.isbn : d.barcode);
+}
+
+// ---------- Add many at once (Jen, Dec 2) ----------
+// imp: { text, rows: [{ data, have, on }], skipped, error, done } · canAdd: this phone can make changes.
+export function cvImportHtml(imp, canAdd) {
+  const i = imp || {};
+  if (!i.rows) {
+    return `<main class="screen">
+    <p style="margin:0">Paste the list Claude made from the photos of your shelves, or pick the file Claude sent.</p>
+    <label class="stack"><span class="label">The list from Claude</span><textarea id="cImportText" class="input" rows="6" placeholder="Paste it here" autocomplete="off">${escV(i.text || '')}</textarea></label>
+    ${i.error ? `<p class="bad" role="alert">${escV(i.error)}</p>` : ''}
+    <button class="btn main" data-act="cImportCheck">Check the list</button>
+    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label>
+    <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
+    <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
+  }
+  const on = i.rows.filter((r) => r.on).length;
+  return `<main class="screen">
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
+    <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
+}
+
+// ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
+// When a scan finds nothing: she can find it by name, and the barcode is saved on the one she picks,
+// so the next scan finds it. `found`: items matching what she typed.
+export function cvScanFindHtml(typed, found, canKeep) {
+  return `<section class="card stack"><p class="label" style="margin:0">Is it one you already have?</p><span class="muted small">Find it by name, and Lifehack saves this barcode on it, so the next scan finds it.</span>
+    <input id="cScanFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed || '')}">
+    <div id="cScanFound">${cvScanFoundHtml(typed, found, canKeep)}</div></section>`;
+}
+export function cvScanFoundHtml(typed, found, canKeep) {
+  if (!String(typed || '').trim()) return '';
+  if (!found.length) return '<p class="muted small" style="margin:0">Nothing in your collection has that name.</p>';
+  return found.slice(0, 6).map((r) => `<div class="kv"><span>${escV(r.data.name)}${ccol.detailLine(r.data) ? `<div class="muted small">${escV(ccol.detailLine(r.data))}</div>` : ''}</span>${canKeep ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">This one</button>` : ''}</div>`).join('');
+}

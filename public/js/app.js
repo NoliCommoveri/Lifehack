@@ -24,7 +24,7 @@ import { carTyped } from './screens/car.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
-import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked } from './screens/collection.js';
+import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as study } from './screens/study.js';
@@ -207,6 +207,8 @@ root.addEventListener('input', (e) => {
   if (ds.rf && st.rDraft) st.rDraft[ds.rf] = e.target.value;
   // My Collection: the search boxes and + New tag's contact suggestions update as she types.
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = collFoundHtml(); }
+  if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = collScanFound(); }
+  if (e.target.id === 'cImportText' && st.cImp) st.cImp.text = e.target.value;
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const box = document.getElementById('cbList'); if (box) box.innerHTML = collBucketList(); }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = collTagSug(); }
   if (e.target.id === 'csearch') { st.contactSearch = e.target.value; const list = document.getElementById('clist'); if (list) list.innerHTML = contactListHtml(); }
@@ -230,6 +232,8 @@ root.addEventListener('change', async (e) => {
   if (await dessertForPicked(id, e.target.value)) return;
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
+  // Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
+  if (id === 'cImportFile' && e.target.files?.[0]) { if (!canEdit()) return toast(VIEW_ONLY); return collImportText(await e.target.files[0].text()); }
   if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }

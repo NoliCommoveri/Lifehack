@@ -32,8 +32,10 @@ test('The first time: the starting tags and the Book Nooks Kit bucket (Jen, Nov 
   reset();
   coll.collHtml(); await tick(); await tick();
   assert.ok(st.cTags.some((t) => t.data.name === 'Book Nook'));
-  assert.deepEqual(st.cBuckets.map((b) => [b.data.name, b.data.kind]), [['Book Nooks', 'kit']]);
+  // Books, Movies and Games (Jen, Dec 2) come right after, once.
+  assert.deepEqual(st.cBuckets.map((b) => [b.data.name, b.data.kind]), [['Book Nooks', 'kit'], ['Books', 'book'], ['Movies', 'movie'], ['Games', 'game']]);
   assert.equal(st.settings.collectionStarted, true);
+  assert.equal(st.settings.collectionTypes, true);
   const h = coll.collHtml();
   assert.match(h, /id="cSearch"[\s\S]*data-act="cBucket" data-id="cbucket-book-nooks"[\s\S]*Book Nooks[\s\S]*New bucket[\s\S]*Add something[\s\S]*Tags/);
   // Not again, even after she deletes them all.

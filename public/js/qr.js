@@ -1,5 +1,6 @@
 // QR codes: drawn with the vendored qrcode-generator (public/vendor/qrcode.js, MIT),
-// read with Chrome's built-in BarcodeDetector and the camera. Nothing leaves the phone.
+// read with the camera and Chrome's built-in BarcodeDetector, or the reader Lifehack carries
+// (vendor/zxing) on a phone without one. Nothing leaves the phone.
 
 // A QR code as inline SVG. Dark squares on white, with the quiet border scanners need.
 export function qrSvg(text, label = 'QR code') {
@@ -16,17 +17,30 @@ export const canScan = () => 'BarcodeDetector' in globalThis && !!navigator.medi
 
 // Book and product barcodes (My Collection, session 5): ISBN-13 is an EAN-13.
 export const BARCODES = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-// Whether this phone's camera can read book and product barcodes (Chrome on her Samsung can;
-// Safari on an iPhone can't, so My Collection's Scan opens the typing box there).
+// Whether this phone's camera can read book and product barcodes. Any phone with a camera can:
+// one without Chrome's own barcode reader (her Samsung, Jen, Dec 2: Scan only showed the typing
+// box) uses the reader Lifehack carries (vendor/zxing), loaded the first time she taps Scan.
 export async function canScanBarcodes() {
-  if (!canScan()) return false;
-  try { const f = await globalThis.BarcodeDetector.getSupportedFormats(); return f.includes('ean_13'); } catch { return false; }
+  return !!navigator.mediaDevices?.getUserMedia;
+}
+// The phone's own barcode reader when it reads these formats, or else Lifehack's own.
+let carried = null;
+export async function barcodeReader(formats) {
+  if ('BarcodeDetector' in globalThis) {
+    try { const f = await globalThis.BarcodeDetector.getSupportedFormats(); if (formats.every((x) => f.includes(x))) return new globalThis.BarcodeDetector({ formats }); } catch { /* use Lifehack's own */ }
+  }
+  carried ||= import(new URL('../vendor/zxing/barcode-detector.js', import.meta.url).href).then((m) => {
+    const wasm = new URL('../vendor/zxing/zxing_reader.wasm', import.meta.url).href;
+    m.setZXingModuleOverrides({ locateFile: (path, prefix) => (path.endsWith('.wasm') ? wasm : prefix + path) });
+    return m;
+  });
+  return new (await carried).BarcodeDetector({ formats });
 }
 
 // Opens the back camera full screen until a QR code is seen. Resolves with its text,
 // or null if she taps Cancel.
 export async function scanQr(prompt = 'Point the camera at the QR code.', formats = ['qr_code']) {
-  const detector = new globalThis.BarcodeDetector({ formats });
+  const detector = await barcodeReader(formats);
   const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
   const box = document.createElement('div');
   box.className = 'scanner';
