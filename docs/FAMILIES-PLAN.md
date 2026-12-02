@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 2): "Find a way to relate contacts to each other. You've got birthdays for contacts, you can calculate which are kids (we have nine kids between my sister and I) or add a kid/adult flag on contacts. This will be important for her to be able to see things against my family vs Ashley's family." And: "Add a relationship flag to person contacts too, for her. Like her contact for Jen should have relationship daughter, not just have it in name."
 
-**Planned only; nothing built yet.** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, everything can be changed or removed.
+**Jen answered the questions Dec 2 (below) and picked this as the next build. Two sessions: F1 (built Dec 2, version 0.52.0) and F2 (next).** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, everything can be changed or removed.
 
 ## What she'll be able to do
 
@@ -26,10 +26,32 @@ Jen's asks (Dec 2): "Find a way to relate contacts to each other. You've got bir
 - Shared costs gain `{ family: familyId }` on a share, and `kidShare` (1, 0.5 or 0) on a split by people. Older shared costs read as they are.
 - No Worker change, no migration.
 
-## Questions for Jen
+## Jen's answers (Dec 2)
 
-1. **Kid until what age?** 18 (planned), or a different age (restaurants often charge kids prices only to 12)? It can be different for prices than for "kid" on Contacts.
-2. **Families: one level or two?** "Jen's family" holding Jen, her husband and kids (planned), or should Mom's whole family be the top with Jen's and Ashley's under it?
-3. **Relationships her way or the family's?** The relationship is always **to Mom** (Jen is Daughter, Jen's kids are Grandchildren) (planned). Should each family also show "Jen's son" and so on?
-4. **Split by family:** when a hotel is split by family, does each family pay the same (planned as the first choice), or by how many people are in it?
-5. **Order:** this before or after Find places with AI? It changes shared costs, so it fits best right after them (planned: next).
+1. **Kid until what age?** Under 18 on the day that matters (today on Contacts; the Feast's first day on a Feast cost). A place's kid price is still whatever she types.
+2. **Families: one level or two?** One level: "Jen's family", "Ashley's family", each with its people. A person is in one family at most.
+3. **Relationships:** always to Mom (Jen is Daughter, Jen's kids are Grandson or Granddaughter).
+4. **Split by family:** both. **Split evenly** gives each line (her, each family, each person) the same share; **Split by people** counts heads, with kids as **Full**, **Half** or **Free**, picked per cost.
+5. **Order:** families next, before Find places with AI and services.
+
+## Sessions
+
+| Session | She'll be able to |
+| --- | --- |
+| **F1** (version 0.52.0) | Contacts: a person's **relationship to you** (from the list or her own words), **Kid or adult?** (or the age from their birthday, which wins), and which **family** they're in. Contacts → People shows each family as a group ("Jen's family · 2 adults, 5 kids"), then everyone else. **Make a family** (name, who's in it, a note, and **Add someone new** right there), change it or remove it. Feast **Shared costs**: **Split with** a whole family as one line; **Split evenly**, **Split by people** (kids Full, Half or Free) or **Different amounts**; "Ashley's family owes $650" with **Paid me back** as for anyone. |
+| **F2** | Places to eat and things to do: **Going:** a family, and "About $112 for Ashley's family (2 adults, 4 kids)" from the adult and kid prices, with sorting by it; families and their people as chips in **Who ate what** and **Friends going**; a birthday's line says "Ashley's family". |
+
+## F1 as built (Dec 2, version 0.52.0)
+
+- **The Contacts screens are now one shared file** for the app and the prototype (`screens/contactview.js`), so they can't drift: the list, a contact's page, the form, and the family pages. Where the two had differed, the app's version was kept (the full address with street, city, state and zip; up to 3 website links; Change and Delete one under the other; Find someone once she has more than 6 contacts).
+- A person's line under the name: their relationship and kid or adult ("Daughter · Adult", "Grandson · Kid, 9"), or "Person" when neither is set.
+- Someone with no birthday and no Kid or adult choice counts as an adult in a split by people, and the family line counts them as "1 not set".
+- A family's people show adults A to Z, then kids oldest first, then anyone not set.
+- Contacts' kinds that aren't people (doctors, pharmacies, businesses) have no relationship or family.
+- Checked side by side with the prototype (`tools/side-by-side.cjs`): 231 checks, no differences, including Contacts, a family, its form, the contact form and shared costs split by family.
+- Removing a contact takes them out of their family; Undo puts them back in it. Removing a family leaves its people as they are, with Undo.
+- Shared costs: a family's share is one line keyed to the family (`f:<id>`), so its payback is one tap. A split by people keeps each line's adults and kids on the record ("Ashley's family · 2 adults, 4 kids"), so changing a family later doesn't change an old split.
+- **I'll cover it** (Jen, Dec 2): on **Paid me back** for any line, a family's or one person's: "Paying it yourself? Then Jen's family won't owe you $900 any more." with **I'll cover it**. The line then reads "You're covering $900 for Jen's family · You won't wait for it back" with **They'll pay me back** to undo it. It's a payback record with `to: 'covered'`: no longer owed, no money moves, and it never counts as second tithe paid back. A cost settled this way folds under All paid back with the rest.
+- **Just some of them** (Jen, Dec 2): on a family's Paid me back, a chip per person with their part of the family's share ("Emma $150", by people at the split's kid share, or everyone the same on an even split) and **I'll cover $300 for Emma and Noah**. The rest of the family still owes theirs ("Jen's family owes $600"); people already covered aren't offered again. The record keeps `members` and `names`.
+- **Paid for her: a gift, or I'll pay them back** (Jen, Dec 2): each thing someone paid for her is **A gift** unless she picks **I'll pay them back** on the Shared costs list (not on the form). Then "You owe Jen $64" with **Paid them back** (when, and whether it came from her second tithe, which saves a Feast expense through Tithes), and "You owe: $64 · Jen $64" above the list. **Not paid back yet** undoes it (and its second tithe expense). Gifts gain `repay: true` and `paid: { on, titheExpense }`.
+- Records: contacts gain `relation` and `kidAdult`; a new `families` table `{ name, members: [contactId], note }`; shared costs gain `split: 'even' | 'people' | 'amounts'` and `kidShare` (1, 0.5 or 0), with each share's `adults` and `kids` on a split by people. No Worker change, no migration.
