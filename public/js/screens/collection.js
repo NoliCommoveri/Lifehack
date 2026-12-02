@@ -123,7 +123,7 @@ export function bucketHtml() {
   </main>`;
 }
 // A to Z with letters and Jump to, copies on one row, and Animated or Live action on Movies (Jen, Dec 2).
-const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
+const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: v.b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
 export const bucketListNow = () => { const b = bucket(); return b ? bucketListHtml(bucketView(b)) : ''; };
 
 // Add or change an item.
@@ -240,8 +240,10 @@ export function tagsHtml() {
 export function printHtml() {
   const b = bucket();
   if (!b) return '<main class="screen"><button class="btn2" data-act="go" data-to="coll">Back</button></main>';
-  const v = bucketView(b);
-  const head = [b.data.name, v.notDone ? 'Not done yet' : '', v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
+  // What she's looking at: Not done yet, her search, and the Movies or Games filters (Jen, Dec 2).
+  const v = bucketView(b), f = { anim: st.cAnim, gameKind: st.cGameKind, console: st.cConsole };
+  v.list = c.bucketFilter(v.list, b.data.kind, f);
+  const head = [b.data.name, v.notDone ? 'Not done yet' : '', ...c.filterWords(b.data.kind, f), v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
   return `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(today()))}</div>
@@ -431,6 +433,9 @@ export async function collAction(act, b) {
   switch (act) {
     case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; set({ screen: 'collBucket', msg: '' }); return true;
     case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
+    // Games: What kind?, then Which console? for video games (Jen, Dec 2).
+    case 'cGameShow': st.cGameKind = d.v || ''; st.cConsole = ''; render(); return true;
+    case 'cConsoleShow': st.cConsole = d.v || ''; render(); return true;
     case 'cJump': cvJump(d.v); return true;
     case 'cCopy': {
       keepItem();

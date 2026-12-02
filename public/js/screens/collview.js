@@ -224,16 +224,27 @@ export const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) =
 // rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
 // search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
 // list once she's marked any.
-export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null } = {}) {
-  const filt = anim && list.some((i) => typeof i.data.animated === 'boolean')
-    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '';
-  const shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null, game = null } = {}) {
+  const filt = (anim && list.some((i) => typeof i.data.animated === 'boolean')
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '') + (game ? cvGameChips(list, game) : '');
+  let shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+  if (game) shown = ccol.gameFilter(shown, game);
   if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
   const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
   if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
   const parts = ccol.byLetter(groups);
   return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
     ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
+}
+// Games: What kind? (only the kinds in the list) and, once she picks Video game, Which console?,
+// with short names (PS5) (Jen, Dec 2). game: { kind, console }.
+export function cvGameChips(list, game) {
+  const kinds = ccol.gameKindsIn(list);
+  if (!kinds.length) return '';
+  const kind = kinds.includes(game.kind) ? game.kind : '';
+  const consoles = kind === 'Video game' ? ccol.consolesIn(list) : [];
+  return `<div class="chips">${[['', 'All'], ...kinds.map((k) => [k, k])].map(([v, w]) => `<button class="chip" data-act="cGameShow" data-v="${escV(v)}" aria-pressed="${kind === v}">${escV(w)}</button>`).join('')}</div>
+    ${consoles.length > 1 ? `<div class="chips">${[['', 'All consoles'], ...consoles.map((x) => [x, ccol.shortConsole(x)])].map(([v, w]) => `<button class="chip" data-act="cConsoleShow" data-v="${escV(v)}" aria-pressed="${(game.console || '') === v}">${escV(w)}</button>`).join('')}</div>` : ''}`;
 }
 // Where Jump to goes: a letter's part, or the top of the list.
 export function cvJump(v) {

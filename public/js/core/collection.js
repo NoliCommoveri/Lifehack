@@ -74,6 +74,9 @@ export function videoGame(d) {
   const m = d?.gameKind === 'Other' && /^Video game(?: · (.+))?$/.exec(String(d.category || '').trim());
   return m ? { gameKind: 'Video game', format: d.format || m[1] || '', category: '' } : null;
 }
+// Short console names for lists and search (Jen, Dec 2: "like PS5"); the item page and print say them in full.
+export const SHORT_CONSOLES = { 'PlayStation 5': 'PS5', 'PlayStation 4': 'PS4', 'PlayStation 3': 'PS3', 'PlayStation 2': 'PS2', PlayStation: 'PS1', 'Nintendo Switch': 'Switch', 'Nintendo DS': 'DS' };
+export const shortConsole = (s) => SHORT_CONSOLES[s] || s || '';
 export const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
@@ -87,7 +90,7 @@ export function detailLine(d) {
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
   // A video game says its console ("Video game · Wii") (Jen, Dec 2).
-  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', v.format].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
+  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -171,6 +174,33 @@ export function byLetter(groups) {
 }
 // A movie she marked Animated or Live action; filter: 'yes' | 'no' | '' (all).
 export const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => i.data.animated === true) : filter === 'no' ? list.filter((i) => i.data.animated === false) : list);
+
+// Games: What kind? and, for video games, Which console? (Jen, Dec 2), like Animated or Live action
+// on Movies. The kinds and consoles offered are only the ones in the list.
+const gameOf = (d) => videoGame(d) || d;
+const isGame = (i) => itemType(i.data) === 'game';
+export const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k));
+export function consolesIn(list) {
+  const have = new Set(list.filter((i) => isGame(i) && gameOf(i.data).gameKind === 'Video game').map((i) => gameOf(i.data).format).filter(Boolean));
+  return [...CONSOLES.filter((x) => have.has(x)), ...[...have].filter((x) => !CONSOLES.includes(x)).sort()];
+}
+export function gameFilter(list, { kind = '', console = '' } = {}) {
+  if (!kind) return list;
+  return list.filter((i) => { const g = gameOf(i.data); return isGame(i) && g.gameKind === kind && (kind !== 'Video game' || !console || g.format === console); });
+}
+// A bucket's list after the filters she picked: f = { anim, gameKind, console }. The print page
+// uses it too, so it prints what she's looking at.
+export function bucketFilter(list, bucketKind, f = {}) {
+  if (bucketKind === 'movie') return animatedFilter(list, f.anim || '');
+  if (bucketKind === 'game') return gameFilter(list, { kind: f.gameKind || '', console: f.console || '' });
+  return list;
+}
+// Those filters in words, for the print page's heading: "Animated", "Video game · PS2".
+export function filterWords(bucketKind, f = {}) {
+  if (bucketKind === 'movie') return f.anim === 'yes' ? ['Animated'] : f.anim === 'no' ? ['Live action'] : [];
+  if (bucketKind === 'game' && f.gameKind) return [f.gameKind, f.gameKind === 'Video game' && f.console ? shortConsole(f.console) : ''].filter(Boolean);
+  return [];
+}
 
 // ---- tags ----
 // A tag after any merges: the id it now counts as (a merge chain is followed, at most 10 steps).
