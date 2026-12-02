@@ -45,11 +45,11 @@ const TYPES = [
   { name: 'Errand', ic: 'cart', tint: 't-green', reasons: ['Pickup', 'Mail', 'Drop off'] },
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
-  { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
+  { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null, act: 'addBirthday' },
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
-  { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
-  { name: 'Car service', ic: 'car', tint: 't-green', reasons: null }, // Car (session C1)
-  { name: 'Big purchase', ic: 'washer', tint: 't-yellow', reasons: null }, // Big purchases (session C2)
+  { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null, act: 'cNew' }, // My Collection (session 4)
+  { name: 'Car service', ic: 'car', tint: 't-green', reasons: null, act: 'carAddService' }, // Car (session C1)
+  { name: 'Big purchase', ic: 'washer', tint: 't-yellow', reasons: null, act: 'buyAdd' }, // Big purchases (session C2)
 ];
 // Bible study: the books, chapters and next-chapter rule are the app's own (js/core/bible.js, built in).
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
@@ -81,6 +81,7 @@ const st = {
   // The install (Fix 16, 18): a new version waiting on Today, and Add to home screen.
   updateReady: true, onHome: false, installLater: false,
   screen: 'lock', locked: true,
+  lockAfter: LOCK_DEFAULT, // Settings → Lock Lifehack after (Jen, Dec 2)
   events: [
     { id: 'e1', date: '2026-12-08', time: '10:30', who: 'Dr. Patel', reason: 'Checkup', note: 'Bring my med list. Ask about my knee.', remind: '2 hours before', exp: [] },
     { id: 'e2', date: '2026-12-10', time: '09:00', who: 'Bug Busters', reason: 'Quarterly spray', repeat: 'Every 3 months', exp: [] },
@@ -908,7 +909,7 @@ S.add = () => {
   let body = '';
   const back = a.step > 0 && a.step < 5 ? `<button class="btn2" data-act="addBack">Back</button>` : '';
   if (a.step === 0) {
-    body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="addType" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
+    body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="${t.act || 'addType'}" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
   } else if (a.step === 1) {
     if (a.type === 'Reminder') {
       body = `<label class="stack"><span class="label">What is it?</span><input id="ownTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…"></label>
@@ -3509,6 +3510,8 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <section class="card stack"><p class="label">Home screen</p>${st.onHome ? '<div>Lifehack is on your home screen.</div><p class="small muted">It opens from there with one tap, even with no signal.</p>' : '<button class="btn2" data-act="installApp">Add to home screen</button><p class="small muted">Then Lifehack opens with one tap, even with no signal. (If Chrome doesn\'t offer it, this says: In Chrome, tap the three dots at the top right, then Add to home screen.)</p>'}</section>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
     <p class="small muted">What this phone sent and got while syncing, on Wi-Fi and mobile data together. Lifehack should use under 2 MB a month.</p></section>
+  <section class="card stack"><p class="label">Lock Lifehack after</p><div class="row">${LOCK_CHOICES.map(([v, w]) => `<button class="chip" data-act="lockAfter" data-v="${v}" aria-pressed="${st.lockAfter === v}">${w}</button>`).join('')}</div>
+    <p class="small muted">How long Lifehack stays open on this phone after you leave it. Lock Lifehack now locks it right away.</p></section>
   <section class="card stack"><p class="label">Safety</p>
     <button class="btn2" data-act="sheetTestOpen">Test my recovery sheet</button>
     <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
@@ -3641,7 +3644,16 @@ function render() {
   root.innerHTML = (S[st.screen] || S.today)() + (st.mustUpdate && st.screen !== 'updating' ? updatePopup() : '');
   if (st.undo) root.insertAdjacentHTML('beforeend', `<div class="undo" role="status"><span>${esc(st.undo.text)}</span><button data-act="undo">Undo</button></div>`);
   if (focusKey === 'pad') root.querySelector('[data-act="pad"]')?.focus({ preventScroll: true });
+  // Her phone's Back button (Jen, Dec 2), as the app: while she's in, one extra history step
+  // brings Back here; locked, it's taken away so Back leaves, as before.
+  if (st.screen === 'lock' || st.locked) { if (history.state?.lhBack) history.back(); }
+  else if (!history.state?.lhBack) history.pushState({ lhBack: 1 }, '');
 }
+window.addEventListener('popstate', () => {
+  if (st.screen === 'lock' || st.locked) return;
+  backTap(root, st.screen)?.click();
+  if (!history.state?.lhBack) history.pushState({ lhBack: 1 }, '');
+});
 
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
@@ -3695,6 +3707,7 @@ root.addEventListener('click', (e) => {
   if (collAct(d.act, d)) return;
   switch (d.act) {
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'lockAfter': st.lockAfter = lockChoice(d.v === 'day' ? 'day' : Number(d.v)); return render();
     case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
     case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
     case 'setupJoin': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
@@ -3897,7 +3910,7 @@ root.addEventListener('click', (e) => {
     case 'newContact': st.cEdit = null; st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
     case 'ckind': st.ckind = d.k; return render();
     case 'saveContact': return saveContact();
-    case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version and asks for your fingerprint.'); return go('lock', { locked: true, pinMode: false });
+    case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version, still open (Settings → Lock Lifehack after).'); return go('today', { locked: false, pinMode: false });
     case 'seeUpdate': return go(st.screen, { mustUpdate: true });
     case 'seeUpdating': return go('updating');
     case 'installApp': st.onHome = true; toast('Lifehack is on your home screen.'); return render();
@@ -3936,6 +3949,7 @@ root.addEventListener('click', (e) => {
     case 'receiptView': return go('receipt', { receiptOf: d.what });
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
     case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); if (v('prYear') && !/^\d{4}$/.test(v('prYear'))) return toast('Type the year, like 2019.'); if (v('prMonth') && !v('prYear')) return toast('Type the year too, or leave the month empty.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', where: v('prWhere') || '', when: v('prYear') ? v('prYear') + (v('prMonth') ? '-' + v('prMonth') : '') : '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
+    case 'addBirthday': st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); // Add's Birthday tile, as the app
     case 'addType': if (d.t === 'Birthday') { st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); } if (d.t === 'Something I bought') { collAct('cNew', {}); return; } if (d.t === 'Car service') { carAct('carAddService', {}, carIo); return; } if (d.t === 'Big purchase') { buyAct('buyAdd', {}, buyIo); return; } addTap(); a.type = d.t; a.step = 1; return render();
     case 'ownRepeat': addTap(); a.repeat = d.r; a.title = document.getElementById('ownTitle')?.value || a.title; return render();
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();

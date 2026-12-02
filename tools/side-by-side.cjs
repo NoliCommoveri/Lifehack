@@ -288,6 +288,23 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     console.log(ok ? '✓ Print this sheet: the same sheet, with Done' : `✗ Print this sheet\n   app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`); if (!ok) diffs++;
     await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
   await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings'; console.log(ok ? '✓ Done goes back to Settings' : `✗ Done: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
+  { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');
+    const cardSame = async (name, shot) => { const a = norm(await lockCard(app)), q = norm(await lockCard(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+      if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+    await cardSame('Settings: Lock Lifehack after, 1 hour to start');
+    await tap('[data-act="lockAfter"][data-v="day"]'); await cardSame('Settings: Lock Lifehack after, End of the day', 'lockafter');
+    await tap('[data-act="lockAfter"][data-v="60"]'); await cardSame('Settings: Lock Lifehack after, back to 1 hour');
+    const back = () => both(async (p) => { await p.evaluate(() => history.back()); });
+    const titles = async () => [(await snap(app)).title, (await snap(pr)).title];
+    await goWork('today'); const [todayTitle] = await titles(); await goWork('settings');
+    const backTo = async (name, want) => { await back(); const [a, q] = await titles(); checked++; const ok = a === want && q === want; console.log(ok ? `✓ ${name}` : `✗ ${name}: app "${a}" / prototype "${q}", wanted "${want}"`); if (!ok) diffs++; };
+    await backTo('Back from Settings: More', 'More');
+    await backTo('Back from More: Today', todayTitle);
+    await backTo('Back on Today: stays on Today, Lifehack still open', todayTitle);
+    await goWork('add'); await tap('[data-act="addType"]'); await back(); await check('Back partway through Add: the step before', { shot: 'addback' });
+    await backTo('Back on Add\'s first step: Today', todayTitle);
+    await goWork('settings'); }
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');

@@ -53,7 +53,8 @@ Jen went through every screen of the prototype next to the app and picked which 
 ### Phase 0 (foundations)
 
 - Setup on her phone: a 6-digit PIN, then fingerprint unlock (passkey + PRF), then a printable recovery sheet (13 groups of 4 characters, plus a QR code of the same key).
-- Lock screen: fingerprint, PIN (with the wait after 5 wrong tries), or the recovery sheet. Locks after 5 minutes in the background.
+- Lock screen: fingerprint, PIN (with the wait after 5 wrong tries), or the recovery sheet. Stays open after she leaves it, for as long as she picks in Settings → Lock Lifehack after (5 min, 30 min, 1 hour to start, 4 hours, or End of the day), even when her phone closes Lifehack in the background or it updates. Lock Lifehack now locks it right away.
+- Her phone's Back button goes back a screen inside Lifehack (the step before, partway through Add). On Today it does nothing, so Lifehack never closes by accident.
 - Everything saved on the phone is encrypted (AES-GCM, WebCrypto). Only a date index stays plain, and it never leaves the phone.
 - Today: Friday stop time from sunset at home (Ooltewah, TN 37363 by default) minus her buffer.
 - More → Settings: pay schedule, home location, sunset buffer, phones and tablets, reminders, data use, test my recovery sheet, print a new recovery sheet, phone check, lock now.

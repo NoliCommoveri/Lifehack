@@ -130,3 +130,31 @@ export async function addFingerprint(ring, userName) {
   await setMeta('prf', true);
   return true;
 }
+
+// ---------- staying open (Jen, Dec 2) ----------
+// Her phone closes Lifehack in the background when she opens the camera or another app. So that
+// doesn't mean unlocking again, each unlock keeps a pass on this phone: her unlock key, locked
+// with a key that can't be read out of the browser (crypto.newStayKey), and when she last left.
+// Opening again before "Lock Lifehack after" runs out (leaving.js) opens without her PIN or
+// fingerprint. Locking, by the time running out or Lock Lifehack now, throws the pass away.
+export async function keepOpen(ring, { now, today }) {
+  const version = (await getMeta('unlockVersion')) || 1;
+  const key = asRing(ring).keys.get(version);
+  if (!key) return;
+  const stayKey = await c.newStayKey();
+  await setMeta('stay', { stayKey, wrap: await c.wrapHouseholdKey(stayKey, key, 'stay'), version, leftAt: now, leftDay: today });
+}
+// She's leaving (or still here): the time runs from now.
+export async function stillHere({ now, today }) {
+  const s = await getMeta('stay');
+  if (s) await setMeta('stay', { ...s, leftAt: now, leftDay: today });
+}
+export const dropStay = () => db.meta.delete('stay');
+// Opening again: every key, if the pass is still good; otherwise null (the lock screen).
+export async function reopen({ now, today, after, lockDue }) {
+  const s = await getMeta('stay');
+  if (!s) return null;
+  if (lockDue({ after, leftAt: s.leftAt, leftDay: s.leftDay, now, today })) { await dropStay(); return null; }
+  try { return await ringFromMeta(await c.unwrapHouseholdKey(s.stayKey, s.wrap, 'stay'), s.version); }
+  catch { await dropStay(); return null; }
+}

@@ -35,10 +35,12 @@ import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
 import { section as install } from './screens/install.js';
 import { updateBlocks } from './screens/install.js';
-import { router, st, root, set, toast, canEdit, VIEW_ONLY, LOCK_AFTER_MS, render } from './screens/ui.js';
+import { router, st, root, set, toast, canEdit, VIEW_ONLY, render, today as todayIso } from './screens/ui.js';
+import { backTap, lockDue } from './core/leaving.js';
+import { stillHere } from './core/unlock.js';
 import * as store from './core/store.js';
 import { logProblem } from './screens/settings.js';
-import { syncNow, lockNow, start } from './screens/session.js';
+import { syncNow, lockNow, start, holdBack } from './screens/session.js';
 import { breaksOn, saveWork, setBreak, shiftOn } from './screens/work.js';
 import { afterAt } from './core/work.js';
 import { setDraftField, contactListHtml, pickContact } from './screens/contacts.js';
@@ -97,13 +99,23 @@ root.addEventListener('click', async (e) => {
 // ---------- what runs when the page opens ----------
 window.addEventListener('error', (e) => logProblem(e.message));
 window.addEventListener('unhandledrejection', (e) => logProblem(e.reason?.message || String(e.reason)));
-let hiddenAt = 0;
+// Leaving and coming back: Lifehack locks once she's been away longer than her Lock Lifehack after
+// choice (Settings). The time she left is kept on the phone too, in case the phone closes
+// Lifehack meanwhile (unlock.js, staying open).
+let left = { leftAt: Date.now(), leftDay: '' };
+const noteHere = () => { left = { leftAt: Date.now(), leftDay: todayIso() }; if (store.isUnlocked()) stillHere({ now: left.leftAt, today: left.leftDay }).catch(() => {}); };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); syncNow(); return; } // upload when hidden (Fix 5)
-  if (store.isUnlocked() && Date.now() - hiddenAt > LOCK_AFTER_MS) lockNow();
+  if (document.hidden) { noteHere(); syncNow(); return; } // upload when hidden (Fix 5)
+  if (store.isUnlocked() && left.leftDay && lockDue({ after: st.lockAfter, ...left, now: Date.now(), today: todayIso() })) lockNow();
 });
 // While she's using it, sync once a minute too, so her other phones keep up.
-setInterval(() => { if (!document.hidden) syncNow(); }, 60 * 1000);
+setInterval(() => { if (!document.hidden) { syncNow(); noteHere(); } }, 60 * 1000);
+// Her phone's Back button (Jen, Dec 2): back a screen, never out of Lifehack from Today.
+window.addEventListener('popstate', () => {
+  if (!store.isUnlocked()) return; // locked: Back closes Lifehack, as before
+  backTap(root, st.screen)?.click();
+  holdBack();
+});
 // Breaks and lunch (Work → Breaks and lunch): drag one along the bar (5-minute steps). Only that
 // day changes; a day she hasn't changed uses the day before's.
 let drag = null;

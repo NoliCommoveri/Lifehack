@@ -121,6 +121,9 @@ export async function prfWrappingKey(prfOutput) {
 
 export const wrapHouseholdKey = (wrappingKey, key, label) => wrapWith(wrappingKey, key, label);
 export const unwrapHouseholdKey = (wrappingKey, blob, label) => unwrapWith(wrappingKey, blob, label);
+// Staying open (Jen, Dec 2): a key made fresh at each unlock that can't be read out of this
+// phone's browser, to keep her unlock key between openings while Lifehack stays open.
+export const newStayKey = () => subtle.generateKey(AES, false, ['wrapKey', 'unwrapKey']);
 
 // ---------- recovery key (Fix 1) ----------
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
