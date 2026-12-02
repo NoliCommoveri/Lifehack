@@ -583,10 +583,11 @@ Object.assign(st, {
   feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida' } }],
   feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
   feastPlaces: [
-    { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
-    { id: 'fp2', data: { year: 2026, kind: 'eat', name: 'Pineapple Willy’s', where: 'On the pier', link: '', note: '', day: '2026-09-30', went: '' } },
-    { id: 'fp3', data: { year: 2026, kind: 'do', name: 'Dino Mini Golf', where: 'Thomas Dr', link: '', note: 'With Jen.', day: '2026-09-29', went: '2026-09-29' } },
-    { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', where: '', link: '', note: '', day: '', went: '' } },
+    { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', cat: 'Seafood', costAdult: 28, costKid: 12, items: [{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }], starsThem: 4.6, starsUs: 5, ate: [{ who: 'Me', what: 'Prime rib' }, { who: 'Jen', what: 'Fish tacos' }], where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
+    { id: 'fp2', data: { year: 2026, kind: 'eat', name: 'Pineapple Willy’s', cat: 'Bar and grill', costAdult: 22, costKid: 10, items: [{ name: 'Painkiller', days: [] }], starsThem: 4.2, starsUs: null, ate: [], where: 'On the pier', link: '', note: '', day: '2026-09-30', went: '' } },
+    { id: 'fp5', data: { year: 2026, kind: 'eat', name: 'Sunrise Café', cat: 'Breakfast', costAdult: 14, costKid: 8, items: [], starsThem: 4.4, starsUs: 4, ate: [{ who: 'Me', what: 'Pecan pancakes' }], where: 'Thomas Dr', link: '', note: '', day: '', went: '2026-09-27' } },
+    { id: 'fp3', data: { year: 2026, kind: 'do', name: 'Dino Mini Golf', cat: 'Outdoors', costAdult: 12, costKid: 10, items: [], starsThem: 4.5, starsUs: 5, ate: [], where: 'Thomas Dr', link: '', note: 'With Jen.', day: '2026-09-29', went: '2026-09-29' } },
+    { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', cat: 'Outdoors', costAdult: 30, costKid: 18, items: [{ name: 'Dolphin watch', days: [2, 4] }], starsThem: 4.8, starsUs: null, ate: [], where: '', link: '', note: '', day: '', went: '' } },
   ],
   feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
 });

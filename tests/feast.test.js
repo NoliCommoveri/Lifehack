@@ -109,3 +109,42 @@ test('a helper phone that\'s only looking sees the trip but can\'t change it', (
   assert.doesNotMatch(view.staysHtml(feast.feastIo), /fStayNew|fStayOpen/);
   assert.ok(feast.section.edits.includes('fStaySave'));
 });
+
+// ---- Places to eat and things to do (Jen, Dec 2): cuisine or category, costs, stars, menu items
+// with their days, who ate what, and finding a place by them ----
+test('a place: cuisine, costs, stars and menu items are cleaned; who ate what only once they went', () => {
+  const r = fc.cleanPlace({ name: 'Crab Shack', cat: ' Seafood ', costAdult: '$28', costKid: '12.5', starsThem: '4.63', starsUs: 5,
+    items: [{ name: ' Prime  rib ', days: [6, 5, 5, 9] }, { name: '' }, { name: 'Painkiller', days: [0, 1, 2, 3, 4, 5, 6] }], ate: [{ who: 'Me', what: 'Prime rib' }, { who: '', what: '' }] }, 2027, '2026-12-02').data;
+  assert.deepEqual([r.cat, r.costAdult, r.costKid, r.starsThem, r.starsUs], ['Seafood', 28, 12.5, 4.6, 5]);
+  assert.deepEqual(r.items, [{ name: 'Prime rib', days: [5, 6] }, { name: 'Painkiller', days: [] }]);
+  assert.deepEqual(r.ate, [], 'not been yet: no who ate what');
+  assert.deepEqual(fc.cleanPlace({ name: 'X', went: '2026-12-01', ate: [{ who: 'Jen', what: 'Fish tacos' }, { who: ' ', what: '' }] }, 2027, '2026-12-02').data.ate, [{ who: 'Jen', what: 'Fish tacos' }]);
+  assert.deepEqual(fc.cleanPlace({ name: 'X', kind: 'do', went: '2026-12-01', ate: [{ who: 'Jen', what: 'x' }] }, 2027, '2026-12-02').data.ate, []);
+  assert.match(fc.cleanPlace({ name: 'X', costKid: 'abc' }, 2027, '2026-12-02').error, /like 12/);
+  const none = fc.cleanPlace({ name: 'X' }, 2027, '2026-12-02').data;
+  assert.deepEqual([none.cat, none.costAdult, none.costKid, none.starsThem, none.starsUs, none.items], ['', null, null, null, null, []]);
+  assert.equal(fc.placeLine({ cat: 'Seafood', starsThem: 4.6, starsUs: 5, costAdult: 28, costKid: 12.5, where: 'Pier' }), 'Seafood · Others 4.6★ · Us 5★ · About $28 adult, $12.50 kid · Pier');
+  assert.equal(fc.costText({ costKid: 8 }), 'About $8 kid');
+  assert.equal(fc.itemsLine([{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }]), 'Painkiller (every day) · Prime rib (Fri, Sat)');
+  assert.equal(fc.ateLine([{ who: 'Me', what: 'Prime rib' }, { who: 'Jen', what: '' }]), 'Me: Prime rib · Jen');
+});
+
+test('finding a place: by menu item, the day it is served, cuisine; sorting by cost and stars', () => {
+  const r = (id, data) => ({ id, data: { kind: 'eat', day: '', ...data } });
+  const list = [r('a', { name: 'Crab Shack', cat: 'Seafood', costAdult: 28, starsUs: 5, items: [{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }] }),
+    r('b', { name: 'Willy’s', cat: 'Bar and grill', costAdult: 22, starsThem: 4.2, items: [{ name: 'painkiller', days: [] }] }),
+    r('c', { name: 'Sunrise', cat: 'Breakfast', costKid: 8, items: [] }), r('d', { name: 'Zed', items: [] })];
+  assert.deepEqual(fc.placeFilters(list), { items: ['Painkiller', 'Prime rib'], cats: ['Bar and grill', 'Breakfast', 'Seafood'] });
+  const ids = (l) => l.map((x) => x.id);
+  assert.deepEqual(ids(fc.filterPlaces(list, { item: 'PAINKILLER' })), ['a', 'b']);
+  assert.deepEqual(ids(fc.filterPlaces(list, { item: 'Prime rib', day: '5' })), ['a']);
+  assert.deepEqual(ids(fc.filterPlaces(list, { item: 'Prime rib', day: '1' })), []);
+  assert.deepEqual(ids(fc.filterPlaces(list, { day: '1' })), ['a', 'b'], 'a weekday alone: something they want is served that day');
+  assert.deepEqual(ids(fc.filterPlaces(list, { cat: 'breakfast' })), ['c']);
+  assert.deepEqual(ids(fc.filterPlaces(list, {})), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(fc.matchingItems(list[0].data, { day: '1' }).map((x) => x.name), ['Painkiller']);
+  assert.deepEqual(ids(fc.sortPlaces(list, 'cost')), ['c', 'b', 'a', 'd']);
+  assert.deepEqual(ids(fc.sortPlaces(list, 'stars')), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(fc.catChoices(list.map((x) => ({ ...x, data: { ...x.data } })), 'eat').slice(0, 4), ['Bar and grill', 'Breakfast', 'Seafood', 'Steakhouse']);
+  assert.deepEqual(fc.itemChoices(list, 'eat', [{ name: 'painkiller' }]), ['Prime rib']);
+});

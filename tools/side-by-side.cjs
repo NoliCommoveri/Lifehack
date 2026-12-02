@@ -418,6 +418,21 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     { const t = (p) => p.evaluate(() => document.querySelector('.evrow[data-act="fStays"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q && a.includes('Check in: Chateau on the Lake'); console.log(ok ? `✓ Calendar 10/16/2027: "${a}"` : `✗ Calendar's check in row: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('holy'); await tap('[data-act="feastPast"]'); await check('Past Feasts: 2026, and Add an earlier Feast', { shot: 'feast-past' });
     await tap('[data-act="feastOpen"][data-y="2026"]'); await tap('[data-act="fStays"]'); await check('Feast 2026: Hampton Inn with Directions and Call', { shot: 'feast-2026stay' });
+    // Cuisine or category, cost for an adult and a kid, and menu items with their days (Jen, Dec 2)
+    await goWork('feast'); await tap('[data-act="fEat"]'); await tap('[data-act="fWentFold"]'); await check('Places to eat 2026: cuisine, cost, menu items, and the finder', { shot: 'feast-eat-find' });
+    await tap('[data-act="fFilter"][data-i="item"][data-v="Painkiller"]'); await check('Menu item: Painkiller');
+    await tap('[data-act="fFilter"][data-i="item"][data-v="Prime rib"]'); await tap('[data-act="fFilter"][data-i="day"][data-v="5"]'); await check('Prime rib on Fridays: The Crab Shack', { shot: 'feast-eat-primerib' });
+    await tap('[data-act="fFilter"][data-i="day"][data-v="1"]'); await check('Prime rib on Mondays: none match');
+    await tap('[data-act="fFilterClear"]'); await tap('[data-act="fSort"][data-v="cost"]'); await check('Sorted by cost');
+    await tap('[data-act="fSort"][data-v="stars"]'); await check('Sorted by stars');
+    await tap('[data-act="fFilter"][data-i="cat"][data-v="Breakfast"]'); await check('Cuisine: Breakfast');
+    await tap('[data-act="fFilterClear"]'); await tap('[data-act="fPlaceOpen"][data-id="fp1"]'); await check('The Crab Shack: cuisine, costs and its menu items with their days', { shot: 'feast-placeform-items' });
+    await tap('[data-act="fItemAdd"]'); await fill('[data-ff="itemName"][data-i="2"]', 'Key lime pie'); await tap('[data-act="fItemDay"][data-i="2"][data-v="0"]'); await tap('[data-act="fItemDay"][data-i="2"][data-v="3"]'); await check('A new menu item served Sun, Wed');
+    await tap('[data-act="fStarsUs"][data-v="4"]'); await tap('[data-act="fStarsThem"][data-v="4"]'); await check('Stars: what we thought 4, others 4', { shot: 'feast-stars' });
+    await tap('[data-act="fAteAdd"][data-v=""]'); await fill('[data-ff="ateWho"][data-i="2"]', 'Mom’s sister'); await fill('[data-ff="ateWhat"][data-i="2"]', 'Grouper sandwich'); await check('Who ate what: a third row', { shot: 'feast-ate' });
+    await tap('[data-act="fPlaceCat"][data-v="Breakfast"]'); await fill('[data-ff="costKid"]', 'abc'); await tap('[data-act="fPlaceSave"]'); await check('A kid’s cost that isn’t dollars asks again');
+    await fill('[data-ff="costKid"]', '11'); await tap('[data-act="fPlaceSave"]'); await check('Saved The Crab Shack', { toast: true });
+    await goWork('feast'); await tap('[data-act="fDo"]'); await check('Things to do 2026: category, cost and Dolphin watch on Tue, Thu');
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

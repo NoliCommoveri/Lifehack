@@ -1,6 +1,6 @@
 # Holy Days: the Feast trip (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0). H2 planned Dec 2 (see "H2 in detail"), to be version 0.50.0. H3 not built yet.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
+Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0). More for places to eat and things to do built Dec 2 (version 0.50.0, see "Places to eat and things to do, more"). Find places with AI planned Dec 2 (see that section), to be version 0.51.0. H2 planned Dec 2 (see "H2 in detail"), to be version 0.52.0. H3 not built yet.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
 
 Feast **money** stays where it is, in Tithes (the Feast plan, second tithe expenses, Second tithe left at the Feast). This plan adds everything else about the trip.
 
@@ -105,6 +105,7 @@ Encrypted and synced, one record per item so two phones never clash: `feastTrip`
 | --- | --- | --- |
 | **H1** (built, 0.49.0) | Open **Holy Days** on More, see this year's holy days, and plan her Feast trip: a typed site, where she's staying (and on her calendar if she likes), places to eat and things to do with **We went**, and friends going. See past years. | Links with Tithes' Feast plan |
 | **H2** (planned Dec 2, see "H2 in detail") | Keep shared costs: what Jen and her sister owe her, **Paid me back** with the second-tithe choice, and what they paid for her. | Uses the second tithe expense and cash envelope from Tithes |
+| **Find places with AI** (Jen, Dec 2; planned, see that section) | Type what they're after ("restaurants with painkillers") and get places near her Feast site with most things filled in, clean food only. | The Worker's first Haiku web search for the Feast; H3 reuses it |
 | **H3** | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0011`, the Worker's Haiku check, `/ops` line |
 
 Nothing for Jen to do but merge each pull request: the migration applies itself, and the AI secret is already there for groceries.
@@ -116,9 +117,49 @@ Nothing for Jen to do but merge each pull request: the migration applies itself,
 - Records: `feast_trips` (id `feasttrip-<year>`, so two phones make the same one), `feast_stays`, `feast_places`, `feast_friends`. Screens shared by the app and the prototype in `screens/feastview.js`, rules in `core/feast.js`.
 - The site is typed for now; H3 brings COGWA's list.
 
+## Places to eat and things to do, more (built Dec 2, version 0.50.0)
+
+Jen's asks (Dec 2): "Cuisine or category (like breakfast or Thai or outdoors), estimated cost adult, estimated cost kid, and a menu item list of things there we want. She likes to know which restaurants have painkillers; I try to find one place with prime rib. So menu items with the days of the week it's served so we can sort or filter on it." Then: "a ratings star system, one for how others rated it, one for what we thought. And a list after we go of who ate what."
+
+- **The form:** **Cuisine** (eat) or **Category** (do), typed or picked from chips (ones she's used, then examples: Breakfast, Seafood, Steakhouse, Mexican, Thai, Italian, BBQ; Outdoors, Beach, Indoors, Shopping, Shows). **About how much each?** with **Adult** and **Kid**. **How others rated it** and **What we thought**, five stars each (tap the same star again to clear). **Menu items we want** (eat) or **Things there we want** (do): each a name and **Served on** (**Every day**, or any of Sun to Sat), up to 20, with names from her other places offered as chips so the same thing is spelled the same. Once **We went** is picked on a place to eat, **Who ate what**: a Who and a What per row, with **Me**, her friends going and names she's used offered as chips.
+- **The list:** each place's line has its cuisine, stars ("Others 4.6★ · Us 5★") and cost ("About $28 adult, $12 kid"); under it the menu items ("Prime rib (Fri, Sat)"), and for ones they went to, who ate what. Above the list: **Menu item** chips, **Served on** a weekday, **Cuisine** chips, and **Sort by** Day planned, Name, Cost (cheapest first) or Stars (theirs, then others'). "Showing 1 of 3" and **Show all** while anything is picked. A weekday alone shows places with something they want served that day.
+- **Records:** `feast_places` gains `cat`, `costAdult`, `costKid`, `items` `[{ name, days }]`, `starsThem` (to the tenth, as review sites show it), `starsUs` (whole stars) and `ate` `[{ who, what }]` (only once they went; never on things to do). Older places read as empty. No Worker change, no migration.
+- Checked side by side with the prototype: 176 checks, no differences.
+
+## Find places with AI (planned Dec 2, version 0.51.0)
+
+Jen (Dec 2): "I def want to bring an AI search in where we can list the things we want to do and eat. Like hit a button searching for 'restaurants with painkillers' and get most of that stuff filled in." And: "We also don't eat pork or shellfish. So when we do the search it needs to be looking for available clean food options, like turkey or beef bacon on breakfast foods."
+
+**What she'll be able to do**
+
+- On **Places to eat** and **Things to do**, a **Find with AI** button. She types what they're after ("restaurants with painkillers", "prime rib on Friday", "breakfast with turkey bacon", "dolphin cruise") and taps **Search**. It searches near the Feast site (or a place she types, if no site yet).
+- Back come up to 6 places, each a card with what it found: name, cuisine or category, about how much for an adult and a kid, how others rated it, address, link, and the menu items that match with their days ("Prime rib · Fri, Sat"). Each says where it found that ("From the restaurant's menu page").
+- **Clean food only, always.** Every place-to-eat search looks only for dishes without pork or shellfish, and names the clean options it found ("Turkey bacon or beef bacon instead of pork", "Grilled grouper"). A place whose menu is mostly pork or shellfish (a crab house, a barbecue pork joint) is left out unless it clearly has clean dishes, and then only those are listed. Nothing she sees ever suggests pork or shellfish.
+- **Add it** on a card opens the place form filled in, for her to check and **Save**. Nothing is saved by itself. Places already on her list show "On your list".
+- A note under the results: "Found by AI. Check menus and days before you go." Prices and days are its best reading of what's online.
+
+**Foods we don't eat** (Settings, or a link on the search): **Pork** and **Shellfish** ticked from the start, with room for more (as chips, plus her own). The search reads this list, so changing it changes every search after.
+
+**How (the Worker and Haiku, like the grocery deals)**
+
+- A new Worker route `POST /api/feast/find` `{ kind, what, near, avoid }`: Claude Haiku 5.5 with web search, asked for JSON (name, cat, costAdult, costKid, starsThem, address, link, items [{ name, days }], cleanNote, source). The answer is checked before it's sent: at most 6 places, each with a name, prices and stars in range, days 0 to 6, and every item checked against the avoid list (a word list for pork and shellfish: ham, bacon unless turkey or beef, sausage unless chicken or turkey, pork, ribs unless beef, shrimp, crab, lobster, oyster, clam, scallop, crawfish, mussel and the rest); an item that fails is dropped, never shown.
+- What's sent: only what she typed, the Feast site's city and the avoid list. No names, contacts or anything else of hers. Nothing is kept on the Worker but a count for the monthly limit.
+- **Cost:** a few cents a search, counted in the same monthly AI limit as the grocery deals ($5 a month), with "Searches this month: 4" on `/ops`. It uses the same `ANTHROPIC_API_KEY` secret groceries already use, so **there's nothing for Jen to set up**. Over the limit, the button says "The AI search is resting until next month" and typing a place in still works.
+- Up to 10 searches a day per household, so a stuck button can't run up the bill.
+- Tests run against a fake AI server (as the grocery tests do), so they never spend money: the answer check, the clean-food filter, the limit and the missing secret.
+- Helper phones with Make changes can search too.
+
+**Prototype and side by side.** The prototype shows **Find with AI** with sample results (a "painkillers" search near Panama City Beach, and a breakfast search with turkey bacon), Add it filled in, and the resting message. `tools/side-by-side.cjs` gets steps for each.
+
+**Questions for Jen** (built with the choice shown unless she says otherwise):
+
+1. Order: **Find places with AI** next, then shared costs (H2), then COGWA's site list (H3) (planned), or shared costs first?
+2. Up to **6** places per search and **10** searches a day (planned)?
+3. Should **Foods we don't eat** also mark dishes on recipes and grocery deals later, or stay with the Feast search for now (planned: Feast search only)?
+
 ## H2 in detail (planned Dec 2)
 
-What H2 adds, screen by screen, and the choices made where section 4 left room. Prototype first, then the app, in one pull request, version **0.50.0**. No Worker change, no migration (records are one encrypted table keyed by name).
+What H2 adds, screen by screen, and the choices made where section 4 left room. Prototype first, then the app, in one pull request, version **0.52.0**. No Worker change, no migration (records are one encrypted table keyed by name).
 
 **What's already there.** Tithes' **+ Second tithe expense** (`texpSave` in `screens/tithes.js`) saves a `tithe_expenses` record and, when paid with second tithe cash, takes a line out of that envelope (`cash_moves`, fixed id so Undo can take it back). Cash envelopes add up their `cash_moves`. The Feast page's tiles and forms live in `screens/feastview.js`, shared word for word by the app and the prototype, with the contact picker (`whoListHtml`) Friends going already uses. H2 reuses all of these; it adds no new way of counting money.
 

@@ -6,7 +6,7 @@
 //
 // Everything here draws from what it's given and changes only the state object and the records
 // through `io`, which the app (screens/feast.js) and the prototype (prototype/proto.js) supply:
-//   io.st                 the screen state (feastYear, fStay, fPlace, fFriend, fSite, feastKind, fWent, fShowWent, fFind, fMsg)
+//   io.st                 the screen state (feastYear, fStay, fPlace, fFriend, fSite, feastKind, fWent, fShowWent, fFilter, fFind, fMsg)
 //   io.trips(), io.stays(), io.places(), io.friends()   records [{ id, data }]
 //   io.people()           her person contacts [{ id, name }]     io.contactName(id)
 //   io.save(table, id, data) → id     io.remove(table, id)     io.addPerson(name) → id (a new person contact)
@@ -112,7 +112,7 @@ export function staysHtml(io) {
     ${cx.canEdit ? `<button class="btn main" data-act="fStayNew">${icon('plus', 24)} Add where you’re staying</button>` : ''}
     ${cx.stays.map(card).join('')}</main>`;
 }
-const chipF = (act, v, on, label) => `<button class="chip" data-act="${act}" data-v="${escF(v)}" aria-pressed="${!!on}">${escF(label)}</button>`;
+const chipF = (act, v, on, label, i) => `<button class="chip" data-act="${act}" data-v="${escF(v)}"${i != null ? ` data-i="${i}"` : ''} aria-pressed="${!!on}">${escF(label)}</button>`;
 export function stayEditHtml(io) {
   const d = io.st.fStay;
   if (!d) return '<main class="screen"></main>';
@@ -135,22 +135,38 @@ export function stayEditHtml(io) {
 }
 
 // ---------- Places to eat and things to do ----------
-const kindWord = (k) => (k === 'do' ? { title: 'Things to do', add: 'Add something to do', what: 'things to do', ex: 'For example Dino Mini Golf' } : { title: 'Places to eat', add: 'Add a place to eat', what: 'places to eat', ex: 'For example The Crab Shack' });
+const kindWord = (k) => (k === 'do'
+  ? { title: 'Things to do', add: 'Add something to do', what: 'things to do', ex: 'For example Dino Mini Golf', cat: 'Category', items: 'Things there we want', item: 'Add something', itemEx: 'For example Glass-bottom boat', has: 'Has', all: 'All' }
+  : { title: 'Places to eat', add: 'Add a place to eat', what: 'places to eat', ex: 'For example The Crab Shack', cat: 'Cuisine', items: 'Menu items we want', item: 'Add a menu item', itemEx: 'For example Prime rib', has: 'Menu item', all: 'All' });
+const starsF = (act, value, label) => `<div><span class="label">${escF(label)}</span><div role="group" aria-label="${escF(label)}" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0.5rem">${[1, 2, 3, 4, 5].map((n) => `<button class="chip" data-act="${act}" data-v="${n}" aria-pressed="${Math.round(value || 0) >= n}" aria-label="${n} star${n > 1 ? 's' : ''}" style="padding:0">★</button>`).join('')}</div>${value ? `<span class="muted small">${escF(String(value))} of 5. Tap the same star again to clear it.</span>` : ''}</div>`;
+const dayCellsF = (act, i, days) => `<div class="days7">${chipF(act, '', !days?.length, 'Every day', i)}${fc.FEAST_WEEKDAYS.map((w, n) => chipF(act, String(n), days?.includes(n), w, i)).join('')}</div>`;
 export const placesTitle = (io) => kindWord(io.st.feastKind).title;
 export function placesHtml(io) {
   const cx = feastCx(io), s = io.st, k = s.feastKind === 'do' ? 'do' : 'eat', w = kindWord(k), list = k === 'do' ? cx.todo : cx.eat;
   const left = fc.leftFrom(cx.places, cx.year).filter((r) => r.data.kind === k && !list.todo.concat(list.went).some((x) => x.data.name === r.data.name));
-  const row = (r) => { const d = r.data, open = s.fWent?.id === r.id;
-    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}</button>
+  const all = list.todo.concat(list.went), opts = fc.placeFilters(all), f = s.fFilter || {}, on = !!(f.item || f.cat || (f.day != null && f.day !== ''));
+  const sortBy = f.sort || 'day', pick = (l) => fc.sortPlaces(fc.filterPlaces(l, f), sortBy);
+  const todo = pick(list.todo), went = sortBy === 'day' ? fc.filterPlaces(list.went, f) : pick(list.went);
+  const row = (r) => { const d = r.data, open = s.fWent?.id === r.id, its = fc.matchingItems(d, f);
+    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}${its.length ? `<div class="small" style="font-weight:400">${escF(fc.itemsLine(its))}</div>` : ''}${d.went && d.ate?.length ? `<div class="small" style="font-weight:400">${escF(fc.ateLine(d.ate))}</div>` : ''}</button>
       ${cx.canEdit && !d.went && !open ? `<button class="btn2" data-act="fWent" data-id="${escF(r.id)}">We went</button>` : ''}</div>
       ${open ? `<div class="stack" style="margin:0.2rem 0 0.8rem"><label class="stack"><span class="label">When?</span><input class="input" type="date" data-ff="wentOn" value="${escF(s.fWent.on)}" max="${escF(cx.today)}"></label>
         <div class="pair"><button class="btn" data-act="fWentSave">Save</button><button class="btn2" data-act="fWentNo">Cancel</button></div></div>` : ''}`; };
+  const fchips = (key, vals, label) => `<div><span class="label">${escF(label)}</span><div class="chips">${chipF('fFilter', '', !f[key], w.all, key)}${vals.map((v) => chipF('fFilter', v, String(f[key] ?? '').toLowerCase() === String(v).toLowerCase(), v, key)).join('')}</div></div>`;
+  const finder = all.length > 1 || opts.items.length || opts.cats.length ? `<section class="card stack">
+      ${opts.items.length ? fchips('item', opts.items, w.has) : ''}
+      ${opts.items.length ? `<div><span class="label">Served on</span><div class="days7">${chipF('fFilter', '', f.day == null || f.day === '', 'Any day', 'day')}${fc.FEAST_WEEKDAYS.map((x, n) => chipF('fFilter', String(n), String(f.day ?? '') === String(n), x, 'day')).join('')}</div></div>` : ''}
+      ${opts.cats.length ? fchips('cat', opts.cats, w.cat) : ''}
+      ${all.length > 1 ? `<div><span class="label">Sort by</span><div class="chips">${chipF('fSort', 'day', sortBy === 'day', 'Day planned')}${chipF('fSort', 'name', sortBy === 'name', 'Name')}${chipF('fSort', 'cost', sortBy === 'cost', 'Cost')}${chipF('fSort', 'stars', sortBy === 'stars', 'Stars')}</div></div>` : ''}
+      ${on ? `<div class="kv" style="align-items:center;border:0;padding:0"><span class="muted">Showing ${todo.length + went.length} of ${all.length}</span><button class="btn2" data-act="fFilterClear">Show all</button></div>` : ''}</section>` : '';
+  const none = list.todo.length ? (went.length ? 'None still to try match. The ones you went to are below.' : 'None of them match. Tap Show all to see every one.') : list.went.length ? 'You’ve been to all of them.' : `No ${w.what} yet. Add ones you’d like to try, and tick them off as you go.`;
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn main" data-act="fPlaceNew">${icon('plus', 24)} ${escF(w.add)}</button>` : ''}
     ${cx.canEdit && left.length ? `<section class="card note stack" style="margin-top:0"><span>${left.length} from ${cx.year - 1} you didn’t get to.</span><button class="btn2" data-act="fCopyLast">Add ${left.length === 1 ? 'it' : 'them'} to ${cx.year}</button></section>` : ''}
-    <section class="card">${list.todo.length ? list.todo.map(row).join('') : `<p class="muted" style="margin:0">${list.went.length ? 'You’ve been to all of them.' : `No ${w.what} yet. Add ones you’d like to try, and tick them off as you go.`}</p>`}</section>
-    ${list.went.length ? `<button class="foldrow" data-act="fWentFold" aria-expanded="${!!s.fShowWent}"><span><strong>Went (${list.went.length})</strong></span><span class="chev ${s.fShowWent ? 'up' : ''}">${icon('chevron')}</span></button>
-      ${s.fShowWent ? `<section class="card">${list.went.map(row).join('')}</section>` : ''}` : ''}
+    ${finder}
+    <section class="card">${todo.length ? todo.map(row).join('') : `<p class="muted" style="margin:0">${escF(none)}</p>`}</section>
+    ${went.length ? `<button class="foldrow" data-act="fWentFold" aria-expanded="${!!s.fShowWent}"><span><strong>Went (${went.length})</strong></span><span class="chev ${s.fShowWent ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${s.fShowWent ? `<section class="card">${went.map(row).join('')}</section>` : ''}` : ''}
   </main>`;
 }
 export function placeEditHtml(io) {
@@ -160,17 +176,47 @@ export function placeEditHtml(io) {
   return `<main class="screen">
     <section class="card stack">
       ${fieldF('Name', 'name', d.name, ` placeholder="${escF(w.ex)}" maxlength="80"`)}
+      ${fieldF(`${w.cat} (optional)`, 'cat', d.cat, ` maxlength="40" placeholder="${d.kind === 'do' ? 'For example Outdoors' : 'For example Breakfast or Thai'}"`)}
+      <div class="chips">${fc.catChoices(io.places(), d.kind).map((c) => chipF('fPlaceCat', c, String(d.cat || '').trim().toLowerCase() === c.toLowerCase(), c)).join('')}</div>
+      <div><span class="label">About how much each? (optional)</span><div class="pair">
+        ${fieldF('Adult', 'costAdult', d.costAdult, ' inputmode="decimal" placeholder="25"')}
+        ${fieldF('Kid', 'costKid', d.costKid, ' inputmode="decimal" placeholder="12"')}</div></div>
+      ${starsF('fStarsThem', d.starsThem, 'How others rated it')}
+      ${starsF('fStarsUs', d.starsUs, 'What we thought')}
       ${fieldF('Where (optional)', 'where', d.where, ' placeholder="An address or the area" maxlength="200"')}
       ${fieldF('Link (optional)', 'link', d.link, ' inputmode="url" placeholder="Its website or menu" maxlength="300"')}
       ${d.link ? `<a class="link" href="${escF(/^https?:\/\//i.test(d.link) ? d.link : 'https://' + d.link)}" target="_blank" rel="noopener">Open the link</a>` : ''}
       ${f ? `<div><span class="label">Plan for a day? (optional)</span><div class="chips">${chipF('fPlaceDay', '', !d.day, 'No day')}${f.days.map((x) => chipF('fPlaceDay', x, d.day === x, day9(x))).join('')}</div></div>` : ''}
-      ${noteF(d.note)}
+      ${noteF(d.note)}</section>
+    <section class="card stack"><p class="label" style="margin:0">${escF(w.items)}</p>
+      ${(d.items || []).length ? '' : `<span class="muted small">${d.kind === 'do' ? 'Like the glass-bottom boat, with the days it runs.' : 'Like a painkiller or prime rib, with the days it’s served.'}</span>`}
+      ${(d.items || []).map((it, i) => `<div class="stack" style="gap:0.4rem;padding-top:0.6rem;border-top:1px solid var(--line)">
+        <div class="kv" style="align-items:center;border:0;padding:0;gap:0.5rem"><input class="input" data-ff="itemName" data-i="${i}" value="${escF(it.name)}" placeholder="${escF(w.itemEx)}" aria-label="What" autocomplete="off" maxlength="60" style="flex:1">
+          <button class="btn2" data-act="fItemRemove" data-i="${i}" aria-label="Remove ${escF(it.name || 'it')}">Remove</button></div>
+        <span class="label">Served on</span>${dayCellsF('fItemDay', i, it.days)}</div>`).join('')}
+      <button class="btn2" data-act="fItemAdd">${icon('plus', 20)} ${escF(w.item)}</button>
+      ${fc.itemChoices(io.places().filter((r) => r.id !== d.id), d.kind, d.items || []).length ? `<div class="chips">${fc.itemChoices(io.places().filter((r) => r.id !== d.id), d.kind, d.items || []).map((n) => chipF('fItemAdd', n, false, `+ ${n}`)).join('')}</div>` : ''}</section>
+    <section class="card stack">
       <div><span class="label">Did you go?</span><div class="chips">${chipF('fPlaceWent', '', !d.went, 'Not yet')}${chipF('fPlaceWent', '1', !!d.went, 'We went')}</div>
         ${d.went ? `<label class="stack" style="margin-top:0.4rem"><span class="label">When?</span><input class="input" type="date" data-ff="went" value="${escF(d.went)}" max="${escF(io.today())}"></label>` : ''}</div>
+      ${d.went && d.kind !== 'do' ? ateHtml(io, d) : ''}
       ${msgF(s.fMsg)}</section>
     <button class="btn main" data-act="fPlaceSave">Save</button>
     <button class="btn2" data-act="fPlaceBack">Cancel</button>
     ${d.id ? '<button class="btn2" data-act="fPlaceRemove">Remove</button>' : ''}</main>`;
+}
+
+// Who ate what, once they've been (Jen, Dec 2): a row each, with names she's used offered as chips.
+function ateHtml(io, d) {
+  const cx = feastCx(io), used = new Set((d.ate || []).map((a) => a.who.toLowerCase()));
+  const names = ['Me', ...cx.friends.mine.concat(cx.friends.others.flatMap((g) => g.list)).map((r) => r.who), ...io.places().flatMap((r) => (r.data.ate || []).map((a) => a.who))]
+    .filter((n, i, all) => n && all.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i && !used.has(n.toLowerCase())).slice(0, 8);
+  return `<div class="stack"><span class="label">Who ate what (optional)</span>
+    ${(d.ate || []).map((a, i) => `<div class="stack" style="gap:0.4rem;padding-top:0.6rem;border-top:1px solid var(--line)">
+      <div class="kv" style="align-items:center;border:0;padding:0;gap:0.5rem"><input class="input" data-ff="ateWho" data-i="${i}" value="${escF(a.who)}" placeholder="Who" aria-label="Who" autocomplete="off" maxlength="40" style="flex:1;min-width:0">
+        <button class="btn2" data-act="fAteRemove" data-i="${i}" aria-label="Remove ${escF(a.who || 'this one')}">Remove</button></div>
+      <input class="input" data-ff="ateWhat" data-i="${i}" value="${escF(a.what)}" placeholder="What they had, like Prime rib" aria-label="What they had" autocomplete="off" maxlength="80"></div>`).join('')}
+    <div class="chips">${names.map((n) => chipF('fAteAdd', n, false, `+ ${n}`)).join('')}${chipF('fAteAdd', '', false, '+ Someone else')}</div></div>`;
 }
 
 // ---------- Friends going ----------
@@ -226,6 +272,8 @@ export function feastInput(e, io) {
   if (!k) return false;
   if (k === 'feastSite') { s.fSite = t.value; return true; }
   if (k === 'wentOn') { if (s.fWent) s.fWent.on = t.value; return true; }
+  if (k === 'ateWho' || k === 'ateWhat') { const a = s.fPlace?.ate?.[Number(t.dataset.i)]; if (a) a[k === 'ateWho' ? 'who' : 'what'] = t.value; return true; }
+  if (k === 'itemName') { const it = s.fPlace?.items?.[Number(t.dataset.i)]; if (it) it.name = t.value; return true; }
   if (k === 'find') { s.fFind = t.value; const box = globalThis.document?.getElementById('fWhoList'); if (box) box.innerHTML = whoListHtml(io); return true; }
   // The form on screen (another one left open behind Back keeps what it had).
   const form = { feastStay: s.fStay, feastPlace: s.fPlace, feastFriend: s.fFriend }[s.screen];
@@ -236,6 +284,7 @@ export function feastInput(e, io) {
 
 export const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast', 'fBack', 'fSite', 'fSiteSave', 'fSiteClear', 'fStays', 'fStayNew', 'fStayOpen', 'fStayBooked', 'fStayCal', 'fStaySave', 'fStayRemove',
   'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
+  'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort',
   'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear'];
@@ -283,9 +332,37 @@ export async function feastAct(act, d, io) {
       return true;
     }
     // ---- places to eat and things to do ----
-    case 'fEat': case 'fDo': s.feastKind = act === 'fDo' ? 'do' : 'eat'; s.fWent = null; s.fShowWent = false; io.go('feastPlaces'); return true;
-    case 'fPlaceNew': s.fPlace = { id: null, year: year(), kind: s.feastKind === 'do' ? 'do' : 'eat', name: '', where: '', link: '', note: '', day: '', went: '' }; s.fMsg = ''; io.go('feastPlace'); return true;
-    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id }; s.fMsg = ''; io.go('feastPlace'); return true; }
+    case 'fEat': case 'fDo': s.feastKind = act === 'fDo' ? 'do' : 'eat'; s.fWent = null; s.fShowWent = false; s.fFilter = null; io.go('feastPlaces'); return true;
+    case 'fPlaceNew': s.fPlace = { id: null, year: year(), kind: s.feastKind === 'do' ? 'do' : 'eat', name: '', cat: '', costAdult: '', costKid: '', items: [], starsThem: null, starsUs: null, ate: [], where: '', link: '', note: '', day: '', went: '' }; s.fMsg = ''; io.go('feastPlace'); return true;
+    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id, cat: r.data.cat || '', costAdult: r.data.costAdult ?? '', costKid: r.data.costKid ?? '', items: (r.data.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: r.data.starsThem ?? null, starsUs: r.data.starsUs ?? null, ate: (r.data.ate || []).map((a) => ({ ...a })) }; s.fMsg = ''; io.go('feastPlace'); return true; }
+    case 'fPlaceCat': s.fPlace.cat = String(s.fPlace.cat || '').trim().toLowerCase() === d.v.toLowerCase() ? '' : d.v; io.render(); return true;
+    case 'fItemAdd': {
+      const items = (s.fPlace.items ||= []);
+      if (items.length >= fc.MAX_ITEMS) return msg(`That’s ${fc.MAX_ITEMS}, the most one place can have.`);
+      items.push({ name: d.v || '', days: [] }); io.render();
+      if (!d.v) globalThis.document?.querySelector(`[data-ff="itemName"][data-i="${items.length - 1}"]`)?.focus();
+      return true;
+    }
+    case 'fStarsThem': case 'fStarsUs': { const k = act === 'fStarsUs' ? 'starsUs' : 'starsThem', n = Number(d.v); s.fPlace[k] = Math.round(s.fPlace[k] || 0) === n ? null : n; io.render(); return true; }
+    case 'fAteAdd': {
+      const ate = (s.fPlace.ate ||= []);
+      if (ate.length >= 20) return true;
+      ate.push({ who: d.v || '', what: '' }); io.render();
+      globalThis.document?.querySelector(`[data-ff="${d.v ? 'ateWhat' : 'ateWho'}"][data-i="${ate.length - 1}"]`)?.focus();
+      return true;
+    }
+    case 'fAteRemove': s.fPlace.ate.splice(Number(d.i), 1); io.render(); return true;
+    case 'fItemRemove': s.fPlace.items.splice(Number(d.i), 1); io.render(); return true;
+    case 'fItemDay': {
+      const it = s.fPlace.items[Number(d.i)];
+      if (!it) return true;
+      if (d.v === '') it.days = [];
+      else { const n = Number(d.v); it.days = it.days.includes(n) ? it.days.filter((x) => x !== n) : [...it.days, n].sort((a, b) => a - b); if (it.days.length === 7) it.days = []; }
+      io.render(); return true;
+    }
+    case 'fFilter': { const f = (s.fFilter ||= {}); f[d.i] = d.v === '' || String(f[d.i] ?? '').toLowerCase() === d.v.toLowerCase() ? '' : d.v; io.render(); return true; }
+    case 'fFilterClear': s.fFilter = { sort: s.fFilter?.sort || 'day' }; io.render(); return true;
+    case 'fSort': (s.fFilter ||= {}).sort = d.v; io.render(); return true;
     case 'fPlaceDay': s.fPlace.day = d.v; io.render(); return true;
     case 'fPlaceWent': s.fPlace.went = d.v ? s.fPlace.went || io.today() : ''; io.render(); return true;
     case 'fPlaceBack': s.fPlace = null; s.fMsg = ''; io.go('feastPlaces'); return true;
