@@ -56,7 +56,7 @@ Jen's asks (Dec 2): "Find a way to relate contacts to each other. You've got bir
 - **Paid for her: a gift, or I'll pay them back** (Jen, Dec 2): each thing someone paid for her is **A gift** unless she picks **I'll pay them back** on the Shared costs list (not on the form). Then "You owe Jen $64" with **Paid them back** (when, and whether it came from her second tithe, which saves a Feast expense through Tithes), and "You owe: $64 · Jen $64" above the list. **Not paid back yet** undoes it (and its second tithe expense). Gifts gain `repay: true` and `paid: { on, titheExpense }`.
 - Records: contacts gain `relation` and `kidAdult`; a new `families` table `{ name, members: [contactId], note }`; shared costs gain `split: 'even' | 'people' | 'amounts'` and `kidShare` (1, 0.5 or 0), with each share's `adults` and `kids` on a split by people. No Worker change, no migration.
 
-## F2 in detail (planned Dec 2, version 0.53.0)
+## F2 in detail (planned Dec 2, version 0.58.0)
 
 The next build. Prototype and app in one pull request (CLAUDE.md rule 3); most of it lands in the screen files the two already share (`screens/feastview.js`, `core/families.js`), so they can't drift there. No Worker change, no migration.
 
@@ -65,7 +65,7 @@ The next build. Prototype and app in one pull request (CLAUDE.md rule 3); most o
 - The pick is kept on the year's Feast trip (`going: ['me', familyId, …]`), so both her phones and a helper's show the same, and next year starts empty.
 - With a pick, each place with an adult price gets a line: **"About $112 for Ashley's family (2 adults, 4 kids)"**, or "About $150 for you and Ashley's family (3 adults, 4 kids)" for two picks. Kid or adult is worked out on the Feast's first day (Jen's answer 1). Someone not set counts as an adult, as in F1's splits.
 - A place with an adult price but no kid price counts kids at the adult price and says so: "About $150 for Ashley's family (kid price not set)". A place with no adult price gets no line.
-- **Sort by Cost** sorts by that total when Going is picked, and by the adult price otherwise (as now).
+- **Sort by Cost** sorts by that total when Going is picked (places with no total last, A to Z), and by the adult price otherwise (as now).
 - The same line shows on a place's own page, under About how much each?
 
 **2. Who ate what.** The chips gain each family ("Ashley's family"), which adds a row for each of its people not already listed, kids included. Its people are offered as chips too, after Me and before names used before.
