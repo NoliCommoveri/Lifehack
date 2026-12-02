@@ -16,7 +16,8 @@
 // Shared costs (H2, Dec 2):
 //   feast_shared  { year, what, amount, paidOn, even, shares: [{ key, who, name, amount, me? }], titheExpense: id | null }
 //                 key: 'me', a contact id, or 'n:<name>'. titheExpense: the second tithe expense saved with it.
-//   feast_backs   { shared: id, key, name, amount, on, to: 'cash' | 'account' | 'own', env?: id }
+//   feast_backs   { shared: id, key, name, amount, on, to: 'cash' | 'account' | 'own' | 'covered', env?: id }
+//                 'covered': she'll pay a family's share herself (I'll cover it, Jen, Dec 2): no longer owed, no money came back.
 //                 one per payback, so two phones marking paybacks at once both keep theirs
 //   feast_gifts   { year, key, who, name, what, amount | null, on, note }   what someone paid for her
 // Feast money stays in Tithes (Feast plan, second tithe expenses). A shared cost can save a second
@@ -318,6 +319,8 @@ export function cleanBack(d, owed, today) {
   if (to === 'cash' && !d.env) return { error: 'Pick which second tithe cash it went into.' };
   return { data: { amount: a.v, on, to, ...(to === 'cash' ? { env: d.env } : {}) } };
 }
+// I'll cover it (Jen, Dec 2): a family line she pays herself, so it stops showing as owed.
+export const coverBack = (p, today) => ({ key: p.key, name: p.name, amount: p.owed, on: today, to: 'covered' });
 export const BACK_WORDS = { cash: 'into your second tithe cash', account: 'to your second tithe account', own: 'as your own money' };
 export function cleanGift(d, year, today) {
   if (!d.who && !fText(d.name, 80)) return { error: 'Pick who paid, or type their name.' };
@@ -337,7 +340,7 @@ export function titheBacks(shared, backs) {
   for (const r of shared) {
     const e = r.data.titheExpense;
     if (!e) continue;
-    const c = backs.filter((b) => b.data.shared === r.id && b.data.to !== 'own').reduce((t, b) => t + cents(b.data.amount), 0);
+    const c = backs.filter((b) => b.data.shared === r.id && b.data.to !== 'own' && b.data.to !== 'covered').reduce((t, b) => t + cents(b.data.amount), 0);
     if (c) out[e] = fromCents(cents(out[e] || 0) + c);
   }
   return out;

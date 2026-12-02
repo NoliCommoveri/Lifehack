@@ -299,7 +299,8 @@ export function sharedHtml(io) {
   const open = cx.shared.filter((r) => !fc.allBack(r, cx.backs)), done = cx.shared.filter((r) => fc.allBack(r, cx.backs));
   const card = (r) => { const d = r.data, mine = fc.myShare(r), exp = d.titheExpense ? io.titheExpense(d.titheExpense) : null;
     const lines = fc.sharedOwed(r, cx.backs).map((p) => { const who = nameOfF(io, p.key, p.name);
-      return `${p.backs.map((b) => `<div class="kv" style="align-items:center"><span>${escF(who)} paid you back ${escF(usdF(b.data.amount))} on ${escF(day9(b.data.on))}<div class="muted small">${escF(b.data.to === 'cash' ? `Into ${(io.titheCash().find((e) => e.id === b.data.env) || {}).name || 'your second tithe cash'}` : fc.BACK_WORDS[b.data.to].replace(/^./, (c) => c.toUpperCase()))}</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}">Not paid back yet</button>` : ''}</div>`).join('')}
+      return `${p.backs.map((b) => b.data.to === 'covered' ? `<div class="kv" style="align-items:center"><span>You’re covering ${escF(usdF(b.data.amount))} for ${escF(who)}<div class="muted small">You won’t wait for it back.</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}" data-cover="1">They’ll pay me back</button>` : ''}</div>`
+        : `<div class="kv" style="align-items:center"><span>${escF(who)} paid you back ${escF(usdF(b.data.amount))} on ${escF(day9(b.data.on))}<div class="muted small">${escF(b.data.to === 'cash' ? `Into ${(io.titheCash().find((e) => e.id === b.data.env) || {}).name || 'your second tithe cash'}` : fc.BACK_WORDS[b.data.to].replace(/^./, (c) => c.toUpperCase()))}</div></span>${cx.canEdit ? `<button class="btn2" data-act="fbUndo" data-id="${escF(b.id)}">Not paid back yet</button>` : ''}</div>`).join('')}
         ${p.owed ? `<div class="kv" style="align-items:center"><span><strong>${escF(who)} owes ${escF(usdF(p.owed))}</strong></span>${cx.canEdit ? `<button class="btn2" data-act="fbNew" data-id="${escF(r.id)}" data-k="${escF(p.key)}">Paid me back</button>` : ''}</div>` : ''}`; }).join('');
     return `<section class="card"><button class="evrow" data-act="fsOpen" data-id="${escF(r.id)}" style="border:0"><span class="what">${escF(d.what)}<div class="muted small" style="font-weight:400">${escF([usdF(d.amount), day9(d.paidOn), mine != null ? `Your share ${usdF(mine)}` : '', fc.splitLine(d), exp ? `Second tithe: ${exp.catName}` : ''].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>${lines}</section>`; };
   const gift = (r) => { const d = r.data; return `<button class="evrow" data-act="fgOpen" data-id="${escF(r.id)}"><span class="what">${escF([nameOfF(io, d.key, d.name), d.what, d.amount != null ? usdF(d.amount) : ''].filter(Boolean).join(' · '))}<div class="muted small" style="font-weight:400">${escF([day9(d.on), d.note].filter(Boolean).join(' · '))}</div></span>${chevF()}</button>`; };
@@ -376,6 +377,7 @@ export function backHtml(io) {
         ${chipF('fbTo', 'own', d.to === 'own', 'No, it’s my own money')}</div>
       ${msgF(s.fMsg)}</section>
     <button class="btn main" data-act="fbSave">Save</button>
+    ${d.key.startsWith('f:') ? `<section class="card stack"><span class="label">Paying it yourself?</span><p style="margin:0">Then ${escF(d.name)} won’t owe you ${escF(usdF(d.owed))} any more.</p><button class="btn2" data-act="fbCover">I’ll cover it</button></section>` : ''}
     <button class="btn2" data-act="fShared">Cancel</button></main>`;
 }
 export const giftTitle = (io) => (io.st.fGift?.id ? 'Change it' : 'Someone paid for something');
@@ -437,11 +439,11 @@ export const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast',
   'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
   'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort',
   'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsSplit', 'fsKids', 'fsTithe', 'fsCat', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
-  'fbNew', 'fbTo', 'fbSave', 'fbUndo', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
+  'fbNew', 'fbTo', 'fbSave', 'fbCover', 'fbUndo', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
   'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear',
-  'fsNew', 'fsOpen', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsWhoNew', 'fbNew', 'fbSave', 'fbUndo', 'fgNew', 'fgOpen', 'fgSave', 'fgRemove', 'fgWhoNew'];
+  'fsNew', 'fsOpen', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsWhoNew', 'fbNew', 'fbSave', 'fbCover', 'fbUndo', 'fgNew', 'fgOpen', 'fgSave', 'fgRemove', 'fgWhoNew'];
 
 // ---------- one tap ----------
 export async function feastAct(act, d, io) {
@@ -675,10 +677,18 @@ export async function feastAct(act, d, io) {
       io.undo(`${b.name} paid you back ${usdF(data.amount)}.${env ? ` Added to ${env.name}.` : ''}`, async () => { await io.remove('feast_backs', id); if (env) await io.cashDrop('fb-' + id); io.render(); });
       return true;
     }
+    case 'fbCover': {
+      const b = s.fBack, data = { shared: b.shared, ...fc.coverBack(b, io.today()) };
+      const id = await io.save('feast_backs', null, data);
+      s.fBack = null; s.fMsg = ''; io.go('feastShared');
+      io.undo(`You’re covering ${usdF(data.amount)} for ${b.name}.`, async () => { await io.remove('feast_backs', id); io.render(); });
+      return true;
+    }
     case 'fbUndo': {
       const was = recOf(io.backs(), d.id);
       if (!was) return true;
       await io.remove('feast_backs', was.id);
+      if (was.data.to === 'covered') { io.undo(`OK. ${was.data.name} owes you ${usdF(was.data.amount)} again.`, async () => { await io.save('feast_backs', was.id, was.data); io.render(); }); io.render(); return true; }
       const put = was.data.to === 'cash' ? await io.cashDrop('fb-' + was.id) : null;
       io.undo(`OK. ${was.data.name} hasn’t paid that back yet.${put ? ' It came out of your second tithe cash.' : ''}`, async () => { await io.save('feast_backs', was.id, was.data); if (put) await put(); io.render(); });
       io.render(); return true;

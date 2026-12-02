@@ -75,3 +75,13 @@ test('a shared cost split by family: one line per family, heads kept on the reco
   const owed = fc.sharedOwed(rec, [{ data: { shared: 's1', key: 'f:fa', amount: 1200, on: '2026-10-01' } }]);
   assert.deepEqual(owed.map((p) => [p.key, p.owed]), [['f:fj', 900], ['f:fa', 0]]);
 });
+
+test('I’ll cover it: a family’s share she pays herself is no longer owed, and never counts as second tithe paid back', () => {
+  const rec = { id: 's1', data: { year: 2026, what: 'Beach house', amount: 2400, paidOn: '2026-09-20', titheExpense: 'e1',
+    shares: [{ key: 'me', amount: 800, me: true }, { key: 'f:fj', name: 'Jen’s family', amount: 800 }, { key: 'f:fa', name: 'Ashley’s family', amount: 800 }] } };
+  const p = fc.sharedOwed(rec, []).find((x) => x.key === 'f:fj');
+  const cover = { id: 'b1', data: { shared: 's1', ...fc.coverBack(p, '2026-12-04') } };
+  assert.deepEqual(cover.data, { shared: 's1', key: 'f:fj', name: 'Jen’s family', amount: 800, on: '2026-12-04', to: 'covered' });
+  assert.deepEqual(fc.owedTotals([rec], [cover], 2026).people.map((x) => [x.name, x.owed]), [['Ashley’s family', 800]]);
+  assert.deepEqual(fc.titheBacks([rec], [cover]), {});
+});

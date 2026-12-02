@@ -37,7 +37,7 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // New records get random ids on each side; those are left out.
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d+")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -464,6 +464,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fsSave"]'); await check('Saved: Jen’s family and Ashley’s family owe, split by people', { toast: true, shot: 'fam-shared' });
     await tap('[data-act="fbNew"][data-k="f:fam-ashley"]'); await check('Paid me back: Ashley’s family', { shot: 'fam-back' });
     await tap('[data-act="fbTo"][data-v="own"]'); await tap('[data-act="fbSave"]'); await check('Ashley’s family paid back', { toast: true });
+    // I'll cover it (Jen, Dec 2): a family's share she pays herself
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family, with I’ll cover it', { shot: 'fam-cover' });
+    await tap('[data-act="fbCover"]'); await check('Covering Jen’s family’s share: no longer owed', { toast: true, undo: true, shot: 'fam-covered' });
+    await tap('[data-act="fsFold"]'); await check('All paid back (1): the beach house, with You’re covering $900 for Jen’s family', { shot: 'fam-covered-fold' });
+    await tap('[data-act="fbUndo"][data-cover="1"]'); await check('They’ll pay me back: Jen’s family owes again', { undo: true });
+    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back for one person: no I’ll cover it'); await tap('[data-act="fShared"]');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('settings'); }
