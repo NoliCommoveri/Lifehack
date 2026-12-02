@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -538,24 +538,28 @@ export async function collAction(act, b) {
       offerUndo(done, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
       return true;
     }
-    // Find covers (Jen, Dec 2): each movie with no picture gets its cover from TMDB, by its title
-    // and year, one at a time, with Stop and Undo. One line on a helper's Activity list.
+    // Find covers (Jen, Dec 2): each book, movie and game with no picture gets its cover by its
+    // title (covers.js on the server), one at a time, with Stop and Undo. A kind whose site isn't set
+    // up yet is skipped and said so; the rest go on. One line on a helper's Activity list.
     case 'cCovers': st.cCov = null; set({ screen: 'collCovers', msg: '' }); return true;
     case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
     case 'cCoversGo': {
       if (st.cCov?.running) return true;
       const list = items().filter(cvNeedsCover), token = await store.getMeta('token');
-      const cv = st.cCov = { running: true, n: 0, total: list.length, found: 0, missed: 0, changed: [] };
+      const cv = st.cCov = { running: true, n: 0, total: list.length, found: 0, missed: 0, changed: [], noKey: [] };
       render();
       await store.withoutLog(async () => {
         for (let i = 0, tries = 0; i < list.length && !cv.stop; i++) {
-          const it = list[i];
-          // At most about 4 a second, under Lifehack's own speed limit, so it never has to stop.
-          const started = Date.now();
+          const it = list[i], kind = cvCoverKind(it.data);
+          if (cv.noKey.includes(kind)) { cv.n = i + 1; continue; }
+          // Gentle on each site: movies and video games about 4 a second (under Lifehack's own speed
+          // limit), books 1 a second (Open Library asks), board games one every 2 seconds.
+          const started = Date.now(), gap = { book: 1000, boardgame: 2000 }[kind] || 260;
           let r;
-          try { r = await account.api('/api/item/cover', { method: 'POST', body: { title: it.data.name, year: it.data.year || null, tv: /TV series/i.test(it.data.category || '') }, token }); }
+          try { r = await account.api('/api/item/cover', { method: 'POST', body: cvCoverAsk(it.data), token }); }
           catch (e) {
             if ((e.code === 'busy' || e.code === 'slow_down') && tries++ < 3) { await new Promise((ok) => setTimeout(ok, 15000)); i--; continue; }
+            if (e.code === 'no_key') { cv.noKey.push(kind); cv.n = i + 1; continue; }
             cv.error = e.code || 'lookup_failed'; break;
           }
           tries = 0; cv.n = i + 1;
@@ -571,7 +575,7 @@ export async function collAction(act, b) {
             } catch { cv.missed++; }
           } else cv.missed++;
           if (st.screen === 'collCovers') render();
-          const wait = 260 - (Date.now() - started); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+          const wait = gap - (Date.now() - started); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
         }
       });
       cv.running = false; cv.done = true;
@@ -657,7 +661,7 @@ export async function collAction(act, b) {
         x.barcode = s.code.barcode;
         if (s.looked) await applyFound(x, s.looked, s.cover);
       }
-      st.cDraft = x; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null;
+      st.cDraft = x; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; st.cScan = null;
       set({ screen: 'collItem', msg: '' }); return true;
     }
     case 'cScanKeep': {
@@ -808,7 +812,7 @@ export const section = {
     collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
     collSnap: { tab: 'more', draw: () => withMenu('Add photos', 'camera', snapHtml(), snapBack()[0]) },
-    collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover).length), 'coll') },
+    collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover)), 'coll') },
   },
   act: collAction,
   edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cSnapOpen', 'cSnap', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],

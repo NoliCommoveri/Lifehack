@@ -101,7 +101,7 @@ async function getJson(url, opts, notFoundOk = false) {
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 // A cover or box picture, through the recipe guard (size, time, no private addresses). A movie's
 // poster only from TMDB's picture site; a game's from wherever the store's listing points.
-async function pictureOf(url, opts, hosts) {
+export async function pictureOf(url, opts, hosts) {
   if (!url) return '';
   try {
     const got = await safeFetch(url.replace(/^http:\/\//, 'https://'), { ...opts, maxBytes: COVER_MAX, accept: 'image/*', hosts });
