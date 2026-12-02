@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvBucketKindHtml, cvIconName, cvImportHtml, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvBucketKindHtml, cvIconName, cvImportHtml, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -269,20 +269,8 @@ const bucketNames = (r) => c.sortBuckets(buckets()).filter((b) => c.inBucket(r, 
 export function scanHtml() {
   const s = st.cScan || { typed: '', status: '' };
   const have = (list) => list.map((r) => `${row(r, 'collScan')}${bucketNames(r).length ? `<p class="muted small" style="margin:-0.3rem 0 0.6rem">In ${esc(bucketNames(r).join(', '))}</p>` : ''}`).join('');
-  const book = s.book ? `<div class="cbook">${s.cover ? `<img class="cpic" src="data:image/jpeg;base64,${esc(s.cover)}" alt="Cover">` : `<span class="cpic">${icon('book', 32)}</span>`}
-    <div class="lines"><strong>${esc(s.book.title)}</strong>${s.book.author ? `<div>${esc(s.book.author)}</div>` : ''}<div class="muted small">${esc([s.book.year, s.book.pages ? `${s.book.pages} pages` : ''].filter(Boolean).join(' · '))}</div></div></div>` : '';
-  const add = (label) => (canEdit() ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>` : '');
-  let out = '';
-  if (s.status === 'looking') out = '<section class="card"><p style="margin:0">Looking it up…</p></section>';
-  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
-    ${s.noCode?.length && canEdit() ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${esc(r.id)}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
-  else if (s.status === 'wish') out = `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${book}${have(s.have)}</section>
-    ${s.noCode?.length && canEdit() ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${esc(r.id)}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
-  else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
-  else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
-  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
-  else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
-  const findIt = ['book', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, scanFound(), canEdit()) : '';
+  const out = cvScanOutHtml(s, { haveHtml: have, canEdit: canEdit(), coverSrc: s.cover ? `data:image/jpeg;base64,${s.cover}` : '' });
+  const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, scanFound(), canEdit()) : '';
   return `<main class="screen">
     ${out}
     ${findIt}
@@ -309,6 +297,14 @@ async function lookup(isbn) {
     return { ok: true, found: !!r.found, book: r.book, cover: r.cover || '' };
   } catch (e) { return { ok: false, offline: e.code === 'offline' }; }
 }
+// What Lifehack knows about a movie's or game's barcode (Jen, Dec 2). { ok, found, looked, cover } or
+// { ok: false, offline, busy }.
+async function lookupItem(code) {
+  try {
+    const r = await account.api('/api/item/lookup', { method: 'POST', body: { code }, token: await store.getMeta('token') });
+    return { ok: true, found: !!r.found, looked: r.found ? { ...r.item, type: r.kind === 'other' ? '' : r.kind } : null, cover: r.cover || '' };
+  } catch (e) { return { ok: false, offline: e.code === 'offline', busy: e.code === 'busy' }; }
+}
 // A scanned or typed code: already hers, or looked up.
 async function checkCode(raw) {
   st.cScanFind = '';
@@ -318,24 +314,35 @@ async function checkCode(raw) {
   const all = c.findByCode(items(), code), have = all.filter((i) => !i.data.wish);
   if (have.length) { s.status = 'have'; s.have = have; return render(); }
   if (all.length) { s.status = 'wish'; s.have = all; return render(); }
-  if (!code.isbn) { s.status = 'toy'; return render(); }
   s.status = 'looking'; render();
+  if (!code.isbn) {
+    // A movie, game or toy: its barcode looked up. Anything else is named by hand, as before.
+    const p = await lookupItem(code.barcode);
+    if (st.cScan !== s) return;
+    if (!p.ok) { s.status = 'toy'; s.why = p.offline ? 'offline' : p.busy ? 'busy' : 'down'; return render(); }
+    if (!p.found) { s.status = 'toy'; return render(); }
+    s.looked = p.looked; s.cover = p.cover;
+    if (!p.looked.type) { s.status = 'toy'; s.why = 'other'; return render(); }
+    const same = c.sameLooked(items(), p.looked);
+    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = c.withoutCode(s.have); return render(); }
+    s.status = 'found'; return render();
+  }
   const r = await lookup(code.isbn);
   if (st.cScan !== s) return;
   if (!r.ok) { s.status = 'offline'; s.down = !r.offline; return render(); }
   if (!r.found) { s.status = 'none'; return render(); }
-  s.book = r.book; s.cover = r.cover;
+  s.book = r.book; s.cover = r.cover; s.looked = { ...r.book, type: 'book' };
   const same = c.alreadyHave(items(), { name: r.book.title, author: r.book.author }).filter((x) => x.why === 'title').map((x) => x.item);
   if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = c.sameBookNoCode(s.have, r.book); return render(); }
   s.status = 'book'; render();
 }
-// A looked-up book into a draft: title, author, year, pages, and the cover as its in the box photo.
-async function applyBook(x, r) {
-  if (!x.name || x.name === c.pendingName(x.isbn)) x.name = r.book.title.slice(0, c.MAX_NAME);
-  x.author = x.author || r.book.author || ''; x.year = x.year || r.book.year || ''; x.pages = x.pages || r.book.pages || ''; x.lookup = '';
-  if (r.cover && !x.photos?.box) {
+// A looked-up book, movie or game into a draft: its title, every field still empty, and the cover as its photo.
+const applyBook = (x, r) => applyFound(x, { ...r.book, type: 'book' }, r.cover);
+async function applyFound(x, looked, cover) {
+  c.applyLooked(x, looked);
+  if (cover && !x.photos?.box) {
     try {
-      const raw = Uint8Array.from(atob(r.cover), (ch) => ch.charCodeAt(0));
+      const raw = Uint8Array.from(atob(cover), (ch) => ch.charCodeAt(0));
       const bytes = await shrinkPhoto(new Blob([raw]));
       const id = await store.putFile(bytes);
       x.photos = { ...x.photos, box: { id, kind: 'photo' } }; x.added = [...(x.added || []), id];
@@ -529,9 +536,12 @@ export async function collAction(act, b) {
       const x = { ...c.emptyItem(today(), s.code.isbn && bookTag ? [bookTag.id] : []), id: null, back: 'coll', added: [], type: s.code.isbn ? 'book' : '' };
       if (s.code.isbn) {
         x.isbn = s.code.isbn;
-        if (s.status === 'book') await applyBook(x, s);
+        if (s.status === 'book') await applyFound(x, s.looked, s.cover);
         else if (s.status === 'offline') { x.name = c.pendingName(s.code.isbn); x.lookup = 'pending'; }
-      } else x.barcode = s.code.barcode;
+      } else {
+        x.barcode = s.code.barcode;
+        if (s.looked) await applyFound(x, s.looked, s.cover);
+      }
       st.cDraft = x; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null;
       set({ screen: 'collItem', msg: '' }); return true;
     }
@@ -539,7 +549,8 @@ export async function collAction(act, b) {
       // A book she added by hand: its barcode saved on it, so a scan finds it even with no signal.
       const s = st.cScan, r = items().find((y) => y.id === d.id);
       if (!r || !s?.code) return true;
-      const was = r.data, data = { ...was, isbn: s.code.isbn || was.isbn, barcode: s.code.barcode || was.barcode, author: was.author || s.book?.author || '', year: was.year || s.book?.year || null, pages: was.pages || s.book?.pages || null };
+      // Whatever the lookup found fills only what's still empty on it (Jen, Dec 2).
+      const was = r.data, data = c.applyLooked({ ...was, isbn: s.code.isbn || was.isbn, barcode: s.code.barcode || was.barcode }, s.looked ? { ...s.looked, title: '' } : null);
       st.cItems = await saveRec('collection', items(), r.id, data);
       s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = '';
       render();

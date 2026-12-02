@@ -52,6 +52,10 @@ const WORDS = {
   cars: { thing: 'car', name: (d) => d.name },
   car_service: { thing: 'car service', name: (d) => [(d.what || []).join(', '), d.on ? mdy(d.on) : ''].filter(Boolean).join(' on ') },
   car_reminders: { thing: 'car reminder', name: (d) => d.what },
+  feast_trips: { thing: 'Feast site', name: (d) => [d.year, d.site].filter(Boolean).join(' · ') },
+  feast_stays: { thing: 'Feast stay', name: (d) => d.name },
+  feast_places: { thing: 'Feast place', name: (d) => d.name },
+  feast_friends: { thing: 'friend going to the Feast', name: (d) => d.name || 'a friend' },
   purchases: { thing: 'big purchase', name: (d) => d.what },
 };
 // Records that are bookkeeping, not her information: never listed.

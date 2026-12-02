@@ -13,7 +13,7 @@ import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
 import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
 import { carToday } from './car.js';
-import { buyToday } from './purchases.js';
+import { buyOffer, buyToday } from './purchases.js';
 import { bibleBarHtml } from './study.js';
 import { readingWhen } from './health.js';
 import { wtTodayLine } from './healthview.js';
@@ -39,6 +39,7 @@ export function todayHtml() {
     ${askHtml(iso)}
     ${carToday()}
     ${buyToday()}
+    ${buyOffer()}
     ${depositPromptsHtml()}
     ${holyEveQuestion()}
     ${workCardHtml(iso)}

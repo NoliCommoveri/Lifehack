@@ -74,7 +74,8 @@ export function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
-  if (t === 'game') return [d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  // A video game says its console ("Video game · Wii") rather than Other (Jen, Dec 2).
+  if (t === 'game') return [d.gameKind === 'Other' && /^Video game/.test(d.category || '') ? d.category : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -341,6 +342,31 @@ export function findByCode(items, code) {
 export const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).length && book.author && core(i.data.name) === core(book.title) && core(i.data.author) === core(book.author));
 // The name an item gets when she saves a book by its ISBN with no signal.
 export const pendingName = (isbn) => `Book ${isbn}`;
+
+// ---- what a scan looked up (Jen, Dec 2: "like her library app") ----
+// looked: { type: 'book' | 'movie' | 'game' | '', title, author, year, pages, publisher, minutes,
+// series, volume, category, summary, format, rating, gameKind } from the book or barcode lookup.
+const LOOKED = ['author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind'];
+// Into a draft or an item: the title when it has no name yet, its type, and every field still empty.
+// What she typed is never changed.
+export function applyLooked(x, l) {
+  if (!l) return x;
+  if ((!String(x.name || '').trim() || x.name === pendingName(x.isbn)) && l.title) x.name = String(l.title).slice(0, MAX_NAME);
+  if (['book', 'movie', 'game'].includes(l.type) && !['book', 'movie', 'game'].includes(x.type)) x.type = l.type;
+  for (const k of LOOKED) if ((x[k] == null || x[k] === '') && l[k] != null && l[k] !== '') x[k] = l[k];
+  x.lookup = '';
+  return x;
+}
+// The line under a looked-up title on Scan: "2012 · 320 pages", "DVD · 2010 · G · 103 min", "Video game · Wii · Nintendo".
+export function lookedLine(l) {
+  if (l.type === 'movie') return [l.format, l.year, l.rating, l.minutes ? `${l.minutes} min` : ''].filter(Boolean).join(' · ');
+  if (l.type === 'game') return [l.category || (l.gameKind && l.gameKind !== 'Other' ? `${l.gameKind} game` : ''), l.year, l.publisher].filter(Boolean).join(' · ');
+  return [l.year, l.pages ? `${l.pages} pages` : ''].filter(Boolean).join(' · ');
+}
+// A movie or game she typed in by hand (same type, a close name) that a scan just named: hers already.
+export const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(l.type) ? items.filter((i) => itemType(i.data) === l.type && closeEnough(i.data.name, l.title)) : []);
+// Of those, the ones with no barcode yet, so Scan can offer to save it on them.
+export const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
 
 // ---- gifts for a person (Birthdays, session 5) ----
 // The live name tag tied to a contact, if any.

@@ -1,0 +1,73 @@
+// Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md). The screens and taps
+// are shared with the prototype (screens/feastview.js); this file keeps her records on the phone
+// and gives More its tile and the calendar its check-in and check-out rows.
+//
+// Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends' (core/feast.js has their shapes).
+import * as store from '../core/store.js';
+import * as contactsCore from '../core/contacts.js';
+import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel } from './ui.js';
+import { contactName } from './health.js';
+import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
+  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml } from './feastview.js';
+
+const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+export async function loadFeast() {
+  for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
+}
+
+export const feastIo = {
+  get st() { return st; }, // read when used: ui.js may still be loading when this file is
+  trips: () => st.feastTrips || [],
+  stays: () => st.feastStays || [],
+  places: () => st.feastPlaces || [],
+  friends: () => st.feastFriends || [],
+  people: () => (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  contactName: (id) => contactName(id),
+  async save(table, id, data) {
+    const key = TABLE_KEY[table];
+    id = await store.put(table, data, id ? { id } : {});
+    st[key] = [...(st[key] || []).filter((r) => r.id !== id), { id, table, data }];
+    return id;
+  },
+  async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
+  async addPerson(name) {
+    const { contact } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name });
+    const id = await store.put('contacts', contact);
+    st.contacts = [...(st.contacts || []), { id, table: 'contacts', data: contact }];
+    return id;
+  },
+  go: (screen) => set({ screen, msg: '' }),
+  render: () => render(),
+  toast: (t) => toast(t),
+  undo: (t, fn) => offerUndo(t, fn),
+  today: () => today(),
+  canEdit: () => canEdit(),
+  openDay: (iso) => { st.calView = 'month'; st.calDay = iso; st.calMonth = iso.slice(0, 7); set({ screen: 'calendar', msg: '' }); },
+  openFeastMoney: () => set({ screen: st.titheSetup ? 'feastPlan' : 'tithes', msg: '' }),
+};
+// For the rest of the app: More's tile and the calendar's rows.
+export const holyTile = () => holyTileText(feastIo);
+export const feastRows = (iso, showDay = false) => feastRowsOn(feastIo, iso, showDay ? dayLabel(iso) : '');
+export const feastCount = (iso) => feastCountOn(feastIo, iso);
+// Typing in a Feast box (app.js's input listener). True if it was one.
+export const feastTyped = (e) => feastInput(e, feastIo);
+
+const draw = (title, inner, back) => withMenu(title, 'sunset', inner, back);
+export const section = {
+  load: loadFeast,
+  screens: {
+    holy: { tab: 'more', draw: () => draw('Holy Days', holyHtml(feastIo), 'more') },
+    feast: { tab: 'more', draw: () => draw(feastTitle(feastIo), feastHtml(feastIo), 'holy') },
+    feastSite: { tab: 'more', draw: () => draw('Feast site', feastSiteHtml(feastIo), 'feast') },
+    feastStays: { tab: 'more', draw: () => draw('Where I’m staying', staysHtml(feastIo), 'feast') },
+    feastStay: { tab: 'more', draw: () => draw(st.fStay?.id ? 'Change where you’re staying' : 'Where you’re staying', stayEditHtml(feastIo), 'feastStays') },
+    feastPlaces: { tab: 'more', draw: () => draw(placesTitle(feastIo), placesHtml(feastIo), 'feast') },
+    feastPlace: { tab: 'more', draw: () => draw(st.fPlace?.id ? 'Change it' : placesTitle(feastIo), placeEditHtml(feastIo), 'feastPlaces') },
+    feastFriends: { tab: 'more', draw: () => draw('Friends going', friendsHtml(feastIo), 'feast') },
+    feastFriend: { tab: 'more', draw: () => draw(st.fFriend?.id ? 'Change a friend' : 'Add a friend', friendEditHtml(feastIo), 'feastFriends') },
+    feastPast: { tab: 'more', draw: () => draw('Past Feasts', pastHtml(feastIo), 'holy') },
+  },
+  // Every tap goes to the shared handler.
+  taps: Object.fromEntries(feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)])),
+  edits: feastEditTaps,
+};

@@ -268,6 +268,49 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
   { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
+  // ---- Car C3: a big purchase or car service straight from a card charge, and the $300 offer ----
+  // The app gets the prototype's other big purchases (the fridge keeps its Lowe's charge), the day
+  // the offer started, and Jiffy Lube as a contact, as the prototype has.
+  await app.evaluate(async () => {
+    const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const pur = await import('/js/screens/purchases.js'); const pc = await import('/js/core/purchases.js');
+    const put = (id, p) => store.put('purchases', pc.cleanPurchase({ ...pc.emptyPurchase(), ...p }, '2026-12-04').purchase, { id });
+    await put('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, note: 'Delivered and installed by Lowe’s.', tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } });
+    await put('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, told: ['2026-12-28'] });
+    await put('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' });
+    await put('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 } });
+    ui.st.settings.purchaseOfferSince = '2026-11-20'; await store.saveSettings(ui.st.settings);
+    await pur.loadPurchases(); ui.render();
+  });
+  const section = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
+  const sameSection = async (name, act, shot, strip = (h) => h) => { const a = strip(norm(await section(app, act))), q = strip(norm(await section(pr, act))); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 900)}\n   proto: ${q.slice(0, 900)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  await goWork('today');
+  await sameSection("Today: $849.00 at Lowe’s, keep it as a big purchase?", 'buyOfferNo', 'offer');
+  await tap('[data-act="buyOfferNo"]');
+  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo && a.undo === q.undo; console.log(ok ? `✓ No thanks: "${a.undo}"` : `✗ No thanks: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ No thanks: the offer is gone' : `✗ No thanks: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  await both(async (p) => { await p.evaluate(() => document.querySelector('.undo button')?.click()); }); await app.waitForTimeout(400); await pr.waitForTimeout(400);
+  await sameSection('Undo brings the offer back', 'buyOfferNo');
+  // Envelopes are the prototype's sample only (the app has none here): that part of Paid with is left out.
+  const noEnv = (h) => h.replace(/<optgroup label="Cash envelope">.*?<\/optgroup>/, '');
+  const buying = (h) => noEnv(norm(h)).match(/<section class="card stack"><p class="label" style="margin:0">Buying it \(optional\)<\/p>.*?<\/section>/)?.[0] || '';
+  const sameBuying = async (name, shot) => { const a = buying(await app.evaluate(() => document.querySelector('#app main').outerHTML)), q = buying(await pr.evaluate(() => document.querySelector('#app main').outerHTML)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 1200)}\n   proto: ${q.slice(0, 1200)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  await tap('[data-act="buyFromTx"][data-b="today"]');
+  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Add a big purchase' && a.title === q.title; console.log(ok ? '✓ Yes opens Add a big purchase' : `✗ Yes: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  await sameBuying('Filled in from the charge: Bought on, From (her spelling), Price, Paid with, the charge', 'buyfromtx');
+  await tap('[data-act="buyTxOff"]'); await sameBuying('Unlink on the form: Find it in my card charges');
+  await tap('[data-act="buyFind"]'); await sameBuying('Find it: Which of these was it?', 'buyfind');
+  await tap('[data-act="buyTx"][data-k="dc|4"]'); await sameBuying('Picked: the charge is linked again');
+  await fill('[data-buyf="what"]', 'Washer'); await both(async (p) => { await p.dispatchEvent('[data-buyf="what"]', 'input'); });
+  await tap('[data-act="buySave"]'); await check('The new washer’s page, with its charge', { shot: 'buyitem' });
+  await goWork('today');
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ Kept: the offer is gone from Today' : `✗ Kept: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  await goWork('balances'); await tap('[data-act="bankTab"][data-k="card"]'); await tap('[data-act="bankOpen"][data-id="dc"]');
+  const discover = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act="bankOpen"][data-id="dc"]')); const recent = r ? [...r.querySelectorAll('.muted.small')].filter((x) => x.style.padding) : []; return recent.map((x) => x.innerText + ' | ' + [...x.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.dataset.k || (b.dataset.id ? 'id' : '')}:${b.className}:${b.getAttribute('style')}`).join(',')).join('\n'); });
+  { const a = await discover(app), q = await discover(pr); checked++; const ok = a && a === q && /Kept: Washer/.test(a) && /svcFromTx/.test(a); console.log(ok ? `✓ Balances, Discover's charges:\n${a}` : `✗ Balances, Discover's charges\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/balances-dc-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/balances-dc-proto.png`, fullPage: true }); }
+  await tap('[data-act="svcFromTx"][data-k="dc|3"]');
+  const paid = (p) => p.evaluate(() => [...document.querySelectorAll('#app main section')].find((x) => x.querySelector('[data-svcsel="pay"]'))?.outerHTML || '');
+  { const a = noEnv(norm(await paid(app))), q = noEnv(norm(await paid(pr))), t = await snap(app), u = await snap(pr); checked++; const ok = a && a === q && t.title === 'Log service' && u.title === t.title; console.log(ok ? '✓ Car service: Log service with the Jiffy Lube charge' : `✗ Car service\n   app:   ${t.title} ${a.slice(0, 900)}\n   proto: ${u.title} ${q.slice(0, 900)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/svcfromtx-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/svcfromtx-proto.png`, fullPage: true }); }
+  await tap('[data-act="svcCancel"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Balances' && q.title === 'Balances'; console.log(ok ? '✓ Cancel goes back to Balances' : `✗ Cancel: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   // ---- Check your recovery sheet once (Jen, Dec 1): Today's card, the test with her sheet saved
   // on the phone, the printed copy of the same sheet, and Remove asking for it ----
   await app.evaluate(async () => { globalThis.BarcodeDetector ||= class {}; const ui = await import('/js/screens/ui.js'); ui.st.sheetCheck = true; ui.render(); });
@@ -321,7 +364,60 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await fill('#cScanFind', 'ticket'); await part('Scan, not found: Is it one you already have? Ticket to Ride', 'main section.card:has(#cScanFind)', 'coll-scanfind');
     await tap('[data-act="cScanKeep"][data-id="ci10"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo === q.undo && a.undo.includes('Ticket to Ride'); console.log(ok ? `✓ This one: "${a.undo}"` : `✗ This one: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
     await fill('#cScanText', '088671010603'); await tap('[data-act="cScanType"]'); await part('Scanned again: You already bought it, Ticket to Ride', 'main section.chave');
+    // Scan looks up books, movies and games like her library app (Jen, Dec 2). The app's Worker is
+    // answered here with the prototype's own samples, so both show the same thing; pictures differ
+    // only in where they come from, so their addresses are left out.
+    { const samples = await pr.evaluate(() => protoSample());
+      const jpeg = await app.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#c96'; x.fillRect(0, 0, 160, 160); return c.toDataURL('image/jpeg').split(',')[1]; });
+      await app.route('**/api/item/lookup', async (r) => { const { code } = JSON.parse(r.request().postData()); const k = code.length === 12 ? '0' + code : code; const p = samples.products[k];
+        const { type, cover, ...item } = p || {}; void cover;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(p ? { found: true, code, kind: type, item: { year: null, minutes: null, rating: '', format: '', gameKind: '', ...item }, cover: jpeg } : { found: false, code }) }); });
+      await app.route('**/api/book/lookup', async (r) => { const { isbn } = JSON.parse(r.request().postData()); const b = samples.books[isbn]; const { cover, ...book } = b || {}; void cover;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(b ? { found: true, isbn, book, cover: jpeg } : { found: false, isbn }) }); });
+      const pics = (h) => norm(h).replace(/src="[^"]*"/g, 'src="[pic]"');
+      const picPart = async (name, sel, shot) => { await app.waitForTimeout(400); const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = pics(await get(app)), q = pics(await get(pr)); checked++; const ok = a && a === q;
+        let i = 0; while (i < a.length && a[i] === q[i]) i++;
+        console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`); if (!ok) diffs++;
+        if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+      for (const [code, what, shot] of [['786936735390', 'a new movie: DVD · 2010 · G · 103 min, Movie details from TMDB', 'coll-scanmovie'], ['045496900434', 'a new video game: Video game · Wii · Nintendo', 'coll-scangame'], ['9780141036144', 'a new book', 'coll-scanbook']]) {
+        await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', code); await tap('[data-act="cScanType"]');
+        await picPart(`Scan ${what}`, 'main > section.card', shot);
+        await tap('[data-act="cScanAdd"]'); await tap('[data-act="cDetails"]'); await picPart(`Add it: ${what.split(':')[0].replace('a new ', 'the ')}'s form filled in, More details open`, 'main', shot + '-form');
+      }
+    }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
+    await goWork('settings'); }
+  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip and its Family contacts go into the app ----
+  { const sample = await pr.evaluate(() => protoSample().feast);
+    await app.evaluate(async (sample) => {
+      const store = await import('/js/core/store.js'); const feast = await import('/js/screens/feast.js'); const ui = await import('/js/screens/ui.js');
+      for (const p of sample.people) { const data = { name: p.name, kind: 'person', phone: p.phone }; await store.put('contacts', data, { id: 'c:' + p.name }); ui.st.contacts = [...(ui.st.contacts || []).filter((r) => r.id !== 'c:' + p.name), { id: 'c:' + p.name, table: 'contacts', data }]; }
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      await feast.loadFeast();
+    }, sample);
+    await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ More: the Holy Days tile, "${a}"` : `✗ More's Holy Days tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('holy'); await check('Holy Days: the coming Feast and holy days', { shot: 'holy' });
+    await tap('[data-act="feastOpen"]'); await check('Feast 2027: no site yet, four tiles', { shot: 'feast' });
+    await tap('[data-act="fSite"]'); await check('Feast site form');
+    await fill('#fSiteText', 'Branson, Missouri'); await tap('[data-act="fSiteSave"]'); await check('Feast 2027: Branson, Missouri', { toast: true });
+    await tap('[data-act="fStays"]'); await check('Where I’m staying: the offer');
+    await tap('[data-act="fStayNew"]'); await check('Where you’re staying: the form, Feast days filled in', { shot: 'feast-stayform' });
+    await fill('[data-ff="name"]', 'Chateau on the Lake'); await fill('[data-ff="cost"]', '980'); await tap('[data-act="fStayBooked"][data-v="1"]'); await tap('[data-act="fStayCal"][data-v="1"]'); await tap('[data-act="fStaySave"]'); await check('Saved: Chateau on the Lake, booked, on the calendar', { toast: true, shot: 'feast-stays' });
+    await goWork('feast'); await tap('[data-act="fEat"]'); await check('Places to eat: 1 from 2026 you didn’t get to', { shot: 'feast-eat' });
+    await tap('[data-act="fCopyLast"]'); await check('Added 1 from 2026, with Undo');
+    await tap('[data-act="fWent"]'); await check('We went: When?');
+    await tap('[data-act="fWentSave"]'); await tap('[data-act="fWentFold"]'); await check('Went (1), open, with Undo');
+    await tap('[data-act="fPlaceNew"]'); await check('Add a place to eat: the form with the Feast days', { shot: 'feast-placeform' });
+    await fill('[data-ff="name"]', 'Mel’s Hard Luck Diner'); await tap('[data-act="fPlaceSave"]'); await check('Saved a place to eat', { toast: true });
+    await goWork('feast'); await tap('[data-act="fDo"]'); await check('Things to do: Shell Island from 2026');
+    await goWork('feast'); await tap('[data-act="fFriends"]'); await check('Friends going: the offer');
+    await tap('[data-act="fFriendNew"]'); await fill('#fFindText', 'Cou'); await check('Add a friend: Cousin Beth to pick, New contact', { shot: 'feast-friendform' });
+    await tap('[data-act="fWho"]'); await tap('[data-act="fFriendSite"][data-v=""]'); await fill('[data-ff="site"]', 'Panama City Beach, Florida'); await tap('[data-act="fFriendSave"]'); await check('Friends going: Cousin Beth at Panama City Beach', { shot: 'feast-friends' });
+    await goWork('feast'); await check('Feast 2027 with its tiles filled in');
+    await goWork('holy'); await tap('[data-act="holyDay"][data-d="2027-10-16"]');
+    { const t = (p) => p.evaluate(() => document.querySelector('.evrow[data-act="fStays"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q && a.includes('Check in: Chateau on the Lake'); console.log(ok ? `✓ Calendar 10/16/2027: "${a}"` : `✗ Calendar's check in row: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('holy'); await tap('[data-act="feastPast"]'); await check('Past Feasts: 2026, and Add an earlier Feast', { shot: 'feast-past' });
+    await tap('[data-act="feastOpen"][data-y="2026"]'); await tap('[data-act="fStays"]'); await check('Feast 2026: Hampton Inn with Directions and Call', { shot: 'feast-2026stay' });
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

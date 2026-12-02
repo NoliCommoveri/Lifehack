@@ -18,6 +18,7 @@ import { range12, t12 } from './today.js';
 import { holyEvRow, holyOn } from './tithes.js';
 import { bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
 import { carApptDone, carCountOn, carForLine, carLinkAsk, carLinkFor, carRowsOn } from './car.js';
+import { feastCount, feastRows } from './feast.js';
 import * as expenses from '../core/expenses.js';
 import { fileBtn } from './files.js';
 import { holidayOn, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
@@ -136,7 +137,7 @@ export function nextUpHtml(iso) {
 export function comingUpHtml(iso) {
   const bills = billsOn(iso, addDays(iso, 6));
   const holy = [];
-  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) { for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' }); for (const b of bdaysOn(d)) holy.push({ bday: b, date: d, time: '' }); for (const html of carRowsOn(d, true)) holy.push({ car: html, date: d, time: '' }); }
+  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) { for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' }); for (const b of bdaysOn(d)) holy.push({ bday: b, date: d, time: '' }); for (const html of carRowsOn(d, true)) holy.push({ car: html, date: d, time: '' }); for (const html of feastRows(d, true)) holy.push({ car: html, date: d, time: '' }); }
   const all = [...holy, ...expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled'),
     ...Object.entries(bills).flatMap(([date, ps]) => ps.map((p) => ({ bill: p, date, time: '' })))]
     .sort((a, b) => a.date.localeCompare(b.date) || ((a.holy || a.bill || a.bday || a.car) ? -1 : 0) || ((b.holy || b.bill || b.bday || b.car) ? 1 : 0));
@@ -165,7 +166,7 @@ function weekHtml() {
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
         ${workLine ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(workLine)}</button>` : ''}</div>
         ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
-      ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length || carCountOn(iso) ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + carRowsOn(iso).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+      ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length || carCountOn(iso) || feastCount(iso) ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + carRowsOn(iso).join('') + feastRows(iso).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calWeek" data-n="-1" aria-label="Previous week">${icon('back')}</button><h2>${esc(mdyShort(days[0]))} – ${esc(mdyShort(days[6]))}</h2><button class="btn2" data-act="calWeek" data-n="1" aria-label="Next week">${icon('chevron')}</button></div>
@@ -186,7 +187,7 @@ export function calendarHtml() {
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
   for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, atHome(o.ev) ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
-  for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
+  for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (feastCount(d)) add(d, 'rem', feastCount(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['Su', 'Sunday'], ['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
@@ -210,7 +211,7 @@ function dayListHtml(sel) {
   const day = expand(st.events, sel, sel).filter((o) => o.status !== 'cancelled'), dayBills = billsOn(sel, sel)[sel] || [];
   const timed = [{ time: workOn(sel)?.start || '', html: workItemHtml(sel) }, ...day.map((o) => ({ time: o.time || '', html: itemBlockHtml(o) }))]
     .filter((x) => x.html).sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.html).join('');
-  const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + carRowsOn(sel).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
+  const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + carRowsOn(sel).join('') + feastRows(sel).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
   return html || '<p class="muted">Nothing on this day.</p>';
 }
 // Add, one question at a time (Jen, Dec 1, as the prototype): what kind of thing, who, what for,

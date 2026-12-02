@@ -1,0 +1,111 @@
+// Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the rules with core/feast.js, the
+// screens with the real section file and store.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeDexie } from './fake-dexie.js';
+import * as fc from '../public/js/core/feast.js';
+
+test('a Feast year: its eight days, how far off, and the coming holy days', () => {
+  const f = fc.feastDays(2027);
+  assert.deepEqual([f.start, f.end, f.days.length], ['2027-10-16', '2027-10-23', 8]);
+  assert.equal(fc.feastYearNow('2026-12-02'), 2027);
+  assert.equal(fc.feastYearNow('2026-10-03'), 2026);
+  assert.equal(fc.feastWhenText(f, '2027-10-15'), 'Starts tomorrow');
+  assert.equal(fc.feastWhenText(f, '2027-10-18'), 'Day 3 of 8');
+  assert.equal(fc.feastWhenText(f, '2027-10-24'), 'Over');
+  assert.equal(fc.feastDatesText(f), 'Sat 10/16 to Sat 10/23/2027');
+  const c = fc.comingHolyDays('2026-12-02');
+  assert.equal(c.length, 8);
+  assert.deepEqual([c[0].key, c[0].date, c[7].key], ['passover', '2027-04-21', 'lgd']);
+});
+
+test('what she types: only the name is needed; dates, cost and the day she went are checked', () => {
+  assert.match(fc.cleanStay({ name: ' ' }, 2027).error, /Type where/);
+  assert.match(fc.cleanStay({ name: 'Inn', cost: 'abc' }, 2027).error, /dollars/);
+  assert.match(fc.cleanStay({ name: 'Inn', checkIn: '2027-10-16', checkOut: '2027-10-15' }, 2027).error, /Check out/);
+  assert.deepEqual(fc.cleanStay({ name: ' Hampton  Inn ', cost: '$1,240' }, 2027).data, { year: 2027, name: 'Hampton Inn', address: '', phone: '', checkIn: '', checkOut: '', confirm: '', cost: 1240, booked: false, note: '', onCal: false });
+  assert.match(fc.cleanPlace({ name: 'X', went: '2026-12-05' }, 2027, '2026-12-04').error, /after today/);
+  assert.equal(fc.cleanPlace({ name: 'Crab Shack', link: 'crabshack.example' }, 2027, '2026-12-04').data.link, 'https://crabshack.example');
+  assert.match(fc.cleanPlace({ kind: 'do' }, 2027, '2026-12-04').error, /Dino Mini Golf/);
+  assert.match(fc.cleanFriend({}, 2027).error, /Pick who/);
+  assert.deepEqual(fc.cleanFriend({ contactId: 'p1', name: 'Beth', sameSite: false, site: 'Branson' }, 2027).data, { year: 2027, contactId: 'p1', name: 'Beth', site: 'Branson', note: '' });
+});
+
+test('lists: places not been to first, friends by site, past years, last year\'s leftovers, the calendar\'s rows', () => {
+  const r = (id, data) => ({ id, data });
+  const places = [r('a', { year: 2027, kind: 'eat', name: 'Zed', day: '', went: '' }), r('b', { year: 2027, kind: 'eat', name: 'Alpha', day: '2027-10-17', went: '' }), r('c', { year: 2027, kind: 'eat', name: 'Went', went: '2027-10-18' }),
+    r('d', { year: 2026, kind: 'eat', name: 'Left', went: '' }), r('e', { year: 2026, kind: 'do', name: 'Done', went: '2026-09-29' })];
+  const p = fc.placesOf(places, 2027, 'eat');
+  assert.deepEqual([p.todo.map((x) => x.id), p.went.map((x) => x.id)], [['b', 'a'], ['c']]);
+  assert.deepEqual(fc.leftFrom(places, 2027).map((x) => x.id), ['d']);
+  const friends = [r('f1', { year: 2027, contactId: 'p1', name: 'Old name', site: '' }), r('f2', { year: 2027, contactId: null, name: 'Sue', site: 'Branson' }), r('f3', { year: 2026, name: 'Past', site: '' })];
+  const g = fc.friendsOf(friends, 2027, (id) => (id === 'p1' ? 'Beth' : ''));
+  assert.deepEqual([g.mine.map((x) => x.who), g.others.map((x) => [x.site, x.list.map((y) => y.who)]), g.count], [['Beth'], [['Branson', ['Sue']]], 2]);
+  const trips = [r(fc.feastTripId(2026), { year: 2026, site: 'Panama City Beach' })], stays = [r('s1', { year: 2026, name: 'Hampton Inn', checkIn: '2026-09-25', checkOut: '2026-10-04', onCal: true, confirm: 'HX1' })];
+  assert.deepEqual(fc.pastYears([trips, stays, places, friends], 2027), [2026]);
+  assert.equal(fc.pastLine(2026, trips, stays), '2026 · Panama City Beach · Hampton Inn');
+  assert.deepEqual(fc.addableYears([trips], 2027), [2025, 2024, 2023, 2022]);
+  assert.deepEqual(fc.stayRowsOn(stays, '2026-09-25').map((x) => [x.title, x.sub]), [['Check in: Hampton Inn', 'Confirmation HX1']]);
+  assert.equal(fc.stayRowsOn([r('s2', { ...stays[0].data, onCal: false })], '2026-09-25').length, 0);
+});
+
+// ---- the screens, with the real section file and store ----
+globalThis.Dexie = FakeDexie;
+const fakeRoot = { innerHTML: '', insertAdjacentHTML() {}, querySelector: () => null };
+globalThis.document ||= { getElementById: () => fakeRoot, querySelectorAll: () => [], activeElement: null, createElement: () => ({ setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), body: { appendChild() {} } };
+globalThis.window ||= { scrollTo() {} };
+const ui = await import('../public/js/screens/ui.js');
+const { st, router } = ui;
+const feast = await import('../public/js/screens/feast.js');
+const view = await import('../public/js/screens/feastview.js');
+const storeM = await import('../public/js/core/store.js');
+const { newHouseholdKey } = await import('../public/js/core/crypto.js');
+const { createClock } = await import('../public/js/core/hlc.js');
+await storeM.openSession(await newHouseholdKey(), createClock('phone'));
+router.tab = () => null;
+router.draw = () => '';
+test.after(() => clearTimeout(st.undoT));
+const tap = (act, data = {}) => feast.section.taps[act]({ dataset: data });
+const type = (key, value) => feast.feastTyped({ target: { dataset: { ff: key }, value } });
+function reset(patch = {}) {
+  clearTimeout(st.undoT);
+  for (const k of Object.keys(st)) delete st[k];
+  Object.assign(st, { screen: 'holy', helper: false, editing: false, firstRun: false, settings: {}, contacts: [{ id: 'p1', table: 'contacts', data: { name: 'Cousin Beth', kind: 'person' } }], feastTrips: [], feastStays: [], feastPlaces: [], feastFriends: [], ...patch });
+}
+
+test('the Feast trip on her phone: a site, where she\'s staying, We went on an earlier day, a friend, and Remove with Undo', async () => {
+  reset();
+  const y = fc.feastYearNow(ui.today());
+  assert.match(view.holyHtml(feast.feastIo), /Where will you keep the Feast\?[\s\S]*Your Feast trip[\s\S]*Coming holy days/);
+  await tap('feastOpen', { y: String(y) });
+  assert.equal(st.screen, 'feast');
+  await tap('fSite'); type('feastSite', 'Branson, Missouri'); await tap('fSiteSave');
+  assert.deepEqual((await storeM.all('feast_trips')).map((r) => [r.id, r.data.site]), [[fc.feastTripId(y), 'Branson, Missouri']]);
+  await tap('fStays'); await tap('fStayNew');
+  st.screen = 'feastStay'; type('name', 'Chateau'); type('cost', '980'); await tap('fStayCal', { v: '1' }); await tap('fStaySave');
+  const stay = (await storeM.all('feast_stays'))[0].data;
+  assert.deepEqual([stay.name, stay.cost, stay.onCal, stay.checkIn], ['Chateau', 980, true, fc.feastDays(y).start]);
+  assert.equal(feast.feastCount(stay.checkIn), 1);
+  // A place, then We went on an earlier day.
+  await tap('fEat'); await tap('fPlaceNew'); st.screen = 'feastPlace'; type('name', 'Crab Shack'); await tap('fPlaceSave');
+  const id = st.feastPlaces[0].id, earlier = ui.today().slice(0, 8) + '01';
+  await tap('fWent', { id }); type('wentOn', earlier); await tap('fWentSave');
+  assert.equal(st.feastPlaces[0].data.went, earlier);
+  // A friend from her contacts, at another site.
+  await tap('fFriends'); await tap('fFriendNew'); st.screen = 'feastFriend'; await tap('fWho', { id: 'p1' }); await tap('fFriendSite', { v: '' }); type('site', 'Panama City Beach'); await tap('fFriendSave');
+  assert.deepEqual((await storeM.all('feast_friends')).map((r) => [r.data.contactId, r.data.site]), [['p1', 'Panama City Beach']]);
+  assert.match(view.friendsHtml(feast.feastIo), /At Panama City Beach[\s\S]*Cousin Beth/);
+  // Remove, then Undo puts it back.
+  await tap('fStayOpen', { id: st.feastStays[0].id }); await tap('fStayRemove');
+  assert.equal((await storeM.all('feast_stays')).length, 0);
+  await st.undo.fn();
+  assert.equal((await storeM.all('feast_stays')).length, 1);
+});
+
+test('a helper phone that\'s only looking sees the trip but can\'t change it', () => {
+  reset({ helper: true, editing: false, feastTrips: [{ id: fc.feastTripId(2027), data: { year: 2027, site: 'Branson' } }], feastStays: [{ id: 's1', data: { year: 2027, name: 'Inn', booked: true } }] });
+  st.feastYear = 2027;
+  assert.doesNotMatch(view.feastHtml(feast.feastIo), /data-act="fSite"/);
+  assert.doesNotMatch(view.staysHtml(feast.feastIo), /fStayNew|fStayOpen/);
+  assert.ok(feast.section.edits.includes('fStaySave'));
+});

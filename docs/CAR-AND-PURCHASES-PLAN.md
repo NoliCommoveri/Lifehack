@@ -16,7 +16,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 8. **Insurance and tags link to her bills** (from the review): the car page shows her existing bills; it doesn't keep its own renewal reminders.
 9. **The car's page** (Jen, Nov 30, while C1 was built): **Coming up** stays full width; **Service history**, **About this car**, **Bills** and **Expenses** are tiles.
 
-**C1 built Nov 30 (version 0.37.0). C2 built Dec 1 (version 0.38.0).**
+**C1 built Nov 30 (version 0.37.0). C2 built Dec 1 (version 0.38.0). C3 built Dec 1 (version 0.48.0, see "C3 in detail").**
 
 ## What she'll be able to do
 
@@ -149,7 +149,7 @@ Encrypted and synced like her other records, one record per item so two phones n
 | --- | --- | --- |
 | **C1** (built, 0.37.0) | Open **Car** on More, add her car and its details, tick the bills that go with it, log service with a receipt photo (the cost in her spending and out of an envelope), and get dated reminders for the next service on Today, the calendar and her phone. | Uses calendar expenses (session 7) and Money's bills |
 | **C2** (built, 0.38.0) | Make a shop appointment from a reminder, with "Did it happen?" opening Log service filled in. Keep big purchases: date, store, price, model and serial, warranty and plans, photos and manual, which card or envelope she paid with; search them; be told once when a warranty is ending. | Reuses My Collection's photos and Health's PDFs |
-| **C3** | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
+| **C3** (built, 0.48.0) | Keep a big purchase or a car service straight from a card charge, and get a one-time offer for charges of $300 or more. | Uses Phase 9's charges, like bills (6b) |
 
 Nothing for Jen to do but merge each pull request.
 
@@ -184,6 +184,68 @@ What C2 adds, screen by screen, and the choices made where the plan above left r
 - Calendar `events` made for the car have `car` and `carReminder` (a reminder id, or '' for "Just the car").
 - Expenses from a purchase: `{ purchase: id, date, title, kind: 'Big purchase', amount, env? }`.
 
+## C3 in detail (planned and built Dec 1)
+
+**As built (0.48.0):** everything below, with the three questions at the end built as planned. Charges that look like car work are offered both ways; an unanswered offer goes after 10 days; bank accounts count. The store name uses the bank's tidied name (bank.cleanDescription), and her own spelling when she's bought there before. Kept charges join Balances' one list of used charges (`heldNow`), and Today, Find it and Which of these was it? all read it.
+
+What C3 adds, screen by screen, and the choices made where sections 4 and 5 left room. Prototype first, then the app, in one pull request, version **0.48.0** (shipped together with Scan's movie and game lookup). Only on her phones that check her banks (helper phones never see charges, as today); with no bank connection every screen looks as it does now.
+
+**What's already there.** Log service's **Paid with** already asks "Which of these was it?" and fills in the cost from the charge she taps, but it doesn't keep the charge. Bills, checks, moves, ATM cash and second tithe already claim charges through one list (`held()` on Balances), and ATM cash already has a "once, on Today" ask that copes with a pending charge getting a new id when it posts (`moves.atmAsks`, `savedCharge`, `heldBy`). C3 reuses all three; it adds no new way of matching.
+
+**1. Balances: a charge she can keep**
+
+- An open account's charges list (Money → Balances, or My money places → **See its charges and checks**): each money-out charge that nothing has claimed gets a small link under it, **Keep as big purchase**. A charge that looks like car work (the shop names in her service history, or the words Log service already uses: lube, oil, tire, auto, Jiffy, Valvoline and the rest) gets **Car service** beside it.
+- A charge she kept says what it became, in bold like "Moved to Truist savings" does: **Kept: Fridge** or **Car service: Oil change**, and tapping it opens that page.
+- Tapping **Keep as big purchase** opens the big purchase form with **More details** open and filled in: Bought on (the charge's day), From (the store name, cleaned up), Price, Paid with (that card or account) and the charge linked. **Car service** opens Log service the same way, with what was done left for her to pick.
+
+**2. Today: the $300 offer**
+
+- A money-out charge of **$300 or more** from the last 10 days, on any of her cards or bank accounts, that nothing has claimed (a bill, a check, a move, ATM cash, second tithe, a paycheck, a purchase or a service) shows one card on Today: "**$849.00 at Lowe's** on your Discover ••4417, 11/28. Would you like to keep it as a big purchase?" with **Yes** and **No thanks**. A charge that looks like car work asks "Would you like to keep it?" with **Big purchase**, **Car service** and **No thanks**.
+- One card at a time, oldest first; the next shows once she answers.
+- **Yes** opens the filled-in form; **Save** keeps it and the card is gone. **Cancel** on the form leaves the card on Today.
+- **No thanks**, or 10 days passing without an answer, puts the charge on the "never ask again" list (`purchaseOfferSeen`) and it never comes back, on either phone. Nothing reminds her and no phone notification is sent.
+- It starts on the day C3 is first opened on her phone: charges from before then are never offered (otherwise her first morning would bring a pile of cards).
+
+**3. The big purchase form: Find it in my card charges**
+
+- **Paid with** lists her bank cards and accounts by name ("Discover ••4417") as well as envelopes, Check and Don't remember, the same as Log service's dropdown (C2's chips stay for typed names she saved before).
+- With a bank card or account picked, **Find it in my card charges** lists that account's charges from 7 days before Bought on to 7 days after (not past today), within 10% of the price when there is one, that nothing has claimed. Best first, at most 4, then **None of these**. Tapping one links it and fills in an empty price.
+- Once linked: "**From your Discover ••4417:** 11/28 · LOWES #1907 · $849.00" with **Unlink**.
+- The purchase's page shows the same line, with **Unlink** (asks first: "The charge stays in your bank list. Nothing else changes.").
+- Unlinking takes away only the link and the copy: the price, the expense and the envelope stay as they are.
+
+**4. Log service keeps the charge it found**
+
+- The charge she taps in "Which of these was it?" is now kept with the service, and the service's page shows it ("From your Visa ••0912: 11/21 · JIFFY LUBE 1234 · $64.99") with **Unlink**.
+- "Which of these was it?" leaves out charges already kept for a purchase or another service, and charges a bill or check already holds. Changing a service keeps its charge unless she unlinks it or picks another account.
+
+**5. Used once**
+
+- Every kept charge joins the one claimed list, so it's never offered as "Looks paid" for a bill, as a cleared check, as a move or second tithe, for the $300 offer, or for another purchase or service. Unlinking or removing the purchase or service frees it.
+- A kept charge changes no balance, envelope or tithe: the purchase's or service's own expense is what counts in Spending (C1, C2).
+
+**6. The store name, cleaned up**
+
+"LOWES #01907 OOLTEWAH TN" becomes "Lowe's"; "SQ *BOBS TIRE" becomes "Bobs Tire"; "POS DEBIT 11/28 WAL-MART #1234" becomes "Walmart". Bank noise is dropped (POS, DEBIT, PURCHASE, SQ *, TST*, card and store numbers, the date, a city and state at the end), the rest is put in ordinary capitals, and a store she has typed before on a purchase wins when it matches ("Lowe's" with her apostrophe). It's only a starting point; she can change it. A small list of tests covers her real banks' lines from the Phase 9 test.
+
+**7. Records** (encrypted and synced, no Worker change, no migration, no new database version: records are one table keyed by name)
+
+- `purchases` and `car_service` gain `tx`, the copy kept when linked: `{ key, acct, amount, day, pending?, desc, label }` (the shape bills already use, `moves.savedCharge`, plus the bank's line and the account's name so the page reads right after the charge scrolls off the bank's last 10). It's never refreshed from the bank, and a pending charge that posts under a new id is still found (`heldBy`).
+- `purchaseOfferSeen` `{ tx }`: one record per charge answered or let go, so two phones agree and a No thanks on one is gone from both.
+- A setting, `purchaseOfferSince` (the day C3 first opened), so older charges are never offered.
+
+**Data-loss checks.** Linking or unlinking never removes or changes anything she typed. Removing a purchase or service frees its charge with its Undo (C1, C2). Two phones keeping the same charge at once each keep their own record; nothing is lost, and the second shows "Also kept as Fridge" on its page so she can unlink one. A purchase changed on two phones keeps `tx` from whichever phone linked last, with its photos and plans merged as before.
+
+**Prototype and side by side.** Sample data gains an $849.00 Lowe's charge on the Discover (the Today offer and Keep as big purchase), a $64.99 Jiffy Lube charge on the Visa (Car service on Balances and Which of these was it?), and a kept charge on the sample fridge. `tools/side-by-side.cjs` gets steps for: Today with the offer, Balances with an account open, the purchase form with Find it, a purchase's page with its charge, and a service's page with its charge.
+
+**What she'll be able to do (the recap, once merged):** keep a big purchase or a car service straight from a card charge, with the day, store, price and card filled in; say yes or no once to big charges of $300 or more on Today; find the charge for a purchase she's adding; and see which charge each one came from.
+
+**Questions for Jen** (C3 is built with the choice shown unless she says otherwise):
+
+1. A car-looking charge of $300 or more: offer **Big purchase** and **Car service** on the one card (planned), or big purchase only, as section 4 first said?
+2. An offer she doesn't answer: gone quietly after **10 days** (planned, the same as ATM cash), or stays until she taps?
+3. Charges on her **bank accounts** (her debit card), not only her credit cards: included (planned). Her debit cards get their own place later; this doesn't wait for that.
+
 ## Open questions for Jen
 
-None; all answered Nov 30 (top of this page). Still welcome any time: the car's year, make and model, so Claude can offer its usual service schedule as suggested reminders she can take or leave.
+C3's three are just above. The rest were all answered Nov 30 (top of this page). Still welcome any time: the car's year, make and model, so Claude can offer its usual service schedule as suggested reminders she can take or leave.

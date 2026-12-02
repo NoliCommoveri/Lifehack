@@ -261,6 +261,7 @@ function itemsOn(iso) {
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   { const cx = carCx(carIo); for (const x of carDueOn(cx, iso)) out.push({ time: '', title: `${x.rem.what} due`, sub: carById(cx, x.rem.car)?.data.name || 'Car', kind: 'car', carRow: carEvRowHtml(cx, x) }); }
+  for (const html of feastRowsOn(feastIo, iso)) out.push({ time: '', title: 'Feast', sub: '', kind: 'car', carRow: html });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
@@ -361,6 +362,7 @@ S.today = () => {
     ${askCard()}
     ${carTodayHtml(carCx(carIo))}
     ${buyTodayHtml(buyIo)}
+    ${buyOfferHtml(buyIo)}
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
@@ -522,7 +524,8 @@ const carIo = {
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
   // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
   bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
-    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: bankCore.cleanDescription(t[2]), pending: !!t[3] })) })),
+  held: () => heldP(),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -574,6 +577,46 @@ S.carRemEdit = () => shell(st.remForm?.id ? 'Change reminder' : 'Add a reminder'
 S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(carIo)), 'car');
 // "For My Corolla · Oil change" on a car appointment (C2).
 // A car appointment that happened opens Log service, filled in (C2).
+// ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
+// records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
+Object.assign(st, {
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida' } }],
+  feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
+  feastPlaces: [
+    { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
+    { id: 'fp2', data: { year: 2026, kind: 'eat', name: 'Pineapple Willy’s', where: 'On the pier', link: '', note: '', day: '2026-09-30', went: '' } },
+    { id: 'fp3', data: { year: 2026, kind: 'do', name: 'Dino Mini Golf', where: 'Thomas Dr', link: '', note: 'With Jen.', day: '2026-09-29', went: '2026-09-29' } },
+    { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', where: '', link: '', note: '', day: '', went: '' } },
+  ],
+  feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
+});
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+const feastIo = {
+  st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
+  people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
+  contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
+  async save(table, id, data) {
+    const list = st[feastTable[table]]; id = id || 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const r = list.find((x) => x.id === id); if (r) r.data = data; else list.push({ id, data });
+    return id;
+  },
+  async remove(table, id) { st[feastTable[table]] = st[feastTable[table]].filter((x) => x.id !== id); },
+  async addPerson(name) { if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: '', canText: true, uses: 0 }; return 'c:' + name; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  today: () => TODAY, canEdit: () => true,
+  openDay: (iso) => { st.sel = iso; st.calMonth = iso.slice(0, 7); st.calView = 'month'; go('calendar'); },
+  openFeastMoney: () => go('feastPlan'),
+};
+S.holy = () => shell('Holy Days', 'sunset', holyHtml(feastIo), 'more');
+S.feast = () => shell(feastTitle(feastIo), 'sunset', feastHtml(feastIo), 'holy');
+S.feastSite = () => shell('Feast site', 'sunset', feastSiteHtml(feastIo), 'feast');
+S.feastStays = () => shell('Where I’m staying', 'sunset', staysHtml(feastIo), 'feast');
+S.feastStay = () => shell(st.fStay?.id ? 'Change where you’re staying' : 'Where you’re staying', 'sunset', stayEditHtml(feastIo), 'feastStays');
+S.feastPlaces = () => shell(placesTitle(feastIo), 'sunset', placesHtml(feastIo), 'feast');
+S.feastPlace = () => shell(st.fPlace?.id ? 'Change it' : placesTitle(feastIo), 'sunset', placeEditHtml(feastIo), 'feastPlaces');
+S.feastFriends = () => shell('Friends going', 'sunset', friendsHtml(feastIo), 'feast');
+S.feastFriend = () => shell(st.fFriend?.id ? 'Change a friend' : 'Add a friend', 'sunset', friendEditHtml(feastIo), 'feastFriends');
+S.feastPast = () => shell('Past Feasts', 'sunset', pastHtml(feastIo), 'holy');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------
@@ -583,7 +626,8 @@ const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.c
 // day, and a TV bought last month on her Discover card (so it's in her spending).
 const buyRec = (id, p) => ({ id, data: cleanPurchase({ ...emptyPurchase(), ...p }, TODAY).purchase });
 st.purchases = [
-  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.' }),
+  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.',
+    tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } }), // kept from its card charge (C3)
   buyRec('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, photos: [{ id: 'f3', kind: 'photo', what: 'receipt' }] }),
   buyRec('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' }),
   buyRec('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 }, photos: [{ id: 'f4', kind: 'photo', what: 'receipt' }] }),
@@ -616,7 +660,22 @@ const buyIo = {
   copy: () => toast('Copied.'),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   confirm: (t) => confirm(t), today: () => TODAY, canEdit: () => true, changed: () => {},
+  // From a card charge (C3): the sample BANKS, as the app reads her bank.
+  bankTx: () => (st.bankOn ? bankShown() : []).map((a) => ({ id: a.id, label: a.name, kind: a.kind, group: st.bankLink[a.id]?.group || '',
+    tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], name: bankCore.cleanDescription(t[2]), day: addDays(TODAY, -t[0]), pending: !!t[3] })) })),
+  held: () => heldP(),
+  seen: () => st.offerSeen,
+  async saveSeen(tx) { const id = 'os' + Date.now() + Math.random().toString(36).slice(2, 6); st.offerSeen.push({ id, data: { tx } }); return id; },
+  async removeSeen(id) { st.offerSeen = st.offerSeen.filter((r) => r.id !== id); },
+  offerSince: () => st.offerSince,
+  services: () => st.carService,
+  hasCar: () => st.cars.some((r) => !r.data.gone),
+  carShops: () => shopsUsed(st.carService).map((w) => (w.contactId ? carIo.contactName(w.contactId) : w.text)).filter(Boolean),
+  logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
+  openService: (id) => carAct('svcOpen', { id }, carIo),
 };
+// Today's $300 offer (C3) starts the day C3 first opened on her phone; here, before the sample's Lowe's charge.
+st.offerSince = '2026-11-20'; st.offerSeen = [];
 S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
 S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
 S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
@@ -1559,7 +1618,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -1652,10 +1711,14 @@ function protoBase() {
   const out = new Set(st.checks.filter((c) => c.data.status === 'cleared' && c.data.tx?.key).map((c) => c.data.tx.key));
   for (const b of st.bills) if (b.paid && b.tx) out.add(b.tx);
   for (const a of protoAccts()) if (a.kind === 'bank') for (const t of a.tx) if (isAtm(t.desc, t.amount)) out.add(a.id + '|' + t.id);
+  // A big purchase or car service kept from a charge (C3): never a bill's payment, a check or a move.
+  for (const k of keptKeys(keptOf(st.purchases, st.carService), protoAccts(), out)) out.add(k);
   return out;
 }
 const protoMoves = () => (st.bankOn ? findMoves(protoAccts(), { held: protoBase(), notMove: new Set(st.notMove), noIn: titheAcct() ? [titheAcct().id] : [], isPay: (d) => PAY_IN.test(d) }) : {});
 const protoUsed = () => new Set([...protoBase(), ...Object.keys(protoMoves())]);
+// Every charge already used (C3), as the app's heldNow: the above, and second tithe's money in and out.
+const heldP = () => { const out = protoUsed(); for (const k of Object.keys(moveLabelsP())) out.add(k); return out; };
 // What a charge says it was: "Moved to Truist savings" (a move, or second tithe's), with Not a move.
 function moveLabelsP() {
   const out = {}, name = (id) => bankLabel(BANKS.find((a) => a.id === id));
@@ -1751,7 +1814,7 @@ S.balances = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 30 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)
@@ -2306,7 +2369,8 @@ S.feastPlan = () => {
     <section class="card">${rows}<div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(feastPlanned(f)))}</span></div>
       ${pct && left ? `<p class="note" style="margin:0.4rem 0 0">${left > 0 ? `${esc(pctText(left))} not given to a category yet.` : `That's ${esc(pctText(-left))} more than 100%.`}</p>` : ''}</section>
     ${f.cats.length < MAX_CATS ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
-    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`, 'tithePlan');
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p>
+    <button class="btn2" data-act="feastOpen" data-y="${sum.year}">${icon('sunset', 20)} Feast trip</button></main>`, 'tithePlan');
 };
 
 S.titheAmt = () => shell('Plan', 'tithe', `<main class="screen"><section class="card stack"><p class="label">${esc(st.tamt.k === 'feastTotal' ? 'Feast total' : PLAN_NAMES[st.tamt.k])}: how much do you plan to spend?</p>
@@ -2975,6 +3039,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
     <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
+    <button class="tile t-purple" data-go="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTileText(feastIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
@@ -3248,6 +3313,14 @@ const SAMPLE_BOOKS = {
   '9780545582889': { title: 'Harry Potter and the Sorcerer’s Stone', author: 'J. K. Rowling', year: 2013, pages: 309, cover: samplePic('HP', 350) },
   '9780375869020': { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, cover: samplePic('W', 200) },
 };
+// Jen, Dec 2: books come in with the rest of her library app's fields; movies and games are looked
+// up by their barcode too. Samples stand in for the Worker here as well.
+Object.assign(SAMPLE_BOOKS['9780141036144'], { publisher: 'Penguin', category: 'Fiction', series: 'Penguin Modern Classics', summary: 'Winston Smith works for the Ministry of Truth in London, rewriting history.' });
+Object.assign(SAMPLE_BOOKS['9780545582889'], { publisher: 'Scholastic', category: 'Juvenile Fiction', series: 'Harry Potter', volume: '1', summary: 'Harry Potter learns on his eleventh birthday that he is a wizard.' });
+const SAMPLE_PRODUCTS = {
+  '0786936735390': { type: 'movie', title: 'Toy Story 3', year: 2010, publisher: 'Pixar', minutes: 103, category: 'Animation', format: 'DVD', rating: 'G', summary: 'Woody, Buzz and the rest of the toys are dumped in a daycare after Andy leaves for college.', cover: samplePic('TS3', 30) },
+  '0045496900434': { type: 'game', title: 'Wii Fit', publisher: 'Nintendo', category: 'Video game · Wii', gameKind: 'Other', summary: 'Yoga, strength, aerobics and balance games with the Wii Balance Board.', cover: samplePic('Wii', 120) },
+};
 // ---- Add many at once (Jen, Dec 2) ----
 // The prototype starts with a sample of the list Claude would send.
 const SAMPLE_IMPORT = JSON.stringify([
@@ -3271,24 +3344,14 @@ const cBucketNames = (r) => sortBuckets(st.cBuckets).filter((b) => inBucket(r, b
 S.collScan = () => {
   const s = st.cScan || { typed: '', status: '' };
   const have = (list) => list.map((r) => `${cRow(r, 'collScan')}${cBucketNames(r).length ? `<p class="muted small" style="margin:-0.3rem 0 0.6rem">In ${esc(cBucketNames(r).join(', '))}</p>` : ''}`).join('');
-  const book = s.book ? `<div class="cbook">${s.book.cover ? `<img class="cpic" src="${esc(s.book.cover)}" alt="Cover">` : `<span class="cpic">${icon('book', 32)}</span>`}
-    <div class="lines"><strong>${esc(s.book.title)}</strong>${s.book.author ? `<div>${esc(s.book.author)}</div>` : ''}<div class="muted small">${esc([s.book.year, s.book.pages ? `${s.book.pages} pages` : ''].filter(Boolean).join(' · '))}</div></div></div>` : '';
-  const add = (label) => `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>`;
-  let out = '';
-  if (s.status === 'wish') out = `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${book}${have(s.have)}</section>`;
-  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
-    ${s.noCode?.length ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${r.id}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
-  else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
-  else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
-  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
-  else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> No signal, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
-  const findIt = ['book', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
+  const out = cvScanOutHtml(s, { haveHtml: have, canEdit: true, coverSrc: s.looked?.cover || '' });
+  const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
   return shell('Scan', 'camera', `<main class="screen">
     ${out}
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
@@ -3304,11 +3367,18 @@ function cCheckCode(raw, offline) {
   const all = findByCode(st.cItems, code), have = all.filter((i) => !i.data.wish);
   if (have.length) { s.status = 'have'; s.have = have; return render(); }
   if (all.length) { s.status = 'wish'; s.have = all; return render(); }
-  if (!code.isbn) { s.status = 'toy'; return render(); }
+  if (!code.isbn) {
+    const p = SAMPLE_PRODUCTS[code.barcode];
+    if (!p) { s.status = 'toy'; return render(); }
+    s.looked = p;
+    const same = sameLooked(st.cItems, p);
+    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = withoutCode(s.have); return render(); }
+    s.status = 'found'; return render();
+  }
   if (offline) { s.status = 'offline'; return render(); }
   const b = SAMPLE_BOOKS[code.isbn];
   if (!b) { s.status = 'none'; return render(); }
-  s.book = b;
+  s.book = b; s.looked = { ...b, type: 'book' };
   const same = alreadyHave(st.cItems, { name: b.title, author: b.author }).filter((x) => x.why === 'title').map((x) => x.item);
   if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = s.status === 'have' ? sameBookNoCode(s.have, b) : []; return render(); }
   s.status = 'book'; render();
@@ -3388,17 +3458,17 @@ function collAct(act, d) {
     }
     case 'cGiven': keep(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: TODAY }) : null; render(); return true;
     case 'cGivenTo': keep(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
-    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } Object.assign(st.cDraft, { name: b.title, author: b.author, year: b.year, pages: b.pages, lookup: '' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
+    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
-      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { Object.assign(x, { name: s.book.title, author: s.book.author, year: s.book.year, pages: s.book.pages, preview: s.book.cover }); x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
-      else x.barcode = s.code.barcode;
+      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
+      else { x.barcode = s.code.barcode; if (s.looked) { applyLooked(x, s.looked); if (s.looked.cover) { x.preview = s.looked.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.looked.cover }; } } }
       st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
-    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode, year: r.data.year || s.book?.year || null, pages: r.data.pages || s.book?.pages || null }); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
+    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
     case 'cGift': {
       const name = d.contact.replace(/^c:/, ''), t = personTag(st.cTags, d.contact)?.id || cAddTag(name, d.contact);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
@@ -3708,6 +3778,7 @@ window.addEventListener('popstate', () => {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (feastInput(e, feastIo)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (wcInput(e, wcIoP)) return;
@@ -3753,6 +3824,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
@@ -4468,4 +4540,4 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });

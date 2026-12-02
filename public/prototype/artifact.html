@@ -631,7 +631,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.47.0';
+const APP_VERSION = '0.49.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -1813,6 +1813,126 @@ function findMoves(accounts = [], { held = new Set(), notMove = new Set(), noIn 
     out[hit.key] = { other: o.key, acct: o.a.id, dir: 'from' };
   }
   return out;
+}
+
+// ---- js/core/keep.js ----
+// Car and big purchases, session C3 (docs/CAR-AND-PURCHASES-PLAN.md, "C3 in detail"): keeping a
+// big purchase or a car service straight from a card charge, and the one-time offer on Today for
+// charges of $300 or more. Plain math, no screen code; the app and the prototype both use it.
+//
+// Charges come in as accounts, the shape core/moves.js reads, plus the name she sees for each
+// account and each charge's tidied store name:
+//   [{ id, label ("Discover ••4417"), kind, tx: [{ id, amount (money out is negative), desc, name, day, pending }] }]
+// A charge is 'account|charge'.
+//
+// The copy a purchase or service keeps of its charge (`tx`) is the one bills already keep
+// (moves.savedCharge), plus the store name and the account's name, so its page reads right after
+// the bank's list has moved on: { key, acct, amount (signed, as the bank shows it), day, pending?,
+// desc, label }. It's never refreshed from the bank. A pending charge that posts under a new id is
+// still found (moves.findSaved).
+//
+// "Never ask again" for the offer: one record per charge in table 'purchaseOfferSeen', { tx }, so a
+// No thanks on one phone is gone from both.
+
+const OFFER_MIN = 300;  // Jen, Nov 30: a charge this big is offered once
+const OFFER_DAYS = 10;  // offered for this many days after the charge, then let go quietly
+const FIND_DAYS = 7;    // Find it in my card charges: this many days either side of Bought on
+const FIND_MAX = 4;
+
+const kR2 = (n) => Math.round(n * 100) / 100;
+const kText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const kUsd = (v) => '$' + Number(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// Money out that's never a purchase: a payment to a card, a move, a check, cash, a fee.
+const NOT_BOUGHT = /PAYMENT|TRANSFER|\bXFER\b|E-?PAY|AUTOPAY|ZELLE|VENMO|CASH ?APP|\bCHECK\b|WITHDRAWAL|\bATM\b|DEPOSIT|INTEREST|\bFEE\b/i;
+
+// The copy kept with a purchase or service. t: a charge in the accounts shape.
+function keepCopy(acct, t, label) {
+  return { ...savedCharge(acct.id || acct, t), desc: kText(t.name || t.desc, 60), label: kText(label ?? acct.label, 60) };
+}
+// What a saved record holds, checked: the copy, or null.
+function cleanKept(x) {
+  if (!isSaved(x)) return null;
+  return { key: x.key, acct: x.acct, amount: kR2(x.amount), day: x.day, ...(x.pending ? { pending: true } : {}), desc: kText(x.desc, 60), label: kText(x.label, 60) };
+}
+// "From your Discover ••4417: 12/01 · Lowe's · $849.00"
+const keptLine = (x) => `From your ${x.label || 'card'}: ${mdy(x.day).slice(0, 5)} · ${x.desc} · ${kUsd(Math.abs(x.amount))}`;
+// A charge as a button's words: "12/01 · Lowe's · $849.00"
+const chargeText = (c) => `${mdy(c.day).slice(0, 5)} · ${c.name} · ${kUsd(c.amount)}`;
+
+// ---- what's kept ----
+// Every purchase and service that keeps a charge: [{ tx, kind: 'buy' | 'svc', id, what }].
+function keptOf(purchases = [], services = []) {
+  return [
+    ...purchases.filter((r) => isSaved(r.data?.tx)).map((r) => ({ tx: r.data.tx, kind: 'buy', id: r.id, what: r.data.what })),
+    ...services.filter((r) => isSaved(r.data?.tx)).map((r) => ({ tx: r.data.tx, kind: 'svc', id: r.id, what: (r.data.what || []).join(', ') })),
+  ];
+}
+// The charges they hold now, as { 'account|charge': kept }.
+function keptNow(kept, accounts = [], held = new Set()) {
+  const now = findSaved(kept.map((k) => k.tx), accounts, held), out = {};
+  for (const k of kept) { const key = now.get(k.tx.key); if (key && !out[key]) out[key] = k; }
+  return out;
+}
+// The charges they hold, for the one list of charges already used (bills, checks, moves, ATM cash).
+const keptKeys = (kept, accounts, held = new Set()) => heldBy(kept.map((k) => k.tx), accounts, held);
+// "Kept: Fridge", "Car service: Oil change"
+const keptText = (k) => (k.kind === 'buy' ? `Kept: ${k.what}` : `Car service: ${k.what}`);
+// Another purchase or service that kept the same charge (two phones at once): its words, or ''.
+function alsoKept(kept, kind, id, tx) {
+  const o = tx && kept.find((k) => !(k.kind === kind && k.id === id) && k.tx.key === tx.key);
+  return o ? (o.kind === 'buy' ? `Also kept as ${o.what}` : `Also kept as car service: ${o.what}`) : '';
+}
+
+// ---- one charge ----
+// The charge with this key, ready for a form: { key, acct, label, amount (positive), day, pending, desc, name, copy } or null.
+function chargeAt(accounts, key) {
+  for (const a of accounts) for (const t of a.tx) {
+    if (a.id + '|' + t.id !== key) continue;
+    return { key, acct: a.id, label: a.label, kind: a.kind, amount: kR2(-t.amount), day: t.day, pending: !!t.pending, desc: t.desc, name: t.name || t.desc, copy: keepCopy(a, t, a.label) };
+  }
+  return null;
+}
+// Money out that could be something she bought (not a payment, a move, a check or cash).
+const couldBeBought = (t) => t.amount < 0 && !NOT_BOUGHT.test(String(t.desc || ''));
+
+// ---- the offer on Today (Jen, Nov 30: $300, once) ----
+// Charges of $300 or more from the last 10 days, from the day C3 first opened on her phone
+// (`since`), that nothing has claimed (`held`: bills, checks, moves, ATM cash, second tithe, paychecks,
+// purchases and services) and she hasn't answered (`seen`: the saved copies). Oldest first.
+function offersOf(accounts = [], { today, since, held = new Set(), seen = [] } = {}) {
+  if (!since) return [];
+  const done = heldBy(seen, accounts, held), out = [];
+  for (const a of accounts) for (const t of a.tx) {
+    const key = a.id + '|' + t.id;
+    if (!(t.amount <= -OFFER_MIN) || !couldBeBought(t) || held.has(key) || done.has(key)) continue;
+    if (t.day > today || t.day < addDays(today, -OFFER_DAYS) || t.day < since) continue;
+    out.push(chargeAt([a], key));
+  }
+  return out.sort((x, y) => x.day.localeCompare(y.day) || x.key.localeCompare(y.key));
+}
+
+// ---- Find it in my card charges ----
+// One account's money out from 7 days before Bought on to 7 days after (not after today), within
+// 10% of the price when there is one, that nothing has claimed. Closest first, at most 4.
+function chargesFor(acct, { on = '', price = '', today, held = new Set() } = {}) {
+  if (!acct) return [];
+  const p = Number(String(price).replace(/[$,\s]/g, '')) || 0;
+  const near = (c) => (on ? Math.abs(daysBetween(c.day, on)) : 0);
+  return acct.tx.map((t) => chargeAt([acct], acct.id + '|' + t.id))
+    .filter((c) => c.amount > 0 && c.day <= today && couldBeBought({ amount: -c.amount, desc: c.desc }) && !held.has(c.key)
+      && (!on || near(c) <= FIND_DAYS) && (!p || Math.abs(c.amount - p) <= Math.max(1, p * 0.1)))
+    .sort((x, y) => (p ? Math.abs(x.amount - p) - Math.abs(y.amount - p) : 0) || near(x) - near(y) || y.day.localeCompare(x.day))
+    .slice(0, FIND_MAX);
+}
+
+// ---- the store name ----
+// The bank's tidied name, or a store she has typed before when it's the same letters
+// ("Lowes" → "Lowe’s", her spelling). Only a starting point; she can change it.
+const letters = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function storeName(name, stores = []) {
+  const n = letters(name);
+  if (!n) return '';
+  return stores.find((s) => letters(s) === n) || stores.find((s) => letters(s).length >= 4 && (n.startsWith(letters(s)) || letters(s).startsWith(n))) || name;
 }
 
 // ---- js/core/sunset.js ----
@@ -4438,7 +4558,8 @@ function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
-  if (t === 'game') return [d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  // A video game says its console ("Video game · Wii") rather than Other (Jen, Dec 2).
+  if (t === 'game') return [d.gameKind === 'Other' && /^Video game/.test(d.category || '') ? d.category : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -4706,6 +4827,31 @@ const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).le
 // The name an item gets when she saves a book by its ISBN with no signal.
 const pendingName = (isbn) => `Book ${isbn}`;
 
+// ---- what a scan looked up (Jen, Dec 2: "like her library app") ----
+// looked: { type: 'book' | 'movie' | 'game' | '', title, author, year, pages, publisher, minutes,
+// series, volume, category, summary, format, rating, gameKind } from the book or barcode lookup.
+const LOOKED = ['author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind'];
+// Into a draft or an item: the title when it has no name yet, its type, and every field still empty.
+// What she typed is never changed.
+function applyLooked(x, l) {
+  if (!l) return x;
+  if ((!String(x.name || '').trim() || x.name === pendingName(x.isbn)) && l.title) x.name = String(l.title).slice(0, MAX_NAME);
+  if (['book', 'movie', 'game'].includes(l.type) && !['book', 'movie', 'game'].includes(x.type)) x.type = l.type;
+  for (const k of LOOKED) if ((x[k] == null || x[k] === '') && l[k] != null && l[k] !== '') x[k] = l[k];
+  x.lookup = '';
+  return x;
+}
+// The line under a looked-up title on Scan: "2012 · 320 pages", "DVD · 2010 · G · 103 min", "Video game · Wii · Nintendo".
+function lookedLine(l) {
+  if (l.type === 'movie') return [l.format, l.year, l.rating, l.minutes ? `${l.minutes} min` : ''].filter(Boolean).join(' · ');
+  if (l.type === 'game') return [l.category || (l.gameKind && l.gameKind !== 'Other' ? `${l.gameKind} game` : ''), l.year, l.publisher].filter(Boolean).join(' · ');
+  return [l.year, l.pages ? `${l.pages} pages` : ''].filter(Boolean).join(' · ');
+}
+// A movie or game she typed in by hand (same type, a close name) that a scan just named: hers already.
+const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(l.type) ? items.filter((i) => itemType(i.data) === l.type && closeEnough(i.data.name, l.title)) : []);
+// Of those, the ones with no barcode yet, so Scan can offer to save it on them.
+const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
+
 // ---- gifts for a person (Birthdays, session 5) ----
 // The live name tag tied to a contact, if any.
 const personTag = (tags, contactId) => (contactId ? tags.find((t) => !t.data.mergedInto && t.data.contactId === contactId) || null : null);
@@ -4847,7 +4993,8 @@ function cleanService(s, today) {
   const w = s.where || null;
   const where = w?.contactId ? { contactId: w.contactId } : w?.text && carText(w.text, 60) ? { text: carText(w.text, 60) } : null;
   const paidWith = cost && !s.env ? carText(s.paidWith, 50) : '';
-  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}) } };
+  const tx = cleanKept(s.tx); // the card charge it came from (C3)
+  return { service: { car: s.car, what, on: s.on, miles, where, cost: cost || null, env: cost ? (s.env || '') : '', ...(paidWith ? { paidWith } : {}), file: s.file || null, note: carText(s.note, 300), ...(s.apptId ? { apptId: s.apptId } : {}), ...(tx ? { tx } : {}) } };
 }
 const whatText = (what) => (what || []).join(', ');
 // Paid with one of her bank accounts or cards (Jen, Dec 1): its charges that could be this service,
@@ -4856,12 +5003,20 @@ const whatText = (what) => (what || []).join(', ');
 // charges: [{ key, day, amount (money out is more than 0), desc }]; shop: the shop's name or ''.
 const CAR_TX = /LUBE|\bOIL\b|TIRE|\bAUTO\b|AUTOMOTIVE|CAR ?WASH|VALVOLINE|FIRESTONE|PEP ?BOYS|MIDAS|MEINEKE|JIFFY|GOODYEAR|MONRO|\bNTB\b|BRAKE|MUFFLER|AUTOZONE|O ?REILLY|ADVANCE AUTO|NAPA|GARAGE|MOTORS|TOYOTA|HONDA|\bFORD\b|CHEVROLET|NISSAN|\bKIA\b|HYUNDAI|SUBARU|EMISSIONS|INSPECTION|TAKE ?5|GREASE MONKEY|SERVICE CENTER/i;
 const SHOP_SKIP = new Set(['THE', 'AND', 'AUTO', 'CAR', 'SHOP', 'SERVICE', 'CENTER', 'REPAIR', 'TIRE', 'TIRES', 'LLC', 'INC', 'HWY', 'LEE']);
-function serviceCharges(charges, { on, today, shop = '' } = {}) {
-  const words = String(shop).toUpperCase().split(/[^A-Z0-9]+/).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w));
-  const line = (d) => String(d || '').toUpperCase();
-  const score = (c) => (words.length && words.some((w) => line(c.desc).replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line(c.desc)) ? 1 : 0);
+const shopWords = (shops) => [...new Set((Array.isArray(shops) ? shops : [shops]).flatMap((s) => String(s || '').toUpperCase().split(/[^A-Z0-9]+/)).filter((w) => w.length >= 3 && !SHOP_SKIP.has(w)))];
+const carScore = (desc, words) => {
+  const line = String(desc || '').toUpperCase();
+  return (words.length && words.some((w) => line.replace(/[^A-Z0-9 ]/g, '').includes(w)) ? 2 : 0) + (CAR_TX.test(line) ? 1 : 0);
+};
+// A charge that looks like car work (C3: Car service beside Keep as big purchase): the name of a
+// shop she's used, or words like lube, oil, tire, auto.
+const looksLikeCar = (desc, shops = []) => carScore(desc, shopWords(shops)) > 0;
+// `skip`: charges already kept or used for something else (C3).
+function serviceCharges(charges, { on, today, shop = '', skip = new Set() } = {}) {
+  const words = shopWords(shop);
+  const score = (c) => carScore(c.desc, words);
   return (charges || [])
-    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && score(c) > 0)
+    .filter((c) => c.amount > 0 && c.day <= today && Math.abs(daysBetween(c.day, on)) <= 5 && !skip.has(c.key) && score(c) > 0)
     .sort((a, b) => score(b) - score(a) || Math.abs(daysBetween(a.day, on)) - Math.abs(daysBetween(b.day, on)))
     .slice(0, 4);
 }
@@ -4994,7 +5149,8 @@ function billState(bill, today) {
 //     from, price: number | '', paidWith: text, env: envelope id | '',
 //     warranty: { months } | { ends } | null (the maker's), plans: [{ id, company, number, phone, ends, cost }],
 //     photos: [{ id, kind, what: 'item' | 'receipt' | 'label' }], manual: { url } | { file: { id, kind } } | null,
-//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow }
+//     note, remind: bool (tell me before a warranty ends), told: [end date] (asked once each), gone: '' | date, goneHow,
+//     tx?: the card charge it came from (C3, core/keep.js) }
 // Its photos and plans have ids, so two phones changing it at once keep both (core/merge.js).
 // Bought in the last 60 days with a price, it has an expense (table 'expenses', id buyExpenseId(id))
 // with kind 'Big purchase', shown in Money → Spending under Big purchases, and paid from an
@@ -5055,6 +5211,7 @@ function cleanPurchase(p, today) {
     warranty, plans, photos: (p.photos || []).filter((x) => x?.id).map((x) => ({ id: x.id, kind: x.kind || 'photo', what: BUY_PHOTO.some(([k]) => k === x.what) ? x.what : 'item' })),
     manual, note: bText(p.note, 300), remind: p.remind !== false, told: [...new Set((p.told || []).filter(bIsDate))],
     gone: bIsDate(p.gone) ? p.gone : '', goneHow: bIsDate(p.gone) && BUY_GONE.includes(p.goneHow) ? p.goneHow : '',
+    ...(cleanKept(p.tx) ? { tx: cleanKept(p.tx) } : {}),
   } };
 }
 
@@ -5174,6 +5331,141 @@ function buyTileText(purchases, today) {
   const n = purchases.filter((r) => !r.data.gone).length;
   return n ? `${n} kept` : 'Add a big purchase';
 }
+
+// ---- js/core/feast.js ----
+// Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md). The rules only: no
+// screens, no storage. Shared by the app and the prototype.
+//
+// Records (encrypted and synced like everything else, one record per thing so two phones never clash):
+//   feast_trips   { year, site }                       one per Feast year, id feastTripId(year)
+//   feast_stays   { year, name, address, phone, checkIn, checkOut, confirm, cost, booked, note, onCal }
+//   feast_places  { year, kind: 'eat' | 'do', name, where, link, note, day, went }
+//   feast_friends { year, contactId, name, site, note }   site '' means the same site as hers
+// Feast money stays in Tithes (Feast plan, second tithe expenses); nothing here touches it.
+
+const feastTripId = (year) => `feasttrip-${year}`;
+const fText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const fIsDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+
+// A Feast year's days: the first day of Tabernacles through the Last Great Day.
+function feastDays(year) {
+  const list = holyDaysOf(year), t = list.find((h) => h.key === 'tabernacles'), l = list.find((h) => h.key === 'lgd');
+  if (!t || !l) return null;
+  const days = [];
+  for (let d = t.date; d <= l.date; d = addDays(d, 1)) days.push(d);
+  return { year, start: t.date, end: l.date, days, estimated: t.estimated };
+}
+// The Feast the Holy Days page leads with: the coming one (through its Last Great Day).
+const feastYearNow = (today) => comingFeast(today)?.year || Number(today.slice(0, 4));
+
+// "Sat 10/16 to Sat 10/23/2027"
+const feastDatesText = (f) => `${shortDate(f.start).slice(0, 9)} to ${shortDate(f.end)}`;
+// "in 47 days", "starts tomorrow", "day 3 of 8", "was in 2026"
+function feastWhenText(f, today) {
+  if (today > f.end) return 'Over';
+  if (today >= f.start) return `Day ${daysBetween(f.start, today) + 1} of ${f.days.length}`;
+  const n = daysBetween(today, f.start);
+  return n === 1 ? 'Starts tomorrow' : `In ${n} days`;
+}
+// The coming holy days for the Holy Days page: the next eight from today, each with how far off.
+function comingHolyDays(today, n = 8) {
+  const y = Number(today.slice(0, 4)), out = [];
+  for (const yy of [y, y + 1]) for (const h of holyDaysOf(yy)) if (h.date >= today && out.length < n) out.push({ ...h, days: daysBetween(today, h.date) });
+  return out;
+}
+const daysAwayText = (n) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`);
+
+// ---- what she typed, cleaned ({ data } or { error } in her words) ----
+const fMoney = (v) => { const s = String(v ?? '').trim().replace(/[$,\s]/g, ''); if (!s) return { v: null }; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 1e6 ? { v: Math.round(n * 100) / 100 } : { error: 'Type the cost in dollars, like 1200, or leave it empty.' }; };
+function cleanStay(d, year) {
+  const name = fText(d.name, 80);
+  if (!name) return { error: 'Type where you’re staying, like Hampton Inn.' };
+  const cost = fMoney(d.cost);
+  if (cost.error) return { error: cost.error };
+  const checkIn = fIsDay(d.checkIn) ? d.checkIn : '', checkOut = fIsDay(d.checkOut) ? d.checkOut : '';
+  if (checkIn && checkOut && checkOut < checkIn) return { error: 'Check out can’t be before check in.' };
+  return { data: { year, name, address: fText(d.address, 200), phone: fText(d.phone, 30), checkIn, checkOut, confirm: fText(d.confirm, 40), cost: cost.v, booked: !!d.booked, note: String(d.note || '').trim().slice(0, 500), onCal: !!d.onCal } };
+}
+function cleanPlace(d, year, today) {
+  const name = fText(d.name, 80);
+  if (!name) return { error: d.kind === 'do' ? 'Type what it is, like Dino Mini Golf.' : 'Type the place, like The Crab Shack.' };
+  const went = fIsDay(d.went) ? d.went : '';
+  if (went && went > today) return { error: 'The day you went can’t be after today.' };
+  let link = fText(d.link, 300);
+  if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+  return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
+}
+function cleanFriend(d, year) {
+  if (!d.contactId && !fText(d.name, 80)) return { error: 'Pick who’s going, or type their name.' };
+  return { data: { year, contactId: d.contactId || null, name: fText(d.name, 80), site: d.sameSite === false ? fText(d.site, 80) : '', note: String(d.note || '').trim().slice(0, 300) } };
+}
+const cleanSite = (v) => fText(v, 80);
+
+// ---- lists ----
+const ofYear = (list, year) => list.filter((r) => r.data.year === year);
+const tripOf = (trips, year) => trips.find((r) => r.id === feastTripId(year)) || trips.find((r) => r.data.year === year) || null;
+// Stays by check-in day.
+const staysOf = (stays, year) => ofYear(stays, year).sort((a, b) => (a.data.checkIn || '9').localeCompare(b.data.checkIn || '9') || a.data.name.localeCompare(b.data.name));
+// Places to eat or things to do: not been yet first (by the day planned, then name), then the ones she went to.
+function placesOf(places, year, kind) {
+  const list = ofYear(places, year).filter((r) => r.data.kind === kind);
+  const by = (a, b) => (a.data.day || '9').localeCompare(b.data.day || '9') || a.data.name.localeCompare(b.data.name);
+  return { todo: list.filter((r) => !r.data.went).sort(by), went: list.filter((r) => r.data.went).sort((a, b) => b.data.went.localeCompare(a.data.went) || by(a, b)) };
+}
+// Friends going: at her site first, then other sites, by site.
+function friendsOf(friends, year, nameOf) {
+  const list = ofYear(friends, year).map((r) => ({ ...r, who: (r.data.contactId && nameOf(r.data.contactId)) || r.data.name || 'Someone' }))
+    .sort((a, b) => a.who.localeCompare(b.who));
+  const other = list.filter((r) => r.data.site);
+  const sites = [...new Set(other.map((r) => r.data.site))].sort((a, b) => a.localeCompare(b));
+  return { mine: list.filter((r) => !r.data.site), others: sites.map((site) => ({ site, list: other.filter((r) => r.data.site === site) })), count: list.length };
+}
+// The years she has anything for (newest first), before the one the page leads with.
+function pastYears(all, nowYear) {
+  const ys = new Set();
+  for (const list of all) for (const r of list) if (r.data.year < nowYear) ys.add(r.data.year);
+  return [...ys].sort((a, b) => b - a);
+}
+// "2026 · Panama City Beach, FL · Hampton Inn"
+function pastLine(year, trips, stays) {
+  const t = tripOf(trips, year), s = staysOf(stays, year)[0];
+  return [String(year), t?.data.site, s?.data.name].filter(Boolean).join(' · ');
+}
+// Earlier years she can add (Jen's open question 1, answered as "yes": the five before).
+function addableYears(all, nowYear) {
+  const have = new Set(pastYears(all, nowYear));
+  return [1, 2, 3, 4, 5].map((n) => nowYear - n).filter((y) => !have.has(y));
+}
+// Last year's places she didn't get to, to copy into this year.
+const leftFrom = (places, year) => ofYear(places, year - 1).filter((r) => !r.data.went);
+
+// ---- lines ----
+const stayDatesText = (d) => (d.checkIn && d.checkOut ? `${shortDate(d.checkIn).slice(0, 9)} to ${shortDate(d.checkOut).slice(0, 9)}` : d.checkIn ? `From ${shortDate(d.checkIn).slice(0, 9)}` : '');
+const placeLine = (d) => (d.went ? `Went ${mdy(d.went)}` : [d.day ? `Plan for ${shortDate(d.day).slice(0, 9)}` : '', d.where].filter(Boolean).join(' · '));
+// The Feast page's tiles' small lines.
+function tileLines(cx) {
+  const n = (list) => list.length;
+  const eat = cx.eat, todo = cx.todo;
+  return {
+    stay: cx.stays[0] ? cx.stays.map((r) => r.data.name).join(', ') : 'Add where you’re staying',
+    eat: n(eat.todo) + n(eat.went) ? [n(eat.todo) ? `${n(eat.todo)} to try` : '', n(eat.went) ? `went to ${n(eat.went)}` : ''].filter(Boolean).join(' · ') : 'Add a place to eat',
+    todo: n(todo.todo) + n(todo.went) ? [n(todo.todo) ? `${n(todo.todo)} to do` : '', n(todo.went) ? `did ${n(todo.went)}` : ''].filter(Boolean).join(' · ') : 'Add something to do',
+    friends: cx.friends.count ? `${cx.friends.count} going` : 'Add a friend',
+  };
+}
+// The calendar's check-in and check-out rows for stays she asked to see there.
+function stayRowsOn(stays, iso) {
+  const out = [];
+  for (const r of stays) {
+    if (!r.data.onCal) continue;
+    if (r.data.checkIn === iso) out.push({ id: r.id, year: r.data.year, title: `Check in: ${r.data.name}`, sub: r.data.confirm ? `Confirmation ${r.data.confirm}` : r.data.address });
+    if (r.data.checkOut === iso) out.push({ id: r.id, year: r.data.year, title: `Check out: ${r.data.name}`, sub: r.data.address });
+  }
+  return out;
+}
+// A stay's map link (as Contacts' Directions).
+const feastMapsLink = (address) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+const feastTelLink = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
 
 // ---- js/core/weight.js ----
 // Weight (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md): her weigh-ins, a line graph over
@@ -6899,7 +7191,7 @@ function wkPills(sh, offText) {
 const wkDays = (wk) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i));
 
 // ---- js/screens/carview.js ----
-const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
+const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, looksLikeCar, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
 // Car screens (Phase 12, session C1, docs/CAR-AND-PURCHASES-PLAN.md), shared word for word by the
 // app and the prototype so the two can't drift: the Car page, her car's details, Log service,
 // Service history, reminders, and which bills go with the car, plus the Today card and the
@@ -6913,7 +7205,8 @@ const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyC
 //   io.bills()            her bills [{ id, name, amount, nextDue, paidOn }]
 //   io.envelopes()        her cash envelopes [{ id, name, amount }]
 //   io.bankAccounts()     her bank accounts and cards from her bank, to pay with [{ id, label ("Discover ••4417"),
-//                         charges: [{ key, day, amount (money out is more than 0), desc }] }]
+//                         charges: [{ key, day, amount (money out is more than 0), desc, pending }] }]
+//   io.held()             charges already used or kept for something else ('account|charge', C3)
 //   io.payWith()          names for a car's Paid with: her cards and accounts
 //   io.shops()            her Business contacts [{ id, name }]     io.contactName(id)
 //   io.save(table, id, data) → id     io.remove(table, id)
@@ -7095,11 +7388,25 @@ function carEditHtml(io) {
 
 // ---------- Log service ----------
 function newSvcForm(carId, today, what = [], back = 'car') {
-  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back, apptId: '' };
+  return { id: null, car: carId, what: [...what], on: today, miles: '', where: null, whereText: '', keepShop: false, cost: '', env: '', file: null, origFile: null, note: '', own: '', back, apptId: '', tx: null, txKey: '' };
 }
 function svcFormFrom(r, io, back) {
   const d = r.data;
-  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '' };
+  return { id: r.id, car: d.car, what: [...d.what], on: d.on, miles: d.miles == null ? '' : String(d.miles), where: d.where?.contactId ? { contactId: d.where.contactId } : null, whereText: d.where?.text || '', keepShop: false, cost: d.cost == null ? '' : String(d.cost), env: d.env || '', file: d.file || null, origFile: d.file?.id || null, note: d.note || '', own: '', back, apptId: d.apptId || '',
+    tx: d.tx || null, txKey: d.tx?.key || '', ...(d.tx ? { acct: d.tx.acct } : {}) };
+}
+// Log service filled in from a card charge (C3: Car service on Balances, or on Today's offer):
+// the day, the cost, the card and the charge, and the shop when it's one in her contacts (else
+// the store's name typed in). False when she has no car.
+function svcFromCharge(io, c, back) {
+  const cx = carCx(io), car = currentCar(io, cx) || cx.live[0];
+  if (!car) return false;
+  const shops = io.shops(), name = storeName(c.name, shops.map((x) => x.name)), shop = shops.find((x) => x.name === name);
+  io.st.carId = car.id; io.st.carMsg = '';
+  io.st.svcForm = { ...newSvcForm(car.id, io.today(), [], back), on: c.day > io.today() ? io.today() : c.day, acct: c.acct, paidWith: c.label, txKey: c.key, tx: c.copy, cost: c.amount.toFixed(2),
+    ...(shop ? { where: { contactId: shop.id } } : { whereText: c.name, typeShop: true }) };
+  io.go('carSvc');
+  return true;
 }
 // Log service's Paid with, above What it cost (Jen, Dec 1): one dropdown with her accounts and cards
 // from her bank ("Discover ••4417"), An account that's not listed, and her cash envelopes. With an
@@ -7115,12 +7422,11 @@ function payWithHtml(io, f, envs, env, back, typed) {
     ? `${opt('', 'Pick one', !env && !acct)}<optgroup label="Card or bank">${accts.map((x) => opt('a:' + x.id, x.label, acct === x.id)).join('')}${opt('other', 'An account that’s not listed', acct === 'other')}</optgroup>`
     : opt('', 'Card or bank', !env)}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name, env?.id === e.id)).join('')}</optgroup>` : ''}</select>`;
   const shop = f.where?.contactId ? io.contactName(f.where.contactId) : typed;
-  const found = a && !f.txKey && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop }) : [];
-  const picked = a && f.txKey ? a.charges.find((c) => c.key === f.txKey) : null;
+  const found = a && !f.tx && !f.txNone ? cc.serviceCharges(a.charges, { on: f.on || io.today(), today: io.today(), shop, skip: io.held ? io.held() : new Set() }) : [];
   return `<label class="stack"><span class="label">Paid with</span>${sel}</label>
       ${env ? `<p class="muted small" style="margin:0">It comes out of ${escC(env.name)}: ${escC(usdC(env.amount + back))} now.</p>` : ''}
       ${found.length ? `<p class="label" style="margin:0">Which of these was it?</p>${found.map((c) => `<button class="btn2" style="text-align:left" data-act="svcTx" data-k="${escC(c.key)}">${escC(mdy(c.day).slice(0, 5))} · ${escC(c.desc)} · ${escC(usdC(c.amount))}</button>`).join('')}<button class="btn2" data-act="svcTx" data-k="">None of these</button>` : ''}
-      ${picked ? `<p class="ok" style="margin:0">${escC(mdy(picked.day).slice(0, 5))} · ${escC(picked.desc)}</p>` : ''}`;
+      ${f.tx ? `<p class="ok" style="margin:0">${escC(keptLine(f.tx))}</p><button class="link" style="min-height:0;padding:0" data-act="svcTxOff">Unlink</button>` : ''}`;
 }
 
 function svcEditHtml(io) {
@@ -7258,7 +7564,7 @@ function carInput(e, io) {
     if (ds.svcsel === 'pay') {
       const accts = io.bankAccounts ? io.bankAccounts() : [];
       f.env = v.startsWith('e:') ? v.slice(2) : ''; f.acct = v.startsWith('a:') ? v.slice(2) : v === 'other' ? 'other' : '';
-      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.txNone = false;
+      f.paidWith = accts.find((x) => x.id === f.acct)?.label || ''; f.txKey = ''; f.tx = null; f.txNone = false;
       io.render(); return true;
     }
     if (ds.svcsel === 'what') {
@@ -7281,7 +7587,7 @@ function carInput(e, io) {
 
 // ---------- taps ----------
 const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
-  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
+  'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcTxOff', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
 // The taps that change her information (a helper's phone that's only looking can't).
@@ -7370,9 +7676,11 @@ async function carAct(act, d, io) {
     case 'svcEnv': s.svcForm.env = d.e || ''; io.render(); return true;
     case 'svcTx': {
       const f = s.svcForm, a = (io.bankAccounts ? io.bankAccounts() : []).find((x) => x.id === f.acct), c = a?.charges.find((x) => x.key === d.k);
-      if (c) { f.txKey = c.key; f.cost = c.amount.toFixed(2); } else f.txNone = true;
+      // The charge is kept with the service (C3), so it's never used for anything else.
+      if (c) { f.txKey = c.key; f.tx = { key: c.key, acct: a.id, amount: -c.amount, day: c.day, ...(c.pending ? { pending: true } : {}), desc: c.desc, label: a.label }; f.cost = c.amount.toFixed(2); } else f.txNone = true;
       io.render(); return true;
     }
+    case 'svcTxOff': { const f = s.svcForm; f.tx = null; f.txKey = ''; f.txNone = false; io.render(); return true; }
     case 'svcPhoto': { const f = await io.photo(); if (f) { if (s.svcForm.file && s.svcForm.file.id !== s.svcForm.origFile) io.dropFile(s.svcForm.file); s.svcForm.file = f; io.render(); } return true; }
     case 'svcPhotoOff': { const f = s.svcForm; if (f.file && f.file.id !== f.origFile) io.dropFile(f.file); f.file = null; io.render(); return true; }
     case 'svcCancel': {
@@ -7569,6 +7877,14 @@ const pc = { BUY_KINDS, BUY_PHOTO, BUY_GONE, BUY_YEARS, BUY_NEW_DAYS, BUY_WARN_D
 //   io.photo(kind) → { id, kind } | null ('camera' or 'pdf')    io.fileHtml(file, title)    io.dropFile(file)
 //   io.copy(text)  io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn, files)  io.confirm(text)
 //   io.today()  io.canEdit()  io.changed() (her reminders changed: send the pushes)
+// From a card charge (C3, core/keep.js):
+//   io.bankTx()           her accounts and cards from her bank, on her phones (else []), not hidden:
+//                         [{ id, label ("Discover ••4417"), kind, group, tx: [{ id, amount (money out < 0), desc, name, day, pending }] }]
+//   io.held()             the charges already used: bills, checks, moves, ATM cash, second tithe, kept ones ('account|charge')
+//   io.seen()             offers she answered, records [{ id, data: { tx } }]    io.saveSeen(tx) → id    io.removeSeen(id)
+//   io.offerSince()       the day C3 first opened on her phone ('' until then)
+//   io.services()         her car services    io.hasCar()    io.carShops() (names of shops she's used)
+//   io.logService(charge, back)  Log service, filled in from a charge    io.openService(id)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
 // other files it builds in.
 
@@ -7578,6 +7894,38 @@ const chevB = () => `<span class="chev">${icon('chevron')}</span>`;
 const msgB = (m) => (m ? `<p class="bad" role="alert">${escB(m)}</p>` : '');
 const buyById = (io, id) => io.purchases().find((r) => r.id === id);
 const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const usd2B = (v) => '$' + Number(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const linkB = 'class="link" style="min-height:0;padding:0"';
+
+// ---------- from a card charge (C3) ----------
+// What Balances needs once per account it opens: what each charge was kept as, and what's used.
+function keepCx(io) {
+  const accts = io.bankTx(), kept = keptOf(io.purchases(), io.services());
+  return { accts, kept, now: keptNow(kept, accts), held: io.held(), car: io.hasCar(), shops: io.carShops() };
+}
+// Under a charge on Balances: what it was kept as (a tap opens it), or Keep as big purchase, with
+// Car service beside it when it looks like car work. Nothing under one used for something else.
+// t: the charge, as core/moves.js reads it.
+function chargeKeepHtml(io, cx, acct, t) {
+  const key = acct + '|' + t.id, k = cx.now[key];
+  if (k) return `<div class="small" style="font-weight:700"><button ${linkB} data-act="keptOpen" data-t="${k.kind}" data-id="${escB(k.id)}">${escB(keptText(k))}</button></div>`;
+  if (!io.canEdit() || cx.held.has(key) || !couldBeBought(t)) return '';
+  const car = cx.car && looksLikeCar(t.desc, cx.shops);
+  return `<div class="small"><button ${linkB} data-act="buyFromTx" data-k="${escB(key)}" data-b="balances">Keep as big purchase</button>${car ? ` · <button ${linkB} data-act="svcFromTx" data-k="${escB(key)}" data-b="balances">Car service</button>` : ''}</div>`;
+}
+// Today: a charge of $300 or more, once (Jen, Nov 30). One at a time, oldest first.
+const buyOffers = (io) => offersOf(io.bankTx(), { today: io.today(), since: io.offerSince(), held: io.held(), seen: io.seen().map((r) => r.data.tx) });
+function buyOfferHtml(io) {
+  if (!io.canEdit()) return '';
+  const x = buyOffers(io)[0];
+  if (!x) return '';
+  const car = io.hasCar() && looksLikeCar(x.desc, io.carShops());
+  return `<section class="card note stack" style="margin-top:0">${icon('washer', 28)}<div><strong>${escB(usd2B(x.amount))} at ${escB(storeName(x.name, pc.storesUsed(io.purchases())))}</strong>
+      <div class="small">On your ${escB(x.label)}, ${escB(mdy(x.day).slice(0, 5))}${x.pending ? ' · pending' : ''}</div></div>
+    <p style="margin:0">${car ? 'Would you like to keep it?' : 'Would you like to keep it as a big purchase?'}</p>
+    <div class="row" style="flex-wrap:wrap">${car ? `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Big purchase</button><button class="btn2" data-act="svcFromTx" data-k="${escB(x.key)}" data-b="today">Car service</button>` : `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Yes</button>`}</div>
+    <div class="row"><button class="btn2" data-act="buyOfferNo" data-k="${escB(x.key)}">No thanks</button></div></section>`;
+}
 
 // ---------- More's tile line and Today ----------
 const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
@@ -7631,13 +7979,14 @@ function buyItemHtml(io) {
     p.manual?.url ? `<div class="kv"><span>The manual</span><span><a class="link" href="${escB(p.manual.url)}" target="_blank" rel="noopener">Open it</a></span></div>` : ''].join('');
   const expense = io.expenses().find((x) => x.id === pc.buyExpenseId(r.id));
   const goneAsk = s.buyGone && s.buyGone.id === r.id ? s.buyGone : null;
+  const also = p.tx ? alsoKept(keptOf(io.purchases(), io.services()), 'buy', r.id, p.tx) : '';
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escB(p.what)}</strong></p>
       ${[p.brand, p.model].filter(Boolean).length ? `<p class="muted" style="margin:0">${escB([p.brand, p.model].filter(Boolean).join(' '))}</p>` : ''}
       ${c ? `<p style="margin:0"><span class="pill ${c.ended ? 'due' : 'paid'}">${escB(pc.coverText(c))}</span></p>` : ''}
       ${p.gone ? `<p style="margin:0"><span class="pill due">${escB(p.goneHow || 'Gone')} ${escB(mdy(p.gone))}</span></p>` : ''}</section>
     ${about ? `<section class="card"><p class="label">About it</p>${about}</section>` : ''}
-    ${buy ? `<section class="card"><p class="label">Buying it</p>${buy}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
+    ${buy || p.tx ? `<section class="card"><p class="label">Buying it</p>${buy}${p.tx ? `<p class="small" style="margin:0.6rem 0 0">${escB(keptLine(p.tx))}</p>${also ? `<p class="small" style="margin:0.2rem 0 0;color:var(--amber)">${escB(also)}</p>` : ''}${edit ? `<button ${linkB} data-act="buyUnlink">Unlink</button>` : ''}` : ''}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
     ${warranty || plans ? `<section class="card"><p class="label">Warranty</p>${warranty}${plans}
       ${p.remind === false ? '' : '<p class="muted small" style="margin:0.6rem 0 0">You’ll be told a month before it ends.</p>'}</section>` : ''}
     ${files ? `<section class="card"><p class="label">Photos and the manual</p>${files}</section>` : ''}
@@ -7653,14 +8002,37 @@ function buyItemHtml(io) {
 
 // ---------- adding or changing one ----------
 function newBuyForm(back) {
-  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back };
+  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back, acct: '', tx: null, find: false };
 }
 function buyFormFrom(r, back) {
   const p = r.data, w = p.warranty;
   return { ...pc.emptyPurchase(), ...p, price: p.price === '' || p.price == null ? '' : String(p.price),
     plans: (p.plans || []).map((x) => ({ ...x, cost: x.cost === '' || x.cost == null ? '' : String(x.cost) })), photos: [...(p.photos || [])],
     id: r.id, noDay: !p.bought && !!p.boughtYear, wMode: w?.ends ? 'ends' : w?.months ? 'months' : '', wMonths: w?.months ? String(w.months) : '', wEnds: w?.ends || '',
-    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back };
+    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back,
+    acct: p.tx?.acct || '', tx: p.tx || null, find: false };
+}
+// Paid with (C3): one dropdown, as Log service's: her cards and accounts from her bank
+// ("Discover ••4417", or her card names on a phone without her bank), her envelopes, Check and
+// Don't remember. With a card or account from her bank, Find it in my card charges links the charge.
+const buyPayAccts = (io) => io.bankTx().filter((a) => !a.group);
+function buyPayHtml(io, f, envs) {
+  const accts = buyPayAccts(io), a = accts.find((x) => x.id === f.acct);
+  const names = accts.length ? [] : io.payWith().filter((n) => !envs.some((e) => e.name === n));
+  const other = ['Check', 'Don’t remember'];
+  const own = f.paidWith && !f.env && !a && !names.includes(f.paidWith) && !other.includes(f.paidWith) ? [f.paidWith] : [];
+  const cur = f.env ? 'e:' + f.env : a ? 'a:' + a.id : f.paidWith ? 'n:' + f.paidWith : '';
+  const opt = (v, label) => `<option value="${escB(v)}"${cur === v ? ' selected' : ''}>${escB(label)}</option>`;
+  const cards = [...accts.map((x) => opt('a:' + x.id, x.label)), ...[...names, ...own].map((n) => opt('n:' + n, n))].join('');
+  const sel = `<select class="input" data-buysel="pay" aria-label="Paid with">${opt('', 'Pick one')}${cards ? `<optgroup label="Card or bank">${cards}</optgroup>` : ''}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name)).join('')}</optgroup>` : ''}<optgroup label="Other">${other.map((n) => opt('n:' + n, n)).join('')}</optgroup></select>`;
+  let tx = '';
+  if (f.tx) tx = `<p class="ok" style="margin:0">${escB(keptLine(f.tx))}</p><button ${linkB} data-act="buyTxOff">Unlink</button>`;
+  else if (a && f.find) {
+    const list = chargesFor(a, { on: f.noDay ? '' : f.bought, price: f.price, today: io.today(), held: io.held() });
+    tx = list.length ? `<p class="label" style="margin:0">Which of these was it?</p>${list.map((c) => `<button class="btn2" style="text-align:left" data-act="buyTx" data-k="${escB(c.key)}">${escB(chargeText(c))}</button>`).join('')}<button class="btn2" data-act="buyTx" data-k="">None of these</button>`
+      : `<p class="muted small" style="margin:0">Nothing on ${escB(a.label)} near that day and price.</p><button class="btn2" data-act="buyTx" data-k="">OK</button>`;
+  } else if (a) tx = '<button class="btn2" data-act="buyFind">Find it in my card charges</button>';
+  return `<label class="stack"><span class="label">Paid with</span>${sel}</label>${tx}`;
 }
 function buyEditHtml(io) {
   const f = io.st.buyForm, t = io.today();
@@ -7668,7 +8040,6 @@ function buyEditHtml(io) {
   const box = (k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyf="${k}" value="${escB(f[k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const planBox = (i, k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyplan="${i}" data-k="${k}" value="${escB(f.plans[i][k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const envs = io.envelopes(), stores = pc.storesUsed(io.purchases());
-  const pays = [...new Set([...io.payWith(), ...envs.map((e) => e.name), 'Check', 'Don’t remember'])];
   const env = f.env && envs.find((e) => e.id === f.env);
   const was = f.id ? io.expenses().find((x) => x.id === pc.buyExpenseId(f.id)) : null, back = env && was?.data.env === env.id ? was.data.amount : 0;
   const what = Object.fromEntries(pc.BUY_PHOTO);
@@ -7688,7 +8059,7 @@ function buyEditHtml(io) {
     <section class="card stack"><p class="label" style="margin:0">Buying it (optional)</p>
       ${box('from', 'From', 'For example Lowe’s', 'list="buyStores"')}<datalist id="buyStores">${stores.map((x) => `<option value="${escB(x)}"></option>`).join('')}</datalist>
       ${box('price', 'Price', 'For example 849.99', 'inputmode="decimal"')}
-      <p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with">${pays.map((n) => { const e = envs.find((x) => x.name === n); return `<button class="chip" data-act="buyPaid" data-v="${escB(n)}" data-e="${escB(e?.id || '')}" aria-pressed="${e ? f.env === e.id : !f.env && f.paidWith === n}">${escB(n)}</button>`; }).join('')}</div>
+      ${buyPayHtml(io, f, envs)}
       ${env ? `<p class="muted small" style="margin:0">If you bought it in the last 60 days, it comes out of ${escB(env.name)}: ${escB(usdB(env.amount + back))} now.</p>` : ''}
       <span class="muted small">Bought in the last 60 days, the price shows in Money → Spending under Big purchases. Older things are just kept here.</span></section>
     <section class="card stack"><p class="label" style="margin:0">Maker’s warranty</p>
@@ -7731,15 +8102,22 @@ function buyInput(e, io) {
   if (ds.buygone && s.buyGone) { s.buyGone.on = tg.value; return true; }
   if (!s.buyForm) return false;
   if (ds.buyf) { s.buyForm[ds.buyf] = tg.value; return true; }
+  if (ds.buysel === 'pay') {
+    const f = s.buyForm, v = tg.value, acct = v.startsWith('a:') ? v.slice(2) : '';
+    f.env = v.startsWith('e:') ? v.slice(2) : '';
+    f.paidWith = acct ? buyPayAccts(io).find((x) => x.id === acct)?.label || '' : v.startsWith('n:') ? v.slice(2) : '';
+    if (acct !== f.acct) { f.tx = null; f.find = false; }
+    f.acct = acct; io.render(); return true;
+  }
   if (ds.buyplan != null && ds.k) { const x = s.buyForm.plans[Number(ds.buyplan)]; if (x) x[ds.k] = tg.value; return true; }
   return false;
 }
 
 // ---------- taps ----------
 const buyTapNames = ['buyNew', 'buyAdd', 'buyOpen', 'buyGoneFold', 'buyCopy', 'buyChange', 'buyGone', 'buyGoneHow', 'buyGoneSave', 'buyGoneCancel', 'buyBack', 'buyRemove', 'buyTold',
-  'buyNoDay', 'buyMore', 'buyKind', 'buyPaid', 'buyWarranty', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
+  'buyNoDay', 'buyMore', 'buyKind', 'buyWarranty', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'keptOpen', 'buyFind', 'buyTx', 'buyTxOff', 'buyUnlink', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore'];
+const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'buyUnlink'];
 
 // A form's new files (not the ones it was opened with) are dropped when she cancels.
 const newFiles = (f) => [...f.photos, ...(f.manual?.file ? [f.manual.file] : [])].filter((x) => !f.origFiles.includes(x.id));
@@ -7805,10 +8183,45 @@ async function buyAct(act, d, io) {
     case 'buyNoDay': { const f = s.buyForm; f.noDay = !f.noDay; if (f.noDay) { f.boughtYear = f.boughtYear || (f.bought ? f.bought.slice(0, 4) : ''); } io.render(); return true; }
     case 'buyMore': s.buyForm.more = true; io.render(); return true;
     case 'buyKind': s.buyForm.kind = s.buyForm.kind === d.v ? '' : d.v; io.render(); return true;
-    case 'buyPaid': {
-      const f = s.buyForm, on = d.e ? f.env === d.e : !f.env && f.paidWith === d.v;
-      f.paidWith = on ? '' : d.v; f.env = on ? '' : d.e || '';
+
+    // ---- from a card charge (C3) ----
+    case 'buyFromTx': case 'svcFromTx': {
+      const c = chargeAt(io.bankTx(), d.k);
+      if (!c) return io.toast('That charge isn’t in your bank list any more.'), true;
+      if (act === 'svcFromTx') { io.logService(c, d.b || 'balances'); return true; }
+      s.buyForm = { ...newBuyForm(d.b || 'balances'), more: true, bought: c.day > io.today() ? io.today() : c.day, from: storeName(c.name, pc.storesUsed(io.purchases())),
+        price: c.amount.toFixed(2), paidWith: c.label, acct: c.acct, tx: c.copy };
+      s.buyMsg = ''; io.go('buyEdit'); return true;
+    }
+    case 'buyOfferNo': {
+      const c = buyOffers(io).find((x) => x.key === d.k); if (!c) return true;
+      const id = await io.saveSeen(c.copy);
+      io.render();
+      io.undo('OK. It won’t ask about that charge again.', async () => { await io.removeSeen(id); io.render(); });
+      return true;
+    }
+    case 'keptOpen': if (d.t === 'svc') io.openService(d.id); else { s.buyId = d.id; s.buyGone = null; io.go('buyItem'); } return true;
+    case 'buyFind': s.buyForm.find = true; io.render(); return true;
+    case 'buyTx': {
+      const f = s.buyForm, c = d.k ? chargeAt(io.bankTx(), d.k) : null;
+      f.find = false;
+      if (c) {
+        f.tx = c.copy;
+        if (!String(f.price).trim()) f.price = c.amount.toFixed(2);
+        if (!String(f.from).trim()) f.from = storeName(c.name, pc.storesUsed(io.purchases()));
+        if (!f.bought && !f.noDay) f.bought = c.day > io.today() ? io.today() : c.day;
+      }
       io.render(); return true;
+    }
+    case 'buyTxOff': s.buyForm.tx = null; io.render(); return true;
+    case 'buyUnlink': {
+      const r = rec(); if (!r?.data.tx) return true;
+      if (!io.confirm('Unlink this charge? It stays in your bank list. Nothing else changes.')) return true;
+      const before = r.data, { tx, ...rest } = before;
+      await io.save(r.id, rest);
+      io.render();
+      io.undo('Unlinked. The charge is free for something else.', async () => { await io.save(r.id, before); io.render(); });
+      return true;
     }
     case 'buyWarranty': {
       const f = s.buyForm;
@@ -8026,7 +8439,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -8162,6 +8575,406 @@ function cvScanFoundHtml(typed, found, canKeep) {
   if (!found.length) return '<p class="muted small" style="margin:0">Nothing in your collection has that name.</p>';
   return found.slice(0, 6).map((r) => `<div class="kv"><span>${escV(r.data.name)}${ccol.detailLine(r.data) ? `<div class="muted small">${escV(ccol.detailLine(r.data))}</div>` : ''}</span>${canKeep ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">This one</button>` : ''}</div>`).join('');
 }
+
+// ---------- Scan's answer (Jen, Dec 2: books, movies and games looked up like her library app) ----------
+// s: the scan (status, looked, why, have, noCode). haveHtml(list): her matching items. coverSrc: the
+// looked-up cover's picture address (the app's is the picture itself, the prototype's a sample).
+function cvLookedCardHtml(l, coverSrc) {
+  if (!l) return '';
+  const name = { book: 'book', movie: 'film', game: 'dice' }[l.type] || 'box';
+  const line = ccol.lookedLine(l);
+  return `<div class="cbook">${coverSrc ? `<img class="cpic" src="${escV(coverSrc)}" alt="Cover">` : `<span class="cpic">${icon(name, 32)}</span>`}
+    <div class="lines"><strong>${escV(l.title)}</strong>${l.author ? `<div>${escV(l.author)}</div>` : ''}${line ? `<div class="muted small">${escV(line)}</div>` : ''}</div></div>`;
+}
+const keepCodeV = (s, canEdit) => (s.noCode?.length && canEdit ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">Save it on ${escV(r.data.name)}</button>`).join('')}</section>` : '');
+const SAVED_V = 'The barcode is saved, so next time a scan says you already bought it.';
+function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
+  const card = cvLookedCardHtml(s.looked, coverSrc);
+  const add = (label) => (canEdit ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${escV(label)}</button>` : '');
+  const tmdb = s.looked?.type === 'movie' && (s.looked.summary || s.looked.minutes) ? '<p class="muted small" style="margin:0">Movie details from TMDB.</p>' : '';
+  switch (s.status) {
+    case 'looking': return '<section class="card"><p style="margin:0">Looking it up…</p></section>';
+    case 'have': return `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'wish': return `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'book': case 'found': return `<section class="card stack">${card}<p style="margin:0"><strong>Not in your collection yet.</strong></p>${tmdb}</section>${add('Add it')}`;
+    case 'none': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+    case 'toy': {
+      const why = s.why === 'other' && s.looked?.title ? `It looks like ${escV(s.looked.title)}. Check its name and take a photo.`
+        : s.why === 'busy' ? 'The barcode site is busy today, so name it yourself and take a photo.'
+          : s.why === 'offline' ? 'No signal, so it can’t be looked up now. Name it and take a photo.'
+            : s.why === 'down' ? 'The barcode site didn’t answer, so name it yourself and take a photo.'
+              : 'Name it and take a photo.';
+      return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${why} ${SAVED_V}</p></section>${add('Add it')}`;
+    }
+    case 'offline': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+    default: return '';
+  }
+}
+
+// ---- js/screens/feastview.js ----
+const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, cleanStay, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink };
+// Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md), shared word for word
+// by the app and the prototype so the two can't drift: the Holy Days page, the Feast trip page and
+// its tiles (Where you're staying, Places to eat, Things to do, Friends going), their forms, and
+// Past Feasts. Jen's rules: nothing is required (every card is an offer), every "went" day can be
+// an earlier one, everything can be changed or removed, and Feast money stays in Tithes.
+//
+// Everything here draws from what it's given and changes only the state object and the records
+// through `io`, which the app (screens/feast.js) and the prototype (prototype/proto.js) supply:
+//   io.st                 the screen state (feastYear, fStay, fPlace, fFriend, fSite, feastKind, fWent, fShowWent, fFind, fMsg)
+//   io.trips(), io.stays(), io.places(), io.friends()   records [{ id, data }]
+//   io.people()           her person contacts [{ id, name }]     io.contactName(id)
+//   io.save(table, id, data) → id     io.remove(table, id)     io.addPerson(name) → id (a new person contact)
+//   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()  io.canEdit()
+//   io.openDay(iso)       the calendar on that day     io.openFeastMoney()   Tithes' Feast plan
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+
+const escF = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const usdF = (v) => '$' + Number(v || 0).toFixed(2).replace(/\.00$/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const chevF = () => `<span class="chev">${icon('chevron')}</span>`;
+const msgF = (m) => (m ? `<p class="bad" role="alert">${escF(m)}</p>` : '');
+const day9 = (iso) => shortDate(iso).slice(0, 9);
+const fieldF = (label, key, value, extra = '') => `<label class="stack"><span class="label">${escF(label)}</span><input class="input" data-ff="${key}" value="${escF(value ?? '')}" autocomplete="off"${extra}></label>`;
+const noteF = (value) => `<label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-ff="note" rows="3">${escF(value || '')}</textarea></label>`;
+const tileF = (act, ic, title, sub, cls) => `<button class="tile ${cls}" data-act="${act}">${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${escF(sub)}</span></button>`;
+const plainBtn = 'style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit;flex:1"';
+
+// What the screens read, worked out once per draw.
+function feastCx(io) {
+  const today = io.today(), nowYear = fc.feastYearNow(today), year = io.st.feastYear || nowYear;
+  const trips = io.trips(), stays = io.stays(), places = io.places(), friends = io.friends();
+  return { today, nowYear, year, f: fc.feastDays(year), trip: fc.tripOf(trips, year), trips, stays: fc.staysOf(stays, year), allStays: stays, places,
+    eat: fc.placesOf(places, year, 'eat'), todo: fc.placesOf(places, year, 'do'), friends: fc.friendsOf(friends, year, io.contactName), all: [trips, stays, places, friends], canEdit: io.canEdit() };
+}
+
+// ---------- More's tile and the calendar ----------
+// "Feast in 47 days", "Feast: day 3 of 8".
+function holyTileText(io) {
+  const f = fc.feastDays(fc.feastYearNow(io.today()));
+  if (!f) return 'Feast of Tabernacles';
+  const w = fc.feastWhenText(f, io.today());
+  return /^Day/.test(w) ? `Feast: ${w.toLowerCase()}` : `Feast ${w.toLowerCase()}`;
+}
+// Check in and check out on the calendar, for stays she asked to see there.
+const feastCountOn = (io, iso) => fc.stayRowsOn(io.stays(), iso).length;
+function feastRowsOn(io, iso, dayText = '') {
+  return fc.stayRowsOn(io.stays(), iso).map((x) => `<button class="evrow" data-act="fStays" data-y="${x.year}"><span class="when">${dayText ? escF(dayText) + '<br>' : ''}Feast</span>
+    <span class="what">${escF(x.title)}${x.sub ? `<div class="muted small" style="font-weight:400">${escF(x.sub)}</div>` : ''}</span>${chevF()}</button>`);
+}
+
+// ---------- Holy Days ----------
+function holyHtml(io) {
+  const cx = feastCx({ ...io, st: { ...io.st, feastYear: 0 } }), f = cx.f, stay = cx.stays[0];
+  const coming = fc.comingHolyDays(cx.today);
+  return `<main class="screen">
+    ${f ? `<section class="card stack"><p class="label" style="margin:0">Feast of Tabernacles ${f.year}</p>
+      <p style="margin:0;font-size:var(--text-lg)"><strong>${escF(cx.trip?.data.site || 'Where will you keep the Feast?')}</strong></p>
+      <p class="muted" style="margin:0">${escF(fc.feastDatesText(f))}${f.estimated ? ' (estimated)' : ''} · ${escF(fc.feastWhenText(f, cx.today))}</p>
+      ${stay ? `<p style="margin:0">Staying at ${escF(stay.data.name)}</p>` : ''}
+      <button class="btn main" data-act="feastOpen" data-y="${f.year}">${icon('sunset', 24)} Your Feast trip</button></section>` : ''}
+    <section class="card"><p class="label">Coming holy days</p>
+      ${coming.map((h) => `<button class="evrow" data-act="holyDay" data-d="${h.date}"><span class="what">${escF(h.name)}<div class="muted small" style="font-weight:400">${escF(shortDate(h.date))} · ${escF(fc.daysAwayText(h.days))}${h.estimated ? ' · estimated' : ''}</div></span>${chevF()}</button>`).join('')}
+      <p class="muted small" style="margin:0.4rem 0 0">Each begins at sunset the evening before.</p></section>
+    <div class="row"><button class="btn2" data-act="feastMoney">${icon('tithe', 20)} Feast money</button><button class="btn2" data-act="feastPast">Past Feasts</button></div>
+  </main>`;
+}
+
+// ---------- the Feast trip ----------
+function feastTitle(io) { return `Feast ${io.st.feastYear || fc.feastYearNow(io.today())}`; }
+function feastHtml(io) {
+  const cx = feastCx(io), f = cx.f, site = cx.trip?.data.site, t = fc.tileLines(cx);
+  if (!f) return '<main class="screen"><section class="card"><p style="margin:0">That Feast isn’t on the calendar.</p></section></main>';
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escF(site || 'Feast site not picked yet')}</strong></p>
+      <p class="muted" style="margin:0">${escF(fc.feastDatesText(f))}${f.estimated ? ' (estimated)' : ''}${cx.today <= f.end ? ` · ${escF(fc.feastWhenText(f, cx.today))}` : ''}</p>
+      ${cx.canEdit ? `<button class="btn2" data-act="fSite">${site ? 'Change the site' : 'Add your Feast site'}</button>` : ''}</section>
+    <div class="tiles moneytiles">
+      ${tileF('fStays', 'home', 'Where I’m staying', t.stay, 't-teal')}
+      ${tileF('fEat', 'cup', 'Places to eat', t.eat, 't-yellow')}
+      ${tileF('fDo', 'pin', 'Things to do', t.todo, 't-green')}
+      ${tileF('fFriends', 'smile', 'Friends going', t.friends, 't-purple')}
+    </div>
+    <button class="btn2" data-act="feastMoney">${icon('tithe', 20)} Feast money</button>
+  </main>`;
+}
+// The site: typed (COGWA's list comes later).
+function feastSiteHtml(io) {
+  const s = io.st;
+  return `<main class="screen"><section class="card stack">
+    <label class="stack"><span class="label">Feast site</span><input class="input" id="fSiteText" data-ff="feastSite" value="${escF(s.fSite ?? '')}" placeholder="For example Panama City Beach, Florida" autocomplete="off" maxlength="80"></label>
+    ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fSiteSave">Save</button>
+    ${s.fSiteHad ? '<button class="btn2" data-act="fSiteClear">Not decided yet</button>' : ''}
+    <button class="btn2" data-act="fBack">Cancel</button></main>`;
+}
+
+// ---------- Where she's staying ----------
+function staysHtml(io) {
+  const cx = feastCx(io);
+  const card = (r) => { const d = r.data; return `<section class="card stack">
+    <p style="margin:0;font-size:var(--text-lg)"><strong>${escF(d.name)}</strong> <span class="pill ${d.booked ? 'ok' : 'due'}">${d.booked ? 'Booked' : 'Not booked yet'}</span></p>
+    ${fc.stayDatesText(d) ? `<p style="margin:0">${escF(fc.stayDatesText(d))}</p>` : ''}
+    ${d.address ? `<p class="muted" style="margin:0">${escF(d.address)}</p>` : ''}
+    ${[d.phone, d.confirm ? `Confirmation ${d.confirm}` : '', d.cost != null ? usdF(d.cost) : ''].filter(Boolean).length ? `<p class="muted" style="margin:0">${escF([d.phone, d.confirm ? `Confirmation ${d.confirm}` : '', d.cost != null ? usdF(d.cost) : ''].filter(Boolean).join(' · '))}</p>` : ''}
+    ${d.note ? `<p style="margin:0">${escF(d.note)}</p>` : ''}
+    ${d.onCal ? '<p class="muted small" style="margin:0">Check in and check out are on your calendar.</p>' : ''}
+    <div class="row">${d.address ? `<a class="btn2" href="${escF(fc.feastMapsLink(d.address))}" target="_blank" rel="noopener">${icon('pin', 20)} Directions</a>` : ''}${d.phone ? `<a class="btn2" href="${escF(fc.feastTelLink(d.phone))}">${icon('phone', 20)} Call</a>` : ''}${cx.canEdit ? `<button class="btn2" data-act="fStayOpen" data-id="${escF(r.id)}">Change</button>` : ''}</div></section>`; };
+  return `<main class="screen">
+    ${cx.stays.length ? '' : '<section class="card"><p style="margin:0">Would you like to keep where you’re staying? The hotel or house, its dates, its confirmation number and what it costs.</p></section>'}
+    ${cx.canEdit ? `<button class="btn main" data-act="fStayNew">${icon('plus', 24)} Add where you’re staying</button>` : ''}
+    ${cx.stays.map(card).join('')}</main>`;
+}
+const chipF = (act, v, on, label) => `<button class="chip" data-act="${act}" data-v="${escF(v)}" aria-pressed="${!!on}">${escF(label)}</button>`;
+function stayEditHtml(io) {
+  const d = io.st.fStay;
+  if (!d) return '<main class="screen"></main>';
+  return `<main class="screen">
+    <section class="card stack">
+      ${fieldF('Where you’re staying', 'name', d.name, ' placeholder="For example Hampton Inn" maxlength="80"')}
+      ${fieldF('Address (optional)', 'address', d.address, ' maxlength="200"')}
+      ${fieldF('Phone (optional)', 'phone', d.phone, ' inputmode="tel" maxlength="30"')}
+      <label class="stack"><span class="label">Check in</span><input class="input" type="date" data-ff="checkIn" value="${escF(d.checkIn)}"></label>
+      <label class="stack"><span class="label">Check out</span><input class="input" type="date" data-ff="checkOut" value="${escF(d.checkOut)}"></label>
+      <div><span class="label">Booked?</span><div class="chips">${chipF('fStayBooked', '1', d.booked, 'Booked')}${chipF('fStayBooked', '', !d.booked, 'Not yet')}</div></div>
+      ${fieldF('Confirmation number (optional)', 'confirm', d.confirm, ' maxlength="40"')}
+      ${fieldF('Cost (optional)', 'cost', d.cost, ' inputmode="decimal" placeholder="For example 1200"')}
+      ${noteF(d.note)}
+      <div><span class="label">Show check in and check out on my calendar?</span><div class="chips">${chipF('fStayCal', '', !d.onCal, 'No')}${chipF('fStayCal', '1', d.onCal, 'Yes')}</div></div>
+      ${msgF(io.st.fMsg)}</section>
+    <button class="btn main" data-act="fStaySave">Save</button>
+    <button class="btn2" data-act="fStays">Cancel</button>
+    ${d.id ? '<button class="btn2" data-act="fStayRemove">Remove</button>' : ''}</main>`;
+}
+
+// ---------- Places to eat and things to do ----------
+const kindWord = (k) => (k === 'do' ? { title: 'Things to do', add: 'Add something to do', what: 'things to do', ex: 'For example Dino Mini Golf' } : { title: 'Places to eat', add: 'Add a place to eat', what: 'places to eat', ex: 'For example The Crab Shack' });
+const placesTitle = (io) => kindWord(io.st.feastKind).title;
+function placesHtml(io) {
+  const cx = feastCx(io), s = io.st, k = s.feastKind === 'do' ? 'do' : 'eat', w = kindWord(k), list = k === 'do' ? cx.todo : cx.eat;
+  const left = fc.leftFrom(cx.places, cx.year).filter((r) => r.data.kind === k && !list.todo.concat(list.went).some((x) => x.data.name === r.data.name));
+  const row = (r) => { const d = r.data, open = s.fWent?.id === r.id;
+    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}</button>
+      ${cx.canEdit && !d.went && !open ? `<button class="btn2" data-act="fWent" data-id="${escF(r.id)}">We went</button>` : ''}</div>
+      ${open ? `<div class="stack" style="margin:0.2rem 0 0.8rem"><label class="stack"><span class="label">When?</span><input class="input" type="date" data-ff="wentOn" value="${escF(s.fWent.on)}" max="${escF(cx.today)}"></label>
+        <div class="pair"><button class="btn" data-act="fWentSave">Save</button><button class="btn2" data-act="fWentNo">Cancel</button></div></div>` : ''}`; };
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn main" data-act="fPlaceNew">${icon('plus', 24)} ${escF(w.add)}</button>` : ''}
+    ${cx.canEdit && left.length ? `<section class="card note stack" style="margin-top:0"><span>${left.length} from ${cx.year - 1} you didn’t get to.</span><button class="btn2" data-act="fCopyLast">Add ${left.length === 1 ? 'it' : 'them'} to ${cx.year}</button></section>` : ''}
+    <section class="card">${list.todo.length ? list.todo.map(row).join('') : `<p class="muted" style="margin:0">${list.went.length ? 'You’ve been to all of them.' : `No ${w.what} yet. Add ones you’d like to try, and tick them off as you go.`}</p>`}</section>
+    ${list.went.length ? `<button class="foldrow" data-act="fWentFold" aria-expanded="${!!s.fShowWent}"><span><strong>Went (${list.went.length})</strong></span><span class="chev ${s.fShowWent ? 'up' : ''}">${icon('chevron')}</span></button>
+      ${s.fShowWent ? `<section class="card">${list.went.map(row).join('')}</section>` : ''}` : ''}
+  </main>`;
+}
+function placeEditHtml(io) {
+  const s = io.st, d = s.fPlace, f = d && fc.feastDays(d.year);
+  if (!d) return '<main class="screen"></main>';
+  const w = kindWord(d.kind);
+  return `<main class="screen">
+    <section class="card stack">
+      ${fieldF('Name', 'name', d.name, ` placeholder="${escF(w.ex)}" maxlength="80"`)}
+      ${fieldF('Where (optional)', 'where', d.where, ' placeholder="An address or the area" maxlength="200"')}
+      ${fieldF('Link (optional)', 'link', d.link, ' inputmode="url" placeholder="Its website or menu" maxlength="300"')}
+      ${d.link ? `<a class="link" href="${escF(/^https?:\/\//i.test(d.link) ? d.link : 'https://' + d.link)}" target="_blank" rel="noopener">Open the link</a>` : ''}
+      ${f ? `<div><span class="label">Plan for a day? (optional)</span><div class="chips">${chipF('fPlaceDay', '', !d.day, 'No day')}${f.days.map((x) => chipF('fPlaceDay', x, d.day === x, day9(x))).join('')}</div></div>` : ''}
+      ${noteF(d.note)}
+      <div><span class="label">Did you go?</span><div class="chips">${chipF('fPlaceWent', '', !d.went, 'Not yet')}${chipF('fPlaceWent', '1', !!d.went, 'We went')}</div>
+        ${d.went ? `<label class="stack" style="margin-top:0.4rem"><span class="label">When?</span><input class="input" type="date" data-ff="went" value="${escF(d.went)}" max="${escF(io.today())}"></label>` : ''}</div>
+      ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fPlaceSave">Save</button>
+    <button class="btn2" data-act="fPlaceBack">Cancel</button>
+    ${d.id ? '<button class="btn2" data-act="fPlaceRemove">Remove</button>' : ''}</main>`;
+}
+
+// ---------- Friends going ----------
+function friendsHtml(io) {
+  const cx = feastCx(io), site = cx.trip?.data.site;
+  const row = (r) => `<button class="evrow" data-act="fFriendOpen" data-id="${escF(r.id)}"><span class="what">${escF(r.who)}${r.data.note ? `<div class="muted small" style="font-weight:400">${escF(r.data.note)}</div>` : ''}</span>${chevF()}</button>`;
+  return `<main class="screen">
+    ${cx.canEdit ? `<button class="btn main" data-act="fFriendNew">${icon('plus', 24)} Add a friend</button>` : ''}
+    ${cx.friends.count ? '' : '<section class="card"><p style="margin:0">Would you like to keep a list of friends going to the Feast, and where? Pick them from your contacts.</p></section>'}
+    ${cx.friends.mine.length ? `<section class="card"><p class="label">${escF(site ? `At ${site}` : 'At your site')}</p>${cx.friends.mine.map(row).join('')}</section>` : ''}
+    ${cx.friends.others.map((g) => `<section class="card"><p class="label">${escF(`At ${g.site}`)}</p>${g.list.map(row).join('')}</section>`).join('')}
+  </main>`;
+}
+// Who's going: her person contacts, narrowed as she types, or a new contact with that name.
+function whoListHtml(io) {
+  const typed = String(io.st.fFind || '').trim(), low = typed.toLowerCase();
+  const people = io.people().filter((p) => !low || p.name.toLowerCase().includes(low)).slice(0, 8);
+  return `${people.length ? `<div class="chips">${people.map((p) => `<button class="chip" data-act="fWho" data-id="${escF(p.id)}">${escF(p.name)}</button>`).join('')}</div>` : `<p class="muted small" style="margin:0">${typed ? 'No contact has that name.' : 'No contacts yet.'}</p>`}
+    ${typed && !io.people().some((p) => p.name.toLowerCase() === low) ? `<button class="btn2" data-act="fWhoNew">${icon('plus', 20)} New contact: ${escF(typed)}</button>` : ''}`;
+}
+function friendEditHtml(io) {
+  const s = io.st, d = s.fFriend;
+  if (!d) return '<main class="screen"></main>';
+  const name = (d.contactId && io.contactName(d.contactId)) || d.name;
+  return `<main class="screen">
+    <section class="card stack"><span class="label">Who’s going?</span>
+      ${name ? `<div class="kv" style="align-items:center"><strong style="font-size:var(--text-lg)">${escF(name)}</strong>${d.id ? '' : '<button class="btn2" data-act="fWhoClear">Change</button>'}</div>`
+        : `<input class="input" id="fFindText" data-ff="find" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escF(s.fFind || '')}"><div id="fWhoList" class="stack">${whoListHtml(io)}</div>`}</section>
+    <section class="card stack"><span class="label">Which site?</span>
+      <div class="chips">${chipF('fFriendSite', '1', d.sameSite !== false, 'Same as me')}${chipF('fFriendSite', '', d.sameSite === false, 'Another site')}</div>
+      ${d.sameSite === false ? fieldF('Their site', 'site', d.site, ' placeholder="For example Branson, Missouri" maxlength="80"') : ''}
+      ${noteF(d.note)}
+      ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fFriendSave">Save</button>
+    <button class="btn2" data-act="fFriends">Cancel</button>
+    ${d.id ? '<button class="btn2" data-act="fFriendRemove">Remove</button>' : ''}</main>`;
+}
+
+// ---------- Past Feasts ----------
+function pastHtml(io) {
+  const cx = feastCx(io), years = fc.pastYears(cx.all, cx.nowYear), add = fc.addableYears(cx.all, cx.nowYear);
+  return `<main class="screen">
+    <section class="card">${years.length ? years.map((y) => `<button class="evrow" data-act="feastOpen" data-y="${y}"><span class="what">${escF(fc.pastLine(y, cx.trips, cx.allStays))}</span>${chevF()}</button>`).join('')
+      : '<p class="muted" style="margin:0">Each Feast you plan here shows up in this list once it’s over.</p>'}</section>
+    ${cx.canEdit && add.length ? `<section class="card stack"><p class="label" style="margin:0">Add an earlier Feast</p><span class="muted small">To remember where you went and where you stayed.</span>
+      <div class="chips">${add.map((y) => `<button class="chip" data-act="fAddYear" data-y="${y}">${y}</button>`).join('')}</div></section>` : ''}
+  </main>`;
+}
+
+// ---------- typing ----------
+function feastInput(e, io) {
+  const t = e.target, k = t.dataset?.ff, s = io.st;
+  if (!k) return false;
+  if (k === 'feastSite') { s.fSite = t.value; return true; }
+  if (k === 'wentOn') { if (s.fWent) s.fWent.on = t.value; return true; }
+  if (k === 'find') { s.fFind = t.value; const box = globalThis.document?.getElementById('fWhoList'); if (box) box.innerHTML = whoListHtml(io); return true; }
+  // The form on screen (another one left open behind Back keeps what it had).
+  const form = { feastStay: s.fStay, feastPlace: s.fPlace, feastFriend: s.fFriend }[s.screen];
+  if (!form) return false;
+  form[k] = t.value;
+  return true;
+}
+
+const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast', 'fBack', 'fSite', 'fSiteSave', 'fSiteClear', 'fStays', 'fStayNew', 'fStayOpen', 'fStayBooked', 'fStayCal', 'fStaySave', 'fStayRemove',
+  'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
+  'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
+// The taps that change her information (a helper's phone that's only looking can't).
+const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear'];
+
+// ---------- one tap ----------
+async function feastAct(act, d, io) {
+  const s = io.st, cx = () => feastCx(io), msg = (m) => { s.fMsg = m; io.render(); return true; };
+  const year = () => s.feastYear || fc.feastYearNow(io.today());
+  const recOf = (list, id) => list.find((r) => r.id === id);
+  switch (act) {
+    case 'holyDay': io.openDay(d.d); return true;
+    case 'feastOpen': s.feastYear = Number(d.y) || 0; s.fMsg = ''; io.go('feast'); return true;
+    case 'feastMoney': io.openFeastMoney(); return true;
+    case 'feastPast': io.go('feastPast'); return true;
+    case 'fBack': s.fMsg = ''; io.go('feast'); return true;
+    // ---- the site ----
+    case 'fSite': { const t = cx().trip; s.fSite = t?.data.site || ''; s.fSiteHad = !!t?.data.site; s.fMsg = ''; io.go('feastSite'); return true; }
+    case 'fSiteSave': case 'fSiteClear': {
+      const site = act === 'fSiteClear' ? '' : fc.cleanSite(s.fSite);
+      if (act === 'fSiteSave' && !site) return msg('Type the site, like Panama City Beach, Florida.');
+      const y = year(), was = cx().trip;
+      await io.save('feast_trips', fc.feastTripId(y), { ...(was?.data || {}), year: y, site });
+      s.fMsg = ''; io.go('feast');
+      io.toast(site ? `Your Feast site: ${site}.` : 'Feast site cleared.');
+      return true;
+    }
+    // ---- where she's staying ----
+    case 'fStays': if (d.y) s.feastYear = Number(d.y); s.fStay = null; s.fMsg = ''; io.go('feastStays'); return true;
+    case 'fStayNew': { const f = fc.feastDays(year()); s.fStay = { id: null, name: '', address: '', phone: '', checkIn: f?.start || '', checkOut: f ? addDayF(f.end) : '', confirm: '', cost: '', booked: false, note: '', onCal: false }; s.fMsg = ''; io.go('feastStay'); return true; }
+    case 'fStayOpen': { const r = recOf(io.stays(), d.id); if (!r) return true; s.fStay = { ...r.data, id: r.id, cost: r.data.cost ?? '' }; s.fMsg = ''; io.go('feastStay'); return true; }
+    case 'fStayBooked': s.fStay.booked = !!d.v; io.render(); return true;
+    case 'fStayCal': s.fStay.onCal = !!d.v; io.render(); return true;
+    case 'fStaySave': {
+      const f = s.fStay, r = fc.cleanStay(f, f.year || year());
+      if (r.error) return msg(r.error);
+      await io.save('feast_stays', f.id, r.data);
+      s.fStay = null; s.fMsg = ''; io.go('feastStays'); io.toast(`Saved ${r.data.name}.`); return true;
+    }
+    case 'fStayRemove': {
+      const f = s.fStay, was = f?.id && recOf(io.stays(), f.id);
+      if (!was) return true;
+      await io.remove('feast_stays', was.id);
+      s.fStay = null; io.go('feastStays');
+      io.undo(`Removed ${was.data.name}.`, async () => { await io.save('feast_stays', was.id, was.data); io.render(); });
+      return true;
+    }
+    // ---- places to eat and things to do ----
+    case 'fEat': case 'fDo': s.feastKind = act === 'fDo' ? 'do' : 'eat'; s.fWent = null; s.fShowWent = false; io.go('feastPlaces'); return true;
+    case 'fPlaceNew': s.fPlace = { id: null, year: year(), kind: s.feastKind === 'do' ? 'do' : 'eat', name: '', where: '', link: '', note: '', day: '', went: '' }; s.fMsg = ''; io.go('feastPlace'); return true;
+    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id }; s.fMsg = ''; io.go('feastPlace'); return true; }
+    case 'fPlaceDay': s.fPlace.day = d.v; io.render(); return true;
+    case 'fPlaceWent': s.fPlace.went = d.v ? s.fPlace.went || io.today() : ''; io.render(); return true;
+    case 'fPlaceBack': s.fPlace = null; s.fMsg = ''; io.go('feastPlaces'); return true;
+    case 'fPlaceSave': {
+      const f = s.fPlace, r = fc.cleanPlace(f, f.year, io.today());
+      if (r.error) return msg(r.error);
+      await io.save('feast_places', f.id, r.data);
+      s.fPlace = null; s.fMsg = ''; io.go('feastPlaces'); io.toast(`Saved ${r.data.name}.`); return true;
+    }
+    case 'fPlaceRemove': {
+      const f = s.fPlace, was = f?.id && recOf(io.places(), f.id);
+      if (!was) return true;
+      await io.remove('feast_places', was.id);
+      s.fPlace = null; io.go('feastPlaces');
+      io.undo(`Removed ${was.data.name}.`, async () => { await io.save('feast_places', was.id, was.data); io.render(); });
+      return true;
+    }
+    case 'fWent': s.fWent = { id: d.id, on: io.today() }; io.render(); return true;
+    case 'fWentNo': s.fWent = null; io.render(); return true;
+    case 'fWentSave': {
+      const r = recOf(io.places(), s.fWent?.id), on = s.fWent?.on;
+      if (!r) return true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(on || '') || on > io.today()) return msg('Pick the day you went. It can’t be after today.');
+      const was = r.data;
+      await io.save('feast_places', r.id, { ...was, went: on });
+      s.fWent = null; s.fMsg = '';
+      io.undo(`${was.name}: went ${mdy(on)}.`, async () => { await io.save('feast_places', r.id, was); io.render(); });
+      io.render(); return true;
+    }
+    case 'fWentFold': s.fShowWent = !s.fShowWent; io.render(); return true;
+    case 'fCopyLast': {
+      const c = cx(), k = s.feastKind === 'do' ? 'do' : 'eat', list = k === 'do' ? c.todo : c.eat;
+      const left = fc.leftFrom(c.places, c.year).filter((r) => r.data.kind === k && !list.todo.concat(list.went).some((x) => x.data.name === r.data.name));
+      const ids = [];
+      for (const r of left) ids.push(await io.save('feast_places', null, { ...r.data, year: c.year, day: '', went: '' }));
+      io.undo(`Added ${left.length} from ${c.year - 1}.`, async () => { for (const id of ids) await io.remove('feast_places', id); io.render(); });
+      io.render(); return true;
+    }
+    // ---- friends going ----
+    case 'fFriends': s.fFriend = null; s.fMsg = ''; io.go('feastFriends'); return true;
+    case 'fFriendNew': s.fFriend = { id: null, year: year(), contactId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fMsg = ''; io.go('feastFriend'); return true;
+    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, id: r.id, sameSite: !r.data.site }; s.fMsg = ''; io.go('feastFriend'); return true; }
+    case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { contactId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }
+    case 'fWhoNew': {
+      const name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (!name) return true;
+      const id = await io.addPerson(name);
+      Object.assign(s.fFriend, { contactId: id, name }); s.fFind = ''; s.fMsg = '';
+      io.toast(`${name} is in your contacts now.`); io.render(); return true;
+    }
+    case 'fWhoClear': Object.assign(s.fFriend, { contactId: null, name: '' }); io.render(); return true;
+    case 'fFriendSite': s.fFriend.sameSite = !!d.v; io.render(); return true;
+    case 'fFriendSave': {
+      const f = s.fFriend, r = fc.cleanFriend(f, f.year);
+      if (r.error) return msg(r.error);
+      if (f.sameSite === false && !r.data.site) return msg('Type their site, or pick Same as me.');
+      await io.save('feast_friends', f.id, r.data);
+      s.fFriend = null; s.fMsg = ''; io.go('feastFriends'); return true;
+    }
+    case 'fFriendRemove': {
+      const f = s.fFriend, was = f?.id && recOf(io.friends(), f.id);
+      if (!was) return true;
+      await io.remove('feast_friends', was.id);
+      s.fFriend = null; io.go('feastFriends');
+      io.undo(`Removed ${(was.data.contactId && io.contactName(was.data.contactId)) || was.data.name} from Friends going.`, async () => { await io.save('feast_friends', was.id, was.data); io.render(); });
+      return true;
+    }
+    // ---- an earlier Feast ----
+    case 'fAddYear': {
+      const y = Number(d.y);
+      if (!fc.tripOf(io.trips(), y)) await io.save('feast_trips', fc.feastTripId(y), { year: y, site: '' });
+      s.feastYear = y; io.go('feast'); return true;
+    }
+    default: return false;
+  }
+}
+const addDayF = (iso) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
 
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
@@ -8912,6 +9725,7 @@ function itemsOn(iso) {
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   { const cx = carCx(carIo); for (const x of carDueOn(cx, iso)) out.push({ time: '', title: `${x.rem.what} due`, sub: carById(cx, x.rem.car)?.data.name || 'Car', kind: 'car', carRow: carEvRowHtml(cx, x) }); }
+  for (const html of feastRowsOn(feastIo, iso)) out.push({ time: '', title: 'Feast', sub: '', kind: 'car', carRow: html });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
@@ -9012,6 +9826,7 @@ S.today = () => {
     ${askCard()}
     ${carTodayHtml(carCx(carIo))}
     ${buyTodayHtml(buyIo)}
+    ${buyOfferHtml(buyIo)}
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
@@ -9173,7 +9988,8 @@ const carIo = {
   envelopes: () => st.cash.map((e) => ({ id: e.id, name: e.name, amount: envAmt(e) })),
   // Her accounts and cards from her bank (the sample BANKS), as the app: not hidden, not tagged.
   bankAccounts: () => (st.bankOn ? bankShown() : []).filter((a) => !st.bankLink[a.id]?.group)
-    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: t[2] })) })),
+    .map((a) => ({ id: a.id, label: a.name, charges: a.tx.map((t, i) => ({ key: `${a.id}|${i}`, day: addDays(TODAY, -t[0]), amount: a.kind === 'card' ? t[1] : -t[1], desc: bankCore.cleanDescription(t[2]), pending: !!t[3] })) })),
+  held: () => heldP(),
   payWith: () => [...st.bills.filter((b) => b.card).map((b) => b.name), ...st.cash.map((e) => e.name)],
   shops: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Home upkeep').map(([n]) => ({ id: n, name: n })),
   contactName: (id) => (CONTACTS[id] ? id : ''),
@@ -9225,6 +10041,46 @@ S.carRemEdit = () => shell(st.remForm?.id ? 'Change reminder' : 'Add a reminder'
 S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(carIo)), 'car');
 // "For My Corolla · Oil change" on a car appointment (C2).
 // A car appointment that happened opens Log service, filled in (C2).
+// ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
+// records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
+Object.assign(st, {
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida' } }],
+  feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
+  feastPlaces: [
+    { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
+    { id: 'fp2', data: { year: 2026, kind: 'eat', name: 'Pineapple Willy’s', where: 'On the pier', link: '', note: '', day: '2026-09-30', went: '' } },
+    { id: 'fp3', data: { year: 2026, kind: 'do', name: 'Dino Mini Golf', where: 'Thomas Dr', link: '', note: 'With Jen.', day: '2026-09-29', went: '2026-09-29' } },
+    { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', where: '', link: '', note: '', day: '', went: '' } },
+  ],
+  feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
+});
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+const feastIo = {
+  st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
+  people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
+  contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
+  async save(table, id, data) {
+    const list = st[feastTable[table]]; id = id || 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const r = list.find((x) => x.id === id); if (r) r.data = data; else list.push({ id, data });
+    return id;
+  },
+  async remove(table, id) { st[feastTable[table]] = st[feastTable[table]].filter((x) => x.id !== id); },
+  async addPerson(name) { if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: '', canText: true, uses: 0 }; return 'c:' + name; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  today: () => TODAY, canEdit: () => true,
+  openDay: (iso) => { st.sel = iso; st.calMonth = iso.slice(0, 7); st.calView = 'month'; go('calendar'); },
+  openFeastMoney: () => go('feastPlan'),
+};
+S.holy = () => shell('Holy Days', 'sunset', holyHtml(feastIo), 'more');
+S.feast = () => shell(feastTitle(feastIo), 'sunset', feastHtml(feastIo), 'holy');
+S.feastSite = () => shell('Feast site', 'sunset', feastSiteHtml(feastIo), 'feast');
+S.feastStays = () => shell('Where I’m staying', 'sunset', staysHtml(feastIo), 'feast');
+S.feastStay = () => shell(st.fStay?.id ? 'Change where you’re staying' : 'Where you’re staying', 'sunset', stayEditHtml(feastIo), 'feastStays');
+S.feastPlaces = () => shell(placesTitle(feastIo), 'sunset', placesHtml(feastIo), 'feast');
+S.feastPlace = () => shell(st.fPlace?.id ? 'Change it' : placesTitle(feastIo), 'sunset', placeEditHtml(feastIo), 'feastPlaces');
+S.feastFriends = () => shell('Friends going', 'sunset', friendsHtml(feastIo), 'feast');
+S.feastFriend = () => shell(st.fFriend?.id ? 'Change a friend' : 'Add a friend', 'sunset', friendEditHtml(feastIo), 'feastFriends');
+S.feastPast = () => shell('Past Feasts', 'sunset', pastHtml(feastIo), 'holy');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------
@@ -9234,7 +10090,8 @@ const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.c
 // day, and a TV bought last month on her Discover card (so it's in her spending).
 const buyRec = (id, p) => ({ id, data: cleanPurchase({ ...emptyPurchase(), ...p }, TODAY).purchase });
 st.purchases = [
-  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.' }),
+  buyRec('bp1', { what: 'Fridge', kind: 'Appliance', brand: 'Whirlpool', model: 'WRF555SDFZ', serial: 'K91234567', bought: '2025-03-14', from: 'Lowe’s', price: 1299, paidWith: 'Discover card', warranty: { months: 12 }, plans: [{ id: 'pl1', company: 'Allstate Protection', number: 'AP-559102', phone: '(877) 555-0142', ends: '2028-03-14', cost: 179 }], photos: [{ id: 'f1', kind: 'photo', what: 'item' }, { id: 'f2', kind: 'photo', what: 'label' }], manual: { url: 'https://manuals.example.com/whirlpool-wrf555' }, note: 'Delivered and installed by Lowe’s.',
+    tx: { key: 'dc|2025-03-14', acct: 'dc', amount: -1299, day: '2025-03-14', desc: 'Lowe’s', label: 'Discover ••4417' } }), // kept from its card charge (C3)
   buyRec('bp2', { what: 'Dishwasher', kind: 'Appliance', brand: 'Bosch', model: 'SHE53C85N', serial: 'FD9912 00417', bought: '2024-12-28', from: 'Home Depot', price: 749, paidWith: 'Visa card', warranty: { months: 24 }, photos: [{ id: 'f3', kind: 'photo', what: 'receipt' }] }),
   buyRec('bp3', { what: 'Washer', kind: 'Appliance', brand: 'Maytag', serial: 'C70112233', boughtYear: '2019', from: 'Sears' }),
   buyRec('bp4', { what: 'TV', kind: 'Electronics', brand: 'Samsung', model: 'UN55DU7200', serial: '0A1B2C3D4E', bought: '2026-11-20', from: 'Best Buy', price: 429.99, paidWith: 'Discover card', warranty: { months: 12 }, photos: [{ id: 'f4', kind: 'photo', what: 'receipt' }] }),
@@ -9267,7 +10124,22 @@ const buyIo = {
   copy: () => toast('Copied.'),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   confirm: (t) => confirm(t), today: () => TODAY, canEdit: () => true, changed: () => {},
+  // From a card charge (C3): the sample BANKS, as the app reads her bank.
+  bankTx: () => (st.bankOn ? bankShown() : []).map((a) => ({ id: a.id, label: a.name, kind: a.kind, group: st.bankLink[a.id]?.group || '',
+    tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], name: bankCore.cleanDescription(t[2]), day: addDays(TODAY, -t[0]), pending: !!t[3] })) })),
+  held: () => heldP(),
+  seen: () => st.offerSeen,
+  async saveSeen(tx) { const id = 'os' + Date.now() + Math.random().toString(36).slice(2, 6); st.offerSeen.push({ id, data: { tx } }); return id; },
+  async removeSeen(id) { st.offerSeen = st.offerSeen.filter((r) => r.id !== id); },
+  offerSince: () => st.offerSince,
+  services: () => st.carService,
+  hasCar: () => st.cars.some((r) => !r.data.gone),
+  carShops: () => shopsUsed(st.carService).map((w) => (w.contactId ? carIo.contactName(w.contactId) : w.text)).filter(Boolean),
+  logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
+  openService: (id) => carAct('svcOpen', { id }, carIo),
 };
+// Today's $300 offer (C3) starts the day C3 first opened on her phone; here, before the sample's Lowe's charge.
+st.offerSince = '2026-11-20'; st.offerSeen = [];
 S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
 S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
 S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
@@ -10210,7 +11082,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -10303,10 +11175,14 @@ function protoBase() {
   const out = new Set(st.checks.filter((c) => c.data.status === 'cleared' && c.data.tx?.key).map((c) => c.data.tx.key));
   for (const b of st.bills) if (b.paid && b.tx) out.add(b.tx);
   for (const a of protoAccts()) if (a.kind === 'bank') for (const t of a.tx) if (isAtm(t.desc, t.amount)) out.add(a.id + '|' + t.id);
+  // A big purchase or car service kept from a charge (C3): never a bill's payment, a check or a move.
+  for (const k of keptKeys(keptOf(st.purchases, st.carService), protoAccts(), out)) out.add(k);
   return out;
 }
 const protoMoves = () => (st.bankOn ? findMoves(protoAccts(), { held: protoBase(), notMove: new Set(st.notMove), noIn: titheAcct() ? [titheAcct().id] : [], isPay: (d) => PAY_IN.test(d) }) : {});
 const protoUsed = () => new Set([...protoBase(), ...Object.keys(protoMoves())]);
+// Every charge already used (C3), as the app's heldNow: the above, and second tithe's money in and out.
+const heldP = () => { const out = protoUsed(); for (const k of Object.keys(moveLabelsP())) out.add(k); return out; };
 // What a charge says it was: "Moved to Truist savings" (a move, or second tithe's), with Not a move.
 function moveLabelsP() {
   const out = {}, name = (id) => bankLabel(BANKS.find((a) => a.id === id));
@@ -10402,7 +11278,7 @@ S.balances = () => {
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
       ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
-      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}</div>`).join(''))(moveLabelsP()) : '<div class="muted small">None in the last 30 days.</div>'}
+      ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`
         : a.kind === 'card' ? cardTools(a)
@@ -10957,7 +11833,8 @@ S.feastPlan = () => {
     <section class="card">${rows}<div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(feastPlanned(f)))}</span></div>
       ${pct && left ? `<p class="note" style="margin:0.4rem 0 0">${left > 0 ? `${esc(pctText(left))} not given to a category yet.` : `That's ${esc(pctText(-left))} more than 100%.`}</p>` : ''}</section>
     ${f.cats.length < MAX_CATS ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
-    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`, 'tithePlan');
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p>
+    <button class="btn2" data-act="feastOpen" data-y="${sum.year}">${icon('sunset', 20)} Feast trip</button></main>`, 'tithePlan');
 };
 
 S.titheAmt = () => shell('Plan', 'tithe', `<main class="screen"><section class="card stack"><p class="label">${esc(st.tamt.k === 'feastTotal' ? 'Feast total' : PLAN_NAMES[st.tamt.k])}: how much do you plan to spend?</p>
@@ -11626,6 +12503,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
     <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
+    <button class="tile t-purple" data-go="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTileText(feastIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
@@ -11899,6 +12777,14 @@ const SAMPLE_BOOKS = {
   '9780545582889': { title: 'Harry Potter and the Sorcerer’s Stone', author: 'J. K. Rowling', year: 2013, pages: 309, cover: samplePic('HP', 350) },
   '9780375869020': { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, cover: samplePic('W', 200) },
 };
+// Jen, Dec 2: books come in with the rest of her library app's fields; movies and games are looked
+// up by their barcode too. Samples stand in for the Worker here as well.
+Object.assign(SAMPLE_BOOKS['9780141036144'], { publisher: 'Penguin', category: 'Fiction', series: 'Penguin Modern Classics', summary: 'Winston Smith works for the Ministry of Truth in London, rewriting history.' });
+Object.assign(SAMPLE_BOOKS['9780545582889'], { publisher: 'Scholastic', category: 'Juvenile Fiction', series: 'Harry Potter', volume: '1', summary: 'Harry Potter learns on his eleventh birthday that he is a wizard.' });
+const SAMPLE_PRODUCTS = {
+  '0786936735390': { type: 'movie', title: 'Toy Story 3', year: 2010, publisher: 'Pixar', minutes: 103, category: 'Animation', format: 'DVD', rating: 'G', summary: 'Woody, Buzz and the rest of the toys are dumped in a daycare after Andy leaves for college.', cover: samplePic('TS3', 30) },
+  '0045496900434': { type: 'game', title: 'Wii Fit', publisher: 'Nintendo', category: 'Video game · Wii', gameKind: 'Other', summary: 'Yoga, strength, aerobics and balance games with the Wii Balance Board.', cover: samplePic('Wii', 120) },
+};
 // ---- Add many at once (Jen, Dec 2) ----
 // The prototype starts with a sample of the list Claude would send.
 const SAMPLE_IMPORT = JSON.stringify([
@@ -11922,24 +12808,14 @@ const cBucketNames = (r) => sortBuckets(st.cBuckets).filter((b) => inBucket(r, b
 S.collScan = () => {
   const s = st.cScan || { typed: '', status: '' };
   const have = (list) => list.map((r) => `${cRow(r, 'collScan')}${cBucketNames(r).length ? `<p class="muted small" style="margin:-0.3rem 0 0.6rem">In ${esc(cBucketNames(r).join(', '))}</p>` : ''}`).join('');
-  const book = s.book ? `<div class="cbook">${s.book.cover ? `<img class="cpic" src="${esc(s.book.cover)}" alt="Cover">` : `<span class="cpic">${icon('book', 32)}</span>`}
-    <div class="lines"><strong>${esc(s.book.title)}</strong>${s.book.author ? `<div>${esc(s.book.author)}</div>` : ''}<div class="muted small">${esc([s.book.year, s.book.pages ? `${s.book.pages} pages` : ''].filter(Boolean).join(' · '))}</div></div></div>` : '';
-  const add = (label) => `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>`;
-  let out = '';
-  if (s.status === 'wish') out = `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${book}${have(s.have)}</section>`;
-  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
-    ${s.noCode?.length ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${r.id}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
-  else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
-  else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
-  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
-  else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> No signal, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
-  const findIt = ['book', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
+  const out = cvScanOutHtml(s, { haveHtml: have, canEdit: true, coverSrc: s.looked?.cover || '' });
+  const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
   return shell('Scan', 'camera', `<main class="screen">
     ${out}
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
@@ -11955,11 +12831,18 @@ function cCheckCode(raw, offline) {
   const all = findByCode(st.cItems, code), have = all.filter((i) => !i.data.wish);
   if (have.length) { s.status = 'have'; s.have = have; return render(); }
   if (all.length) { s.status = 'wish'; s.have = all; return render(); }
-  if (!code.isbn) { s.status = 'toy'; return render(); }
+  if (!code.isbn) {
+    const p = SAMPLE_PRODUCTS[code.barcode];
+    if (!p) { s.status = 'toy'; return render(); }
+    s.looked = p;
+    const same = sameLooked(st.cItems, p);
+    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = withoutCode(s.have); return render(); }
+    s.status = 'found'; return render();
+  }
   if (offline) { s.status = 'offline'; return render(); }
   const b = SAMPLE_BOOKS[code.isbn];
   if (!b) { s.status = 'none'; return render(); }
-  s.book = b;
+  s.book = b; s.looked = { ...b, type: 'book' };
   const same = alreadyHave(st.cItems, { name: b.title, author: b.author }).filter((x) => x.why === 'title').map((x) => x.item);
   if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = s.status === 'have' ? sameBookNoCode(s.have, b) : []; return render(); }
   s.status = 'book'; render();
@@ -12039,17 +12922,17 @@ function collAct(act, d) {
     }
     case 'cGiven': keep(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: TODAY }) : null; render(); return true;
     case 'cGivenTo': keep(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
-    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } Object.assign(st.cDraft, { name: b.title, author: b.author, year: b.year, pages: b.pages, lookup: '' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
+    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
-      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { Object.assign(x, { name: s.book.title, author: s.book.author, year: s.book.year, pages: s.book.pages, preview: s.book.cover }); x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
-      else x.barcode = s.code.barcode;
+      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
+      else { x.barcode = s.code.barcode; if (s.looked) { applyLooked(x, s.looked); if (s.looked.cover) { x.preview = s.looked.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.looked.cover }; } } }
       st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
-    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode, year: r.data.year || s.book?.year || null, pages: r.data.pages || s.book?.pages || null }); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
+    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
     case 'cGift': {
       const name = d.contact.replace(/^c:/, ''), t = personTag(st.cTags, d.contact)?.id || cAddTag(name, d.contact);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
@@ -12359,6 +13242,7 @@ window.addEventListener('popstate', () => {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (feastInput(e, feastIo)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (wcInput(e, wcIoP)) return;
@@ -12404,6 +13288,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
@@ -13119,7 +14004,7 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });
 
 })();
 </script>

@@ -15,9 +15,19 @@
 //   io.photo(kind) → { id, kind } | null ('camera' or 'pdf')    io.fileHtml(file, title)    io.dropFile(file)
 //   io.copy(text)  io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn, files)  io.confirm(text)
 //   io.today()  io.canEdit()  io.changed() (her reminders changed: send the pushes)
+// From a card charge (C3, core/keep.js):
+//   io.bankTx()           her accounts and cards from her bank, on her phones (else []), not hidden:
+//                         [{ id, label ("Discover ••4417"), kind, group, tx: [{ id, amount (money out < 0), desc, name, day, pending }] }]
+//   io.held()             the charges already used: bills, checks, moves, ATM cash, second tithe, kept ones ('account|charge')
+//   io.seen()             offers she answered, records [{ id, data: { tx } }]    io.saveSeen(tx) → id    io.removeSeen(id)
+//   io.offerSince()       the day C3 first opened on her phone ('' until then)
+//   io.services()         her car services    io.hasCar()    io.carShops() (names of shops she's used)
+//   io.logService(charge, back)  Log service, filled in from a charge    io.openService(id)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash with the
 // other files it builds in.
 import * as pc from '../core/purchases.js';
+import { alsoKept, chargeAt, chargeText, chargesFor, couldBeBought, keptLine, keptNow, keptOf, keptText, offersOf, storeName } from '../core/keep.js';
+import { looksLikeCar } from '../core/car.js';
 import { mdy } from '../core/dates.js';
 import { icon } from '../icons.js';
 
@@ -27,6 +37,38 @@ const chevB = () => `<span class="chev">${icon('chevron')}</span>`;
 const msgB = (m) => (m ? `<p class="bad" role="alert">${escB(m)}</p>` : '');
 const buyById = (io, id) => io.purchases().find((r) => r.id === id);
 const lowB = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const usd2B = (v) => '$' + Number(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const linkB = 'class="link" style="min-height:0;padding:0"';
+
+// ---------- from a card charge (C3) ----------
+// What Balances needs once per account it opens: what each charge was kept as, and what's used.
+export function keepCx(io) {
+  const accts = io.bankTx(), kept = keptOf(io.purchases(), io.services());
+  return { accts, kept, now: keptNow(kept, accts), held: io.held(), car: io.hasCar(), shops: io.carShops() };
+}
+// Under a charge on Balances: what it was kept as (a tap opens it), or Keep as big purchase, with
+// Car service beside it when it looks like car work. Nothing under one used for something else.
+// t: the charge, as core/moves.js reads it.
+export function chargeKeepHtml(io, cx, acct, t) {
+  const key = acct + '|' + t.id, k = cx.now[key];
+  if (k) return `<div class="small" style="font-weight:700"><button ${linkB} data-act="keptOpen" data-t="${k.kind}" data-id="${escB(k.id)}">${escB(keptText(k))}</button></div>`;
+  if (!io.canEdit() || cx.held.has(key) || !couldBeBought(t)) return '';
+  const car = cx.car && looksLikeCar(t.desc, cx.shops);
+  return `<div class="small"><button ${linkB} data-act="buyFromTx" data-k="${escB(key)}" data-b="balances">Keep as big purchase</button>${car ? ` · <button ${linkB} data-act="svcFromTx" data-k="${escB(key)}" data-b="balances">Car service</button>` : ''}</div>`;
+}
+// Today: a charge of $300 or more, once (Jen, Nov 30). One at a time, oldest first.
+const buyOffers = (io) => offersOf(io.bankTx(), { today: io.today(), since: io.offerSince(), held: io.held(), seen: io.seen().map((r) => r.data.tx) });
+export function buyOfferHtml(io) {
+  if (!io.canEdit()) return '';
+  const x = buyOffers(io)[0];
+  if (!x) return '';
+  const car = io.hasCar() && looksLikeCar(x.desc, io.carShops());
+  return `<section class="card note stack" style="margin-top:0">${icon('washer', 28)}<div><strong>${escB(usd2B(x.amount))} at ${escB(storeName(x.name, pc.storesUsed(io.purchases())))}</strong>
+      <div class="small">On your ${escB(x.label)}, ${escB(mdy(x.day).slice(0, 5))}${x.pending ? ' · pending' : ''}</div></div>
+    <p style="margin:0">${car ? 'Would you like to keep it?' : 'Would you like to keep it as a big purchase?'}</p>
+    <div class="row" style="flex-wrap:wrap">${car ? `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Big purchase</button><button class="btn2" data-act="svcFromTx" data-k="${escB(x.key)}" data-b="today">Car service</button>` : `<button class="btn" data-act="buyFromTx" data-k="${escB(x.key)}" data-b="today">Yes</button>`}</div>
+    <div class="row"><button class="btn2" data-act="buyOfferNo" data-k="${escB(x.key)}">No thanks</button></div></section>`;
+}
 
 // ---------- More's tile line and Today ----------
 export const buyTile = (io) => pc.buyTileText(io.purchases(), io.today());
@@ -80,13 +122,14 @@ export function buyItemHtml(io) {
     p.manual?.url ? `<div class="kv"><span>The manual</span><span><a class="link" href="${escB(p.manual.url)}" target="_blank" rel="noopener">Open it</a></span></div>` : ''].join('');
   const expense = io.expenses().find((x) => x.id === pc.buyExpenseId(r.id));
   const goneAsk = s.buyGone && s.buyGone.id === r.id ? s.buyGone : null;
+  const also = p.tx ? alsoKept(keptOf(io.purchases(), io.services()), 'buy', r.id, p.tx) : '';
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escB(p.what)}</strong></p>
       ${[p.brand, p.model].filter(Boolean).length ? `<p class="muted" style="margin:0">${escB([p.brand, p.model].filter(Boolean).join(' '))}</p>` : ''}
       ${c ? `<p style="margin:0"><span class="pill ${c.ended ? 'due' : 'paid'}">${escB(pc.coverText(c))}</span></p>` : ''}
       ${p.gone ? `<p style="margin:0"><span class="pill due">${escB(p.goneHow || 'Gone')} ${escB(mdy(p.gone))}</span></p>` : ''}</section>
     ${about ? `<section class="card"><p class="label">About it</p>${about}</section>` : ''}
-    ${buy ? `<section class="card"><p class="label">Buying it</p>${buy}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
+    ${buy || p.tx ? `<section class="card"><p class="label">Buying it</p>${buy}${p.tx ? `<p class="small" style="margin:0.6rem 0 0">${escB(keptLine(p.tx))}</p>${also ? `<p class="small" style="margin:0.2rem 0 0;color:var(--amber)">${escB(also)}</p>` : ''}${edit ? `<button ${linkB} data-act="buyUnlink">Unlink</button>` : ''}` : ''}${expense ? `<p class="muted small" style="margin:0.6rem 0 0">It’s in Money → Spending under Big purchases${expense.data.env ? ', and came out of the envelope' : ''}.</p>` : ''}</section>` : ''}
     ${warranty || plans ? `<section class="card"><p class="label">Warranty</p>${warranty}${plans}
       ${p.remind === false ? '' : '<p class="muted small" style="margin:0.6rem 0 0">You’ll be told a month before it ends.</p>'}</section>` : ''}
     ${files ? `<section class="card"><p class="label">Photos and the manual</p>${files}</section>` : ''}
@@ -102,14 +145,37 @@ export function buyItemHtml(io) {
 
 // ---------- adding or changing one ----------
 export function newBuyForm(back) {
-  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back };
+  return { ...pc.emptyPurchase(), id: null, noDay: false, wMode: '', wMonths: '', wEnds: '', manualUrl: '', origFiles: [], more: false, back, acct: '', tx: null, find: false };
 }
 export function buyFormFrom(r, back) {
   const p = r.data, w = p.warranty;
   return { ...pc.emptyPurchase(), ...p, price: p.price === '' || p.price == null ? '' : String(p.price),
     plans: (p.plans || []).map((x) => ({ ...x, cost: x.cost === '' || x.cost == null ? '' : String(x.cost) })), photos: [...(p.photos || [])],
     id: r.id, noDay: !p.bought && !!p.boughtYear, wMode: w?.ends ? 'ends' : w?.months ? 'months' : '', wMonths: w?.months ? String(w.months) : '', wEnds: w?.ends || '',
-    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back };
+    manualUrl: p.manual?.url || '', origFiles: [...(p.photos || []).map((f) => f.id), ...(p.manual?.file ? [p.manual.file.id] : [])], more: true, back,
+    acct: p.tx?.acct || '', tx: p.tx || null, find: false };
+}
+// Paid with (C3): one dropdown, as Log service's: her cards and accounts from her bank
+// ("Discover ••4417", or her card names on a phone without her bank), her envelopes, Check and
+// Don't remember. With a card or account from her bank, Find it in my card charges links the charge.
+const buyPayAccts = (io) => io.bankTx().filter((a) => !a.group);
+function buyPayHtml(io, f, envs) {
+  const accts = buyPayAccts(io), a = accts.find((x) => x.id === f.acct);
+  const names = accts.length ? [] : io.payWith().filter((n) => !envs.some((e) => e.name === n));
+  const other = ['Check', 'Don’t remember'];
+  const own = f.paidWith && !f.env && !a && !names.includes(f.paidWith) && !other.includes(f.paidWith) ? [f.paidWith] : [];
+  const cur = f.env ? 'e:' + f.env : a ? 'a:' + a.id : f.paidWith ? 'n:' + f.paidWith : '';
+  const opt = (v, label) => `<option value="${escB(v)}"${cur === v ? ' selected' : ''}>${escB(label)}</option>`;
+  const cards = [...accts.map((x) => opt('a:' + x.id, x.label)), ...[...names, ...own].map((n) => opt('n:' + n, n))].join('');
+  const sel = `<select class="input" data-buysel="pay" aria-label="Paid with">${opt('', 'Pick one')}${cards ? `<optgroup label="Card or bank">${cards}</optgroup>` : ''}${envs.length ? `<optgroup label="Cash envelope">${envs.map((e) => opt('e:' + e.id, e.name)).join('')}</optgroup>` : ''}<optgroup label="Other">${other.map((n) => opt('n:' + n, n)).join('')}</optgroup></select>`;
+  let tx = '';
+  if (f.tx) tx = `<p class="ok" style="margin:0">${escB(keptLine(f.tx))}</p><button ${linkB} data-act="buyTxOff">Unlink</button>`;
+  else if (a && f.find) {
+    const list = chargesFor(a, { on: f.noDay ? '' : f.bought, price: f.price, today: io.today(), held: io.held() });
+    tx = list.length ? `<p class="label" style="margin:0">Which of these was it?</p>${list.map((c) => `<button class="btn2" style="text-align:left" data-act="buyTx" data-k="${escB(c.key)}">${escB(chargeText(c))}</button>`).join('')}<button class="btn2" data-act="buyTx" data-k="">None of these</button>`
+      : `<p class="muted small" style="margin:0">Nothing on ${escB(a.label)} near that day and price.</p><button class="btn2" data-act="buyTx" data-k="">OK</button>`;
+  } else if (a) tx = '<button class="btn2" data-act="buyFind">Find it in my card charges</button>';
+  return `<label class="stack"><span class="label">Paid with</span>${sel}</label>${tx}`;
 }
 export function buyEditHtml(io) {
   const f = io.st.buyForm, t = io.today();
@@ -117,7 +183,6 @@ export function buyEditHtml(io) {
   const box = (k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyf="${k}" value="${escB(f[k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const planBox = (i, k, label, ph = '', extra = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-buyplan="${i}" data-k="${k}" value="${escB(f.plans[i][k] ?? '')}" placeholder="${escB(ph)}" autocomplete="off" ${extra}></label>`;
   const envs = io.envelopes(), stores = pc.storesUsed(io.purchases());
-  const pays = [...new Set([...io.payWith(), ...envs.map((e) => e.name), 'Check', 'Don’t remember'])];
   const env = f.env && envs.find((e) => e.id === f.env);
   const was = f.id ? io.expenses().find((x) => x.id === pc.buyExpenseId(f.id)) : null, back = env && was?.data.env === env.id ? was.data.amount : 0;
   const what = Object.fromEntries(pc.BUY_PHOTO);
@@ -137,7 +202,7 @@ export function buyEditHtml(io) {
     <section class="card stack"><p class="label" style="margin:0">Buying it (optional)</p>
       ${box('from', 'From', 'For example Lowe’s', 'list="buyStores"')}<datalist id="buyStores">${stores.map((x) => `<option value="${escB(x)}"></option>`).join('')}</datalist>
       ${box('price', 'Price', 'For example 849.99', 'inputmode="decimal"')}
-      <p class="label" style="margin:0">Paid with</p><div class="chips" role="group" aria-label="Paid with">${pays.map((n) => { const e = envs.find((x) => x.name === n); return `<button class="chip" data-act="buyPaid" data-v="${escB(n)}" data-e="${escB(e?.id || '')}" aria-pressed="${e ? f.env === e.id : !f.env && f.paidWith === n}">${escB(n)}</button>`; }).join('')}</div>
+      ${buyPayHtml(io, f, envs)}
       ${env ? `<p class="muted small" style="margin:0">If you bought it in the last 60 days, it comes out of ${escB(env.name)}: ${escB(usdB(env.amount + back))} now.</p>` : ''}
       <span class="muted small">Bought in the last 60 days, the price shows in Money → Spending under Big purchases. Older things are just kept here.</span></section>
     <section class="card stack"><p class="label" style="margin:0">Maker’s warranty</p>
@@ -180,15 +245,22 @@ export function buyInput(e, io) {
   if (ds.buygone && s.buyGone) { s.buyGone.on = tg.value; return true; }
   if (!s.buyForm) return false;
   if (ds.buyf) { s.buyForm[ds.buyf] = tg.value; return true; }
+  if (ds.buysel === 'pay') {
+    const f = s.buyForm, v = tg.value, acct = v.startsWith('a:') ? v.slice(2) : '';
+    f.env = v.startsWith('e:') ? v.slice(2) : '';
+    f.paidWith = acct ? buyPayAccts(io).find((x) => x.id === acct)?.label || '' : v.startsWith('n:') ? v.slice(2) : '';
+    if (acct !== f.acct) { f.tx = null; f.find = false; }
+    f.acct = acct; io.render(); return true;
+  }
   if (ds.buyplan != null && ds.k) { const x = s.buyForm.plans[Number(ds.buyplan)]; if (x) x[ds.k] = tg.value; return true; }
   return false;
 }
 
 // ---------- taps ----------
 export const buyTapNames = ['buyNew', 'buyAdd', 'buyOpen', 'buyGoneFold', 'buyCopy', 'buyChange', 'buyGone', 'buyGoneHow', 'buyGoneSave', 'buyGoneCancel', 'buyBack', 'buyRemove', 'buyTold',
-  'buyNoDay', 'buyMore', 'buyKind', 'buyPaid', 'buyWarranty', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
+  'buyNoDay', 'buyMore', 'buyKind', 'buyWarranty', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'keptOpen', 'buyFind', 'buyTx', 'buyTxOff', 'buyUnlink', 'buyPlanAdd', 'buyPlanOff', 'buyPhoto', 'buyPhotoOff', 'buyManualPdf', 'buyManualOff', 'buyRemind', 'buySave', 'buySaveMore', 'buyCancel'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore'];
+export const buyEditTaps = ['buyNew', 'buyAdd', 'buyChange', 'buyGone', 'buyGoneSave', 'buyBack', 'buyRemove', 'buyTold', 'buyPhoto', 'buyManualPdf', 'buySave', 'buySaveMore', 'buyFromTx', 'svcFromTx', 'buyOfferNo', 'buyUnlink'];
 
 // A form's new files (not the ones it was opened with) are dropped when she cancels.
 const newFiles = (f) => [...f.photos, ...(f.manual?.file ? [f.manual.file] : [])].filter((x) => !f.origFiles.includes(x.id));
@@ -254,10 +326,45 @@ export async function buyAct(act, d, io) {
     case 'buyNoDay': { const f = s.buyForm; f.noDay = !f.noDay; if (f.noDay) { f.boughtYear = f.boughtYear || (f.bought ? f.bought.slice(0, 4) : ''); } io.render(); return true; }
     case 'buyMore': s.buyForm.more = true; io.render(); return true;
     case 'buyKind': s.buyForm.kind = s.buyForm.kind === d.v ? '' : d.v; io.render(); return true;
-    case 'buyPaid': {
-      const f = s.buyForm, on = d.e ? f.env === d.e : !f.env && f.paidWith === d.v;
-      f.paidWith = on ? '' : d.v; f.env = on ? '' : d.e || '';
+
+    // ---- from a card charge (C3) ----
+    case 'buyFromTx': case 'svcFromTx': {
+      const c = chargeAt(io.bankTx(), d.k);
+      if (!c) return io.toast('That charge isn’t in your bank list any more.'), true;
+      if (act === 'svcFromTx') { io.logService(c, d.b || 'balances'); return true; }
+      s.buyForm = { ...newBuyForm(d.b || 'balances'), more: true, bought: c.day > io.today() ? io.today() : c.day, from: storeName(c.name, pc.storesUsed(io.purchases())),
+        price: c.amount.toFixed(2), paidWith: c.label, acct: c.acct, tx: c.copy };
+      s.buyMsg = ''; io.go('buyEdit'); return true;
+    }
+    case 'buyOfferNo': {
+      const c = buyOffers(io).find((x) => x.key === d.k); if (!c) return true;
+      const id = await io.saveSeen(c.copy);
+      io.render();
+      io.undo('OK. It won’t ask about that charge again.', async () => { await io.removeSeen(id); io.render(); });
+      return true;
+    }
+    case 'keptOpen': if (d.t === 'svc') io.openService(d.id); else { s.buyId = d.id; s.buyGone = null; io.go('buyItem'); } return true;
+    case 'buyFind': s.buyForm.find = true; io.render(); return true;
+    case 'buyTx': {
+      const f = s.buyForm, c = d.k ? chargeAt(io.bankTx(), d.k) : null;
+      f.find = false;
+      if (c) {
+        f.tx = c.copy;
+        if (!String(f.price).trim()) f.price = c.amount.toFixed(2);
+        if (!String(f.from).trim()) f.from = storeName(c.name, pc.storesUsed(io.purchases()));
+        if (!f.bought && !f.noDay) f.bought = c.day > io.today() ? io.today() : c.day;
+      }
       io.render(); return true;
+    }
+    case 'buyTxOff': s.buyForm.tx = null; io.render(); return true;
+    case 'buyUnlink': {
+      const r = rec(); if (!r?.data.tx) return true;
+      if (!io.confirm('Unlink this charge? It stays in your bank list. Nothing else changes.')) return true;
+      const before = r.data, { tx, ...rest } = before;
+      await io.save(r.id, rest);
+      io.render();
+      io.undo('Unlinked. The charge is free for something else.', async () => { await io.save(r.id, before); io.render(); });
+      return true;
     }
     case 'buyWarranty': {
       const f = s.buyForm;
