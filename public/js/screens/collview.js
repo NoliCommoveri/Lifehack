@@ -104,7 +104,7 @@ export function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, fill, replace, on }], mode: 'fill' | 'replace', skipped, error, done } · canAdd: this phone can make changes.
 export function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -117,24 +117,53 @@ export function cvImportHtml(imp, canAdd) {
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
-  const on = i.rows.filter((r) => r.on).length;
+  const mode = i.mode === 'replace' ? 'replace' : 'fill';
+  const changes = (r) => (r.have ? r[mode] || [] : []);
+  const canUpdate = i.rows.some((r) => r.have && (r.fill?.length || r.replace?.length));
+  // A row she has with nothing new has no box: there's nothing to add or update (Jen, Dec 2).
+  const box = (r) => !r.have || changes(r).length > 0;
+  const tag = (r) => {
+    if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+  };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
+      <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap">${box(r) ? `<input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}>` : '<span style="width:1.6rem;flex:none"></span>'}<span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${tag(r) ? `<span class="ctags">${tag(r)}</span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${i.rows.some((r) => r.on) ? '' : 'disabled'}>${cvImportAddWords(i.rows)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
-// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
-// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
-export const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+// The Add button's words ("Add 3 and update 551"), and changing just them when she ticks one, so a
+// list of 800 isn't redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+export function cvImportAddWords(rows) {
+  const add = rows.filter((r) => r.on && !r.have).length, upd = rows.filter((r) => r.on && r.have).length;
+  if (add && upd) return `Add ${add} and update ${upd}`;
+  return add ? `Add ${add}` : upd ? `Update ${upd}` : 'Tick the ones to add';
+}
+// Ticking all (or none) ticks only the rows with a box: ones she has with nothing new stay as they are.
+export function cvImportAll(imp, on) {
+  const mode = imp.mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) r.on = r.have ? on && (r[mode] || []).length > 0 : on;
+}
+// Fill in what's missing, or Replace with the list's details: which of hers start ticked follows.
+export function cvImportMode(imp, mode) {
+  imp.mode = mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) if (r.have) r.on = ccol.importStartsOn(r, imp.mode);
+}
+// The Undo bar's words once it's done.
+export function cvImportDoneWords(added, updated) {
+  const t = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+  if (added && updated) return `Added ${t(added)} and updated ${updated} in your collection.`;
+  return updated ? `Updated ${t(updated)} in your collection.` : `Added ${t(added)} to your collection.`;
+}
 export function cvImportTicked(imp) {
   if (typeof document === 'undefined') return false;
   const b = document.querySelector('[data-act="cImportAdd"]');
   if (!b) return false;
-  const on = imp.rows.filter((r) => r.on).length;
-  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  b.textContent = cvImportAddWords(imp.rows); b.disabled = !imp.rows.some((r) => r.on);
   return true;
 }
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
@@ -195,16 +224,27 @@ export const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) =
 // rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
 // search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
 // list once she's marked any.
-export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null } = {}) {
-  const filt = anim && list.some((i) => typeof i.data.animated === 'boolean')
-    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '';
-  const shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null, game = null } = {}) {
+  const filt = (anim && list.some((i) => typeof i.data.animated === 'boolean')
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '') + (game ? cvGameChips(list, game) : '');
+  let shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+  if (game) shown = ccol.gameFilter(shown, game);
   if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
   const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
   if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
   const parts = ccol.byLetter(groups);
   return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
     ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
+}
+// Games: What kind? (only the kinds in the list) and, once she picks Video game, Which console?,
+// with short names (PS5) (Jen, Dec 2). game: { kind, console }.
+export function cvGameChips(list, game) {
+  const kinds = ccol.gameKindsIn(list);
+  if (!kinds.length) return '';
+  const kind = kinds.includes(game.kind) ? game.kind : '';
+  const consoles = kind === 'Video game' ? ccol.consolesIn(list) : [];
+  return `<div class="chips">${[['', 'All'], ...kinds.map((k) => [k, k])].map(([v, w]) => `<button class="chip" data-act="cGameShow" data-v="${escV(v)}" aria-pressed="${kind === v}">${escV(w)}</button>`).join('')}</div>
+    ${consoles.length > 1 ? `<div class="chips">${[['', 'All consoles'], ...consoles.map((x) => [x, ccol.shortConsole(x)])].map(([v, w]) => `<button class="chip" data-act="cConsoleShow" data-v="${escV(v)}" aria-pressed="${(game.console || '') === v}">${escV(w)}</button>`).join('')}</div>` : ''}`;
 }
 // Where Jump to goes: a letter's part, or the top of the list.
 export function cvJump(v) {
@@ -225,3 +265,29 @@ export function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 }
 // A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
 export const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
+
+// ---------- Find covers (Jen, Dec 2: "grab covers for photos") ----------
+// Movies with no picture yet get their cover from The Movie Database, looked up by title and year.
+// cv: { running, n, total, found, missed, error, done } while it runs and after.
+export const cvNeedsCover = (i) => ccol.itemType(i.data) === 'movie' && !i.data.wish && !i.data.photos?.box && !i.data.photos?.finished;
+const COVER_ERRORS = { no_key: 'The movie site isn’t set up yet, so covers can’t be found. Ask Jen.', offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The movie site didn’t answer. Try again later; it carries on with the ones still without a picture.' };
+export function cvCoversHtml(cv, need) {
+  const c = cv || {};
+  const back = '<button class="btn2" data-act="go" data-to="coll">Back to My Collection</button>';
+  if (c.running) {
+    const pct = c.total ? Math.round((c.n / c.total) * 100) : 0;
+    return `<main class="screen"><section class="card stack"><p style="margin:0"><strong>Finding covers…</strong> ${c.n} of ${c.total}</p>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="muted small">Found ${c.found} so far. You can keep using your phone; stay on this screen until it's done.</span></section>
+      <button class="btn2" data-act="cCoversStop">Stop</button></main>`;
+  }
+  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${c.error ? `<p class="bad" role="alert" style="margin:0">${escV(COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed)}</p>` : ''}</section>` : '';
+  if (!need) return `<main class="screen">${done}<p style="margin:0">Every movie in your collection has a picture.</p>${back}</main>`;
+  return `<main class="screen">${done}
+    <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
+    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
+    <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${back}</main>`;
+}
+// The Find covers button on My Collection, when any movie has no picture.
+export const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');

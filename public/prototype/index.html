@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.52.3';
+const APP_VERSION = '0.55.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4695,6 +4695,9 @@ function videoGame(d) {
   const m = d?.gameKind === 'Other' && /^Video game(?: · (.+))?$/.exec(String(d.category || '').trim());
   return m ? { gameKind: 'Video game', format: d.format || m[1] || '', category: '' } : null;
 }
+// Short console names for lists and search (Jen, Dec 2: "like PS5"); the item page and print say them in full.
+const SHORT_CONSOLES = { 'PlayStation 5': 'PS5', 'PlayStation 4': 'PS4', 'PlayStation 3': 'PS3', 'PlayStation 2': 'PS2', PlayStation: 'PS1', 'Nintendo Switch': 'Switch', 'Nintendo DS': 'DS' };
+const shortConsole = (s) => SHORT_CONSOLES[s] || s || '';
 const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
@@ -4708,7 +4711,7 @@ function detailLine(d) {
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
   // A video game says its console ("Video game · Wii") (Jen, Dec 2).
-  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', v.format].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
+  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -4792,6 +4795,34 @@ function byLetter(groups) {
 }
 // A movie she marked Animated or Live action; filter: 'yes' | 'no' | '' (all).
 const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => i.data.animated === true) : filter === 'no' ? list.filter((i) => i.data.animated === false) : list);
+
+// Games: What kind? and, for video games, Which console? (Jen, Dec 2), like Animated or Live action
+// on Movies. The kinds and consoles offered are only the ones in the list.
+const gameOf = (d) => videoGame(d) || d;
+const isGame = (i) => itemType(i.data) === 'game';
+// A to Z (Jen, Dec 2), like her shelves.
+const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k)).sort((a, b) => a.localeCompare(b));
+function consolesIn(list) {
+  const have = new Set(list.filter((i) => isGame(i) && gameOf(i.data).gameKind === 'Video game').map((i) => gameOf(i.data).format).filter(Boolean));
+  return [...have].sort((a, b) => shortConsole(a).localeCompare(shortConsole(b), undefined, { numeric: true })); // A to Z by the short name: PC, PS1, PS2, PS4, PS5, Wii
+}
+function gameFilter(list, { kind = '', console = '' } = {}) {
+  if (!kind) return list;
+  return list.filter((i) => { const g = gameOf(i.data); return isGame(i) && g.gameKind === kind && (kind !== 'Video game' || !console || g.format === console); });
+}
+// A bucket's list after the filters she picked: f = { anim, gameKind, console }. The print page
+// uses it too, so it prints what she's looking at.
+function bucketFilter(list, bucketKind, f = {}) {
+  if (bucketKind === 'movie') return animatedFilter(list, f.anim || '');
+  if (bucketKind === 'game') return gameFilter(list, { kind: f.gameKind || '', console: f.console || '' });
+  return list;
+}
+// Those filters in words, for the print page's heading: "Animated", "Video game · PS2".
+function filterWords(bucketKind, f = {}) {
+  if (bucketKind === 'movie') return f.anim === 'yes' ? ['Animated'] : f.anim === 'no' ? ['Live action'] : [];
+  if (bucketKind === 'game' && f.gameKind) return [f.gameKind, f.gameKind === 'Video game' && f.console ? shortConsole(f.console) : ''].filter(Boolean);
+  return [];
+}
 
 // ---- tags ----
 // A tag after any merges: the id it now counts as (a merge chain is followed, at most 10 steps).
@@ -5143,12 +5174,40 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (have || wish) claimed.add((have || wish).id);
     const key = `${itemType(r.data)}|${core(r.data.name)}`;
     const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
-    rows.push({ data: r.data, have, copy, wish });
+    // One she has: what this list would fill in, or change (Jen, Dec 2: update the details of
+    // what she already added). Only when it's the same thing, never a name that's merely close.
+    const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
+    const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
+    rows.push({ data: r.data, have, copy, wish, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
 }
+// Updating one she has from the list (Jen, Dec 2). 'fill' sets only what's empty, so nothing she
+// typed changes; 'replace' sets every detail the list has, except her own note. The name, type and
+// tags stay hers. { data, fields: [the details that change] }
+const UPDATE_FIELDS = IMPORT_FIELDS.filter((k) => !['type', 'name', 'tags'].includes(k));
+function importChanges(have, list, mode = 'fill') {
+  const out = { ...have }, fields = [];
+  for (const k of UPDATE_FIELDS) {
+    const v = list[k], cur = have[k];
+    if (v == null || v === '') continue;
+    const empty = cur == null || cur === '';
+    if (empty || (mode === 'replace' && k !== 'note' && cur !== v)) { out[k] = v; fields.push(k); }
+  }
+  return { data: out, fields };
+}
+// The words for those details on the checked list: "Rating, Running time and 2 more".
+const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
+function changeWords(d, fields) {
+  const t = itemType(d), w = TYPE_WORDS[t] || {};
+  const word = (k) => ({ author: w.maker || 'Author', publisher: w.company || 'Publisher', category: w.category || 'Category', minutes: t === 'game' ? 'Play time' : 'Running time', format: t === 'game' ? 'Console' : 'Format' })[k] || FIELD_WORDS[k] || k;
+  const names = fields.map(word);
+  return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+// Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
+const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 function importFound(wishData, listData, today) {
@@ -8939,7 +8998,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -9044,7 +9103,7 @@ function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, fill, replace, on }], mode: 'fill' | 'replace', skipped, error, done } · canAdd: this phone can make changes.
 function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -9057,24 +9116,53 @@ function cvImportHtml(imp, canAdd) {
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
-  const on = i.rows.filter((r) => r.on).length;
+  const mode = i.mode === 'replace' ? 'replace' : 'fill';
+  const changes = (r) => (r.have ? r[mode] || [] : []);
+  const canUpdate = i.rows.some((r) => r.have && (r.fill?.length || r.replace?.length));
+  // A row she has with nothing new has no box: there's nothing to add or update (Jen, Dec 2).
+  const box = (r) => !r.have || changes(r).length > 0;
+  const tag = (r) => {
+    if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+  };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
+      <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap">${box(r) ? `<input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}>` : '<span style="width:1.6rem;flex:none"></span>'}<span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${tag(r) ? `<span class="ctags">${tag(r)}</span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${i.rows.some((r) => r.on) ? '' : 'disabled'}>${cvImportAddWords(i.rows)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
-// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
-// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
-const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+// The Add button's words ("Add 3 and update 551"), and changing just them when she ticks one, so a
+// list of 800 isn't redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+function cvImportAddWords(rows) {
+  const add = rows.filter((r) => r.on && !r.have).length, upd = rows.filter((r) => r.on && r.have).length;
+  if (add && upd) return `Add ${add} and update ${upd}`;
+  return add ? `Add ${add}` : upd ? `Update ${upd}` : 'Tick the ones to add';
+}
+// Ticking all (or none) ticks only the rows with a box: ones she has with nothing new stay as they are.
+function cvImportAll(imp, on) {
+  const mode = imp.mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) r.on = r.have ? on && (r[mode] || []).length > 0 : on;
+}
+// Fill in what's missing, or Replace with the list's details: which of hers start ticked follows.
+function cvImportMode(imp, mode) {
+  imp.mode = mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) if (r.have) r.on = ccol.importStartsOn(r, imp.mode);
+}
+// The Undo bar's words once it's done.
+function cvImportDoneWords(added, updated) {
+  const t = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+  if (added && updated) return `Added ${t(added)} and updated ${updated} in your collection.`;
+  return updated ? `Updated ${t(updated)} in your collection.` : `Added ${t(added)} to your collection.`;
+}
 function cvImportTicked(imp) {
   if (typeof document === 'undefined') return false;
   const b = document.querySelector('[data-act="cImportAdd"]');
   if (!b) return false;
-  const on = imp.rows.filter((r) => r.on).length;
-  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  b.textContent = cvImportAddWords(imp.rows); b.disabled = !imp.rows.some((r) => r.on);
   return true;
 }
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
@@ -9135,16 +9223,27 @@ const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) => ccol.
 // rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
 // search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
 // list once she's marked any.
-function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null } = {}) {
-  const filt = anim && list.some((i) => typeof i.data.animated === 'boolean')
-    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '';
-  const shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null, game = null } = {}) {
+  const filt = (anim && list.some((i) => typeof i.data.animated === 'boolean')
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '') + (game ? cvGameChips(list, game) : '');
+  let shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+  if (game) shown = ccol.gameFilter(shown, game);
   if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
   const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
   if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
   const parts = ccol.byLetter(groups);
   return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
     ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
+}
+// Games: What kind? (only the kinds in the list) and, once she picks Video game, Which console?,
+// with short names (PS5) (Jen, Dec 2). game: { kind, console }.
+function cvGameChips(list, game) {
+  const kinds = ccol.gameKindsIn(list);
+  if (!kinds.length) return '';
+  const kind = kinds.includes(game.kind) ? game.kind : '';
+  const consoles = kind === 'Video game' ? ccol.consolesIn(list) : [];
+  return `<div class="chips">${[['', 'All'], ...kinds.map((k) => [k, k])].map(([v, w]) => `<button class="chip" data-act="cGameShow" data-v="${escV(v)}" aria-pressed="${kind === v}">${escV(w)}</button>`).join('')}</div>
+    ${consoles.length > 1 ? `<div class="chips">${[['', 'All consoles'], ...consoles.map((x) => [x, ccol.shortConsole(x)])].map(([v, w]) => `<button class="chip" data-act="cConsoleShow" data-v="${escV(v)}" aria-pressed="${(game.console || '') === v}">${escV(w)}</button>`).join('')}</div>` : ''}`;
 }
 // Where Jump to goes: a letter's part, or the top of the list.
 function cvJump(v) {
@@ -9165,6 +9264,32 @@ function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 }
 // A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
 const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
+
+// ---------- Find covers (Jen, Dec 2: "grab covers for photos") ----------
+// Movies with no picture yet get their cover from The Movie Database, looked up by title and year.
+// cv: { running, n, total, found, missed, error, done } while it runs and after.
+const cvNeedsCover = (i) => ccol.itemType(i.data) === 'movie' && !i.data.wish && !i.data.photos?.box && !i.data.photos?.finished;
+const COVER_ERRORS = { no_key: 'The movie site isn’t set up yet, so covers can’t be found. Ask Jen.', offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The movie site didn’t answer. Try again later; it carries on with the ones still without a picture.' };
+function cvCoversHtml(cv, need) {
+  const c = cv || {};
+  const back = '<button class="btn2" data-act="go" data-to="coll">Back to My Collection</button>';
+  if (c.running) {
+    const pct = c.total ? Math.round((c.n / c.total) * 100) : 0;
+    return `<main class="screen"><section class="card stack"><p style="margin:0"><strong>Finding covers…</strong> ${c.n} of ${c.total}</p>
+      <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+      <span class="muted small">Found ${c.found} so far. You can keep using your phone; stay on this screen until it's done.</span></section>
+      <button class="btn2" data-act="cCoversStop">Stop</button></main>`;
+  }
+  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${c.error ? `<p class="bad" role="alert" style="margin:0">${escV(COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed)}</p>` : ''}</section>` : '';
+  if (!need) return `<main class="screen">${done}<p style="margin:0">Every movie in your collection has a picture.</p>${back}</main>`;
+  return `<main class="screen">${done}
+    <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
+    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
+    <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${back}</main>`;
+}
+// The Find covers button on My Collection, when any movie has no picture.
+const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
@@ -13940,6 +14065,8 @@ Object.assign(st, {
       ['The Sound of Music', 1965, 'DVD', false, '40th Anniversary Edition'], ['Toy Story', 1995, 'Blu-ray', true], ['Up', 2009, 'DVD', true], ['Zootopia', 2016, 'Blu-ray', true]]
       .map(([name, year, format, animated, note], n) => ({ id: 'cm' + n, data: { ...emptyItem('2024-06-01'), type: 'movie', name, year, format, animated, note: note || '', category: animated ? 'Animated' : 'Musical' } })),
     { id: 'ci11', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Carnival Games', gameKind: 'Video game', format: 'Wii', players: '1-4', year: 2007, publisher: '2K Play' } },
+    { id: 'ci12', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Crash Team Rumble', gameKind: 'Video game', format: 'PlayStation 5', year: 2023, publisher: 'Activision' } },
+    { id: 'ci13', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Monster Hunter: World', gameKind: 'Video game', format: 'PlayStation 4', year: 2018, publisher: 'Capcom' } },
     { id: 'ci10', data: { ...emptyItem('2026-02-14'), type: 'game', name: 'Ticket to Ride', gameKind: 'Board', players: '2 to 5', ages: '8+', minutes: 60, publisher: 'Days of Wonder', from: 'Target' } },
   ],
   cSearch: '', cbSearch: '', cNotDone: false,
@@ -13980,6 +14107,7 @@ S.coll = () => {
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
     <button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
+    ${cvCoversButton(st.cItems)}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
     <p class="muted small" style="margin:0">${st.cItems.filter((i) => !i.data.wish).length} thing${st.cItems.filter((i) => !i.data.wish).length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`, 'more');
@@ -13992,7 +14120,7 @@ S.collBucket = () => {
     <div class="searchrow"><input id="cbSearch" class="input" type="search" placeholder="Search ${esc(b.data.name)}" aria-label="Search ${esc(b.data.name)}" autocomplete="off" value="${esc(st.cbSearch)}"></div>
     <button class="link" style="min-height:0;align-self:flex-start;padding:0" data-act="cEverything">Search everything</button>
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
-    <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
+    <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
@@ -14096,8 +14224,9 @@ S.collTags = () => {
 S.collPrint = () => {
   const b = cBucket(); if (!b) return S.coll();
   const notDone = b.data.kind === 'kit' && (st.cNotDone || b.data.notDoneOnly), all = bucketItems(st.cItems, b, st.cTags, { notDone: false });
-  const shown = bucketItems(st.cItems, b, st.cTags, { notDone }), list = st.cbSearch.trim() ? searchItems(shown, st.cbSearch, { tags: st.cTags, contacts: cContacts() }) : shown;
-  const head = [b.data.name, notDone ? 'Not done yet' : '', st.cbSearch.trim() ? `“${st.cbSearch.trim()}”` : '', list.length === all.length ? `${all.length} thing${all.length === 1 ? '' : 's'}` : `${list.length} of ${all.length}`].filter(Boolean).join(' · ');
+  const f = { anim: st.cAnim, gameKind: st.cGameKind, console: st.cConsole };
+  const shown = bucketItems(st.cItems, b, st.cTags, { notDone }), list = bucketFilter(st.cbSearch.trim() ? searchItems(shown, st.cbSearch, { tags: st.cTags, contacts: cContacts() }) : shown, b.data.kind, f);
+  const head = [b.data.name, notDone ? 'Not done yet' : '', ...filterWords(b.data.kind, f), st.cbSearch.trim() ? `“${st.cbSearch.trim()}”` : '', list.length === all.length ? `${all.length} thing${all.length === 1 ? '' : 's'}` : `${list.length} of ${all.length}`].filter(Boolean).join(' · ');
   return shell('Print ' + b.data.name, 'print', `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(TODAY))}</div>
@@ -14136,6 +14265,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
+S.collCovers = () => shell('Find covers', 'camera', cvCoversHtml(st.cCov, st.cItems.filter(cvNeedsCover).length), 'coll');
 
 // ---- Wish list (Jen, Nov 30) ----
 S.collWish = () => {
@@ -14213,6 +14343,8 @@ function collAct(act, d) {
   switch (act) {
     case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; go('collBucket'); return true;
     case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
+    case 'cGameShow': st.cGameKind = d.v || ''; st.cConsole = ''; render(); return true;
+    case 'cConsoleShow': st.cConsole = d.v || ''; render(); return true;
     case 'cJump': cvJump(d.v); return true;
     case 'cCopy': { keep(); const x = st.cDraft; st.cDraft = { ...cvNewCopy(x, TODAY), back: x.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cDetails = false; st.cTagNew = null; go('collItem'); toast(`A new copy of ${x.name}. Pick its format, and Save.`); return true; }
     case 'cAnim': { keep(); const v = d.v === 'yes'; st.cDraft.animated = st.cDraft.animated === v ? null : v; render(); return true; }
@@ -14245,18 +14377,33 @@ function collAct(act, d) {
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
     case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
     case 'cImportTick': { const r = st.cImp.rows[Number(d.n)]; const box = document.querySelector(`[data-act="cImportTick"][data-n="${d.n}"]`); r.on = box ? box.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
-    case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
+    case 'cImportAll': cvImportAll(st.cImp, !!d.v); render(); return true;
+    case 'cImportMode': cvImportMode(st.cImp, d.v); render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [], mode = st.cImp.mode === 'replace' ? 'replace' : 'fill';
+      let updated = 0;
       add.forEach((r, n) => {
         const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
         if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const h = r.have && st.cItems.find((y) => y.id === r.have.id);
+        if (r.have) { if (h) { found.push({ id: h.id, was: structuredClone(h.data) }); h.data = importChanges(h.data, r.data, mode).data; updated++; } return; }
         const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
       });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
+      undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
+    }
+    // Find covers (Jen, Dec 2): in the app each cover comes from The Movie Database; sample covers here.
+    case 'cCovers': st.cCov = null; go('collCovers'); return true;
+    case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
+    case 'cCoversGo': {
+      const list = st.cItems.filter(cvNeedsCover), cv = st.cCov = { running: false, done: true, n: list.length, total: list.length, found: 0, missed: 0 }, changed = [];
+      for (const it of list) { const pic = samplePic(it.data.name.slice(0, 3), (it.data.name.length * 37) % 360); changed.push({ it, was: structuredClone(it.data) }); it.data.photos = { ...it.data.photos, box: { id: 'p' + Date.now() + cv.found, kind: 'photo', pic } }; it.data.preview ||= pic; cv.found++; }
+      toast('Prototype: sample covers stand in for the real ones.');
+      render();
+      if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
+      return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;
@@ -15381,7 +15528,7 @@ render();
 // Add many at once: the list checked, from the box or the file Claude sent (as the app).
 function cImportText(text) {
   const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
-  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: importStartsOn(x) })), mode: 'fill', skipped: r.skipped };
   window.scrollTo(0, 0); render();
 }
 // Pasting the list: taken straight into the box, as the app (a phone's own paste of thousands of

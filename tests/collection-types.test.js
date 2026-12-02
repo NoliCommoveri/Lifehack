@@ -186,3 +186,39 @@ test('haveIndex finds what alreadyHave finds, in the same order', () => {
     assert.deepEqual(ids(have(cand, 'i3')), ids(c.alreadyHave(items, cand, 'i3')), `${n} / ${author} / ${isbn}`);
   }
 });
+
+// Jen, Dec 2: a list with more details updates what she already added.
+test('Add many at once updates the ones she has: fill in what is missing, or replace', () => {
+  const have = [
+    rec('f', { type: 'movie', name: 'Frozen', year: 2013, format: 'DVD', rating: 'G', note: 'Mine' }),
+    rec('c', { type: 'movie', name: 'Cars', year: 2006, format: 'DVD', rating: 'G', minutes: 117, publisher: 'Disney · Pixar' }),
+    rec('a', { type: 'movie', name: 'Aladin', format: 'DVD' }), // a close name, not the same thing
+  ];
+  const r = c.readImport(JSON.stringify([
+    { type: 'movie', name: 'Frozen', year: 2013, format: 'DVD', rating: 'PG', minutes: 102, note: 'From the list' },
+    { type: 'movie', name: 'Cars', year: 2006, format: 'DVD', rating: 'G', minutes: 117 },
+  ]), have, TODAY);
+  assert.deepEqual(r.rows.map((x) => [x.have.id, x.fill, x.replace]), [['f', ['minutes'], ['minutes', 'rating']], ['c', [], []]]);
+  assert.deepEqual(r.rows.map((x) => c.importStartsOn(x)), [true, false], 'nothing new: no box, not ticked');
+  assert.equal(c.changeWords(r.rows[0].data, ['minutes', 'rating', 'publisher', 'year']), 'Running time, Rating and 2 more');
+  const filled = c.importChanges(have[0].data, r.rows[0].data, 'fill').data, replaced = c.importChanges(have[0].data, r.rows[0].data, 'replace').data;
+  assert.deepEqual([filled.rating, filled.minutes, filled.note], ['G', 102, 'Mine'], 'fill keeps what she typed');
+  assert.deepEqual([replaced.rating, replaced.minutes, replaced.note, replaced.name], ['PG', 102, 'Mine', 'Frozen'], 'replace keeps her note and name');
+  const close = c.readImport(JSON.stringify([{ type: 'movie', name: 'Aladdin', format: 'DVD', rating: 'G' }]), [have[2]], TODAY).rows[0];
+  assert.deepEqual([close.have?.id, close.fill], ['a', []], 'a close name is never updated');
+});
+
+// Jen, Dec 2: Games filter by kind and console; consoles are short in lists; print follows the filters.
+test('Games: What kind?, Which console?, short console names, and the filters in words', () => {
+  const g = (id, d) => rec(id, { type: 'game', ...d });
+  const list = [g('a', { name: 'Ticket to Ride', gameKind: 'Board' }), g('b', { name: 'Wii Fit', gameKind: 'Video game', format: 'Wii' }), g('c', { name: 'For Honor', gameKind: 'Video game', format: 'PlayStation 4' }),
+    g('d', { name: 'Old one', gameKind: 'Other', category: 'Video game · PlayStation 2' }), rec('e', { type: 'movie', name: 'Frozen', animated: true })];
+  assert.deepEqual(c.gameKindsIn(list), ['Board', 'Video game']);
+  assert.deepEqual(c.consolesIn(list), ['PlayStation 2', 'PlayStation 4', 'Wii'], 'A to Z by the short name');
+  assert.deepEqual(c.gameFilter(list, { kind: 'Video game' }).map((i) => i.id), ['b', 'c', 'd']);
+  assert.deepEqual(c.gameFilter(list, { kind: 'Video game', console: 'PlayStation 4' }).map((i) => i.id), ['c']);
+  assert.deepEqual(c.bucketFilter(list, 'movie', { anim: 'yes' }).map((i) => i.id), ['e']);
+  assert.equal(c.detailLine(list[2].data), 'Video game · PS4');
+  assert.deepEqual(c.filterWords('game', { gameKind: 'Video game', console: 'PlayStation 2' }), ['Video game', 'PS2']);
+  assert.deepEqual(c.filterWords('movie', { anim: 'no' }), ['Live action']);
+});

@@ -185,3 +185,32 @@ export async function productHealth(env, now = Date.now()) {
   const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM product_cache').first();
   return { month, lookups: u?.lookups || 0, notFound: u?.not_found || 0, failures: u?.failures || 0, busy: u?.busy || 0, movies: u?.movies || 0, cached: c?.n || 0, keySet: Boolean(String(env.TMDB_KEY || '').trim()) };
 }
+
+// ---- Find covers (Jen, Dec 2: "grab covers for photos") ----
+// A movie's (or TV set's) poster by its title and year, for the ones she added from a list. Only the
+// title and year go to TMDB; nothing about her. A TV set is looked up by the show's name ("The
+// Tudors: The First Season" → "The Tudors"). { status, body: { found, cover } }.
+export async function coverByTitle(env, b, { fetchFn = env.importFetch || fetch, resolveFn = env.importResolve, now = Date.now() } = {}) {
+  const key = String(env.TMDB_KEY || '').trim();
+  if (!key) return { status: 503, body: { error: 'no_key' } };
+  const tv = b?.tv === true;
+  const title = text(tv ? String(b?.title || '').split(/:\s/)[0] : b?.title, 200);
+  if (!title) return { status: 400, body: { error: 'bad_title' } };
+  const year = Number.isInteger(b?.year) && b.year > 1880 && b.year < 2100 ? b.year : null;
+  const opts = { fetchFn, resolveFn };
+  const month = monthOf(now);
+  let found = null;
+  try {
+    const q = encodeURIComponent(title);
+    const s = await getJson(`https://api.themoviedb.org/3/search/${tv ? 'tv' : 'movie'}?api_key=${encodeURIComponent(key)}&query=${q}&include_adult=false&language=en-US`, opts);
+    const list = (s.results || []).map((r) => (tv ? { ...r, title: r.name, original_title: r.original_name, release_date: r.first_air_date } : r));
+    found = bestMatch(list, title, tv ? null : year);
+  } catch (e) {
+    await count(env.DB, month, { lookups: 1, ...(e instanceof Busy ? { busy: 1 } : { failures: 1 }) });
+    return { status: 502, body: { error: e instanceof Busy ? 'busy' : 'lookup_failed' } };
+  }
+  const path = found?.poster_path && /^\/[\w.-]+$/.test(found.poster_path) ? found.poster_path : '';
+  const cover = path ? await pictureOf(`https://image.tmdb.org/t/p/w342${path}`, opts, ['image.tmdb.org']) : '';
+  await count(env.DB, month, { lookups: 1, movies: 1, notFound: cover ? 0 : 1 });
+  return { status: 200, body: cover ? { found: true, cover } : { found: false } };
+}

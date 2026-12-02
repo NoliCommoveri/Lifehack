@@ -145,3 +145,24 @@ test('a bad barcode is refused, and a phone must be signed in', async () => {
   assert.equal((await call('/api/item/lookup', { token: hh.data.token, body: JSON.stringify({ code: '9780141036144' }) })).status, 400);
   assert.equal((await call('/api/item/lookup', { body: JSON.stringify({ code: UPC }) })).status, 401);
 });
+
+// Jen, Dec 2: Find covers, by title and year.
+test('a cover by title: the same title and year from TMDB; a TV set by its show; none without a key', async () => {
+  const KEY = 'k1';
+  const env = await env0({ TMDB_KEY: KEY });
+  const { fn, seen } = net({
+    [SEARCH(KEY, 'Toy Story 3')]: { body: { results: [{ id: 99, title: 'Toy Story 3', release_date: '1999-01-01', poster_path: '/old.jpg' }, { id: 10193, title: 'Toy Story 3', release_date: '2010-06-16', poster_path: '/ts3.jpg' }] } },
+    [`https://api.themoviedb.org/3/search/tv?api_key=${KEY}&query=The%20Tudors&include_adult=false&language=en-US`]: { body: { results: [{ id: 5, name: 'The Tudors', first_air_date: '2007-04-01', poster_path: '/tudors.jpg' }] } },
+    [SEARCH(KEY, 'Nothing Like It')]: { body: { results: [] } },
+    'https://image.tmdb.org/t/p/w342/ts3.jpg': { body: JPEG, type: 'image/jpeg' },
+    'https://image.tmdb.org/t/p/w342/tudors.jpg': { body: JPEG, type: 'image/jpeg' },
+  });
+  const { coverByTitle } = await import('../worker/src/product.js');
+  const r = await coverByTitle(env, { title: 'Toy Story 3', year: 2010 }, { fetchFn: fn, resolveFn: RESOLVE });
+  assert.equal(r.body.found, true); assert.ok(r.body.cover.length > 1000);
+  assert.ok(seen.includes('https://image.tmdb.org/t/p/w342/ts3.jpg') && !seen.some((u) => u.includes('old.jpg')), 'the 2010 one, not the 1999 one');
+  assert.equal((await coverByTitle(env, { title: 'The Tudors: The First Season', tv: true }, { fetchFn: fn, resolveFn: RESOLVE })).body.found, true);
+  assert.deepEqual((await coverByTitle(env, { title: 'Nothing Like It' }, { fetchFn: fn, resolveFn: RESOLVE })).body, { found: false });
+  assert.deepEqual((await coverByTitle(await env0(), { title: 'Toy Story 3' }, { fetchFn: fn, resolveFn: RESOLVE })), { status: 503, body: { error: 'no_key' } });
+  assert.ok(seen.every((u) => !/household|device/i.test(u)), 'only the title and year leave');
+});

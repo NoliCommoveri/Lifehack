@@ -74,6 +74,9 @@ export function videoGame(d) {
   const m = d?.gameKind === 'Other' && /^Video game(?: · (.+))?$/.exec(String(d.category || '').trim());
   return m ? { gameKind: 'Video game', format: d.format || m[1] || '', category: '' } : null;
 }
+// Short console names for lists and search (Jen, Dec 2: "like PS5"); the item page and print say them in full.
+export const SHORT_CONSOLES = { 'PlayStation 5': 'PS5', 'PlayStation 4': 'PS4', 'PlayStation 3': 'PS3', 'PlayStation 2': 'PS2', PlayStation: 'PS1', 'Nintendo Switch': 'Switch', 'Nintendo DS': 'DS' };
+export const shortConsole = (s) => SHORT_CONSOLES[s] || s || '';
 export const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
@@ -87,7 +90,7 @@ export function detailLine(d) {
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
   // A video game says its console ("Video game · Wii") (Jen, Dec 2).
-  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', v.format].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
+  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -171,6 +174,34 @@ export function byLetter(groups) {
 }
 // A movie she marked Animated or Live action; filter: 'yes' | 'no' | '' (all).
 export const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => i.data.animated === true) : filter === 'no' ? list.filter((i) => i.data.animated === false) : list);
+
+// Games: What kind? and, for video games, Which console? (Jen, Dec 2), like Animated or Live action
+// on Movies. The kinds and consoles offered are only the ones in the list.
+const gameOf = (d) => videoGame(d) || d;
+const isGame = (i) => itemType(i.data) === 'game';
+// A to Z (Jen, Dec 2), like her shelves.
+export const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k)).sort((a, b) => a.localeCompare(b));
+export function consolesIn(list) {
+  const have = new Set(list.filter((i) => isGame(i) && gameOf(i.data).gameKind === 'Video game').map((i) => gameOf(i.data).format).filter(Boolean));
+  return [...have].sort((a, b) => shortConsole(a).localeCompare(shortConsole(b), undefined, { numeric: true })); // A to Z by the short name: PC, PS1, PS2, PS4, PS5, Wii
+}
+export function gameFilter(list, { kind = '', console = '' } = {}) {
+  if (!kind) return list;
+  return list.filter((i) => { const g = gameOf(i.data); return isGame(i) && g.gameKind === kind && (kind !== 'Video game' || !console || g.format === console); });
+}
+// A bucket's list after the filters she picked: f = { anim, gameKind, console }. The print page
+// uses it too, so it prints what she's looking at.
+export function bucketFilter(list, bucketKind, f = {}) {
+  if (bucketKind === 'movie') return animatedFilter(list, f.anim || '');
+  if (bucketKind === 'game') return gameFilter(list, { kind: f.gameKind || '', console: f.console || '' });
+  return list;
+}
+// Those filters in words, for the print page's heading: "Animated", "Video game · PS2".
+export function filterWords(bucketKind, f = {}) {
+  if (bucketKind === 'movie') return f.anim === 'yes' ? ['Animated'] : f.anim === 'no' ? ['Live action'] : [];
+  if (bucketKind === 'game' && f.gameKind) return [f.gameKind, f.gameKind === 'Video game' && f.console ? shortConsole(f.console) : ''].filter(Boolean);
+  return [];
+}
 
 // ---- tags ----
 // A tag after any merges: the id it now counts as (a merge chain is followed, at most 10 steps).
@@ -522,12 +553,40 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (have || wish) claimed.add((have || wish).id);
     const key = `${itemType(r.data)}|${core(r.data.name)}`;
     const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
-    rows.push({ data: r.data, have, copy, wish });
+    // One she has: what this list would fill in, or change (Jen, Dec 2: update the details of
+    // what she already added). Only when it's the same thing, never a name that's merely close.
+    const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
+    const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
+    rows.push({ data: r.data, have, copy, wish, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
 }
+// Updating one she has from the list (Jen, Dec 2). 'fill' sets only what's empty, so nothing she
+// typed changes; 'replace' sets every detail the list has, except her own note. The name, type and
+// tags stay hers. { data, fields: [the details that change] }
+const UPDATE_FIELDS = IMPORT_FIELDS.filter((k) => !['type', 'name', 'tags'].includes(k));
+export function importChanges(have, list, mode = 'fill') {
+  const out = { ...have }, fields = [];
+  for (const k of UPDATE_FIELDS) {
+    const v = list[k], cur = have[k];
+    if (v == null || v === '') continue;
+    const empty = cur == null || cur === '';
+    if (empty || (mode === 'replace' && k !== 'note' && cur !== v)) { out[k] = v; fields.push(k); }
+  }
+  return { data: out, fields };
+}
+// The words for those details on the checked list: "Rating, Running time and 2 more".
+const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
+export function changeWords(d, fields) {
+  const t = itemType(d), w = TYPE_WORDS[t] || {};
+  const word = (k) => ({ author: w.maker || 'Author', publisher: w.company || 'Publisher', category: w.category || 'Category', minutes: t === 'game' ? 'Play time' : 'Running time', format: t === 'game' ? 'Console' : 'Format' })[k] || FIELD_WORDS[k] || k;
+  const names = fields.map(word);
+  return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+// Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
+export const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 export function importFound(wishData, listData, today) {

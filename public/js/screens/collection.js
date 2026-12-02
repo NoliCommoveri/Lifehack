@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -97,6 +97,7 @@ export function collHtml() {
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${w}</span></button>${tiles}${canEdit() ? `<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button>` : ''}</div>
     ${canEdit() ? `<button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
     <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
+    ${canEdit() ? cvCoversButton(items()) : ''}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>` : ''}
     <p class="muted small" style="margin:0">${n} thing${n === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`;
@@ -122,7 +123,7 @@ export function bucketHtml() {
   </main>`;
 }
 // A to Z with letters and Jump to, copies on one row, and Animated or Live action on Movies (Jen, Dec 2).
-const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
+const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: v.b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
 export const bucketListNow = () => { const b = bucket(); return b ? bucketListHtml(bucketView(b)) : ''; };
 
 // Add or change an item.
@@ -239,8 +240,10 @@ export function tagsHtml() {
 export function printHtml() {
   const b = bucket();
   if (!b) return '<main class="screen"><button class="btn2" data-act="go" data-to="coll">Back</button></main>';
-  const v = bucketView(b);
-  const head = [b.data.name, v.notDone ? 'Not done yet' : '', v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
+  // What she's looking at: Not done yet, her search, and the Movies or Games filters (Jen, Dec 2).
+  const v = bucketView(b), f = { anim: st.cAnim, gameKind: st.cGameKind, console: st.cConsole };
+  v.list = c.bucketFilter(v.list, b.data.kind, f);
+  const head = [b.data.name, v.notDone ? 'Not done yet' : '', ...c.filterWords(b.data.kind, f), v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
   return `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(today()))}</div>
@@ -290,7 +293,7 @@ export const scanFoundNow = () => cvScanFoundHtml(st.cScanFind, scanFound(), can
 export const importHtml = () => cvImportHtml(st.cImp, canEdit());
 export function importText(text) {
   const r = c.readImport(text, items(), today(), { liveTagIds: c.liveTags(tags()).map((t) => t.id) });
-  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: c.importStartsOn(x) })), mode: 'fill', skipped: r.skipped };
   window.scrollTo?.(0, 0); render();
 }
 // What Lifehack knows about an ISBN, through the Worker. { ok, found, book, cover } or { ok: false, offline }.
@@ -430,6 +433,9 @@ export async function collAction(act, b) {
   switch (act) {
     case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; set({ screen: 'collBucket', msg: '' }); return true;
     case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
+    // Games: What kind?, then Which console? for video games (Jen, Dec 2).
+    case 'cGameShow': st.cGameKind = d.v || ''; st.cConsole = ''; render(); return true;
+    case 'cConsoleShow': st.cConsole = d.v || ''; render(); return true;
     case 'cJump': cvJump(d.v); return true;
     case 'cCopy': {
       keepItem();
@@ -492,7 +498,8 @@ export async function collAction(act, b) {
     case 'cImport': st.cImp = { text: '' }; set({ screen: 'collImport', msg: '' }); return true;
     case 'cImportCheck': importText(document.getElementById?.('cImportText')?.value ?? st.cImp?.text ?? ''); return true;
     case 'cImportTick': { const r = st.cImp?.rows?.[Number(d.n)]; if (r) r.on = typeof b.checked === 'boolean' ? b.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
-    case 'cImportAll': for (const r of st.cImp?.rows || []) r.on = !!d.v; render(); return true;
+    case 'cImportAll': if (st.cImp?.rows) cvImportAll(st.cImp, !!d.v); render(); return true;
+    case 'cImportMode': if (st.cImp?.rows) cvImportMode(st.cImp, d.v); render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp?.text || '' }; render(); return true;
     case 'cImportAdd': {
       const add = (st.cImp?.rows || []).filter((r) => r.on);
@@ -503,23 +510,73 @@ export async function collAction(act, b) {
       // (Jen, Dec 2). The list is saved once at the end.
       if (st.cImpAdding) return true;
       st.cImpAdding = true;
+      const mode = st.cImp.mode === 'replace' ? 'replace' : 'fill';
+      let updated = 0;
       const found = [], made = [], btn = typeof document === 'undefined' ? null : document.querySelector('[data-act="cImportAdd"]');
       if (btn) btn.disabled = true;
       let ids;
       try {
         ids = await store.withoutLog(async () => { const out = []; let n = 0; for (const r of add) {
-          if (++n % 25 === 0) { if (btn) btn.textContent = `Adding ${n} of ${add.length}…`; await new Promise((ok) => setTimeout(ok, 0)); }
+          if (++n % 25 === 0) { if (btn) btn.textContent = `Saving ${n} of ${add.length}…`; await new Promise((ok) => setTimeout(ok, 0)); }
           if (r.wish) { const was = r.wish.data, data = c.importFound(was, r.data, today()); await store.put('collection', data, { id: r.wish.id }); found.push({ id: r.wish.id, was, data }); continue; }
+          // One she has: its details filled in or replaced from the list (Jen, Dec 2).
+          if (r.have) { const cur = items().find((y) => y.id === r.have.id); if (!cur) continue; const was = cur.data, data = c.importChanges(was, r.data, mode).data; await store.put('collection', data, { id: cur.id }); found.push({ id: cur.id, was, data }); updated++; continue; }
           const id = await store.put('collection', r.data); out.push(id); made.push({ id, table: 'collection', data: r.data }); } return out; });
       } finally {
         st.cImpAdding = false;
         st.cItems = [...items().map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.data } : y; }), ...made];
       }
-      const n = add.length, words = `${n} thing${n === 1 ? '' : 's'}`;
-      if (st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: `Added ${words} to My Collection at once` }, { date: today() });
+      const done = cvImportDoneWords(add.length - updated, updated);
+      if (st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: done.replace('your collection', 'My Collection at once').replace(/\.$/, '') }, { date: today() });
       st.cImp = null; st.cSearch = '';
       set({ screen: 'coll', msg: '' });
-      offerUndo(`Added ${words} to your collection.`, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
+      offerUndo(done, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
+      return true;
+    }
+    // Find covers (Jen, Dec 2): each movie with no picture gets its cover from TMDB, by its title
+    // and year, one at a time, with Stop and Undo. One line on a helper's Activity list.
+    case 'cCovers': st.cCov = null; set({ screen: 'collCovers', msg: '' }); return true;
+    case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
+    case 'cCoversGo': {
+      if (st.cCov?.running) return true;
+      const list = items().filter(cvNeedsCover), token = await store.getMeta('token');
+      const cv = st.cCov = { running: true, n: 0, total: list.length, found: 0, missed: 0, changed: [] };
+      render();
+      await store.withoutLog(async () => {
+        for (let i = 0, tries = 0; i < list.length && !cv.stop; i++) {
+          const it = list[i];
+          // At most about 4 a second, under Lifehack's own speed limit, so it never has to stop.
+          const started = Date.now();
+          let r;
+          try { r = await account.api('/api/item/cover', { method: 'POST', body: { title: it.data.name, year: it.data.year || null, tv: /TV series/i.test(it.data.category || '') }, token }); }
+          catch (e) {
+            if ((e.code === 'busy' || e.code === 'slow_down') && tries++ < 3) { await new Promise((ok) => setTimeout(ok, 15000)); i--; continue; }
+            cv.error = e.code || 'lookup_failed'; break;
+          }
+          tries = 0; cv.n = i + 1;
+          const cur = items().find((y) => y.id === it.id);
+          if (r?.found && cur && !cur.data.photos?.box && !cur.data.photos?.finished) {
+            try {
+              const bytes = await shrinkPhoto(new Blob([Uint8Array.from(atob(r.cover), (ch) => ch.charCodeAt(0))]));
+              const id = await store.putFile(bytes), preview = await previewOf(bytes).catch(() => '');
+              const data = { ...cur.data, photos: { ...cur.data.photos, box: { id, kind: 'photo' } }, preview: cur.data.preview || preview };
+              await store.put('collection', data, { id: cur.id });
+              cv.changed.push({ id: cur.id, was: cur.data, file: id }); cv.found++;
+              st.cItems = items().map((y) => (y.id === cur.id ? { ...y, data } : y));
+            } catch { cv.missed++; }
+          } else cv.missed++;
+          if (st.screen === 'collCovers') render();
+          const wait = 260 - (Date.now() - started); if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+        }
+      });
+      cv.running = false; cv.done = true;
+      if (cv.found && st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: `Found ${cv.found} covers in My Collection` }, { date: today() });
+      if (st.screen === 'collCovers') render();
+      sendFilesNow(token).catch(() => {});
+      if (cv.found) offerUndo(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, async () => {
+        await store.withoutLog(async () => { for (const ch of cv.changed) { await store.put('collection', ch.was, { id: ch.id }); await store.removeFile(ch.file).catch(() => {}); } });
+        st.cItems = items().map((y) => { const ch = cv.changed.find((x) => x.id === y.id); return ch ? { ...y, data: ch.was } : y; });
+      });
       return true;
     }
     case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;
@@ -722,7 +779,8 @@ export const section = {
     collWish: { tab: 'more', draw: () => withMenu('Wish list', 'list', wishHtml(), 'coll') },
     collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
+    collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover).length), 'coll') },
   },
   act: collAction,
-  edits: ['cImport', 'cImportAdd', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
+  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
 };

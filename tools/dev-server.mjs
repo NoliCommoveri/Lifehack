@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib';
 // Runs Lifehack on this computer: the app from public/ and the real Worker code for /api/,
 // with an in-memory database (Node's built-in SQLite). Data is gone when it stops.
 //   node tools/dev-server.mjs   → http://localhost:8787 (invite /#invite=dev, /ops token dev)
@@ -56,7 +57,19 @@ if (process.env.FAKE_AI) {
   env.importResolve = async () => ['93.184.216.34'];
   // Book lookups (My Collection): a fake Open Library that knows one book, 9780141036144.
   const BOOK = JSON.stringify({ 'ISBN:9780141036144': { title: 'Nineteen Eighty-Four', authors: [{ name: 'George Orwell' }], publish_date: '2008', number_of_pages: 355 } });
-  env.importFetch = async (u) => (/openlibrary\.org\/api\/books/.test(u) ? new Response(/9780141036144/.test(u) ? BOOK : '{}', { headers: { 'content-type': 'application/json' } })
+  // Find covers: a fake TMDB that has a poster for every title but "Nothing…" (a small striped PNG).
+  env.TMDB_KEY ||= 'dev';
+  const POSTER = (() => {
+    const w = 60, h = 90, raw = Buffer.alloc((w * 3 + 1) * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = (x * 7 + y * 3) & 255; raw[o + 1] = (y * 11) & 255; raw[o + 2] = (x * y) & 255; }
+    const crc = (b) => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return ~c >>> 0; };
+    const chunk = (t, d) => { const len = Buffer.alloc(4); len.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 0 })), chunk('IEND', Buffer.alloc(0))]);
+  })();
+  const tmdbFake = (u) => (/themoviedb\.org\/3\/search/.test(u) ? new Response(JSON.stringify({ results: /query=Nothing/.test(u) ? [] : [{ id: 1, title: decodeURIComponent(/query=([^&]*)/.exec(u)[1]), name: decodeURIComponent(/query=([^&]*)/.exec(u)[1]), poster_path: '/p.png' }] }), { headers: { 'content-type': 'application/json' } })
+    : /image\.tmdb\.org/.test(u) ? new Response(POSTER, { headers: { 'content-type': 'image/png' } }) : null);
+  env.importFetch = async (u) => tmdbFake(String(u)) || (/openlibrary\.org\/api\/books/.test(u) ? new Response(/9780141036144/.test(u) ? BOOK : '{}', { headers: { 'content-type': 'application/json' } })
     : /googleapis\.com/.test(u) ? new Response('{"totalItems":0}', { headers: { 'content-type': 'application/json' } })
     : /recipes\.example\.com\/lemon/.test(u) ? new Response(PAGE, { headers: { 'content-type': 'text/html' } }) : new Response('<p>No recipe here</p>', { headers: { 'content-type': 'text/html' } }));
   setInterval(() => worker.scheduled({}, env, { waitUntil: (p) => p.catch((e) => console.error(e)) }), 10000);
