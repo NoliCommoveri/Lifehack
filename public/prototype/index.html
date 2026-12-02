@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.52.2';
+const APP_VERSION = '0.52.3';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5088,14 +5088,40 @@ const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
 // and stays ticked; Add moves it into her collection, bought today (importFound).
 // { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
+// alreadyHave for many candidates at once (Add many at once, a shelf of 800, Jen, Dec 2): the same
+// answers in the same order, with each name worked out once and looked up by its length, so a
+// whole list is checked in a moment instead of freezing her phone.
+function haveIndex(items) {
+  const prep = items.map((i, n) => ({ i, n, name: core(i.data.name), author: core(i.data.author), codes: codeKeys(i.data) }));
+  const add = (m, k, p) => { const l = m.get(k); if (l) l.push(p); else m.set(k, [p]); };
+  const byCode = new Map(), byNameAuthor = new Map(), byLen = new Map();
+  for (const p of prep) {
+    for (const k of p.codes) add(byCode, k, p);
+    add(byNameAuthor, p.name + '|' + p.author, p);
+    if (p.name) add(byLen, p.name.length, p);
+  }
+  return (cand, exceptId = null) => {
+    const out = [], seen = new Set();
+    const take = (list, why) => { for (const p of [...list].sort((a, b) => a.n - b.n)) if (p.i.id !== exceptId && !seen.has(p.i.id)) { seen.add(p.i.id); out.push({ item: p.i, why }); } };
+    const mine = codeKeys(cand);
+    if (mine.length) take([...new Set(mine.flatMap((k) => byCode.get(k) || []))], cand.isbn ? 'isbn' : 'barcode');
+    if (cand.author) take(byNameAuthor.get(core(cand.name) + '|' + core(cand.author)) || [], 'title');
+    const y = core(cand.name);
+    if (y) {
+      const near = [y.length - 1, y.length, y.length + 1].flatMap((l) => byLen.get(l) || []);
+      take(near.filter((p) => p.name === y || (Math.min(p.name.length, y.length) >= 5 && digitsOf(p.name) === digitsOf(y) && oneEdit(p.name, y))), 'name');
+    }
+    return out;
+  };
+}
 function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
   try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
   if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
   if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
   if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
-  const owned = items.filter((i) => !i.data.wish), wishes = items.filter((i) => i.data.wish);
-  const rows = [], seen = [], claimed = new Set();
+  const ownedHave = haveIndex(items.filter((i) => !i.data.wish)), wishHave = haveIndex(items.filter((i) => i.data.wish));
+  const rows = [], seen = new Map(), claimed = new Set();
   let skipped = 0;
   for (const raw of list) {
     if (!raw || typeof raw !== 'object') { skipped++; continue; }
@@ -5109,15 +5135,16 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (r.error) { skipped++; continue; }
     const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
     const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
-    const like = (list) => alreadyHave(list, r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
-    const mine = like(owned);
+    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const mine = like(ownedHave);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
     const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
-    const wish = !have && !mine.length ? like(wishes).find((x) => !claimed.has(x.item.id))?.item || null : null;
+    const wish = !have && !mine.length ? like(wishHave).find((x) => !claimed.has(x.item.id))?.item || null : null;
     if (have || wish) claimed.add((have || wish).id);
-    const copy = !have && !wish && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    const key = `${itemType(r.data)}|${core(r.data.name)}`;
+    const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
     rows.push({ data: r.data, have, copy, wish });
-    seen.push({ id: 'import-' + rows.length, data: r.data });
+    seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
@@ -8912,7 +8939,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -9026,7 +9053,7 @@ function cvImportHtml(imp, canAdd) {
     <label class="stack"><span class="label">The list from Claude</span><textarea id="cImportText" class="input" rows="6" placeholder="Paste it here" autocomplete="off">${escV(i.text || '')}</textarea></label>
     ${i.error ? `<p class="bad" role="alert">${escV(i.error)}</p>` : ''}
     <button class="btn main" data-act="cImportCheck">Check the list</button>
-    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label>
+    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" style="display:none"></label>
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
@@ -9035,10 +9062,21 @@ function cvImportHtml(imp, canAdd) {
     <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
     <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
+// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
+// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+function cvImportTicked(imp) {
+  if (typeof document === 'undefined') return false;
+  const b = document.querySelector('[data-act="cImportAdd"]');
+  if (!b) return false;
+  const on = imp.rows.filter((r) => r.on).length;
+  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  return true;
+}
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
 // When a scan finds nothing: she can find it by name, and the barcode is saved on the one she picks,
 // so the next scan finds it. `found`: items matching what she typed.
@@ -14205,13 +14243,8 @@ function collAct(act, d) {
     case 'cLentTo': keep(); if (st.cDraft.lent) st.cDraft.lent.to = d.v; render(); return true;
     // Add many at once (Jen, Dec 2)
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
-    case 'cImportCheck': {
-      const text = document.getElementById('cImportText')?.value ?? st.cImp.text;
-      const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
-      st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
-      window.scrollTo(0, 0); render(); return true;
-    }
-    case 'cImportTick': st.cImp.rows[Number(d.n)].on = !st.cImp.rows[Number(d.n)].on; render(); return true;
+    case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
+    case 'cImportTick': { const r = st.cImp.rows[Number(d.n)]; const box = document.querySelector(`[data-act="cImportTick"][data-n="${d.n}"]`); r.on = box ? box.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
     case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
@@ -15345,11 +15378,35 @@ function saveAdd() {
 
 render();
 
-// Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
-root.addEventListener('change', async (e) => {
-  if (e.target.id !== 'cImportFile' || !e.target.files?.[0]) return;
-  st.cImp = { text: await e.target.files[0].text() };
-  collAct('cImportCheck', {});
+// Add many at once: the list checked, from the box or the file Claude sent (as the app).
+function cImportText(text) {
+  const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  window.scrollTo(0, 0); render();
+}
+// Pasting the list: taken straight into the box, as the app (a phone's own paste of thousands of
+// short lines freezes it; Jen, Dec 2).
+root.addEventListener('paste', (e) => {
+  if (e.target.id !== 'cImportText' || !st.cImp) return;
+  const text = e.clipboardData?.getData('text');
+  if (!text) return;
+  e.preventDefault();
+  e.target.value = text; st.cImp.text = text;
+});
+// The file box is listened to from the moment she taps it, so a redraw while the phone's file
+// picker is open can't lose the file; a file that can't be read says so (Jen, Dec 2).
+root.addEventListener('click', (e) => {
+  const f = e.target.id === 'cImportFile' ? e.target : null;
+  if (!f || f.dataset.hooked) return;
+  f.dataset.hooked = '1';
+  f.addEventListener('change', async () => {
+    const file = f.files?.[0];
+    if (!file) return;
+    toast('Reading the file…');
+    let text;
+    try { text = await file.text(); } catch { return toast('That file couldn’t be opened. Copy the list from Claude and paste it instead.'); }
+    cImportText(text);
+  });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
 globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });

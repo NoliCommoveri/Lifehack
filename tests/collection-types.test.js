@@ -175,3 +175,14 @@ test('Add many at once: each thing she has counts once, a remake is new, a Wish 
   const found = c.importFound(have[2].data, r.rows[3].data, TODAY);
   assert.deepEqual([found.wish, found.bought, found.format, found.minutes, found.note], [false, TODAY, 'Blu-ray', 103, 'For Beth']);
 });
+
+// Jen, Dec 2: a list of 800 froze a phone. The quick check gives the same answers as alreadyHave.
+test('haveIndex finds what alreadyHave finds, in the same order', () => {
+  const names = ['Toy Story', 'Toy Story 2', 'The Lion King', 'Frozen', 'Frozen II', 'Aladdin', 'Aladin', '101 Dalmatians', '102 Dalmatians', 'Cars', 'Wonder'];
+  const items = names.map((n, i) => rec('i' + i, { type: i % 3 ? 'movie' : 'book', name: n, author: i % 2 ? 'Someone' : '', isbn: i === 10 ? '9780375869020' : '' }));
+  const have = c.haveIndex(items);
+  for (const n of [...names, 'Lion King', 'toy story', 'Frozn', 'Aladdinn', '103 Dalmatians', 'Car', 'Nothing like it']) for (const author of ['', 'Someone']) for (const isbn of ['', '0375869026']) {
+    const cand = { name: n, author, isbn }, ids = (l) => l.map((x) => [x.item.id, x.why]);
+    assert.deepEqual(ids(have(cand, 'i3')), ids(c.alreadyHave(items, cand, 'i3')), `${n} / ${author} / ${isbn}`);
+  }
+});

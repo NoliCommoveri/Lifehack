@@ -467,14 +467,40 @@ export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today
 // and stays ticked; Add moves it into her collection, bought today (importFound).
 // { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
+// alreadyHave for many candidates at once (Add many at once, a shelf of 800, Jen, Dec 2): the same
+// answers in the same order, with each name worked out once and looked up by its length, so a
+// whole list is checked in a moment instead of freezing her phone.
+export function haveIndex(items) {
+  const prep = items.map((i, n) => ({ i, n, name: core(i.data.name), author: core(i.data.author), codes: codeKeys(i.data) }));
+  const add = (m, k, p) => { const l = m.get(k); if (l) l.push(p); else m.set(k, [p]); };
+  const byCode = new Map(), byNameAuthor = new Map(), byLen = new Map();
+  for (const p of prep) {
+    for (const k of p.codes) add(byCode, k, p);
+    add(byNameAuthor, p.name + '|' + p.author, p);
+    if (p.name) add(byLen, p.name.length, p);
+  }
+  return (cand, exceptId = null) => {
+    const out = [], seen = new Set();
+    const take = (list, why) => { for (const p of [...list].sort((a, b) => a.n - b.n)) if (p.i.id !== exceptId && !seen.has(p.i.id)) { seen.add(p.i.id); out.push({ item: p.i, why }); } };
+    const mine = codeKeys(cand);
+    if (mine.length) take([...new Set(mine.flatMap((k) => byCode.get(k) || []))], cand.isbn ? 'isbn' : 'barcode');
+    if (cand.author) take(byNameAuthor.get(core(cand.name) + '|' + core(cand.author)) || [], 'title');
+    const y = core(cand.name);
+    if (y) {
+      const near = [y.length - 1, y.length, y.length + 1].flatMap((l) => byLen.get(l) || []);
+      take(near.filter((p) => p.name === y || (Math.min(p.name.length, y.length) >= 5 && digitsOf(p.name) === digitsOf(y) && oneEdit(p.name, y))), 'name');
+    }
+    return out;
+  };
+}
 export function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
   try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
   if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
   if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
   if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
-  const owned = items.filter((i) => !i.data.wish), wishes = items.filter((i) => i.data.wish);
-  const rows = [], seen = [], claimed = new Set();
+  const ownedHave = haveIndex(items.filter((i) => !i.data.wish)), wishHave = haveIndex(items.filter((i) => i.data.wish));
+  const rows = [], seen = new Map(), claimed = new Set();
   let skipped = 0;
   for (const raw of list) {
     if (!raw || typeof raw !== 'object') { skipped++; continue; }
@@ -488,15 +514,16 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (r.error) { skipped++; continue; }
     const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
     const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
-    const like = (list) => alreadyHave(list, r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
-    const mine = like(owned);
+    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const mine = like(ownedHave);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
     const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
-    const wish = !have && !mine.length ? like(wishes).find((x) => !claimed.has(x.item.id))?.item || null : null;
+    const wish = !have && !mine.length ? like(wishHave).find((x) => !claimed.has(x.item.id))?.item || null : null;
     if (have || wish) claimed.add((have || wish).id);
-    const copy = !have && !wish && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    const key = `${itemType(r.data)}|${core(r.data.name)}`;
+    const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
     rows.push({ data: r.data, have, copy, wish });
-    seen.push({ id: 'import-' + rows.length, data: r.data });
+    seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };

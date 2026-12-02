@@ -113,7 +113,7 @@ export function cvImportHtml(imp, canAdd) {
     <label class="stack"><span class="label">The list from Claude</span><textarea id="cImportText" class="input" rows="6" placeholder="Paste it here" autocomplete="off">${escV(i.text || '')}</textarea></label>
     ${i.error ? `<p class="bad" role="alert">${escV(i.error)}</p>` : ''}
     <button class="btn main" data-act="cImportCheck">Check the list</button>
-    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label>
+    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" style="display:none"></label>
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
@@ -122,10 +122,21 @@ export function cvImportHtml(imp, canAdd) {
     <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
     <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
+// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
+// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+export const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+export function cvImportTicked(imp) {
+  if (typeof document === 'undefined') return false;
+  const b = document.querySelector('[data-act="cImportAdd"]');
+  if (!b) return false;
+  const on = imp.rows.filter((r) => r.on).length;
+  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  return true;
+}
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
 // When a scan finds nothing: she can find it by name, and the barcode is saved on the one she picks,
 // so the next scan finds it. `found`: items matching what she typed.

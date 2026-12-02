@@ -216,6 +216,33 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const box = document.getElementById('cbList'); if (box) box.innerHTML = collBucketList(); }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = collTagSug(); }
 });
+// Add many at once: pasting the list (Jen, Dec 2). The phone's own paste into a box takes minutes
+// for a list of thousands of short lines and freezes it, so Lifehack takes the pasted text itself
+// and puts it in the box at once.
+root.addEventListener('paste', (e) => {
+  if (e.target.id !== 'cImportText' || !st.cImp) return;
+  const text = e.clipboardData?.getData('text');
+  if (!text) return;
+  e.preventDefault();
+  e.target.value = text; st.cImp.text = text;
+});
+// Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2). The file box is listened
+// to directly from the moment she taps it, so the file she picks is read even if the screen was
+// redrawn while the phone's file picker was open; a file that can't be read says so.
+root.addEventListener('click', (e) => {
+  const f = e.target.id === 'cImportFile' ? e.target : null;
+  if (!f || f.dataset.hooked) return;
+  f.dataset.hooked = '1';
+  f.addEventListener('change', async () => {
+    const file = f.files?.[0];
+    if (!file) return;
+    if (!canEdit()) return toast(VIEW_ONLY);
+    toast('Reading the file…');
+    let text;
+    try { text = await file.text(); } catch { return toast('That file couldn’t be opened. Copy the list from Claude and paste it instead.'); }
+    collImportText(text);
+  });
+});
 // Enter in Add an item adds it, like tapping Add.
 root.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'gItem') { e.preventDefault(); root.querySelector('[data-act="gAdd"]')?.click(); }
@@ -236,7 +263,6 @@ root.addEventListener('change', async (e) => {
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   // Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
-  if (id === 'cImportFile' && e.target.files?.[0]) { if (!canEdit()) return toast(VIEW_ONLY); return collImportText(await e.target.files[0].text()); }
   if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
