@@ -190,6 +190,7 @@ Her collections are books, DVDs and board and card games. Jen asked for each to 
 - **Add many at once** on both phones: Claude makes a JSON list (`[{ type, name, author, year, pages, publisher, minutes, series, volume, category, summary, format, rating, gameKind, players, ages, isbn, barcode, note }]`). It's pasted or picked as a file, checked on the phone (records are locked on the phones, so not even the server can add them), and added in one go, listed as one Activity line on a helper's phone. Rules in `core/collection.js` (`readImport`).
 - **Scan**: the phone's own barcode reader if it has one, else the one Lifehack carries (`vendor/zxing`, loaded on the first Scan). When a scan finds nothing, **Is it one you already have?** saves the barcode on the item she picks.
 - The form, row, print and import pieces are shared by the app and the prototype (`screens/collview.js`).
+- **Sequels aren't "close enough"** (Jen, Dec 2, the first shelf import): names that differ only in a number (Toy Story 2 and 3, 101 and 102 Dalmatians, Part 1 and Part 2) no longer start unticked as **You have this**, on the import or on Add something.
 
 ## Questions for Jen
 

@@ -14,7 +14,7 @@ const NOOKS = c.STARTING_BUCKETS[0];
 test('"Close enough" names: case, accents, punctuation, the/a/an, one letter apart at 5 letters or more', () => {
   for (const [a, b] of [['Raptor Roar', 'raptor roar!'], ['The Raptor Roar', 'Raptor Roar'], ['Café Corner', 'Cafe corner'], ['Raptor Roar', 'Raptor Roars'], ['Magic Bookstore', 'Magic Bokstore'], ['Rex', 'rex']])
     assert.ok(c.closeEnough(a, b), `${a} ~ ${b}`);
-  for (const [a, b] of [['Rex', 'Rax'], ['Raptor Roar', 'Raptor Run'], ['', 'Rex'], ['Sunny Town', 'Sunny Tower']])
+  for (const [a, b] of [['Rex', 'Rax'], ['Raptor Roar', 'Raptor Run'], ['', 'Rex'], ['Sunny Town', 'Sunny Tower'], ['Toy Story 2', 'Toy Story 3'], ['101 Dalmatians', '102 Dalmatians'], ['Part 1', 'Part 2'], ['Shrek', 'Shrek 2']])
     assert.ok(!c.closeEnough(a, b), `${a} !~ ${b}`);
 });
 
