@@ -249,7 +249,8 @@ function toast(text) {
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
   document.body.appendChild(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3800);
 }
-function go(screen, patch = {}) { Object.assign(st, patch); const moved = screen !== st.screen; st.screen = screen; render(); if (moved) window.scrollTo(0, 0); }
+const backMemoP = [];
+function go(screen, patch = {}) { const from = st.screen, y = window.scrollY || 0; Object.assign(st, patch); const moved = screen !== st.screen; st.screen = screen; render(); if (moved) window.scrollTo(0, backSpot(backMemoP, from, screen, y)); }
 const sunset = (iso) => sunsetLocal(iso, HOME.lat, HOME.lng, HOME.timeZone);
 // This week uses weekTpl, her usual schedule; a week ahead she set has its own (pWeeks, Jen, Dec 1).
 const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId: st.pWeeks?.[weekStart(iso)] || st.weekTpl }, overrides: st.overrides || {}, winterFridays: st.winterFridays });
@@ -3091,7 +3092,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 S.birthdays = () => {
   const y = Number(TODAY.slice(0, 4));
   const next = st.birthdays.map((b, i) => { let d = bdayIn(b, y); if (d < TODAY) d = bdayIn(b, y + 1); return { ...b, i, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
-  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<button class="evrow" data-act="bdayOpen" data-i="${b.i}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${esc(shortDate(b.d))} · turns ${turns(b, b.d)}</div></span><span class="muted" style="white-space:nowrap">${b.n === 0 ? 'Today' : b.n === 1 ? 'Tomorrow' : `In ${b.n} days`}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>
+  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<button class="evrow" data-act="bdayOpen" data-i="${b.i}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${esc([shortDate(b.d), `turns ${turns(b, b.d)}`, familyNameOf(st.families, b.contactId)].filter(Boolean).join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${b.n === 0 ? 'Today' : b.n === 1 ? 'Tomorrow' : `In ${b.n} days`}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>
     <button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
     <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications.</p></main>`, 'more');
 };
@@ -3906,6 +3907,7 @@ root.addEventListener('input', (e) => {
 
 // ---------- actions ----------
 const addTap = () => { st.add.taps = (st.add.taps || 0) + 1; };
+holdFolds(root, () => st.screen);
 root.addEventListener('click', (e) => {
   // The app's real links (Call, Text, Email, Directions, her websites): here they say what the app does.
   const ln = e.target.closest('a[href]');

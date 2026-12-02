@@ -12,6 +12,7 @@
 //   edits   the taps that change her information. A helper's phone that's only looking gets
 //           "Tap Make changes first" for these, from the router, before the section sees them.
 // tests/screens.test.js checks that every screen, button and loader is covered.
+import { backSpot } from '../core/backspot.js';
 import { shortDate, formatTime, todayIn, addDays } from '../core/dates.js';
 import { DEFAULT_HOME } from '../config.js';
 import { icon } from '../icons.js';
@@ -32,9 +33,11 @@ export const set = (patch) => {
   const moved = patch.screen && patch.screen !== st.screen;
   if (moved) stopPoll();
   if ('msg' in patch && !('msgOk' in patch)) patch.msgOk = false; // messages are problems unless marked ok
+  const from = st.screen, y = window.scrollY || 0;
   Object.assign(st, patch); render();
-  if (moved) window.scrollTo(0, 0); // each screen starts at the top
+  if (moved) window.scrollTo(0, backSpot(backMemo, from, st.screen, y)); // a new screen starts at the top; Back returns to where she was
 };
+const backMemo = [];
 // Asking the server again every few seconds while a screen waits (pairing).
 let pollTimer = null;
 export function poll(fn, ms = 3000) {

@@ -3,6 +3,8 @@
 //   node tools/dev-server.mjs &            (the real app, on http://localhost:8787)
 //   node public/prototype/build.mjs
 //   NODE_PATH=$(npm root -g) node tools/side-by-side.cjs [folder for screenshots]
+//   ONLY="Feast,Birthdays" ...   compares only the steps whose names have one of those words (the
+//   screens the session touched, CLAUDE.md rule 3); the rest are still tapped through, not compared.
 // It opens the prototype and the real app at phone width on the same day with the same sample
 // data, taps the same things on both, and compares each screen: its title, the page's HTML (only
 // the spacing between tags ignored), the Undo bar and messages, and that nothing is wider than the
@@ -88,7 +90,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const goHealth = () => both(async (p, who) => { await (await p.$(who === 'app' ? '.menu [data-to="health"]' : '.menu [data-go="health"]')).dispatchEvent('click'); });
   const fill = (sel, v) => both(async (p) => { await p.fill(sel, v); });
   let diffs = 0, checked = 0;
+  const ONLY = (process.env.ONLY || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const want = (name) => !ONLY.length || ONLY.some((x) => name.toLowerCase().includes(x));
   const check = async (name, opts = {}) => {
+    if (!want(name)) return;
     const a = await snap(app), q = await snap(pr); checked++;
     const out = [];
     if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
@@ -215,7 +220,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
   const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
-  const checkShown = async (name, shot) => { const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
+  const checkShown = async (name, shot) => { if (!want(name)) return; const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
   await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
   await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
   for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
@@ -506,15 +511,30 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fgPaySave"]'); await check('You paid Jen back $64, added to your second tithe', { toast: true, undo: true, shot: 'gift-paid' });
     await tap('[data-act="fgUnpay"][data-id="fg1"]'); await check('Not paid back yet: you owe Jen $64 again', { undo: true });
     await tap('[data-act="fgRepay"][data-id="fg1"][data-v=""]'); await check('Back to a gift');
+    // Families F2 (Jen, Dec 2): Going on a family, the cost for them and sorting by it, Who ate what and Friends going
+    await goWork('feast'); await tap('[data-act="fEat"]'); await check('Places to eat 2026: Going, nothing picked', { shot: 'f2-going' });
+    await tap('[data-act="fGoing"][data-v="fam-ashley"]'); await check('Going: Ashley’s family, About $… for them on each place', { shot: 'f2-going-ashley' });
+    await tap('[data-act="fSort"][data-v="cost"]'); await check('Sort by Cost: by the total for Ashley’s family', { shot: 'f2-sort' });
+    await tap('[data-act="fWentFold"]'); await check('Went, sorted by the cost for Ashley’s family');
+    await tap('[data-act="fPlaceOpen"][data-id="fp1"]'); await check('The Crab Shack: About $… for Ashley’s family under the prices, the family chip in Who ate what', { shot: 'f2-place' });
+    await fill('[data-ff="costKid"]', ''); await check('No kid price: kid price not set');
+    await tap('[data-act="fAteFam"][data-v="fam-ashley"]'); await check('Who ate what: a row for each of Ashley’s family not there yet', { shot: 'f2-ate' });
+    await goWork('feast'); await tap('[data-act="fDo"]'); await tap('[data-act="fGoing"][data-v="me"]'); await check('Things to do: you and Ashley’s family', { shot: 'f2-do' });
+    await goWork('feast'); await tap('[data-act="fFriends"]'); await check('Friends going: Add a family', { shot: 'f2-friends' });
+    await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family added to Friends going, with Undo', { undo: true, shot: 'f2-friends-jen' });
+    await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family again: everyone is on the list already');
+    await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
+    await goWork('feast');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('settings'); }
   // ---- Contacts and families (F1, Jen, Dec 2): the shared screens, with the same contacts, families and birthdays ----
   { await goWork('contacts'); await check('Contacts: the two families, then other people, doctors, pharmacies, businesses', { shot: 'contacts' });
+    await tap('[data-act="famFold"][data-id="fam-jen"]'); await check('Contacts: Jen’s family unfolded, with More about Jen’s family', { shot: 'contacts-famopen' });
     await tap('[data-act="contactFold"][data-id="c:Jen"]'); await check('Contacts: Jen open, with Call and Text');
     await tap('[data-act="contactFold"][data-id="c:Dr. Patel"]'); await check('Contacts: Dr. Patel open, with her portal');
     await fill('#csearch', 'gr'); await check('Find someone: “gr” finds Grace in Ashley’s family');
-    await fill('#csearch', ''); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
+    await fill('#csearch', ''); await tap('[data-act="famFold"][data-id="fam-ashley"]'); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
     await tap('[data-act="openContact"][data-id="c:Caleb"]'); await check('Caleb: Grandson, an adult at 18 from his birthday, in Ashley’s family', { shot: 'contact-caleb' });
     await tap('[data-act="editContact"]'); await check('Change Caleb: relationship, kid or adult from the birthday, family', { shot: 'contact-form' });
     await tap('[data-act="cancelContact"]'); await tap('[data-act="famOpen"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });

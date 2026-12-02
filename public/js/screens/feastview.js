@@ -37,6 +37,12 @@ const noteF = (value) => `<label class="stack"><span class="label">Note (optiona
 const tileF = (act, ic, title, sub, cls) => `<button class="tile ${cls}" data-act="${act}">${icon(ic, 28)}<span class="tt">${title}</span><span class="small">${escF(sub)}</span></button>`;
 const plainBtn = 'style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit;flex:1"';
 
+// Who's going this year and the group they make (families F2): { fams, going, group }.
+function goingF(io, year) {
+  const fams = io.families?.() || [], going = fc.goingOf(fc.tripOf(io.trips(), year), fams);
+  return { fams, going, group: fc.goingGroup(going, fams, (id) => headsF(io, 'f:' + id, year)) };
+}
+
 // What the screens read, worked out once per draw.
 export function feastCx(io) {
   const today = io.today(), nowYear = fc.feastYearNow(today), year = io.st.feastYear || nowYear;
@@ -157,10 +163,11 @@ export function placesHtml(io) {
   const cx = feastCx(io), s = io.st, k = s.feastKind === 'do' ? 'do' : 'eat', w = kindWord(k), list = k === 'do' ? cx.todo : cx.eat;
   const left = fc.leftFrom(cx.places, cx.year).filter((r) => r.data.kind === k && !list.todo.concat(list.went).some((x) => x.data.name === r.data.name));
   const all = list.todo.concat(list.went), opts = fc.placeFilters(all), f = s.fFilter || {}, on = !!(f.item || f.cat || (f.day != null && f.day !== ''));
-  const sortBy = f.sort || 'day', pick = (l) => fc.sortPlaces(fc.filterPlaces(l, f), sortBy);
+  const g = goingF(io, cx.year), total = g.group ? (d) => fc.groupCost(d, g.group.heads)?.total ?? null : null;
+  const sortBy = f.sort || 'day', pick = (l) => fc.sortPlaces(fc.filterPlaces(l, f), sortBy, total);
   const todo = pick(list.todo), went = sortBy === 'day' ? fc.filterPlaces(list.went, f) : pick(list.went);
   const row = (r) => { const d = r.data, open = s.fWent?.id === r.id, its = fc.matchingItems(d, f);
-    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}${its.length ? `<div class="small" style="font-weight:400">${escF(fc.itemsLine(its))}</div>` : ''}${d.went && d.ate?.length ? `<div class="small" style="font-weight:400">${escF(fc.ateLine(d.ate))}</div>` : ''}</button>
+    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}${fc.goingLine(d, g.group) ? `<div class="small" style="font-weight:400">${escF(fc.goingLine(d, g.group))}</div>` : ''}${its.length ? `<div class="small" style="font-weight:400">${escF(fc.itemsLine(its))}</div>` : ''}${d.went && d.ate?.length ? `<div class="small" style="font-weight:400">${escF(fc.ateLine(d.ate))}</div>` : ''}</button>
       ${cx.canEdit && !d.went && !open ? `<button class="btn2" data-act="fWent" data-id="${escF(r.id)}">We went</button>` : ''}</div>
       ${open ? `<div class="stack" style="margin:0.2rem 0 0.8rem"><label class="stack"><span class="label">When?</span><input class="input" type="date" data-ff="wentOn" value="${escF(s.fWent.on)}" max="${escF(cx.today)}"></label>
         <div class="pair"><button class="btn" data-act="fWentSave">Save</button><button class="btn2" data-act="fWentNo">Cancel</button></div></div>` : ''}`; };
@@ -175,6 +182,8 @@ export function placesHtml(io) {
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn main" data-act="fPlaceNew">${icon('plus', 24)} ${escF(w.add)}</button>` : ''}
     ${cx.canEdit && left.length ? `<section class="card note stack" style="margin-top:0"><span>${left.length} from ${cx.year - 1} you didn’t get to.</span><button class="btn2" data-act="fCopyLast">Add ${left.length === 1 ? 'it' : 'them'} to ${cx.year}</button></section>` : ''}
+    ${g.fams.length && (cx.canEdit || g.going.length) ? `<section class="card stack"><div><span class="label">Going</span><div class="chips">${chipF('fGoing', 'me', g.going.includes('me'), 'Me')}${famv.familiesAZ(g.fams).map((x) => chipF('fGoing', x.id, g.going.includes(x.id), x.data.name)).join('')}</div></div>
+      <span class="muted small">${escF(g.group ? `Costs are for ${g.group.name} (${famv.headsText(g.group.heads)}).` : 'Pick who’s going to see about how much each one costs for all of you.')}</span></section>` : ''}
     ${finder}
     <section class="card">${todo.length ? todo.map(row).join('') : `<p class="muted" style="margin:0">${escF(none)}</p>`}</section>
     ${went.length ? `<button class="foldrow" data-act="fWentFold" aria-expanded="${!!s.fShowWent}"><span><strong>Went (${went.length})</strong></span><span class="chev ${s.fShowWent ? 'up' : ''}">${icon('chevron')}</span></button>
@@ -192,7 +201,8 @@ export function placeEditHtml(io) {
       <div class="chips">${fc.catChoices(io.places(), d.kind).map((c) => chipF('fPlaceCat', c, String(d.cat || '').trim().toLowerCase() === c.toLowerCase(), c)).join('')}</div>
       <div><span class="label">About how much each? (optional)</span><div class="pair">
         ${fieldF('Adult', 'costAdult', d.costAdult, ' inputmode="decimal" placeholder="25"')}
-        ${fieldF('Kid', 'costKid', d.costKid, ' inputmode="decimal" placeholder="12"')}</div></div>
+        ${fieldF('Kid', 'costKid', d.costKid, ' inputmode="decimal" placeholder="12"')}</div>
+        <span id="fGoingLine" class="muted small">${escF(fc.goingLine(d, goingF(io, d.year).group))}</span></div>
       ${starsF('fStarsThem', d.starsThem, 'How others rated it')}
       ${starsF('fStarsUs', d.starsUs, 'What we thought')}
       ${fieldF('Where (optional)', 'where', d.where, ' placeholder="An address or the area" maxlength="200"')}
@@ -221,14 +231,17 @@ export function placeEditHtml(io) {
 // Who ate what, once they've been (Jen, Dec 2): a row each, with names she's used offered as chips.
 function ateHtml(io, d) {
   const cx = feastCx(io), used = new Set((d.ate || []).map((a) => a.who.toLowerCase()));
-  const names = ['Me', ...cx.friends.mine.concat(cx.friends.others.flatMap((g) => g.list)).map((r) => r.who), ...io.places().flatMap((r) => (r.data.ate || []).map((a) => a.who))]
-    .filter((n, i, all) => n && all.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i && !used.has(n.toLowerCase())).slice(0, 8);
+  // Families as chips that add a row for each of their people not listed yet, and their people too (F2).
+  const fams = famv.familiesAZ(io.families?.() || []).map((f) => ({ f, names: membersF(io, 'f:' + f.id, d.year).map((m) => m.name) }));
+  const famChips = fams.filter((x) => x.names.some((n) => !used.has(n.toLowerCase()))).map((x) => chipF('fAteFam', x.f.id, false, `+ ${x.f.data.name}`)).join('');
+  const names = ['Me', ...fams.flatMap((x) => x.names), ...cx.friends.mine.concat(cx.friends.others.flatMap((g) => g.list)).map((r) => r.who), ...io.places().flatMap((r) => (r.data.ate || []).map((a) => a.who))]
+    .filter((n, i, all) => n && all.findIndex((x) => x.toLowerCase() === n.toLowerCase()) === i && !used.has(n.toLowerCase())).slice(0, 16);
   return `<div class="stack"><span class="label">Who ate what (optional)</span>
     ${(d.ate || []).map((a, i) => `<div class="stack" style="gap:0.4rem;padding-top:0.6rem;border-top:1px solid var(--line)">
       <div class="kv" style="align-items:center;border:0;padding:0;gap:0.5rem"><input class="input" data-ff="ateWho" data-i="${i}" value="${escF(a.who)}" placeholder="Who" aria-label="Who" autocomplete="off" maxlength="40" style="flex:1;min-width:0">
         <button class="btn2" data-act="fAteRemove" data-i="${i}" aria-label="Remove ${escF(a.who || 'this one')}">Remove</button></div>
       <input class="input" data-ff="ateWhat" data-i="${i}" value="${escF(a.what)}" placeholder="What they had, like Prime rib" aria-label="What they had" autocomplete="off" maxlength="80"></div>`).join('')}
-    <div class="chips">${names.map((n) => chipF('fAteAdd', n, false, `+ ${n}`)).join('')}${chipF('fAteAdd', '', false, '+ Someone else')}</div></div>`;
+    <div class="chips">${names.slice(0, 1).map((n) => chipF('fAteAdd', n, false, `+ ${n}`)).join('')}${famChips}${names.slice(1).map((n) => chipF('fAteAdd', n, false, `+ ${n}`)).join('')}${chipF('fAteAdd', '', false, '+ Someone else')}</div></div>`;
 }
 
 // ---------- Friends going ----------
@@ -237,6 +250,8 @@ export function friendsHtml(io) {
   const row = (r) => `<button class="evrow" data-act="fFriendOpen" data-id="${escF(r.id)}"><span class="what">${escF(r.who)}${r.data.note ? `<div class="muted small" style="font-weight:400">${escF(r.data.note)}</div>` : ''}</span>${chevF()}</button>`;
   return `<main class="screen">
     ${cx.canEdit ? `<button class="btn main" data-act="fFriendNew">${icon('plus', 24)} Add a friend</button>` : ''}
+    ${cx.canEdit && (io.families?.() || []).length ? `<section class="card stack"><span class="label">Add a family</span><div class="chips">${famv.familiesAZ(io.families()).map((f) => chipF('fFriendFam', f.id, false, `+ ${f.data.name}`)).join('')}</div>
+      <span class="muted small">Adds each of them at ${escF(site || 'your site')}. Open one to change their site.</span>${msgF(io.st.fFamMsg)}</section>` : ''}
     ${cx.friends.count ? '' : '<section class="card"><p style="margin:0">Would you like to keep a list of friends going to the Feast, and where? Pick them from your contacts.</p></section>'}
     ${cx.friends.mine.length ? `<section class="card"><p class="label">${escF(site ? `At ${site}` : 'At your site')}</p>${cx.friends.mine.map(row).join('')}</section>` : ''}
     ${cx.friends.others.map((g) => `<section class="card"><p class="label">${escF(`At ${g.site}`)}</p>${g.list.map(row).join('')}</section>`).join('')}
@@ -461,6 +476,11 @@ export function feastInput(e, io) {
     if (k === 'share' || fc.splitOf(s.fShared) === 'amounts') { const all = [...(s.fShared.me !== false ? ['me'] : []), ...s.fShared.people.map((p) => fc.personKey(p))]; const el = doc?.getElementById('fsLeft'); const left = fc.sharesLeftText(Number(String(s.fShared.amount || '').replace(/[$,\s]/g, '')) || 0, all.map((x) => s.fShared.amounts[x])); if (el) { el.textContent = left || 'Adds up.'; el.className = `${left ? 'muted' : 'ok'} small`; } }
     return true;
   }
+  if (s.screen === 'feastPlace' && s.fPlace && (k === 'costAdult' || k === 'costKid')) {
+    s.fPlace[k] = t.value;
+    const el = globalThis.document?.getElementById('fGoingLine'); if (el) el.textContent = fc.goingLine(s.fPlace, goingF(io, s.fPlace.year).group);
+    return true;
+  }
   // The form on screen (another one left open behind Back keeps what it had).
   const form = { feastStay: s.fStay, feastPlace: s.fPlace, feastFriend: s.fFriend, feastSharedEdit: s.fShared, feastBack: s.fBack, feastGift: s.fGift, feastGiftPay: s.fGiftPay }[s.screen];
   if (!form) return false;
@@ -470,12 +490,12 @@ export function feastInput(e, io) {
 
 export const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast', 'fBack', 'fSite', 'fSiteSave', 'fSiteClear', 'fStays', 'fStayNew', 'fStayOpen', 'fStayBooked', 'fStayCal', 'fStaySave', 'fStayRemove',
   'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
-  'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort',
+  'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort', 'fGoing', 'fAteFam', 'fFriendFam',
   'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsSplit', 'fsKids', 'fsTithe', 'fsCat', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
   'fbNew', 'fbTo', 'fbSave', 'fbCover', 'fbSome', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fpTithe', 'fpCat', 'fpEnv', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
   'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear',
+export const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear', 'fGoing', 'fFriendFam',
   'fsNew', 'fsOpen', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsWhoNew', 'fbNew', 'fbSave', 'fbCover', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgSave', 'fgRemove', 'fgWhoNew'];
 
 // ---------- one tap ----------
@@ -540,6 +560,16 @@ export async function feastAct(act, d, io) {
       globalThis.document?.querySelector(`[data-ff="${d.v ? 'ateWhat' : 'ateWho'}"][data-i="${ate.length - 1}"]`)?.focus();
       return true;
     }
+    case 'fAteFam': {
+      const ate = (s.fPlace.ate ||= []), have = new Set(ate.map((a) => a.who.trim().toLowerCase()));
+      for (const m of membersF(io, 'f:' + d.v, s.fPlace.year)) if (ate.length < 20 && !have.has(m.name.toLowerCase())) ate.push({ who: m.name, what: '' });
+      io.render(); return true;
+    }
+    case 'fGoing': {
+      const y = year(), trip = fc.tripOf(io.trips(), y), going = fc.toggleGoing(fc.goingOf(trip, io.families?.() || []), d.v);
+      await io.save('feast_trips', fc.feastTripId(y), { ...(trip?.data || { site: '' }), year: y, going });
+      io.render(); return true;
+    }
     case 'fAteRemove': s.fPlace.ate.splice(Number(d.i), 1); io.render(); return true;
     case 'fItemRemove': s.fPlace.items.splice(Number(d.i), 1); io.render(); return true;
     case 'fItemDay': {
@@ -591,7 +621,17 @@ export async function feastAct(act, d, io) {
       io.render(); return true;
     }
     // ---- friends going ----
-    case 'fFriends': s.fFriend = null; s.fMsg = ''; io.go('feastFriends'); return true;
+    case 'fFriends': s.fFriend = null; s.fMsg = ''; s.fFamMsg = ''; io.go('feastFriends'); return true;
+    case 'fFriendFam': {
+      const y = year(), f = (io.families?.() || []).find((x) => x.id === d.v);
+      if (!f) return true;
+      const have = new Set(io.friends().filter((r) => r.data.year === y).map((r) => r.data.contactId).filter(Boolean));
+      const add = membersF(io, 'f:' + f.id, y).filter((m) => !have.has(m.id)), ids = [];
+      s.fFamMsg = add.length ? '' : `Everyone in ${f.data.name} is on the list already.`;
+      for (const m of add) ids.push(await io.save('feast_friends', null, { year: y, contactId: m.id, name: m.name, site: '', note: '' }));
+      if (ids.length) io.undo(`Added ${ids.length} from ${f.data.name}.`, async () => { for (const id of ids) await io.remove('feast_friends', id); io.render(); });
+      io.render(); return true;
+    }
     case 'fFriendNew': s.fFriend = { id: null, year: year(), contactId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true;
     case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, id: r.id, sameSite: !r.data.site }; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
     case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { contactId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }

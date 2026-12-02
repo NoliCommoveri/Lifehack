@@ -5,6 +5,7 @@
 // the screen she's on, sends each tap to its section, turns away changes on a helper's phone
 // that's only looking, and holds everything that runs when the page opens.
 // Built phase by phase (Phases 0 to 7); split into sections in the review fixes, Session 4.
+import { holdFolds } from './core/backspot.js';
 import { section as setup } from './screens/setup.js';
 import { section as today } from './screens/today.js';
 import { section as calendar } from './screens/calendar.js';
@@ -66,6 +67,7 @@ Object.assign(router, {
 });
 
 // ---------- taps ----------
+holdFolds(root, () => st.screen);
 root.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || st.busy) return;

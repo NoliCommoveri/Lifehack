@@ -109,3 +109,56 @@ test('paid for her: a gift unless she says she’ll pay them back; what she owes
   assert.equal(fc.cleanGift({ ...gifts[0].data, amount: '64' }, 2026, '2026-12-04').data.repay, undefined);
   assert.match(fc.cleanGiftPaid({ on: '2027-01-01' }, '2026-12-04').error, /after today/);
 });
+
+// ---------- F2: Going, the cost for a family, sorting by it, and a birthday's family ----------
+test('Going: kept as me and family ids; a removed family is dropped; tapping again takes it off', () => {
+  const trip = { data: { year: 2027, going: ['fa', 'gone', 'me', 'fa'] } };
+  assert.deepEqual(fc.goingOf(trip, [ashley]), ['fa', 'me']);
+  assert.deepEqual(fc.goingOf(null, [ashley]), []);
+  assert.deepEqual(fc.toggleGoing(['me'], 'fa'), ['me', 'fa']);
+  assert.deepEqual(fc.toggleGoing(['me', 'fa'], 'me'), ['fa']);
+});
+
+test('the cost for who is going: adults and kids, a missing kid price, someone not set, two picks', () => {
+  const heads = (id) => (id === 'fa' ? { adults: 2, kids: 4 } : { adults: 0, kids: 0 });
+  const af = { id: 'fa', data: { name: 'Ashley’s family' } };
+  const one = fc.goingGroup(['fa'], [af], heads), two = fc.goingGroup(['me', 'fa'], [af], heads);
+  assert.equal(fc.goingLine({ costAdult: 25, costKid: 15.5 }, one), 'About $112 for Ashley’s family (2 adults, 4 kids)');
+  assert.equal(fc.goingLine({ costAdult: 25, costKid: 15.5 }, two), 'About $137 for you and Ashley’s family (3 adults, 4 kids)');
+  assert.equal(fc.goingLine({ costAdult: 25, costKid: '' }, one), 'About $150 for Ashley’s family (2 adults, 4 kids; kid price not set)');
+  assert.equal(fc.goingLine({ costAdult: null, costKid: 12 }, one), '');
+  assert.equal(fc.goingLine({ costAdult: 25 }, null), '');
+  assert.equal(fc.goingLine({ costAdult: 25 }, fc.goingGroup(['me'], [af], heads)), 'About $25 for you (1 adult)');
+  // Someone not set counts as an adult (F1's rule), from the family's own counts on the Feast's first day.
+  const h = () => fam.headsOfCounts(fam.familyCounts(ashley, contacts, bdays, '2026-12-04'));
+  assert.deepEqual(fc.goingGroup(['fa'], [ashley], h).heads, { adults: 4, kids: 1 });
+});
+
+test('sort by Cost: by the total for who is going, places with no total last, A to Z', () => {
+  const P = (name, costAdult, costKid) => ({ data: { name, costAdult, costKid } });
+  const list = [P('Zeke’s', null, 5), P('Crab Shack', 30, 10), P('Pancakes', 12, null), P('Alvin’s', null, null)];
+  const g = { heads: { adults: 2, kids: 4 }, name: 'x' }, total = (d) => fc.groupCost(d, g.heads)?.total ?? null;
+  assert.deepEqual(fc.sortPlaces(list, 'cost', total).map((r) => r.data.name), ['Pancakes', 'Crab Shack', 'Alvin’s', 'Zeke’s']);
+  assert.deepEqual(fc.sortPlaces(list, 'cost').map((r) => r.data.name), ['Zeke’s', 'Pancakes', 'Crab Shack', 'Alvin’s']);
+});
+
+test('a birthday names the family its contact is in', () => {
+  assert.equal(fam.familyNameOf([ashley], 'c3'), 'Ashley’s family');
+  assert.equal(fam.familyNameOf([ashley], 'zz'), '');
+  assert.equal(fam.familyNameOf([ashley], null), '');
+});
+
+// ---------- Contacts: families folded until she taps one (Jen, Dec 2) ----------
+test('Contacts: a family is folded to its name; tapping it shows its people and More about it; a search opens it', async () => {
+  const cv = await import('../public/js/screens/contactview.js');
+  const st = {};
+  const io = { st, contacts: () => contacts, families: () => [ashley], birthdays: () => bdays, today: () => '2026-12-04', canEdit: () => true, viewOnly: '', render: () => true, go: () => true };
+  let html = cv.contactListK(io);
+  assert.match(html, /data-act="famFold" data-id="fa" aria-expanded="false"[\s\S]*Ashley’s family/);
+  assert.doesNotMatch(html, /data-act="contactFold" data-id="c3"|More about Ashley’s family/);
+  await cv.contactViewAct('famFold', { id: 'fa' }, io);
+  html = cv.contactListK(io);
+  assert.match(html, /aria-expanded="true"[\s\S]*data-act="contactFold" data-id="c3"[\s\S]*data-act="famOpen" data-id="fa">More about Ashley’s family/);
+  st.famsOpen = []; st.contactSearch = 'cal';
+  assert.match(cv.contactListK(io), /aria-expanded="true"[\s\S]*Caleb/);
+});

@@ -42,6 +42,8 @@ export const personLine = (contact, g) => [cleanRelation(contact?.relation), age
 // ---------- families ----------
 // The family a contact is in, or null. families: [{ id, data }]
 export const familyOf = (families, contactId) => (contactId && (families || []).find((f) => (f.data.members || []).includes(contactId))) || null;
+// The name of a contact's family, or '' (a birthday's line, families F2).
+export const familyNameOf = (families, contactId) => familyOf(families, contactId)?.data.name || '';
 export const familiesAZ = (families) => [...(families || [])].sort((a, b) => a.data.name.localeCompare(b.data.name, undefined, { sensitivity: 'base' }));
 
 // Who's in a family, as people on a day: [{ id, name, contact, group }].

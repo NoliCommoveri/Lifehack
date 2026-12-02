@@ -196,3 +196,45 @@ test('paybacks: never more than owed, a day not after today, cash needs an envel
   assert.deepEqual(fc.feastPeople(trips, 2027), ['p1', 'n:Ashley'], 'remembered from last year');
   assert.deepEqual(fc.feastPeople([...trips, { id: fc.feastTripId(2027), data: { year: 2027, people: ['p1'] } }], 2027), ['p1']);
 });
+
+test('families F2: Going on a family shows its cost and sorts by it; Who ate what and Friends going add a family', async () => {
+  globalThis.document.querySelector ||= () => null;
+  const ours = async () => (await storeM.all('feast_friends')).filter((r) => /^a\d$/.test(r.data.contactId || ''));
+  const P = (id, name, extra = {}) => ({ id, table: 'contacts', data: { kind: 'person', name, ...extra } });
+  reset({ contacts: [P('a1', 'Ashley', { kidAdult: 'adult' }), P('a2', 'David', { kidAdult: 'adult' }), P('a3', 'Caleb', { kidAdult: 'kid' }), P('a4', 'Lily', { kidAdult: 'kid' })],
+    families: [{ id: 'fam-a', table: 'families', data: { name: 'Ashley’s family', members: ['a1', 'a2', 'a3', 'a4'], note: '' } }], bdays: [] });
+  const y = fc.feastYearNow(ui.today());
+  await tap('feastOpen', { y: String(y) }); await tap('fEat');
+  for (const [name, a, k] of [['Crab Shack', '30', '10'], ['Pancake House', '12', '']]) { await tap('fPlaceNew'); st.screen = 'feastPlace'; type('name', name); type('costAdult', a); type('costKid', k); await tap('fPlaceSave'); }
+  st.screen = 'feastPlaces';
+  assert.match(view.placesHtml(feast.feastIo), /Going[\s\S]*>Me<[\s\S]*Ashley’s family[\s\S]*Pick who’s going/);
+  assert.doesNotMatch(view.placesHtml(feast.feastIo), /About \$\d+ for/);
+  await tap('fGoing', { v: 'fam-a' });
+  assert.deepEqual((await storeM.all('feast_trips')).find((r) => r.id === fc.feastTripId(y)).data.going, ['fam-a']);
+  let html = view.placesHtml(feast.feastIo);
+  assert.match(html, /About \$80 for Ashley’s family \(2 adults, 2 kids\)/);
+  assert.match(html, /About \$48 for Ashley’s family \(2 adults, 2 kids; kid price not set\)/);
+  await tap('fSort', { v: 'cost' });
+  html = view.placesHtml(feast.feastIo);
+  assert.ok(html.indexOf('Pancake House') < html.indexOf('Crab Shack'));
+  // Who ate what: the family chip adds a row for each of its people not already there.
+  const crab = st.feastPlaces.find((r) => r.data.name === 'Crab Shack');
+  await tap('fPlaceOpen', { id: crab.id }); st.screen = 'feastPlace'; await tap('fPlaceWent', { v: '1' });
+  assert.match(view.placeEditHtml(feast.feastIo), /About \$80 for Ashley’s family[\s\S]*data-act="fAteFam" data-v="fam-a"/);
+  await tap('fAteAdd', { v: 'Caleb' }); await tap('fAteFam', { v: 'fam-a' });
+  assert.deepEqual(st.fPlace.ate.map((a) => a.who), ['Caleb', 'Ashley', 'David', 'Lily']);
+  assert.doesNotMatch(view.placeEditHtml(feast.feastIo), /fAteFam/);
+  await tap('fPlaceBack');
+  // Friends going: Add a family adds each person once, at her site, with Undo.
+  await tap('fFriends'); st.screen = 'feastFriends';
+  await tap('fFriendFam', { v: 'fam-a' });
+  assert.deepEqual((await ours()).map((r) => [r.data.contactId, r.data.site]).sort(), [['a1', ''], ['a2', ''], ['a3', ''], ['a4', '']]);
+  await tap('fFriendFam', { v: 'fam-a' });
+  assert.equal((await ours()).length, 4);
+  assert.match(view.friendsHtml(feast.feastIo), /Everyone in Ashley’s family is on the list already/);
+  await st.undo.fn();
+  assert.equal((await ours()).length, 0);
+  // Taking Ashley's family off Going brings the lists back to how they were.
+  st.screen = 'feastPlaces'; await tap('fGoing', { v: 'fam-a' });
+  assert.doesNotMatch(view.placesHtml(feast.feastIo), /About \$\d+ for/);
+});
