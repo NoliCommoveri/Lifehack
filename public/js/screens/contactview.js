@@ -64,7 +64,8 @@ function rowK(io, r) {
   return `<section class="card ${open ? 'stack' : ''}" style="padding:0"><button class="icard" style="margin:0;border:0" data-act="contactFold" data-id="${escK(r.id)}" aria-expanded="${open}">${icon(r.data.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${escK(r.data.name)}</div>${sub ? `<div class="muted">${escK(sub)}</div>` : ''}</div><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
       ${open ? `<div class="stack" style="padding:0 1rem 1rem">${links.btns ? `<div class="linkgrid">${links.btns}</div>` : '<p class="muted small" style="margin:0">No phone, email or address yet.</p>'}${links.portals || ''}<button class="btn2" data-act="openContact" data-id="${escK(r.id)}">More about ${escK(r.data.name)}</button></div>` : ''}</section>`;
 }
-const famHeadK = (io, f, n) => `<button class="foldrow" data-act="famOpen" data-id="${escK(f.id)}" style="margin-top:0.6rem"><span><span class="label" style="margin:0">${escK(f.data.name)}</span><span class="muted small"> · ${escK(fam.countsText(n))}</span></span><span class="chev" style="transform:none">${icon('chevron')}</span></button>`;
+// A family is folded to its name until she taps it (Jen, Dec 2); open, its people, then More about it.
+const famHeadK = (io, f, n, open) => `<button class="foldrow" data-act="famFold" data-id="${escK(f.id)}" aria-expanded="${open}" style="margin-top:0.6rem"><span><span class="label" style="margin:0">${escK(f.data.name)}</span><span class="muted small"> · ${escK(fam.countsText(n))}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
 export function contactListK(io) {
   const all = io.contacts(), list = contacts.search(all, io.st.contactSearch || ''), searching = !!(io.st.contactSearch || '').trim();
   if (!list.length) return `<p class="muted">${all.length ? 'No one by that name.' : 'No contacts yet.'}</p>`;
@@ -74,7 +75,8 @@ export function contactListK(io) {
   const famHtml = families.map((f) => {
     const people = fam.membersOf(f, all, io.birthdays(), today).map((m) => list.find((r) => r.id === m.id)).filter(Boolean);
     if (searching && !people.length) return '';
-    return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today)) + people.map((r) => rowK(io, r)).join('');
+    const open = searching || (io.st.famsOpen || []).includes(f.id);
+    return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
   }).join('');
   const rest = contacts.groupContacts(list.filter((r) => !inFam.has(r.id)));
   return famHtml + rest.map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(families.length && g.kind === 'person' ? 'Other people' : g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
@@ -242,12 +244,13 @@ export function familyFormK(io) {
 }
 
 // ---------- taps and typing ----------
-export const contactViewTaps = ['contactFold', 'famOpen', 'famNew', 'famChange', 'famPick', 'famNewOne', 'famNewKid', 'famAddNew', 'famSave', 'famCancel', 'famRemove', 'cKidAdult'];
+export const contactViewTaps = ['contactFold', 'famFold', 'famOpen', 'famNew', 'famChange', 'famPick', 'famNewOne', 'famNewKid', 'famAddNew', 'famSave', 'famCancel', 'famRemove', 'cKidAdult'];
 export const contactViewEdits = ['famNew', 'famChange', 'famAddNew', 'famSave', 'famRemove'];
 export async function contactViewAct(act, ds, io) {
   const s = io.st;
   switch (act) {
     case 'contactFold': s.contactOpen = s.contactOpen === ds.id ? null : ds.id; return io.render();
+    case 'famFold': { const o = s.famsOpen || []; s.famsOpen = o.includes(ds.id) ? o.filter((x) => x !== ds.id) : [...o, ds.id]; return io.render(); }
     case 'famOpen': s.famId = ds.id; return io.go('family');
     case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'contacts' }; s.famMsg = ''; return io.go('familyEdit');
     case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }

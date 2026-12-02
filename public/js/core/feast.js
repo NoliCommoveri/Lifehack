@@ -2,7 +2,7 @@
 // screens, no storage. Shared by the app and the prototype.
 //
 // Records (encrypted and synced like everything else, one record per thing so two phones never clash):
-//   feast_trips   { year, site }                       one per Feast year, id feastTripId(year)
+//   feast_trips   { year, site, people, going }        one per Feast year, id feastTripId(year); going: 'me' and family ids (F2)
 //   feast_stays   { year, name, address, phone, checkIn, checkOut, confirm, cost, booked, note, onCal }
 //   feast_places  { year, kind: 'eat' | 'do', name, cat, costAdult, costKid, items, where, link, note, day, went }
 //     cat: her cuisine or category ("Breakfast", "Thai", "Outdoors"); costAdult and costKid: about how
@@ -167,12 +167,45 @@ export function filterPlaces(list, f = {}) {
 }
 // Sorted: 'day' (the day planned, then name: as before), 'name', 'cost' (cheapest for an adult
 // first, then a kid; no cost last) or 'stars' (theirs first, then others'; none last).
-export function sortPlaces(list, by = 'day') {
+// totalOf(data) → the cost for who's going, or null (families F2): with it, Cost sorts by that total,
+// and places with no total go last, A to Z.
+export function sortPlaces(list, by = 'day', totalOf = null) {
   const name = (a, b) => a.data.name.localeCompare(b.data.name);
-  const cost = (d) => (d.costAdult != null ? d.costAdult : d.costKid != null ? d.costKid : Infinity);
+  const cost = totalOf ? (d) => totalOf(d) ?? Infinity : (d) => (d.costAdult != null ? d.costAdult : d.costKid != null ? d.costKid : Infinity);
   const stars = (d) => (d.starsUs || 0) * 10 + (d.starsThem || 0);
   const f = by === 'name' ? name : by === 'stars' ? (a, b) => stars(b.data) - stars(a.data) || name(a, b) : by === 'cost' ? (a, b) => cost(a.data) - cost(b.data) || name(a, b) : (a, b) => (a.data.day || '9').localeCompare(b.data.day || '9') || name(a, b);
   return [...list].sort(f);
+}
+
+// ---- Going (families F2, Jen, Dec 2) ----
+// Who's going this year, kept on the year's trip as 'me' and family ids. A removed family is dropped.
+export function goingOf(trip, families) {
+  const ids = new Set((families || []).map((f) => f.id));
+  return (trip?.data.going || []).filter((k, i, all) => all.indexOf(k) === i && (k === 'me' || ids.has(k)));
+}
+export const toggleGoing = (going, key) => (going.includes(key) ? going.filter((k) => k !== key) : [...going, key]);
+// The pick as one group: { heads: { adults, kids }, name: "you and Ashley’s family" }, or null.
+// headsOf(familyId) → { adults, kids } on the Feast's first day. Her: one adult.
+export function goingGroup(going, families, headsOf) {
+  const heads = { adults: 0, kids: 0 }, names = [];
+  if (going.includes('me')) { heads.adults += 1; names.push('you'); }
+  for (const f of famc.familiesAZ(families).filter((x) => going.includes(x.id))) {
+    const h = headsOf(f.id); heads.adults += h.adults; heads.kids += h.kids; names.push(f.data.name);
+  }
+  return names.length ? { heads, name: namesText(names) } : null;
+}
+const priceOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+// About how much a place costs for the group, to the dollar: { total, kidMissing }, or null with no
+// adult price. Kids with no kid price count at the adult price.
+export function groupCost(d, heads) {
+  const a = priceOf(d.costAdult), k = priceOf(d.costKid);
+  if (a == null || !heads || heads.adults + heads.kids === 0) return null;
+  return { total: Math.round(a * heads.adults + (k ?? a) * heads.kids), kidMissing: heads.kids > 0 && k == null };
+}
+// "About $112 for Ashley’s family (2 adults, 4 kids)", or '' with no adult price.
+export function goingLine(d, group) {
+  const c = group && groupCost(d, group.heads);
+  return c ? `About ${usdFe(c.total)} for ${group.name} (${famc.headsText(group.heads)}${c.kidMissing ? '; kid price not set' : ''})` : '';
 }
 
 // Friends going: at her site first, then other sites, by site.

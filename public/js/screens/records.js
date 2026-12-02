@@ -3,6 +3,7 @@
 import * as store from '../core/store.js';
 import * as desserts from '../core/desserts.js';
 import * as birthdays from '../core/birthdays.js';
+import * as famc from '../core/families.js';
 import { icon } from '../icons.js';
 import * as expenses from '../core/expenses.js';
 import * as tithes from '../core/tithes.js';
@@ -52,7 +53,7 @@ export function bdayEvRow(iso, b, showDay = false) {
 export function birthdaysHtml() {
   const list = birthdays.upcoming(st.bdays || [], today());
   return `<main class="screen">
-    ${list.length ? `<section class="card">${list.map((r) => `<button class="evrow" data-act="bdayOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc(shortDay(r.next.date))} · turns ${r.next.turns}</div></span><span class="muted" style="white-space:nowrap">${esc(birthdays.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>`
+    ${list.length ? `<section class="card">${list.map((r) => `<button class="evrow" data-act="bdayOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc([shortDay(r.next.date), `turns ${r.next.turns}`, famc.familyNameOf(st.families, r.data.contactId)].filter(Boolean).join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${esc(birthdays.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>`
       : '<section class="card"><p class="muted" style="margin:0">No birthdays yet. Add each one once, with the year they were born, and Lifehack shows it every year with the age they turn.</p></section>'}
     ${canEdit() ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>` : ''}
     <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications${st.remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.</p></main>`;

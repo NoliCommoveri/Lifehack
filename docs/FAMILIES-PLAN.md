@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 2): "Find a way to relate contacts to each other. You've got birthdays for contacts, you can calculate which are kids (we have nine kids between my sister and I) or add a kid/adult flag on contacts. This will be important for her to be able to see things against my family vs Ashley's family." And: "Add a relationship flag to person contacts too, for her. Like her contact for Jen should have relationship daughter, not just have it in name."
 
-**Jen answered the questions Dec 2 (below) and picked this as the next build. Two sessions: F1 (built Dec 2, version 0.52.0) and F2 (next).** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, everything can be changed or removed.
+**Jen answered the questions Dec 2 (below) and picked this as the next build. Two sessions: F1 (built Dec 2, version 0.52.0) and F2 (built Dec 2, version 0.58.0).** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, everything can be changed or removed.
 
 ## What she'll be able to do
 
@@ -55,3 +55,36 @@ Jen's asks (Dec 2): "Find a way to relate contacts to each other. You've got bir
 - **Just some of them** (Jen, Dec 2): on a family's Paid me back, a chip per person with their part of the family's share ("Emma $150", by people at the split's kid share, or everyone the same on an even split) and **I'll cover $300 for Emma and Noah**. The rest of the family still owes theirs ("Jen's family owes $600"); people already covered aren't offered again. The record keeps `members` and `names`.
 - **Paid for her: a gift, or I'll pay them back** (Jen, Dec 2): each thing someone paid for her is **A gift** unless she picks **I'll pay them back** on the Shared costs list (not on the form). Then "You owe Jen $64" with **Paid them back** (when, and whether it came from her second tithe, which saves a Feast expense through Tithes), and "You owe: $64 · Jen $64" above the list. **Not paid back yet** undoes it (and its second tithe expense). Gifts gain `repay: true` and `paid: { on, titheExpense }`.
 - Records: contacts gain `relation` and `kidAdult`; a new `families` table `{ name, members: [contactId], note }`; shared costs gain `split: 'even' | 'people' | 'amounts'` and `kidShare` (1, 0.5 or 0), with each share's `adults` and `kids` on a split by people. No Worker change, no migration.
+
+## F2 in detail (planned Dec 2, version 0.58.0)
+
+The next build. Prototype and app in one pull request (CLAUDE.md rule 3); most of it lands in the screen files the two already share (`screens/feastview.js`, `core/families.js`), so they can't drift there. No Worker change, no migration.
+
+**1. Places to eat and Things to do: Going.**
+- At the top of each list, **Going:** with a chip for **Me** and one per family ("Jen's family", "Ashley's family"). She can pick more than one. Nothing is picked from the start, and the lists look as they do now until she picks.
+- The pick is kept on the year's Feast trip (`going: ['me', familyId, …]`), so both her phones and a helper's show the same, and next year starts empty.
+- With a pick, each place with an adult price gets a line: **"About $112 for Ashley's family (2 adults, 4 kids)"**, or "About $150 for you and Ashley's family (3 adults, 4 kids)" for two picks. Kid or adult is worked out on the Feast's first day (Jen's answer 1). Someone not set counts as an adult, as in F1's splits.
+- A place with an adult price but no kid price counts kids at the adult price and says so: "About $150 for Ashley's family (2 adults, 4 kids; kid price not set)". A place with no adult price gets no line.
+- **Sort by Cost** sorts by that total when Going is picked (places with no total last, A to Z), and by the adult price otherwise (as now).
+- The same line shows on a place's own page, under About how much each?
+
+**2. Who ate what.** The chips gain each family ("Ashley's family"), which adds a row for each of its people not already listed, kids included. Its people are offered as chips too, after Me and before names used before.
+
+**3. Friends going.** **Add a family** next to adding a friend: picks a family and adds each of its people not already on the list, all at the same site. Each stays a person on the list, so one can be removed or moved to another site.
+
+**4. Birthdays.** A birthday tied to a contact (Who is this?) who is in a family says so on its line in the Birthdays list, after the day and age, in the same format: "… · turns 9 · Ashley's family". Birthdays is drawn separately in the app (`screens/records.js`) and the prototype (`proto.js`), so the line is made by one shared helper in `core/families.js` that both call.
+
+**Records.** The Feast trip gains `going` (a list of `'me'` and family ids; family ids whose family is gone are dropped when read). Nothing else changes.
+
+**Tests.** `tests/families.test.js`: the cost for a pick (adults, kids, kid price missing, someone not set, two picks, a removed family); sort by cost with and without Going. `tests/feast.test.js`: Who ate what's family chip adds only people not already there; Add a family on Friends going.
+
+**Side by side.** New steps in `tools/side-by-side.cjs`: Places to eat with Going on Ashley's family, sorted by Cost; a place's page with the line; Things to do with two picks; Who ate what with the family chip; Friends going after Add a family; Birthdays with a family line. Every touched screen checked at phone width, 0 differences, said in the pull request.
+
+## F2 as built (Dec 2, version 0.58.0)
+
+- Built as planned above. The cost is rounded to the dollar. The Going card shows only once she has a family, with "Costs are for Ashley’s family (3 adults, 2 kids)." under the chips (or "Pick who’s going to see about how much each one costs for all of you.").
+- The cost line on a place's page follows her typing in Adult and Kid.
+- Friends going's **Add a family** is a card of family chips under Add a friend; a second tap says "Everyone in Ashley’s family is on the list already."
+- **Contacts (Jen, Dec 2):** each family is folded to its name and count until she taps it; open, its people and **More about Ashley’s family**. A search opens the families with a match.
+- **Sticky (Jen, Dec 2), the whole app and the prototype:** Back returns to the spot she was at (`core/backspot.js`, used by both), and a fold she taps (anything that opens and closes, on every screen) stays where it is on her screen while the page redraws.
+- Tests: `tests/families.test.js`, `tests/feast.test.js`, `tests/backspot.test.js`. Side-by-side steps added for each touched screen; the check runs when Jen asks (CLAUDE.md rule 3).
