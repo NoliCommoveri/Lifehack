@@ -21,6 +21,7 @@ import { PUBLISHED_THROUGH } from '../core/holydays.js';
 import { busy, esc, render, serverError, set, shortDay, st, toast, today, when } from './ui.js';
 import { DEFAULT_HOME, DEFAULT_SUNSET_BUFFER } from '../config.js';
 import { lockNow, syncNow } from './session.js';
+import { LOCK_CHOICES, lockChoice } from '../core/leaving.js';
 import { cleanDeposits } from '../core/pay.js';
 import { withMenu } from './ui.js'; // 'Sat 11/28/2026'
 import { installSettingsHtml } from './install.js';
@@ -117,6 +118,8 @@ export function settingsHtml() {
     <button class="icard" data-act="reminders">${icon('bell', 28)}<div class="body"><div class="title">${st.helper ? 'Alerts' : 'Reminders'}</div><div class="muted">${st.remindersOn ? 'On for this phone' : 'Off for this phone'}</div></div><span class="chev">${icon('chevron')}</span></button>
     ${installSettingsHtml()}
     ${dataUseHtml()}
+    <section class="card stack"><p class="label">Lock Lifehack after</p><div class="row">${LOCK_CHOICES.map(([v, w]) => `<button class="chip" data-act="lockAfter" data-v="${v}" aria-pressed="${st.lockAfter === v}">${w}</button>`).join('')}</div>
+      <p class="small muted">How long Lifehack stays open on this phone after you leave it. Lock Lifehack now locks it right away.</p></section>
     <section class="card stack"><p class="label">Safety</p>
       <button class="btn2" data-act="sheetTestOpen">Test my recovery sheet</button>
       ${st.helper ? '' : '<button class="btn2" data-act="newRecovery">Print a new recovery sheet</button>'}
@@ -438,6 +441,8 @@ async function depositRow(b, act) {
 // Taps handled by name. The router looks a tap up here before asking `act`.
 const taps = {
   lock: async (b, act) => lockNow(),
+  // Lock Lifehack after (Jen, Dec 2): this phone's choice, kept on the phone.
+  lockAfter: async (b) => { st.lockAfter = lockChoice(b.dataset.v === 'day' ? 'day' : Number(b.dataset.v)); await store.setMeta('lockAfter', st.lockAfter); return render(); },
   reminders: async (b, act) => { st.remindBack = st.screen === 'herPhones' ? 'herPhones' : 'settings'; return openReminders(); },
   setTz: async (b, act) => {
     const tz = b.dataset.tz;

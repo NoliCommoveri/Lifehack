@@ -25,7 +25,7 @@ const END = '// ---- end of the made part ----';
 const SKIP = [/^prototype\//, /^_headers$/, /^\.assetsignore$/, /^sw\.js$/, /\.(txt|md)$/];
 // COGWA's ministers and FI's classes are here too (Jen, Nov 30): only a phone that opens a page
 // using them ever downloads them.
-const BIG = [/^vendor\/pdfjs\//, /^vendor\/tesseract\//, /^js\/core\/(fi|cogwa)\.js$/];
+const BIG = [/^vendor\/pdfjs\//, /^vendor\/tesseract\//, /^vendor\/zxing\//, /^js\/core\/(fi|cogwa)\.js$/];
 // The pages are asked for by their address, as Cloudflare serves them (no .html).
 const URL_OF = { 'index.html': '/', 'check.html': '/check' };
 

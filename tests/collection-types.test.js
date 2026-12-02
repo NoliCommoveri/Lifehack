@@ -1,0 +1,82 @@
+// My Collection's Books, Movies and Games, Lent to, and Add many at once (Jen, Dec 2).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as c from '../public/js/core/collection.js';
+
+const TODAY = '2026-12-02';
+const rec = (id, data) => ({ id, data: { ...c.emptyItem('2026-01-01'), ...data } });
+
+test('only the title is needed; each type keeps its own details, others are dropped', () => {
+  const m = c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'movie', name: ' The Princess Bride ', format: 'DVD', rating: 'PG', minutes: '98', year: '1987', publisher: '20th Century Fox', gameKind: 'Board', players: '2' }, TODAY);
+  assert.equal(m.data.name, 'The Princess Bride');
+  assert.deepEqual([m.data.type, m.data.format, m.data.rating, m.data.minutes, m.data.year, m.data.publisher], ['movie', 'DVD', 'PG', 98, 1987, '20th Century Fox']);
+  assert.deepEqual([m.data.gameKind, m.data.players], ['', ''], "a movie doesn't keep game details");
+  const g = c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'game', name: 'Uno', gameKind: 'Card', players: '2 to 10', ages: '7+', format: 'DVD' }, TODAY);
+  assert.deepEqual([g.data.gameKind, g.data.players, g.data.ages, g.data.format], ['Card', '2 to 10', '7+', '']);
+  assert.ok(c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'book', name: 'Wonder' }, TODAY).data, 'nothing else needed');
+  assert.match(c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'book', name: '' }, TODAY).error, /Type a name/);
+});
+
+test('an item with an ISBN from before types counts as a book; the short line under each name', () => {
+  assert.equal(c.itemType({ isbn: '9780375869020' }), 'book');
+  assert.equal(c.itemType({ type: 'game' }), 'game');
+  assert.equal(c.detailLine({ type: 'book', author: 'R. J. Palacio', year: 2012 }), 'R. J. Palacio · 2012');
+  assert.equal(c.detailLine({ type: 'movie', format: 'DVD', year: 1987 }), 'DVD · 1987');
+  assert.equal(c.detailLine({ type: 'game', gameKind: 'Board', players: '2 to 5' }), 'Board · 2 to 5 players');
+});
+
+test('Lent to: who and the day; never after today; not on something given away', () => {
+  const l = c.cleanCollItem({ ...c.emptyItem(TODAY), name: 'Wonder', lent: { to: 'ctag-beth', on: '2026-11-15' } }, TODAY);
+  assert.deepEqual(l.data.lent, { to: 'ctag-beth', on: '2026-11-15' });
+  assert.match(c.cleanCollItem({ ...c.emptyItem(TODAY), name: 'Wonder', lent: { to: '', on: '2026-12-25' } }, TODAY).error, /lent it/);
+  assert.equal(c.cleanCollItem({ ...c.emptyItem(TODAY), name: 'Wonder', given: { to: '', on: TODAY }, lent: { to: '', on: TODAY } }, TODAY).data.lent, null);
+  // Deleting a person's tag leaves it lent to someone else.
+  const out = c.dropTag([rec('i1', { name: 'Wonder', lent: { to: 'ctag-beth', on: TODAY } })], [], [{ id: 'ctag-beth', data: { name: 'Beth', kind: 'person' } }], 'ctag-beth');
+  assert.deepEqual(out.items[0].data.lent, { to: '', on: TODAY });
+});
+
+test('Books, Movies and Games buckets show every item of their type, plus their tags; added once', () => {
+  const tags = [{ id: 'ctag-book', data: { name: 'Book', kind: 'plain' } }];
+  const books = { id: 'b', data: { name: 'Books', kind: 'book', tags: ['ctag-book'] } };
+  assert.ok(c.inBucket(rec('1', { type: 'book', name: 'A' }), books, tags));
+  assert.ok(c.inBucket(rec('2', { name: 'B', tags: ['ctag-book'] }), books, tags));
+  assert.ok(!c.inBucket(rec('3', { type: 'movie', name: 'C' }), books, tags));
+  assert.ok(c.cleanBucket({ name: 'Movies', kind: 'movie', tags: [] }).data, 'no tags needed');
+  assert.match(c.cleanBucket({ name: 'Toys', kind: 'plain', tags: [] }).error, /Pick at least one tag/);
+  // Added once: her own "Books" bucket becomes the Books kind; Movies and Games are new.
+  const mine = [{ id: 'old', data: { name: 'Books', kind: 'plain', tags: ['ctag-book'], order: 0 } }];
+  const ch = c.typeBucketChanges(mine, ['ctag-book']);
+  assert.deepEqual(ch.map((x) => [x.id, x.data.kind]), [['old', 'book'], ['cbucket-movies', 'movie'], ['cbucket-games', 'game']]);
+  assert.deepEqual(c.typeBucketChanges([...mine.map((b) => ({ ...b, data: { ...b.data, kind: 'book' } })), ...ch.slice(1)], ['ctag-book']), []);
+});
+
+test('categories she has used, most used first, and tapping one adds or takes it off', () => {
+  const items = [rec('1', { type: 'book', category: 'Mystery, Family' }), rec('2', { type: 'book', category: 'Mystery' }), rec('3', { type: 'movie', category: 'Comedy' })];
+  assert.deepEqual(c.pastCategories(items, 'book'), ['Mystery', 'Family']);
+  assert.equal(c.toggleCategory('Mystery', 'Family'), 'Mystery, Family');
+  assert.equal(c.toggleCategory('Mystery, Family', 'mystery'), 'Family');
+});
+
+test('Add many at once: the list from Claude, checked; what she has starts unticked', () => {
+  const have = [rec('w', { type: 'book', name: 'Wonder', author: 'R. J. Palacio', isbn: '9780375869020' }), rec('t', { type: 'game', name: 'Ticket to Ride' })];
+  const list = [
+    { type: 'book', title: 'Wonder', author: 'R J Palacio', isbn: '0375869026' }, // ISBN-10 of the same book
+    { type: 'book', name: 'Little House on the Prairie', author: 'Laura Ingalls Wilder', year: 1935, pages: 335 },
+    { type: 'movie', name: 'Anne of Green Gables', format: 'DVD', barcode: '794043478027' },
+    { type: 'game', name: 'Ticket to Ride' },
+    { type: 'game', name: 'Scrabble', tags: ['ctag-nope'] },
+    { type: 'game', name: 'Scrabble' }, // twice in the list
+    { name: '' }, 'not a thing',
+  ];
+  const r = c.readImport(JSON.stringify({ items: list }), have, TODAY, { liveTagIds: [] });
+  assert.equal(r.skipped, 2);
+  assert.deepEqual(r.rows.map((x) => [x.data.name, x.have ? (x.have.id.startsWith('import-') ? 'list' : x.have.id) : '']), [
+    ['Wonder', 'w'], ['Little House on the Prairie', ''], ['Anne of Green Gables', ''], ['Ticket to Ride', 't'], ['Scrabble', ''], ['Scrabble', 'list'],
+  ]);
+  assert.equal(r.rows[0].data.isbn, '9780375869020');
+  assert.equal(r.rows[2].data.barcode, '0794043478027', 'kept so a scan finds it');
+  assert.deepEqual(r.rows[4].data.tags, [], 'tags she doesn\'t have are left off');
+  assert.equal(r.rows[1].data.bought, TODAY);
+  assert.match(c.readImport('not json', [], TODAY).error, /isn’t the list from Claude/);
+  assert.match(c.readImport('[]', [], TODAY).error, /empty/);
+});

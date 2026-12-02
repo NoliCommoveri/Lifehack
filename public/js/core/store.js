@@ -110,6 +110,8 @@ export async function learnKeys(apiUrl, token) {
 // activity list (Fix 7). Set by app.js; null on her own phones.
 let onWrite = null;
 export function setOnWrite(fn) { onWrite = fn; }
+// Saves made inside fn aren't listed one by one (Add many at once lists one line instead).
+export async function withoutLog(fn) { const was = onWrite; onWrite = null; try { return await fn(); } finally { onWrite = was; } }
 async function told(change) {
   try { await onWrite?.(change); } catch { /* the activity list never stops a save */ }
 }

@@ -7,9 +7,15 @@
 //                           forWho: tagId | '', price: number | null, note, author, isbn, barcode,
 //                           given: { to: tagId | '', on: date } | null, year, pages,
 //                           lookup: 'pending' | '' (saved by its ISBN with no signal; the title fills in later),
-//                           wish: true when it's on her Wish list (looking for it, not bought yet; no Bought) }
+//                           wish: true when it's on her Wish list (looking for it, not bought yet; no Bought),
+//                           Books, Movies and Games (Jen, Dec 2): type: 'book' | 'movie' | 'game' | '',
+//                           publisher (a movie's studio), minutes (running time, play time), series, volume
+//                           (a game's series is "Expansion of"), category (comma separated), summary,
+//                           format, rating (movies), gameKind, players, ages (games),
+//                           lent: { to: tagId | '', on: date } | null (Lent to, all three) }
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
-//   'collection_buckets'  { name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, hideGiven, color, order }
+//   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
+//                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
 // bucket it fits and changing it once changes it everywhere. A merged tag is kept as a pointer, so
 // an item another phone saved with the old tag still counts under the new one.
@@ -23,9 +29,65 @@ export const STARTING_TAGS = [
   ['ctag-book', 'Book'], ['ctag-book-nook', 'Book Nook'], ['ctag-toy', 'Toy'], ['ctag-electronic', 'Electronic'],
   ['ctag-plushy', 'Plushy'], ['ctag-dinosaur', 'Dinosaur'], ['ctag-minecraft', 'Minecraft'], ['ctag-gift', 'Gift'],
 ].map(([id, name]) => ({ id, data: { name, kind: 'plain' } }));
+// Books, Movies and Games (Jen, Dec 2): one bucket each, added once to every collection (a
+// Books bucket she already made becomes the Books kind). Fixed ids, so two phones agree.
+export const TYPE_BUCKETS = [
+  { id: 'cbucket-books', data: { name: 'Books', kind: 'book', tags: ['ctag-book'], notDoneOnly: false, hideGiven: false, color: 't-yellow' } },
+  { id: 'cbucket-movies', data: { name: 'Movies', kind: 'movie', tags: [], notDoneOnly: false, hideGiven: false, color: 't-teal' } },
+  { id: 'cbucket-games', data: { name: 'Games', kind: 'game', tags: [], notDoneOnly: false, hideGiven: false, color: 't-green' } },
+];
+// What adding them changes: [{ id, data }] to save (new buckets, or her Books bucket turned into the Books kind).
+export function typeBucketChanges(buckets, liveTagIds) {
+  const out = [];
+  let order = buckets.length;
+  for (const t of TYPE_BUCKETS) {
+    if (buckets.some((b) => b.id === t.id || b.data.kind === t.data.kind)) continue;
+    const same = buckets.find((b) => b.data.kind === 'plain' && plain(b.data.name) === plain(t.data.name));
+    if (same) { out.push({ id: same.id, data: { ...same.data, kind: t.data.kind } }); continue; }
+    out.push({ id: t.id, data: { ...t.data, tags: t.data.tags.filter((x) => liveTagIds.includes(x)), order: order++ } });
+  }
+  return out;
+}
 export const STARTING_BUCKETS = [
   { id: 'cbucket-book-nooks', data: { name: 'Book Nooks', kind: 'kit', tags: ['ctag-book-nook'], notDoneOnly: false, color: 't-purple', order: 0 } },
 ];
+
+// ---- Books, Movies and Games (Jen, Dec 2) ----
+// Each type's words. Only the name is needed; her form shows `basics`, and the rest are under More
+// details, which Claude's import or the book lookup fill in (Jen: "she probably won't know").
+// The same kind of detail is on the same line for all three: Publisher / Studio / Publisher,
+// Pages / Running time / Play time.
+export const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'], ['', 'Something else']];
+export const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games']];
+export const FORMATS = ['DVD', 'Blu-ray', '4K', 'VHS'];
+export const RATINGS = ['G', 'PG', 'PG-13', 'R', 'Not rated'];
+export const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Other'];
+export const TYPE_WORDS = {
+  book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
+  movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
+  game: { name: 'Title', maker: 'Designer', photo: 'Box photo', category: 'Category', company: 'Publisher', length: 'Play time (minutes)', series: 'Expansion of', volume: '', code: 'Barcode', example: 'For example Ticket to Ride' },
+};
+// An item's type: its own, or Book for one saved by its ISBN before types existed.
+export const itemType = (d) => (['book', 'movie', 'game'].includes(d?.type) ? d.type : d?.isbn ? 'book' : '');
+// The short line under a typed item's name: "R. J. Palacio · 2012", "DVD · 1987", "Board · 2–5 players".
+export function detailLine(d) {
+  const t = itemType(d);
+  if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
+  if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
+  if (t === 'game') return [d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  return '';
+}
+// Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
+export function pastCategories(items, type) {
+  const n = new Map();
+  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) n.set(k, (n.get(k) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+}
+// Adds or takes off one category in a comma-separated list.
+export function toggleCategory(list, k) {
+  const have = String(list || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return (have.some((x) => x.toLowerCase() === k.toLowerCase()) ? have.filter((x) => x.toLowerCase() !== k.toLowerCase()) : [...have, k]).join(', ');
+}
 
 // ---- words ----
 // Lower case, no accents, punctuation as spaces, one space between words.
@@ -104,7 +166,7 @@ export function mergeTag(tags, buckets, from, into) {
 // screen can ask for one. { items: [{ id, data }], buckets: [{ id, data }], empty: [bucket ids] }
 export function dropTag(items, buckets, tags, id) {
   const gone = (x) => tagRoot(tags, x) === id;
-  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id || (i.data.given?.to && gone(i.data.given.to))).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho, given: i.data.given && gone(i.data.given.to) ? { ...i.data.given, to: '' } : i.data.given ?? null } }));
+  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id || (i.data.given?.to && gone(i.data.given.to)) || (i.data.lent?.to && gone(i.data.lent.to))).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho, given: i.data.given && gone(i.data.given.to) ? { ...i.data.given, to: '' } : i.data.given ?? null, lent: i.data.lent && gone(i.data.lent.to) ? { ...i.data.lent, to: '' } : i.data.lent ?? null } }));
   const outBuckets = buckets.filter((b) => b.data.tags.some(gone)).map((b) => ({ id: b.id, data: { ...b.data, tags: b.data.tags.filter((x) => !gone(x)) } }));
   return { items: outItems, buckets: outBuckets, empty: outBuckets.filter((b) => !b.data.tags.length).map((b) => b.id) };
 }
@@ -112,6 +174,7 @@ export function dropTag(items, buckets, tags, id) {
 // ---- buckets ----
 export const sortBuckets = (list) => [...list].sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.data.name.localeCompare(b.data.name));
 export function inBucket(item, bucket, tags) {
+  if (['book', 'movie', 'game'].includes(bucket.data.kind) && itemType(item.data) === bucket.data.kind) return true;
   const mine = new Set(itemTagIds(item, tags));
   return bucket.data.tags.some((id) => mine.has(tagRoot(tags, id)));
 }
@@ -131,15 +194,16 @@ export function cleanBucket(d, others = []) {
   if (!name) return { error: 'Type a name for the bucket first, like Book Nooks.' };
   if (others.some((o) => o.data.name.toLowerCase() === name.toLowerCase())) return { error: `You already have ${name}.` };
   const tags = [...new Set(d.tags || [])];
-  if (!tags.length) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
-  return { data: { name, kind: d.kind === 'kit' ? 'kit' : 'plain', tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
+  const kind = BUCKET_KINDS.some(([k]) => k === d.kind) ? d.kind : 'plain', typed = ['book', 'movie', 'game'].includes(kind);
+  if (!tags.length && !typed) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
+  return { data: { name, kind, tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
 }
 
 // ---- search ----
 // Everything she can search an item by: name, author, its tags' names, Purchased from, note.
 function hay(item, tags, contacts) {
   const d = item.data;
-  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note].filter(Boolean).join(' '));
+  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
 }
 // Items that have every word she typed somewhere (accents and case ignored). Ones whose name has
 // a word starting with what she typed come first, then the rest; each group by name.
@@ -173,7 +237,8 @@ export function alreadyHave(items, cand, exceptId = null) {
 
 // ---- an item ----
 export function emptyItem(today, tags = []) {
-  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false };
+  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
+    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -195,6 +260,15 @@ export function cleanCollItem(d, today) {
     if (on > today) return { error: 'The day she gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
   }
+  let lent = null;
+  if (d.lent && !wish && !d.given) {
+    const on = isDay(d.lent.on) ? d.lent.on : today;
+    if (on > today) return { error: 'The day she lent it can’t be after today.' };
+    lent = { to: String(d.lent.to || ''), on };
+  }
+  const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';
+  const txt = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const pick = (v, list) => (list.includes(v) ? v : '');
   const preview = typeof d.preview === 'string' && d.preview.startsWith('data:image/') && d.preview.length <= 24000 ? d.preview : '';
   return {
     data: {
@@ -204,6 +278,10 @@ export function cleanCollItem(d, today) {
       forWho: d.forWho || '', price: price == null ? null : Math.round(price * 100) / 100, note: String(d.note || '').trim().slice(0, 500),
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
       given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '', wish,
+      type, publisher: txt(d.publisher, 80), minutes: num(d.minutes, 6000), series: txt(d.series, 80), volume: txt(d.volume, 10),
+      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format: type === 'movie' ? pick(d.format, FORMATS) : '',
+      rating: type === 'movie' ? pick(d.rating, RATINGS) : '', gameKind: type === 'game' ? pick(d.gameKind, GAME_KINDS) : '',
+      players: type === 'game' ? txt(d.players, 12) : '', ages: type === 'game' ? txt(d.ages, 8) : '', lent,
     },
   };
 }
@@ -289,3 +367,36 @@ export function contactsNamed(contacts, name) {
 export const wishList = (items) => items.filter((i) => i.data.wish).sort((a, b) => a.data.name.localeCompare(b.data.name));
 // "I bought it": off the Wish list and into her collection, bought today.
 export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
+
+// ---- Add many at once (Jen, Dec 2) ----
+// Jen sends Claude photos of her shelves; Claude reads the titles, looks each one up and sends a
+// list (JSON: [{ type, name, author, year, … }] or { items: [...] }). Pasted or picked as a file on
+// her phone or Jen's, it's checked here: each row cleaned like a typed item, and marked when she
+// already has it (the same ISBN or barcode, title and author, or a name close enough), so those
+// start unticked. { rows: [{ data, have: item | null }], skipped: n } or { error }.
+const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags'];
+export function readImport(text, items, today, { liveTagIds = [] } = {}) {
+  let list;
+  try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
+  if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
+  if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
+  if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
+  const rows = [], seen = [];
+  let skipped = 0;
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') { skipped++; continue; }
+    const d = { ...emptyItem(today) };
+    for (const k of IMPORT_FIELDS) if (raw[k] != null) d[k] = raw[k];
+    if (!d.name && raw.title) d.name = raw.title;
+    d.tags = Array.isArray(raw.tags) ? raw.tags.filter((t) => liveTagIds.includes(t)) : [];
+    if (d.isbn) { const k = codeKey(d.isbn); d.isbn = k && /^97[89]/.test(k) ? k : ''; }
+    if (d.barcode) d.barcode = codeKey(d.barcode);
+    const r = cleanCollItem(d, today);
+    if (r.error) { skipped++; continue; }
+    const have = alreadyHave([...items, ...seen], r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type)[0]?.item || null;
+    rows.push({ data: r.data, have });
+    seen.push({ id: 'import-' + rows.length, data: r.data });
+  }
+  if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
+  return { rows, skipped };
+}

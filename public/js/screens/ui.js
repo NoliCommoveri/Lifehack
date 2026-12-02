@@ -20,7 +20,6 @@ import { BAD_INVITE } from './setup.js';
 import { helperBarHtml } from './settings.js';
 import { t12 } from './today.js';
 export const root = document.getElementById('app');
-export const LOCK_AFTER_MS = 5 * 60 * 1000;
 export const st = { screen: 'loading', pin: '', pinFirst: '', msg: '', recoveryText: '', settings: null, key: null, busy: false, lockPin: false };
 export const ST_START = { ...st }; // as the app opens: locking goes back to this (lockNow)
 

@@ -631,7 +631,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.46.0';
+const APP_VERSION = '0.47.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4371,9 +4371,15 @@ function isoDuration(s) {
 //                           forWho: tagId | '', price: number | null, note, author, isbn, barcode,
 //                           given: { to: tagId | '', on: date } | null, year, pages,
 //                           lookup: 'pending' | '' (saved by its ISBN with no signal; the title fills in later),
-//                           wish: true when it's on her Wish list (looking for it, not bought yet; no Bought) }
+//                           wish: true when it's on her Wish list (looking for it, not bought yet; no Bought),
+//                           Books, Movies and Games (Jen, Dec 2): type: 'book' | 'movie' | 'game' | '',
+//                           publisher (a movie's studio), minutes (running time, play time), series, volume
+//                           (a game's series is "Expansion of"), category (comma separated), summary,
+//                           format, rating (movies), gameKind, players, ages (games),
+//                           lent: { to: tagId | '', on: date } | null (Lent to, all three) }
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
-//   'collection_buckets'  { name, kind: 'plain' | 'kit', tags: [tagId], notDoneOnly, hideGiven, color, order }
+//   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
+//                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
 // bucket it fits and changing it once changes it everywhere. A merged tag is kept as a pointer, so
 // an item another phone saved with the old tag still counts under the new one.
@@ -4387,9 +4393,65 @@ const STARTING_TAGS = [
   ['ctag-book', 'Book'], ['ctag-book-nook', 'Book Nook'], ['ctag-toy', 'Toy'], ['ctag-electronic', 'Electronic'],
   ['ctag-plushy', 'Plushy'], ['ctag-dinosaur', 'Dinosaur'], ['ctag-minecraft', 'Minecraft'], ['ctag-gift', 'Gift'],
 ].map(([id, name]) => ({ id, data: { name, kind: 'plain' } }));
+// Books, Movies and Games (Jen, Dec 2): one bucket each, added once to every collection (a
+// Books bucket she already made becomes the Books kind). Fixed ids, so two phones agree.
+const TYPE_BUCKETS = [
+  { id: 'cbucket-books', data: { name: 'Books', kind: 'book', tags: ['ctag-book'], notDoneOnly: false, hideGiven: false, color: 't-yellow' } },
+  { id: 'cbucket-movies', data: { name: 'Movies', kind: 'movie', tags: [], notDoneOnly: false, hideGiven: false, color: 't-teal' } },
+  { id: 'cbucket-games', data: { name: 'Games', kind: 'game', tags: [], notDoneOnly: false, hideGiven: false, color: 't-green' } },
+];
+// What adding them changes: [{ id, data }] to save (new buckets, or her Books bucket turned into the Books kind).
+function typeBucketChanges(buckets, liveTagIds) {
+  const out = [];
+  let order = buckets.length;
+  for (const t of TYPE_BUCKETS) {
+    if (buckets.some((b) => b.id === t.id || b.data.kind === t.data.kind)) continue;
+    const same = buckets.find((b) => b.data.kind === 'plain' && plain(b.data.name) === plain(t.data.name));
+    if (same) { out.push({ id: same.id, data: { ...same.data, kind: t.data.kind } }); continue; }
+    out.push({ id: t.id, data: { ...t.data, tags: t.data.tags.filter((x) => liveTagIds.includes(x)), order: order++ } });
+  }
+  return out;
+}
 const STARTING_BUCKETS = [
   { id: 'cbucket-book-nooks', data: { name: 'Book Nooks', kind: 'kit', tags: ['ctag-book-nook'], notDoneOnly: false, color: 't-purple', order: 0 } },
 ];
+
+// ---- Books, Movies and Games (Jen, Dec 2) ----
+// Each type's words. Only the name is needed; her form shows `basics`, and the rest are under More
+// details, which Claude's import or the book lookup fill in (Jen: "she probably won't know").
+// The same kind of detail is on the same line for all three: Publisher / Studio / Publisher,
+// Pages / Running time / Play time.
+const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'], ['', 'Something else']];
+const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games']];
+const FORMATS = ['DVD', 'Blu-ray', '4K', 'VHS'];
+const RATINGS = ['G', 'PG', 'PG-13', 'R', 'Not rated'];
+const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Other'];
+const TYPE_WORDS = {
+  book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
+  movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
+  game: { name: 'Title', maker: 'Designer', photo: 'Box photo', category: 'Category', company: 'Publisher', length: 'Play time (minutes)', series: 'Expansion of', volume: '', code: 'Barcode', example: 'For example Ticket to Ride' },
+};
+// An item's type: its own, or Book for one saved by its ISBN before types existed.
+const itemType = (d) => (['book', 'movie', 'game'].includes(d?.type) ? d.type : d?.isbn ? 'book' : '');
+// The short line under a typed item's name: "R. J. Palacio · 2012", "DVD · 1987", "Board · 2–5 players".
+function detailLine(d) {
+  const t = itemType(d);
+  if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
+  if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
+  if (t === 'game') return [d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  return '';
+}
+// Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
+function pastCategories(items, type) {
+  const n = new Map();
+  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) n.set(k, (n.get(k) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+}
+// Adds or takes off one category in a comma-separated list.
+function toggleCategory(list, k) {
+  const have = String(list || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return (have.some((x) => x.toLowerCase() === k.toLowerCase()) ? have.filter((x) => x.toLowerCase() !== k.toLowerCase()) : [...have, k]).join(', ');
+}
 
 // ---- words ----
 // Lower case, no accents, punctuation as spaces, one space between words.
@@ -4468,7 +4530,7 @@ function mergeTag(tags, buckets, from, into) {
 // screen can ask for one. { items: [{ id, data }], buckets: [{ id, data }], empty: [bucket ids] }
 function dropTag(items, buckets, tags, id) {
   const gone = (x) => tagRoot(tags, x) === id;
-  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id || (i.data.given?.to && gone(i.data.given.to))).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho, given: i.data.given && gone(i.data.given.to) ? { ...i.data.given, to: '' } : i.data.given ?? null } }));
+  const outItems = items.filter((i) => (i.data.tags || []).some(gone) || i.data.forWho === id || (i.data.given?.to && gone(i.data.given.to)) || (i.data.lent?.to && gone(i.data.lent.to))).map((i) => ({ id: i.id, data: { ...i.data, tags: (i.data.tags || []).filter((x) => !gone(x)), forWho: i.data.forWho === id ? '' : i.data.forWho, given: i.data.given && gone(i.data.given.to) ? { ...i.data.given, to: '' } : i.data.given ?? null, lent: i.data.lent && gone(i.data.lent.to) ? { ...i.data.lent, to: '' } : i.data.lent ?? null } }));
   const outBuckets = buckets.filter((b) => b.data.tags.some(gone)).map((b) => ({ id: b.id, data: { ...b.data, tags: b.data.tags.filter((x) => !gone(x)) } }));
   return { items: outItems, buckets: outBuckets, empty: outBuckets.filter((b) => !b.data.tags.length).map((b) => b.id) };
 }
@@ -4476,6 +4538,7 @@ function dropTag(items, buckets, tags, id) {
 // ---- buckets ----
 const sortBuckets = (list) => [...list].sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.data.name.localeCompare(b.data.name));
 function inBucket(item, bucket, tags) {
+  if (['book', 'movie', 'game'].includes(bucket.data.kind) && itemType(item.data) === bucket.data.kind) return true;
   const mine = new Set(itemTagIds(item, tags));
   return bucket.data.tags.some((id) => mine.has(tagRoot(tags, id)));
 }
@@ -4495,15 +4558,16 @@ function cleanBucket(d, others = []) {
   if (!name) return { error: 'Type a name for the bucket first, like Book Nooks.' };
   if (others.some((o) => o.data.name.toLowerCase() === name.toLowerCase())) return { error: `You already have ${name}.` };
   const tags = [...new Set(d.tags || [])];
-  if (!tags.length) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
-  return { data: { name, kind: d.kind === 'kit' ? 'kit' : 'plain', tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
+  const kind = BUCKET_KINDS.some(([k]) => k === d.kind) ? d.kind : 'plain', typed = ['book', 'movie', 'game'].includes(kind);
+  if (!tags.length && !typed) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
+  return { data: { name, kind, tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
 }
 
 // ---- search ----
 // Everything she can search an item by: name, author, its tags' names, Purchased from, note.
 function hay(item, tags, contacts) {
   const d = item.data;
-  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note].filter(Boolean).join(' '));
+  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
 }
 // Items that have every word she typed somewhere (accents and case ignored). Ones whose name has
 // a word starting with what she typed come first, then the rest; each group by name.
@@ -4537,7 +4601,8 @@ function alreadyHave(items, cand, exceptId = null) {
 
 // ---- an item ----
 function emptyItem(today, tags = []) {
-  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false };
+  return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
+    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -4559,6 +4624,15 @@ function cleanCollItem(d, today) {
     if (on > today) return { error: 'The day she gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
   }
+  let lent = null;
+  if (d.lent && !wish && !d.given) {
+    const on = isDay(d.lent.on) ? d.lent.on : today;
+    if (on > today) return { error: 'The day she lent it can’t be after today.' };
+    lent = { to: String(d.lent.to || ''), on };
+  }
+  const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';
+  const txt = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const pick = (v, list) => (list.includes(v) ? v : '');
   const preview = typeof d.preview === 'string' && d.preview.startsWith('data:image/') && d.preview.length <= 24000 ? d.preview : '';
   return {
     data: {
@@ -4568,6 +4642,10 @@ function cleanCollItem(d, today) {
       forWho: d.forWho || '', price: price == null ? null : Math.round(price * 100) / 100, note: String(d.note || '').trim().slice(0, 500),
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
       given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '', wish,
+      type, publisher: txt(d.publisher, 80), minutes: num(d.minutes, 6000), series: txt(d.series, 80), volume: txt(d.volume, 10),
+      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format: type === 'movie' ? pick(d.format, FORMATS) : '',
+      rating: type === 'movie' ? pick(d.rating, RATINGS) : '', gameKind: type === 'game' ? pick(d.gameKind, GAME_KINDS) : '',
+      players: type === 'game' ? txt(d.players, 12) : '', ages: type === 'game' ? txt(d.ages, 8) : '', lent,
     },
   };
 }
@@ -4653,6 +4731,39 @@ function contactsNamed(contacts, name) {
 const wishList = (items) => items.filter((i) => i.data.wish).sort((a, b) => a.data.name.localeCompare(b.data.name));
 // "I bought it": off the Wish list and into her collection, bought today.
 const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
+
+// ---- Add many at once (Jen, Dec 2) ----
+// Jen sends Claude photos of her shelves; Claude reads the titles, looks each one up and sends a
+// list (JSON: [{ type, name, author, year, … }] or { items: [...] }). Pasted or picked as a file on
+// her phone or Jen's, it's checked here: each row cleaned like a typed item, and marked when she
+// already has it (the same ISBN or barcode, title and author, or a name close enough), so those
+// start unticked. { rows: [{ data, have: item | null }], skipped: n } or { error }.
+const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags'];
+function readImport(text, items, today, { liveTagIds = [] } = {}) {
+  let list;
+  try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
+  if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
+  if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
+  if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
+  const rows = [], seen = [];
+  let skipped = 0;
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') { skipped++; continue; }
+    const d = { ...emptyItem(today) };
+    for (const k of IMPORT_FIELDS) if (raw[k] != null) d[k] = raw[k];
+    if (!d.name && raw.title) d.name = raw.title;
+    d.tags = Array.isArray(raw.tags) ? raw.tags.filter((t) => liveTagIds.includes(t)) : [];
+    if (d.isbn) { const k = codeKey(d.isbn); d.isbn = k && /^97[89]/.test(k) ? k : ''; }
+    if (d.barcode) d.barcode = codeKey(d.barcode);
+    const r = cleanCollItem(d, today);
+    if (r.error) { skipped++; continue; }
+    const have = alreadyHave([...items, ...seen], r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type)[0]?.item || null;
+    rows.push({ data: r.data, have });
+    seen.push({ id: 'import-' + rows.length, data: r.data });
+  }
+  if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
+  return { rows, skipped };
+}
 
 // ---- js/core/car.js ----
 // Her car (Phase 12, session C1, docs/CAR-AND-PURCHASES-PLAN.md): the car's details, service she
@@ -5232,6 +5343,37 @@ function flPushes(time, today, timeZone, now = Date.now(), days = 30) {
   return out;
 }
 
+// ---- js/core/leaving.js ----
+// Leaving a screen or the app (Jen, Dec 2): her phone's Back button, and how long Lifehack stays
+// open after she leaves it. Shared by the app and the prototype, so both behave the same.
+
+// ---------- Back ----------
+// Her phone's Back button goes back a screen inside Lifehack, as the arrow at the top does:
+// partway through Add, the step before (what she typed is kept); on a screen with the arrow, where
+// the arrow goes; on Calendar, Health, More or Add's first step, Today. On Today it does nothing,
+// so Lifehack never closes by accident (Jen, Dec 2). A screen with no menu (the recovery sheet,
+// the setup questions) stays as it is. Returns the button to tap, or null for "stay".
+function backTap(rootEl, screen) {
+  if (screen === 'today') return null;
+  return rootEl.querySelector('[data-act="addBack"]')
+    || rootEl.querySelector('header.bar [aria-label="Back"]')
+    || rootEl.querySelector('nav.menu button'); // Today is the menu's first button
+}
+
+// ---------- Lock Lifehack after ----------
+// How long Lifehack stays open after she leaves it (switches app, turns the screen off, or the
+// phone closes it in the background). A choice for each phone, in Settings. "End of the day" locks
+// once the date changes in her time zone.
+const LOCK_CHOICES = [[5, '5 min'], [30, '30 min'], [60, '1 hour'], [240, '4 hours'], ['day', 'End of the day']];
+const LOCK_DEFAULT = 60;
+const lockChoice = (v) => (LOCK_CHOICES.some(([c]) => c === v) ? v : LOCK_DEFAULT);
+// Has she been away long enough that it locks? `leftAt` (ms) and `leftDay` (her date) say when she left.
+function lockDue({ after, leftAt, leftDay, now, today }) {
+  after = lockChoice(after);
+  if (after === 'day') return today !== leftDay;
+  return now - leftAt > after * 60 * 1000;
+}
+
 // ---- js/icons.js ----
 // Line icons (24×24, stroke = currentColor). Decorative: always next to a text label.
 const P = {
@@ -5260,6 +5402,8 @@ const P = {
   tithe: '<path d="M12 21V11"/><path d="M12 11c0-3 2-5 5-5 0 3-2 5-5 5zM12 14c0-3-2-5-5-5 0 3 2 5 5 5z"/>',
   car: '<path d="M5 16V12l2-5h10l2 5v4"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/><path d="M5 12h14"/>',
   washer: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M7 5h.01M10 5h.01"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>',
   box: '<path d="M3 8l9-5 9 5-9 5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
@@ -7879,6 +8023,144 @@ function wcInput(e, io) {
   return false;
 }
 
+// ---- js/screens/collview.js ----
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
+// My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
+// and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
+// "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
+// (built in by prototype/build.mjs), so the two always show the same thing.
+// Only the title is needed. Her form shows each type's few basics; everything else is under a
+// folded More details that Claude's list or the book lookup fill in.
+
+const escV = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fieldV = (label, key, value, extra = '') => `<label class="stack"><span class="label">${escV(label)}</span><input class="input" data-itf="${key}" value="${escV(value ?? '')}" autocomplete="off"${extra}></label>`;
+const chipsV = (act, list, now) => `<div class="chips">${list.map((v) => `<button class="chip" data-act="${act}" data-v="${escV(v)}" aria-pressed="${now === v}">${escV(v)}</button>`).join('')}</div>`;
+
+// What is it? Book, Movie, Game or Something else.
+function cvTypeHtml(d) {
+  const t = ccol.itemType(d);
+  return `<section class="card stack"><p class="label" style="margin:0">What is it?</p><div class="chips">${ccol.ITEM_TYPES.map(([v, w]) => `<button class="chip" data-act="cType" data-v="${v}" aria-pressed="${t === v}">${escV(w)}</button>`).join('')}</div></section>`;
+}
+// The name box's label and example for her item's type.
+const cvNameLabel = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].name : 'Name');
+const cvNameExample = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].example : 'For example Raptor Roar');
+// The photo boxes: a book or movie has a cover, a game a box photo; everything else keeps both.
+const cvPhotoSlots = (d) => (ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
+
+// Category (Genre for movies): typed, with the ones she's used before to tap.
+function categoryV(d, past) {
+  const w = ccol.TYPE_WORDS[ccol.itemType(d)];
+  const have = String(d.category || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const sug = past.slice(0, 8);
+  return `<label class="stack"><span class="label">${w.category} (optional)</span><input class="input" data-itf="category" value="${escV(d.category)}" placeholder="${ccol.itemType(d) === 'movie' ? 'For example Comedy' : 'For example Mystery'}" autocomplete="off"></label>
+    ${sug.length ? `<div class="chips">${sug.map((k) => `<button class="chip" data-act="cCat" data-v="${escV(k)}" aria-pressed="${have.includes(k.toLowerCase())}">${escV(k)}</button>`).join('')}</div>` : ''}`;
+}
+// Each type's basics, under the name. `past`: her categories for this type (pastCategories).
+function cvBasicsHtml(d, past = []) {
+  const t = ccol.itemType(d);
+  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}${categoryV(d, past)}`;
+  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}</section>${categoryV(d, past)}`;
+  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}</section>
+    ${fieldV('Players (optional)', 'players', d.players, ' placeholder="For example 2 to 6" maxlength="12"')}`;
+  return '';
+}
+// More details, folded: what she probably won't know (Jen, Dec 2). The strip lists what's filled in.
+function cvMoreHtml(d, open) {
+  const t = ccol.itemType(d);
+  if (!t) return '';
+  const w = ccol.TYPE_WORDS[t];
+  const filled = [[w.maker, t !== 'book' && d.author], [w.series, d.series], [w.company, d.publisher], ['Year', d.year], [w.length.replace(/ \(minutes\)/, ''), t === 'book' ? d.pages : d.minutes], ['Rating', d.rating], ['Ages', d.ages], [w.code, t === 'book' ? d.isbn : d.barcode], ['Summary', d.summary]].filter(([, v]) => v).map(([k]) => k);
+  const strip = `<button class="foldrow" data-act="cDetails" aria-expanded="${!!open}"><span><strong>More details</strong> <span class="muted small">${filled.length ? escV(filled.join(', ')) : 'All optional'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
+  if (!open) return strip;
+  const num = ' inputmode="numeric"';
+  const series = w.volume ? `<div class="row" style="flex-wrap:nowrap"><div style="flex:3">${fieldV(w.series, 'series', d.series)}</div><div style="flex:1">${fieldV(w.volume, 'volume', d.volume, ' maxlength="10"')}</div></div>` : fieldV(w.series, 'series', d.series, ' placeholder="The game it adds to"');
+  const code = t === 'book' ? fieldV('ISBN', 'isbn', d.isbn, num) : fieldV('Barcode', 'barcode', d.barcode, num);
+  return `${strip}<section class="card stack">
+    ${t !== 'book' ? fieldV(w.maker, 'author', d.author) : ''}${series}
+    ${fieldV(w.company, 'publisher', d.publisher)}
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1">${fieldV(t === 'book' ? 'Published' : 'Year', 'year', d.year, num + ' placeholder="For example 1987"')}</div><div style="flex:1">${fieldV(w.length, t === 'book' ? 'pages' : 'minutes', t === 'book' ? d.pages : d.minutes, num)}</div></div>
+    ${t === 'movie' ? `<p class="label" style="margin:0">Rating</p>${chipsV('cRating', ccol.RATINGS, d.rating)}` : ''}
+    ${t === 'game' ? fieldV('Ages', 'ages', d.ages, ' placeholder="For example 8+" maxlength="8"') : ''}
+    ${code}
+    <label class="stack"><span class="label">Summary</span><textarea class="input" data-itf="summary" rows="3" maxlength="1500">${escV(d.summary)}</textarea></label></section>`;
+}
+
+// Lent to (all three types, and anything else): who has it and since when. `people`: her person
+// tags [{ id, name }]. Not on a Wish list item or one she gave away.
+function cvLentHtml(d, people, todayIso) {
+  if (d.wish || d.given) return '';
+  const l = d.lent;
+  return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
+    ${l ? `<span class="label">Lent to</span><div class="chips">${people.map((p) => `<button class="chip" data-act="cLentTo" data-v="${escV(p.id)}" aria-pressed="${l.to === p.id}">${escV(p.name)}</button>`).join('')}<button class="chip" data-act="cLentTo" data-v="" aria-pressed="${!l.to}">Someone else</button></div>
+    <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
+    <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
+}
+// "Lent to Cousin Beth 12/02" (the year only when it isn't this year).
+function cvLentText(l, nameOf, year) {
+  const [y, m, dd] = String(l.on || '').split('-');
+  return `Lent${l.to ? ` to ${nameOf(l.to)}` : ''}${y ? ` ${m}/${dd}${y === year ? '' : '/' + y}` : ''}`;
+}
+// The picture an item without a photo shows: a book, a film, dice, or a box.
+const cvIconName = (d) => ({ book: 'book', movie: 'film', game: 'dice' })[ccol.itemType(d)] || 'box';
+// A bucket's tile icon.
+const cvBucketIcon = (kind) => ({ kit: 'box', book: 'book', movie: 'film', game: 'dice' })[kind] || 'tag';
+// What kind of bucket? Plain, Kit, Books, Movies or Games, and what each one shows.
+function cvBucketKindHtml(d) {
+  const words = { plain: 'Anything with its tags shows here.', kit: 'Kits have Done, a finished photo and an in the box photo.', book: 'Every book shows here, and anything with its tags.', movie: 'Every movie shows here, and anything with its tags.', game: 'Every game shows here, and anything with its tags.' };
+  const k = ccol.BUCKET_KINDS.some(([v]) => v === d.kind) ? d.kind : 'plain';
+  return `<div class="chips">${ccol.BUCKET_KINDS.map(([v, w]) => `<button class="chip" data-act="cbKind" data-v="${v}" aria-pressed="${k === v}">${escV(w)}</button>`).join('')}</div>
+      <span class="muted small">${words[k]}</span>`;
+}
+// The list row's extras: the type's short line and the Lent tag.
+const cvRowLine = (d) => { const l = ccol.detailLine(d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
+const cvLentTag = (d, nameOf, year) => (d.lent ? `<span class="ctag todo">${escV(cvLentText(d.lent, nameOf, year))}</span>` : '');
+// The print page's lines for a typed item (only what's filled in).
+function cvPrintLines(d) {
+  const t = ccol.itemType(d);
+  if (!t) return '';
+  const w = ccol.TYPE_WORDS[t], line = (k, v) => (v ? `<div><strong>${escV(k)}:</strong> ${escV(v)}</div>` : '');
+  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line('Format', d.format) + line('Kind', d.gameKind)
+    + line('Players', d.players) + line(w.company, d.publisher) + line('Year', d.year) + line(w.length.replace(/ \(minutes\)/, ''), t === 'book' ? (d.pages ? `${d.pages}` : '') : d.minutes ? `${d.minutes} min` : '')
+    + line('Rating', d.rating) + line('Ages', d.ages) + line(w.code, t === 'book' ? d.isbn : d.barcode);
+}
+
+// ---------- Add many at once (Jen, Dec 2) ----------
+// imp: { text, rows: [{ data, have, on }], skipped, error, done } · canAdd: this phone can make changes.
+function cvImportHtml(imp, canAdd) {
+  const i = imp || {};
+  if (!i.rows) {
+    return `<main class="screen">
+    <p style="margin:0">Paste the list Claude made from the photos of your shelves, or pick the file Claude sent.</p>
+    <label class="stack"><span class="label">The list from Claude</span><textarea id="cImportText" class="input" rows="6" placeholder="Paste it here" autocomplete="off">${escV(i.text || '')}</textarea></label>
+    ${i.error ? `<p class="bad" role="alert">${escV(i.error)}</p>` : ''}
+    <button class="btn main" data-act="cImportCheck">Check the list</button>
+    <label class="btn2" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Or pick the file<input id="cImportFile" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label>
+    <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
+    <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
+  }
+  const on = i.rows.filter((r) => r.on).length;
+  return `<main class="screen">
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
+    <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
+}
+
+// ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
+// When a scan finds nothing: she can find it by name, and the barcode is saved on the one she picks,
+// so the next scan finds it. `found`: items matching what she typed.
+function cvScanFindHtml(typed, found, canKeep) {
+  return `<section class="card stack"><p class="label" style="margin:0">Is it one you already have?</p><span class="muted small">Find it by name, and Lifehack saves this barcode on it, so the next scan finds it.</span>
+    <input id="cScanFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed || '')}">
+    <div id="cScanFound">${cvScanFoundHtml(typed, found, canKeep)}</div></section>`;
+}
+function cvScanFoundHtml(typed, found, canKeep) {
+  if (!String(typed || '').trim()) return '';
+  if (!found.length) return '<p class="muted small" style="margin:0">Nothing in your collection has that name.</p>';
+  return found.slice(0, 6).map((r) => `<div class="kv"><span>${escV(r.data.name)}${ccol.detailLine(r.data) ? `<div class="muted small">${escV(ccol.detailLine(r.data))}</div>` : ''}</span>${canKeep ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">This one</button>` : ''}</div>`).join('');
+}
+
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
   // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): what her phone does with a
@@ -8412,11 +8694,11 @@ const TYPES = [
   { name: 'Errand', ic: 'cart', tint: 't-green', reasons: ['Pickup', 'Mail', 'Drop off'] },
   { name: 'Family', ic: 'gift', tint: 't-purple', reasons: ['Visit', 'Call', 'Dinner'] },
   { name: 'Dessert delivered', ic: 'cake', tint: 't-purple', reasons: null },
-  { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null },
+  { name: 'Birthday', ic: 'gift', tint: 't-yellow', reasons: null, act: 'addBirthday' },
   { name: 'Reminder', ic: 'bell', tint: 't-green', reasons: null }, // things at home she types once: Trash day, Call Beth
-  { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null }, // My Collection (session 4)
-  { name: 'Car service', ic: 'car', tint: 't-green', reasons: null }, // Car (session C1)
-  { name: 'Big purchase', ic: 'washer', tint: 't-yellow', reasons: null }, // Big purchases (session C2)
+  { name: 'Something I bought', ic: 'box', tint: 't-teal', reasons: null, act: 'cNew' }, // My Collection (session 4)
+  { name: 'Car service', ic: 'car', tint: 't-green', reasons: null, act: 'carAddService' }, // Car (session C1)
+  { name: 'Big purchase', ic: 'washer', tint: 't-yellow', reasons: null, act: 'buyAdd' }, // Big purchases (session C2)
 ];
 // Bible study: the books, chapters and next-chapter rule are the app's own (js/core/bible.js, built in).
 const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1);
@@ -8448,6 +8730,7 @@ const st = {
   // The install (Fix 16, 18): a new version waiting on Today, and Add to home screen.
   updateReady: true, onHome: false, installLater: false,
   screen: 'lock', locked: true,
+  lockAfter: LOCK_DEFAULT, // Settings → Lock Lifehack after (Jen, Dec 2)
   events: [
     { id: 'e1', date: '2026-12-08', time: '10:30', who: 'Dr. Patel', reason: 'Checkup', note: 'Bring my med list. Ask about my knee.', remind: '2 hours before', exp: [] },
     { id: 'e2', date: '2026-12-10', time: '09:00', who: 'Bug Busters', reason: 'Quarterly spray', repeat: 'Every 3 months', exp: [] },
@@ -9275,7 +9558,7 @@ S.add = () => {
   let body = '';
   const back = a.step > 0 && a.step < 5 ? `<button class="btn2" data-act="addBack">Back</button>` : '';
   if (a.step === 0) {
-    body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="addType" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
+    body = `<div class="typetiles">${TYPES.map((t) => `<button class="tile ${t.tint}" data-act="${t.act || 'addType'}" data-t="${esc(t.name)}">${icon(t.ic, 32)}${esc(t.name)}</button>`).join('')}</div>`;
   } else if (a.step === 1) {
     if (a.type === 'Reminder') {
       body = `<label class="stack"><span class="label">What is it?</span><input id="ownTitle" class="input" value="${esc(a.title || '')}" placeholder="Trash day, Call Beth…"></label>
@@ -11425,8 +11708,9 @@ Object.assign(st, {
   cTags: [...STARTING_TAGS.map((t) => ({ id: t.id, data: { ...t.data } })), { id: 'ctag-beth', data: { name: 'Cousin Beth', kind: 'person', contactId: 'c:Cousin Beth' } }],
   cBuckets: [...STARTING_BUCKETS.map((b) => ({ id: b.id, data: { ...b.data, tags: [...b.data.tags] } })),
     { id: 'cb-dinos', data: { name: 'Dinosaurs', kind: 'plain', tags: ['ctag-dinosaur'], notDoneOnly: false, color: 't-green', order: 1 } },
-    { id: 'cb-books', data: { name: 'Books', kind: 'plain', tags: ['ctag-book'], notDoneOnly: false, color: 't-yellow', order: 2 } },
-    { id: 'cb-beth', data: { name: 'Gifts for Cousin Beth', kind: 'plain', tags: ['ctag-beth'], notDoneOnly: false, color: 't-teal', order: 3 } }],
+    { id: 'cb-beth', data: { name: 'Gifts for Cousin Beth', kind: 'plain', tags: ['ctag-beth'], notDoneOnly: false, color: 't-teal', order: 2 } },
+    // Books, Movies and Games (Jen, Dec 2): added once to every collection, as the app.
+    ...TYPE_BUCKETS.map((b, n) => ({ id: b.id, data: { ...b.data, tags: [...b.data.tags], order: 3 + n } }))],
   cItems: [
     { id: 'ci1', data: { ...emptyItem('2026-03-12'), name: 'Sunny Town Book Nook', tags: ['ctag-book-nook'], from: 'Hobby Lobby', barcode: '0036000291452', done: '2026-05-02', price: 39.99, preview: samplePic('ST', 40), photos: { finished: { id: 's1', kind: 'photo' }, box: { id: 's2', kind: 'photo' } } } },
     { id: 'ci2', data: { ...emptyItem('2026-10-18'), name: 'Magic Bookstore', tags: ['ctag-book-nook'], from: 'Amazon', preview: samplePic('MB', 270), photos: { finished: null, box: { id: 's3', kind: 'photo' } } } },
@@ -11435,7 +11719,9 @@ Object.assign(st, {
     { id: 'ci6', data: { ...emptyItem('2026-06-14'), name: 'Dino Dig Kit', tags: ['ctag-dinosaur', 'ctag-toy', 'ctag-beth'], from: 'Walmart', given: { to: 'ctag-beth', on: '2026-07-04' }, preview: samplePic('DD', 90), photos: { finished: null, box: { id: 's7', kind: 'photo' } } } },
     { id: 'ci7', data: { ...emptyItem(''), wish: true, name: 'Enchanted Library Book Nook', tags: ['ctag-book-nook'], from: 'Hobby Lobby or Amazon', note: 'The one with the green lamp' } },
     { id: 'ci8', data: { ...emptyItem(''), wish: true, name: 'Minecraft Creeper plushy', tags: ['ctag-minecraft', 'ctag-plushy', 'ctag-beth'], forWho: 'ctag-beth' } },
-    { id: 'ci5', data: { ...emptyItem('2026-08-30'), name: 'Wonder', author: 'R. J. Palacio', isbn: '9780375869020', year: 2012, pages: 320, tags: ['ctag-book'], from: 'Books-A-Million', preview: samplePic('W', 200), photos: { finished: null, box: { id: 's6', kind: 'photo' } } } },
+    { id: 'ci5', data: { ...emptyItem('2026-08-30'), type: 'book', name: 'Wonder', author: 'R. J. Palacio', isbn: '9780375869020', year: 2012, pages: 320, category: 'Family', publisher: 'Knopf', tags: ['ctag-book'], from: 'Books-A-Million', preview: samplePic('W', 200), photos: { finished: null, box: { id: 's6', kind: 'photo' } } } },
+    { id: 'ci9', data: { ...emptyItem('2025-12-20'), type: 'movie', name: 'The Princess Bride', format: 'DVD', year: 1987, rating: 'PG', minutes: 98, category: 'Comedy', barcode: '0794043478027', lent: { to: 'ctag-beth', on: '2026-11-15' } } },
+    { id: 'ci10', data: { ...emptyItem('2026-02-14'), type: 'game', name: 'Ticket to Ride', gameKind: 'Board', players: '2 to 5', ages: '8+', minutes: 60, publisher: 'Days of Wonder', from: 'Target' } },
   ],
   cSearch: '', cbSearch: '', cNotDone: false,
 });
@@ -11452,10 +11738,10 @@ const cGivenText = (g) => { const [y, m, dd] = String(g.on || '').split('-'); re
 // One row: its picture, name, tags, Bought · Purchased from, Done or Not done yet for kits, See photos.
 function cRow(r, back) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), has = d.photos?.finished || d.photos?.box;
-  const tags = itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '');
-  return `<div class="citem"><button class="open" data-act="cOpen" data-id="${r.id}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 28)}</span>`}
+  const tags = itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '') + cvLentTag(d, cTagName, TODAY.slice(0, 4));
+  return `<div class="citem"><button class="open" data-act="cOpen" data-id="${r.id}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 28)}</span>`}
     <span class="what"><span class="name">${esc(d.name)}</span>${tags ? `<span class="ctags">${tags}${kit ? `<span class="ctag ${d.done ? '' : 'todo'}">${d.done ? 'Done' : 'Not done yet'}</span>` : ''}</span>` : ''}
-      <span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
+      ${cvRowLine(d)}<span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
     ${d.wish ? `<button class="btn2" data-act="cBought" data-id="${r.id}">${icon('check', 20)} I bought it</button>` : ''}
     ${has ? `<button class="btn2" data-act="cPhotos" data-id="${r.id}" data-back="${back}">${icon('camera', 20)} See photos</button>` : ''}</div>`;
 }
@@ -11467,12 +11753,13 @@ const cFound = () => {
 };
 S.coll = () => {
   const tiles = sortBuckets(st.cBuckets).map((b) => { const n = bucketItems(st.cItems, b, st.cTags, { notDone: false }).length, todo = b.data.kind === 'kit' ? bucketItems(st.cItems, b, st.cTags, { notDone: true }).length : 0;
-    return `<button class="tile ${b.data.color}" data-act="cBucket" data-id="${b.id}">${icon(b.data.kind === 'kit' ? 'box' : 'tag', 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`; }).join('');
+    return `<button class="tile ${b.data.color}" data-act="cBucket" data-id="${b.id}">${icon(cvBucketIcon(b.data.kind), 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`; }).join('');
   return shell('My Collection', 'box', `<main class="screen">
     <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch)}"><button class="btn2 scanbtn" data-act="cScan">${icon('camera', 22)} Scan</button></div>
     <div id="cFound">${cFound()}</div>
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
     <button class="btn main" data-act="cNew">${icon('plus', 24)} Add something</button>
+    <button class="btn2" data-act="cImport">${icon('list', 20)} Add many at once</button>
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
     <p class="muted small" style="margin:0">${st.cItems.filter((i) => !i.data.wish).length} thing${st.cItems.filter((i) => !i.data.wish).length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
   </main>`, 'more');
@@ -11485,7 +11772,7 @@ S.collBucket = () => {
     <div class="searchrow"><input id="cbSearch" class="input" type="search" placeholder="Search ${esc(b.data.name)}" aria-label="Search ${esc(b.data.name)}" autocomplete="off" value="${esc(st.cbSearch)}"></div>
     <button class="link" style="min-height:0;align-self:flex-start;padding:0" data-act="cEverything">Search everything</button>
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
-    <section class="card">${list.length ? list.map((r) => cRow(r, 'collBucket')).join('') : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
+    <section class="card" id="cbList">${list.length ? list.map((r) => cRow(r, 'collBucket')).join('') : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
@@ -11497,14 +11784,17 @@ S.collItem = () => {
   const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
+  const people = tags.filter((t) => t.data.kind === 'person').map((t) => ({ id: t.id, name: tagName(t, cContacts()) }));
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
     <div class="chips"><button class="chip" data-act="cWishSet" data-v="" aria-pressed="${!wish}">I bought it</button><button class="chip" data-act="cWishSet" data-v="1" aria-pressed="${wish}">On my Wish list</button></div>
-    <label class="stack"><span class="label">Name</span><input class="input" data-itf="name" value="${esc(d.name)}" placeholder="For example Raptor Roar" autocomplete="off"></label>
+    ${cvTypeHtml(d)}
+    <label class="stack"><span class="label">${cvNameLabel(d)}</span><input class="input" data-itf="name" value="${esc(d.name)}" placeholder="${cvNameExample(d)}" autocomplete="off" maxlength="${MAX_NAME}"></label>
     ${d.lookup === 'pending' ? `<section class="card note stack"><span>Saved by its number (${esc(d.isbn)}). The title fills in by itself when there's a signal.</span><button class="btn2" data-act="cLookNow">Look it up now</button></section>` : ''}
-    ${d.author || d.year || d.pages ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
-    <div class="cphotos">${photo('finished', 'Finished photo')}${photo('box', 'In the box photo')}</div>
+    ${!itemType(d) && (d.author || d.year || d.pages) ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
+    ${cvBasicsHtml(d, pastCategories(st.cItems, itemType(d)))}
+    <div class="cphotos">${cvPhotoSlots(d).map(([k, l]) => photo(k, l)).join('')}</div>
     ${wish ? '' : `<label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${TODAY}"></label>`}
-    <label class="stack"><span class="label">${wish ? 'Where to look (optional)' : 'Purchased from (optional)'}</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off"></label>
+    <label class="stack"><span class="label">${wish ? 'Where to look (optional)' : 'Purchased from (optional)'}</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off" maxlength="60"></label>
     ${stores.length ? `<div class="chips">${stores.map((s) => `<button class="chip" data-act="cFrom" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Tags</p><div class="chips">${tags.map((t) => `<button class="chip" data-act="cTagPick" data-id="${t.id}" aria-pressed="${d.tags.some((x) => tagRoot(st.cTags, x) === t.id)}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
       ${cNewTagHtml('item')}</section>
@@ -11514,10 +11804,12 @@ S.collItem = () => {
       ${d.given ? `<span class="label">Given to</span><div class="chips">${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cGivenTo" data-v="${t.id}" aria-pressed="${tagRoot(st.cTags, d.given.to) === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}<button class="chip" data-act="cGivenTo" data-v="" aria-pressed="${!d.given.to}">Someone else</button></div>
       <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${TODAY}"></label>
       <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
+    ${cvLentHtml(d, people, TODAY)}
+    ${cvMoreHtml(d, st.cDetails)}
     <button class="foldrow" data-act="cMore" aria-expanded="${!!st.cMore}"><span><strong>More</strong> <span class="muted small">For, Price, Note</span></span><span class="chev ${st.cMore ? 'up' : ''}">${icon('chevron')}</span></button>
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${t.id}" aria-pressed="${d.forWho === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
       <label class="stack"><span class="label">Price (optional)</span><input class="input" data-itf="price" inputmode="decimal" value="${esc(d.price ?? '')}" placeholder="For example 24.99"></label>
-      <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2">${esc(d.note)}</textarea></label></section>` : ''}
+      <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2" maxlength="500">${esc(d.note)}</textarea></label></section>` : ''}
     ${dup?.wish && !wish ? `<section class="card note stack"><strong>${esc(dup.name)} is on your Wish list. Did you find it?</strong>
       <div class="row"><button class="btn" data-act="cBought" data-id="${dup.id}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`
     : dup ? `<section class="card note stack"><strong>${esc(dup.name)} is ${dup.wish ? 'already on your Wish list' : `already in your collection (bought ${esc(cDay(dup.bought))})`}. Add another anyway?</strong>
@@ -11525,7 +11817,7 @@ S.collItem = () => {
     ${st.cMsg ? `<p class="bad" role="alert">${esc(st.cMsg)}</p>` : ''}
     <button class="btn main" data-act="cSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="cDelete">Delete</button>' : ''}
-    <button class="btn2" data-go="${d.back || 'coll'}">Cancel</button>
+    <button class="btn2" data-act="cCancel">Cancel</button>
   </main>`, d.back || 'coll');
 };
 // + New tag, typed inline, with her contacts' names suggested (Jen, Nov 30).
@@ -11552,13 +11844,12 @@ S.collPhotos = () => {
 S.collBucketEdit = () => {
   const d = st.cbDraft, tags = liveTags(st.cTags);
   return shell(d.id ? 'Change bucket' : 'New bucket', 'box', `<main class="screen">
-    <label class="stack"><span class="label">Name</span><input class="input" data-bkf="name" value="${esc(d.name)}" placeholder="For example Book Nooks" autocomplete="off"></label>
-    <section class="card stack"><p class="label" style="margin:0">What kind of bucket?</p><div class="chips"><button class="chip" data-act="cbKind" data-v="plain" aria-pressed="${d.kind !== 'kit'}">Plain</button><button class="chip" data-act="cbKind" data-v="kit" aria-pressed="${d.kind === 'kit'}">Kit</button></div>
-      <span class="muted small">${d.kind === 'kit' ? 'Kits have Done, a finished photo and an in the box photo.' : 'Anything with its tags shows here.'}</span>
+    <label class="stack"><span class="label">Name</span><input class="input" data-bkf="name" value="${esc(d.name)}" placeholder="For example Book Nooks" autocomplete="off" maxlength="30"></label>
+    <section class="card stack"><p class="label" style="margin:0">What kind of bucket?</p>${cvBucketKindHtml(d)}
       ${d.kind === 'kit' ? `<label class="row check"><input type="checkbox" data-act="cbNotDone" ${d.notDoneOnly ? 'checked' : ''}> <span>Show only the ones not done yet</span></label>` : ''}
       <label class="row check"><input type="checkbox" data-act="cbHideGiven" ${d.hideGiven ? 'checked' : ''}> <span>Hide the ones given away</span></label>
       <span class="muted small">Searching everything still finds them.</span></section>
-    <section class="card stack"><p class="label" style="margin:0">Shows everything tagged</p><div class="chips">${tags.map((t) => `<button class="chip" data-act="cbTag" data-id="${t.id}" aria-pressed="${d.tags.includes(t.id)}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>${cNewTagHtml('bucket')}</section>
+    <section class="card stack"><p class="label" style="margin:0">${['book', 'movie', 'game'].includes(d.kind) ? 'Also shows everything tagged (optional)' : 'Shows everything tagged'}</p><div class="chips">${tags.map((t) => `<button class="chip" data-act="cbTag" data-id="${t.id}" aria-pressed="${d.tags.includes(t.id)}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>${cNewTagHtml('bucket')}</section>
     <section class="card stack"><p class="label" style="margin:0">Color</p><div class="chips">${COLORS.map((c) => `<button class="chip ${c}" style="min-width:3.2rem" data-act="cbColor" data-v="${c}" aria-pressed="${d.color === c}" aria-label="${c.slice(2)}">${d.color === c ? icon('check', 20) : ''}</button>`).join('')}</div></section>
     ${d.id ? `<div class="row"><button class="btn2" data-act="cbMove" data-v="-1">Move earlier</button><button class="btn2" data-act="cbMove" data-v="1">Move later</button></div>` : ''}
     ${st.cMsg ? `<p class="bad" role="alert">${esc(st.cMsg)}</p>` : ''}
@@ -11595,9 +11886,9 @@ S.collPrint = () => {
 };
 function cPrintRow(r) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), line = (k, v) => (v ? `<div><strong>${k}:</strong> ${esc(v)}</div>` : '');
-  return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon('box', 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
+  return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
     ${line('Tags', itemTagIds(r, st.cTags).map(cTagName).join(', '))}${line('Bought', cDay(d.bought))}${line('Purchased from', d.from)}${kit ? line(d.done ? 'Completed' : 'Done', d.done ? (/^\d{4}-/.test(d.done) ? cDay(d.done) : 'Yes') : 'Not done yet') : ''}
-    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${line('Note', d.note)}</div></div>`;
+    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${itemType(d) ? cvPrintLines(d) : line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${d.lent ? `<div>${esc(cvLentText(d.lent, cTagName, TODAY.slice(0, 4)))}</div>` : ''}${line('Note', d.note)}</div></div>`;
 }
 // ---- Scan (session 5) ----
 // The prototype can't reach the book sites, so a few sample books stand in for the Worker's lookup.
@@ -11606,6 +11897,16 @@ const SAMPLE_BOOKS = {
   '9780545582889': { title: 'Harry Potter and the Sorcerer’s Stone', author: 'J. K. Rowling', year: 2013, pages: 309, cover: samplePic('HP', 350) },
   '9780375869020': { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, cover: samplePic('W', 200) },
 };
+// ---- Add many at once (Jen, Dec 2) ----
+// The prototype starts with a sample of the list Claude would send.
+const SAMPLE_IMPORT = JSON.stringify([
+  { type: 'book', name: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, isbn: '9780375869020' },
+  { type: 'book', name: 'Little House on the Prairie', author: 'Laura Ingalls Wilder', year: 1935, pages: 335, category: 'Classics', publisher: 'HarperCollins', isbn: '9780060264451' },
+  { type: 'movie', name: 'Anne of Green Gables', format: 'DVD', year: 1985, rating: 'G', minutes: 199, category: 'Family', publisher: 'Sullivan Entertainment' },
+  { type: 'game', name: 'Scrabble', gameKind: 'Board', players: '2 to 4', ages: '8+', minutes: 90, publisher: 'Hasbro' },
+], null, 1);
+S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
+
 // ---- Wish list (Jen, Nov 30) ----
 S.collWish = () => {
   const list = wishList(st.cItems);
@@ -11630,17 +11931,22 @@ S.collScan = () => {
   else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
   else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
   else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> No signal, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+  const findIt = ['book', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
   return shell('Scan', 'camera', `<main class="screen">
     ${out}
+    ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
-    <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back (on an iPhone, it opens the typing box).</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
+    <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
     <button class="btn2" data-go="coll">Back</button></main>`, 'coll');
 };
+// Scan's "Is it one you already have?" (Jen, Dec 2): what she typed, matched by name.
+const cScanFound = () => (String(st.cScanFind || '').trim() ? searchItems(st.cItems.filter((i) => !i.data.wish), st.cScanFind, { tags: st.cTags, contacts: cContacts() }) : []);
 function cCheckCode(raw, offline) {
+  st.cScanFind = '';
   const code = readCode(raw);
   if (code.error) { st.cScan = { ...(st.cScan || {}), typed: raw, error: code.error, status: '' }; return render(); }
   const s = st.cScan = { typed: raw, code, status: '', error: '' };
@@ -11675,7 +11981,7 @@ function cAddTag(name, contactId) {
   return id;
 }
 function collAct(act, d) {
-  const keep = () => { for (const el of document.querySelectorAll('[data-itf]')) { if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; } else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; } else st.cDraft[el.dataset.itf] = el.value; } };
+  const keep = () => { for (const el of document.querySelectorAll('[data-itf]')) { if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; } else if (el.dataset.itf === 'lentOn') { if (st.cDraft.lent) st.cDraft.lent.on = el.value; } else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; } else st.cDraft[el.dataset.itf] = el.value; } };
   const keepB = () => { for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
   switch (act) {
     case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; go('collBucket'); return true;
@@ -11684,16 +11990,43 @@ function collAct(act, d) {
     case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; go('collTags'); return true;
     case 'cNew': {
       const b = d.bucket ? st.cBuckets.find((x) => x.id === d.bucket) : null;
-      st.cDraft = { ...emptyItem(TODAY, b ? b.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : b ? 'collBucket' : 'coll', wish: !!d.wish };
-      st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; go('collItem'); return true;
+      st.cDraft = { ...emptyItem(TODAY, b ? b.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : b ? 'collBucket' : 'coll', wish: !!d.wish, type: ['book', 'movie', 'game'].includes(b?.data.kind) ? b.data.kind : '' };
+      st.cMsg = ''; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; go('collItem'); return true;
     }
-    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cTagNew = null; go('collItem'); return true; }
+    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
     case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
     case 'cTagPick': { keep(); const t = st.cDraft.tags, on = t.some((x) => tagRoot(st.cTags, x) === d.id); st.cDraft.tags = on ? t.filter((x) => tagRoot(st.cTags, x) !== d.id) : [...t, d.id]; render(); return true; }
     case 'cDone': keep(); st.cDraft.done = d.v ? (st.cDraft.done || TODAY) : ''; render(); return true;
     case 'cMore': keep(); st.cMore = !st.cMore; render(); return true;
+    case 'cCancel': { const back = st.cDraft?.back || 'coll'; st.cDraft = null; st.cDup = null; go(back); return true; } // as the app (its photos not saved go)
+    // Books, Movies and Games (Jen, Dec 2)
+    case 'cType': keep(); st.cDraft.type = d.v; render(); return true;
+    case 'cCat': keep(); st.cDraft.category = toggleCategory(st.cDraft.category, d.v); render(); return true;
+    case 'cFormat': keep(); st.cDraft.format = st.cDraft.format === d.v ? '' : d.v; render(); return true;
+    case 'cGameKind': keep(); st.cDraft.gameKind = st.cDraft.gameKind === d.v ? '' : d.v; render(); return true;
+    case 'cRating': keep(); st.cDraft.rating = st.cDraft.rating === d.v ? '' : d.v; render(); return true;
+    case 'cDetails': keep(); st.cDetails = !st.cDetails; render(); return true;
+    case 'cLent': keep(); st.cDraft.lent = d.v ? (st.cDraft.lent || { to: '', on: TODAY }) : null; render(); return true;
+    case 'cLentTo': keep(); if (st.cDraft.lent) st.cDraft.lent.to = d.v; render(); return true;
+    // Add many at once (Jen, Dec 2)
+    case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
+    case 'cImportCheck': {
+      const text = document.getElementById('cImportText')?.value ?? st.cImp.text;
+      const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
+      st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+      window.scrollTo(0, 0); render(); return true;
+    }
+    case 'cImportTick': st.cImp.rows[Number(d.n)].on = !st.cImp.rows[Number(d.n)].on; render(); return true;
+    case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
+    case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
+    case 'cImportAdd': {
+      const add = st.cImp.rows.filter((r) => r.on), ids = add.map((r, n) => { const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); return id; });
+      st.cImp = null; st.cSearch = '';
+      undoBar(`Added ${ids.length} thing${ids.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); });
+      go('coll'); return true;
+    }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;
     case 'cBought': {
@@ -11709,12 +12042,12 @@ function collAct(act, d) {
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
-      const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll' };
+      const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
       if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { Object.assign(x, { name: s.book.title, author: s.book.author, year: s.book.year, pages: s.book.pages, preview: s.book.cover }); x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
       else x.barcode = s.code.barcode;
       st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
-    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode, year: r.data.year || s.book?.year || null, pages: r.data.pages || s.book?.pages || null }); s.noCode = s.noCode.filter((y) => y.id !== r.id); undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
+    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode, year: r.data.year || s.book?.year || null, pages: r.data.pages || s.book?.pages || null }); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
     case 'cGift': {
       const name = d.contact.replace(/^c:/, ''), t = personTag(st.cTags, d.contact)?.id || cAddTag(name, d.contact);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
@@ -11876,6 +12209,8 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <section class="card stack"><p class="label">Home screen</p>${st.onHome ? '<div>Lifehack is on your home screen.</div><p class="small muted">It opens from there with one tap, even with no signal.</p>' : '<button class="btn2" data-act="installApp">Add to home screen</button><p class="small muted">Then Lifehack opens with one tap, even with no signal. (If Chrome doesn\'t offer it, this says: In Chrome, tap the three dots at the top right, then Add to home screen.)</p>'}</section>
   <section class="card stack"><p class="label">Data use</p><div class="line"><span>December so far</span><strong>About 180 KB</strong></div><div class="line"><span>November</span><strong>About 1.1 MB</strong></div>
     <p class="small muted">What this phone sent and got while syncing, on Wi-Fi and mobile data together. Lifehack should use under 2 MB a month.</p></section>
+  <section class="card stack"><p class="label">Lock Lifehack after</p><div class="row">${LOCK_CHOICES.map(([v, w]) => `<button class="chip" data-act="lockAfter" data-v="${v}" aria-pressed="${st.lockAfter === v}">${w}</button>`).join('')}</div>
+    <p class="small muted">How long Lifehack stays open on this phone after you leave it. Lock Lifehack now locks it right away.</p></section>
   <section class="card stack"><p class="label">Safety</p>
     <button class="btn2" data-act="sheetTestOpen">Test my recovery sheet</button>
     <button class="btn2" data-go="sheet">Print a new recovery sheet</button>
@@ -12001,14 +12336,23 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
   root.innerHTML = (S[st.screen] || S.today)() + (st.mustUpdate && st.screen !== 'updating' ? updatePopup() : '');
   if (st.undo) root.insertAdjacentHTML('beforeend', `<div class="undo" role="status"><span>${esc(st.undo.text)}</span><button data-act="undo">Undo</button></div>`);
   if (focusKey === 'pad') root.querySelector('[data-act="pad"]')?.focus({ preventScroll: true });
+  // Her phone's Back button (Jen, Dec 2), as the app: while she's in, one extra history step
+  // brings Back here; locked, it's taken away so Back leaves, as before.
+  if (st.screen === 'lock' || st.locked) { if (history.state?.lhBack) history.back(); }
+  else if (!history.state?.lhBack) history.pushState({ lhBack: 1 }, '');
 }
+window.addEventListener('popstate', () => {
+  if (st.screen === 'lock' || st.locked) return;
+  backTap(root, st.screen)?.click();
+  if (!history.state?.lhBack) history.pushState({ lhBack: 1 }, '');
+});
 
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
@@ -12020,6 +12364,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
+  if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
+  if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = cvScanFoundHtml(st.cScanFind, cScanFound(), true); return; }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = cTagSug(st.cTagNew); return; }
@@ -12061,7 +12407,9 @@ root.addEventListener('click', (e) => {
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
+    case 'go': return go(d.to); // a shared screen's data-act="go" (collview.js)
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
+    case 'lockAfter': st.lockAfter = lockChoice(d.v === 'day' ? 'day' : Number(d.v)); return render();
     case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
     case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
     case 'setupJoin': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
@@ -12264,7 +12612,7 @@ root.addEventListener('click', (e) => {
     case 'newContact': st.cEdit = null; st.cfrom = d.from || 'contacts'; st.ckind = st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'; st.cmsg = ''; return go('contactEdit');
     case 'ckind': st.ckind = d.k; return render();
     case 'saveContact': return saveContact();
-    case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version and asks for your fingerprint.'); return go('lock', { locked: true, pinMode: false });
+    case 'appUpdate': st.mustUpdate = false; st.updateStuck = false; toast('Prototype: Lifehack reopens with the new version, still open (Settings → Lock Lifehack after).'); return go('today', { locked: false, pinMode: false });
     case 'seeUpdate': return go(st.screen, { mustUpdate: true });
     case 'seeUpdating': return go('updating');
     case 'installApp': st.onHome = true; toast('Lifehack is on your home screen.'); return render();
@@ -12303,6 +12651,7 @@ root.addEventListener('click', (e) => {
     case 'receiptView': return go('receipt', { receiptOf: d.what });
     case 'spendFold': st.spendOpen = st.spendOpen === d.k ? null : d.k; return render();
     case 'procSave': { const v = (id) => document.getElementById(id)?.value.trim(); if (!v('prWhat')) return toast('Type what it was first.'); if (v('prYear') && !/^\d{4}$/.test(v('prYear'))) return toast('Type the year, like 2019.'); if (v('prMonth') && !v('prYear')) return toast('Type the year too, or leave the month empty.'); st.procs.unshift({ what: v('prWhat'), who: v('prWho') || '', where: v('prWhere') || '', when: v('prYear') ? v('prYear') + (v('prMonth') ? '-' + v('prMonth') : '') : '' }); st.htab = 'history'; toast('Saved.'); return go('health'); }
+    case 'addBirthday': st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); // Add's Birthday tile, as the app
     case 'addType': if (d.t === 'Birthday') { st.bday = newBdayP('add'); st.cMsg = ''; return go('bdayEdit'); } if (d.t === 'Something I bought') { collAct('cNew', {}); return; } if (d.t === 'Car service') { carAct('carAddService', {}, carIo); return; } if (d.t === 'Big purchase') { buyAct('buyAdd', {}, buyIo); return; } addTap(); a.type = d.t; a.step = 1; return render();
     case 'ownRepeat': addTap(); a.repeat = d.r; a.title = document.getElementById('ownTitle')?.value || a.title; return render();
     case 'ownNext': a.title = document.getElementById('ownTitle')?.value || 'My item'; a.who = a.title; a.reason = a.repeat || 'One time'; addTap(); a.step = 3; return render();
@@ -12760,6 +13109,15 @@ function saveAdd() {
 }
 
 render();
+
+// Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
+root.addEventListener('change', async (e) => {
+  if (e.target.id !== 'cImportFile' || !e.target.files?.[0]) return;
+  st.cImp = { text: await e.target.files[0].text() };
+  collAct('cImportCheck', {});
+});
+// For tools/side-by-side.cjs: the same sample collection goes into the app.
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT });
 
 })();
 </script>

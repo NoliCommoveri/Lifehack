@@ -5,7 +5,9 @@ import * as account from '../core/account.js';
 import { createClock } from '../core/hlc.js';
 import { API_URL, APP_VERSION } from '../config.js';
 import { shouldRedraw } from '../core/redraw.js';
-import { ST_START, dropUndo, render, root, serverError, set, st } from './ui.js';
+import { ST_START, dropUndo, render, root, serverError, set, st, today } from './ui.js';
+import * as unlock from '../core/unlock.js';
+import { lockChoice, lockDue } from '../core/leaving.js';
 import { BAD_INVITE, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
@@ -24,6 +26,9 @@ export async function start() {
     // A newer Lifehack is out: it updates before she can unlock (Jen, Dec 1).
     st.prf = !!(await store.getMeta('prf'));
     if (await needsUpdate()) { getUpdate(); return set({ screen: 'updating' }); }
+    // Still open from before (her phone closed it in the background, or an update): straight in.
+    const ring = await unlock.reopen({ now: Date.now(), today: today(), after: lockChoice(await store.getMeta('lockAfter')), lockDue }).catch(() => null);
+    if (ring) return afterUnlock(ring);
     return set({ screen: 'lock' });
   }
   if (await account.pendingPair()) return showJoinWait();
@@ -49,6 +54,8 @@ export async function afterUnlock(key) {
   await loadAll();
   const settings = st.settings;
   st.remindersOn = !!(await store.getMeta('remindersOn'));
+  st.lockAfter = lockChoice(await store.getMeta('lockAfter'));
+  await unlock.keepOpen(key, { now: Date.now(), today: today() }).catch(() => {});
   // A helper's phone opens looking only, and lists every change it makes (Fix 7).
   st.editing = false; forgetActivity();
   st.helperName = st.helper ? (await store.getMeta('helperName')) || 'Jen' : '';
@@ -65,6 +72,7 @@ export async function afterUnlock(key) {
   if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.
   store.removeHeldFiles().catch(() => {});
+  holdBack();
   syncNow();
   flushProblems();
   if (st.helper) loadHerPhones(); // the helper's Today shows how her phones are doing
@@ -82,6 +90,7 @@ export async function loadAll() { for (const s of router.sections) if (s.load) a
 // all again, as at a cold start.
 const KEEP_ON_LOCK = new Set(['prf', 'homeTz']);
 export function lockNow() {
+  unlock.dropStay().catch(() => {}); // the next opening asks for her fingerprint or PIN
   dropUndo(); // its photos go now: the Undo is gone
   store.closeSession();
   if (st.fileView?.url) URL.revokeObjectURL(st.fileView.url);
@@ -90,7 +99,11 @@ export function lockNow() {
   Object.assign(st, ST_START);
   store.setOnWrite(null);
   set({ key: null, settings: null, screen: 'lock', pin: '', msg: '' });
+  if (history.state?.lhBack) history.back(); // locked, Back closes Lifehack as before
 }
+// Her phone's Back button (Jen, Dec 2): while she's in, one extra step sits in the browser's
+// history, so Back comes here (app.js, popstate) instead of closing Lifehack.
+export function holdBack() { if (!history.state?.lhBack) history.pushState({ lhBack: 1 }, ''); }
 // Only one runs at a time (Session 1 step 1); one asked for meanwhile runs right after it.
 let syncing = null, syncAgain = null;
 export function syncNow() {
