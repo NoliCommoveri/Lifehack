@@ -109,12 +109,14 @@ function oneEdit(a, b) {
   return diff + (a.length - i) + (b.length - j) <= 1;
 }
 // "Close enough" names: the same after dropping case, accents, punctuation and "the", "a", "an",
-// or one letter apart when both are 5 letters or more.
+// or one letter apart when both are 5 letters or more. Different numbers are never close: Toy Story 2
+// and Toy Story 3, or 101 and 102 Dalmatians, are two things (Jen, Dec 2).
+const digitsOf = (s) => (s.match(/\d+/g) || []).join(' ');
 export function closeEnough(a, b) {
   const x = core(a), y = core(b);
   if (!x || !y) return false;
   if (x === y) return true;
-  return Math.min(x.length, y.length) >= 5 && oneEdit(x, y);
+  return Math.min(x.length, y.length) >= 5 && digitsOf(x) === digitsOf(y) && oneEdit(x, y);
 }
 
 // ---- tags ----
