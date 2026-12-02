@@ -201,7 +201,8 @@ test('a game, something else, a busy barcode site, and no signal', async () => {
   assert.match(coll.scanHtml(), /Wii Fit[\s\S]*Video game · Wii · Nintendo/);
   assert.doesNotMatch(coll.scanHtml(), /TMDB/);
   await tap('cScanAdd');
-  assert.deepEqual([st.cDraft.type, st.cDraft.name, st.cDraft.gameKind, st.cDraft.category], ['game', 'Wii Fit', 'Other', 'Video game · Wii']);
+  assert.deepEqual([st.cDraft.type, st.cDraft.name, st.cDraft.gameKind, st.cDraft.category], ['game', 'Wii Fit', 'Video game', ''], 'a video game now (Jen, Dec 2)');
+  assert.equal(st.cDraft.format, 'Wii', 'its console is its format');
   reset();
   worker({ found: true, code: '4006381333931', kind: 'other', item: { title: 'Staedtler Pencils' }, cover: '' });
   await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType'); await tick();

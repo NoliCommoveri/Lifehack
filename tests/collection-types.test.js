@@ -71,8 +71,9 @@ test('Add many at once: the list from Claude, checked; what she has starts untic
   const r = c.readImport(JSON.stringify({ items: list }), have, TODAY, { liveTagIds: [] });
   assert.equal(r.skipped, 2);
   assert.deepEqual(r.rows.map((x) => [x.data.name, x.have ? (x.have.id.startsWith('import-') ? 'list' : x.have.id) : '']), [
-    ['Wonder', 'w'], ['Little House on the Prairie', ''], ['Anne of Green Gables', ''], ['Ticket to Ride', 't'], ['Scrabble', ''], ['Scrabble', 'list'],
+    ['Wonder', 'w'], ['Little House on the Prairie', ''], ['Anne of Green Gables', ''], ['Ticket to Ride', 't'], ['Scrabble', ''], ['Scrabble', ''],
   ]);
+  assert.deepEqual(r.rows.map((x) => x.copy), [false, false, false, false, false, true], 'twice in one list is two copies (Jen, Dec 2)');
   assert.equal(r.rows[0].data.isbn, '9780375869020');
   assert.equal(r.rows[2].data.barcode, '0794043478027', 'kept so a scan finds it');
   assert.deepEqual(r.rows[4].data.tags, [], 'tags she doesn\'t have are left off');
@@ -100,4 +101,59 @@ test('a looked-up book, movie or game fills only what is empty, and its line on 
   // A video game's row says its console, not Other.
   assert.equal(c.detailLine({ type: 'game', gameKind: 'Other', category: 'Video game · Wii' }), 'Video game · Wii');
   assert.equal(c.detailLine({ type: 'game', gameKind: 'Board', players: '2-4' }), 'Board · 2-4 players');
+});
+
+// ---- Copies, A to Z, Animated, video games (Jen, Dec 2) ----
+test('copies: the same type, title and year; the format can differ; sequels and remakes are not copies', () => {
+  const list = [
+    rec('a1', { type: 'movie', name: 'Aladdin', year: 1992, format: 'Blu-ray', note: 'Diamond Edition' }),
+    rec('a2', { type: 'movie', name: 'Aladdin', year: 1992, format: 'DVD' }),
+    rec('a3', { type: 'movie', name: 'Aladdin: The Return of Jafar', year: 1994, format: 'DVD' }),
+    rec('c1', { type: 'movie', name: "Charlotte's Web", year: 1973 }),
+    rec('c2', { type: 'movie', name: "Charlotte's Web", year: 2006 }),
+    rec('g1', { type: 'game', name: 'Cars', gameKind: 'Video game', format: 'PlayStation 2' }),
+    rec('m1', { type: 'movie', name: 'Cars', year: 2006 }),
+    rec('b1', { type: 'book', name: 'Wonder', author: 'R. J. Palacio', format: 'Hardcover' }),
+    rec('b2', { type: 'book', name: 'Wonder', format: 'Paperback' }),
+    rec('w1', { type: 'movie', name: 'Aladdin', wish: true }),
+  ];
+  const g = c.groupCopies(list);
+  assert.deepEqual(g.map((x) => x.copies.map((y) => y.id).join('+')), ['a1+a2', 'a3', 'c1', 'c2', 'g1', 'm1', 'b1+b2', 'w1']);
+  assert.deepEqual(c.copiesOf(list, list[1]).map((x) => x.id), ['a1', 'a2']);
+  assert.equal(c.copyLine(list[0].data), 'Blu-ray · Diamond Edition');
+  assert.equal(c.copyLine({ type: 'game', gameKind: 'Other', category: 'Video game · Wii' }), 'Wii');
+});
+
+test('A to Z: "The", "A" and "An" don\'t count, numbers under #, letters for Jump to', () => {
+  const list = ['The Lion King', 'Aladdin', '101 Dalmatians', 'A Bug\'s Life', 'Zootopia', 'Bambi'].map((name, n) => rec('x' + n, { type: 'movie', name }));
+  const names = c.byName(list).map((r) => r.data.name);
+  assert.deepEqual(names, ['101 Dalmatians', 'Aladdin', 'Bambi', 'A Bug\'s Life', 'The Lion King', 'Zootopia']);
+  assert.deepEqual(c.byLetter(c.groupCopies(c.byName(list))).map((p) => `${p.letter}${p.groups.length}`), ['#1', 'A1', 'B2', 'L1', 'Z1']);
+});
+
+test('Animated or Live action on a movie only; the filter; video games keep their console', () => {
+  const m = c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'movie', name: 'Bambi', animated: true }, TODAY).data;
+  assert.equal(m.animated, true);
+  assert.equal(c.detailLine({ ...m, format: 'DVD', year: 1942 }), 'Animated · DVD · 1942');
+  assert.equal(c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'game', name: 'Uno', animated: true }, TODAY).data.animated, null);
+  const list = [rec('a', { type: 'movie', name: 'A', animated: true }), rec('b', { type: 'movie', name: 'B', animated: false }), rec('n', { type: 'movie', name: 'N' })];
+  assert.deepEqual(c.animatedFilter(list, 'yes').map((x) => x.id), ['a']);
+  assert.deepEqual(c.animatedFilter(list, 'no').map((x) => x.id), ['b']);
+  assert.equal(c.animatedFilter(list, '').length, 3);
+  // A video game from before Video game was a kind reads as one, with its console as the format.
+  const g = c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'game', name: 'Wii Fit', gameKind: 'Other', category: 'Video game · Wii' }, TODAY).data;
+  assert.deepEqual([g.gameKind, g.format, g.category], ['Video game', 'Wii', '']);
+  assert.equal(c.detailLine(g), 'Video game · Wii');
+  assert.equal(c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'game', name: 'Uno', gameKind: 'Card', format: 'Wii' }, TODAY).data.format, '');
+  assert.equal(c.cleanCollItem({ ...c.emptyItem(TODAY), type: 'book', name: 'Wonder', format: 'Paperback' }, TODAY).data.format, 'Paperback');
+});
+
+test('Add many at once: one she has in another format is another copy, ticked; the same format is hers already', () => {
+  const have = [rec('d', { type: 'movie', name: 'Aladdin', year: 1992, format: 'DVD' })];
+  const r = c.readImport(JSON.stringify([
+    { type: 'movie', name: 'Aladdin', year: 1992, format: 'Blu-ray', animated: true },
+    { type: 'movie', name: 'Aladdin', year: 1992, format: 'DVD' },
+  ]), have, TODAY);
+  assert.deepEqual(r.rows.map((x) => [x.have?.id || '', x.copy]), [['', true], ['d', false]]);
+  assert.equal(r.rows[0].data.animated, true);
 });

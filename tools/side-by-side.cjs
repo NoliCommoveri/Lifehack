@@ -352,6 +352,14 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="cOpen"][data-id="ci9"]'); await check('A movie: What is it?, Title, Format, Genre, Cover, Lent to', { shot: 'coll-movie' });
     await tap('[data-act="cDetails"]'); await check('A movie: More details open', { shot: 'coll-movie-more' });
     await tap('[data-act="cRating"][data-v="G"]'); await tap('[data-act="cLentTo"][data-v=""]'); await check('A movie: Rating G, lent to someone else');
+    // A to Z with Jump to, copies on one row, Animated or Live action, video games (Jen, Dec 2).
+    await tap('[data-act="cAnim"][data-v="no"]'); await check('A movie: Live action');
+    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-movies"]'); await tap('[data-act="cAnimShow"][data-v="no"]'); await check('Movies: Live action only', { shot: 'coll-live' });
+    await tap('[data-act="cAnimShow"][data-v=""]'); await tap('[data-act="cOpen"][data-id="cm0"]'); await check('Aladdin: Copies (2), Open, Add another copy', { shot: 'coll-copies' });
+    await tap('[data-act="cCopy"]'); await check('Add another copy: the same title and details, its own format');
+    await tap('[data-act="cFormat"][data-v="4K"]'); await tap('[data-act="cSave"]'); await check('Saved the copy: Movies, Aladdin 3 copies', { shot: 'coll-3copies' });
+    await goWork('collPrint'); await check('Print Movies: copies on one entry', { shot: 'coll-printmovies' });
+    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-games"]'); await tap('[data-act="cOpen"][data-id="ci11"]'); await check('Carnival Games: Video game, Which console?', { shot: 'coll-videogame' });
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-games"]'); await tap('[data-act="cNew"]'); await check('Add to Games: a game, its basics', { shot: 'coll-newgame' });
     await tap('[data-act="cGameKind"][data-v="Card"]'); await fill('[data-itf="name"]', 'Uno'); await tap('[data-act="cSave"]'); await check('Saved Uno: back in Games', { shot: 'coll-games' });
     await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="book"]'); await check('Add something → Book: Title, Author, Category', { shot: 'coll-newbook' });

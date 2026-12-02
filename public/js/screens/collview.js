@@ -33,9 +33,11 @@ function categoryV(d, past) {
 // Each type's basics, under the name. `past`: her categories for this type (pastCategories).
 export function cvBasicsHtml(d, past = []) {
   const t = ccol.itemType(d);
-  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}${categoryV(d, past)}`;
-  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}</section>${categoryV(d, past)}`;
-  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}</section>
+  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.BOOK_FORMATS, d.format)}</section>${categoryV(d, past)}`;
+  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}
+    <p class="label" style="margin:0">Animated or live action? (optional)</p><div class="chips"><button class="chip" data-act="cAnim" data-v="yes" aria-pressed="${d.animated === true}">Animated</button><button class="chip" data-act="cAnim" data-v="no" aria-pressed="${d.animated === false}">Live action</button></div></section>${categoryV(d, past)}`;
+  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}
+    ${d.gameKind === 'Video game' ? `<p class="label" style="margin:0">Which console? (optional)</p>${chipsV('cFormat', [...new Set([...ccol.CONSOLES, ...(d.format ? [d.format] : [])])], d.format)}` : ''}</section>
     ${fieldV('Players (optional)', 'players', d.players, ' placeholder="For example 2 to 6" maxlength="12"')}`;
   return '';
 }
@@ -87,14 +89,16 @@ export function cvBucketKindHtml(d) {
       <span class="muted small">${words[k]}</span>`;
 }
 // The list row's extras: the type's short line and the Lent tag.
-export const cvRowLine = (d) => { const l = ccol.detailLine(d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
+// With copies, the format is left out here: the copies line under it says them all.
+export const cvRowLine = (d, copies = []) => { const l = ccol.detailLine(copies.length > 1 ? { ...d, format: '', category: d.gameKind === 'Other' ? '' : d.category } : d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
 export const cvLentTag = (d, nameOf, year) => (d.lent ? `<span class="ctag todo">${escV(cvLentText(d.lent, nameOf, year))}</span>` : '');
 // The print page's lines for a typed item (only what's filled in).
 export function cvPrintLines(d) {
   const t = ccol.itemType(d);
   if (!t) return '';
   const w = ccol.TYPE_WORDS[t], line = (k, v) => (v ? `<div><strong>${escV(k)}:</strong> ${escV(v)}</div>` : '');
-  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line('Format', d.format) + line('Kind', d.gameKind)
+  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line(t === 'game' ? 'Console' : 'Format', d.format)
+    + line('Animated', d.animated === true ? 'Yes' : d.animated === false ? 'No, live action' : '') + line('Kind', d.gameKind)
     + line('Players', d.players) + line(w.company, d.publisher) + line('Year', d.year) + line(w.length.replace(/ \(minutes\)/, ''), t === 'book' ? (d.pages ? `${d.pages}` : '') : d.minutes ? `${d.minutes} min` : '')
     + line('Rating', d.rating) + line('Ages', d.ages) + line(w.code, t === 'book' ? d.isbn : d.barcode);
 }
@@ -115,9 +119,9 @@ export function cvImportHtml(imp, canAdd) {
   }
   const on = i.rows.filter((r) => r.on).length;
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : ''}</span></label>`).join('')}</section>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
     ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
@@ -170,3 +174,43 @@ export function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
     default: return '';
   }
 }
+
+// ---------- A to Z, and copies (Jen, Dec 2) ----------
+// "2 copies", on the one row a title gets when she has more than one.
+export const cvCopiesTag = (copies) => (copies.length > 1 ? `<span class="ctag">${copies.length} copies</span>` : '');
+// The line under it: what the copies are ("DVD, Blu-ray").
+export const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) => ccol.copyLine(x.data)).filter(Boolean))]; return copies.length > 1 && w.length ? `<span class="muted small">${escV(w.join(', '))}</span>` : ''; };
+// A list, A to Z with a letter over each part and Jump to at the top; copies share one row.
+// rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
+// search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
+// list once she's marked any.
+export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null } = {}) {
+  const filt = anim && list.some((i) => typeof i.data.animated === 'boolean')
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '';
+  const shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+  if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
+  const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
+  if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
+  const parts = ccol.byLetter(groups);
+  return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
+    ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
+}
+// Where Jump to goes: a letter's part, or the top of the list.
+export function cvJump(v) {
+  if (typeof document === 'undefined') return;
+  const el = v === 'top' ? document.querySelector('.cjump') : document.getElementById(`cl-${v === '#' ? 'num' : v}`);
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Copies, on an item's page: each copy, the one open now marked, a tap opens another, and Add
+// another copy starts one with the same title and details (a new format, photo and barcode).
+export function cvCopiesHtml(d, copies, { canEdit, back, day }) {
+  if (!d.id || d.wish) return '';
+  const add = canEdit ? `<button class="btn2" data-act="cCopy">${icon('plus', 20)} Add another copy</button>` : '';
+  if (copies.length < 2) return add ? `<div class="stack">${add}<span class="muted small">Have it twice, or in another format (a DVD and a Blu-ray, a hardcover and a paperback)? Add it as a copy.</span></div>` : '';
+  return `<section class="card stack"><p class="label" style="margin:0">Copies (${copies.length})</p>
+    ${copies.map((x, n) => { const line = escV(ccol.copyLine(x.data) || `Copy ${n + 1}`), when = x.data.bought ? `<div class="muted small">Bought ${escV(day(x.data.bought))}</div>` : '';
+      return x.id === d.id ? `<div class="kv"><span><strong>${line}</strong>${when}</span><span class="ctag">This one</span></div>` : `<div class="kv"><span>${line}${when}</span><button class="btn2" data-act="cOpen" data-id="${escV(x.id)}" data-back="${escV(back)}">Open</button></div>`; }).join('')}
+    ${add}</section>`;
+}
+// A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
+export const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });

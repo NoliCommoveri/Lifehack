@@ -141,3 +141,35 @@ test('A kit\'s photo box opens the camera straight away; the gallery is the smal
   } finally { document.createElement = make; }
   assert.deepEqual(asked, [{ accept: 'image/*', capture: 'environment' }, { accept: 'image/*', capture: undefined }]);
 });
+
+test('A Movies bucket: A to Z with Jump to, copies on one row, Animated or Live action; Add another copy (Jen, Dec 2)', async () => {
+  reset({ settings: { collectionStarted: true, collectionTypes: true } });
+  const c = await import('../public/js/core/collection.js');
+  st.cBuckets = [{ id: 'cbucket-movies', data: { name: 'Movies', kind: 'movie', tags: [], color: 't-teal', order: 0 } }];
+  const names = ['Aladdin', 'Bambi', 'Cars', 'Dumbo', 'Epic', 'Frozen', 'The Lion King', 'Moana', 'Mary Poppins', 'Toy Story', 'Up', 'Zootopia', '101 Dalmatians'];
+  st.cItems = names.map((name, n) => ({ id: 'm' + n, data: { ...c.emptyItem('2024-01-01'), type: 'movie', name, year: 2000 + n, format: 'DVD', animated: name !== 'Mary Poppins' } }));
+  st.cItems.push({ id: 'm-bd', data: { ...c.emptyItem('2024-01-01'), type: 'movie', name: 'Aladdin', year: 2000, format: 'Blu-ray', note: 'Diamond Edition', animated: true } });
+  await tap('cBucket', { id: 'cbucket-movies' });
+  let h = coll.bucketHtml();
+  assert.match(h, /Jump to:[\s\S]*data-v="#"[\s\S]*data-v="A"[\s\S]*data-v="L"[\s\S]*data-v="Z"/);
+  assert.match(h, /id="cl-num"[\s\S]*101 Dalmatians[\s\S]*id="cl-A"[\s\S]*Aladdin/);
+  assert.match(h, /id="cl-L"[\s\S]*The Lion King/, 'The Lion King is under L');
+  assert.equal((h.match(/>Aladdin</g) || []).length, 1, 'one row for both copies');
+  assert.match(h, /2 copies[\s\S]*Animated · 2000[\s\S]*Blu-ray · Diamond Edition, DVD/);
+  await tap('cAnimShow', { v: 'no' });
+  h = coll.bucketHtml();
+  assert.match(h, /Mary Poppins/);
+  assert.doesNotMatch(h, /Zootopia/);
+  // Opening one shows its copies, and Add another copy starts a new one with the same details.
+  await tap('cOpen', { id: 'm0', back: 'collBucket' });
+  h = coll.itemHtml();
+  assert.match(h, /Copies \(2\)[\s\S]*Blu-ray · Diamond Edition[\s\S]*Open[\s\S]*Add another copy/);
+  assert.match(h, /Animated or live action\?/);
+  await tap('cCopy');
+  assert.deepEqual([st.cDraft.id, st.cDraft.name, st.cDraft.year, st.cDraft.format, st.cDraft.animated], [null, 'Aladdin', 2000, '', true]);
+  st.cDraft.format = '4K';
+  await tap('cSave');
+  assert.equal(st.cItems.filter((r) => r.data.name === 'Aladdin').length, 3, 'saved without "already in your collection"');
+  await tap('cAnimShow', { v: '' });
+  assert.match(coll.bucketHtml(), /3 copies/);
+});

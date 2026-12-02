@@ -455,6 +455,12 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .ctag { font-size: 0.8rem; font-weight: 700; border-radius: 999px; padding: 0.05rem 0.5rem; background: var(--accent-soft); color: var(--accent-deep); }
 .ctag.todo { background: var(--warn-bg); color: var(--warn-ink); }
 .ctag.given { background: var(--tint-yellow); color: var(--ink); }
+/* A to Z with Jump to (Jen, Dec 2): a row of letters, and a letter over each part of the list. */
+.cjump { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; padding-bottom: 0.6rem; }
+.cjumpl { min-width: 2.4rem; min-height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.cletter { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; padding: 0.3rem 0.2rem; border-bottom: 2px solid var(--line-strong); font-size: var(--text-lg); font-weight: 800; color: var(--accent-deep); scroll-margin-top: 4.5rem; }
+.cletter .link { min-height: 0; padding: 0; }
+.cletter + .citem { border-top: 0; }
 .scanbtn { flex: none; width: auto; min-width: 0; padding-inline: 0.9rem; display: inline-flex; gap: 0.35rem; align-items: center; }
 .cbook { display: flex; gap: 0.8rem; align-items: flex-start; }
 .cbook .cpic { width: 4.5rem; height: 6.4rem; }
@@ -631,7 +637,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.52.0';
+const APP_VERSION = '0.52.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4620,7 +4626,10 @@ function isoDuration(s) {
 //                           publisher (a movie's studio), minutes (running time, play time), series, volume
 //                           (a game's series is "Expansion of"), category (comma separated), summary,
 //                           format, rating (movies), gameKind, players, ages (games),
-//                           lent: { to: tagId | '', on: date } | null (Lent to, all three) }
+//                           lent: { to: tagId | '', on: date } | null (Lent to, all three),
+//                           animated: true | false | null (movies: Animated or Live action; null when not set) }
+//                           format is the version she has: DVD or Blu-ray for a movie, Hardcover or Paperback
+//                           for a book, the console for a video game (Jen, Dec 2: copies).
 //   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
 //   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
 //                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
@@ -4669,7 +4678,16 @@ const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'], ['',
 const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games']];
 const FORMATS = ['DVD', 'Blu-ray', '4K', 'VHS'];
 const RATINGS = ['G', 'PG', 'PG-13', 'R', 'Not rated'];
-const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Other'];
+const BOOK_FORMATS = ['Hardcover', 'Paperback', 'Board book', 'Audiobook'];
+// Video games (Jen, Dec 2): the console is the game's format, so a Wii and a PC copy are two copies.
+const GAME_KINDS = ['Board', 'Card', 'Puzzle', 'Video game', 'Other'];
+const CONSOLES = ['PlayStation 5', 'PlayStation 4', 'PlayStation 3', 'PlayStation 2', 'Xbox', 'Nintendo Switch', 'Wii U', 'Wii', 'Nintendo DS', 'PC'];
+// A video game saved before Video game was a kind ("Other" with "Video game · Wii" as its category),
+// as it reads now: { gameKind: 'Video game', format: 'Wii', category: '' }.
+function videoGame(d) {
+  const m = d?.gameKind === 'Other' && /^Video game(?: · (.+))?$/.exec(String(d.category || '').trim());
+  return m ? { gameKind: 'Video game', format: d.format || m[1] || '', category: '' } : null;
+}
 const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
@@ -4681,9 +4699,9 @@ const itemType = (d) => (['book', 'movie', 'game'].includes(d?.type) ? d.type : 
 function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
-  if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
-  // A video game says its console ("Video game · Wii") rather than Other (Jen, Dec 2).
-  if (t === 'game') return [d.gameKind === 'Other' && /^Video game/.test(d.category || '') ? d.category : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
+  // A video game says its console ("Video game · Wii") (Jen, Dec 2).
+  if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', v.format].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -4727,6 +4745,46 @@ function closeEnough(a, b) {
   if (x === y) return true;
   return Math.min(x.length, y.length) >= 5 && digitsOf(x) === digitsOf(y) && oneEdit(x, y);
 }
+
+// ---- A to Z and copies (Jen, Dec 2) ----
+// Her lists are A to Z, the way a shelf is: "The", "A" and "An" at the start don't count, so The
+// Lion King is under L. Names starting with a number are under #.
+const sortName = (s) => plain(s).replace(/^(the|a|an) /, '');
+const letterOf = (s) => { const ch = sortName(s).charAt(0).toUpperCase(); return /[A-Z]/.test(ch) ? ch : '#'; };
+const byName = (list) => [...list].sort((a, b) => sortName(a.data.name).localeCompare(sortName(b.data.name)) || (a.data.format || '').localeCompare(b.data.format || '') || (a.data.bought || '').localeCompare(b.data.bought || ''));
+// Two copies of the same thing: the same type and title, and the same year (and author, for a book)
+// when both have one. The format can differ: a DVD and a Blu-ray, a hardcover and a paperback, or
+// a Wii and a PC game are copies too. Toy Story 2 and 3, or a remake from another year, are not.
+function sameThing(a, b) {
+  if (itemType(a) !== itemType(b) || !core(a.name) || core(a.name) !== core(b.name)) return false;
+  if (a.year && b.year && Number(a.year) !== Number(b.year)) return false;
+  return !(itemType(a) === 'book' && a.author && b.author && core(a.author) !== core(b.author));
+}
+// A list with copies together: [{ item: the first, copies: [every copy, the first one too] }], in
+// the list's order. Wish list items are never copies of what she owns.
+function groupCopies(list) {
+  const out = [], byKey = new Map();
+  for (const i of list) {
+    const k = `${itemType(i.data)}|${core(i.data.name)}|${!!i.data.wish}`;
+    const g = (byKey.get(k) || []).find((x) => sameThing(x.item.data, i.data));
+    if (g) { g.copies.push(i); continue; }
+    const n = { item: i, copies: [i] };
+    out.push(n); byKey.set(k, [...(byKey.get(k) || []), n]);
+  }
+  return out;
+}
+// Every copy she has of an item (it too), A to Z by format.
+const copiesOf = (items, item) => byName(items.filter((i) => i.id === item.id || (!!i.data.wish === !!item.data.wish && sameThing(i.data, item.data))));
+// What tells one copy from another: "Blu-ray · Diamond Edition", "Paperback", "Wii".
+const copyLine = (d) => [(videoGame(d) || d).format, d.note].filter(Boolean).join(' · ');
+// Groups under their first letter: [{ letter, groups }], A to Z, with # first.
+function byLetter(groups) {
+  const out = [];
+  for (const g of groups) { const l = letterOf(g.item.data.name); const last = out[out.length - 1]; if (last?.letter === l) last.groups.push(g); else out.push({ letter: l, groups: [g] }); }
+  return out;
+}
+// A movie she marked Animated or Live action; filter: 'yes' | 'no' | '' (all).
+const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => i.data.animated === true) : filter === 'no' ? list.filter((i) => i.data.animated === false) : list);
 
 // ---- tags ----
 // A tag after any merges: the id it now counts as (a merge chain is followed, at most 10 steps).
@@ -4849,7 +4907,7 @@ function alreadyHave(items, cand, exceptId = null) {
 // ---- an item ----
 function emptyItem(today, tags = []) {
   return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
-    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null };
+    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null, animated: null };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -4880,6 +4938,9 @@ function cleanCollItem(d, today) {
   const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';
   const txt = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
   const pick = (v, list) => (list.includes(v) ? v : '');
+  const vg = type === 'game' ? videoGame(d) : null;
+  if (vg) d = { ...d, ...vg };
+  const format = type === 'movie' ? pick(d.format, FORMATS) : type === 'book' ? pick(d.format, BOOK_FORMATS) : type === 'game' && d.gameKind === 'Video game' ? txt(d.format, 30) : '';
   const preview = typeof d.preview === 'string' && d.preview.startsWith('data:image/') && d.preview.length <= 24000 ? d.preview : '';
   return {
     data: {
@@ -4890,9 +4951,10 @@ function cleanCollItem(d, today) {
       author: String(d.author || '').trim().slice(0, 80), isbn: String(d.isbn || '').replace(/[^\dXx]/g, '').slice(0, 13), barcode: String(d.barcode || '').replace(/\D/g, '').slice(0, 14),
       given, year: num(d.year, 2100), pages: num(d.pages, 20000), lookup: d.lookup === 'pending' && d.isbn ? 'pending' : '', wish,
       type, publisher: txt(d.publisher, 80), minutes: num(d.minutes, 6000), series: txt(d.series, 80), volume: txt(d.volume, 10),
-      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format: type === 'movie' ? pick(d.format, FORMATS) : '',
+      category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format,
       rating: type === 'movie' ? pick(d.rating, RATINGS) : '', gameKind: type === 'game' ? pick(d.gameKind, GAME_KINDS) : '',
       players: type === 'game' ? txt(d.players, 12) : '', ages: type === 'game' ? txt(d.ages, 8) : '', lent,
+      animated: type === 'movie' && typeof d.animated === 'boolean' ? d.animated : null,
     },
   };
 }
@@ -4963,6 +5025,7 @@ function applyLooked(x, l) {
   if (['book', 'movie', 'game'].includes(l.type) && !['book', 'movie', 'game'].includes(x.type)) x.type = l.type;
   for (const k of LOOKED) if ((x[k] == null || x[k] === '') && l[k] != null && l[k] !== '') x[k] = l[k];
   x.lookup = '';
+  if (x.type === 'game') Object.assign(x, videoGame(x) || {});
   return x;
 }
 // The line under a looked-up title on Scan: "2012 · 320 pages", "DVD · 2010 · G · 103 min", "Video game · Wii · Nintendo".
@@ -5009,8 +5072,11 @@ const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
 // list (JSON: [{ type, name, author, year, … }] or { items: [...] }). Pasted or picked as a file on
 // her phone or Jen's, it's checked here: each row cleaned like a typed item, and marked when she
 // already has it (the same ISBN or barcode, title and author, or a name close enough), so those
-// start unticked. { rows: [{ data, have: item | null }], skipped: n } or { error }.
-const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags'];
+// start unticked. Copies (Jen, Dec 2): each line of the list is one thing on her shelf, so the same
+// title twice in one list is two copies (a DVD and a Blu-ray), and so is one she has in another
+// format; those are marked as another copy and stay ticked.
+// { rows: [{ data, have: item | null, copy: bool }], skipped: n } or { error }.
+const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
 function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
   try { list = JSON.parse(String(text || '').trim()); } catch { return { error: 'That isn’t the list from Claude. Copy all of it, from the first [ to the last ], and paste it again.' }; }
@@ -5029,8 +5095,11 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (d.barcode) d.barcode = codeKey(d.barcode);
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
-    const have = alreadyHave([...items, ...seen], r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type)[0]?.item || null;
-    rows.push({ data: r.data, have });
+    const mine = alreadyHave(items, r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type);
+    const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
+    const have = mine.find((x) => x.why === 'isbn' || x.why === 'barcode' || !sameThing(x.item.data, r.data) || sameFormat(x.item))?.item || null;
+    const copy = !have && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    rows.push({ data: r.data, have, copy });
     seen.push({ id: 'import-' + rows.length, data: r.data });
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
@@ -8819,7 +8888,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -8853,9 +8922,11 @@ function categoryV(d, past) {
 // Each type's basics, under the name. `past`: her categories for this type (pastCategories).
 function cvBasicsHtml(d, past = []) {
   const t = ccol.itemType(d);
-  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}${categoryV(d, past)}`;
-  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}</section>${categoryV(d, past)}`;
-  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}</section>
+  if (t === 'book') return `${fieldV('Author (optional)', 'author', d.author, ' placeholder="For example R. J. Palacio"')}<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.BOOK_FORMATS, d.format)}</section>${categoryV(d, past)}`;
+  if (t === 'movie') return `<section class="card stack"><p class="label" style="margin:0">Format (optional)</p>${chipsV('cFormat', ccol.FORMATS, d.format)}
+    <p class="label" style="margin:0">Animated or live action? (optional)</p><div class="chips"><button class="chip" data-act="cAnim" data-v="yes" aria-pressed="${d.animated === true}">Animated</button><button class="chip" data-act="cAnim" data-v="no" aria-pressed="${d.animated === false}">Live action</button></div></section>${categoryV(d, past)}`;
+  if (t === 'game') return `<section class="card stack"><p class="label" style="margin:0">What kind of game? (optional)</p>${chipsV('cGameKind', ccol.GAME_KINDS, d.gameKind)}
+    ${d.gameKind === 'Video game' ? `<p class="label" style="margin:0">Which console? (optional)</p>${chipsV('cFormat', [...new Set([...ccol.CONSOLES, ...(d.format ? [d.format] : [])])], d.format)}` : ''}</section>
     ${fieldV('Players (optional)', 'players', d.players, ' placeholder="For example 2 to 6" maxlength="12"')}`;
   return '';
 }
@@ -8907,14 +8978,16 @@ function cvBucketKindHtml(d) {
       <span class="muted small">${words[k]}</span>`;
 }
 // The list row's extras: the type's short line and the Lent tag.
-const cvRowLine = (d) => { const l = ccol.detailLine(d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
+// With copies, the format is left out here: the copies line under it says them all.
+const cvRowLine = (d, copies = []) => { const l = ccol.detailLine(copies.length > 1 ? { ...d, format: '', category: d.gameKind === 'Other' ? '' : d.category } : d); return l ? `<span class="muted small">${escV(l)}</span>` : ''; };
 const cvLentTag = (d, nameOf, year) => (d.lent ? `<span class="ctag todo">${escV(cvLentText(d.lent, nameOf, year))}</span>` : '');
 // The print page's lines for a typed item (only what's filled in).
 function cvPrintLines(d) {
   const t = ccol.itemType(d);
   if (!t) return '';
   const w = ccol.TYPE_WORDS[t], line = (k, v) => (v ? `<div><strong>${escV(k)}:</strong> ${escV(v)}</div>` : '');
-  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line('Format', d.format) + line('Kind', d.gameKind)
+  return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line(t === 'game' ? 'Console' : 'Format', d.format)
+    + line('Animated', d.animated === true ? 'Yes' : d.animated === false ? 'No, live action' : '') + line('Kind', d.gameKind)
     + line('Players', d.players) + line(w.company, d.publisher) + line('Year', d.year) + line(w.length.replace(/ \(minutes\)/, ''), t === 'book' ? (d.pages ? `${d.pages}` : '') : d.minutes ? `${d.minutes} min` : '')
     + line('Rating', d.rating) + line('Ages', d.ages) + line(w.code, t === 'book' ? d.isbn : d.barcode);
 }
@@ -8935,9 +9008,9 @@ function cvImportHtml(imp, canAdd) {
   }
   const on = i.rows.filter((r) => r.on).length;
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : ''}</span></label>`).join('')}</section>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
     ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
@@ -8990,6 +9063,46 @@ function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
     default: return '';
   }
 }
+
+// ---------- A to Z, and copies (Jen, Dec 2) ----------
+// "2 copies", on the one row a title gets when she has more than one.
+const cvCopiesTag = (copies) => (copies.length > 1 ? `<span class="ctag">${copies.length} copies</span>` : '');
+// The line under it: what the copies are ("DVD, Blu-ray").
+const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) => ccol.copyLine(x.data)).filter(Boolean))]; return copies.length > 1 && w.length ? `<span class="muted small">${escV(w.join(', '))}</span>` : ''; };
+// A list, A to Z with a letter over each part and Jump to at the top; copies share one row.
+// rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
+// search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
+// list once she's marked any.
+function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null } = {}) {
+  const filt = anim && list.some((i) => typeof i.data.animated === 'boolean')
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '';
+  const shown = anim ? ccol.animatedFilter(list, anim.now) : list;
+  if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
+  const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
+  if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
+  const parts = ccol.byLetter(groups);
+  return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
+    ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
+}
+// Where Jump to goes: a letter's part, or the top of the list.
+function cvJump(v) {
+  if (typeof document === 'undefined') return;
+  const el = v === 'top' ? document.querySelector('.cjump') : document.getElementById(`cl-${v === '#' ? 'num' : v}`);
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Copies, on an item's page: each copy, the one open now marked, a tap opens another, and Add
+// another copy starts one with the same title and details (a new format, photo and barcode).
+function cvCopiesHtml(d, copies, { canEdit, back, day }) {
+  if (!d.id || d.wish) return '';
+  const add = canEdit ? `<button class="btn2" data-act="cCopy">${icon('plus', 20)} Add another copy</button>` : '';
+  if (copies.length < 2) return add ? `<div class="stack">${add}<span class="muted small">Have it twice, or in another format (a DVD and a Blu-ray, a hardcover and a paperback)? Add it as a copy.</span></div>` : '';
+  return `<section class="card stack"><p class="label" style="margin:0">Copies (${copies.length})</p>
+    ${copies.map((x, n) => { const line = escV(ccol.copyLine(x.data) || `Copy ${n + 1}`), when = x.data.bought ? `<div class="muted small">Bought ${escV(day(x.data.bought))}</div>` : '';
+      return x.id === d.id ? `<div class="kv"><span><strong>${line}</strong>${when}</span><span class="ctag">This one</span></div>` : `<div class="kv"><span>${line}${when}</span><button class="btn2" data-act="cOpen" data-id="${escV(x.id)}" data-back="${escV(back)}">Open</button></div>`; }).join('')}
+    ${add}</section>`;
+}
+// A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
+const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
@@ -13758,7 +13871,13 @@ Object.assign(st, {
     { id: 'ci7', data: { ...emptyItem(''), wish: true, name: 'Enchanted Library Book Nook', tags: ['ctag-book-nook'], from: 'Hobby Lobby or Amazon', note: 'The one with the green lamp' } },
     { id: 'ci8', data: { ...emptyItem(''), wish: true, name: 'Minecraft Creeper plushy', tags: ['ctag-minecraft', 'ctag-plushy', 'ctag-beth'], forWho: 'ctag-beth' } },
     { id: 'ci5', data: { ...emptyItem('2026-08-30'), type: 'book', name: 'Wonder', author: 'R. J. Palacio', isbn: '9780375869020', year: 2012, pages: 320, category: 'Family', publisher: 'Knopf', tags: ['ctag-book'], from: 'Books-A-Million', preview: samplePic('W', 200), photos: { finished: null, box: { id: 's6', kind: 'photo' } } } },
-    { id: 'ci9', data: { ...emptyItem('2025-12-20'), type: 'movie', name: 'The Princess Bride', format: 'DVD', year: 1987, rating: 'PG', minutes: 98, category: 'Comedy', barcode: '0794043478027', lent: { to: 'ctag-beth', on: '2026-11-15' } } },
+    { id: 'ci9', data: { ...emptyItem('2025-12-20'), type: 'movie', name: 'The Princess Bride', format: 'DVD', year: 1987, rating: 'PG', minutes: 98, category: 'Comedy', barcode: '0794043478027', animated: false, lent: { to: 'ctag-beth', on: '2026-11-15' } } },
+    // Some of her movies (Jen, Dec 2): A to Z with Jump to, copies on one row, Animated or Live action.
+    ...[['Aladdin', 1992, 'Blu-ray', true, 'Diamond Edition'], ['Aladdin', 1992, 'DVD', true, 'Special Edition'], ['Bambi', 1942, 'Blu-ray', true], ['Cars', 2006, 'DVD', true, 'Full Screen'], ['Cars', 2006, 'Blu-ray', true],
+      ['Epic', 2013, 'DVD', true], ['Frozen', 2013, 'DVD', true], ['The Lion King', 1994, 'DVD', true, 'Special Edition'], ['Mary Poppins', 1964, 'Blu-ray', false, '50th Anniversary Edition'], ['Moana', 2016, 'Blu-ray', true],
+      ['The Sound of Music', 1965, 'DVD', false, '40th Anniversary Edition'], ['Toy Story', 1995, 'Blu-ray', true], ['Up', 2009, 'DVD', true], ['Zootopia', 2016, 'Blu-ray', true]]
+      .map(([name, year, format, animated, note], n) => ({ id: 'cm' + n, data: { ...emptyItem('2024-06-01'), type: 'movie', name, year, format, animated, note: note || '', category: animated ? 'Animated' : 'Musical' } })),
+    { id: 'ci11', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Carnival Games', gameKind: 'Video game', format: 'Wii', players: '1-4', year: 2007, publisher: '2K Play' } },
     { id: 'ci10', data: { ...emptyItem('2026-02-14'), type: 'game', name: 'Ticket to Ride', gameKind: 'Board', players: '2 to 5', ages: '8+', minutes: 60, publisher: 'Days of Wonder', from: 'Target' } },
   ],
   cSearch: '', cbSearch: '', cNotDone: false,
@@ -13774,19 +13893,20 @@ const cWhenLine = (d, kit) => [d.wish ? 'On your Wish list' : `Bought ${cDay(d.b
 // "Given to Cousin Beth 7/04" (the year only when it isn't this year).
 const cGivenText = (g) => { const [y, m, dd] = String(g.on || '').split('-'); return `Given${g.to ? ` to ${cTagName(g.to)}` : ''}${y ? ` ${m}/${dd}${y === TODAY.slice(0, 4) ? '' : '/' + y}` : ''}`; };
 // One row: its picture, name, tags, Bought · Purchased from, Done or Not done yet for kits, See photos.
-function cRow(r, back) {
+// copies: every copy she has of it (Jen, Dec 2), shown as "2 copies" and what they are.
+function cRow(r, back, copies = [r]) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), has = d.photos?.finished || d.photos?.box;
-  const tags = itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '') + cvLentTag(d, cTagName, TODAY.slice(0, 4));
+  const tags = cvCopiesTag(copies) + itemTagIds(r, st.cTags).map((id) => `<span class="ctag">${esc(cTagName(id))}</span>`).join('') + (d.given ? `<span class="ctag given">${esc(cGivenText(d.given))}</span>` : '') + cvLentTag(d, cTagName, TODAY.slice(0, 4));
   return `<div class="citem"><button class="open" data-act="cOpen" data-id="${r.id}" data-back="${back}">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 28)}</span>`}
     <span class="what"><span class="name">${esc(d.name)}</span>${tags ? `<span class="ctags">${tags}${kit ? `<span class="ctag ${d.done ? '' : 'todo'}">${d.done ? 'Done' : 'Not done yet'}</span>` : ''}</span>` : ''}
-      ${cvRowLine(d)}<span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
+      ${cvRowLine(d, copies)}${cvCopiesLine(copies)}<span class="muted small">${esc(cWhenLine(d, kit))}</span></span></button>
     ${d.wish ? `<button class="btn2" data-act="cBought" data-id="${r.id}">${icon('check', 20)} I bought it</button>` : ''}
     ${has ? `<button class="btn2" data-act="cPhotos" data-id="${r.id}" data-back="${back}">${icon('camera', 20)} See photos</button>` : ''}</div>`;
 }
 const cFound = () => {
   const q = st.cSearch.trim(), list = searchItems(st.cItems, q, { tags: st.cTags, contacts: cContacts() });
   if (!q) return '';
-  return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.map((r) => cRow(r, 'coll')).join('')}
+  return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'coll', cp), { search: true }) : ''}
     ${list.length ? '' : `<p style="margin:0 0 0.6rem"><strong>Not in your collection yet.</strong></p>`}<button class="btn2" data-act="cNew" data-name="${esc(q)}" style="width:100%">${icon('plus', 20)} Add ${list.length ? 'another' : 'it'}</button></section>`;
 };
 S.coll = () => {
@@ -13810,7 +13930,7 @@ S.collBucket = () => {
     <div class="searchrow"><input id="cbSearch" class="input" type="search" placeholder="Search ${esc(b.data.name)}" aria-label="Search ${esc(b.data.name)}" autocomplete="off" value="${esc(st.cbSearch)}"></div>
     <button class="link" style="min-height:0;align-self:flex-start;padding:0" data-act="cEverything">Search everything</button>
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
-    <section class="card" id="cbList">${list.length ? list.map((r) => cRow(r, 'collBucket')).join('') : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
+    <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
@@ -13830,6 +13950,7 @@ S.collItem = () => {
     ${d.lookup === 'pending' ? `<section class="card note stack"><span>Saved by its number (${esc(d.isbn)}). The title fills in by itself when there's a signal.</span><button class="btn2" data-act="cLookNow">Look it up now</button></section>` : ''}
     ${!itemType(d) && (d.author || d.year || d.pages) ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     ${cvBasicsHtml(d, pastCategories(st.cItems, itemType(d)))}
+    ${cvCopiesHtml(d, d.id ? copiesOf(st.cItems, { id: d.id, data: st.cItems.find((r) => r.id === d.id)?.data || d }) : [], { canEdit: true, back: d.back || 'coll', day: cDay })}
     <div class="cphotos">${cvPhotoSlots(d).map(([k, l]) => photo(k, l)).join('')}</div>
     ${wish ? '' : `<label class="stack"><span class="label">Bought</span><input class="input" type="date" data-itf="bought" value="${esc(d.bought)}" max="${TODAY}"></label>`}
     <label class="stack"><span class="label">${wish ? 'Where to look (optional)' : 'Purchased from (optional)'}</span><input class="input" data-itf="from" value="${esc(d.from)}" placeholder="For example Hobby Lobby" autocomplete="off" maxlength="60"></label>
@@ -13918,15 +14039,15 @@ S.collPrint = () => {
   return shell('Print ' + b.data.name, 'print', `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(TODAY))}</div>
-      ${list.map((r) => cPrintRow(r)).join('') || '<p class="muted">Nothing to print.</p>'}
+      ${groupCopies(st.cbSearch.trim() ? list : byName(list)).map((g) => cPrintRow(g.item, g.copies)).join('') || '<p class="muted">Nothing to print.</p>'}
       <p class="small muted" style="margin:0">From Lifehack.</p></section>
     <button class="btn2 noprint" data-go="collBucket">Back</button></main>`, 'collBucket');
 };
-function cPrintRow(r) {
+function cPrintRow(r, copies = [r]) {
   const d = r.data, kit = isKit(r, st.cBuckets, st.cTags), line = (k, v) => (v ? `<div><strong>${k}:</strong> ${esc(v)}</div>` : '');
   return `<div class="pitem">${d.preview ? `<img class="cpic" src="${esc(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 32)}</span>`}<div class="lines"><strong style="font-size:var(--text)">${esc(d.name)}</strong>
     ${line('Tags', itemTagIds(r, st.cTags).map(cTagName).join(', '))}${line('Bought', cDay(d.bought))}${line('Purchased from', d.from)}${kit ? line(d.done ? 'Completed' : 'Done', d.done ? (/^\d{4}-/.test(d.done) ? cDay(d.done) : 'Yes') : 'Not done yet') : ''}
-    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${itemType(d) ? cvPrintLines(d) : line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${d.lent ? `<div>${esc(cvLentText(d.lent, cTagName, TODAY.slice(0, 4)))}</div>` : ''}${line('Note', d.note)}</div></div>`;
+    ${line('For', d.forWho ? cTagName(d.forWho) : '')}${line('Price', d.price != null && d.price !== '' ? usd2(Number(d.price)) : '')}${itemType(d) ? cvPrintLines(d) : line('Author', d.author)}${d.given ? `<div>${esc(cGivenText(d.given))}</div>` : ''}${d.lent ? `<div>${esc(cvLentText(d.lent, cTagName, TODAY.slice(0, 4)))}</div>` : ''}${line('Note', d.note)}${copies.length > 1 ? line('Copies', `${copies.length} (${copies.map((x, n) => copyLine(x.data) || `copy ${n + 1}`).join(', ')})`) : ''}</div></div>`;
 }
 // ---- Scan (session 5) ----
 // The prototype can't reach the book sites, so a few sample books stand in for the Worker's lookup.
@@ -14027,7 +14148,11 @@ function collAct(act, d) {
   const keep = () => { for (const el of document.querySelectorAll('[data-itf]')) { if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; } else if (el.dataset.itf === 'lentOn') { if (st.cDraft.lent) st.cDraft.lent.on = el.value; } else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; } else st.cDraft[el.dataset.itf] = el.value; } };
   const keepB = () => { for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
   switch (act) {
-    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; go('collBucket'); return true;
+    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; go('collBucket'); return true;
+    case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
+    case 'cJump': cvJump(d.v); return true;
+    case 'cCopy': { keep(); const x = st.cDraft; st.cDraft = { ...cvNewCopy(x, TODAY), back: x.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cDetails = false; st.cTagNew = null; go('collItem'); toast(`A new copy of ${x.name}. Pick its format, and Save.`); return true; }
+    case 'cAnim': { keep(); const v = d.v === 'yes'; st.cDraft.animated = st.cDraft.animated === v ? null : v; render(); return true; }
     case 'cEverything': st.cSearch = st.cbSearch; go('coll'); return true;
     case 'cNotDone': st.cNotDone = !!d.v; render(); return true;
     case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; go('collTags'); return true;
@@ -14036,7 +14161,7 @@ function collAct(act, d) {
       st.cDraft = { ...emptyItem(TODAY, b ? b.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : b ? 'collBucket' : 'coll', wish: !!d.wish, type: ['book', 'movie', 'game'].includes(b?.data.kind) ? b.data.kind : '' };
       st.cMsg = ''; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; go('collItem'); return true;
     }
-    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null; go('collItem'); return true; }
+    case 'cOpen': { const r = st.cItems.find((x) => x.id === d.id); st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll' }; if (itemType(r.data) === 'game') Object.assign(st.cDraft, videoGame(r.data) || {}); st.cMsg = ''; st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null; go('collItem'); return true; }
     case 'cPhotos': st.cPhotoId = d.id; st.cPhotoBack = d.back || 'coll'; go('collPhotos'); return true;
     case 'cPhoto': { keep(); const pic = samplePic(st.cDraft.name ? st.cDraft.name.slice(0, 2).toUpperCase() : '📷', Math.floor(Math.random() * 360)); st.cDraft.photos[d.k] = { id: 'p' + Date.now(), kind: 'photo', pic }; if (!st.cDraft.preview || d.k === 'finished') st.cDraft.preview = pic; toast(d.src === 'gallery' ? 'In the app this opens her gallery to pick a photo already on the phone. It is shrunk and locked, and a small copy is kept with the item.' : 'In the app this opens her camera straight away. She takes the photo, taps OK, and it lands here: shrunk and locked on the phone, with a small copy kept with the item.'); render(); return true; }
     case 'cFrom': keep(); st.cDraft.from = d.v; render(); return true;
@@ -14111,7 +14236,7 @@ function collAct(act, d) {
       if (error) { st.cMsg = error; render(); return true; }
       data.photos = x.photos; // the prototype keeps its sample pictures
       const dup = alreadyHave(st.cItems, data, x.id)[0];
-      if (dup && !d.anyway && !x.id) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; st.cMsg = ''; render(); return true; }
+      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; st.cMsg = ''; render(); return true; }
       const was = x.id ? st.cItems.find((r) => r.id === x.id) : null, id = x.id || 'ci' + Date.now();
       if (was) was.data = data; else st.cItems.push({ id, data });
       st.cDup = null; st.cDraft = null;
