@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvNeedsCover, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -119,9 +119,14 @@ export function bucketHtml() {
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!v.notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${v.notDone}">Not done yet</button></div>` : ''}
     <section class="card" id="cbList">${bucketListHtml(v)}</section>
     ${canEdit() ? `<button class="btn main" data-act="cNew" data-bucket="${esc(b.id)}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>` : ''}
+    ${canEdit() && v.all.length ? cvSnapButton(b.id) : ''}
     <div class="row">${canEdit() ? '<button class="btn2" data-act="cBucketEdit">Change bucket</button>' : ''}<button class="btn2" data-act="go" data-to="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`;
 }
+// Add photos (Jen, Dec 2): a bucket's things, or the movies with no picture, each with a camera.
+const snapPool = () => { const s = st.cSnap, bk = buckets().find((x) => x.id === s?.from); return cvSnapPool(items(), s, bk ? c.bucketItems(items(), bk, tags(), { notDone: false }) : []); };
+const snapBack = () => (st.cSnap?.from === 'covers' ? ['collCovers', 'Back to Find covers'] : ['collBucket', `Back to ${buckets().find((x) => x.id === st.cSnap?.from)?.data.name || 'the bucket'}`]);
+export const snapHtml = () => { const [back, backWords] = snapBack(); return cvSnapHtml(snapPool(), st.cSnap, { back, backWords, canEdit: canEdit() }); };
 // A to Z with letters and Jump to, copies on one row, and Animated or Live action on Movies (Jen, Dec 2).
 const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: v.b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
 export const bucketListNow = () => { const b = bucket(); return b ? bucketListHtml(bucketView(b)) : ''; };
@@ -579,6 +584,29 @@ export async function collAction(act, b) {
       });
       return true;
     }
+    // Add photos (Jen, Dec 2): one tap on a row's camera, and the photo is saved on it right away.
+    case 'cSnapOpen': st.cSnap = { from: d.from === 'covers' ? 'covers' : d.from, all: false, done: [] }; if (d.from !== 'covers') st.cBucketId = d.from; set({ screen: 'collSnap', msg: '' }); return true;
+    case 'cSnapShow': if (st.cSnap) st.cSnap.all = !!d.v; render(); return true;
+    case 'cSnap': {
+      if (!items().some((y) => y.id === d.id)) return true;
+      const f = await addFile('camera');
+      if (!f) return true;
+      const cur = items().find((y) => y.id === d.id);
+      if (!cur) { await store.removeFile(f.id).catch(() => {}); return true; }
+      const was = cur.data, k = cvSnapSlot(was), old = was.photos?.[k]?.id;
+      const preview = k === 'finished' || !was.photos?.finished ? await previewOf(f.bytes).catch(() => was.preview) : was.preview;
+      const data = { ...was, photos: { ...(was.photos || {}), [k]: { id: f.id, kind: 'photo' } }, preview };
+      st.cItems = await saveRec('collection', items(), cur.id, data);
+      const s = st.cSnap, first = s && !s.done.includes(cur.id);
+      if (first) s.done = [...s.done, cur.id];
+      offerUndo(`Saved a photo of ${data.name}.`, async () => {
+        await store.put('collection', was, { id: cur.id }); st.cItems = items().map((y) => (y.id === cur.id ? { ...y, data: was } : y));
+        if (first && st.cSnap) st.cSnap.done = st.cSnap.done.filter((x) => x !== cur.id);
+        await store.removeFile(f.id).catch(() => {});
+      }, { files: old ? [old] : [] });
+      sendFilesNow(await store.getMeta('token')).catch(() => {});
+      return true;
+    }
     case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;
     case 'cWish': set({ screen: 'collWish', msg: '' }); return true;
     case 'cBought': {
@@ -779,8 +807,9 @@ export const section = {
     collWish: { tab: 'more', draw: () => withMenu('Wish list', 'list', wishHtml(), 'coll') },
     collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
+    collSnap: { tab: 'more', draw: () => withMenu('Add photos', 'camera', snapHtml(), snapBack()[0]) },
     collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover).length), 'coll') },
   },
   act: collAction,
-  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
+  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cSnapOpen', 'cSnap', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
 };
