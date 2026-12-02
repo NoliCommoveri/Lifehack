@@ -473,6 +473,41 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('add'); await tap('[data-act="addType"]'); await back(); await check('Back partway through Add: the step before', { shot: 'addback' });
     await backTo('Back on Add\'s first step: Today', todayTitle);
     await goWork('settings'); }
+  // ---- A helper asks from their own phone (Jen, Dec 2): Add a phone, then Jen's phone (a fresh
+  // phone with its own storage) makes the link, her phone opens it and taps Accept. ----
+  await goWork('addDevice'); await check('Add a phone or tablet', { shot: 'adddevice' });
+  {
+    const ctx = await b.newContext({ viewport: { width: 360, height: 860 } });
+    const jen = await ctx.newPage(); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
+    jen.on('pageerror', (e) => console.log('JEN ERR', e.message));
+    await jen.goto('http://localhost:8787/'); await jen.waitForTimeout(800);
+    await goWork('settings'); await (await pr.$('[data-act="setupStart"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+    const LINK = /https?:\/\/[^<\s"]*#help=[A-Za-z0-9._-]+/g;
+    const pair = async (name, shot) => {
+      const a = await snap(jen), q = await snap(pr); checked++;
+      const x = norm(a.main).replace(LINK, 'LINK'), y = norm(q.main).replace(LINK, 'LINK'); const out = [];
+      if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
+      if (x !== y) { let i = 0; while (i < x.length && x[i] === y[i]) i++; out.push(`page differs at ${i}:\n   app:   …${x.slice(Math.max(0, i - 120), i + 200)}\n   proto: …${y.slice(Math.max(0, i - 120), i + 200)}`); }
+      if (await jen.evaluate(() => document.documentElement.scrollWidth > innerWidth)) out.push('the app page is wider than the phone');
+      if (shot) { await jen.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); }
+      console.log(out.length ? `✗ ${name}\n  ${out.join('\n  ')}` : `✓ ${name}`); diffs += out.length ? 1 : 0;
+    };
+    const jenTap = async (aSel, qSel) => { await (await jen.$(aSel)).dispatchEvent('click'); await (await pr.$(qSel)).dispatchEvent('click'); await jen.waitForTimeout(600); await pr.waitForTimeout(300); };
+    await jenTap('[data-act="go"][data-to="join"]', '[data-act="setupJoin"]'); await pair("Jen's phone: Bring Lifehack to this phone", 'join');
+    await jenTap('[data-act="go"][data-to="askStart"]', '[data-go="askStart"]'); await pair("Jen's phone: Ask to be her helper", 'askstart');
+    await jen.fill('#askName', 'Jen'); await pr.fill('#askName', 'Jen');
+    await jenTap('[data-act="askMake"]', '[data-act="askMake"]'); await jen.waitForTimeout(800); await pair("Jen's phone: Send her your request", 'askwait');
+    const link = await jen.evaluate(() => document.querySelector('.note')?.innerText || '');
+    await app.evaluate((h) => { location.hash = h; }, new URL(link).hash); await app.waitForTimeout(1200);
+    await (await pr.$('[data-act="askSee"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+    await check("Her phone: Jen's phone wants to be your helper", { shot: 'helpaccept' });
+    await tap('[data-act="helpAccept"]'); await app.waitForTimeout(1500); await check('Her phone: Added', { shot: 'helpadded' });
+    await jen.waitForTimeout(6000);
+    { const t = await jen.evaluate(() => document.querySelector('h1')?.innerText || ''); checked++; const ok = t === 'Choose a 6-digit PIN';
+      console.log(ok ? "✓ Jen's phone moved on by itself to Choose a 6-digit PIN" : `✗ Jen's phone after Accept shows "${t}"`); if (!ok) diffs++; }
+    await ctx.close();
+    await goWork('settings');
+  }
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');

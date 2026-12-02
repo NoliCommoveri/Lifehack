@@ -631,7 +631,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.51.0';
+const APP_VERSION = '0.52.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -10198,7 +10198,7 @@ const st = {
   recipes: SAMPLE_RECIPES, dessertRecipes: { 'Lemon bars': 'r2', 'Banana bread': 'r3', 'Peach cobbler': 'r5', 'Pound cake': 'r1' },
   payoff: { amt: 'owed', card: 0, months: 6 }, bpHow: 'online', bpAcct: '', cardRelink: false,
   devices: [{ id: 'd1', name: 'Samsung SM-S731U', me: true }, { id: 'd2', name: 'Samsung Galaxy Tab', seen: 'Last synced Fri 12/04/2026, 6:12 pm' },
-    { id: 'd3', name: "Jen's phone", helper: true, seen: 'Last synced Fri 12/04/2026, 8:03 pm' }, { id: 'd4', name: "Jen's new phone", helper: true, waiting: true }],
+    { id: 'd3', name: "Jen's phone", helper: true, seen: 'Last synced Fri 12/04/2026, 8:03 pm' }],
   sheetLock: false, removing: null,
   name: 'Mom', comingOpen: false, pinMode: false, pin: '',
   blocks: DEFAULT_BLOCKS.map((b) => ({ ...b })),
@@ -13663,6 +13663,7 @@ S.settings = () => shell('Settings', 'gear', `<main class="screen">
   <p class="small muted">Lifehack ${APP_VERSION}</p>
   <button class="btn2" data-act="setupStart">Prototype: see first-time setup</button>
   <button class="btn2" data-act="seeUpdate">Prototype: see the update she can't skip</button>
+  <button class="btn2" data-act="askSee">Prototype: see Jen's helper link open on her phone</button>
   <button class="icard" data-go="herPhones">${icon('help', 28)}<div class="body"><div class="title">On Jen's phone: Her phones</div><div class="muted">What Jen sees, to know when something breaks</div></div><span class="chev">${icon('chevron')}</span></button>
 </main>`, 'more');
 
@@ -13693,19 +13694,52 @@ S.sheet = () => `<main class="screen"><h1>Your recovery sheet</h1>
   ${st.sheetCopy ? '<button class="btn2 noprint" data-act="sheetCopyDone">Done</button>' : '<button class="btn2 noprint" data-act="sheetDone">I printed it or wrote it down</button>'}</main>`;
 
 // Settings → Phones and tablets (review fixes, Session 2). Remove locks her information with a
-// new key the removed phone doesn't have; a helper still in its 24-hour wait is just cancelled.
+// new key the removed phone doesn't have. No 24-hour wait for a helper any more (Jen, Dec 2).
 // The first time on a phone that has no lock-only copy of her recovery sheet's key, Remove asks
 // her to scan the sheet once (removeSheet). Sample phones.
 S.devices = () => shell('Phones and tablets', 'phone', `<main class="screen">
   <section class="card">${st.devices.map((d) => `<div class="device">${icon('phone', 28)}<div class="body"><div class="title">${esc(d.name)}</div>
-    <div class="muted">${d.helper ? 'Helper' : 'Yours'} · ${esc(d.me ? 'This phone' : d.waiting ? 'Can open Lifehack after Sat 12/05/2026, 7:40 pm' : d.seen)}</div></div>
-    ${d.me ? '' : `<button class="btn2" data-act="devRemove" data-id="${d.id}">${d.waiting ? 'Cancel' : 'Remove'}</button>`}</div>`).join('')}</section>
+    <div class="muted">${d.helper ? 'Helper' : 'Yours'} · ${esc(d.me ? 'This phone' : d.seen)}</div></div>
+    ${d.me ? '' : `<button class="btn2" data-act="devRemove" data-id="${d.id}">Remove</button>`}</div>`).join('')}</section>
   <button class="btn main" data-go="addDevice">Add a phone or tablet</button></main>`, 'settings');
 // Add a phone or tablet, Test my recovery sheet and Time zone: the app's own screens (Jen, Dec 1).
 S.addDevice = () => shell('Add a phone or tablet', 'phone', `<main class="screen"><h2>Whose is it?</h2>
   <button class="icard" data-act="invite" data-kind="owner">${icon('phone', 28)}<div class="body"><div class="title">Mine</div><div class="muted">Another phone or a tablet of yours</div></div><span class="chev">${icon('chevron')}</span></button>
-  <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can open your information 24 hours after you say Yes. You can cancel before then.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="invite" data-kind="helper">${icon('help', 28)}<div class="body"><div class="title">A helper's phone, like Jen's</div><div class="muted">It can see your information as soon as you say Yes. You can remove it any time.</div></div><span class="chev">${icon('chevron')}</span></button>
+    <p class="small muted">Or Jen can send you a link from her phone, and you just tap Accept.</p>
   </main>`, 'devices');
+// A helper asks from their own phone (Jen, Dec 2): Jen's phone makes a link and texts it to her;
+// her phone opens it and she taps Accept. Sample link.
+const ASK_LINK = 'https://lifehack.immotus.app/#help=K7M29QXP.f3Qa8LwZ0pYc1RtE';
+S.join = () => `<main class="screen"><h1>Bring Lifehack to this phone</h1>
+  <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
+  <button class="icard" data-act="joinOther">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="joinOther">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-go="askStart">${icon('help', 28)}<div class="body"><div class="title">I'm her helper</div><div class="muted">Text her a link from this phone. She taps Accept.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="btn2" data-go="welcome">Back</button></main>`;
+S.askStart = () => `<main class="screen"><h1>Ask to be her helper</h1>
+  <p>Lifehack makes a link for you to text her. She taps it, then taps <strong>Accept</strong>. Nothing to type on her phone.</p>
+  <label class="stack card"><span class="label">Your first name</span><input id="askName" class="input" autocomplete="given-name" maxlength="40" placeholder="For example Jen" value="${esc(st.askName || '')}"></label>
+  <button class="btn main" data-act="askMake">Make my link</button>
+  <button class="btn2" data-go="join">Back</button></main>`;
+S.askWait = () => `<main class="screen"><h1>Send her your request</h1>
+  <section class="card stack"><p>Text this link to her. When she taps it, Lifehack opens on her phone and she taps <strong>Accept</strong>.</p>
+    <div class="note small" style="margin:0;overflow-wrap:anywhere">${esc(ASK_LINK)}</div>
+    <p class="small muted">Works for 3 days. Waiting for her to tap Accept… This screen moves on by itself.</p></section>
+  <button class="btn main" data-act="askSend">Send it to her</button>
+  <button class="btn2" data-act="askCopy">Copy the link</button>
+  <button class="btn2" data-act="askCancel">Cancel</button></main>`;
+S.helpAccept = () => shell('A helper', 'help', `<main class="screen">
+  <section class="card stack"><h2 style="margin:0">${esc(st.askWho)} wants to be your helper</h2>
+    <p>It can see your information, so it can help you. It changes things only when the helper taps <strong>Make changes</strong>, and every change shows in your <strong>Activity</strong>. You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
+  <section class="note stack"><strong>Only tap Accept if Jen sent you this link.</strong>
+    <span>Never for someone who called you or a message you weren't expecting.</span></section>
+  <button class="btn main" data-act="helpAccept">Accept</button>
+  <button class="btn2" data-act="helpDecline">No thanks</button></main>`, 'today');
+S.approved = () => shell('Added', 'phone', `<main class="screen"><section class="card stack">
+    <p><strong>${esc(st.askWho)}</strong> is added. It's finishing setting up now.</p>
+    <p class="small muted">You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
+  <button class="btn main" data-go="devices">Done</button></main>`, null);
 S.invite = () => shell('Add a phone or tablet', 'phone', `<main class="screen">
   <section class="card stack"><p class="label">On the other phone</p>
     <p>Scan this QR code using its camera or a dedicated QR app, and tap the link. Or open Chrome, go to <strong>lifehack.immotus.app</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
@@ -13858,7 +13892,15 @@ root.addEventListener('click', (e) => {
     case 'lockAfter': st.lockAfter = lockChoice(d.v === 'day' ? 'day' : Number(d.v)); return render();
     case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
     case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
-    case 'setupJoin': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+    case 'setupJoin': return go('join');
+    case 'joinOther': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+    case 'askMake': st.askName = document.getElementById('askName')?.value || ''; return go('askWait');
+    case 'askSend': return toast('In the app this opens your phone\'s Share menu (or Messages), with the link in a text for her.');
+    case 'askCopy': return toast('Copied.');
+    case 'askCancel': return go('welcome');
+    case 'askSee': return go('helpAccept', { locked: false, firstRun: false, setupAt: null, askWho: "Jen's phone" });
+    case 'helpAccept': if (!st.devices.some((x) => x.name === st.askWho && x.id === 'd5')) st.devices.push({ id: 'd5', name: st.askWho, helper: true, seen: 'Not synced yet' }); return go('approved');
+    case 'helpDecline': toast('Not added.'); return go('today');
     case 'setupKey': { if (d.k === '⌫') st.pin = st.pin.slice(0, -1); else st.pin += d.k; if (st.pin.length === 6) { st.pin = ''; if (st.pinStep === 1) { st.pinStep = 2; return render(); } return go('fingerprint'); } return render(); }
     case 'setupSheet': st.sheetFirst = true; return go('sheet');
     case 'sheetDone': if (st.sheetFirst) { st.sheetFirst = false; return go('setupPay', { setupAt: 'setupPay', payPick: null, payBack: 0 }); } return go('settings');
@@ -13895,10 +13937,6 @@ root.addEventListener('click', (e) => {
     case 'editMode': st.helperEditing = !st.helperEditing; return render();
     case 'devRemove': {
       const dv = st.devices.find((x) => x.id === d.id);
-      if (dv.waiting) {
-        if (!confirm(`Cancel ${dv.name}? It stops syncing and can't open Lifehack unless you add it again.`)) return;
-        st.devices = st.devices.filter((x) => x !== dv); toast('Cancelled.'); return render();
-      }
       if (!confirm(`Remove ${dv.name}? It stops syncing, and anything you add from now on is locked with a new key it doesn't have.`)) return;
       if (!st.sheetLock) return go('removeSheet', { removing: dv.id });
       return removeDevice(dv);

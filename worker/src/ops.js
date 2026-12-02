@@ -71,7 +71,7 @@ export async function healthCheck(env) {
         `SELECT
            SUM(CASE WHEN approved_at IS NOT NULL THEN 1 ELSE 0 END) AS active,
            SUM(CASE WHEN approved_at IS NULL THEN 1 ELSE 0 END) AS waiting,
-           SUM(CASE WHEN kind = 'helper' AND key_available_at > ?1 THEN 1 ELSE 0 END) AS helpersInWait,
+           ${present.has('helper_asks') ? '(SELECT COUNT(*) FROM helper_asks WHERE answer IS NULL AND expires_at > ?1)' : '0'} AS helperAsks,
            SUM(CASE WHEN approved_at IS NOT NULL AND key_available_at <= ?1 AND (last_sync_at IS NULL OR last_sync_at < ?2) THEN 1 ELSE 0 END) AS stale,
            MAX(last_sync_at) AS lastSync
          FROM devices WHERE removed_at IS NULL`).bind(now, now - 48 * HOUR).first();
@@ -203,7 +203,7 @@ async function dashboard(env, flash) {
   const s = h.sync;
   const syncRows = s ? `<tr><td>Devices signed in</td><td>${esc(s.active ?? 0)}</td></tr>
     <tr><td>Waiting for her Yes</td><td>${esc(s.waiting ?? 0)}</td></tr>
-    <tr><td>Helpers in their 24-hour wait</td><td>${esc(s.helpersInWait ?? 0)}</td></tr>
+    <tr><td>Helper links waiting for her Accept</td><td>${esc(s.helperAsks ?? 0)}</td></tr>
     <tr><td>Not synced in 48 hours</td><td>${s.stale ? `<span class="bad">${esc(s.stale)}</span>` : '<span class="ok">0</span>'}</td></tr>
     <tr><td>Last sync from any device</td><td>${esc(ago(s.lastSync))}</td></tr>
     <tr><td>Devices removed with a new key</td><td>${esc(s.rekeys ?? 0)}</td></tr>

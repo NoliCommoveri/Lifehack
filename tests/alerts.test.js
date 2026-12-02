@@ -33,7 +33,7 @@ async function setup() {
     return { status: res.status, data: await res.json() };
   };
   const hh = (await call('POST', '/api/households', { secret: 's', body: { deviceName: 'Samsung SM-S731U', publicKey: 'pk', recoveryWrap: 'w', recoveryAuth: 'a' + Math.random().toString(36).slice(2) } })).data;
-  // Jen's phone: a helper, approved and past the 24-hour wait.
+  // Jen's phone: a helper, approved.
   const helperToken = 'helper-token-' + Math.random().toString(36).slice(2);
   await env.DB.prepare(`INSERT INTO devices (id, household_id, token_hash, name, kind, public_key, created_at, approved_at, key_available_at, added_by)
     VALUES ('jen-phone-0001', ?1, ?2, 'Pixel 9', 'helper', 'pk', 1, 1, 1, ?3)`).bind(hh.householdId, await sha256(helperToken), hh.deviceId).run();
