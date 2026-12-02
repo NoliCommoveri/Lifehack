@@ -8,7 +8,8 @@ import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 import { getDeals, importRecipe, runDealSearch } from './grocery.js';
 import { lookupBook } from './book.js';
-import { lookupProduct, coverByTitle } from './product.js';
+import { lookupProduct } from './product.js';
+import { findCover } from './covers.js';
 import { bankState, connect as bankConnect, refresh as bankRefresh, disconnect as bankDisconnect, runBankChecks } from './bank.js';
 import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
 // The app and this Worker are one deploy, so this is the newest app there is (Jen, Dec 1).
@@ -325,11 +326,12 @@ async function itemLookup(request, env) {
   return json(r.body, r.status);
 }
 
-// Find covers (Jen, Dec 2): a movie's poster by its title, one at a time, for a whole shelf.
+// Find covers (Jen, Dec 2): a movie's, book's or game's cover by its title, one at a time, for a
+// whole shelf (covers.js). 3000 an hour: her whole collection in one go, with room to spare.
 async function itemCover(request, env) {
   const dev = await authDevice(request, env);
-  await limit(env, 'cover:' + dev.id, 1200, HOUR);
-  const r = await coverByTitle(env, await body(request, 1024));
+  await limit(env, 'cover:' + dev.id, 3000, HOUR);
+  const r = await findCover(env, await body(request, 1024));
   return json(r.body, r.status);
 }
 

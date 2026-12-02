@@ -266,13 +266,30 @@ export function cvCopiesHtml(d, copies, { canEdit, back, day }) {
 // A new copy of d: the same title and details; its own format, photos, barcode, note, Bought today.
 export const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type: ccol.itemType(d), format: '', note: '', photos: { finished: null, box: null }, preview: '', isbn: '', barcode: '', bought: today, from: '', price: '', given: null, lent: null, done: '', copy: true, added: [] });
 
-// ---------- Find covers (Jen, Dec 2: "grab covers for photos") ----------
-// Movies with no picture yet get their cover from The Movie Database, looked up by title and year.
-// cv: { running, n, total, found, missed, error, done } while it runs and after.
-export const cvNeedsCover = (i) => ccol.itemType(i.data) === 'movie' && !i.data.wish && !i.data.photos?.box && !i.data.photos?.finished;
-const COVER_ERRORS = { no_key: 'The movie site isn’t set up yet, so covers can’t be found. Ask Jen.', offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The movie site didn’t answer. Try again later; it carries on with the ones still without a picture.' };
-export function cvCoversHtml(cv, need) {
-  const c = cv || {};
+// ---------- Find covers (Jen, Dec 2: "grab covers for photos"; books and games too, Dec 2) ----------
+// Books, movies and games with no picture yet get their cover looked up by title: movies on The
+// Movie Database, books on Open Library, board and card games on BoardGameGeek, video games on IGDB.
+// cv: { running, n, total, found, missed, error, noKey: [kinds skipped], done } while it runs and after.
+// What it asks the server for one thing: { kind, title, year | author | console }, or null for a
+// puzzle, a wish, or anything that isn't a book, movie or game.
+export function cvCoverAsk(d) {
+  const t = ccol.itemType(d), title = String(d?.name || '').trim();
+  if (!t || d.wish || !title) return null;
+  const year = Number(d.year) || null;
+  if (t === 'movie') return /TV series/i.test(d.category || '') ? { kind: 'tv', title } : { kind: 'movie', title, year };
+  if (t === 'book') return { kind: 'book', title, author: String(d.author || '').trim() };
+  const g = ccol.videoGame(d) || d;
+  if (g.gameKind === 'Video game') return { kind: 'videogame', title, console: g.format || '' };
+  return g.gameKind === 'Puzzle' ? null : { kind: 'boardgame', title, year };
+}
+export const cvCoverKind = (d) => { const k = cvCoverAsk(d)?.kind; return k === 'tv' ? 'movie' : k || ''; };
+export const cvNeedsCover = (i) => !!cvCoverAsk(i.data) && !cvHasPhoto(i.data);
+const COVER_KINDS = [['book', 'book', 'books', 'Open Library', 'author'], ['movie', 'movie', 'movies', 'The Movie Database', 'year'], ['boardgame', 'board or card game', 'board and card games', 'BoardGameGeek', 'year'], ['videogame', 'video game', 'video games', 'IGDB', 'console']];
+const andV = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+const COVER_ERRORS = { offline: 'No signal. Try again on Wi-Fi; it carries on with the ones still without a picture.', lookup_failed: 'The sites didn’t answer. Try again later; it carries on with the ones still without a picture.' };
+const NO_KEY = { movie: 'Movies weren’t looked up: the movie site isn’t set up yet. Ask Jen.', book: 'Books weren’t looked up: the book site isn’t set up yet. Ask Jen.', boardgame: 'Board and card games weren’t looked up: the board game site isn’t set up yet. Ask Jen.', videogame: 'Video games weren’t looked up: the video game site isn’t set up yet. Ask Jen.' };
+export function cvCoversHtml(cv, needList) {
+  const c = cv || {}, list = needList || [], need = list.length;
   const back = '<button class="btn2" data-act="go" data-to="coll">Back to My Collection</button>';
   if (c.running) {
     const pct = c.total ? Math.round((c.n / c.total) * 100) : 0;
@@ -281,29 +298,33 @@ export function cvCoversHtml(cv, need) {
       <span class="muted small">Found ${c.found} so far. You can keep using your phone; stay on this screen until it's done.</span></section>
       <button class="btn2" data-act="cCoversStop">Stop</button></main>`;
   }
-  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${c.error ? `<p class="bad" role="alert" style="margin:0">${escV(COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed)}</p>` : ''}</section>` : '';
-  if (!need) return `<main class="screen">${done}<p style="margin:0">Every movie in your collection has a picture.</p>${back}</main>`;
+  const notes = [...(c.noKey || []).map((k) => NO_KEY[k]).filter(Boolean), ...(c.error ? [COVER_ERRORS[c.error] || COVER_ERRORS.lookup_failed] : [])];
+  const done = c.done ? `<section class="card stack"><p style="margin:0"><strong>Found ${c.found} cover${c.found === 1 ? '' : 's'}.</strong>${c.missed ? ` ${c.missed} weren't found; you can take a photo of those.` : ''}</p>${notes.map((n) => `<p class="bad" role="alert" style="margin:0">${escV(n)}</p>`).join('')}</section>` : '';
+  if (!need) return `<main class="screen">${done}<p style="margin:0">Every book, movie and game in your collection has a picture.</p>${back}</main>`;
+  const kinds = COVER_KINDS.map(([k, one, many, site, sent]) => ({ n: list.filter((i) => cvCoverKind(i.data) === k).length, one, many, site, sent })).filter((x) => x.n);
+  const sent = ['title', ...['year', 'author', 'console'].filter((w) => kinds.some((x) => x.sent === w))];
+  const sites = kinds.length === 1 ? `on ${kinds[0].site}` : '';
   return `<main class="screen">${done}
-    <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
-    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
+    <p style="margin:0"><strong>${andV(kinds.map((x) => `${x.n} ${x.n === 1 ? x.one : x.many}`))} ${need === 1 ? 'has' : 'have'} no picture.</strong> Lifehack looks each one up by its title${sites ? ` ${sites}` : ''} and adds its cover as the photo${sites ? '' : `: ${andV(kinds.map((x) => `${x.many} on ${x.site}`))}`}. Only the ${andV(sent)} ${sent.length === 1 ? 'is' : 'are'} sent.</p>
+    <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Puzzles and anything else keep their own photos.</p>
     <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
     ${cvSnapButton('covers', need)}
     ${back}</main>`;
 }
-// The Find covers button on My Collection, when any movie has no picture.
+// The Find covers button on My Collection, when any book, movie or game has no picture.
 export const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');
 
 // ---------- Add photos (Jen, Dec 2: "snap them all in succession instead of opening each one") ----------
 // A list with a camera button by each thing: one tap opens the camera, and the photo is saved on
 // that one right away, so she goes down the list without opening and saving each one. From a
-// bucket (everything in it) or from Find covers (the movies still without a picture).
+// bucket (everything in it) or from Find covers (the books, movies and games still without a picture).
 // s: { from: 'covers' or a bucket's id, all: show all instead of only the ones with no photo,
 // done: the ones she took a photo of here }. One she just did stays in the list, marked Photo
 // added, so nothing moves under her finger.
 export const cvHasPhoto = (d) => !!(d.photos?.finished || d.photos?.box);
 export const cvSnapShown = (list, s) => ccol.byName(s?.all ? list : list.filter((i) => !cvHasPhoto(i.data) || (s?.done || []).includes(i.id)));
-// The things the list is about: a bucket's, or every movie (Find covers).
-export const cvSnapPool = (items, s, bucketList) => (s?.from === 'covers' ? items.filter((i) => ccol.itemType(i.data) === 'movie' && !i.data.wish) : bucketList);
+// The things the list is about: a bucket's, or every book, movie and game Find covers looks up.
+export const cvSnapPool = (items, s, bucketList) => (s?.from === 'covers' ? items.filter((i) => cvCoverAsk(i.data)) : bucketList);
 // Where the photo goes: a book's, movie's or game's one photo, or the Finished photo.
 export const cvSnapSlot = (d) => cvPhotoSlots(d)[0][0];
 export function cvSnapHtml(list, s, { back, backWords, canEdit }) {

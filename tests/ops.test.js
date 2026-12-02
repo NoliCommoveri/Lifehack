@@ -55,7 +55,7 @@ test('when a migration failed by itself, /ops says so and Apply pending shows th
   const cookie = await signIn(env);
   let html = await (await go(env, '/ops', { cookie })).text();
   assert.match(html, /one still pending here failed/);
-  assert.match(html, /Apply pending \(11\)/); // 0001 failed, so the later ones wait behind it
+  assert.match(html, /Apply pending \(12\)/); // 0001 failed, so the later ones wait behind it
   html = await (await go(env, '/ops/migrate', { method: 'POST', cookie })).text();
   assert.match(html, /Failed on <code>0001<\/code>/);
   assert.match(html, /no such column: seq/);

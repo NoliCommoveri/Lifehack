@@ -391,8 +391,21 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const [code, what, shot] of [['786936735390', 'a new movie: DVD · 2010 · G · 103 min, Movie details from TMDB', 'coll-scanmovie'], ['045496900434', 'a new video game: Video game · Wii · Nintendo', 'coll-scangame'], ['9780141036144', 'a new book', 'coll-scanbook']]) {
         await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', code); await tap('[data-act="cScanType"]');
         await picPart(`Scan ${what}`, 'main > section.card', shot);
-        await tap('[data-act="cScanAdd"]'); await tap('[data-act="cDetails"]'); await picPart(`Add it: ${what.split(':')[0].replace('a new ', 'the ')}'s form filled in, More details open`, 'main', shot + '-form');
+        await tap('[data-act="cScanAdd"]'); await both((p) => p.waitForSelector('[data-act="cDetails"]', { timeout: 15000 })); await tap('[data-act="cDetails"]'); await picPart(`Add it: ${what.split(':')[0].replace('a new ', 'the ')}'s form filled in, More details open`, 'main', shot + '-form');
       }
+      // Find covers for books, movies and games (Jen, Dec 2: "she isn't scanning any barcodes"). The
+      // app's Worker answers every title with a picture here, as the prototype's sample covers do.
+      await app.route('**/api/item/cover', async (r) => { await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ found: true, cover: jpeg }) }); });
+      await goWork('coll'); await tap('[data-act="cCovers"]'); await picPart('Find covers: how many books, movies and games, and where each is looked up', 'main', 'coll-covers');
+      await tap('[data-act="cSnapOpen"][data-from="covers"]'); await picPart('Find covers → See them and take their photos: books, movies and games', 'main', 'coll-covers-snap');
+      // The app takes a minute or two (each site's pace); the prototype is instant, so it goes second,
+      // and both Undo bars are fresh when they're compared.
+      await goWork('coll'); await tap('[data-act="cCovers"]'); await (await app.$('[data-act="cCoversGo"]')).dispatchEvent('click');
+      await app.waitForFunction(() => /Found \d+ cover/.test(document.querySelector('main')?.innerText || ''), null, { timeout: 120000 });
+      await (await pr.$('[data-act="cCoversGo"]')).dispatchEvent('click'); await pr.waitForTimeout(350);
+      await picPart('Find covers done: Found them all, every one has a picture', 'main', 'coll-covers-done');
+      { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo && a.undo === q.undo; console.log(ok ? `✓ Find covers: "${a.undo}"` : `✗ Find covers Undo: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
+      await tap('[data-act="undo"]'); await picPart('Find covers, Undo: every cover taken off again', 'main', 'coll-covers-undone');
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
     await goWork('settings'); }

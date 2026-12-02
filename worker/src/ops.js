@@ -14,6 +14,7 @@ import { schemaReady } from './gate.js';
 import { groceryHealth } from './grocery.js';
 import { bookHealth } from './book.js';
 import { productHealth } from './product.js';
+import { coverHealth } from './covers.js';
 import { bankHealth, newBankKey } from './bank.js';
 import { MIN, HOUR, DAY, timingSafeEqual } from './lib/util.js';
 
@@ -123,6 +124,7 @@ export async function healthCheck(env) {
     if (present.has('deals_cache')) out.grocery = await groceryHealth(env);
     if (present.has('book_usage')) out.books = await bookHealth(env);
     if (present.has('product_usage')) out.products = await productHealth(env);
+    if (present.has('cover_usage')) out.covers = await coverHealth(env);
     if (present.has('bank_connections')) out.bank = await bankHealth(env);
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
@@ -267,6 +269,16 @@ ${pr.keySet ? '' : `<p class="bad">Movie details are off: a scanned DVD comes in
   <tr><td>Barcodes remembered</td><td>${esc(pr.cached)}</td></tr>
 </table>
 <p class="muted">Counts only. Only the barcode reaches the server, never her collection. Movie details come from TMDB (This product uses the TMDB API but is not endorsed or certified by TMDB).</p>` : '';
+  const cv = h.covers;
+  const SECRET = (name) => `In Cloudflare: Workers &amp; Pages → lifehack → Settings → Variables and Secrets → Add. Type: Secret. Variable name: <code>${name}</code>.`;
+  const coversHtml = cv ? `<h2>Find covers (My Collection)</h2>
+${cv.keys.boardgame ? '' : `<p class="bad">Board and card game covers are off. To turn them on: sign in at boardgamegeek.com and open boardgamegeek.com/applications (My Applications). If Lifehack isn't listed, tap Create New Application (non-commercial; say it's a family collection app that looks up box pictures one game at a time). While it says pending, BoardGameGeek is still reviewing it. Once it doesn't, tap Lifehack, make a token and copy it. ${SECRET('BGG_TOKEN')} Value: that token. (If the token button is named differently, send Claude a screenshot.)</p>`}
+${cv.keys.videogame ? '' : `<p class="bad">Video game covers are off. They come from IGDB, which uses a Twitch sign-in. To turn them on: make a free account at twitch.tv and turn on Two-Factor Authentication (Settings → Security and Privacy). Then at dev.twitch.tv/console tap Register Your Application: Name Lifehack covers, OAuth Redirect URLs <code>http://localhost</code>, Category Application Integration, Client Type Confidential, then Create. Tap Manage on it, copy the Client ID, then tap New Secret and copy the Client Secret. ${SECRET('IGDB_CLIENT_ID')} Value: the Client ID. Then Add again: Variable name <code>IGDB_CLIENT_SECRET</code>, Value: the Client Secret.</p>`}
+<table>
+  <tr><th></th><th>Looked up (${esc(cv.month)})</th><th>Found</th><th>Sites busy</th><th>Didn't answer</th></tr>
+  ${[['movie', 'Movies (TMDB)'], ['book', 'Books (Open Library, Google Books)'], ['boardgame', 'Board and card games (BoardGameGeek)'], ['videogame', 'Video games (IGDB)']].map(([k, w]) => { const r = cv.by[k]; return `<tr><td>${w}${cv.keys[k] ? '' : ' <span class="bad">off</span>'}</td><td>${esc(r.lookups)}</td><td>${esc(r.found)}</td><td class="${r.busy ? 'bad' : ''}">${esc(r.busy)}</td><td class="${r.failures ? 'bad' : ''}">${esc(r.failures)}</td></tr>`; }).join('\n  ')}
+</table>
+<p class="muted">Counts only. Only a title reaches the server (with its year, author or console), never her collection. Powered by BGG. Video game covers from IGDB.</p>` : '';
   const bk = h.bank;
   const bankHtml = bk ? `<h2>Bank sync</h2>
 ${bk.keySet ? '' : `<p class="bad">Bank sync is off: add the BANK_KEY secret. In Cloudflare: Workers &amp; Pages → lifehack → Settings → Variables and Secrets → Add. Type: Secret. Variable name: <code>BANK_KEY</code>. Value: copy this whole line (it's new each time this page opens; any one of them works):</p>
@@ -314,6 +326,7 @@ ${bankHtml}
 ${groceryHtml}
 ${booksHtml}
 ${productsHtml}
+${coversHtml}
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>
 <p class="muted">All devices together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);

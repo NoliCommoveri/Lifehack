@@ -357,13 +357,17 @@ async function checkUrl(raw, fetchFn, resolveFn, hosts) {
 }
 // GET a public address: checked, at most 3 redirects (each checked), 2 MB and 10 seconds.
 // hosts: when given, every hop must be one of these sites.
-export async function safeFetch(raw, { fetchFn = fetch, resolveFn, maxBytes = IMPORT_MAX, timeoutMs = 10000, accept = 'text/html', hosts = null } = {}) {
+// method, body and headers (Find covers: IGDB is asked by POST, with its keys in headers) are only
+// for the first hop; a redirect is always followed with a plain GET.
+export async function safeFetch(raw, { fetchFn = fetch, resolveFn, maxBytes = IMPORT_MAX, timeoutMs = 10000, accept = 'text/html', hosts = null, method = 'GET', body, headers = {} } = {}) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let url = raw;
     for (let hop = 0; hop <= 3; hop++) {
       const u = await checkUrl(url, fetchFn, resolveFn, hosts);
-      const res = await fetchFn(u.href, { redirect: 'manual', signal: ctl.signal, headers: { accept, 'user-agent': 'Mozilla/5.0 (compatible; LifehackRecipeReader/1.0)' } });
+      const first = hop === 0 && method !== 'GET';
+      const res = await fetchFn(u.href, { redirect: 'manual', signal: ctl.signal, ...(first ? { method, body } : {}),
+        headers: { accept, 'user-agent': 'Mozilla/5.0 (compatible; LifehackRecipeReader/1.0)', ...(hop === 0 ? headers : {}) } });
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
         if (hop === 3) throw new Error('too_many_redirects');
         url = new URL(res.headers.get('location'), u).href; continue;

@@ -3392,7 +3392,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
-S.collCovers = () => shell('Find covers', 'camera', cvCoversHtml(st.cCov, st.cItems.filter(cvNeedsCover).length), 'coll');
+S.collCovers = () => shell('Find covers', 'camera', cvCoversHtml(st.cCov, st.cItems.filter(cvNeedsCover)), 'coll');
 
 // ---- Wish list (Jen, Nov 30) ----
 S.collWish = () => {
@@ -3521,15 +3521,15 @@ function collAct(act, d) {
       undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
-    // Find covers (Jen, Dec 2): in the app each cover comes from The Movie Database; sample covers here.
+    // Find covers (Jen, Dec 2): in the app each cover comes from The Movie Database, Open Library,
+    // BoardGameGeek or IGDB by its title; sample covers here.
     case 'cCovers': st.cCov = null; go('collCovers'); return true;
     case 'cCoversStop': if (st.cCov) st.cCov.stop = true; return true;
     case 'cCoversGo': {
       const list = st.cItems.filter(cvNeedsCover), cv = st.cCov = { running: false, done: true, n: list.length, total: list.length, found: 0, missed: 0 }, changed = [];
       for (const it of list) { const pic = samplePic(it.data.name.slice(0, 3), (it.data.name.length * 37) % 360); changed.push({ it, was: structuredClone(it.data) }); it.data.photos = { ...it.data.photos, box: { id: 'p' + Date.now() + cv.found, kind: 'photo', pic } }; it.data.preview ||= pic; cv.found++; }
-      toast('Prototype: sample covers stand in for the real ones.');
-      render();
       if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
+      render();
       return true;
     }
     // Add photos (Jen, Dec 2): in the app a row's camera opens the camera, and the photo is saved on it right away.
@@ -3562,7 +3562,7 @@ function collAct(act, d) {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
       if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
       else { x.barcode = s.code.barcode; if (s.looked) { applyLooked(x, s.looked); if (s.looked.cover) { x.preview = s.looked.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.looked.cover }; } } }
-      st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
+      st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
     case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
     case 'cGift': {
