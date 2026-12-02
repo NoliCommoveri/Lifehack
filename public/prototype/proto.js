@@ -3703,8 +3703,8 @@ S.addDevice = () => shell('Add a phone or tablet', 'phone', `<main class="screen
 const ASK_LINK = 'https://lifehack.immotus.app/#help=K7M29QXP.f3Qa8LwZ0pYc1RtE';
 S.join = () => `<main class="screen"><h1>Bring Lifehack to this phone</h1>
   <p>Your information comes back from your other phone or your recovery sheet. You'll choose a PIN for this phone after.</p>
-  <button class="icard" data-act="joinOther">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
-  <button class="icard" data-act="joinOther">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="go" data-to="joinCode">${icon('phone', 28)}<div class="body"><div class="title">My other phone is here</div><div class="muted">It shows a code. Type it here, or scan its QR code.</div></div><span class="chev">${icon('chevron')}</span></button>
+  <button class="icard" data-act="go" data-to="restoreSheet">${icon('shield', 28)}<div class="body"><div class="title">Use my recovery sheet</div><div class="muted">If you don't have your other phone, or it was lost or reset.</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="icard" data-go="askStart">${icon('help', 28)}<div class="body"><div class="title">I'm her helper</div><div class="muted">Text her a link from this phone. She taps Accept.</div></div><span class="chev">${icon('chevron')}</span></button>
   <button class="btn2" data-go="welcome">Back</button></main>`;
 S.askStart = () => `<main class="screen"><h1>Ask to be her helper</h1>
@@ -3718,7 +3718,7 @@ S.askWait = () => `<main class="screen"><h1>Send her your request</h1>
     <p class="small muted">Works for 3 days. Waiting for her to tap Accept… This screen moves on by itself.</p></section>
   <button class="btn main" data-act="askSend">Send it to her</button>
   <button class="btn2" data-act="askCopy">Copy the link</button>
-  <button class="btn2" data-act="askCancel">Cancel</button></main>`;
+  <button class="btn2" data-act="pairCancel">Cancel</button></main>`;
 S.helpAccept = () => shell('A helper', 'help', `<main class="screen">
   <section class="card stack"><h2 style="margin:0">${esc(st.askWho)} wants to be your helper</h2>
     <p>It can see your information, so it can help you. It changes things only when the helper taps <strong>Make changes</strong>, and every change shows in your <strong>Activity</strong>. You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
@@ -3729,7 +3729,7 @@ S.helpAccept = () => shell('A helper', 'help', `<main class="screen">
 S.approved = () => shell('Added', 'phone', `<main class="screen"><section class="card stack">
     <p><strong>${esc(st.askWho)}</strong> is added. It's finishing setting up now.</p>
     <p class="small muted">You can remove it any time in <strong>Phones and tablets</strong>.</p></section>
-  <button class="btn main" data-go="devices">Done</button></main>`, null);
+  <button class="btn main" data-act="devices">Done</button></main>`, null);
 S.invite = () => shell('Add a phone or tablet', 'phone', `<main class="screen">
   <section class="card stack"><p class="label">On the other phone</p>
     <p>Scan this QR code using its camera or a dedicated QR app, and tap the link. Or open Chrome, go to <strong>lifehack.immotus.app</strong>, tap <strong>I already use Lifehack</strong>, then <strong>My other phone is here</strong>, and type the code.</p>
@@ -3887,17 +3887,18 @@ root.addEventListener('click', (e) => {
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
   switch (d.act) {
-    case 'go': return go(d.to); // a shared screen's data-act="go" (collview.js)
+    case 'go': if (d.to === 'joinCode' || d.to === 'restoreSheet') return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
+      return go(d.to); // a shared screen's data-act="go" (collview.js)
     case 'unlock': return go(st.firstRun ? st.setupAt : 'today', { locked: false });
     case 'lockAfter': st.lockAfter = lockChoice(d.v === 'day' ? 'day' : Number(d.v)); return render();
     case 'setupStart': st.pin = ''; st.pinStep = 1; return go('welcome', { locked: false, firstRun: true, setupAt: 'welcome' });
     case 'setupPin': st.pin = ''; st.pinStep = 1; return go('pinNew');
     case 'setupJoin': return go('join');
-    case 'joinOther': return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
     case 'askMake': st.askName = document.getElementById('askName')?.value || ''; return go('askWait');
     case 'askSend': return toast('In the app this opens your phone\'s Share menu (or Messages), with the link in a text for her.');
     case 'askCopy': return toast('Copied.');
-    case 'askCancel': return go('welcome');
+    case 'pairCancel': return go('welcome');
+    case 'devices': return go('devices');
     case 'askSee': return go('helpAccept', { locked: false, firstRun: false, setupAt: null, askWho: "Jen's phone" });
     case 'helpAccept': if (!st.devices.some((x) => x.name === st.askWho && x.id === 'd5')) st.devices.push({ id: 'd5', name: st.askWho, helper: true, seen: 'Not synced yet' }); return go('approved');
     case 'helpDecline': toast('Not added.'); return go('today');

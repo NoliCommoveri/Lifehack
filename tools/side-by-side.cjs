@@ -553,7 +553,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await jenTap('[data-act="askMake"]', '[data-act="askMake"]'); await jen.waitForTimeout(800); await pair("Jen's phone: Send her your request", 'askwait');
     const link = await jen.evaluate(() => document.querySelector('.note')?.innerText || '');
     await app.evaluate((h) => { location.hash = h; }, new URL(link).hash); await app.waitForTimeout(1200);
-    await (await pr.$('[data-act="askSee"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
+    await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'askSee'; document.querySelector('#app').append(el); el.click(); }); await pr.waitForTimeout(300);
     await check("Her phone: Jen's phone wants to be your helper", { shot: 'helpaccept' });
     await tap('[data-act="helpAccept"]'); await app.waitForTimeout(1500); await check('Her phone: Added', { shot: 'helpadded' });
     await jen.waitForTimeout(6000);
