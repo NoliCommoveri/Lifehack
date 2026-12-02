@@ -458,6 +458,14 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .cletter { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; padding: 0.3rem 0.2rem; border-bottom: 2px solid var(--line-strong); font-size: var(--text-lg); font-weight: 800; color: var(--accent-deep); scroll-margin-top: 4.5rem; }
 .cletter .link { min-height: 0; padding: 0; }
 .cletter + .citem { border-top: 0; }
+/* Add photos (Jen, Dec 2): each thing with a big camera button on its right, to go down the list. */
+.snaprow { display: flex; gap: 0.6rem; align-items: center; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.snaprow:first-of-type { border-top: 0; }
+.snaprow .open { flex: 1; min-width: 0; display: flex; gap: 0.7rem; align-items: center; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: var(--tap); }
+.snaprow .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.snaprow .name { font-weight: 700; }
+.snaprow .ctag { display: inline-flex; align-items: center; gap: 0.2rem; }
+.snapbtn { flex: none; width: 4rem; min-width: 4rem; height: 4rem; min-height: 4rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .scanbtn { flex: none; width: auto; min-width: 0; padding-inline: 0.9rem; display: inline-flex; gap: 0.35rem; align-items: center; }
 .cbook { display: flex; gap: 0.8rem; align-items: flex-start; }
 .cbook .cpic { width: 4.5rem; height: 6.4rem; }

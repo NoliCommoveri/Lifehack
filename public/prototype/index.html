@@ -468,6 +468,14 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .cletter { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; padding: 0.3rem 0.2rem; border-bottom: 2px solid var(--line-strong); font-size: var(--text-lg); font-weight: 800; color: var(--accent-deep); scroll-margin-top: 4.5rem; }
 .cletter .link { min-height: 0; padding: 0; }
 .cletter + .citem { border-top: 0; }
+/* Add photos (Jen, Dec 2): each thing with a big camera button on its right, to go down the list. */
+.snaprow { display: flex; gap: 0.6rem; align-items: center; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.snaprow:first-of-type { border-top: 0; }
+.snaprow .open { flex: 1; min-width: 0; display: flex; gap: 0.7rem; align-items: center; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: var(--tap); }
+.snaprow .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.snaprow .name { font-weight: 700; }
+.snaprow .ctag { display: inline-flex; align-items: center; gap: 0.2rem; }
+.snapbtn { flex: none; width: 4rem; min-width: 4rem; height: 4rem; min-height: 4rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .scanbtn { flex: none; width: auto; min-width: 0; padding-inline: 0.9rem; display: inline-flex; gap: 0.35rem; align-items: center; }
 .cbook { display: flex; gap: 0.8rem; align-items: flex-start; }
 .cbook .cpic { width: 4.5rem; height: 6.4rem; }
@@ -644,7 +652,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.55.1';
+const APP_VERSION = '0.56.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -9286,10 +9294,45 @@ function cvCoversHtml(cv, need) {
     <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
     <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
     <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${cvSnapButton('covers', need)}
     ${back}</main>`;
 }
 // The Find covers button on My Collection, when any movie has no picture.
 const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');
+
+// ---------- Add photos (Jen, Dec 2: "snap them all in succession instead of opening each one") ----------
+// A list with a camera button by each thing: one tap opens the camera, and the photo is saved on
+// that one right away, so she goes down the list without opening and saving each one. From a
+// bucket (everything in it) or from Find covers (the movies still without a picture).
+// s: { from: 'covers' or a bucket's id, all: show all instead of only the ones with no photo,
+// done: the ones she took a photo of here }. One she just did stays in the list, marked Photo
+// added, so nothing moves under her finger.
+const cvHasPhoto = (d) => !!(d.photos?.finished || d.photos?.box);
+const cvSnapShown = (list, s) => ccol.byName(s?.all ? list : list.filter((i) => !cvHasPhoto(i.data) || (s?.done || []).includes(i.id)));
+// The things the list is about: a bucket's, or every movie (Find covers).
+const cvSnapPool = (items, s, bucketList) => (s?.from === 'covers' ? items.filter((i) => ccol.itemType(i.data) === 'movie' && !i.data.wish) : bucketList);
+// Where the photo goes: a book's, movie's or game's one photo, or the Finished photo.
+const cvSnapSlot = (d) => cvPhotoSlots(d)[0][0];
+function cvSnapHtml(list, s, { back, backWords, canEdit }) {
+  const done = s?.done || [], missing = list.filter((i) => !cvHasPhoto(i.data)).length, shown = cvSnapShown(list, s);
+  const chips = `<div class="chips"><button class="chip" data-act="cSnapShow" data-v="" aria-pressed="${!s?.all}">No photo yet (${missing})</button><button class="chip" data-act="cSnapShow" data-v="1" aria-pressed="${!!s?.all}">All (${list.length})</button></div>`;
+  const top = missing ? `<p style="margin:0"><strong>${missing} ${missing === 1 ? 'has' : 'have'} no photo.</strong> ${canEdit ? 'Tap the camera next to one and take its photo. It’s saved right away, so you can go straight on to the next one.' : ''}</p>`
+    : `<p style="margin:0"><strong>Every one has a photo.</strong></p>`;
+  const rows = shown.map((r) => {
+    const d = r.data, did = done.includes(r.id), name = escV(d.name);
+    return `<div class="snaprow"><button class="open" data-act="cOpen" data-id="${escV(r.id)}" data-back="collSnap">${d.preview ? `<img class="cpic" src="${escV(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 28)}</span>`}
+      <span class="what"><span class="name">${name}</span>${cvRowLine(d)}${did ? `<span class="ctags"><span class="ctag">${icon('check', 16)} Photo added</span></span>` : ''}</span></button>
+      ${canEdit ? `<button class="${did || cvHasPhoto(d) ? 'btn2' : 'btn'} snapbtn" data-act="cSnap" data-id="${escV(r.id)}" aria-label="${cvHasPhoto(d) ? 'Take a new photo of' : 'Take a photo of'} ${name}">${icon('camera', 26)}</button>` : ''}</div>`;
+  }).join('');
+  return `<main class="screen">${top}
+    ${done.length ? `<p class="muted small" style="margin:0">${done.length} photo${done.length === 1 ? '' : 's'} added so far.</p>` : ''}
+    ${chips}
+    <section class="card">${rows || `<p class="muted" style="margin:0">${list.length ? 'Every one has a photo. Tap All to take a new one.' : 'Nothing here yet.'}</p>`}</section>
+    <span class="muted small">Tap a name to change anything else, or to pick a photo from the gallery.</span>
+    <button class="btn2" data-act="go" data-to="${escV(back)}">${escV(backWords)}</button></main>`;
+}
+// The button that opens it: on Find covers (the movies it didn't find) and on each bucket.
+const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine };
@@ -14122,9 +14165,14 @@ S.collBucket = () => {
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
     <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
+    ${bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? cvSnapButton(b.id) : ''}
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
 };
+// Add photos (Jen, Dec 2): a bucket's things, or the movies with no picture, each with a camera.
+const cSnapPool = () => { const s = st.cSnap, bk = st.cBuckets.find((x) => x.id === s?.from); return cvSnapPool(st.cItems, s, bk ? bucketItems(st.cItems, bk, st.cTags, { notDone: false }) : []); };
+const cSnapBack = () => (st.cSnap?.from === 'covers' ? ['collCovers', 'Back to Find covers'] : ['collBucket', `Back to ${st.cBuckets.find((x) => x.id === st.cSnap?.from)?.data.name || 'the bucket'}`]);
+S.collSnap = () => { const [back, backWords] = cSnapBack(); return shell('Add photos', 'camera', cvSnapHtml(cSnapPool(), st.cSnap, { back, backWords, canEdit: true }), back); };
 // Add or change an item.
 S.collItem = () => {
   const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
@@ -14404,6 +14452,18 @@ function collAct(act, d) {
       render();
       if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
       return true;
+    }
+    // Add photos (Jen, Dec 2): in the app a row's camera opens the camera, and the photo is saved on it right away.
+    case 'cSnapOpen': st.cSnap = { from: d.from === 'covers' ? 'covers' : d.from, all: false, done: [] }; if (d.from !== 'covers') st.cBucketId = d.from; go('collSnap'); return true;
+    case 'cSnapShow': if (st.cSnap) st.cSnap.all = !!d.v; render(); return true;
+    case 'cSnap': {
+      const r = st.cItems.find((y) => y.id === d.id); if (!r) return true;
+      const was = structuredClone(r.data), k = cvSnapSlot(was), pic = samplePic(was.name.slice(0, 2).toUpperCase(), (was.name.length * 53) % 360);
+      r.data = { ...was, photos: { ...(was.photos || {}), [k]: { id: 'p' + Date.now(), kind: 'photo', pic } }, preview: k === 'finished' || !was.photos?.finished ? pic : was.preview };
+      const s = st.cSnap, first = s && !s.done.includes(r.id);
+      if (first) s.done = [...s.done, r.id];
+      undoBar(`Saved a photo of ${r.data.name}.`, () => { r.data = was; if (first && st.cSnap) st.cSnap.done = st.cSnap.done.filter((x) => x !== r.id); });
+      render(); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;
@@ -14717,7 +14777,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;

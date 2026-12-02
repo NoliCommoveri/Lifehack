@@ -287,7 +287,42 @@ export function cvCoversHtml(cv, need) {
     <p style="margin:0"><strong>${need} movie${need === 1 ? ' has' : 's have'} no picture.</strong> Lifehack looks each one up by its title on The Movie Database and adds its cover as the photo. Only the title and year are sent.</p>
     <p class="muted small" style="margin:0">Best on Wi-Fi: about ${Math.max(1, Math.round(need * 0.04))} MB in all. You can stop any time, and next time it carries on with the ones still without a picture. Games and anything else keep their own photos.</p>
     <button class="btn main" data-act="cCoversGo">${icon('camera', 24)} Find ${need} cover${need === 1 ? '' : 's'}</button>
+    ${cvSnapButton('covers', need)}
     ${back}</main>`;
 }
 // The Find covers button on My Collection, when any movie has no picture.
 export const cvCoversButton = (list) => (list.some(cvNeedsCover) ? `<button class="btn2" data-act="cCovers">${icon('camera', 20)} Find covers</button>` : '');
+
+// ---------- Add photos (Jen, Dec 2: "snap them all in succession instead of opening each one") ----------
+// A list with a camera button by each thing: one tap opens the camera, and the photo is saved on
+// that one right away, so she goes down the list without opening and saving each one. From a
+// bucket (everything in it) or from Find covers (the movies still without a picture).
+// s: { from: 'covers' or a bucket's id, all: show all instead of only the ones with no photo,
+// done: the ones she took a photo of here }. One she just did stays in the list, marked Photo
+// added, so nothing moves under her finger.
+export const cvHasPhoto = (d) => !!(d.photos?.finished || d.photos?.box);
+export const cvSnapShown = (list, s) => ccol.byName(s?.all ? list : list.filter((i) => !cvHasPhoto(i.data) || (s?.done || []).includes(i.id)));
+// The things the list is about: a bucket's, or every movie (Find covers).
+export const cvSnapPool = (items, s, bucketList) => (s?.from === 'covers' ? items.filter((i) => ccol.itemType(i.data) === 'movie' && !i.data.wish) : bucketList);
+// Where the photo goes: a book's, movie's or game's one photo, or the Finished photo.
+export const cvSnapSlot = (d) => cvPhotoSlots(d)[0][0];
+export function cvSnapHtml(list, s, { back, backWords, canEdit }) {
+  const done = s?.done || [], missing = list.filter((i) => !cvHasPhoto(i.data)).length, shown = cvSnapShown(list, s);
+  const chips = `<div class="chips"><button class="chip" data-act="cSnapShow" data-v="" aria-pressed="${!s?.all}">No photo yet (${missing})</button><button class="chip" data-act="cSnapShow" data-v="1" aria-pressed="${!!s?.all}">All (${list.length})</button></div>`;
+  const top = missing ? `<p style="margin:0"><strong>${missing} ${missing === 1 ? 'has' : 'have'} no photo.</strong> ${canEdit ? 'Tap the camera next to one and take its photo. It’s saved right away, so you can go straight on to the next one.' : ''}</p>`
+    : `<p style="margin:0"><strong>Every one has a photo.</strong></p>`;
+  const rows = shown.map((r) => {
+    const d = r.data, did = done.includes(r.id), name = escV(d.name);
+    return `<div class="snaprow"><button class="open" data-act="cOpen" data-id="${escV(r.id)}" data-back="collSnap">${d.preview ? `<img class="cpic" src="${escV(d.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(d), 28)}</span>`}
+      <span class="what"><span class="name">${name}</span>${cvRowLine(d)}${did ? `<span class="ctags"><span class="ctag">${icon('check', 16)} Photo added</span></span>` : ''}</span></button>
+      ${canEdit ? `<button class="${did || cvHasPhoto(d) ? 'btn2' : 'btn'} snapbtn" data-act="cSnap" data-id="${escV(r.id)}" aria-label="${cvHasPhoto(d) ? 'Take a new photo of' : 'Take a photo of'} ${name}">${icon('camera', 26)}</button>` : ''}</div>`;
+  }).join('');
+  return `<main class="screen">${top}
+    ${done.length ? `<p class="muted small" style="margin:0">${done.length} photo${done.length === 1 ? '' : 's'} added so far.</p>` : ''}
+    ${chips}
+    <section class="card">${rows || `<p class="muted" style="margin:0">${list.length ? 'Every one has a photo. Tap All to take a new one.' : 'Nothing here yet.'}</p>`}</section>
+    <span class="muted small">Tap a name to change anything else, or to pick a photo from the gallery.</span>
+    <button class="btn2" data-act="go" data-to="${escV(back)}">${escV(backWords)}</button></main>`;
+}
+// The button that opens it: on Find covers (the movies it didn't find) and on each bucket.
+export const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;

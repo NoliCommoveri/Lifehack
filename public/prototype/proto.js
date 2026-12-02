@@ -3244,9 +3244,14 @@ S.collBucket = () => {
     ${kit ? `<div class="chips"><button class="chip" data-act="cNotDone" data-v="" aria-pressed="${!notDone}">All</button><button class="chip" data-act="cNotDone" data-v="1" aria-pressed="${notDone}">Not done yet</button></div>` : ''}
     <section class="card" id="cbList">${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'collBucket', cp), { search: !!st.cbSearch.trim(), empty: 'Nothing here is marked that way.', anim: b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${st.cbSearch.trim() ? 'Nothing in this bucket matches.' : notDone && bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? 'Every one is done.' : 'Nothing here yet.'}</p>`}</section>
     <button class="btn main" data-act="cNew" data-bucket="${b.id}">${icon('plus', 24)} Add to ${esc(b.data.name)}</button>
+    ${bucketItems(st.cItems, b, st.cTags, { notDone: false }).length ? cvSnapButton(b.id) : ''}
     <div class="row"><button class="btn2" data-act="cBucketEdit">Change bucket</button><button class="btn2" data-go="collPrint">${icon('print', 20)} Print this bucket</button></div>
   </main>`, 'coll');
 };
+// Add photos (Jen, Dec 2): a bucket's things, or the movies with no picture, each with a camera.
+const cSnapPool = () => { const s = st.cSnap, bk = st.cBuckets.find((x) => x.id === s?.from); return cvSnapPool(st.cItems, s, bk ? bucketItems(st.cItems, bk, st.cTags, { notDone: false }) : []); };
+const cSnapBack = () => (st.cSnap?.from === 'covers' ? ['collCovers', 'Back to Find covers'] : ['collBucket', `Back to ${st.cBuckets.find((x) => x.id === st.cSnap?.from)?.data.name || 'the bucket'}`]);
+S.collSnap = () => { const [back, backWords] = cSnapBack(); return shell('Add photos', 'camera', cvSnapHtml(cSnapPool(), st.cSnap, { back, backWords, canEdit: true }), back); };
 // Add or change an item.
 S.collItem = () => {
   const d = st.cDraft, kit = isKit({ data: d }, st.cBuckets, st.cTags);
@@ -3526,6 +3531,18 @@ function collAct(act, d) {
       render();
       if (cv.found) undoBar(`Found ${cv.found} cover${cv.found === 1 ? '' : 's'}.`, () => { for (const ch of changed) ch.it.data = ch.was; });
       return true;
+    }
+    // Add photos (Jen, Dec 2): in the app a row's camera opens the camera, and the photo is saved on it right away.
+    case 'cSnapOpen': st.cSnap = { from: d.from === 'covers' ? 'covers' : d.from, all: false, done: [] }; if (d.from !== 'covers') st.cBucketId = d.from; go('collSnap'); return true;
+    case 'cSnapShow': if (st.cSnap) st.cSnap.all = !!d.v; render(); return true;
+    case 'cSnap': {
+      const r = st.cItems.find((y) => y.id === d.id); if (!r) return true;
+      const was = structuredClone(r.data), k = cvSnapSlot(was), pic = samplePic(was.name.slice(0, 2).toUpperCase(), (was.name.length * 53) % 360);
+      r.data = { ...was, photos: { ...(was.photos || {}), [k]: { id: 'p' + Date.now(), kind: 'photo', pic } }, preview: k === 'finished' || !was.photos?.finished ? pic : was.preview };
+      const s = st.cSnap, first = s && !s.done.includes(r.id);
+      if (first) s.done = [...s.done, r.id];
+      undoBar(`Saved a photo of ${r.data.name}.`, () => { r.data = was; if (first && st.cSnap) st.cSnap.done = st.cSnap.done.filter((x) => x !== r.id); });
+      render(); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
     case 'cWish': go('collWish'); return true;
@@ -3839,7 +3856,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
