@@ -3492,17 +3492,21 @@ function collAct(act, d) {
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
     case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
     case 'cImportTick': { const r = st.cImp.rows[Number(d.n)]; const box = document.querySelector(`[data-act="cImportTick"][data-n="${d.n}"]`); r.on = box ? box.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
-    case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
+    case 'cImportAll': cvImportAll(st.cImp, !!d.v); render(); return true;
+    case 'cImportMode': cvImportMode(st.cImp, d.v); render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [], mode = st.cImp.mode === 'replace' ? 'replace' : 'fill';
+      let updated = 0;
       add.forEach((r, n) => {
         const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
         if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const h = r.have && st.cItems.find((y) => y.id === r.have.id);
+        if (r.have) { if (h) { found.push({ id: h.id, was: structuredClone(h.data) }); h.data = importChanges(h.data, r.data, mode).data; updated++; } return; }
         const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
       });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
+      undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
@@ -4628,7 +4632,7 @@ render();
 // Add many at once: the list checked, from the box or the file Claude sent (as the app).
 function cImportText(text) {
   const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
-  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: importStartsOn(x) })), mode: 'fill', skipped: r.skipped };
   window.scrollTo(0, 0); render();
 }
 // Pasting the list: taken straight into the box, as the app (a phone's own paste of thousands of

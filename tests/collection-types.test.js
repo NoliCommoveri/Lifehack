@@ -186,3 +186,24 @@ test('haveIndex finds what alreadyHave finds, in the same order', () => {
     assert.deepEqual(ids(have(cand, 'i3')), ids(c.alreadyHave(items, cand, 'i3')), `${n} / ${author} / ${isbn}`);
   }
 });
+
+// Jen, Dec 2: a list with more details updates what she already added.
+test('Add many at once updates the ones she has: fill in what is missing, or replace', () => {
+  const have = [
+    rec('f', { type: 'movie', name: 'Frozen', year: 2013, format: 'DVD', rating: 'G', note: 'Mine' }),
+    rec('c', { type: 'movie', name: 'Cars', year: 2006, format: 'DVD', rating: 'G', minutes: 117, publisher: 'Disney · Pixar' }),
+    rec('a', { type: 'movie', name: 'Aladin', format: 'DVD' }), // a close name, not the same thing
+  ];
+  const r = c.readImport(JSON.stringify([
+    { type: 'movie', name: 'Frozen', year: 2013, format: 'DVD', rating: 'PG', minutes: 102, note: 'From the list' },
+    { type: 'movie', name: 'Cars', year: 2006, format: 'DVD', rating: 'G', minutes: 117 },
+  ]), have, TODAY);
+  assert.deepEqual(r.rows.map((x) => [x.have.id, x.fill, x.replace]), [['f', ['minutes'], ['minutes', 'rating']], ['c', [], []]]);
+  assert.deepEqual(r.rows.map((x) => c.importStartsOn(x)), [true, false], 'nothing new: no box, not ticked');
+  assert.equal(c.changeWords(r.rows[0].data, ['minutes', 'rating', 'publisher', 'year']), 'Running time, Rating and 2 more');
+  const filled = c.importChanges(have[0].data, r.rows[0].data, 'fill').data, replaced = c.importChanges(have[0].data, r.rows[0].data, 'replace').data;
+  assert.deepEqual([filled.rating, filled.minutes, filled.note], ['G', 102, 'Mine'], 'fill keeps what she typed');
+  assert.deepEqual([replaced.rating, replaced.minutes, replaced.note, replaced.name], ['PG', 102, 'Mine', 'Frozen'], 'replace keeps her note and name');
+  const close = c.readImport(JSON.stringify([{ type: 'movie', name: 'Aladdin', format: 'DVD', rating: 'G' }]), [have[2]], TODAY).rows[0];
+  assert.deepEqual([close.have?.id, close.fill], ['a', []], 'a close name is never updated');
+});

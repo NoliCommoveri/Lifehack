@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -290,7 +290,7 @@ export const scanFoundNow = () => cvScanFoundHtml(st.cScanFind, scanFound(), can
 export const importHtml = () => cvImportHtml(st.cImp, canEdit());
 export function importText(text) {
   const r = c.readImport(text, items(), today(), { liveTagIds: c.liveTags(tags()).map((t) => t.id) });
-  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: c.importStartsOn(x) })), mode: 'fill', skipped: r.skipped };
   window.scrollTo?.(0, 0); render();
 }
 // What Lifehack knows about an ISBN, through the Worker. { ok, found, book, cover } or { ok: false, offline }.
@@ -492,7 +492,8 @@ export async function collAction(act, b) {
     case 'cImport': st.cImp = { text: '' }; set({ screen: 'collImport', msg: '' }); return true;
     case 'cImportCheck': importText(document.getElementById?.('cImportText')?.value ?? st.cImp?.text ?? ''); return true;
     case 'cImportTick': { const r = st.cImp?.rows?.[Number(d.n)]; if (r) r.on = typeof b.checked === 'boolean' ? b.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
-    case 'cImportAll': for (const r of st.cImp?.rows || []) r.on = !!d.v; render(); return true;
+    case 'cImportAll': if (st.cImp?.rows) cvImportAll(st.cImp, !!d.v); render(); return true;
+    case 'cImportMode': if (st.cImp?.rows) cvImportMode(st.cImp, d.v); render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp?.text || '' }; render(); return true;
     case 'cImportAdd': {
       const add = (st.cImp?.rows || []).filter((r) => r.on);
@@ -503,23 +504,27 @@ export async function collAction(act, b) {
       // (Jen, Dec 2). The list is saved once at the end.
       if (st.cImpAdding) return true;
       st.cImpAdding = true;
+      const mode = st.cImp.mode === 'replace' ? 'replace' : 'fill';
+      let updated = 0;
       const found = [], made = [], btn = typeof document === 'undefined' ? null : document.querySelector('[data-act="cImportAdd"]');
       if (btn) btn.disabled = true;
       let ids;
       try {
         ids = await store.withoutLog(async () => { const out = []; let n = 0; for (const r of add) {
-          if (++n % 25 === 0) { if (btn) btn.textContent = `Adding ${n} of ${add.length}…`; await new Promise((ok) => setTimeout(ok, 0)); }
+          if (++n % 25 === 0) { if (btn) btn.textContent = `Saving ${n} of ${add.length}…`; await new Promise((ok) => setTimeout(ok, 0)); }
           if (r.wish) { const was = r.wish.data, data = c.importFound(was, r.data, today()); await store.put('collection', data, { id: r.wish.id }); found.push({ id: r.wish.id, was, data }); continue; }
+          // One she has: its details filled in or replaced from the list (Jen, Dec 2).
+          if (r.have) { const cur = items().find((y) => y.id === r.have.id); if (!cur) continue; const was = cur.data, data = c.importChanges(was, r.data, mode).data; await store.put('collection', data, { id: cur.id }); found.push({ id: cur.id, was, data }); updated++; continue; }
           const id = await store.put('collection', r.data); out.push(id); made.push({ id, table: 'collection', data: r.data }); } return out; });
       } finally {
         st.cImpAdding = false;
         st.cItems = [...items().map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.data } : y; }), ...made];
       }
-      const n = add.length, words = `${n} thing${n === 1 ? '' : 's'}`;
-      if (st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: `Added ${words} to My Collection at once` }, { date: today() });
+      const done = cvImportDoneWords(add.length - updated, updated);
+      if (st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: done.replace('your collection', 'My Collection at once').replace(/\.$/, '') }, { date: today() });
       st.cImp = null; st.cSearch = '';
       set({ screen: 'coll', msg: '' });
-      offerUndo(`Added ${words} to your collection.`, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
+      offerUndo(done, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
       return true;
     }
     case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;

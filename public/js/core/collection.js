@@ -522,12 +522,40 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (have || wish) claimed.add((have || wish).id);
     const key = `${itemType(r.data)}|${core(r.data.name)}`;
     const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
-    rows.push({ data: r.data, have, copy, wish });
+    // One she has: what this list would fill in, or change (Jen, Dec 2: update the details of
+    // what she already added). Only when it's the same thing, never a name that's merely close.
+    const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
+    const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
+    rows.push({ data: r.data, have, copy, wish, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
 }
+// Updating one she has from the list (Jen, Dec 2). 'fill' sets only what's empty, so nothing she
+// typed changes; 'replace' sets every detail the list has, except her own note. The name, type and
+// tags stay hers. { data, fields: [the details that change] }
+const UPDATE_FIELDS = IMPORT_FIELDS.filter((k) => !['type', 'name', 'tags'].includes(k));
+export function importChanges(have, list, mode = 'fill') {
+  const out = { ...have }, fields = [];
+  for (const k of UPDATE_FIELDS) {
+    const v = list[k], cur = have[k];
+    if (v == null || v === '') continue;
+    const empty = cur == null || cur === '';
+    if (empty || (mode === 'replace' && k !== 'note' && cur !== v)) { out[k] = v; fields.push(k); }
+  }
+  return { data: out, fields };
+}
+// The words for those details on the checked list: "Rating, Running time and 2 more".
+const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
+export function changeWords(d, fields) {
+  const t = itemType(d), w = TYPE_WORDS[t] || {};
+  const word = (k) => ({ author: w.maker || 'Author', publisher: w.company || 'Publisher', category: w.category || 'Category', minutes: t === 'game' ? 'Play time' : 'Running time', format: t === 'game' ? 'Console' : 'Format' })[k] || FIELD_WORDS[k] || k;
+  const names = fields.map(word);
+  return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+// Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
+export const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 export function importFound(wishData, listData, today) {

@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.52.3';
+const APP_VERSION = '0.53.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5143,12 +5143,40 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (have || wish) claimed.add((have || wish).id);
     const key = `${itemType(r.data)}|${core(r.data.name)}`;
     const copy = !have && !wish && (mine.length > 0 || (seen.get(key) || []).some((x) => sameThing(x, r.data)));
-    rows.push({ data: r.data, have, copy, wish });
+    // One she has: what this list would fill in, or change (Jen, Dec 2: update the details of
+    // what she already added). Only when it's the same thing, never a name that's merely close.
+    const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
+    const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
+    rows.push({ data: r.data, have, copy, wish, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
 }
+// Updating one she has from the list (Jen, Dec 2). 'fill' sets only what's empty, so nothing she
+// typed changes; 'replace' sets every detail the list has, except her own note. The name, type and
+// tags stay hers. { data, fields: [the details that change] }
+const UPDATE_FIELDS = IMPORT_FIELDS.filter((k) => !['type', 'name', 'tags'].includes(k));
+function importChanges(have, list, mode = 'fill') {
+  const out = { ...have }, fields = [];
+  for (const k of UPDATE_FIELDS) {
+    const v = list[k], cur = have[k];
+    if (v == null || v === '') continue;
+    const empty = cur == null || cur === '';
+    if (empty || (mode === 'replace' && k !== 'note' && cur !== v)) { out[k] = v; fields.push(k); }
+  }
+  return { data: out, fields };
+}
+// The words for those details on the checked list: "Rating, Running time and 2 more".
+const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
+function changeWords(d, fields) {
+  const t = itemType(d), w = TYPE_WORDS[t] || {};
+  const word = (k) => ({ author: w.maker || 'Author', publisher: w.company || 'Publisher', category: w.category || 'Category', minutes: t === 'game' ? 'Play time' : 'Running time', format: t === 'game' ? 'Console' : 'Format' })[k] || FIELD_WORDS[k] || k;
+  const names = fields.map(word);
+  return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+// Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
+const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 function importFound(wishData, listData, today) {
@@ -8939,7 +8967,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -9044,7 +9072,7 @@ function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, fill, replace, on }], mode: 'fill' | 'replace', skipped, error, done } · canAdd: this phone can make changes.
 function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -9057,24 +9085,53 @@ function cvImportHtml(imp, canAdd) {
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
-  const on = i.rows.filter((r) => r.on).length;
+  const mode = i.mode === 'replace' ? 'replace' : 'fill';
+  const changes = (r) => (r.have ? r[mode] || [] : []);
+  const canUpdate = i.rows.some((r) => r.have && (r.fill?.length || r.replace?.length));
+  // A row she has with nothing new has no box: there's nothing to add or update (Jen, Dec 2).
+  const box = (r) => !r.have || changes(r).length > 0;
+  const tag = (r) => {
+    if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+  };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
+      <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap">${box(r) ? `<input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}>` : '<span style="width:1.6rem;flex:none"></span>'}<span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${tag(r) ? `<span class="ctags">${tag(r)}</span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${i.rows.some((r) => r.on) ? '' : 'disabled'}>${cvImportAddWords(i.rows)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
-// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
-// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
-const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+// The Add button's words ("Add 3 and update 551"), and changing just them when she ticks one, so a
+// list of 800 isn't redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+function cvImportAddWords(rows) {
+  const add = rows.filter((r) => r.on && !r.have).length, upd = rows.filter((r) => r.on && r.have).length;
+  if (add && upd) return `Add ${add} and update ${upd}`;
+  return add ? `Add ${add}` : upd ? `Update ${upd}` : 'Tick the ones to add';
+}
+// Ticking all (or none) ticks only the rows with a box: ones she has with nothing new stay as they are.
+function cvImportAll(imp, on) {
+  const mode = imp.mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) r.on = r.have ? on && (r[mode] || []).length > 0 : on;
+}
+// Fill in what's missing, or Replace with the list's details: which of hers start ticked follows.
+function cvImportMode(imp, mode) {
+  imp.mode = mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) if (r.have) r.on = ccol.importStartsOn(r, imp.mode);
+}
+// The Undo bar's words once it's done.
+function cvImportDoneWords(added, updated) {
+  const t = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+  if (added && updated) return `Added ${t(added)} and updated ${updated} in your collection.`;
+  return updated ? `Updated ${t(updated)} in your collection.` : `Added ${t(added)} to your collection.`;
+}
 function cvImportTicked(imp) {
   if (typeof document === 'undefined') return false;
   const b = document.querySelector('[data-act="cImportAdd"]');
   if (!b) return false;
-  const on = imp.rows.filter((r) => r.on).length;
-  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  b.textContent = cvImportAddWords(imp.rows); b.disabled = !imp.rows.some((r) => r.on);
   return true;
 }
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
@@ -14245,17 +14302,21 @@ function collAct(act, d) {
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
     case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
     case 'cImportTick': { const r = st.cImp.rows[Number(d.n)]; const box = document.querySelector(`[data-act="cImportTick"][data-n="${d.n}"]`); r.on = box ? box.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
-    case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
+    case 'cImportAll': cvImportAll(st.cImp, !!d.v); render(); return true;
+    case 'cImportMode': cvImportMode(st.cImp, d.v); render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [], mode = st.cImp.mode === 'replace' ? 'replace' : 'fill';
+      let updated = 0;
       add.forEach((r, n) => {
         const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
         if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const h = r.have && st.cItems.find((y) => y.id === r.have.id);
+        if (r.have) { if (h) { found.push({ id: h.id, was: structuredClone(h.data) }); h.data = importChanges(h.data, r.data, mode).data; updated++; } return; }
         const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
       });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
+      undoBar(cvImportDoneWords(add.length - updated, updated), () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
@@ -15381,7 +15442,7 @@ render();
 // Add many at once: the list checked, from the box or the file Claude sent (as the app).
 function cImportText(text) {
   const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
-  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: importStartsOn(x) })), mode: 'fill', skipped: r.skipped };
   window.scrollTo(0, 0); render();
 }
 // Pasting the list: taken straight into the box, as the app (a phone's own paste of thousands of

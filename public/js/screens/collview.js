@@ -104,7 +104,7 @@ export function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, fill, replace, on }], mode: 'fill' | 'replace', skipped, error, done } · canAdd: this phone can make changes.
 export function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -117,24 +117,53 @@ export function cvImportHtml(imp, canAdd) {
     <p class="muted small" style="margin:0">Nothing is added until you check the list and tap Add.</p>
     <button class="btn2" data-act="go" data-to="coll">Cancel</button></main>`;
   }
-  const on = i.rows.filter((r) => r.on).length;
+  const mode = i.mode === 'replace' ? 'replace' : 'fill';
+  const changes = (r) => (r.have ? r[mode] || [] : []);
+  const canUpdate = i.rows.some((r) => r.have && (r.fill?.length || r.replace?.length));
+  // A row she has with nothing new has no box: there's nothing to add or update (Jen, Dec 2).
+  const box = (r) => !r.have || changes(r).length > 0;
+  const tag = (r) => {
+    if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+  };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
+      <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
-    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${cvImportAddWords(on)}</button>` : ''}
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap">${box(r) ? `<input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}>` : '<span style="width:1.6rem;flex:none"></span>'}<span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${tag(r) ? `<span class="ctags">${tag(r)}</span>` : ''}</span></label>`).join('')}</section>
+    ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${i.rows.some((r) => r.on) ? '' : 'disabled'}>${cvImportAddWords(i.rows)}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
 
-// The Add button's words, and changing just them when she ticks one, so a list of 800 isn't
-// redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
-export const cvImportAddWords = (on) => (on ? `Add ${on}` : 'Tick the ones to add');
+// The Add button's words ("Add 3 and update 551"), and changing just them when she ticks one, so a
+// list of 800 isn't redrawn on every tap (Jen, Dec 2: the whole list froze a phone).
+export function cvImportAddWords(rows) {
+  const add = rows.filter((r) => r.on && !r.have).length, upd = rows.filter((r) => r.on && r.have).length;
+  if (add && upd) return `Add ${add} and update ${upd}`;
+  return add ? `Add ${add}` : upd ? `Update ${upd}` : 'Tick the ones to add';
+}
+// Ticking all (or none) ticks only the rows with a box: ones she has with nothing new stay as they are.
+export function cvImportAll(imp, on) {
+  const mode = imp.mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) r.on = r.have ? on && (r[mode] || []).length > 0 : on;
+}
+// Fill in what's missing, or Replace with the list's details: which of hers start ticked follows.
+export function cvImportMode(imp, mode) {
+  imp.mode = mode === 'replace' ? 'replace' : 'fill';
+  for (const r of imp.rows) if (r.have) r.on = ccol.importStartsOn(r, imp.mode);
+}
+// The Undo bar's words once it's done.
+export function cvImportDoneWords(added, updated) {
+  const t = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+  if (added && updated) return `Added ${t(added)} and updated ${updated} in your collection.`;
+  return updated ? `Updated ${t(updated)} in your collection.` : `Added ${t(added)} to your collection.`;
+}
 export function cvImportTicked(imp) {
   if (typeof document === 'undefined') return false;
   const b = document.querySelector('[data-act="cImportAdd"]');
   if (!b) return false;
-  const on = imp.rows.filter((r) => r.on).length;
-  b.textContent = cvImportAddWords(on); b.disabled = !on;
+  b.textContent = cvImportAddWords(imp.rows); b.disabled = !imp.rows.some((r) => r.on);
   return true;
 }
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
