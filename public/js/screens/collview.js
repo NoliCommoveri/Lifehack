@@ -135,3 +135,38 @@ export function cvScanFoundHtml(typed, found, canKeep) {
   if (!found.length) return '<p class="muted small" style="margin:0">Nothing in your collection has that name.</p>';
   return found.slice(0, 6).map((r) => `<div class="kv"><span>${escV(r.data.name)}${ccol.detailLine(r.data) ? `<div class="muted small">${escV(ccol.detailLine(r.data))}</div>` : ''}</span>${canKeep ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">This one</button>` : ''}</div>`).join('');
 }
+
+// ---------- Scan's answer (Jen, Dec 2: books, movies and games looked up like her library app) ----------
+// s: the scan (status, looked, why, have, noCode). haveHtml(list): her matching items. coverSrc: the
+// looked-up cover's picture address (the app's is the picture itself, the prototype's a sample).
+export function cvLookedCardHtml(l, coverSrc) {
+  if (!l) return '';
+  const name = { book: 'book', movie: 'film', game: 'dice' }[l.type] || 'box';
+  const line = ccol.lookedLine(l);
+  return `<div class="cbook">${coverSrc ? `<img class="cpic" src="${escV(coverSrc)}" alt="Cover">` : `<span class="cpic">${icon(name, 32)}</span>`}
+    <div class="lines"><strong>${escV(l.title)}</strong>${l.author ? `<div>${escV(l.author)}</div>` : ''}${line ? `<div class="muted small">${escV(line)}</div>` : ''}</div></div>`;
+}
+const keepCodeV = (s, canEdit) => (s.noCode?.length && canEdit ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">Save it on ${escV(r.data.name)}</button>`).join('')}</section>` : '');
+const SAVED_V = 'The barcode is saved, so next time a scan says you already bought it.';
+export function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
+  const card = cvLookedCardHtml(s.looked, coverSrc);
+  const add = (label) => (canEdit ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${escV(label)}</button>` : '');
+  const tmdb = s.looked?.type === 'movie' && (s.looked.summary || s.looked.minutes) ? '<p class="muted small" style="margin:0">Movie details from TMDB.</p>' : '';
+  switch (s.status) {
+    case 'looking': return '<section class="card"><p style="margin:0">Looking it up…</p></section>';
+    case 'have': return `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'wish': return `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'book': case 'found': return `<section class="card stack">${card}<p style="margin:0"><strong>Not in your collection yet.</strong></p>${tmdb}</section>${add('Add it')}`;
+    case 'none': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+    case 'toy': {
+      const why = s.why === 'other' && s.looked?.title ? `It looks like ${escV(s.looked.title)}. Check its name and take a photo.`
+        : s.why === 'busy' ? 'The barcode site is busy today, so name it yourself and take a photo.'
+          : s.why === 'offline' ? 'No signal, so it can’t be looked up now. Name it and take a photo.'
+            : s.why === 'down' ? 'The barcode site didn’t answer, so name it yourself and take a photo.'
+              : 'Name it and take a photo.';
+      return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${why} ${SAVED_V}</p></section>${add('Add it')}`;
+    }
+    case 'offline': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+    default: return '';
+  }
+}

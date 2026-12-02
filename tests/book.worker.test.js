@@ -50,10 +50,10 @@ test('ISBNs: 13 digits with a right check digit, or 10 turned into 13', () => {
 });
 
 test('what Open Library and Google Books say is read into title, author, year and pages', () => {
-  assert.deepEqual(readOpenLibrary(OL_ANSWER, ISBN), { book: { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355 }, coverUrl: 'https://covers.openlibrary.org/b/id/1-M.jpg' });
+  assert.deepEqual(readOpenLibrary(OL_ANSWER, ISBN), { book: { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355, publisher: '', summary: '', category: '', series: '', volume: '' }, coverUrl: 'https://covers.openlibrary.org/b/id/1-M.jpg' });
   assert.equal(readOpenLibrary({}, ISBN), null);
   assert.deepEqual(readGoogle({ items: [{ volumeInfo: { title: 'Wonder', authors: ['R. J. Palacio'], publishedDate: '2012-02-14', pageCount: 320, imageLinks: { thumbnail: 'http://books.google.com/books/content?id=x' } } }] }),
-    { book: { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320 }, coverUrl: 'https://books.google.com/books/content?id=x' });
+    { book: { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, publisher: '', summary: '', category: '', series: '', volume: '' }, coverUrl: 'https://books.google.com/books/content?id=x' });
   assert.equal(readGoogle({ totalItems: 0 }), null);
 });
 
@@ -67,9 +67,8 @@ test('a lookup: Open Library first, the cover follows its redirect to archive.or
   assert.equal(r.status, 200);
   assert.equal(r.data.found, true);
   assert.equal(r.data.isbn, ISBN);
-  assert.deepEqual(r.data.book, { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355 });
+  assert.deepEqual(r.data.book, { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355, publisher: '', summary: '', category: '', series: '', volume: '' });
   assert.ok(r.data.cover.length > 1000);
-  assert.ok(!seen.includes(GB), 'Google Books is asked only when Open Library has nothing');
   // The second time comes from the cache: nothing more is fetched.
   const before = seen.length;
   const again = await call('/api/book/lookup', { token, body: JSON.stringify({ isbn: ISBN }) });
@@ -118,6 +117,30 @@ test('not found is kept; a site that is down is not, and is asked again', async 
   assert.equal(h.books.lookups, sameMonth ? 3 : 2);
   assert.equal(h.books.notFound, sameMonth ? 2 : 1);
   assert.equal(h.books.failures, 1);
+});
+
+// Jen, Dec 2: "like her library app": publisher, summary, category, series and volume too.
+const OLD = `https://openlibrary.org/api/books?bibkeys=ISBN:${ISBN}&format=json&jscmd=details`;
+test('the rest of her library app\'s fields: Open Library\'s fuller record and work, then Google Books for what is still empty', async () => {
+  const { env } = await setup({});
+  const n = net({
+    [OL]: { body: JSON.stringify({ ['ISBN:' + ISBN]: { ...OL_ANSWER['ISBN:' + ISBN], publishers: [{ name: 'Penguin' }], subjects: [{ name: 'Accessible book' }, { name: 'series:Penguin_Modern_Classics' }, { name: 'Dystopias' }] } }) },
+    [OLD]: { body: JSON.stringify({ ['ISBN:' + ISBN]: { details: { series: ['Penguin Modern Classics #12'], works: [{ key: '/works/OL1168007W' }] } } }) },
+    'https://openlibrary.org/works/OL1168007W.json': { body: JSON.stringify({ description: { value: 'Winston Smith works for the <i>Ministry</i> of Truth.\r\n\r\n([source][1])\r\n\r\n [1]: https://x.example' } }) },
+    [GB]: { body: JSON.stringify({ items: [{ volumeInfo: { title: 'Nineteen Eighty-Four', publisher: 'Other', categories: ['Fiction / Dystopian'], description: 'Not this one.' } }] }) },
+  });
+  const r = await lookupBook(env, { isbn: ISBN }, { fetchFn: n.fn, resolveFn: async () => ['93.184.216.34'] });
+  assert.deepEqual(r.body.book, { title: 'Nineteen Eighty-Four', author: 'George Orwell', year: 2008, pages: 355, publisher: 'Penguin', summary: 'Winston Smith works for the Ministry of Truth.',
+    category: 'Fiction', series: 'Penguin Modern Classics', volume: '12' });
+  // Google Books down: Open Library's first real subject is the category.
+  const { env: env2 } = await setup({});
+  const n2 = net({ [OL]: n.fn && { body: JSON.stringify({ ['ISBN:' + ISBN]: { ...OL_ANSWER['ISBN:' + ISBN], subjects: [{ name: 'Accessible book' }, { name: 'Dystopias' }] } }) } });
+  const r2 = await lookupBook(env2, { isbn: ISBN }, { fetchFn: n2.fn, resolveFn: async () => ['93.184.216.34'] });
+  assert.equal(r2.body.book.category, 'Dystopias');
+  // An answer kept before these fields existed is looked up again once.
+  await env2.DB.prepare('UPDATE book_cache SET book_json = ?1').bind(JSON.stringify({ title: 'Old', author: '', year: null, pages: null })).run();
+  const r3 = await lookupBook(env2, { isbn: ISBN }, { fetchFn: n2.fn, resolveFn: async () => ['93.184.216.34'] });
+  assert.equal(r3.body.book.title, 'Nineteen Eighty-Four');
 });
 
 test('a bad ISBN is refused, and a phone must be signed in', async () => {

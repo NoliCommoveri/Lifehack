@@ -8,6 +8,7 @@ import { vapidKeys, sendPush, sendDue, allowedEndpoint } from './push.js';
 import { checkStale, pushHelpers, HELP_TITLE, helpText } from './alerts.js';
 import { getDeals, importRecipe, runDealSearch } from './grocery.js';
 import { lookupBook } from './book.js';
+import { lookupProduct } from './product.js';
 import { bankState, connect as bankConnect, refresh as bankRefresh, disconnect as bankDisconnect, runBankChecks } from './bank.js';
 import { MIN, HOUR, DAY, b64u, timingSafeEqual, pushSubject } from './lib/util.js';
 // The app and this Worker are one deploy, so this is the newest app there is (Jen, Dec 1).
@@ -252,6 +253,7 @@ const ROUTES = {
   'GET /api/grocery/deals': groceryDeals,
   'POST /api/recipe/import': recipeImport,
   'POST /api/book/lookup': bookLookup,
+  'POST /api/item/lookup': itemLookup,
   'GET /api/bank': bankGet,
   'POST /api/bank/connect': bankConnectRoute,
   'POST /api/bank/refresh': bankRefreshRoute,
@@ -306,6 +308,14 @@ async function bookLookup(request, env) {
   const dev = await authDevice(request, env);
   await limit(env, 'book:' + dev.id, 60, HOUR);
   const r = await lookupBook(env, await body(request, 1024));
+  return json(r.body, r.status);
+}
+// A movie's or game's details from its barcode (Jen, Dec 2). Only the barcode comes here; the same
+// 60 an hour as books.
+async function itemLookup(request, env) {
+  const dev = await authDevice(request, env);
+  await limit(env, 'item:' + dev.id, 60, HOUR);
+  const r = await lookupProduct(env, await body(request, 1024));
   return json(r.body, r.status);
 }
 

@@ -80,3 +80,24 @@ test('Add many at once: the list from Claude, checked; what she has starts untic
   assert.match(c.readImport('not json', [], TODAY).error, /isn’t the list from Claude/);
   assert.match(c.readImport('[]', [], TODAY).error, /empty/);
 });
+
+// Jen, Dec 2: Scan looks books, movies and games up like her library app.
+test('a looked-up book, movie or game fills only what is empty, and its line on Scan', async () => {
+  const c = await import('../public/js/core/collection.js');
+  const x = { ...c.emptyItem('2026-12-02'), name: '', format: 'Blu-ray' };
+  c.applyLooked(x, { type: 'movie', title: 'Toy Story 3', year: 2010, format: 'DVD', rating: 'G', minutes: 103, summary: 'Toys.' });
+  assert.deepEqual([x.name, x.type, x.year, x.format, x.rating, x.minutes, x.summary], ['Toy Story 3', 'movie', 2010, 'Blu-ray', 'G', 103, 'Toys.']);
+  const y = { ...c.emptyItem('2026-12-02'), name: 'My name', type: 'game' };
+  c.applyLooked(y, { type: 'movie', title: 'Other' });
+  assert.deepEqual([y.name, y.type], ['My name', 'game']);
+  const p = { ...c.emptyItem('2026-12-02'), isbn: '9780141036144', name: c.pendingName('9780141036144'), lookup: 'pending' };
+  c.applyLooked(p, { type: 'book', title: '1984', publisher: 'Penguin' });
+  assert.deepEqual([p.name, p.publisher, p.lookup], ['1984', 'Penguin', '']);
+  assert.equal(c.lookedLine({ type: 'book', year: 2012, pages: 320 }), '2012 · 320 pages');
+  assert.equal(c.lookedLine({ type: 'movie', format: 'DVD', year: 2010, rating: 'G', minutes: 103 }), 'DVD · 2010 · G · 103 min');
+  assert.equal(c.lookedLine({ type: 'game', category: 'Video game · Wii', publisher: 'Nintendo' }), 'Video game · Wii · Nintendo');
+  assert.equal(c.lookedLine({ type: 'game', gameKind: 'Board', publisher: 'Hasbro' }), 'Board game · Hasbro');
+  // A video game's row says its console, not Other.
+  assert.equal(c.detailLine({ type: 'game', gameKind: 'Other', category: 'Video game · Wii' }), 'Video game · Wii');
+  assert.equal(c.detailLine({ type: 'game', gameKind: 'Board', players: '2-4' }), 'Board · 2-4 players');
+});

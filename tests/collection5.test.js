@@ -157,14 +157,75 @@ test('no signal: save it by its number, and the title fills in by itself later',
   assert.deepEqual([d.name, d.author, d.lookup], ['Nineteen Eighty-Four', 'George Orwell', '']);
 });
 
-test('a toy\'s barcode isn\'t looked up: name it and take a photo, and the barcode is kept', async () => {
+test('a toy\'s barcode the barcode site doesn\'t know: name it and take a photo, and the barcode is kept', async () => {
   reset();
-  const asked = worker(NINETEEN);
-  await tap('cScan'); st.cScan.typed = '036000291452'; await tap('cScanType');
+  const asked = worker({ found: false, code: '036000291452' });
+  await tap('cScan'); st.cScan.typed = '036000291452'; await tap('cScanType'); await tick();
   assert.equal(st.cScan.status, 'toy');
-  assert.equal(asked.length, 0);
+  assert.deepEqual(asked.map((a) => [a.url.replace(/^.*\/api/, '/api'), a.body]), [['/api/item/lookup', { code: '0036000291452' }]], 'only the barcode is sent');
+  assert.match(coll.scanHtml(), /Name it and take a photo\. The barcode is saved/);
   await tap('cScanAdd');
   assert.deepEqual([st.cDraft.name, st.cDraft.barcode, st.cDraft.tags], ['', '0036000291452', []]);
+});
+
+// Jen, Dec 2: "do all three". A DVD or game barcode comes back with its details, like her library app.
+const TS3 = { found: true, code: '786936735390', kind: 'movie', item: { title: 'Toy Story 3', year: 2010, publisher: 'Pixar', minutes: 103, category: 'Animation', summary: 'The toys go to daycare.', format: 'DVD', rating: 'G', gameKind: '' }, cover: '' };
+test('a movie\'s barcode: its details come in, and Add it fills them all in', async () => {
+  reset();
+  worker(TS3);
+  await tap('cScan'); st.cScan.typed = '786936735390'; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'found');
+  const html = coll.scanHtml();
+  assert.match(html, /Toy Story 3[\s\S]*DVD · 2010 · G · 103 min[\s\S]*Not in your collection yet[\s\S]*Movie details from TMDB/);
+  await tap('cScanAdd');
+  const d = st.cDraft;
+  assert.deepEqual([d.type, d.name, d.year, d.publisher, d.minutes, d.category, d.format, d.rating, d.summary, d.barcode], ['movie', 'Toy Story 3', 2010, 'Pixar', 103, 'Animation', 'DVD', 'G', 'The toys go to daycare.', '0786936735390']);
+});
+
+test('a movie she typed in by hand: You already bought it, and Save it on saves the barcode and fills only what was empty', async () => {
+  reset({ cItems: [item('m1', { name: 'Toy Story 3', type: 'movie', format: 'Blu-ray' })] });
+  worker(TS3);
+  await tap('cScan'); st.cScan.typed = '786936735390'; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'have');
+  assert.match(coll.scanHtml(), /You already bought it[\s\S]*Save it on Toy Story 3/);
+  await tap('cScanKeep', { id: 'm1' });
+  const d = st.cItems[0].data;
+  assert.deepEqual([d.name, d.barcode, d.format, d.year, d.minutes], ['Toy Story 3', '0786936735390', 'Blu-ray', 2010, 103]);
+});
+
+test('a game, something else, a busy barcode site, and no signal', async () => {
+  reset();
+  worker({ found: true, code: '045496900434', kind: 'game', item: { title: 'Wii Fit', year: null, publisher: 'Nintendo', minutes: null, category: 'Video game · Wii', summary: '', format: '', rating: '', gameKind: 'Other' }, cover: '' });
+  await tap('cScan'); st.cScan.typed = '045496900434'; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'found');
+  assert.match(coll.scanHtml(), /Wii Fit[\s\S]*Video game · Wii · Nintendo/);
+  assert.doesNotMatch(coll.scanHtml(), /TMDB/);
+  await tap('cScanAdd');
+  assert.deepEqual([st.cDraft.type, st.cDraft.name, st.cDraft.gameKind, st.cDraft.category], ['game', 'Wii Fit', 'Other', 'Video game · Wii']);
+  reset();
+  worker({ found: true, code: '4006381333931', kind: 'other', item: { title: 'Staedtler Pencils' }, cover: '' });
+  await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType'); await tick();
+  assert.equal(st.cScan.status, 'toy');
+  assert.match(coll.scanHtml(), /It looks like Staedtler Pencils/);
+  await tap('cScanAdd');
+  assert.deepEqual([st.cDraft.name, st.cDraft.type], ['Staedtler Pencils', '']);
+  reset();
+  worker({ status: 502, body: { error: 'busy' } });
+  await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType'); await tick();
+  assert.match(coll.scanHtml(), /barcode site is busy today/);
+  reset();
+  worker(null);
+  await tap('cScan'); st.cScan.typed = '4006381333931'; await tap('cScanType'); await tick();
+  assert.match(coll.scanHtml(), /No signal, so it can’t be looked up now/);
+});
+
+test('a book comes in with publisher, summary, category and series too', async () => {
+  reset();
+  worker({ ...NINETEEN, book: { ...NINETEEN.book, publisher: 'Penguin', summary: 'Winston Smith.', category: 'Fiction', series: 'Penguin Modern Classics', volume: '12' } });
+  await tap('cScan'); st.cScan.typed = ISBN; await tap('cScanType'); await tick();
+  await tap('cScanAdd');
+  const d = st.cDraft;
+  assert.deepEqual([d.name, d.publisher, d.summary, d.category, d.series, d.volume], ['Nineteen Eighty-Four', 'Penguin', 'Winston Smith.', 'Fiction', 'Penguin Modern Classics', '12']);
 });
 
 test('a helper phone that\'s only looking can scan and check, but not add', async () => {

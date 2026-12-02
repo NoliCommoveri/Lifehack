@@ -321,6 +321,27 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await fill('#cScanFind', 'ticket'); await part('Scan, not found: Is it one you already have? Ticket to Ride', 'main section.card:has(#cScanFind)', 'coll-scanfind');
     await tap('[data-act="cScanKeep"][data-id="ci10"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo === q.undo && a.undo.includes('Ticket to Ride'); console.log(ok ? `✓ This one: "${a.undo}"` : `✗ This one: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
     await fill('#cScanText', '088671010603'); await tap('[data-act="cScanType"]'); await part('Scanned again: You already bought it, Ticket to Ride', 'main section.chave');
+    // Scan looks up books, movies and games like her library app (Jen, Dec 2). The app's Worker is
+    // answered here with the prototype's own samples, so both show the same thing; pictures differ
+    // only in where they come from, so their addresses are left out.
+    { const samples = await pr.evaluate(() => protoSample());
+      const jpeg = await app.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#c96'; x.fillRect(0, 0, 160, 160); return c.toDataURL('image/jpeg').split(',')[1]; });
+      await app.route('**/api/item/lookup', async (r) => { const { code } = JSON.parse(r.request().postData()); const k = code.length === 12 ? '0' + code : code; const p = samples.products[k];
+        const { type, cover, ...item } = p || {}; void cover;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(p ? { found: true, code, kind: type, item: { year: null, minutes: null, rating: '', format: '', gameKind: '', ...item }, cover: jpeg } : { found: false, code }) }); });
+      await app.route('**/api/book/lookup', async (r) => { const { isbn } = JSON.parse(r.request().postData()); const b = samples.books[isbn]; const { cover, ...book } = b || {}; void cover;
+        await r.fulfill({ contentType: 'application/json', body: JSON.stringify(b ? { found: true, isbn, book, cover: jpeg } : { found: false, isbn }) }); });
+      const pics = (h) => norm(h).replace(/src="[^"]*"/g, 'src="[pic]"');
+      const picPart = async (name, sel, shot) => { await app.waitForTimeout(400); const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = pics(await get(app)), q = pics(await get(pr)); checked++; const ok = a && a === q;
+        let i = 0; while (i < a.length && a[i] === q[i]) i++;
+        console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`); if (!ok) diffs++;
+        if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+      for (const [code, what, shot] of [['786936735390', 'a new movie: DVD · 2010 · G · 103 min, Movie details from TMDB', 'coll-scanmovie'], ['045496900434', 'a new video game: Video game · Wii · Nintendo', 'coll-scangame'], ['9780141036144', 'a new book', 'coll-scanbook']]) {
+        await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', code); await tap('[data-act="cScanType"]');
+        await picPart(`Scan ${what}`, 'main > section.card', shot);
+        await tap('[data-act="cScanAdd"]'); await tap('[data-act="cDetails"]'); await picPart(`Add it: ${what.split(':')[0].replace('a new ', 'the ')}'s form filled in, More details open`, 'main', shot + '-form');
+      }
+    }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----

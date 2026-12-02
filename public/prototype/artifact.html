@@ -631,7 +631,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.47.0';
+const APP_VERSION = '0.48.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4438,7 +4438,8 @@ function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.format, d.year].filter(Boolean).join(' · ');
-  if (t === 'game') return [d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
+  // A video game says its console ("Video game · Wii") rather than Other (Jen, Dec 2).
+  if (t === 'game') return [d.gameKind === 'Other' && /^Video game/.test(d.category || '') ? d.category : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · ');
   return '';
 }
 // Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
@@ -4705,6 +4706,31 @@ function findByCode(items, code) {
 const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).length && book.author && core(i.data.name) === core(book.title) && core(i.data.author) === core(book.author));
 // The name an item gets when she saves a book by its ISBN with no signal.
 const pendingName = (isbn) => `Book ${isbn}`;
+
+// ---- what a scan looked up (Jen, Dec 2: "like her library app") ----
+// looked: { type: 'book' | 'movie' | 'game' | '', title, author, year, pages, publisher, minutes,
+// series, volume, category, summary, format, rating, gameKind } from the book or barcode lookup.
+const LOOKED = ['author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind'];
+// Into a draft or an item: the title when it has no name yet, its type, and every field still empty.
+// What she typed is never changed.
+function applyLooked(x, l) {
+  if (!l) return x;
+  if ((!String(x.name || '').trim() || x.name === pendingName(x.isbn)) && l.title) x.name = String(l.title).slice(0, MAX_NAME);
+  if (['book', 'movie', 'game'].includes(l.type) && !['book', 'movie', 'game'].includes(x.type)) x.type = l.type;
+  for (const k of LOOKED) if ((x[k] == null || x[k] === '') && l[k] != null && l[k] !== '') x[k] = l[k];
+  x.lookup = '';
+  return x;
+}
+// The line under a looked-up title on Scan: "2012 · 320 pages", "DVD · 2010 · G · 103 min", "Video game · Wii · Nintendo".
+function lookedLine(l) {
+  if (l.type === 'movie') return [l.format, l.year, l.rating, l.minutes ? `${l.minutes} min` : ''].filter(Boolean).join(' · ');
+  if (l.type === 'game') return [l.category || (l.gameKind && l.gameKind !== 'Other' ? `${l.gameKind} game` : ''), l.year, l.publisher].filter(Boolean).join(' · ');
+  return [l.year, l.pages ? `${l.pages} pages` : ''].filter(Boolean).join(' · ');
+}
+// A movie or game she typed in by hand (same type, a close name) that a scan just named: hers already.
+const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(l.type) ? items.filter((i) => itemType(i.data) === l.type && closeEnough(i.data.name, l.title)) : []);
+// Of those, the ones with no barcode yet, so Scan can offer to save it on them.
+const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
 
 // ---- gifts for a person (Birthdays, session 5) ----
 // The live name tag tied to a contact, if any.
@@ -8026,7 +8052,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, GAME_KINDS, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -8161,6 +8187,41 @@ function cvScanFoundHtml(typed, found, canKeep) {
   if (!String(typed || '').trim()) return '';
   if (!found.length) return '<p class="muted small" style="margin:0">Nothing in your collection has that name.</p>';
   return found.slice(0, 6).map((r) => `<div class="kv"><span>${escV(r.data.name)}${ccol.detailLine(r.data) ? `<div class="muted small">${escV(ccol.detailLine(r.data))}</div>` : ''}</span>${canKeep ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">This one</button>` : ''}</div>`).join('');
+}
+
+// ---------- Scan's answer (Jen, Dec 2: books, movies and games looked up like her library app) ----------
+// s: the scan (status, looked, why, have, noCode). haveHtml(list): her matching items. coverSrc: the
+// looked-up cover's picture address (the app's is the picture itself, the prototype's a sample).
+function cvLookedCardHtml(l, coverSrc) {
+  if (!l) return '';
+  const name = { book: 'book', movie: 'film', game: 'dice' }[l.type] || 'box';
+  const line = ccol.lookedLine(l);
+  return `<div class="cbook">${coverSrc ? `<img class="cpic" src="${escV(coverSrc)}" alt="Cover">` : `<span class="cpic">${icon(name, 32)}</span>`}
+    <div class="lines"><strong>${escV(l.title)}</strong>${l.author ? `<div>${escV(l.author)}</div>` : ''}${line ? `<div class="muted small">${escV(line)}</div>` : ''}</div></div>`;
+}
+const keepCodeV = (s, canEdit) => (s.noCode?.length && canEdit ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">Save it on ${escV(r.data.name)}</button>`).join('')}</section>` : '');
+const SAVED_V = 'The barcode is saved, so next time a scan says you already bought it.';
+function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
+  const card = cvLookedCardHtml(s.looked, coverSrc);
+  const add = (label) => (canEdit ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${escV(label)}</button>` : '');
+  const tmdb = s.looked?.type === 'movie' && (s.looked.summary || s.looked.minutes) ? '<p class="muted small" style="margin:0">Movie details from TMDB.</p>' : '';
+  switch (s.status) {
+    case 'looking': return '<section class="card"><p style="margin:0">Looking it up…</p></section>';
+    case 'have': return `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'wish': return `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'book': case 'found': return `<section class="card stack">${card}<p style="margin:0"><strong>Not in your collection yet.</strong></p>${tmdb}</section>${add('Add it')}`;
+    case 'none': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+    case 'toy': {
+      const why = s.why === 'other' && s.looked?.title ? `It looks like ${escV(s.looked.title)}. Check its name and take a photo.`
+        : s.why === 'busy' ? 'The barcode site is busy today, so name it yourself and take a photo.'
+          : s.why === 'offline' ? 'No signal, so it can’t be looked up now. Name it and take a photo.'
+            : s.why === 'down' ? 'The barcode site didn’t answer, so name it yourself and take a photo.'
+              : 'Name it and take a photo.';
+      return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${why} ${SAVED_V}</p></section>${add('Add it')}`;
+    }
+    case 'offline': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+    default: return '';
+  }
 }
 
 // ---- js/core/bank.js (as bankCore) ----
@@ -11899,6 +11960,14 @@ const SAMPLE_BOOKS = {
   '9780545582889': { title: 'Harry Potter and the Sorcerer’s Stone', author: 'J. K. Rowling', year: 2013, pages: 309, cover: samplePic('HP', 350) },
   '9780375869020': { title: 'Wonder', author: 'R. J. Palacio', year: 2012, pages: 320, cover: samplePic('W', 200) },
 };
+// Jen, Dec 2: books come in with the rest of her library app's fields; movies and games are looked
+// up by their barcode too. Samples stand in for the Worker here as well.
+Object.assign(SAMPLE_BOOKS['9780141036144'], { publisher: 'Penguin', category: 'Fiction', series: 'Penguin Modern Classics', summary: 'Winston Smith works for the Ministry of Truth in London, rewriting history.' });
+Object.assign(SAMPLE_BOOKS['9780545582889'], { publisher: 'Scholastic', category: 'Juvenile Fiction', series: 'Harry Potter', volume: '1', summary: 'Harry Potter learns on his eleventh birthday that he is a wizard.' });
+const SAMPLE_PRODUCTS = {
+  '0786936735390': { type: 'movie', title: 'Toy Story 3', year: 2010, publisher: 'Pixar', minutes: 103, category: 'Animation', format: 'DVD', rating: 'G', summary: 'Woody, Buzz and the rest of the toys are dumped in a daycare after Andy leaves for college.', cover: samplePic('TS3', 30) },
+  '0045496900434': { type: 'game', title: 'Wii Fit', publisher: 'Nintendo', category: 'Video game · Wii', gameKind: 'Other', summary: 'Yoga, strength, aerobics and balance games with the Wii Balance Board.', cover: samplePic('Wii', 120) },
+};
 // ---- Add many at once (Jen, Dec 2) ----
 // The prototype starts with a sample of the list Claude would send.
 const SAMPLE_IMPORT = JSON.stringify([
@@ -11922,24 +11991,14 @@ const cBucketNames = (r) => sortBuckets(st.cBuckets).filter((b) => inBucket(r, b
 S.collScan = () => {
   const s = st.cScan || { typed: '', status: '' };
   const have = (list) => list.map((r) => `${cRow(r, 'collScan')}${cBucketNames(r).length ? `<p class="muted small" style="margin:-0.3rem 0 0.6rem">In ${esc(cBucketNames(r).join(', '))}</p>` : ''}`).join('');
-  const book = s.book ? `<div class="cbook">${s.book.cover ? `<img class="cpic" src="${esc(s.book.cover)}" alt="Cover">` : `<span class="cpic">${icon('book', 32)}</span>`}
-    <div class="lines"><strong>${esc(s.book.title)}</strong>${s.book.author ? `<div>${esc(s.book.author)}</div>` : ''}<div class="muted small">${esc([s.book.year, s.book.pages ? `${s.book.pages} pages` : ''].filter(Boolean).join(' · '))}</div></div></div>` : '';
-  const add = (label) => `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${esc(label)}</button>`;
-  let out = '';
-  if (s.status === 'wish') out = `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${book}${have(s.have)}</section>`;
-  else if (s.status === 'have') out = `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${book}${have(s.have)}</section>
-    ${s.noCode?.length ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${r.id}">Save it on ${esc(r.data.name)}</button>`).join('')}</section>` : ''}`;
-  else if (s.status === 'book') out = `<section class="card stack">${book}<p style="margin:0"><strong>Not in your collection yet.</strong></p></section>${add('Add it')}`;
-  else if (s.status === 'none') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
-  else if (s.status === 'toy') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Name it and take a photo. The barcode is saved, so next time a scan says you already bought it.</p></section>${add('Add it')}`;
-  else if (s.status === 'offline') out = `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> No signal, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
-  const findIt = ['book', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
+  const out = cvScanOutHtml(s, { haveHtml: have, canEdit: true, coverSrc: s.looked?.cover || '' });
+  const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
   return shell('Scan', 'camera', `<main class="screen">
     ${out}
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
@@ -11955,11 +12014,18 @@ function cCheckCode(raw, offline) {
   const all = findByCode(st.cItems, code), have = all.filter((i) => !i.data.wish);
   if (have.length) { s.status = 'have'; s.have = have; return render(); }
   if (all.length) { s.status = 'wish'; s.have = all; return render(); }
-  if (!code.isbn) { s.status = 'toy'; return render(); }
+  if (!code.isbn) {
+    const p = SAMPLE_PRODUCTS[code.barcode];
+    if (!p) { s.status = 'toy'; return render(); }
+    s.looked = p;
+    const same = sameLooked(st.cItems, p);
+    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = withoutCode(s.have); return render(); }
+    s.status = 'found'; return render();
+  }
   if (offline) { s.status = 'offline'; return render(); }
   const b = SAMPLE_BOOKS[code.isbn];
   if (!b) { s.status = 'none'; return render(); }
-  s.book = b;
+  s.book = b; s.looked = { ...b, type: 'book' };
   const same = alreadyHave(st.cItems, { name: b.title, author: b.author }).filter((x) => x.why === 'title').map((x) => x.item);
   if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = s.status === 'have' ? sameBookNoCode(s.have, b) : []; return render(); }
   s.status = 'book'; render();
@@ -12039,17 +12105,17 @@ function collAct(act, d) {
     }
     case 'cGiven': keep(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: TODAY }) : null; render(); return true;
     case 'cGivenTo': keep(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
-    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } Object.assign(st.cDraft, { name: b.title, author: b.author, year: b.year, pages: b.pages, lookup: '' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
+    case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
-      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { Object.assign(x, { name: s.book.title, author: s.book.author, year: s.book.year, pages: s.book.pages, preview: s.book.cover }); x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
-      else x.barcode = s.code.barcode;
+      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
+      else { x.barcode = s.code.barcode; if (s.looked) { applyLooked(x, s.looked); if (s.looked.cover) { x.preview = s.looked.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.looked.cover }; } } }
       st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
-    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode, year: r.data.year || s.book?.year || null, pages: r.data.pages || s.book?.pages || null }); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
+    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
     case 'cGift': {
       const name = d.contact.replace(/^c:/, ''), t = personTag(st.cTags, d.contact)?.id || cAddTag(name, d.contact);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
@@ -13119,7 +13185,7 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS });
 
 })();
 </script>

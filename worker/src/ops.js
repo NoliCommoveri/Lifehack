@@ -13,13 +13,14 @@ import { applyPending, migrationStatus } from './migrate.js';
 import { schemaReady } from './gate.js';
 import { groceryHealth } from './grocery.js';
 import { bookHealth } from './book.js';
+import { productHealth } from './product.js';
 import { bankHealth, newBankKey } from './bank.js';
 import { MIN, HOUR, DAY, timingSafeEqual } from './lib/util.js';
 
 const COOKIE = 'ops_session';
 const SESSION_SECONDS = 12 * HOUR / 1000;
 const SECRETS = ['OPS_TOKEN', 'SETUP_SECRET', 'ANTHROPIC_API_KEY', 'BANK_KEY'];
-const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests', 'files', 'deals_cache', 'deals_wanted', 'grocery_usage', 'book_cache', 'book_usage'];
+const TABLES = ['households', 'devices', 'key_wraps', 'pair_invites', 'records', 'rate_limits', 'sync_usage', 'push_subscriptions', 'reminder_queue', 'helper_alerts', 'help_requests', 'files', 'deals_cache', 'deals_wanted', 'grocery_usage', 'book_cache', 'book_usage', 'product_cache', 'product_usage'];
 const enc = new TextEncoder();
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,7 +54,7 @@ export async function healthCheck(env) {
   const out = {
     d1: { bound: Boolean(env.DB), reachable: false, error: null },
     secrets: Object.fromEntries(SECRETS.map((s) => [s, Boolean(env[s])])),
-    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null, help: null, files: null, grocery: null, books: null, filesBound: Boolean(env.FILES),
+    schemaVersion: null, counts: {}, sync: null, usage: [], reminders: null, alerts: null, help: null, files: null, grocery: null, books: null, products: null, filesBound: Boolean(env.FILES),
   };
   if (!env.DB) return out;
   try {
@@ -121,6 +122,7 @@ export async function healthCheck(env) {
     }
     if (present.has('deals_cache')) out.grocery = await groceryHealth(env);
     if (present.has('book_usage')) out.books = await bookHealth(env);
+    if (present.has('product_usage')) out.products = await productHealth(env);
     if (present.has('bank_connections')) out.bank = await bankHealth(env);
     if (present.has('sync_usage')) {
       out.usage = (await env.DB.prepare('SELECT month, syncs, bytes_in, bytes_out FROM sync_usage ORDER BY month DESC LIMIT 3').all()).results;
@@ -253,6 +255,18 @@ ${g.stores.length ? `<table><tr><th>Store</th><th>Last weekly search</th><th>Sta
   <tr><td>Books remembered (30 days)</td><td>${esc(bo.cached)}</td></tr>
 </table>
 <p class="muted">Counts only. Only the book's number reaches the server, never her collection.</p>` : '';
+  const pr = h.products;
+  const productsHtml = pr ? `<h2>Movie and game lookups (My Collection)</h2>
+${pr.keySet ? '' : `<p class="bad">Movie details are off: a scanned DVD comes in with its title only. To turn them on, make a free account at themoviedb.org, then Settings → API → Create → Developer, and copy the <strong>API Key</strong> (the short one). In Cloudflare: Workers &amp; Pages → lifehack → Settings → Variables and Secrets → Add. Type: Secret. Variable name: <code>TMDB_KEY</code>. Value: that key.</p>`}
+<table>
+  <tr><td>Lookups this month (${esc(pr.month)})</td><td>${esc(pr.lookups)}</td></tr>
+  <tr><td>Found nothing</td><td>${esc(pr.notFound)}</td></tr>
+  <tr><td>Movies filled in from TMDB</td><td>${esc(pr.movies)}</td></tr>
+  <tr><td>Barcode site busy (its free daily limit)</td><td class="${pr.busy ? 'bad' : ''}">${esc(pr.busy)}</td></tr>
+  <tr><td>Sites didn't answer</td><td class="${pr.failures ? 'bad' : ''}">${esc(pr.failures)}</td></tr>
+  <tr><td>Barcodes remembered</td><td>${esc(pr.cached)}</td></tr>
+</table>
+<p class="muted">Counts only. Only the barcode reaches the server, never her collection. Movie details come from TMDB (This product uses the TMDB API but is not endorsed or certified by TMDB).</p>` : '';
   const bk = h.bank;
   const bankHtml = bk ? `<h2>Bank sync</h2>
 ${bk.keySet ? '' : `<p class="bad">Bank sync is off: add the BANK_KEY secret. In Cloudflare: Workers &amp; Pages → lifehack → Settings → Variables and Secrets → Add. Type: Secret. Variable name: <code>BANK_KEY</code>. Value: copy this whole line (it's new each time this page opens; any one of them works):</p>
@@ -299,6 +313,7 @@ ${bankHtml}
 <p class="muted">Receipt photos and kept lab reports, locked on her phone before they're sent. Sizes and counts only. If storage shows <strong>no</strong>, the <code>lifehack-photos</code> bucket is missing from the Cloudflare dashboard (README, Storage for photos).</p>
 ${groceryHtml}
 ${booksHtml}
+${productsHtml}
 ${usageRows ? `<h2>Data use (sync)</h2><table><tr><th>Month (UTC)</th><th>Syncs</th><th>Devices sent</th><th>Devices got</th></tr>${usageRows}</table>
 <p class="muted">All devices together, before compression, so the real mobile data is a bit less. The plan's estimate is under 2 MB a month for her phone. Her phone shows its own total in More → Settings → Data use.</p>` : ''}
 ${countRows ? `<h2>Rows</h2><table>${countRows}</table><p class="muted">Counts only. Records are encrypted on her phone; this page can't read them.</p>` : ''}`);
