@@ -20,6 +20,7 @@ import { afterSnapshot, bankChoices, bankHere, bankName, fetchBank, moveOutFor, 
 import * as checks from '../core/checks.js';
 import { addMove, envAmount, removeMove, restoreMove, titheEnvelopes, paidWithHtml } from './cash.js';
 import * as cash from '../core/cash.js';
+import { netExpense, titheBacks } from '../core/feast.js';
 // ---------- Phase 5: Tithes and holy days (Fix 13) ----------
 // Second tithe is one running balance that never resets; it's spent only on holy days, and what's
 // left after the Last Great Day carries into the next tithe year. First tithe paid starts again
@@ -98,7 +99,35 @@ function moveCardHtml(skip = '') {
     ${done}${bal}
     <p class="muted small" style="margin:0">When your bank shows the money come into ${esc(name)}, Lifehack marks it paid by itself.</p></section>`;
 }
-const expList = () => (st.titheExp || []).map((r) => r.data);
+// A Feast shared cost paid back into her second tithe comes off what it counts as spent (H2, Jen's
+// question 2: her share). The expense itself keeps what she paid; its history line says what came back.
+const titheBackNow = () => titheBacks(st.feastShared || [], st.feastBacks || []);
+const expList = () => { const back = titheBackNow(); return (st.titheExp || []).map((r) => netExpense(r.data, back[r.id])); };
+// A second tithe expense saved from somewhere else (a Feast shared cost, H2): Tithes' own rules, the
+// envelope line when paid with second tithe cash. { id } or { error }.
+export async function addTitheExpense({ date, holyDayId, catId, amount, note, env }) {
+  const { record, error } = tithes.cleanExpense({ date, holyDayId, catId, amount, note }, titheNow().balance);
+  if (error) return { error };
+  const envRec = env ? (st.cash || []).find((r) => r.id === env) : null;
+  if (envRec) record.env = envRec.id;
+  const id = await store.put('tithe_expenses', record, { date: record.date });
+  if (envRec) {
+    const used = cash.spendFrom({ amount: envAmount(envRec) }, record.amount).used;
+    if (used) await addMove(envRec, { env: envRec.id, date: record.date, at: Date.now(), amount: -used, note: `${holyName(record.holyDayId)}${record.catId ? ' · ' + catName(planNow(Number(record.holyDayId.slice(0, 4))), record.catId) : ''}`.slice(0, 60), from: { titheExpense: id } }, { id: expMoveId(id) });
+  }
+  st.titheExp = [...(st.titheExp || []), { id, table: 'tithe_expenses', date: record.date, data: record }];
+  return { id };
+}
+// Deleting one from somewhere else: its envelope line comes off too. Returns an undo, or null.
+export async function removeTitheExpense(id) {
+  const r = (st.titheExp || []).find((x) => x.id === id);
+  if (!r) return null;
+  await store.remove(r.id); st.titheExp = st.titheExp.filter((x) => x.id !== r.id);
+  const line = await removeMove(expMoveId(r.id));
+  return async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp = [...st.titheExp, r]; if (line) await restoreMove(line); };
+}
+export const titheExpenseInfo = (id) => { const r = (st.titheExp || []).find((x) => x.id === id); return r ? { amount: r.data.amount, catName: r.data.catId ? catName(planNow(Number(r.data.holyDayId.slice(0, 4))), r.data.catId) : holyName(r.data.holyDayId) } : null; };
+export const feastCatsOf = (year) => planNow(year).feast.cats.map((c) => ({ id: c.id, name: c.name }));
 const pcList = () => Object.values(st.paychecks || {});
 // What she holds for second tithe (Jen, Nov 29): her second tithe accounts' balances plus her
 // second tithe cash. Null where a balance isn't known (a helper's phone): then the running number.
@@ -427,13 +456,13 @@ export function titheExpHtml() {
 const expMoveId = (expId) => 'texp-' + expId;
 // Every paycheck and expense behind the balance, this tithe year, newest first.
 export function titheHistoryHtml() {
-  const sum = titheNow(), ty = sum.ty, setup = st.titheSetup;
+  const sum = titheNow(), ty = sum.ty, setup = st.titheSetup, backs = titheBackNow();
   const rows = [
     ...pcList().filter((p) => p.total > 0 && p.payday >= ty.start && p.payday <= ty.end && !(setup?.counted || []).includes(p.payday)).map((p) => ({ date: p.payday, html: `<div class="kv"><span>${esc(shortDay(p.payday))}<br><span class="muted small">Paycheck ${esc(usd2(p.total))}</span></span><span class="money">+${esc(usd2(tithes.titheOf(p.total)))}</span></div>` })),
     ...(st.titheExp || []).filter((r) => Number(r.data.holyDayId.slice(0, 4)) >= sum.year || r.data.date >= ty.start).map((r) => {
       const e = r.data, plan = planNow(Number(e.holyDayId.slice(0, 4)));
       const what = `${holyName(e.holyDayId)}${e.catId ? ' · ' + catName(plan, e.catId) : ''}${Number(e.holyDayId.slice(0, 4)) !== sum.year ? ' ' + e.holyDayId.slice(0, 4) : ''}`;
-      return { date: e.date, html: `<div class="kv"><span>${esc(shortDay(e.date))}<br><span class="muted small">${esc(what)}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.over ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(e.over))} from my own money</span>` : ''}</span>
+      return { date: e.date, html: `<div class="kv"><span>${esc(shortDay(e.date))}<br><span class="muted small">${esc(what)}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.over ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(e.over))} from my own money</span>` : ''}${backs[r.id] ? `<br><span class="muted small">${esc(usd2(backs[r.id]))} paid back into second tithe</span>` : ''}</span>
         <span style="text-align:right"><span class="money">−${esc(usd2(e.amount - (e.over || 0)))}</span>${canEdit() ? `<br><button class="link" data-act="texpDelete" data-id="${esc(r.id)}">Delete</button>` : ''}</span></div>` };
     }),
   ].sort((a, b) => b.date.localeCompare(a.date));

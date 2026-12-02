@@ -580,7 +580,7 @@ S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(c
 // ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
 // records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
 Object.assign(st, {
-  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida' } }],
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['n:Jen', 'n:Ashley'] } }],
   feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
   feastPlaces: [
     { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', cat: 'Seafood', costAdult: 28, costKid: 12, items: [{ name: 'Painkiller', days: [] }, { name: 'Prime rib', days: [5, 6] }], starsThem: 4.6, starsUs: 5, ate: [{ who: 'Me', what: 'Prime rib' }, { who: 'Jen', what: 'Fish tacos' }], where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
@@ -590,10 +590,32 @@ Object.assign(st, {
     { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', cat: 'Outdoors', costAdult: 30, costKid: 18, items: [{ name: 'Dolphin watch', days: [2, 4] }], starsThem: 4.8, starsUs: null, ate: [], where: '', link: '', note: '', day: '', went: '' } },
   ],
   feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
+  // Shared costs (H2): the hotel split three ways with Jen and Ashley, Jen paid back into the Feast cash.
+  feastShared: [{ id: 'fsh1', data: { year: 2026, what: 'Hampton Inn, 9 nights', amount: 1240, paidOn: '2026-09-20', even: true, titheExpense: null,
+    shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'n:Jen', who: null, name: 'Jen', amount: 413.33 }, { key: 'n:Ashley', who: null, name: 'Ashley', amount: 413.33 }] } }],
+  feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'n:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
+  feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'n:Jen', who: null, name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
+  shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
+  titheReady: () => !!st.titheSetup,
+  feastCats: (year) => tPlan(year).feast.cats.map((c) => ({ id: c.id, name: c.name })),
+  titheCash: () => st.cash.filter((e) => e.tithe).map((e) => ({ id: e.id, name: e.name })),
+  async addTitheExpense({ date, holyDayId, catId, amount, note, env }) {
+    const { record, error } = cleanExpense({ date, holyDayId, catId, amount, note }, tSum().balance);
+    if (error) return { error };
+    record.id = 'tx' + Date.now() + Math.random().toString(36).slice(2, 5);
+    const e = env ? st.cash.find((x) => x.id === env) : null;
+    if (e) { record.env = e.id; const used = spendFrom({ amount: envAmt(e) }, record.amount).used; if (used) addLine(e, { env: e.id, date: record.date, at: Date.now(), amount: -used, note: `${tHolyName(record.holyDayId)}${record.catId ? ' · ' + tCatName(tPlan(Number(record.holyDayId.slice(0, 4))), record.catId) : ''}`, from: { titheExpense: record.id } }, 'texp-' + record.id); }
+    st.texpList.push(record);
+    return { id: record.id };
+  },
+  titheExpense: (id) => { const e = st.texpList.find((x) => x.id === id); return e ? { amount: e.amount, catName: e.catId ? tCatName(tPlan(Number(e.holyDayId.slice(0, 4))), e.catId) : tHolyName(e.holyDayId) } : null; },
+  async removeTitheExpense(id) { const e = st.texpList.find((x) => x.id === id); if (!e) return null; st.texpList = st.texpList.filter((x) => x !== e); const line = dropLine('texp-' + id); return async () => { st.texpList.push(e); if (line) st.cashMoves.push(line); }; },
+  async cashIn(envId, { date, amount, note }, id) { const e = st.cash.find((x) => x.id === envId); if (e) addLine(e, { env: e.id, date, at: Date.now(), amount, note, from: { feastBack: id } }, id); },
+  async cashDrop(id) { const m = dropLine(id); return m ? async () => { st.cashMoves.push(m); } : null; },
   people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
   async save(table, id, data) {
@@ -618,6 +640,10 @@ S.feastPlace = () => shell(st.fPlace?.id ? 'Change it' : placesTitle(feastIo), '
 S.feastFriends = () => shell('Friends going', 'sunset', friendsHtml(feastIo), 'feast');
 S.feastFriend = () => shell(st.fFriend?.id ? 'Change a friend' : 'Add a friend', 'sunset', friendEditHtml(feastIo), 'feastFriends');
 S.feastPast = () => shell('Past Feasts', 'sunset', pastHtml(feastIo), 'holy');
+S.feastShared = () => shell('Shared costs', 'sunset', sharedHtml(feastIo), 'feast');
+S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
+S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
+S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------
@@ -2050,7 +2076,8 @@ S.paySetup = () => shell('Pay schedule', 'money', `<main class="screen">
 
 // ---------- Tithes and holy days (Phase 5, Fix 13), from the app's core tithes.js ----------
 const mdyShort = (iso) => shortDate(iso).slice(4, 9);
-const tExp = () => st.texpList;
+// A Feast shared cost paid back into her second tithe comes off what it counts as spent (H2).
+const tExp = () => { const back = titheBacks(st.feastShared, st.feastBacks); return st.texpList.map((e) => netExpense(e, back[e.id])); };
 // What she holds for second tithe (Jen, Nov 29): every account marked second tithe, plus her
 // second tithe cash envelopes. That's her second tithe; the running number is only for a phone
 // that can't see her balances (a helper's).
@@ -2316,10 +2343,10 @@ S.titheExp = () => {
 };
 
 S.titheHistory = () => {
-  const sum = tSum(), ty = sum.ty;
+  const sum = tSum(), ty = sum.ty, tBacks = titheBacks(st.feastShared, st.feastBacks);
   const rows = [
     ...st.paychecks.filter((p) => p.payday >= ty.start && p.payday <= ty.end).map((p) => ({ date: p.payday, html: `<div class="kv"><span>${esc(shortDate(p.payday))}<br><span class="muted small">Paycheck ${esc(usd2(p.total))}</span></span><span class="money">+${esc(usd2(titheOf(p.total)))}</span></div>` })),
-    ...st.texpList.map((e, i) => ({ date: e.date, html: `<div class="kv"><span>${esc(shortDate(e.date))}<br><span class="muted small">${esc(tHolyName(e.holyDayId))}${e.catId ? ' · ' + esc(tCatName(tPlan(Number(e.holyDayId.slice(0, 4))), e.catId)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.over ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(e.over))} from my own money</span>` : ''}</span><span style="text-align:right"><span class="money">−${esc(usd2(e.amount - (e.over || 0)))}</span><br><button class="link" data-act="texpDelete" data-i="${i}">Delete</button></span></div>` })),
+    ...st.texpList.map((e, i) => ({ date: e.date, html: `<div class="kv"><span>${esc(shortDate(e.date))}<br><span class="muted small">${esc(tHolyName(e.holyDayId))}${e.catId ? ' · ' + esc(tCatName(tPlan(Number(e.holyDayId.slice(0, 4))), e.catId)) : ''}${Number(e.holyDayId.slice(0, 4)) !== sum.year ? ' ' + e.holyDayId.slice(0, 4) : ''}${e.note ? ' · ' + esc(e.note) : ''}</span>${e.over ? `<br><span class="small" style="color:var(--amber)">${esc(usd2(e.over))} from my own money</span>` : ''}${tBacks[e.id] ? `<br><span class="muted small">${esc(usd2(tBacks[e.id]))} paid back into second tithe</span>` : ''}</span><span style="text-align:right"><span class="money">−${esc(usd2(e.amount - (e.over || 0)))}</span><br><button class="link" data-act="texpDelete" data-i="${i}">Delete</button></span></div>` })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   const h = sum.held;
   const where = h ? `<section class="card"><p class="label">Second tithe now</p>
@@ -4541,4 +4568,4 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });

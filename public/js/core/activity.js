@@ -56,6 +56,9 @@ const WORDS = {
   feast_stays: { thing: 'Feast stay', name: (d) => d.name },
   feast_places: { thing: 'Feast place', name: (d) => d.name },
   feast_friends: { thing: 'friend going to the Feast', name: (d) => d.name || 'a friend' },
+  feast_shared: { thing: 'shared Feast cost', name: (d) => d.what },
+  feast_backs: { thing: 'Feast payback', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}${d.name ? ' from ' + d.name : ''}` : '') },
+  feast_gifts: { thing: 'thing paid for her at the Feast', name: (d) => d.what },
   purchases: { thing: 'big purchase', name: (d) => d.what },
 };
 // Records that are bookkeeping, not her information: never listed.

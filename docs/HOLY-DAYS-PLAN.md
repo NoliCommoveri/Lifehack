@@ -1,6 +1,6 @@
 # Holy Days: the Feast trip (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0). More for places to eat and things to do built Dec 2 (version 0.50.0, see "Places to eat and things to do, more"). Find places with AI planned Dec 2 (see that section), to be version 0.51.0. H2 planned Dec 2 (see "H2 in detail"), to be version 0.52.0. H3 not built yet.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
+Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0). More for places to eat and things to do built Dec 2 (version 0.50.0, see "Places to eat and things to do, more"). H2 built Dec 2 (version 0.51.0, see "H2 as built"). Find places with AI planned Dec 2 (see that section), to be version 0.52.0. H3 not built yet. Families and relationships (`FAMILIES-PLAN.md`) and Sabbath and Feast services (`SERVICES-PLAN.md`) planned Dec 2.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
 
 Feast **money** stays where it is, in Tithes (the Feast plan, second tithe expenses, Second tithe left at the Feast). This plan adds everything else about the trip.
 
@@ -104,7 +104,7 @@ Encrypted and synced, one record per item so two phones never clash: `feastTrip`
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
 | **H1** (built, 0.49.0) | Open **Holy Days** on More, see this year's holy days, and plan her Feast trip: a typed site, where she's staying (and on her calendar if she likes), places to eat and things to do with **We went**, and friends going. See past years. | Links with Tithes' Feast plan |
-| **H2** (planned Dec 2, see "H2 in detail") | Keep shared costs: what Jen and her sister owe her, **Paid me back** with the second-tithe choice, and what they paid for her. | Uses the second tithe expense and cash envelope from Tithes |
+| **H2** (built Dec 2, 0.51.0) | Keep shared costs: what Jen and her sister owe her, **Paid me back** with the second-tithe choice, and what they paid for her. | Uses the second tithe expense and cash envelope from Tithes |
 | **Find places with AI** (Jen, Dec 2; planned, see that section) | Type what they're after ("restaurants with painkillers") and get places near her Feast site with most things filled in, clean food only. | The Worker's first Haiku web search for the Feast; H3 reuses it |
 | **H3** | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0011`, the Worker's Haiku check, `/ops` line |
 
@@ -126,7 +126,7 @@ Jen's asks (Dec 2): "Cuisine or category (like breakfast or Thai or outdoors), e
 - **Records:** `feast_places` gains `cat`, `costAdult`, `costKid`, `items` `[{ name, days }]`, `starsThem` (to the tenth, as review sites show it), `starsUs` (whole stars) and `ate` `[{ who, what }]` (only once they went; never on things to do). Older places read as empty. No Worker change, no migration.
 - Checked side by side with the prototype: 176 checks, no differences.
 
-## Find places with AI (planned Dec 2, version 0.51.0)
+## Find places with AI (planned Dec 2, version 0.52.0)
 
 Jen (Dec 2): "I def want to bring an AI search in where we can list the things we want to do and eat. Like hit a button searching for 'restaurants with painkillers' and get most of that stuff filled in." And: "We also don't eat pork or shellfish. So when we do the search it needs to be looking for available clean food options, like turkey or beef bacon on breakfast foods."
 
@@ -220,6 +220,20 @@ What H2 adds, screen by screen, and the choices made where section 4 left room. 
 1. A fifth tile leaves one alone on its row. Keep **Feast money** as a button under the tiles (planned), or make it a sixth tile so they're three rows of two?
 2. When Jen or her sister pays her back into her second tithe, should the Feast plan count only her share as spent (planned: Lodging $400 of $1,400), or the whole $1,200 she paid?
 3. Anyone besides Jen and her sister who's usually in on shared costs? (They can always be added from Contacts.)
+
+## H2 as built (Dec 2, version 0.51.0)
+
+Built as "H2 in detail" says, with these choices (Jen said "go ahead", Dec 2, so each question was built with its first choice):
+
+- **Feast money** stays a button under the tiles; Shared costs is the fifth tile (question 1).
+- **Paid back into second tithe counts only her share as spent** in the Feast plan and Tithes (question 2). Money → Spending by event still shows what she paid (her own record of what things cost).
+- **Her Feast people** can be contacts or names she types; the sample uses Jen and Ashley. They're kept on the year's trip and offered the next year.
+- **Paid me back** more than they owe asks her to type that or less, rather than "Save it anyway?".
+- A shared cost already saved as a second tithe expense shows "Saved as a second tithe expense: Lodging, $1,240" and isn't changed from here (delete it in Tithes, then pick Yes again). Remove asks "Also remove the second tithe expense?" with **Remove both** and **Keep the expense**.
+- Records as section 4 and "H2 in detail" say, with `feast_backs` keyed by the person (`key`: a contact id or `n:<name>`). The Second tithe history shows "$800 paid back into second tithe" under the expense.
+- Checked side by side with the prototype: 191 checks, no differences.
+
+Families (Jen, Dec 2, `FAMILIES-PLAN.md`) will let **Split with** pick a whole family and count kids and adults.
 
 ## Open questions for Jen
 

@@ -148,3 +148,51 @@ test('finding a place: by menu item, the day it is served, cuisine; sorting by c
   assert.deepEqual(fc.catChoices(list.map((x) => ({ ...x, data: { ...x.data } })), 'eat').slice(0, 4), ['Bar and grill', 'Breakfast', 'Seafood', 'Steakhouse']);
   assert.deepEqual(fc.itemChoices(list, 'eat', [{ name: 'painkiller' }]), ['Prime rib']);
 });
+
+// ---- Shared costs (H2, Dec 2) ----
+test('shared costs: an even split to the cent, typed shares that must add up, what each still owes', () => {
+  assert.deepEqual(fc.splitEven(1000, ['me', 'a', 'b']), { me: 333.34, a: 333.33, b: 333.33 });
+  assert.deepEqual(fc.splitEven(10, ['a', 'b', 'c']), { a: 3.34, b: 3.33, c: 3.33 });
+  assert.equal(fc.sharesLeftText(1200, ['400', '400', '350']), '$50 left to give someone');
+  assert.equal(fc.sharesLeftText(300, ['100', '150', '100']), '$50 too much');
+  assert.equal(fc.sharesLeftText(300, ['100', '100', '100']), '');
+  const today = '2026-12-02', base = { what: 'Hotel', amount: '1200', paidOn: '2026-09-25', people: [{ who: 'p1', name: 'Jen' }, { name: 'Ashley' }] };
+  assert.match(fc.cleanShared({ ...base, what: '' }, 2026, today).error, /what it was/);
+  assert.match(fc.cleanShared({ ...base, amount: '0' }, 2026, today).error, /how much/);
+  assert.match(fc.cleanShared({ ...base, paidOn: '2026-12-05' }, 2026, today).error, /after today/);
+  assert.match(fc.cleanShared({ ...base, people: [] }, 2026, today).error, /who you’re splitting/);
+  assert.match(fc.cleanShared({ ...base, even: false, amounts: { me: '400', p1: '400', 'n:Ashley': '350' } }, 2026, today).error, /add up to \$1,200: \$50 left/);
+  const typed = fc.cleanShared({ ...base, even: false, amounts: { me: '200', p1: '500', 'n:Ashley': '500' } }, 2026, today).data;
+  assert.deepEqual(typed.shares.map((x) => [x.key, x.amount]), [['me', 200], ['p1', 500], ['n:Ashley', 500]]);
+  const notMe = fc.cleanShared({ ...base, me: false }, 2026, today).data;
+  assert.deepEqual(notMe.shares.map((x) => x.amount), [600, 600]);
+  const rec = { id: 's1', data: { ...fc.cleanShared(base, 2026, today).data, titheExpense: 't1' } };
+  assert.equal(fc.myShare(rec), 400);
+  const backs = [{ id: 'b1', data: { shared: 's1', key: 'p1', amount: 400, on: '2026-10-05', to: 'cash', env: 'c1' } }, { id: 'b2', data: { shared: 's1', key: 'n:Ashley', amount: 150, on: '2026-10-06', to: 'own' } }];
+  assert.deepEqual(fc.sharedOwed(rec, backs).map((p) => [p.name, p.owed]), [['Jen', 0], ['Ashley', 250]]);
+  assert.equal(fc.allBack(rec, backs), false);
+  assert.deepEqual(fc.owedTotals([rec], backs, 2026, (id) => (id === 'p1' ? 'Jen' : '')), { total: 250, people: [{ name: 'Ashley', owed: 250 }] });
+  assert.equal(fc.owedWho({ people: [{ name: 'Ashley', owed: 1250 }] }), 'Ashley $1,250');
+  assert.equal(fc.sharedTileLine({ total: 250 }, 1, 0), 'Owed to you: $250');
+  assert.equal(fc.sharedTileLine({ total: 0 }, 1, 0), 'All paid back');
+  assert.equal(fc.sharedTileLine({ total: 0 }, 0, 0), 'Would you like to keep track?');
+});
+
+test('paybacks: never more than owed, a day not after today, cash needs an envelope; second tithe counts only her share', () => {
+  const today = '2026-12-02';
+  assert.match(fc.cleanBack({ amount: '500', on: today, to: 'own' }, 400, today).error, /more than they owe \(\$400\)/);
+  assert.match(fc.cleanBack({ amount: '100', on: '2026-12-03', to: 'own' }, 400, today).error, /after today/);
+  assert.match(fc.cleanBack({ amount: '100', on: today, to: 'cash' }, 400, today).error, /which second tithe cash/);
+  assert.deepEqual(fc.cleanBack({ amount: '$400', on: today, to: 'cash', env: 'c1' }, 400, today).data, { amount: 400, on: today, to: 'cash', env: 'c1' });
+  const shared = [{ id: 's1', data: { titheExpense: 't1' } }, { id: 's2', data: { titheExpense: null } }];
+  const backs = [{ data: { shared: 's1', amount: 400, to: 'cash' } }, { data: { shared: 's1', amount: 300, to: 'account' } }, { data: { shared: 's1', amount: 50, to: 'own' } }, { data: { shared: 's2', amount: 99, to: 'cash' } }];
+  assert.deepEqual(fc.titheBacks(shared, backs), { t1: 700 });
+  assert.deepEqual(fc.netExpense({ amount: 1200, over: 0, catId: 'lodging' }, 700), { amount: 500, over: 0, catId: 'lodging' });
+  assert.deepEqual(fc.netExpense({ amount: 1200, over: 900 }, 700), { amount: 500, over: 500 });
+  const e = { amount: 10 }; assert.equal(fc.netExpense(e, 0), e);
+  assert.match(fc.cleanGift({ what: 'Dinner' }, 2026, today).error, /who paid/);
+  assert.deepEqual(fc.cleanGift({ key: 'n:Jen', name: 'Jen', what: 'Dinner', amount: '', on: '2026-09-28' }, 2026, today).data, { year: 2026, key: 'n:Jen', who: null, name: 'Jen', what: 'Dinner', amount: null, on: '2026-09-28', note: '' });
+  const trips = [{ id: fc.feastTripId(2026), data: { year: 2026, people: ['p1', 'n:Ashley'] } }];
+  assert.deepEqual(fc.feastPeople(trips, 2027), ['p1', 'n:Ashley'], 'remembered from last year');
+  assert.deepEqual(fc.feastPeople([...trips, { id: fc.feastTripId(2027), data: { year: 2027, people: ['p1'] } }], 2027), ['p1']);
+});

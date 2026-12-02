@@ -392,7 +392,11 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await app.evaluate(async (sample) => {
       const store = await import('/js/core/store.js'); const feast = await import('/js/screens/feast.js'); const ui = await import('/js/screens/ui.js');
       for (const p of sample.people) { const data = { name: p.name, kind: 'person', phone: p.phone }; await store.put('contacts', data, { id: 'c:' + p.name }); ui.st.contacts = [...(ui.st.contacts || []).filter((r) => r.id !== 'c:' + p.name), { id: 'c:' + p.name, table: 'contacts', data }]; }
-      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
+      for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
+      await store.put('tithe_setup', sample.titheSetup, { id: 'tithe-setup' });
+      await (await import('/js/screens/cash.js')).loadCash(); await (await import('/js/screens/tithes.js')).loadTithes();
       await feast.loadFeast();
     }, sample);
     await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ More: the Holy Days tile, "${a}"` : `✗ More's Holy Days tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
@@ -433,6 +437,24 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fPlaceCat"][data-v="Breakfast"]'); await fill('[data-ff="costKid"]', 'abc'); await tap('[data-act="fPlaceSave"]'); await check('A kid’s cost that isn’t dollars asks again');
     await fill('[data-ff="costKid"]', '11'); await tap('[data-act="fPlaceSave"]'); await check('Saved The Crab Shack', { toast: true });
     await goWork('feast'); await tap('[data-act="fDo"]'); await check('Things to do 2026: category, cost and Dolphin watch on Tue, Thu');
+    // Shared costs (H2): what Jen and Ashley owe her, Paid me back, and what they paid for her
+    await goWork('feast'); await check('Feast 2026: five tiles, Shared costs owed', { shot: 'feast-2026' });
+    await tap('[data-act="fShared"]'); await check('Shared costs: Ashley owes, Jen paid back, paid for you', { shot: 'feast-shared' });
+    await tap('[data-act="fbNew"][data-k="n:Ashley"]'); await check('Paid me back: Ashley owes $413.33', { shot: 'feast-back' });
+    await fill('[data-ff="amount"]', '500'); await tap('[data-act="fbSave"]'); await check('More than she owes asks again');
+    await fill('[data-ff="amount"]', '200'); await tap('[data-act="fbTo"][data-v="cash:c1"]'); await tap('[data-act="fbSave"]'); await check('Ashley paid back $200 into Feast cash, still owes the rest', { toast: true, shot: 'feast-shared-part' });
+    await tap('[data-act="fsNew"]'); await check('I paid for something shared: Me, Jen and Ashley picked', { shot: 'feast-sharedform' });
+    await fill('[data-ff="what"]', 'Condo deposit'); await fill('[data-ff="amount"]', '300'); await check('Split evenly: $100 each');
+    await tap('[data-act="fsEven"][data-v=""]'); await fill('[data-ff="share"][data-k="n:Jen"]', '150'); await check('Different amounts: $50 too much');
+    await tap('[data-act="fsEven"][data-v="1"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
+    await tap('[data-act="fsSave"]'); await check('Saved Condo deposit, added to second tithe', { toast: true });
+    await tap('[data-act="fsOpen"]'); await check('Change a shared cost: saved as a second tithe expense');
+    await tap('[data-act="fsRemove"]'); await check('Remove asks about the second tithe expense');
+    await tap('[data-act="fsRemoveNo"]'); await tap('[data-act="fShared"]');
+    await tap('[data-act="fgNew"]'); await check('Someone paid for something: Jen picked', { shot: 'feast-gift' });
+    await fill('[data-ff="what"]', 'Mini golf for the kids'); await fill('[data-ff="amount"]', '48'); await tap('[data-act="fgSave"]'); await check('Paid for you: 2 things', { toast: true });
+    await goWork('titheHistory');
+    { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

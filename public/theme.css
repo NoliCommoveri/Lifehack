@@ -133,7 +133,7 @@ button.icard { background: var(--surface); border: 1px solid var(--line); border
 /* Balances: Accounts or Cards. The one showing gets a ring. */
 .banktiles .tile { min-height: 5.4rem; gap: 0.2rem; border: 3px solid transparent; }
 .banktiles .tile[aria-pressed="true"] { border-color: var(--accent); }
-.t-green { background: var(--tint-green); } .t-purple { background: var(--tint-purple); } .t-yellow { background: var(--tint-yellow); } .t-teal { background: var(--tint-teal); }
+.t-green { background: var(--tint-green); } .t-purple { background: var(--tint-purple); } .t-yellow { background: var(--tint-yellow); } .t-teal { background: var(--tint-teal); } .t-sun { background: var(--tint-sun); }
 .soon { display: inline-block; font-size: var(--text-sm); font-weight: 700; color: var(--muted); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0.05rem 0.55rem; }
 .empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2rem 1rem; }
 .empty .ic { color: var(--accent); }
