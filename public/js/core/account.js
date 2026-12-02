@@ -248,18 +248,61 @@ export async function claimInvite(code) {
 
 export const pendingPair = () => getMeta('pairPending');
 
+// ---------- a helper asks from their own phone (Jen, Dec 2) ----------
+// The helper's phone (not set up yet) makes a request and texts her a link. The link holds the
+// code and a fingerprint of this phone's key; her phone checks the fingerprint before it locks
+// anything for it, so nobody between the two phones can swap in another phone.
+export const keyFingerprint = async (publicKey) => (await c.sha256b64(publicKey)).slice(0, 16);
+export const helpLink = (origin, code, fp) => `${origin}#help=${code}.${fp}`;
+// '…#help=CODE.FP' (or the link's text) → { code, fp }, or null.
+export function helpFromLink(text) {
+  const m = /help=([A-Za-z0-9]{8})\.([A-Za-z0-9_-]{16})/.exec(String(text || ''));
+  return m ? { code: m[1], fp: m[2] } : null;
+}
+export async function askToHelp(name, origin) {
+  const deviceKeys = await c.newDeviceKeyPair();
+  const publicKey = await c.exportPublicKey(deviceKeys.publicKey);
+  const who = String(name || '').trim().slice(0, 40);
+  const deviceName = who ? `${who}'s phone` : await thisDeviceName();
+  const out = await api('/api/pair/ask', { method: 'POST', body: { deviceName, publicKey } });
+  const link = helpLink(origin, out.code, await keyFingerprint(publicKey));
+  await setMeta('deviceKeys', deviceKeys);
+  await setMeta('pairPending', { token: out.token, householdId: null, deviceId: out.deviceId, kind: 'helper', publicKey, ask: { link, name: who, expiresAt: out.expiresAt } });
+  return { link };
+}
+// Her phone, opening the link: who is asking. Throws { code: 'bad_code' } for a link that was
+// answered, ran out or was changed.
+export async function lookAsk({ code, fp }) {
+  const who = await api('/api/pair/asked', { method: 'POST', token: await getMeta('token'), body: { code } });
+  if ((await keyFingerprint(who.publicKey)) !== fp) throw Object.assign(new Error('bad_code'), { code: 'bad_code' });
+  return { name: who.name };
+}
+// Accept: the phone joins her household, and this phone locks the key for it (as Yes does).
+export async function acceptAsk({ code, fp }, ring) {
+  const token = await getMeta('token');
+  const { device } = await api('/api/pair/answer', { method: 'POST', token, body: { code, accept: true } });
+  if ((await keyFingerprint(device.publicKey)) !== fp) {
+    await api('/api/pair/refuse', { method: 'POST', token, body: { deviceId: device.id } }).catch(() => {});
+    throw Object.assign(new Error('bad_code'), { code: 'bad_code' });
+  }
+  await approveDevice(device, ring);
+  return { name: device.name };
+}
+export const declineAsk = async ({ code }) => api('/api/pair/answer', { method: 'POST', token: await getMeta('token'), body: { code, accept: false } });
+
 export async function cancelPair() {
   await db.meta.delete('pairPending');
   await db.meta.delete('deviceKeys');
 }
 
-// How is the request going? 'waiting' | 'approved' (helper, key comes later) | 'ready' | 'refused'.
+// How is the request going? 'waiting' | 'ready' | 'refused' | 'removed' | 'expired' (a helper's request link ran out).
 export async function pairProgress() {
   const p = await getMeta('pairPending');
   if (!p) return { state: 'none' };
   const s = await api('/api/pair/status', { token: p.token });
-  const out = { state: s.state, kind: s.kind, keyAvailableAt: s.keyAvailableAt, match: await c.pairingCode(p.publicKey, p.householdId) };
+  const out = { state: s.state, kind: s.kind, ask: p.ask || null, match: p.householdId ? await c.pairingCode(p.publicKey, p.householdId) : '' };
   if (s.state === 'ready') {
+    p.householdId = s.householdId; // a helper's request learns her household once she accepts
     const deviceKeys = await getMeta('deviceKeys');
     const version = s.keyVersion || 1, chain = s.chain || {};
     const key = await c.unwrapForDevice(s.wrap, deviceKeys.privateKey, p.householdId, version);
@@ -311,14 +354,13 @@ export async function listDevices() {
   return (await api('/api/devices', { token: await getMeta('token') })).devices;
 }
 
-// A phone that never got the key (a helper still in the 24-hour wait): signed out, nothing more.
+// A phone that never got the key: signed out, nothing more.
 export async function cancelDevice(id) {
   return api('/api/devices/remove', { method: 'POST', token: await getMeta('token'), body: { deviceId: id } });
 }
 
 // ---------- removing a phone: a new key (Session 2 step 10) ----------
-// Her phone makes a new household key and locks it for each phone that stays (a helper in the
-// 24-hour wait too), for the recovery sheet (with its lock-only key) and with the key chain.
+// Her phone makes a new household key and locks it for each phone that stays, for the recovery sheet (with its lock-only key) and with the key chain.
 // The server switches over in one step; the removed phone gets nothing. Saves from then on use
 // the new key; records saved before stay on the old one, which the removed phone had seen.
 // Throws { code: 'need_sheet' } when this phone has no lock-only key for the sheet that works

@@ -203,39 +203,60 @@ test('pairing: code, claim, her Yes, then the new device gets its key and syncs'
   assert.equal((await call('GET', '/api/pair/pending', { token: mom.token })).data.devices.length, 0);
 });
 
-test('a helper waits 24 hours for the key, is read-only, and can be cancelled', async (t) => {
+test('a helper gets the key as soon as she says Yes (no wait, Jen, Dec 2), and is read-only', async () => {
   const { call } = setup();
   const mom = (await newHousehold(call)).data;
   const c = (await claim(call, (await invite(call, mom.token, 'helper')).code, "Jen's phone")).data;
   assert.equal(c.kind, 'helper');
   const ok = (await call('POST', '/api/pair/approve', { token: mom.token, body: { deviceId: c.deviceId, wrap: { epk: 'e', data: 'w' } } })).data;
-  assert.ok(ok.keyAvailableAt - Date.now() > 23.9 * 3600 * 1000);
-
-  let st = (await call('GET', '/api/pair/status', { token: c.token })).data;
-  assert.equal(st.state, 'approved');
-  assert.equal(st.wrap, undefined, 'no key during the wait');
-  assert.equal((await call('POST', '/api/sync', { token: c.token, body: {} })).data.error, 'helper_waiting');
-  const listed = (await call('GET', '/api/devices', { token: mom.token })).data.devices.find((d) => d.kind === 'helper');
-  assert.equal(listed.keyAvailableAt, ok.keyAvailableAt);
-
-  // A day later.
-  const realNow = Date.now;
-  t.after(() => { Date.now = realNow; });
-  Date.now = () => realNow() + 24 * 3600 * 1000 + 1000;
-  st = (await call('GET', '/api/pair/status', { token: c.token })).data;
+  assert.ok(ok.keyAvailableAt <= Date.now());
+  const st = (await call('GET', '/api/pair/status', { token: c.token })).data;
   assert.equal(st.state, 'ready');
   assert.equal(st.wrap.data, 'w');
   assert.equal((await call('POST', '/api/sync', { token: c.token, body: {} })).status, 200);
   assert.equal((await call('POST', '/api/sync', { token: c.token, body: { changes: [{ id: 'rec-ffffffff', hlc: hlc(1), ct: 'x' }] } })).data.error, 'helper_read_only');
   assert.equal((await call('POST', '/api/pair/invite', { token: c.token, body: {} })).data.error, 'owner_only');
-  Date.now = realNow;
+  // Having had the key, it can only be removed with a new key.
+  assert.equal((await call('POST', '/api/devices/remove', { token: mom.token, body: { deviceId: c.deviceId } })).data.error, 'rekey_needed');
+});
 
-  // She cancels: the helper's token stops working and its wrap is gone.
-  const fresh = (await claim(call, (await invite(call, mom.token, 'helper')).code, 'Unknown phone')).data;
-  await call('POST', '/api/pair/approve', { token: mom.token, body: { deviceId: fresh.deviceId, wrap: { epk: 'e', data: 'w' } } });
-  assert.equal((await call('POST', '/api/devices/remove', { token: mom.token, body: { deviceId: fresh.deviceId } })).status, 200);
-  assert.equal((await call('GET', '/api/pair/status', { token: fresh.token })).data.state, 'removed');
-  assert.equal((await call('GET', '/api/devices', { token: fresh.token })).status, 401);
+test('a helper asks from their own phone, and she taps Accept or No thanks (Jen, Dec 2)', async (t) => {
+  const { call } = setup();
+  const mom = (await newHousehold(call)).data, other = (await newHousehold(call)).data;
+  const ask = (await call('POST', '/api/pair/ask', { body: { deviceName: "Jen's phone", publicKey: 'pubJen' } })).data;
+  assert.equal(ask.code.length, 8);
+  assert.equal((await call('GET', '/api/pair/status', { token: ask.token })).data.state, 'waiting');
+  // A wrong code, or anyone but her own phone, finds nothing.
+  assert.equal((await call('POST', '/api/pair/asked', { token: mom.token, body: { code: 'ZZZZZZZZ' } })).status, 404);
+  const who = (await call('POST', '/api/pair/asked', { token: mom.token, body: { code: ask.code.toLowerCase() } })).data;
+  assert.deepEqual(who, { name: "Jen's phone", publicKey: 'pubJen' });
+  // Accept: the phone joins her household, and gets the key once her phone locks it for it.
+  const took = (await call('POST', '/api/pair/answer', { token: mom.token, body: { code: ask.code, accept: true } })).data;
+  assert.deepEqual(took.device, { id: ask.deviceId, name: "Jen's phone", kind: 'helper', publicKey: 'pubJen' });
+  assert.equal((await call('POST', '/api/pair/answer', { token: other.token, body: { code: ask.code, accept: true } })).status, 404, 'taken once');
+  assert.equal((await call('GET', '/api/pair/status', { token: ask.token })).data.state, 'waiting');
+  await call('POST', '/api/pair/approve', { token: mom.token, body: { deviceId: ask.deviceId, wrap: { epk: 'e', data: 'w' } } });
+  const st = (await call('GET', '/api/pair/status', { token: ask.token })).data;
+  assert.equal(st.state, 'ready');
+  assert.equal(st.householdId, mom.householdId);
+  assert.equal(st.wrap.data, 'w');
+  assert.equal((await call('POST', '/api/sync', { token: ask.token, body: {} })).status, 200);
+  const listed = (await call('GET', '/api/devices', { token: mom.token })).data.devices.find((d) => d.id === ask.deviceId);
+  assert.equal(listed.kind, 'helper');
+  // The helper's phone can't answer for her.
+  const ask2 = (await call('POST', '/api/pair/ask', { body: { deviceName: 'Someone', publicKey: 'pubX' } })).data;
+  assert.equal((await call('POST', '/api/pair/answer', { token: ask.token, body: { code: ask2.code, accept: true } })).data.error, 'owner_only');
+  // No thanks: the asking phone hears No, and the link stops working.
+  assert.equal((await call('POST', '/api/pair/answer', { token: mom.token, body: { code: ask2.code, accept: false } })).status, 200);
+  assert.equal((await call('GET', '/api/pair/status', { token: ask2.token })).data.state, 'refused');
+  assert.equal((await call('POST', '/api/pair/asked', { token: mom.token, body: { code: ask2.code } })).status, 404);
+  // A link works for 3 days.
+  const ask3 = (await call('POST', '/api/pair/ask', { body: { deviceName: 'Late', publicKey: 'pubL' } })).data;
+  const realNow = Date.now;
+  t.after(() => { Date.now = realNow; });
+  Date.now = () => realNow() + 3 * 24 * 3600 * 1000 + 1000;
+  assert.equal((await call('POST', '/api/pair/asked', { token: mom.token, body: { code: ask3.code } })).status, 404);
+  assert.equal((await call('GET', '/api/pair/status', { token: ask3.token })).data.state, 'expired');
 });
 
 test('saying No, expired codes, and other households', async (t) => {

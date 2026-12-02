@@ -28,7 +28,7 @@ async function setup({ bankKey = KEY } = {}) {
   };
   const keys = await newDeviceKeyPair();
   const hh = (await call('POST', '/api/households', { secret: 's', body: { deviceName: 'Samsung', publicKey: await exportPublicKey(keys.publicKey), recoveryWrap: 'w', recoveryAuth: 'a' + Math.random().toString(36).slice(2) } })).data;
-  // Jen's phone: a helper, approved and past the 24-hour wait, with a real key too.
+  // Jen's phone: a helper, approved. with a real key too.
   const helperToken = 'helper-token-' + Math.random().toString(36).slice(2), hkeys = await newDeviceKeyPair();
   await env.DB.prepare(`INSERT INTO devices (id, household_id, token_hash, name, kind, public_key, created_at, approved_at, key_available_at, added_by)
     VALUES ('jen-phone-0001', ?1, ?2, 'Pixel 9', 'helper', ?3, 1, 1, 1, ?4)`).bind(hh.householdId, await sha256(helperToken), await exportPublicKey(hkeys.publicKey), hh.deviceId).run();

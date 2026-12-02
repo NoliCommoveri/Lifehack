@@ -61,7 +61,7 @@ async function mom() {
   await a.open(made.ring);
   return { a, sheet: made.recoveryText };
 }
-// A phone paired from her phone (`kind` owner or helper). A helper waits 24 hours for the key.
+// A phone paired from her phone (`kind` owner or helper).
 async function pair(a, kind = 'owner', later = () => {}) {
   const b = await newPhone();
   const inv = await a.account.createInvite(kind);
@@ -149,7 +149,7 @@ test('steps 8-12: a removed phone opens nothing saved afterwards; her phones, a 
   const later = timeTravel(t);
   const { a, sheet } = await mom();
   const tablet = await pair(a, 'owner');
-  const jen = await pair(a, 'helper', () => later(DAY + 60000)); // past the 24-hour wait
+  const jen = await pair(a, 'helper', () => later(DAY + 60000));
   const jenRing = jen.ring(), jenToken = await jen.token();
   await a.store.put('events', { title: 'Dentist, before' }, { id: 'event-before01' });
   const photoBefore = await a.store.putFile(new Uint8Array([9, 9, 9]), 'photo-before01');
@@ -157,7 +157,7 @@ test('steps 8-12: a removed phone opens nothing saved afterwards; her phones, a 
   await jen.sync();
   assert.equal((await jen.store.get('event-before01')).data.title, 'Dentist, before', 'Jen had seen it');
 
-  // A second helper's phone, approved but still in its 24-hour wait when Jen's phone is removed.
+  // A second helper's phone, approved but not yet set up when Jen's phone is removed.
   const waiting = await newPhone();
   await waiting.account.claimInvite((await a.account.createInvite('helper')).code);
   const [w] = await a.account.waitingDevices();
@@ -223,18 +223,18 @@ test('steps 8-12: a removed phone opens nothing saved afterwards; her phones, a 
 
 test('step 10: a phone that never got the key is cancelled; one that had it is removed only with a new key', async (t) => {
   await server();
-  const later = timeTravel(t);
   const { a } = await mom();
   const tablet = await pair(a, 'owner');
   const helper = await newPhone();
   await helper.account.claimInvite((await a.account.createInvite('helper')).code);
   const [w] = await a.account.waitingDevices();
-  await a.account.approveDevice(w, a.ring());
-  assert.equal((await call('POST', '/api/devices/remove', await a.token(), { deviceId: await tablet.id() })).data.error, 'rekey_needed');
-  assert.equal((await call('POST', '/api/devices/remove', await a.token(), { deviceId: w.id })).status, 200, 'Cancel in the 24-hour wait');
-  later(DAY + 60000);
-  assert.equal((await helper.account.pairProgress()).state, 'removed');
+  // Claimed but not yet approved: Cancel signs it out, nothing more.
+  assert.equal((await call('POST', '/api/devices/remove', await a.token(), { deviceId: w.id })).status, 200, 'Cancel before Yes');
+  assert.equal((await helper.account.pairProgress()).state, 'refused');
   assert.equal(a.ring().version, 1, 'no new key needed');
+  // A helper approved has the key at once (no wait, Jen, Dec 2), like her tablet.
+  const h2 = await pair(a, 'helper');
+  for (const id of [await tablet.id(), await h2.id()]) assert.equal((await call('POST', '/api/devices/remove', await a.token(), { deviceId: id })).data.error, 'rekey_needed');
 });
 
 test('step 10: two phones removing at once end with one key', async (t) => {
