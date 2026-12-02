@@ -85,3 +85,27 @@ test('I’ll cover it: a family’s share she pays herself is no longer owed, an
   assert.deepEqual(fc.owedTotals([rec], [cover], 2026).people.map((x) => [x.name, x.owed]), [['Ashley’s family', 800]]);
   assert.deepEqual(fc.titheBacks([rec], [cover]), {});
 });
+
+test('covering some of a family: each person’s part, the picked ones only, never more than owed', () => {
+  const members = [{ id: 'c1', name: 'Jen', is: 'adult' }, { id: 'c2', name: 'Mike', is: 'adult' }, { id: 'c3', name: 'Emma', is: 'kid' }, { id: 'c4', name: 'Noah', is: 'kid' }];
+  assert.deepEqual(fc.memberParts(900, members, 'people', 0.5).map((x) => x.amount), [300, 300, 150, 150]);
+  assert.deepEqual(fc.memberParts(800, members, 'even', 0.5).map((x) => x.amount), [200, 200, 200, 200]);
+  const parts = fc.memberParts(900, members, 'people', 0.5);
+  assert.deepEqual(fc.coverSome(parts, ['c3', 'c4'], 900), { amount: 300, members: ['c3', 'c4'], names: 'Emma and Noah' });
+  assert.equal(fc.coverSome(parts, ['c1', 'c2', 'c3'], 500).amount, 500);
+  assert.match(fc.coverSome(parts, [], 900).error, /Pick/);
+  assert.equal(fc.namesText(['A', 'B', 'C']), 'A, B and C');
+  const back = { data: { shared: 's1', ...fc.coverBack({ key: 'f:fj', name: 'Jen’s family', owed: 900 }, '2026-12-04', fc.coverSome(parts, ['c3'], 900)) } };
+  assert.deepEqual([back.data.amount, back.data.names, back.data.to], [150, 'Emma', 'covered']);
+  assert.deepEqual(fc.coveredMembers([back], 's1', 'f:fj'), ['c3']);
+});
+
+test('paid for her: a gift unless she says she’ll pay them back; what she owes until she has', () => {
+  const g = (id, d) => ({ id, data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner', amount: 64, on: '2026-09-28', note: '', ...d } });
+  const gifts = [g('g1', {}), g('g2', { repay: true }), g('g3', { repay: true, paid: { on: '2026-10-01', titheExpense: null } }), g('g4', { repay: true, amount: null })];
+  assert.deepEqual(fc.youOwe(gifts, 2026), { total: 64, people: [{ name: 'Jen', owed: 64 }] });
+  // The form keeps the choice made on the list.
+  assert.equal(fc.cleanGift({ ...gifts[1].data, amount: '64' }, 2026, '2026-12-04').data.repay, true);
+  assert.equal(fc.cleanGift({ ...gifts[0].data, amount: '64' }, 2026, '2026-12-04').data.repay, undefined);
+  assert.match(fc.cleanGiftPaid({ on: '2027-01-01' }, '2026-12-04').error, /after today/);
+});

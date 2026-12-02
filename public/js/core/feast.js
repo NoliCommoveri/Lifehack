@@ -319,8 +319,42 @@ export function cleanBack(d, owed, today) {
   if (to === 'cash' && !d.env) return { error: 'Pick which second tithe cash it went into.' };
   return { data: { amount: a.v, on, to, ...(to === 'cash' ? { env: d.env } : {}) } };
 }
-// I'll cover it (Jen, Dec 2): a family line she pays herself, so it stops showing as owed.
-export const coverBack = (p, today) => ({ key: p.key, name: p.name, amount: p.owed, on: today, to: 'covered' });
+// I'll cover it (Jen, Dec 2): a line she pays herself (a person's or a whole family's), so it stops
+// showing as owed. With members: only those people in a family (she covers Emma and Noah, the rest
+// of Jen's family still pays theirs): { members: [contactId], names: 'Emma and Noah' }.
+export const coverBack = (p, today, part = null) => ({ key: p.key, name: p.name, amount: part ? part.amount : p.owed, on: today, to: 'covered', ...(part ? { members: part.members, names: part.names } : {}) });
+// Each person's part of a family's share: by people (a kid at the split's kid share) on a split by
+// people, else everyone the same. members: [{ id, name, is: 'kid' | 'adult' | '' }]. → [{ id, name, amount }]
+export function memberParts(share, members, split = 'even', kidShare = 1) {
+  const each = famc.splitByPeople(share, members.map((m) => ({ key: m.id, adults: m.is === 'kid' ? 0 : 1, kids: m.is === 'kid' ? 1 : 0 })), split === 'people' ? kidShare : 1);
+  return members.map((m) => ({ id: m.id, name: m.name, amount: each[m.id] || 0 }));
+}
+// The people in a family she already covers on one shared cost.
+export const coveredMembers = (backs, sharedId, key) => backs.filter((b) => b.data.shared === sharedId && b.data.key === key && b.data.to === 'covered').flatMap((b) => b.data.members || []);
+// "Emma", "Emma and Noah", "Emma, Noah and Lily"
+export const namesText = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+// Cover some of a family: the picked people's parts, never more than is still owed.
+export function coverSome(parts, picked, owed) {
+  const pick = parts.filter((x) => picked.includes(x.id));
+  if (!pick.length) return { error: 'Pick who you’re covering.' };
+  return { amount: Math.min(owed, fromCents(pick.reduce((t, x) => t + cents(x.amount), 0))), members: pick.map((x) => x.id), names: namesText(pick.map((x) => x.name)) };
+}
+
+// ---------- paid for her: a gift, or she'll pay them back (Jen, Dec 2) ----------
+// feast_gifts gain repay: true (she'll pay them back; a gift unless she says so) and
+// paid: { on, titheExpense: id | null } once she has.
+export const giftOwed = (g) => (g.repay && g.amount > 0 && !g.paid ? g.amount : 0);
+export function youOwe(gifts, year, nameOf = () => '') {
+  const by = new Map();
+  for (const r of giftsOf(gifts, year)) { const o = giftOwed(r.data); if (!o) continue; const k = r.data.key; by.set(k, { name: (r.data.who && nameOf(r.data.who)) || r.data.name, owed: fromCents(cents(by.get(k)?.owed || 0) + cents(o)) }); }
+  const people = [...by.values()].sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  return { total: fromCents(people.reduce((t, p) => t + cents(p.owed), 0)), people };
+}
+export function cleanGiftPaid(d, today) {
+  const on = fDay(d.on, today);
+  if (!on) return { error: 'Pick the day you paid them back. It can’t be after today.' };
+  return { on };
+}
 export const BACK_WORDS = { cash: 'into your second tithe cash', account: 'to your second tithe account', own: 'as your own money' };
 export function cleanGift(d, year, today) {
   if (!d.who && !fText(d.name, 80)) return { error: 'Pick who paid, or type their name.' };
@@ -330,7 +364,7 @@ export function cleanGift(d, year, today) {
   if (a.error) return { error: a.error };
   const on = fDay(d.on, today);
   if (!on) return { error: 'Pick the day. It can’t be after today.' };
-  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300) } };
+  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300), ...(d.repay && a.v > 0 ? { repay: true, paid: d.paid || null } : {}) } };
 }
 // Her Feast people for a year: that year's, or else the year before's (remembered year to year).
 export const feastPeople = (trips, year) => tripOf(trips, year)?.data.people || tripOf(trips, year - 1)?.data.people || [];

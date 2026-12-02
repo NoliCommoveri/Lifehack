@@ -659,6 +659,7 @@ S.feastShared = () => shell('Shared costs', 'sunset', sharedHtml(feastIo), 'feas
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
+S.feastGiftPay = () => shell('Paid them back', 'sunset', giftPayHtml(feastIo), 'feastShared');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------

@@ -469,7 +469,21 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fbCover"]'); await check('Covering Jen’s family’s share: no longer owed', { toast: true, undo: true, shot: 'fam-covered' });
     await tap('[data-act="fsFold"]'); await check('All paid back (1): the beach house, with You’re covering $900 for Jen’s family', { shot: 'fam-covered-fold' });
     await tap('[data-act="fbUndo"][data-cover="1"]'); await check('They’ll pay me back: Jen’s family owes again', { undo: true });
-    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back for one person: no I’ll cover it'); await tap('[data-act="fShared"]');
+    // Cover just some of a family; the rest still pay theirs (Jen, Dec 2)
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tap('[data-act="fbSome"][data-v="c:Emma"]'); await tap('[data-act="fbSome"][data-v="c:Noah"]'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
+    await tap('[data-act="fbCoverSome"]'); await check('Covering Emma and Noah; Jen’s family still owes $600', { toast: true, undo: true, shot: 'fam-covered-some' });
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family $600, Emma and Noah already covered');
+    await tap('[data-act="fShared"]');
+    // I'll cover it for one person too
+    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back for one person: I’ll cover it, no some of them');
+    await tap('[data-act="fbCover"]'); await check('Covering Ashley’s share', { toast: true, undo: true });
+    // Paid for her: a gift, or she'll pay them back, changed on the list (Jen, Dec 2)
+    await tap('[data-act="fgRepay"][data-id="fg1"][data-v="1"]'); await check('Dinner at the Crab Shack: I’ll pay them back, You owe Jen $64', { shot: 'gift-owe' });
+    await tap('[data-act="fgPay"][data-id="fg1"]'); await check('Paid them back: when, and from your second tithe?', { shot: 'gift-pay' });
+    await tap('[data-act="fpTithe"][data-v="1"]'); await check('Paid them back from second tithe: the Feast plan’s parts');
+    await tap('[data-act="fgPaySave"]'); await check('You paid Jen back $64, added to your second tithe', { toast: true, undo: true, shot: 'gift-paid' });
+    await tap('[data-act="fgUnpay"][data-id="fg1"]'); await check('Not paid back yet: you owe Jen $64 again', { undo: true });
+    await tap('[data-act="fgRepay"][data-id="fg1"][data-v=""]'); await check('Back to a gift');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('settings'); }
