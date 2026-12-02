@@ -18,4 +18,4 @@ export const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.repl
 // Sunset buffer until she tells us hers (open question, Phase 2).
 export const DEFAULT_SUNSET_BUFFER = 20;
 
-export const APP_VERSION = '0.52.1';
+export const APP_VERSION = '0.52.3';

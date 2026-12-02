@@ -3380,6 +3380,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { type: 'book', name: 'Little House on the Prairie', author: 'Laura Ingalls Wilder', year: 1935, pages: 335, category: 'Classics', publisher: 'HarperCollins', isbn: '9780060264451' },
   { type: 'movie', name: 'Anne of Green Gables', format: 'DVD', year: 1985, rating: 'G', minutes: 199, category: 'Family', publisher: 'Sullivan Entertainment' },
   { type: 'game', name: 'Scrabble', gameKind: 'Board', players: '2 to 4', ages: '8+', minutes: 90, publisher: 'Hasbro' },
+  { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
 
@@ -3489,19 +3490,19 @@ function collAct(act, d) {
     case 'cLentTo': keep(); if (st.cDraft.lent) st.cDraft.lent.to = d.v; render(); return true;
     // Add many at once (Jen, Dec 2)
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
-    case 'cImportCheck': {
-      const text = document.getElementById('cImportText')?.value ?? st.cImp.text;
-      const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
-      st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
-      window.scrollTo(0, 0); render(); return true;
-    }
-    case 'cImportTick': st.cImp.rows[Number(d.n)].on = !st.cImp.rows[Number(d.n)].on; render(); return true;
+    case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
+    case 'cImportTick': { const r = st.cImp.rows[Number(d.n)]; const box = document.querySelector(`[data-act="cImportTick"][data-n="${d.n}"]`); r.on = box ? box.checked : !r.on; if (!cvImportTicked(st.cImp)) render(); return true; }
     case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), ids = add.map((r, n) => { const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); return id; });
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      add.forEach((r, n) => {
+        const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
+        if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
+      });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${ids.length} thing${ids.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); });
+      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;
@@ -4624,11 +4625,35 @@ function saveAdd() {
 
 render();
 
-// Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
-root.addEventListener('change', async (e) => {
-  if (e.target.id !== 'cImportFile' || !e.target.files?.[0]) return;
-  st.cImp = { text: await e.target.files[0].text() };
-  collAct('cImportCheck', {});
+// Add many at once: the list checked, from the box or the file Claude sent (as the app).
+function cImportText(text) {
+  const r = readImport(text, st.cItems, TODAY, { liveTagIds: liveTags(st.cTags).map((t) => t.id) });
+  st.cImp = r.error ? { text, error: r.error } : { text, rows: r.rows.map((x) => ({ ...x, on: !x.have })), skipped: r.skipped };
+  window.scrollTo(0, 0); render();
+}
+// Pasting the list: taken straight into the box, as the app (a phone's own paste of thousands of
+// short lines freezes it; Jen, Dec 2).
+root.addEventListener('paste', (e) => {
+  if (e.target.id !== 'cImportText' || !st.cImp) return;
+  const text = e.clipboardData?.getData('text');
+  if (!text) return;
+  e.preventDefault();
+  e.target.value = text; st.cImp.text = text;
+});
+// The file box is listened to from the moment she taps it, so a redraw while the phone's file
+// picker is open can't lose the file; a file that can't be read says so (Jen, Dec 2).
+root.addEventListener('click', (e) => {
+  const f = e.target.id === 'cImportFile' ? e.target : null;
+  if (!f || f.dataset.hooked) return;
+  f.dataset.hooked = '1';
+  f.addEventListener('change', async () => {
+    const file = f.files?.[0];
+    if (!file) return;
+    toast('Reading the file…');
+    let text;
+    try { text = await file.text(); } catch { return toast('That file couldn’t be opened. Copy the list from Claude and paste it instead.'); }
+    cImportText(text);
+  });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
 globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });

@@ -365,9 +365,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="book"]'); await check('Add something → Book: Title, Author, Category', { shot: 'coll-newbook' });
     await tap('[data-act="cCat"][data-v="Family"]'); await check('Book: tapping a category she used before');
     await goWork('coll'); await tap('[data-act="cBucketNew"]'); await tap('[data-act="cbKind"][data-v="movie"]'); await check('New bucket: Plain, Kit, Books, Movies, Games', { shot: 'coll-bucketkind' });
-    await goWork('coll'); await tap('[data-act="cImport"]'); await fill('#cImportText', sample.list); await tap('[data-act="cImportCheck"]'); await check('Add many at once: the list checked, Wonder unticked', { shot: 'coll-import' });
+    await goWork('coll'); await tap('[data-act="cImport"]'); await fill('#cImportText', sample.list); await tap('[data-act="cImportCheck"]'); await check('Add many at once: the list checked, Wonder unticked, the Creeper plushy on her Wish list', { shot: 'coll-import' });
     await tap('[data-act="cImportTick"][data-n="3"]'); await check('Add many at once: Scrabble unticked');
-    await tap('[data-act="cImportAdd"]'); await check('Added 2 things: My Collection, with Undo', { shot: 'coll-imported' });
+    await tap('[data-act="cImportAdd"]'); await check('Added 3 things (the Wish list one moved in): My Collection, with Undo', { shot: 'coll-imported' });
+    await tap('[data-act="cWish"]'); await check('Wish list: the Creeper plushy is off it now', { shot: 'coll-wish-after' });
     await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', '088671010603'); await tap('[data-act="cScanType"]');
     await fill('#cScanFind', 'ticket'); await part('Scan, not found: Is it one you already have? Ticket to Ride', 'main section.card:has(#cScanFind)', 'coll-scanfind');
     await tap('[data-act="cScanKeep"][data-id="ci10"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo === q.undo && a.undo.includes('Ticket to Ride'); console.log(ok ? `✓ This one: "${a.undo}"` : `✗ This one: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
