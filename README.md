@@ -275,7 +275,7 @@ Plan: `docs/BANK-BALANCES-PLAN.md`. Needs the `BANK_KEY` secret ("Bank balances"
 
 ## Still to come
 
-- **Next: Holy Days H2 and H3** (`docs/HOLY-DAYS-PLAN.md`): shared costs on the Feast trip (what Jen and her sister owe her, Paid me back into second tithe or not, and what they paid for her), then picking her site from COGWA's list for the year. H1 is built (version 0.49.0). Car and big purchases are all built (C3, version 0.48.0).
+- **Next: Holy Days H2 and H3** (`docs/HOLY-DAYS-PLAN.md`; H2 planned in detail Dec 2, "H2 in detail"): shared costs on the Feast trip (what Jen and her sister owe her, Paid me back into second tithe or not, and what they paid for her), then picking her site from COGWA's list for the year. H1 is built (version 0.49.0). Car and big purchases are all built (C3, version 0.48.0).
 - **Her debit cards** (Jen, Dec 1): a place to add her debit cards, each tied to its bank account, kept apart from her credit cards so they never show with due dates, bills or Which card should I use?. Plan to be written with Jen first.
 - **The Haiku bill check** (`docs/WHICH-CARD-PLAN.md`): waits on Jen's privacy answer (on hold, Jen, Dec 1).
 - **Money as one picture, a tidier Money screen, and My Collection, in 10 sessions** (all built Nov 30, versions 0.20.0 to 0.30.0; Jen OK'd Nov 29; order in `docs/MONEY-PROFILE-PLAN.md`, details there, in `docs/MONEY-SCREEN-PLAN.md` and in `docs/COLLECTION-PLAN.md`):
