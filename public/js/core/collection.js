@@ -461,7 +461,11 @@ export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today
 // start unticked. Copies (Jen, Dec 2): each line of the list is one thing on her shelf, so the same
 // title twice in one list is two copies (a DVD and a Blu-ray), and so is one she has in another
 // format; those are marked as another copy and stay ticked.
-// { rows: [{ data, have: item | null, copy: bool }], skipped: n } or { error }.
+// Jen, Dec 2 (her shelves, in batches): each thing she has counts for one line of the list, so a
+// list pasted twice is all hers already, but a second DVD of something she has one of is a copy.
+// A remake (the same title, another year) is never hers already. One on her Wish list is marked
+// and stays ticked; Add moves it into her collection, bought today (importFound).
+// { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
 export function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
@@ -469,7 +473,8 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
   if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
   if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
   if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
-  const rows = [], seen = [];
+  const owned = items.filter((i) => !i.data.wish), wishes = items.filter((i) => i.data.wish);
+  const rows = [], seen = [], claimed = new Set();
   let skipped = 0;
   for (const raw of list) {
     if (!raw || typeof raw !== 'object') { skipped++; continue; }
@@ -481,13 +486,25 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (d.barcode) d.barcode = codeKey(d.barcode);
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
-    const mine = alreadyHave(items, r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type);
+    const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
+    const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
+    const like = (list) => alreadyHave(list, r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const mine = like(owned);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
-    const have = mine.find((x) => x.why === 'isbn' || x.why === 'barcode' || !sameThing(x.item.data, r.data) || sameFormat(x.item))?.item || null;
-    const copy = !have && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
-    rows.push({ data: r.data, have, copy });
+    const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
+    const wish = !have && !mine.length ? like(wishes).find((x) => !claimed.has(x.item.id))?.item || null : null;
+    if (have || wish) claimed.add((have || wish).id);
+    const copy = !have && !wish && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    rows.push({ data: r.data, have, copy, wish });
     seen.push({ id: 'import-' + rows.length, data: r.data });
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
+}
+// One from the list that was on her Wish list: hers now, bought today, with what the list knows
+// filling only what's empty (her own words are kept).
+export function importFound(wishData, listData, today) {
+  const out = boughtNow(wishData, today);
+  for (const k of IMPORT_FIELDS) if (k !== 'tags' && k !== 'name' && (out[k] == null || out[k] === '') && listData[k] != null && listData[k] !== '') out[k] = listData[k];
+  return out;
 }

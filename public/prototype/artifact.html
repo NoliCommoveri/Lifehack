@@ -637,7 +637,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.52.1';
+const APP_VERSION = '0.52.2';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5075,7 +5075,11 @@ const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
 // start unticked. Copies (Jen, Dec 2): each line of the list is one thing on her shelf, so the same
 // title twice in one list is two copies (a DVD and a Blu-ray), and so is one she has in another
 // format; those are marked as another copy and stay ticked.
-// { rows: [{ data, have: item | null, copy: bool }], skipped: n } or { error }.
+// Jen, Dec 2 (her shelves, in batches): each thing she has counts for one line of the list, so a
+// list pasted twice is all hers already, but a second DVD of something she has one of is a copy.
+// A remake (the same title, another year) is never hers already. One on her Wish list is marked
+// and stays ticked; Add moves it into her collection, bought today (importFound).
+// { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
 function readImport(text, items, today, { liveTagIds = [] } = {}) {
   let list;
@@ -5083,7 +5087,8 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
   if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
   if (!Array.isArray(list) || !list.length) return { error: 'That list is empty. Ask Claude for the list again.' };
   if (list.length > 2000) return { error: 'That list is too long. Ask Claude to split it into lists of 500 or fewer.' };
-  const rows = [], seen = [];
+  const owned = items.filter((i) => !i.data.wish), wishes = items.filter((i) => i.data.wish);
+  const rows = [], seen = [], claimed = new Set();
   let skipped = 0;
   for (const raw of list) {
     if (!raw || typeof raw !== 'object') { skipped++; continue; }
@@ -5095,15 +5100,27 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     if (d.barcode) d.barcode = codeKey(d.barcode);
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
-    const mine = alreadyHave(items, r.data).filter((x) => x.why !== 'name' || itemType(x.item.data) === r.data.type);
+    const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
+    const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
+    const like = (list) => alreadyHave(list, r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const mine = like(owned);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
-    const have = mine.find((x) => x.why === 'isbn' || x.why === 'barcode' || !sameThing(x.item.data, r.data) || sameFormat(x.item))?.item || null;
-    const copy = !have && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
-    rows.push({ data: r.data, have, copy });
+    const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
+    const wish = !have && !mine.length ? like(wishes).find((x) => !claimed.has(x.item.id))?.item || null : null;
+    if (have || wish) claimed.add((have || wish).id);
+    const copy = !have && !wish && (mine.length > 0 || seen.some((x) => sameThing(x.data, r.data)));
+    rows.push({ data: r.data, have, copy, wish });
     seen.push({ id: 'import-' + rows.length, data: r.data });
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
   return { rows, skipped };
+}
+// One from the list that was on her Wish list: hers now, bought today, with what the list knows
+// filling only what's empty (her own words are kept).
+function importFound(wishData, listData, today) {
+  const out = boughtNow(wishData, today);
+  for (const k of IMPORT_FIELDS) if (k !== 'tags' && k !== 'name' && (out[k] == null || out[k] === '') && listData[k] != null && listData[k] !== '') out[k] = listData[k];
+  return out;
 }
 
 // ---- js/core/car.js ----
@@ -8888,7 +8905,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, tagRoot, liveTags, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, readImport, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -8993,7 +9010,7 @@ function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
 function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -9008,9 +9025,9 @@ function cvImportHtml(imp, canAdd) {
   }
   const on = i.rows.filter((r) => r.on).length;
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
     ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }
@@ -14071,6 +14088,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { type: 'book', name: 'Little House on the Prairie', author: 'Laura Ingalls Wilder', year: 1935, pages: 335, category: 'Classics', publisher: 'HarperCollins', isbn: '9780060264451' },
   { type: 'movie', name: 'Anne of Green Gables', format: 'DVD', year: 1985, rating: 'G', minutes: 199, category: 'Family', publisher: 'Sullivan Entertainment' },
   { type: 'game', name: 'Scrabble', gameKind: 'Board', players: '2 to 4', ages: '8+', minutes: 90, publisher: 'Hasbro' },
+  { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
 
@@ -14190,9 +14208,14 @@ function collAct(act, d) {
     case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), ids = add.map((r, n) => { const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); return id; });
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      add.forEach((r, n) => {
+        const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
+        if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
+      });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${ids.length} thing${ids.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); });
+      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;

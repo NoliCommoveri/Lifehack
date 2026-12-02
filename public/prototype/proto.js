@@ -3380,6 +3380,7 @@ const SAMPLE_IMPORT = JSON.stringify([
   { type: 'book', name: 'Little House on the Prairie', author: 'Laura Ingalls Wilder', year: 1935, pages: 335, category: 'Classics', publisher: 'HarperCollins', isbn: '9780060264451' },
   { type: 'movie', name: 'Anne of Green Gables', format: 'DVD', year: 1985, rating: 'G', minutes: 199, category: 'Family', publisher: 'Sullivan Entertainment' },
   { type: 'game', name: 'Scrabble', gameKind: 'Board', players: '2 to 4', ages: '8+', minutes: 90, publisher: 'Hasbro' },
+  { name: 'Minecraft Creeper Plushy', note: 'Found it at Target' },
 ], null, 1);
 S.collImport = () => shell('Add many at once', 'list', cvImportHtml(st.cImp, true), 'coll');
 
@@ -3499,9 +3500,14 @@ function collAct(act, d) {
     case 'cImportAll': for (const r of st.cImp.rows) r.on = !!d.v; render(); return true;
     case 'cImportBack': st.cImp = { text: st.cImp.text }; render(); return true;
     case 'cImportAdd': {
-      const add = st.cImp.rows.filter((r) => r.on), ids = add.map((r, n) => { const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); return id; });
+      const add = st.cImp.rows.filter((r) => r.on), found = [], ids = [];
+      add.forEach((r, n) => {
+        const w = r.wish && st.cItems.find((y) => y.id === r.wish.id);
+        if (w) { found.push({ id: w.id, was: structuredClone(w.data) }); w.data = importFound(w.data, r.data, TODAY); return; }
+        const id = 'cim' + Date.now() + n; st.cItems.push({ id, data: structuredClone(r.data) }); ids.push(id);
+      });
       st.cImp = null; st.cSearch = '';
-      undoBar(`Added ${ids.length} thing${ids.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); });
+      undoBar(`Added ${add.length} thing${add.length === 1 ? '' : 's'} to your collection.`, () => { st.cItems = st.cItems.filter((r) => !ids.includes(r.id)); for (const f of found) { const y = st.cItems.find((x) => x.id === f.id); if (y) y.data = f.was; } });
       go('coll'); return true;
     }
     case 'cWishSet': keep(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= TODAY; render(); return true;

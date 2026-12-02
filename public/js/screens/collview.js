@@ -104,7 +104,7 @@ export function cvPrintLines(d) {
 }
 
 // ---------- Add many at once (Jen, Dec 2) ----------
-// imp: { text, rows: [{ data, have, on }], skipped, error, done } · canAdd: this phone can make changes.
+// imp: { text, rows: [{ data, have, copy, wish, on }], skipped, error, done } · canAdd: this phone can make changes.
 export function cvImportHtml(imp, canAdd) {
   const i = imp || {};
   if (!i.rows) {
@@ -119,9 +119,9 @@ export function cvImportHtml(imp, canAdd) {
   }
   const on = i.rows.filter((r) => r.on).length;
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked and left unticked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
-    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
+    <section class="card">${i.rows.map((r, n) => `<label class="row check citem" style="flex-wrap:nowrap"><input type="checkbox" data-act="cImportTick" data-n="${n}" ${r.on ? 'checked' : ''}><span class="cpic">${icon(cvIconName(r.data), 24)}</span><span class="what" style="min-width:0"><span class="name">${escV(r.data.name)}</span>${ccol.detailLine(r.data) ? `<span class="muted small">${escV(ccol.detailLine(r.data))}</span>` : ''}${r.have ? `<span class="ctags"><span class="ctag given">You have this</span></span>` : r.wish ? `<span class="ctags"><span class="ctag todo">On your Wish list</span></span>` : r.copy ? `<span class="ctags"><span class="ctag">Another copy</span></span>` : ''}</span></label>`).join('')}</section>
     ${canAdd ? `<button class="btn main" data-act="cImportAdd" ${on ? '' : 'disabled'}>${on ? `Add ${on}` : 'Tick the ones to add'}</button>` : ''}
     <button class="btn2" data-act="cImportBack">Back to the list</button></main>`;
 }

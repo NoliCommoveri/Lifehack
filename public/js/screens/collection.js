@@ -498,12 +498,16 @@ export async function collAction(act, b) {
       const add = (st.cImp?.rows || []).filter((r) => r.on);
       if (!add.length) return true;
       // One line on her Activity list for the whole list, not one per thing (a helper's phone).
-      const ids = await store.withoutLog(async () => { const out = []; for (const r of add) { const id = await store.put('collection', r.data); out.push(id); st.cItems = [...items(), { id, table: 'collection', data: r.data }]; } return out; });
-      const n = ids.length, words = `${n} thing${n === 1 ? '' : 's'}`;
+      // One on her Wish list moves into her collection instead of being added twice (Jen, Dec 2).
+      const found = [];
+      const ids = await store.withoutLog(async () => { const out = []; for (const r of add) {
+        if (r.wish) { const was = r.wish.data, data = c.importFound(was, r.data, today()); await store.put('collection', data, { id: r.wish.id }); found.push({ id: r.wish.id, was }); st.cItems = items().map((y) => (y.id === r.wish.id ? { ...y, data } : y)); continue; }
+        const id = await store.put('collection', r.data); out.push(id); st.cItems = [...items(), { id, table: 'collection', data: r.data }]; } return out; });
+      const n = add.length, words = `${n} thing${n === 1 ? '' : 's'}`;
       if (st.helper) await store.put('activity', { at: Date.now(), by: st.helperName || 'Jen', table: 'collection', recordId: '', what: `Added ${words} to My Collection at once` }, { date: today() });
       st.cImp = null; st.cSearch = '';
       set({ screen: 'coll', msg: '' });
-      offerUndo(`Added ${words} to your collection.`, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); }); st.cItems = items().filter((r) => !ids.includes(r.id)); });
+      offerUndo(`Added ${words} to your collection.`, async () => { await store.withoutLog(async () => { for (const id of ids) await store.remove(id); for (const f of found) await store.put('collection', f.was, { id: f.id }); }); st.cItems = items().filter((r) => !ids.includes(r.id)).map((y) => { const f = found.find((x) => x.id === y.id); return f ? { ...y, data: f.was } : y; }); });
       return true;
     }
     case 'cWishSet': keepItem(); st.cDraft.wish = !!d.v; if (d.v) { st.cDraft.done = ''; st.cDraft.given = null; } else st.cDraft.bought ||= today(); render(); return true;
