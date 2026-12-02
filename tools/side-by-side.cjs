@@ -359,7 +359,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="cCopy"]'); await check('Add another copy: the same title and details, its own format');
     await tap('[data-act="cFormat"][data-v="4K"]'); await tap('[data-act="cSave"]'); await check('Saved the copy: Movies, Aladdin 3 copies', { shot: 'coll-3copies' });
     await goWork('collPrint'); await check('Print Movies: copies on one entry', { shot: 'coll-printmovies' });
-    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-games"]'); await tap('[data-act="cOpen"][data-id="ci11"]'); await check('Wii Fit: Video game, Which console?', { shot: 'coll-videogame' });
+    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-games"]'); await tap('[data-act="cOpen"][data-id="ci11"]'); await check('Carnival Games: Video game, Which console?', { shot: 'coll-videogame' });
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-games"]'); await tap('[data-act="cNew"]'); await check('Add to Games: a game, its basics', { shot: 'coll-newgame' });
     await tap('[data-act="cGameKind"][data-v="Card"]'); await fill('[data-itf="name"]', 'Uno'); await tap('[data-act="cSave"]'); await check('Saved Uno: back in Games', { shot: 'coll-games' });
     await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="book"]'); await check('Add something → Book: Title, Author, Category', { shot: 'coll-newbook' });

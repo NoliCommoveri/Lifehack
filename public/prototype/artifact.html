@@ -13278,7 +13278,7 @@ Object.assign(st, {
       ['Epic', 2013, 'DVD', true], ['Frozen', 2013, 'DVD', true], ['The Lion King', 1994, 'DVD', true, 'Special Edition'], ['Mary Poppins', 1964, 'Blu-ray', false, '50th Anniversary Edition'], ['Moana', 2016, 'Blu-ray', true],
       ['The Sound of Music', 1965, 'DVD', false, '40th Anniversary Edition'], ['Toy Story', 1995, 'Blu-ray', true], ['Up', 2009, 'DVD', true], ['Zootopia', 2016, 'Blu-ray', true]]
       .map(([name, year, format, animated, note], n) => ({ id: 'cm' + n, data: { ...emptyItem('2024-06-01'), type: 'movie', name, year, format, animated, note: note || '', category: animated ? 'Animated' : 'Musical' } })),
-    { id: 'ci11', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Wii Fit', gameKind: 'Video game', format: 'Wii', players: '1', year: 2008, publisher: 'Nintendo' } },
+    { id: 'ci11', data: { ...emptyItem('2024-06-01'), type: 'game', name: 'Carnival Games', gameKind: 'Video game', format: 'Wii', players: '1-4', year: 2007, publisher: '2K Play' } },
     { id: 'ci10', data: { ...emptyItem('2026-02-14'), type: 'game', name: 'Ticket to Ride', gameKind: 'Board', players: '2 to 5', ages: '8+', minutes: 60, publisher: 'Days of Wonder', from: 'Target' } },
   ],
   cSearch: '', cbSearch: '', cNotDone: false,
