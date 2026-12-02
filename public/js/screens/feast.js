@@ -2,15 +2,18 @@
 // are shared with the prototype (screens/feastview.js); this file keeps her records on the phone
 // and gives More its tile and the calendar its check-in and check-out rows.
 //
-// Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends' (core/feast.js has their shapes).
+// Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends', and for shared costs (H2)
+// 'feast_shared', 'feast_backs', 'feast_gifts' (core/feast.js has their shapes).
 import * as store from '../core/store.js';
 import * as contactsCore from '../core/contacts.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel } from './ui.js';
 import { contactName } from './health.js';
+import { addTitheExpense, feastCatsOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
+import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
-  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml } from './feastview.js';
+  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle } from './feastview.js';
 
-const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 export async function loadFeast() {
   for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
 }
@@ -21,6 +24,20 @@ export const feastIo = {
   stays: () => st.feastStays || [],
   places: () => st.feastPlaces || [],
   friends: () => st.feastFriends || [],
+  shared: () => st.feastShared || [],
+  backs: () => st.feastBacks || [],
+  gifts: () => st.feastGifts || [],
+  titheReady: () => !!st.titheSetup,
+  feastCats: (year) => feastCatsOf(year),
+  titheCash: () => titheEnvelopes().map((e) => ({ id: e.id, name: e.name })),
+  addTitheExpense: (x) => addTitheExpense(x),
+  titheExpense: (id) => titheExpenseInfo(id),
+  removeTitheExpense: (id) => removeTitheExpense(id),
+  async cashIn(envId, { date, amount, note }, id) {
+    const env = (st.cash || []).find((r) => r.id === envId);
+    if (env) await addMove(env, { env: env.id, date, at: Date.now(), amount, note, from: { feastBack: id } }, { id });
+  },
+  async cashDrop(id) { const m = await removeMove(id); return m ? async () => restoreMove(m) : null; },
   people: () => (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),
   async save(table, id, data) {
@@ -66,6 +83,10 @@ export const section = {
     feastFriends: { tab: 'more', draw: () => draw('Friends going', friendsHtml(feastIo), 'feast') },
     feastFriend: { tab: 'more', draw: () => draw(st.fFriend?.id ? 'Change a friend' : 'Add a friend', friendEditHtml(feastIo), 'feastFriends') },
     feastPast: { tab: 'more', draw: () => draw('Past Feasts', pastHtml(feastIo), 'holy') },
+    feastShared: { tab: 'more', draw: () => draw('Shared costs', sharedHtml(feastIo), 'feast') },
+    feastSharedEdit: { tab: 'more', draw: () => draw(sharedEditTitle(feastIo), sharedEditHtml(feastIo), 'feastShared') },
+    feastBack: { tab: 'more', draw: () => draw('Paid me back', backHtml(feastIo), 'feastShared') },
+    feastGift: { tab: 'more', draw: () => draw(giftTitle(feastIo), giftHtml(feastIo), 'feastShared') },
   },
   // Every tap goes to the shared handler.
   taps: Object.fromEntries(feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)])),

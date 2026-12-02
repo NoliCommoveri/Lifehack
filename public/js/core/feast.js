@@ -4,9 +4,24 @@
 // Records (encrypted and synced like everything else, one record per thing so two phones never clash):
 //   feast_trips   { year, site }                       one per Feast year, id feastTripId(year)
 //   feast_stays   { year, name, address, phone, checkIn, checkOut, confirm, cost, booked, note, onCal }
-//   feast_places  { year, kind: 'eat' | 'do', name, where, link, note, day, went }
+//   feast_places  { year, kind: 'eat' | 'do', name, cat, costAdult, costKid, items, where, link, note, day, went }
+//     cat: her cuisine or category ("Breakfast", "Thai", "Outdoors"); costAdult and costKid: about how
+//     much each, or null; items: what they want there (Jen, Dec 2: "which restaurants have
+//     painkillers", "one place with prime rib"), [{ name, days }], days the weekdays it's served
+//     (0 Sunday to 6 Saturday), [] for every day. starsThem: how others rated it (0.5 to 5, as a
+//     review site shows it) and starsUs: what they thought (1 to 5), or null. ate: after they went
+//     to a place to eat, who ate what, [{ who, what }].
 //   feast_friends { year, contactId, name, site, note }   site '' means the same site as hers
-// Feast money stays in Tithes (Feast plan, second tithe expenses); nothing here touches it.
+//   feast_trips   gains people: [contactId], her Feast people for that year (H2), filled in from the year before
+// Shared costs (H2, Dec 2):
+//   feast_shared  { year, what, amount, paidOn, even, shares: [{ key, who, name, amount, me? }], titheExpense: id | null }
+//                 key: 'me', a contact id, or 'n:<name>'. titheExpense: the second tithe expense saved with it.
+//   feast_backs   { shared: id, key, name, amount, on, to: 'cash' | 'account' | 'own', env?: id }
+//                 one per payback, so two phones marking paybacks at once both keep theirs
+//   feast_gifts   { year, key, who, name, what, amount | null, on, note }   what someone paid for her
+// Feast money stays in Tithes (Feast plan, second tithe expenses). A shared cost can save a second
+// tithe expense through Tithes' own code, and a payback put back with her second tithe comes off what
+// the Feast plan counts as spent (Jen's question 2, Dec 2: her share).
 import { addDays, daysBetween, mdy, shortDate } from './dates.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
 
@@ -43,7 +58,22 @@ export function comingHolyDays(today, n = 8) {
 export const daysAwayText = (n) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`);
 
 // ---- what she typed, cleaned ({ data } or { error } in her words) ----
-const fMoney = (v) => { const s = String(v ?? '').trim().replace(/[$,\s]/g, ''); if (!s) return { v: null }; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 1e6 ? { v: Math.round(n * 100) / 100 } : { error: 'Type the cost in dollars, like 1200, or leave it empty.' }; };
+const fMoney = (v, ex = 1200) => { const s = String(v ?? '').trim().replace(/[$,\s]/g, ''); if (!s) return { v: null }; const n = Number(s); return Number.isFinite(n) && n >= 0 && n < 1e6 ? { v: Math.round(n * 100) / 100 } : { error: `Type the cost in dollars, like ${ex}, or leave it empty.` }; };
+// The weekdays a menu item is served, Sunday first.
+export const FEAST_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const MAX_ITEMS = 20;
+// What she typed for the things they want there: names kept, empty ones dropped, days in order,
+// all seven days the same as every day.
+export function cleanItems(items) {
+  const out = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const name = fText(it?.name, 60);
+    if (!name || out.length >= MAX_ITEMS) continue;
+    const days = [...new Set((it.days || []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b);
+    out.push({ name, days: days.length === 7 ? [] : days });
+  }
+  return out;
+}
 export function cleanStay(d, year) {
   const name = fText(d.name, 80);
   if (!name) return { error: 'Type where you’re staying, like Hampton Inn.' };
@@ -53,14 +83,28 @@ export function cleanStay(d, year) {
   if (checkIn && checkOut && checkOut < checkIn) return { error: 'Check out can’t be before check in.' };
   return { data: { year, name, address: fText(d.address, 200), phone: fText(d.phone, 30), checkIn, checkOut, confirm: fText(d.confirm, 40), cost: cost.v, booked: !!d.booked, note: String(d.note || '').trim().slice(0, 500), onCal: !!d.onCal } };
 }
+// Stars: how others rated it (to the tenth, as review sites show it) and what they thought (whole stars).
+const fStars = (v, whole) => { const n = Number(v); if (v === '' || v == null || !Number.isFinite(n) || n <= 0) return null; return Math.min(5, whole ? Math.round(n) || 1 : Math.round(n * 10) / 10); };
+export const starsText = (n) => (n ? '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n)) : '');
+// "Others 4.6★ · Us 5★"
+export const starsLine = (d) => [d.starsThem ? `Others ${String(d.starsThem).replace(/\.0$/, '')}★` : '', d.starsUs ? `Us ${d.starsUs}★` : ''].filter(Boolean).join(' · ');
+export function cleanAte(ate) {
+  const out = [];
+  for (const a of Array.isArray(ate) ? ate : []) { const who = fText(a?.who, 40), what = fText(a?.what, 80); if ((who || what) && out.length < 20) out.push({ who, what }); }
+  return out;
+}
+// "Me: Prime rib · Jen: Fish tacos"
+export const ateLine = (ate) => (ate || []).map((a) => [a.who, a.what].filter(Boolean).join(': ')).join(' · ');
 export function cleanPlace(d, year, today) {
   const name = fText(d.name, 80);
   if (!name) return { error: d.kind === 'do' ? 'Type what it is, like Dino Mini Golf.' : 'Type the place, like The Crab Shack.' };
+  const adult = fMoney(d.costAdult, 25), kid = fMoney(d.costKid, 12);
+  if (adult.error || kid.error) return { error: adult.error || kid.error };
   const went = fIsDay(d.went) ? d.went : '';
   if (went && went > today) return { error: 'The day you went can’t be after today.' };
   let link = fText(d.link, 300);
   if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
-  return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
+  return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, cat: fText(d.cat, 40), costAdult: adult.v, costKid: kid.v, items: cleanItems(d.items), starsThem: fStars(d.starsThem, false), starsUs: fStars(d.starsUs, true), ate: d.kind === 'do' || !went ? [] : cleanAte(d.ate), where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
 }
 export function cleanFriend(d, year) {
   if (!d.contactId && !fText(d.name, 80)) return { error: 'Pick who’s going, or type their name.' };
@@ -79,6 +123,56 @@ export function placesOf(places, year, kind) {
   const by = (a, b) => (a.data.day || '9').localeCompare(b.data.day || '9') || a.data.name.localeCompare(b.data.name);
   return { todo: list.filter((r) => !r.data.went).sort(by), went: list.filter((r) => r.data.went).sort((a, b) => b.data.went.localeCompare(a.data.went) || by(a, b)) };
 }
+
+// ---- what they want there, and finding a place by it ----
+const low = (v) => String(v || '').trim().toLowerCase();
+const itemsOf = (d) => (Array.isArray(d.items) ? d.items : []);
+export const servedOn = (it, wd) => !it.days?.length || it.days.includes(wd);
+// "Every day", "Fri, Sat"
+export const itemDaysText = (days) => (days?.length ? days.map((n) => FEAST_WEEKDAYS[n]).join(', ') : 'Every day');
+// "Painkiller (every day) · Prime rib (Fri, Sat)"
+export const itemsLine = (items) => itemsOf({ items }).map((it) => `${it.name} (${it.days?.length ? itemDaysText(it.days) : 'every day'})`).join(' · ');
+// "About $25 adult, $12 kid"
+export function costText(d) {
+  const m = (v) => '$' + Number(v).toFixed(2).replace(/\.00$/, '');
+  const a = d.costAdult != null && d.costAdult !== '' ? `${m(d.costAdult)} adult` : '', k = d.costKid != null && d.costKid !== '' ? `${m(d.costKid)} kid` : '';
+  return a || k ? `About ${[a, k].filter(Boolean).join(', ')}` : '';
+}
+// Names she's used before, so the same thing is spelled the same everywhere: the first spelling of
+// each, by name. Categories for one kind (eat or do), from every year.
+const firstSpellings = (names) => { const m = new Map(); for (const n of names) if (n && !m.has(low(n))) m.set(low(n), n); return [...m.values()].sort((a, b) => a.localeCompare(b)); };
+export const CAT_EXAMPLES = { eat: ['Breakfast', 'Seafood', 'Steakhouse', 'Mexican', 'Thai', 'Italian', 'BBQ'], do: ['Outdoors', 'Beach', 'Indoors', 'Shopping', 'Shows'] };
+export function catChoices(places, kind) {
+  const used = firstSpellings(places.filter((r) => r.data.kind === kind).map((r) => r.data.cat));
+  return [...used, ...CAT_EXAMPLES[kind === 'do' ? 'do' : 'eat'].filter((x) => !used.some((u) => low(u) === low(x)))].slice(0, 10);
+}
+// Things wanted at her other places of that kind, not already on this one.
+export function itemChoices(places, kind, current = []) {
+  const have = new Set(current.map((it) => low(it.name)));
+  return firstSpellings(places.filter((r) => r.data.kind === kind).flatMap((r) => itemsOf(r.data).map((it) => it.name))).filter((n) => !have.has(low(n))).slice(0, 12);
+}
+// What the list's chips offer, from the places on it.
+export function placeFilters(list) {
+  return { items: firstSpellings(list.flatMap((r) => itemsOf(r.data).map((it) => it.name))), cats: firstSpellings(list.map((r) => r.data.cat)) };
+}
+// The things at a place that match the menu item and weekday picked (all of them when neither is).
+export const matchingItems = (d, f = {}) => itemsOf(d).filter((it) => (!f.item || low(it.name) === low(f.item)) && (f.day == null || f.day === '' || servedOn(it, Number(f.day))));
+// The places that match: a menu item (some place has it), a weekday (something they want is served
+// that day), a cuisine or category. Nothing picked: all of them.
+export function filterPlaces(list, f = {}) {
+  const byItem = f.item || (f.day != null && f.day !== '');
+  return list.filter((r) => (!f.cat || low(r.data.cat) === low(f.cat)) && (!byItem || matchingItems(r.data, f).length));
+}
+// Sorted: 'day' (the day planned, then name: as before), 'name', 'cost' (cheapest for an adult
+// first, then a kid; no cost last) or 'stars' (theirs first, then others'; none last).
+export function sortPlaces(list, by = 'day') {
+  const name = (a, b) => a.data.name.localeCompare(b.data.name);
+  const cost = (d) => (d.costAdult != null ? d.costAdult : d.costKid != null ? d.costKid : Infinity);
+  const stars = (d) => (d.starsUs || 0) * 10 + (d.starsThem || 0);
+  const f = by === 'name' ? name : by === 'stars' ? (a, b) => stars(b.data) - stars(a.data) || name(a, b) : by === 'cost' ? (a, b) => cost(a.data) - cost(b.data) || name(a, b) : (a, b) => (a.data.day || '9').localeCompare(b.data.day || '9') || name(a, b);
+  return [...list].sort(f);
+}
+
 // Friends going: at her site first, then other sites, by site.
 export function friendsOf(friends, year, nameOf) {
   const list = ofYear(friends, year).map((r) => ({ ...r, who: (r.data.contactId && nameOf(r.data.contactId)) || r.data.name || 'Someone' }))
@@ -108,7 +202,7 @@ export const leftFrom = (places, year) => ofYear(places, year - 1).filter((r) =>
 
 // ---- lines ----
 export const stayDatesText = (d) => (d.checkIn && d.checkOut ? `${shortDate(d.checkIn).slice(0, 9)} to ${shortDate(d.checkOut).slice(0, 9)}` : d.checkIn ? `From ${shortDate(d.checkIn).slice(0, 9)}` : '');
-export const placeLine = (d) => (d.went ? `Went ${mdy(d.went)}` : [d.day ? `Plan for ${shortDate(d.day).slice(0, 9)}` : '', d.where].filter(Boolean).join(' · '));
+export const placeLine = (d) => (d.went ? [`Went ${mdy(d.went)}`, d.cat, starsLine(d), costText(d)] : [d.cat, starsLine(d), costText(d), d.day ? `Plan for ${shortDate(d.day).slice(0, 9)}` : '', d.where]).filter(Boolean).join(' · ');
 // The Feast page's tiles' small lines.
 export function tileLines(cx) {
   const n = (list) => list.length;
@@ -118,6 +212,7 @@ export function tileLines(cx) {
     eat: n(eat.todo) + n(eat.went) ? [n(eat.todo) ? `${n(eat.todo)} to try` : '', n(eat.went) ? `went to ${n(eat.went)}` : ''].filter(Boolean).join(' · ') : 'Add a place to eat',
     todo: n(todo.todo) + n(todo.went) ? [n(todo.todo) ? `${n(todo.todo)} to do` : '', n(todo.went) ? `did ${n(todo.went)}` : ''].filter(Boolean).join(' · ') : 'Add something to do',
     friends: cx.friends.count ? `${cx.friends.count} going` : 'Add a friend',
+    shared: cx.owed ? sharedTileLine(cx.owed, cx.shared.length, cx.gifts.length) : '',
   };
 }
 // The calendar's check-in and check-out rows for stays she asked to see there.
@@ -133,3 +228,115 @@ export function stayRowsOn(stays, iso) {
 // A stay's map link (as Contacts' Directions).
 export const feastMapsLink = (address) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 export const feastTelLink = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
+
+// ---------- shared costs (H2) ----------
+const cents = (v) => Math.round(Number(v) * 100);
+const fromCents = (c) => Math.round(c) / 100;
+const fDay = (v, today) => (fIsDay(v) && v <= today ? v : null);
+const usdFe = (v) => '$' + Number(v).toFixed(2).replace(/\.00$/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// A person in a split: her own 'me', a contact id, or 'n:<name>' for a name typed in.
+export const personKey = (p) => p.key || (p.who ? p.who : 'n:' + p.name);
+// Split evenly to the cent; pennies that don't divide go to her share (or the first person's).
+export function splitEven(amount, keys) {
+  const total = cents(amount), n = keys.length;
+  if (!n || !(total > 0)) return Object.fromEntries(keys.map((k) => [k, 0]));
+  const each = Math.floor(total / n), extra = total - each * n, who = keys.includes('me') ? 'me' : keys[0];
+  return Object.fromEntries(keys.map((k) => [k, fromCents(each + (k === who ? extra : 0))]));
+}
+// What typed shares come to against the total, in her words: '' when they add up.
+export function sharesLeftText(amount, shares) {
+  const diff = cents(amount) - shares.reduce((t, x) => t + cents(Number(String(x ?? '').replace(/[$,\s]/g, '')) || 0), 0);
+  return diff === 0 ? '' : diff > 0 ? `${usdFe(diff / 100)} left to give someone` : `${usdFe(-diff / 100)} too much`;
+}
+// The form: { what, amount, paidOn, people: [{ key, who, name }], me, even, amounts: { key: typed }, titheExpense }.
+export function cleanShared(d, year, today) {
+  const what = fText(d.what, 80);
+  if (!what) return { error: 'Type what it was, like Hotel, 8 nights.' };
+  const a = fMoney(d.amount, 1200);
+  if (a.error || !(a.v > 0)) return { error: 'Type how much it was, like 1200.' };
+  const on = fDay(d.paidOn, today);
+  if (!on) return { error: 'Pick the day you paid. It can’t be after today.' };
+  const people = (d.people || []).filter((p) => p.name || p.who);
+  if (!people.length) return { error: 'Pick who you’re splitting it with.' };
+  const all = [...(d.me !== false ? [{ key: 'me', who: null, name: 'Me', me: true }] : []), ...people.map((p) => ({ key: personKey(p), who: p.who || null, name: fText(p.name, 80) }))];
+  let amounts;
+  if (d.even !== false) amounts = splitEven(a.v, all.map((x) => x.key));
+  else {
+    amounts = {};
+    for (const x of all) { const v = fMoney(d.amounts?.[x.key], 400); if (v.error) return { error: `Type ${x.me ? 'your share' : x.name + '’s share'} in dollars, like 400.` }; amounts[x.key] = v.v || 0; }
+    const left = sharesLeftText(a.v, Object.values(amounts));
+    if (left) return { error: `The shares need to add up to ${usdFe(a.v)}: ${left}.` };
+  }
+  const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}) }));
+  return { data: { year, what, amount: a.v, paidOn: on, even: d.even !== false, shares, titheExpense: d.titheExpense || null } };
+}
+// What each person (not her) still owes on one shared cost: [{ key, who, name, share, back, owed, backs }].
+export function sharedOwed(rec, backs) {
+  const mine = backs.filter((b) => b.data.shared === rec.id);
+  return rec.data.shares.filter((x) => !x.me).map((x) => {
+    const bs = mine.filter((b) => b.data.key === x.key).sort((p, q) => p.data.on.localeCompare(q.data.on));
+    const back = fromCents(bs.reduce((t, b) => t + cents(b.data.amount), 0));
+    return { key: x.key, who: x.who, name: x.name, share: x.amount, back, owed: Math.max(0, fromCents(cents(x.amount) - cents(back))), backs: bs };
+  });
+}
+export const myShare = (rec) => rec.data.shares.find((x) => x.me)?.amount ?? null;
+export const allBack = (rec, backs) => sharedOwed(rec, backs).every((p) => p.owed === 0);
+export const sharedOf = (shared, year) => ofYear(shared, year).sort((a, b) => b.data.paidOn.localeCompare(a.data.paidOn) || a.data.what.localeCompare(b.data.what));
+export const giftsOf = (gifts, year) => ofYear(gifts, year).sort((a, b) => (b.data.on || '').localeCompare(a.data.on || '') || a.data.what.localeCompare(b.data.what));
+// Owed to her this year, by person: { total, people: [{ name, owed }] } (names as she sees them now).
+export function owedTotals(shared, backs, year, nameOf = () => '') {
+  const by = new Map();
+  for (const r of sharedOf(shared, year)) for (const p of sharedOwed(r, backs)) {
+    if (!p.owed) continue;
+    by.set(p.key, { name: (p.who && nameOf(p.who)) || p.name, owed: fromCents(cents(by.get(p.key)?.owed || 0) + cents(p.owed)) });
+  }
+  const people = [...by.values()].sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  return { total: fromCents(people.reduce((t, p) => t + cents(p.owed), 0)), people };
+}
+// "Jen $400, Sue $250"
+export const owedWho = (t) => t.people.map((p) => `${p.name} ${usdFe(p.owed)}`).join(', ');
+// A payback: { amount, on, to, env } against what's still owed.
+export function cleanBack(d, owed, today) {
+  const a = fMoney(d.amount, 400);
+  if (a.error || !(a.v > 0)) return { error: 'Type how much they paid you back, like 400.' };
+  if (cents(a.v) > cents(owed)) return { error: `That’s more than they owe (${usdFe(owed)}). Type that or less.` };
+  const on = fDay(d.on, today);
+  if (!on) return { error: 'Pick the day they paid you back. It can’t be after today.' };
+  const to = ['cash', 'account', 'own'].includes(d.to) ? d.to : 'own';
+  if (to === 'cash' && !d.env) return { error: 'Pick which second tithe cash it went into.' };
+  return { data: { amount: a.v, on, to, ...(to === 'cash' ? { env: d.env } : {}) } };
+}
+export const BACK_WORDS = { cash: 'into your second tithe cash', account: 'to your second tithe account', own: 'as your own money' };
+export function cleanGift(d, year, today) {
+  if (!d.who && !fText(d.name, 80)) return { error: 'Pick who paid, or type their name.' };
+  const what = fText(d.what, 80);
+  if (!what) return { error: 'Type what they paid for, like Dinner at the Crab Shack.' };
+  const a = fMoney(d.amount, 64);
+  if (a.error) return { error: a.error };
+  const on = fDay(d.on, today);
+  if (!on) return { error: 'Pick the day. It can’t be after today.' };
+  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300) } };
+}
+// Her Feast people for a year: that year's, or else the year before's (remembered year to year).
+export const feastPeople = (trips, year) => tripOf(trips, year)?.data.people || tripOf(trips, year - 1)?.data.people || [];
+// Paid back into her second tithe (cash or account), by second tithe expense id.
+export function titheBacks(shared, backs) {
+  const out = {};
+  for (const r of shared) {
+    const e = r.data.titheExpense;
+    if (!e) continue;
+    const c = backs.filter((b) => b.data.shared === r.id && b.data.to !== 'own').reduce((t, b) => t + cents(b.data.amount), 0);
+    if (c) out[e] = fromCents(cents(out[e] || 0) + c);
+  }
+  return out;
+}
+// A second tithe expense as Tithes counts it once some came back: what she spent less what came back.
+export function netExpense(e, back) {
+  if (!back) return e;
+  const amount = Math.max(0, fromCents(cents(e.amount) - cents(back)));
+  return { ...e, amount, over: Math.min(e.over || 0, amount) };
+}
+// The tile's line.
+export function sharedTileLine(t, sharedCount, giftCount) {
+  return t.total ? `Owed to you: ${usdFe(t.total)}` : sharedCount ? 'All paid back' : giftCount ? `Paid for you: ${giftCount}` : 'Would you like to keep track?';
+}
