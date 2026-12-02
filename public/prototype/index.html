@@ -644,7 +644,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.55.0';
+const APP_VERSION = '0.55.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4800,10 +4800,11 @@ const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter((i) => 
 // on Movies. The kinds and consoles offered are only the ones in the list.
 const gameOf = (d) => videoGame(d) || d;
 const isGame = (i) => itemType(i.data) === 'game';
-const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k));
+// A to Z (Jen, Dec 2), like her shelves.
+const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k)).sort((a, b) => a.localeCompare(b));
 function consolesIn(list) {
   const have = new Set(list.filter((i) => isGame(i) && gameOf(i.data).gameKind === 'Video game').map((i) => gameOf(i.data).format).filter(Boolean));
-  return [...CONSOLES.filter((x) => have.has(x)), ...[...have].filter((x) => !CONSOLES.includes(x)).sort()];
+  return [...have].sort((a, b) => shortConsole(a).localeCompare(shortConsole(b), undefined, { numeric: true })); // A to Z by the short name: PC, PS1, PS2, PS4, PS5, Wii
 }
 function gameFilter(list, { kind = '', console = '' } = {}) {
   if (!kind) return list;

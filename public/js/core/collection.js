@@ -179,10 +179,11 @@ export const animatedFilter = (list, filter) => (filter === 'yes' ? list.filter(
 // on Movies. The kinds and consoles offered are only the ones in the list.
 const gameOf = (d) => videoGame(d) || d;
 const isGame = (i) => itemType(i.data) === 'game';
-export const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k));
+// A to Z (Jen, Dec 2), like her shelves.
+export const gameKindsIn = (list) => GAME_KINDS.filter((k) => list.some((i) => isGame(i) && gameOf(i.data).gameKind === k)).sort((a, b) => a.localeCompare(b));
 export function consolesIn(list) {
   const have = new Set(list.filter((i) => isGame(i) && gameOf(i.data).gameKind === 'Video game').map((i) => gameOf(i.data).format).filter(Boolean));
-  return [...CONSOLES.filter((x) => have.has(x)), ...[...have].filter((x) => !CONSOLES.includes(x)).sort()];
+  return [...have].sort((a, b) => shortConsole(a).localeCompare(shortConsole(b), undefined, { numeric: true })); // A to Z by the short name: PC, PS1, PS2, PS4, PS5, Wii
 }
 export function gameFilter(list, { kind = '', console = '' } = {}) {
   if (!kind) return list;

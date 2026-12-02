@@ -214,7 +214,7 @@ test('Games: What kind?, Which console?, short console names, and the filters in
   const list = [g('a', { name: 'Ticket to Ride', gameKind: 'Board' }), g('b', { name: 'Wii Fit', gameKind: 'Video game', format: 'Wii' }), g('c', { name: 'For Honor', gameKind: 'Video game', format: 'PlayStation 4' }),
     g('d', { name: 'Old one', gameKind: 'Other', category: 'Video game · PlayStation 2' }), rec('e', { type: 'movie', name: 'Frozen', animated: true })];
   assert.deepEqual(c.gameKindsIn(list), ['Board', 'Video game']);
-  assert.deepEqual(c.consolesIn(list), ['PlayStation 4', 'PlayStation 2', 'Wii']);
+  assert.deepEqual(c.consolesIn(list), ['PlayStation 2', 'PlayStation 4', 'Wii'], 'A to Z by the short name');
   assert.deepEqual(c.gameFilter(list, { kind: 'Video game' }).map((i) => i.id), ['b', 'c', 'd']);
   assert.deepEqual(c.gameFilter(list, { kind: 'Video game', console: 'PlayStation 4' }).map((i) => i.id), ['c']);
   assert.deepEqual(c.bucketFilter(list, 'movie', { anim: 'yes' }).map((i) => i.id), ['e']);
