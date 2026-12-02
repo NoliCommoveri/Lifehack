@@ -261,6 +261,7 @@ function itemsOn(iso) {
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id });
   { const cx = carCx(carIo); for (const x of carDueOn(cx, iso)) out.push({ time: '', title: `${x.rem.what} due`, sub: carById(cx, x.rem.car)?.data.name || 'Car', kind: 'car', carRow: carEvRowHtml(cx, x) }); }
+  for (const html of feastRowsOn(feastIo, iso)) out.push({ time: '', title: 'Feast', sub: '', kind: 'car', carRow: html });
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
@@ -576,6 +577,46 @@ S.carRemEdit = () => shell(st.remForm?.id ? 'Change reminder' : 'Add a reminder'
 S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(carIo)), 'car');
 // "For My Corolla · Oil change" on a car appointment (C2).
 // A car appointment that happened opens Log service, filled in (C2).
+// ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
+// records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
+Object.assign(st, {
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida' } }],
+  feastStays: [{ id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
+  feastPlaces: [
+    { id: 'fp1', data: { year: 2026, kind: 'eat', name: 'The Crab Shack', where: 'Front Beach Rd', link: '', note: 'Get there before 5.', day: '', went: '2026-09-28' } },
+    { id: 'fp2', data: { year: 2026, kind: 'eat', name: 'Pineapple Willy’s', where: 'On the pier', link: '', note: '', day: '2026-09-30', went: '' } },
+    { id: 'fp3', data: { year: 2026, kind: 'do', name: 'Dino Mini Golf', where: 'Thomas Dr', link: '', note: 'With Jen.', day: '2026-09-29', went: '2026-09-29' } },
+    { id: 'fp4', data: { year: 2026, kind: 'do', name: 'Shell Island boat tour', where: '', link: '', note: '', day: '', went: '' } },
+  ],
+  feastFriends: [{ id: 'ff1', data: { year: 2026, contactId: 'c:Cousin Beth', name: 'Cousin Beth', site: '', note: 'Staying at the Marriott.' } }],
+});
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends' };
+const feastIo = {
+  st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
+  people: () => Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n]) => ({ id: 'c:' + n, name: n })).sort((a, b) => a.name.localeCompare(b.name)),
+  contactName: (id) => (String(id || '').startsWith('c:') && CONTACTS[id.slice(2)] ? id.slice(2) : ''),
+  async save(table, id, data) {
+    const list = st[feastTable[table]]; id = id || 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const r = list.find((x) => x.id === id); if (r) r.data = data; else list.push({ id, data });
+    return id;
+  },
+  async remove(table, id) { st[feastTable[table]] = st[feastTable[table]].filter((x) => x.id !== id); },
+  async addPerson(name) { if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: '', canText: true, uses: 0 }; return 'c:' + name; },
+  go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
+  today: () => TODAY, canEdit: () => true,
+  openDay: (iso) => { st.sel = iso; st.calMonth = iso.slice(0, 7); st.calView = 'month'; go('calendar'); },
+  openFeastMoney: () => go('feastPlan'),
+};
+S.holy = () => shell('Holy Days', 'sunset', holyHtml(feastIo), 'more');
+S.feast = () => shell(feastTitle(feastIo), 'sunset', feastHtml(feastIo), 'holy');
+S.feastSite = () => shell('Feast site', 'sunset', feastSiteHtml(feastIo), 'feast');
+S.feastStays = () => shell('Where I’m staying', 'sunset', staysHtml(feastIo), 'feast');
+S.feastStay = () => shell(st.fStay?.id ? 'Change where you’re staying' : 'Where you’re staying', 'sunset', stayEditHtml(feastIo), 'feastStays');
+S.feastPlaces = () => shell(placesTitle(feastIo), 'sunset', placesHtml(feastIo), 'feast');
+S.feastPlace = () => shell(st.fPlace?.id ? 'Change it' : placesTitle(feastIo), 'sunset', placeEditHtml(feastIo), 'feastPlaces');
+S.feastFriends = () => shell('Friends going', 'sunset', friendsHtml(feastIo), 'feast');
+S.feastFriend = () => shell(st.fFriend?.id ? 'Change a friend' : 'Add a friend', 'sunset', friendEditHtml(feastIo), 'feastFriends');
+S.feastPast = () => shell('Past Feasts', 'sunset', pastHtml(feastIo), 'holy');
 const carApptDoneP = (e) => carApptLog(carIo, { id: e.id, date: e.date, car: e.car, carReminder: e.carReminder || '', contactId: e.who });
 
 // ---------- Big purchases (Phase 12, session C2) ----------
@@ -2328,7 +2369,8 @@ S.feastPlan = () => {
     <section class="card">${rows}<div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(feastPlanned(f)))}</span></div>
       ${pct && left ? `<p class="note" style="margin:0.4rem 0 0">${left > 0 ? `${esc(pctText(left))} not given to a category yet.` : `That's ${esc(pctText(-left))} more than 100%.`}</p>` : ''}</section>
     ${f.cats.length < MAX_CATS ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
-    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`, 'tithePlan');
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p>
+    <button class="btn2" data-act="feastOpen" data-y="${sum.year}">${icon('sunset', 20)} Feast trip</button></main>`, 'tithePlan');
 };
 
 S.titheAmt = () => shell('Plan', 'tithe', `<main class="screen"><section class="card stack"><p class="label">${esc(st.tamt.k === 'feastTotal' ? 'Feast total' : PLAN_NAMES[st.tamt.k])}: how much do you plan to spend?</p>
@@ -2997,6 +3039,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
     <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
+    <button class="tile t-purple" data-go="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTileText(feastIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
@@ -3735,6 +3778,7 @@ window.addEventListener('popstate', () => {
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (feastInput(e, feastIo)) return;
   if (hvInput(e, hvIoP)) return;
   if (buyInput(e, buyIo)) return;
   if (wcInput(e, wcIoP)) return;
@@ -3780,6 +3824,7 @@ root.addEventListener('click', (e) => {
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
+  if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
@@ -4495,4 +4540,4 @@ root.addEventListener('change', async (e) => {
   collAct('cImportCheck', {});
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, people: Object.entries(CONTACTS).filter(([, c]) => c.kind === 'Family').map(([n, c]) => ({ name: n, phone: c.phone || '' })) } });

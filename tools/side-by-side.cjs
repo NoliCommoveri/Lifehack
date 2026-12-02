@@ -387,6 +387,38 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
     await goWork('settings'); }
+  // ---- Holy Days and the Feast trip (H1): the prototype's sample trip and its Family contacts go into the app ----
+  { const sample = await pr.evaluate(() => protoSample().feast);
+    await app.evaluate(async (sample) => {
+      const store = await import('/js/core/store.js'); const feast = await import('/js/screens/feast.js'); const ui = await import('/js/screens/ui.js');
+      for (const p of sample.people) { const data = { name: p.name, kind: 'person', phone: p.phone }; await store.put('contacts', data, { id: 'c:' + p.name }); ui.st.contacts = [...(ui.st.contacts || []).filter((r) => r.id !== 'c:' + p.name), { id: 'c:' + p.name, table: 'contacts', data }]; }
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      await feast.loadFeast();
+    }, sample);
+    await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ More: the Holy Days tile, "${a}"` : `✗ More's Holy Days tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('holy'); await check('Holy Days: the coming Feast and holy days', { shot: 'holy' });
+    await tap('[data-act="feastOpen"]'); await check('Feast 2027: no site yet, four tiles', { shot: 'feast' });
+    await tap('[data-act="fSite"]'); await check('Feast site form');
+    await fill('#fSiteText', 'Branson, Missouri'); await tap('[data-act="fSiteSave"]'); await check('Feast 2027: Branson, Missouri', { toast: true });
+    await tap('[data-act="fStays"]'); await check('Where I’m staying: the offer');
+    await tap('[data-act="fStayNew"]'); await check('Where you’re staying: the form, Feast days filled in', { shot: 'feast-stayform' });
+    await fill('[data-ff="name"]', 'Chateau on the Lake'); await fill('[data-ff="cost"]', '980'); await tap('[data-act="fStayBooked"][data-v="1"]'); await tap('[data-act="fStayCal"][data-v="1"]'); await tap('[data-act="fStaySave"]'); await check('Saved: Chateau on the Lake, booked, on the calendar', { toast: true, shot: 'feast-stays' });
+    await goWork('feast'); await tap('[data-act="fEat"]'); await check('Places to eat: 1 from 2026 you didn’t get to', { shot: 'feast-eat' });
+    await tap('[data-act="fCopyLast"]'); await check('Added 1 from 2026, with Undo');
+    await tap('[data-act="fWent"]'); await check('We went: When?');
+    await tap('[data-act="fWentSave"]'); await tap('[data-act="fWentFold"]'); await check('Went (1), open, with Undo');
+    await tap('[data-act="fPlaceNew"]'); await check('Add a place to eat: the form with the Feast days', { shot: 'feast-placeform' });
+    await fill('[data-ff="name"]', 'Mel’s Hard Luck Diner'); await tap('[data-act="fPlaceSave"]'); await check('Saved a place to eat', { toast: true });
+    await goWork('feast'); await tap('[data-act="fDo"]'); await check('Things to do: Shell Island from 2026');
+    await goWork('feast'); await tap('[data-act="fFriends"]'); await check('Friends going: the offer');
+    await tap('[data-act="fFriendNew"]'); await fill('#fFindText', 'Cou'); await check('Add a friend: Cousin Beth to pick, New contact', { shot: 'feast-friendform' });
+    await tap('[data-act="fWho"]'); await tap('[data-act="fFriendSite"][data-v=""]'); await fill('[data-ff="site"]', 'Panama City Beach, Florida'); await tap('[data-act="fFriendSave"]'); await check('Friends going: Cousin Beth at Panama City Beach', { shot: 'feast-friends' });
+    await goWork('feast'); await check('Feast 2027 with its tiles filled in');
+    await goWork('holy'); await tap('[data-act="holyDay"][data-d="2027-10-16"]');
+    { const t = (p) => p.evaluate(() => document.querySelector('.evrow[data-act="fStays"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q && a.includes('Check in: Chateau on the Lake'); console.log(ok ? `✓ Calendar 10/16/2027: "${a}"` : `✗ Calendar's check in row: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('holy'); await tap('[data-act="feastPast"]'); await check('Past Feasts: 2026, and Add an earlier Feast', { shot: 'feast-past' });
+    await tap('[data-act="feastOpen"][data-y="2026"]'); await tap('[data-act="fStays"]'); await check('Feast 2026: Hampton Inn with Directions and Call', { shot: 'feast-2026stay' });
+    await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');
     const cardSame = async (name, shot) => { const a = norm(await lockCard(app)), q = norm(await lockCard(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;

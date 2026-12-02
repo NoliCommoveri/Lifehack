@@ -21,6 +21,8 @@ import { section as places } from './screens/places.js';
 import { section as collection } from './screens/collection.js';
 import { section as car } from './screens/car.js';
 import { carTyped } from './screens/car.js';
+import { section as feast } from './screens/feast.js';
+import { feastTyped } from './screens/feast.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
@@ -52,7 +54,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, wellness, money, balances, cash, places, collection, car, purchases, tithes, records, study, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, health, wellness, money, balances, cash, places, collection, car, purchases, feast, tithes, records, study, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -145,6 +147,7 @@ root.addEventListener('pointercancel', dragEnd);
 root.addEventListener('input', (e) => {
   if (studyTyped(e)) return; // Bible study: a sermon, a speaker, a congregation, Speakers' search
   if (carTyped(e)) return; // Car: its details, Log service, a reminder
+  if (feastTyped(e)) return; // Holy Days: the Feast trip's forms
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
   if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending

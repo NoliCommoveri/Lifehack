@@ -475,7 +475,8 @@ export function feastPlanHtml() {
       <div class="kv total"><span>Feast plan</span><span class="money">${esc(usd(tithes.feastPlanned(f)))}</span></div>
       ${pct && Math.abs(left) > 1e-9 ? `<p class="note" style="margin:0.4rem 0 0;${left < 0 ? 'color:var(--amber)' : ''}">${left > 0 ? `${esc(String(Math.round(left * 10) / 10))}% not given to a category yet.` : `That's ${esc(String(Math.round(-left * 10) / 10))}% more than 100%.`}</p>` : ''}</section>
     ${f.cats.length < tithes.MAX_CATS && canEdit() ? '<button class="btn2" data-act="tCatOpen" data-c="">+ Add a category</button>' : ''}
-    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p></main>`;
+    <p class="muted small">${pct ? 'Each category is a share of the Feast total.' : 'The Feast plan is the categories added up.'} Feast includes the Last Great Day.</p>
+    <button class="btn2" data-act="feastOpen" data-y="${sum.year}">${icon('sunset', 20)} Feast trip</button></main>`;
 }
 // The number pad for one amount: a holy day, the Feast total, or a category.
 export function titheAmtHtml() {

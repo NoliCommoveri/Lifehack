@@ -1,6 +1,6 @@
 # Holy Days: the Feast trip (plan, Nov 30)
 
-Jen's asks (Nov 30), planned here, not built yet. Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
+Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0); H2 and H3 not built yet.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
 
 Feast **money** stays where it is, in Tithes (the Feast plan, second tithe expenses, Second tithe left at the Feast). This plan adds everything else about the trip.
 
@@ -61,7 +61,7 @@ Two lists on one card, with a toggle **Places to eat · Things to do**:
 
 The Feast sites are public and the same for everyone, so they're fetched once, on the Worker, like grocery deals:
 
-- A new table `feast_sites` (migration `0010_feast_sites.js`, applied by itself on the next deploy): `{ year, sites_json, found, checked_at, status }`. Shared data, never household data, with no record of who asked.
+- A new table `feast_sites` (migration `0011_feast_sites.js` (0010 is the movie and game lookup, Dec 2), applied by itself on the next deploy): `{ year, sites_json, found, checked_at, status }`. Shared data, never household data, with no record of who asked.
 - **When it checks:** from March 1 each year, once a week, until it finds that year's list; then once a month until the Feast, to catch changes. It stops after the Last Great Day.
 - **How:** Claude Haiku 5.5 with web search, kept to COGWA's own sites (cogwa.org and its pages), asked for each Feast site's city, state or country, and (if posted) the meeting hall. The answer is checked before it's kept: at least 3 sites, each with a place, nothing guessed. A failed check tries again in a day, with nothing shown to her.
 - **Cost:** a few cents a check, well under $2 a year, counted in the same monthly AI limit the grocery deals use. It uses the same `ANTHROPIC_API_KEY` secret groceries already use, so **there's nothing for Jen to set up**.
@@ -103,13 +103,20 @@ Encrypted and synced, one record per item so two phones never clash: `feastTrip`
 
 | Session | She'll be able to | Notes |
 | --- | --- | --- |
-| **H1** | Open **Holy Days** on More, see this year's holy days, and plan her Feast trip: a typed site, where she's staying (and on her calendar if she likes), places to eat and things to do with **We went**, and friends going. See past years. | Links with Tithes' Feast plan |
+| **H1** (built, 0.49.0) | Open **Holy Days** on More, see this year's holy days, and plan her Feast trip: a typed site, where she's staying (and on her calendar if she likes), places to eat and things to do with **We went**, and friends going. See past years. | Links with Tithes' Feast plan |
 | **H2** | Keep shared costs: what Jen and her sister owe her, **Paid me back** with the second-tithe choice, and what they paid for her. | Uses the second tithe expense and cash envelope from Tithes |
-| **H3** | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0010`, the Worker's Haiku check, `/ops` line |
+| **H3** | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0011`, the Worker's Haiku check, `/ops` line |
 
 Nothing for Jen to do but merge each pull request: the migration applies itself, and the AI secret is already there for groceries.
 
+## H1 as built (0.49.0)
+
+- The Feast page's parts are four tiles (Where I'm staying, Places to eat, Things to do, Friends going) rather than cards on one page, for Jen's tiles rule (Nov 30): each opens its own page. Places to eat and Things to do are two tiles instead of one card with a toggle.
+- Holy Days lists the next eight holy days from today (across the new year), not only this calendar year's, since most of a year's days are past by December.
+- Records: `feast_trips` (id `feasttrip-<year>`, so two phones make the same one), `feast_stays`, `feast_places`, `feast_friends`. Screens shared by the app and the prototype in `screens/feastview.js`, rules in `core/feast.js`.
+- The site is typed for now; H3 brings COGWA's list.
+
 ## Open questions for Jen
 
-1. **Past Feasts before this year.** Should she be able to add trips from earlier years (to look back at where she went), or start with 2027?
+1. **Past Feasts before this year.** Should she be able to add trips from earlier years (to look back at where she went), or start with 2027? **Built as yes (H1): Past Feasts has Add an earlier Feast for the five years before. Jen can say if she'd rather not.**
 2. **Her Feast people.** Sharing with Jen and her sister is remembered from year to year. Is anyone else usually in on shared costs?
