@@ -135,7 +135,7 @@ export function fiCourseHtml(v, cx) {
   const left = fiLeft(cx, c), next = c.classes.find((k) => !fiStatus(cx, c, k.n).done);
   return `<main class="screen">
     <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div></div>
-      ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
+      ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, first to last.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
@@ -341,7 +341,7 @@ export function progressHtml(cx, v = {}) {
 // Print on Bible study asks What would you like to print? and (optional) which days, then opens
 // the booklet: a cover, one section per part of the Bible with a square per chapter, and a last
 // page of FI classes and speakers. Android's print screen prints it or saves it as a PDF.
-const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, in order'], ['both', 'Both', 'Everything, with what’s left in each part']];
+const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, class by class'], ['both', 'Both', 'Everything, with what’s left in each part']];
 export function printChoiceHtml(p, cx) {
   const what = p.what || 'done';
   return `<main class="screen">

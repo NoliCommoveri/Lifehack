@@ -268,7 +268,7 @@ export function checksHtml() {
 }
 // A helper's phone can't see balances (Jen, Nov 29), so Money there has a Her checks tile
 // (Money screen plan, Nov 29) that opens the list.
-const helperOpen = () => (bankHere() ? [] : checks.registerOf(st.checks || [], today()).open);
+const helperOpen = () => (st.helper ? checks.registerOf(st.checks || [], today()).open : []);
 export function helperChecksTileHtml() {
   const n = helperOpen().length;
   if (!n) return '';

@@ -231,7 +231,7 @@ test('Plan the whole course: every class she hasn’t watched goes into My plan,
   const io = makeIo({ study: [{ id: 'w', data: { kind: 'fi', status: 'done', course: 'Ruth', session: 2, fi: { course: 'ruth', n: 2 }, done: T, passages: [] } }] });
   await tap(io, 'fiOpen', { from: 'plan' });
   await tap(io, 'fiCourse', { id: 'ruth' });
-  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course[\s\S]*Puts the 2 classes you haven’t watched or planned into My plan, in order/);
+  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course[\s\S]*Puts the 2 classes you haven’t watched or planned into My plan, first to last/);
   await tap(io, 'fiPlanAll', { id: 'ruth' });
   assert.equal(io.st.screen, 'studyPlan');
   assert.deepEqual(sd.plannedEntries(io.study).map((e) => [e.data.course, e.data.session, sd.speakerName(e.data.speaker)]), [['Ruth', 1, 'Mr. Ralph Levy'], ['Ruth', 3, 'Mr. Ralph Levy']]);

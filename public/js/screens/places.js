@@ -67,7 +67,7 @@ export function placesHtml() {
   const groups = v ? v.groups.map((g) => { const open = !!st.bankFolds?.['p:' + g.name];
     return `<button class="foldrow" data-act="bankFold" data-k="p:${esc(g.name)}" aria-expanded="${open}"><span><span class="title">${esc(g.name)}</span><div class="muted small">${g.list.length} account${g.list.length === 1 ? '' : 's'} · ${esc(usd2(g.total))}</div></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>${open ? g.list.map(bankRow).join('') : ''}`;
   }).join('') : '';
-  const bankNote = !her ? '<p class="muted small" style="margin:0.4rem 0 0">Her other bank accounts and every balance show only on her own phones.</p>'
+  const bankNote = !her ? `<p class="muted small" style="margin:0.4rem 0 0">${st.helper ? 'Her other bank accounts and every balance show only on her own phones.' : 'Your other bank accounts and every balance show here once syncing is turned on.'}</p>`
     : v ? '' : st.bankState?.connected ? '<p class="muted small" style="margin:0.4rem 0 0">Your balances come at the next check.</p>'
     : `<p class="muted small" style="margin:0.4rem 0 0">Connect your banks to see every account here with its balance.</p><button class="btn2" data-act="go" data-to="balances" style="margin-top:0.4rem">Connect my banks</button>`;
   // Cards: hers, with what she owes from her bank (her phones) or what she typed (Jen's phone),
@@ -82,7 +82,7 @@ export function placesHtml() {
   // Cash envelopes, second tithe first.
   const envRows = envs.map((r) => row(`data-act="envPage" data-id="${esc(r.id)}" data-back="places"`, r.data.name, r.data.tithe ? pill('Second tithe') : '', esc(usd2(envAmount(r))))).join('');
   return `<main class="screen">
-    <p style="margin:0">${her ? 'Every account, card and envelope you have, and what each one is for.' : 'Her paycheck accounts, cards and envelopes, and what each one is for.'}</p>
+    <p style="margin:0">${!st.helper ? 'Every account, card and envelope you have, and what each one is for.' : 'Her paycheck accounts, cards and envelopes, and what each one is for.'}</p>
     <section class="card"><p class="label">Bank accounts</p>${v ? total('In the bank', v.inBank) : ''}${payRows}${rest}${groups}
       ${payRows || rest || groups ? '' : `<p class="muted" style="margin:0">${pay() ? 'No bank accounts yet.' : 'Set your pay schedule to see your paycheck accounts here.'}</p>`}${bankNote}</section>
     <section class="card"><p class="label">Cards</p>${v ? total('Owed on cards', v.owed) : ''}${cardRows + otherRows || '<p class="muted" style="margin:0">No cards yet.</p>'}</section>
@@ -119,7 +119,7 @@ export function placeDepHtml() {
   if (!d) return '<main class="screen"><p>That account isn\'t in your pay schedule now.</p><button class="btn2" data-act="go" data-to="places">Back</button></main>';
   const v = bankView(), x = rowOfDep(v, d);
   const free = v ? v.banks.filter((b) => !b.role) : [];
-  const ask = !bankHere() ? '<p class="muted small" style="margin:0">Its balance shows only on her own phones.</p>'
+  const ask = !bankHere() ? `<p class="muted small" style="margin:0">${st.helper ? 'Its balance shows only on her own phones.' : 'Its balance shows here once syncing is turned on.'}</p>`
     : x ? `<section class="card stack"><span>Connected to ${esc(x.label)}.</span><button class="btn2" data-act="placeBank" data-id="${esc(x.a.id)}">Open it</button></section>`
     : v ? `<section class="card note stack"><strong>Which bank account is this?</strong><span class="small">Pick it, so Money can show what you have to spend until its money comes.</span>
       ${canEdit() ? `<div class="chips">${free.map((b) => `<button class="chip" data-act="placeDepPick" data-id="${esc(b.a.id)}" data-d="${esc(d.id)}">${esc(b.label)}</button>`).join('') || '<span class="small">None of your bank accounts are free to pick.</span>'}</div>` : ''}</section>`

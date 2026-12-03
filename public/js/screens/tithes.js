@@ -235,7 +235,7 @@ export function tcCheckHtml() {
     <section class="card stack"><p class="label" style="margin:0">First tithe · your ${esc(shortDay(x.p))} paycheck</p><div class="amount money">${esc(usd2(x.amount))}</div></section>
     <label class="stack"><span class="label">Check number (optional)</span><input class="input" data-tckf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1044" value="${esc(x.checkNo)}"></label>
     ${accts.length ? `<section class="card stack"><p class="label" style="margin:0">Which account is the check from?</p><div class="chips">${accts.map((a) => `<button class="chip" data-act="tcCkAcct" data-v="${esc(a.id)}" aria-pressed="${x.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></section>` : ''}
-    <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : bankHere() ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>
+    <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : !st.helper ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     ${dayBox('tcCkOn', 'Written on', x.on)}
     <button class="btn main" data-act="tcCkSave">Save</button>

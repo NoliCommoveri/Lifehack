@@ -73,7 +73,7 @@ test('refill reminders: 9 am her time, generic words, never the name', () => {
 
 test('medicines: cleaned from the form, and listed running-out first', () => {
   assert.equal(cleanMed({ name: '  ' }).error, 'Type the name of the medicine first.');
-  assert.equal(cleanMed({ name: 'X', perDay: 0, supply: 30 }).error, 'Pick how many she takes a day.');
+  assert.equal(cleanMed({ name: 'X', perDay: 0, supply: 30 }).error, 'Pick how many you take a day.');
   const { med: m } = cleanMed({ name: ' Vitamin D ', perDay: '1.4', supply: '60', remindDays: 7, fills: [{ date: '2026-11-01', qty: 60 }, { date: 'bad', qty: 3 }] });
   assert.equal(m.name, 'Vitamin D'); assert.equal(m.perDay, 1.5); assert.equal(m.fills.length, 1);
   assert.equal(cleanMed({ name: 'Tylenol', asNeeded: true, supply: 100 }).med.remindDays, null);

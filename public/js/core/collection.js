@@ -334,8 +334,8 @@ export function cleanCollItem(d, today) {
   if (!name) return { error: 'Type a name first, like Raptor Roar.' };
   const wish = !!d.wish;
   const bought = wish ? '' : isDay(d.bought) ? d.bought : today;
-  if (bought > today) return { error: 'The day she bought it can’t be after today.' };
-  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day she completed it can’t be after today.' };
+  if (bought > today) return { error: 'The day you bought it can’t be after today.' };
+  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day you completed it can’t be after today.' };
   const p = String(d.price ?? '').trim().replace(/[$,\s]/g, '');
   const price = p === '' ? null : Number(p);
   if (price != null && !(Number.isFinite(price) && price >= 0 && price < 1e6)) return { error: 'Type the price in dollars, like 24.99, or leave it empty.' };
@@ -343,13 +343,13 @@ export function cleanCollItem(d, today) {
   let given = null;
   if (d.given && !wish) {
     const on = isDay(d.given.on) ? d.given.on : today;
-    if (on > today) return { error: 'The day she gave it can’t be after today.' };
+    if (on > today) return { error: 'The day you gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
   }
   let lent = null;
   if (d.lent && !wish && !d.given) {
     const on = isDay(d.lent.on) ? d.lent.on : today;
-    if (on > today) return { error: 'The day she lent it can’t be after today.' };
+    if (on > today) return { error: 'The day you lent it can’t be after today.' };
     lent = { to: String(d.lent.to || ''), on };
   }
   const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';

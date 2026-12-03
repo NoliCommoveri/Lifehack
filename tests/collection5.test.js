@@ -246,7 +246,7 @@ test('Given: on the form, marked on the row and the print page, and Hide given o
   await tap('cGiven', { v: '1' });
   assert.deepEqual(st.cDraft.given, { to: '', on: T });
   await tap('cGivenTo', { v: 'ctag-mia' });
-  assert.match(coll.itemHtml(), /Given to[\s\S]*Mia Jones[\s\S]*Someone else[\s\S]*The day she gave it[\s\S]*never buy it again/);
+  assert.match(coll.itemHtml(), /Given to[\s\S]*Mia Jones[\s\S]*Someone else[\s\S]*The day you gave it[\s\S]*never buy it again/);
   await tap('cSave');
   assert.deepEqual(st.cItems[0].data.given, { to: 'ctag-mia', on: T });
   st.cSearch = 'raptor';

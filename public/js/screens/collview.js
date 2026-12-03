@@ -69,7 +69,7 @@ export function cvLentHtml(d, people, todayIso) {
   const l = d.lent;
   return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
     ${l ? `<span class="label">Lent to</span><div class="chips">${people.map((p) => `<button class="chip" data-act="cLentTo" data-v="${escV(p.id)}" aria-pressed="${l.to === p.id}">${escV(p.name)}</button>`).join('')}<button class="chip" data-act="cLentTo" data-v="" aria-pressed="${!l.to}">Someone else</button></div>
-    <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
+    <label class="stack"><span class="label">The day you lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
     <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
 }
 // "Lent to Cousin Beth 12/02" (the year only when it isn't this year).

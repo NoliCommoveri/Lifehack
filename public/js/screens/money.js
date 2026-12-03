@@ -339,7 +339,7 @@ export function billPayHtml() {
     <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" data-bpf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1044" value="${esc(bp.checkNo || '')}"></label>
         ${accts.length > 1 || (accts.length && !bp.acct) ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${esc(a.id)}" aria-pressed="${bp.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></div>` : ''}
-        <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : bankHere() ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>` : ''}</section>
+        <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : !st.helper ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>` : ''}</section>
     <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-bpf="on" value="${esc(bp.on || today())}" max="${esc(today())}"><span class="muted small">Today unless you change it, for a bill you paid earlier.</span></label>
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="bpSave" ${ready ? '' : 'disabled'}>Save</button>
@@ -828,7 +828,7 @@ function wcAccounts(to) {
   const out = {};
   for (const d of deps) {
     const side = wcBankSide(d.id);
-    const why = side.why === 'phone' ? 'The $200 isn’t checked on this phone: her bank balances are on her phones only.'
+    const why = side.why === 'phone' ? (st.helper ? 'The $200 isn’t checked on this phone: her bank balances are on her phones only.' : 'The $200 isn’t checked yet: syncing isn’t turned on.')
       : side.why === 'bank' ? 'The $200 isn’t checked yet: your bank balances come at the next check.'
         : side.why === 'match' ? `The $200 isn’t checked for ${d.name}: match it on Balances.` : '';
     const bills = [];
