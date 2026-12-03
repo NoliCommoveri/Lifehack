@@ -26,7 +26,7 @@ In Settings, you can choose how long an unlock lasts before requiring your finge
 
 Today is meant to answer "what do I need to know right now?" without you hunting for it.
 
-At the top you'll see the date and today's sunset. Below that, Lifehack only speaks up when something needs you: the morning after an appointment it asks whether it happened, and offers to book the next one. On payday it asks whether your money came in. It also flags a car service that's due, a warranty about to run out, a large card charge you might want to keep a record of, or a work evening that would run too close to a Holy Day.
+At the top you'll see the date and today's sunset. Below that, Lifehack only speaks up when something needs you: the morning after an appointment it asks whether it happened, and offers to book the next one. On payday it asks whether your paycheck was deposited. It also flags a car service that's due, a warranty about to run out, a large card charge you might want to keep a record of, or a work evening that would run too close to a Holy Day.
 
 Your work day shows as a bar with your hours, breaks and lunch, and sunset as an orange line, so you can see at a glance how Friday fits. On the Sabbath it simply wishes you a happy Sabbath. Under that, **Coming up** counts what's on your calendar for the week ahead, and four cards cover the rest: what's **Next up**, the **Bills** still due before payday (with anything overdue named), your latest blood sugar, weight and any refill that's coming due, and your second tithe. During the Feast, that card tracks your day and what's left to spend. Your Bible study plan sits at the bottom.
 
@@ -88,7 +88,7 @@ This is the tab that pays off at the doctor's office. **Print how I feel** gives
 
 ## Meds
 
-Enter each medicine once, with its strength, how you take it, how many a day, how many come in a fill, when you last filled it, and the prescribing doctor and pharmacy. From then on, each one shows when it'll run out. Refills are flagged a week before you'd run out (you can choose anywhere from 3 to 14 days), and your phone reminds you at 9 am that day. Tap **Filled today** when you pick one up. A medicine you've stopped can be set aside without losing its history.
+Enter each medicine once, with its strength, how you take it, how many a day, how many you get per fill, when you last filled it, and the prescribing doctor and pharmacy. From then on, each one shows when it'll run out. Refills are flagged a week before you'd run out (you can choose anywhere from 3 to 14 days), and your phone reminds you at 9 am that day. Tap **Filled today** when you pick one up. A medicine you've stopped can be set aside without losing its history.
 
 When a new doctor or the pharmacy asks what you're taking, **Print my list** puts your medicines, allergies and pharmacy on a single page.
 
@@ -143,17 +143,17 @@ The next eight Fridays and any Holy Day evenings, with sunset at home and the ti
 
 Money pulls your paychecks, bills, cards, cash and bank accounts into one picture, so you know what you can spend before you spend it.
 
-It all starts with your pay schedule, in More → Settings → Pay schedule. You'll list the accounts your direct deposit goes into, with the amount and the usual deposit day for each. You'll also set how often you're paid, and when your last paycheck came. Add your bills and cards after that, and everything below builds on them.
+It all starts with your pay schedule, in More → Settings → Pay schedule. You'll list the accounts your direct deposit goes into, with the amount and the usual deposit day for each. You'll also set how often you're paid, and the date of your last paycheck. Add your bills and cards after that, and everything below builds on them.
 
 ### Money at a glance
 The card at the top answers the big questions in one place: what you have to spend until payday, what's in the bank, what's in your everyday accounts, checks you've written that haven't cleared, what you owe on cards, retirement, cash on hand, your second tithe, first tithe still to send, and the bills due before payday. Tap a line to see more details.
 
 **How it's worked out:** "In the bank" is every account's balance except retirement, counting only what your bank has posted, less anything still pending. "Regular spending accounts" are just the accounts your paycheck goes into. "To spend until payday" is worked out for each of those accounts (below), then added together.
 
-### Until your money comes
+### Bills until your next deposit
 Each paycheck account gets a section covering today through the day before its next deposit: the bills due in that stretch, which ones are paid, and a bar showing how far along you are. When you mark a bill paid, Lifehack asks how much (if it varies) and whether you paid online or by check, and moves the due date forward for next time. Nothing is ever marked paid without you.
 
-At the top of each section is the number that matters most: about how much you can spend until that account's next money comes in.
+At the top of each section is the number that matters most: about how much you can spend until that account's next deposit.
 
 **How it's worked out:** the account's balance, minus:
 - checks you've written that haven't cleared,
@@ -166,7 +166,7 @@ Nothing gets counted twice. A bill your bank already shows paid, or one covered 
 When your bank shows a charge that matches a bill due this week, either by the name on your statement or the exact amount, Money tells you the payment was found, so marking it paid starts with the right amount and date.
 
 ### It came, and I got paid
-On payday, Today and Money ask whether your pay came in. If your bank already shows it, the amount and day are filled in and one tap confirms it; anything that isn't really your paycheck, like a tax refund, can be set aside.
+On payday, Today and Money ask whether your paycheck was deposited. If your bank already shows it, the amount and day are filled in and one tap confirms it; anything that isn't really your paycheck, like a tax refund, can be set aside.
 
 **I got paid** then lays out the whole paycheck: each deposit, the take-home, both tithes, the bills due before your next payday, and what's left. **Record both tithes** carries it over to Tithes.
 
@@ -178,10 +178,10 @@ Here is where you keep track of cash. Label and fill "envelopes" for a quick ref
 When your bank shows an ATM withdrawal, Money asks once whether you'd like to split it into envelopes or note what it paid for.
 
 ### Next pay period
-Money's main screen covers the bills due before your next paycheck. This one looks one paycheck further ahead: for each account, the bills that paycheck will have to cover, from the day it lands until the one after. Under **After that** is every bill due later still, soonest first. It's how you see a heavy stretch coming, like insurance and the phone bill landing on the same paycheck, while there's still time to plan for it.
+Money's main screen covers the bills due before your next paycheck. This one looks one paycheck further ahead: for each account, the bills that paycheck will have to cover, from that deposit until the next one. Under **After that** is every bill due later still, soonest first. It's how you see a heavy stretch coming, like insurance and the phone bill due in the same pay period, while there's still time to plan for it.
 
 ### Bills and cards
-A bill needs its amount (or a note that it varies, like electric), how often it comes, its next due date, who it's paid to and which account pays it. Adding the **Name on your bank statement**, which you can pick straight from your recent charges, is what lets Lifehack spot the payment on its own.
+A bill needs its amount (or a note that it varies, like electric), how often it's due, its next due date, who it's paid to and which account pays it. Adding the **Name on your bank statement**, which you can pick straight from your recent charges, is what lets Lifehack spot the payment on its own.
 
 A credit card needs only its last four digits, never the full number, along with its rate, any promotional rate and when it ends, the due day, minimum, credit limit, and what you plan to pay. Cash back, a store discount and the day your statement closes are optional, but they make Which card more useful. Each card's page puts what your bank reports next to what you entered.
 
