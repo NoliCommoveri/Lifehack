@@ -18,7 +18,7 @@ Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a
 ## 2. Where it lives
 
 - **The Feast page, top card** (Jen, Dec 3). The tiles stay underneath, as they are now (Feast money still moves to the first tile from 2 days before to 2 days after the Feast).
-- **Not on the calendar** (Jen, Dec 3): the planner is about open time, not appointments. The calendar shows only the **service times** (as `SERVICES-PLAN.md` already plans). Each Feast day on the calendar gets **Open this day's plan** next to **+ Log Feast expense**, and that opens the planner on that day. Meals and activities don't show on the calendar.
+- **Not on the calendar** (Jen, Dec 3): the planner is about open time, not appointments. The calendar shows only the **service times** (as `SERVICES-PLAN.md` already plans). A meal or activity with a time (a 6:30 dinner reservation) stays in the planner only (Jen, Dec 3: "she may want to plan times or blocks for things, but it's not really a calendar event, just a special little thing for one week out of the year"). Each Feast day on the calendar gets **Open this day's plan** next to **+ Log Feast expense**, and that opens the planner on that day. Meals and activities don't show on the calendar.
 - **Later (Jen, Dec 3), not in this plan:** during the Feast, the Feast page gets its own main button in the bottom bar.
 
 ### The card
@@ -57,6 +57,8 @@ Title "Mon 10/18 · Day 3 of 8" ("First holy day" or "Last Great Day" on those d
 ### Breakfast, Lunch, Dinner
 
 Each meal is a strip: **Where**, and if she likes a **time**, **who's going** and a **note**.
+
+**Times and blocks** (Jen, Dec 3), on meals and activities alike: a start time ("6:30") or a block ("1:00 to 4:00, beach"), always optional. The day's page lists timed things in order with the untimed ones under their part, and a block shows its length ("3 hrs"). They never go on the calendar and never make a reminder of their own.
 
 - **Where** is picked, not typed:
   - **Her places to eat**, as chips. The ones that fit come first: places she planned for this day, then places with a menu item they want served on this weekday ("Prime rib today"), then places with that cuisine she tagged as the meal ("Breakfast" cuisine first for breakfast).
@@ -138,7 +140,7 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
 ### New records (encrypted and synced, one record per thing)
 
 - `feast_days`: one per Feast day, id `feastday-2027-10-18` (so two phones make the same one): `{ year, date, journal, photos: [file ids] }`.
-- `feast_plans`: one per planned thing on a day, so two phones never clash: `{ year, date, slot: 'breakfast' | 'lunch' | 'dinner' | 'church' | 'other', place (a `feast_places` id) | stay | friend | recipe | words, time, who: [people and families], note }`.
+- `feast_plans`: one per planned thing on a day, so two phones never clash: `{ year, date, slot: 'breakfast' | 'lunch' | 'dinner' | 'church' | 'other', place (a `feast_places` id) | stay | friend | recipe | words, time, until (end of a block, or ''), who: [people and families], note }`.
 - `tithe_expenses`, `feast_shared` and `feast_gifts` gain `plan` (the `feast_plans` id) so the strip shows what was spent and who paid.
 - `services` as `SERVICES-PLAN.md` has them.
 - No Worker change and no migration.
