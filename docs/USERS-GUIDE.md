@@ -151,9 +151,9 @@ The card at the top answers the big questions in one place: what you have to spe
 **How it's worked out:** "In the bank" is every account's balance except retirement, counting only what your bank has posted, less anything still pending. "Regular spending accounts" are just the accounts your paycheck goes into. "To spend until payday" is worked out for each of those accounts (below), then added together.
 
 ### Until your money comes
-Each paycheck account gets a card covering today through the day before its next deposit: the bills due in that stretch, which ones are paid, and a bar showing how far along you are. When you mark a bill paid, Lifehack asks how much (if it varies) and whether you paid online or by check, and moves the due date forward for next time. Nothing is ever marked paid without you.
+Each paycheck account gets a section covering today through the day before its next deposit: the bills due in that stretch, which ones are paid, and a bar showing how far along you are. When you mark a bill paid, Lifehack asks how much (if it varies) and whether you paid online or by check, and moves the due date forward for next time. Nothing is ever marked paid without you.
 
-At the top of each card is the number that matters most: about how much you can spend until that account's next money comes in.
+At the top of each section is the number that matters most: about how much you can spend until that account's next money comes in.
 
 **How it's worked out:** the account's balance, minus:
 - checks you've written that haven't cleared,
