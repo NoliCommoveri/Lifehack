@@ -527,6 +527,13 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family added to Friends going, with Undo', { undo: true, shot: 'f2-friends-jen' });
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family again: everyone is on the list already');
     await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
+    // ---- Birthdays and milestones M1 (Jen, Dec 3): Uncle Walt passed away; his page, his form, the calendar, Contacts ----
+    await goWork('birthdays'); await checkShown('Birthdays: Remembering Uncle Walt · 3 years, and his birthday would have been 82', 'm1-list');
+    await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="bdayOpen"][data-id="bday-6"]' : '[data-act="bdayOpen"][data-i="6"]'); await el.dispatchEvent('click'); });
+    await checkShown('Uncle Walt’s birthday: would have been 82, In loving memory, no Gifts', 'm1-page');
+    await tap('[data-act="bdayChange"]'); await checkShown('Change Uncle Walt’s birthday: the day he passed away, Remind me on this day', 'm1-form');
+    await tap('[data-act="bdayDiedOff"]'); await checkShown('Remove this day: back to + The day they passed away, turns 82', 'm1-form-off');
+    await goWork('contacts'); await checkShown('Contacts: Uncle Walt, In loving memory, below the living', 'm1-contacts');
     await goWork('feast');
     // ---- Feast money and Log Feast expense (0.59.0, Jen, Dec 3) ----
     await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Feast money: the sixth tile on Feast 2027', { shot: 'fm-feast' });

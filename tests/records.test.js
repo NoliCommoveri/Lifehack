@@ -16,7 +16,7 @@ test('birthdays: the age is worked out, and Feb 29 shows on Feb 28 in other year
   const leap = { name: 'Leap', date: '1960-02-29' };
   assert.equal(bd.birthdayIn(leap, 2027), '2027-02-28');
   assert.equal(bd.birthdayIn(leap, 2028), '2028-02-29');
-  assert.deepEqual(bd.birthdaysOn([rec('a', leap)], '2027-02-28'), [{ id: 'a', name: 'Leap', turns: 67 }]);
+  assert.deepEqual(bd.birthdaysOn([rec('a', leap)], '2027-02-28'), [{ id: 'a', name: 'Leap', kind: 'bday', turns: 67, passed: false }]);
   assert.deepEqual(bd.birthdaysOn([rec('a', leap)], '2028-02-28'), []);
   // Before they were born, nothing shows.
   assert.deepEqual(bd.birthdaysOn([rec('b', { name: 'Baby', date: '2026-06-01' })], '2025-06-01'), []);
@@ -45,6 +45,41 @@ test('birthday reminders: a week before, the day before and that morning, with n
   assert.ok(out.every((r) => !r.text.includes('Beth')));
   const off = bd.birthdayReminders([rec('x1', { ...list[0].data, remind: { week: false, day: false, morning: true } })], '2026-11-28', 'America/New_York', now);
   assert.equal(off.length, 1);
+});
+
+test('the day they passed away: would have been, remembering every year, lived to (Jen, Dec 3)', () => {
+  const walt = { name: 'Walt', date: '1944-12-20', died: '2023-12-12' };
+  assert.equal(bd.livedTo(walt), 78);
+  assert.deepEqual(bd.nextBirthday(walt, '2026-12-03'), { date: '2026-12-20', turns: 82, days: 17 });
+  assert.equal(bd.turnsText(82, bd.passedBy(walt, '2026-12-20')), 'Would have been 82');
+  assert.deepEqual(bd.nextRemembering(walt, '2026-12-03'), { date: '2026-12-12', years: 3, days: 9 });
+  assert.deepEqual(bd.birthdaysOn([rec('w', walt)], '2026-12-12'), [{ id: 'w', name: 'Walt', kind: 'remember', years: 3 }]);
+  assert.deepEqual(bd.birthdaysOn([rec('w', walt)], '2026-12-20'), [{ id: 'w', name: 'Walt', kind: 'bday', turns: 82, passed: true }]);
+  // The day itself isn't a remembering day; a birthday before they passed still says Turns.
+  assert.deepEqual(bd.birthdaysOn([rec('w', walt)], '2023-12-12'), []);
+  assert.equal(bd.birthdaysOn([rec('w', walt)], '2022-12-20')[0].passed, false);
+  assert.equal(bd.yearsText(1), '1 year');
+  // The list: a line for the birthday and one for the day to remember, soonest first.
+  const list = bd.upcoming([rec('w', walt)], '2026-12-03');
+  assert.deepEqual(list.map((r) => [r.kind, r.next.date]), [['remember', '2026-12-12'], ['bday', '2026-12-20']]);
+  // Feb 29 shows on Feb 28 in other years, as birthdays do.
+  assert.equal(bd.rememberIn({ died: '2024-02-29' }, 2027), '2027-02-28');
+});
+
+test('the day they passed away is checked, and has its own reminders (That morning by default)', () => {
+  const today = '2026-12-03', base = { name: 'Walt', date: '1944-12-20' };
+  assert.match(bd.cleanBirthday({ ...base, died: '1940-01-01' }, today).error, /before their birthday/);
+  assert.match(bd.cleanBirthday({ ...base, died: '2027-01-01' }, today).error, /hasn’t happened yet/);
+  assert.ok(bd.cleanBirthday({ ...base, died: '2023-02-29' }, today).error);
+  const ok = bd.cleanBirthday({ ...base, died: '2023-12-12' }, today).birthday;
+  assert.equal(ok.died, '2023-12-12');
+  assert.deepEqual(ok.rememberRemind, { week: false, day: false, morning: true });
+  assert.equal('died' in bd.cleanBirthday(base, today).birthday, false);
+  const now = Date.parse('2026-12-03T12:00:00Z');
+  const out = bd.birthdayReminders([rec('wwwwwwww', { ...ok, remind: { week: false, day: false, morning: false } })], today, 'America/New_York', now);
+  assert.deepEqual(out.map((r) => r.text), ['A day to remember today']);
+  assert.equal(new Date(out[0].at).toISOString(), '2026-12-12T13:00:00.000Z');
+  assert.ok(out.every((r) => !r.text.includes('Walt')));
 });
 
 test('Bible study: next chapter, books, and totals', () => {

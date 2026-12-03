@@ -317,7 +317,7 @@ const nameOfF = (io, key, name) => (key && key.startsWith('n:') ? key.slice(2) :
 // A family's people on the Feast's first day: [{ id, name, is }].
 function membersF(io, key, year) {
   const f = famRecF(io, key), day = fc.feastDays(year)?.start || io.today();
-  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
+  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).filter((m) => m.group.is !== 'passed').map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
 }
 // Heads on a line of a split by people, on the Feast's first day (Jen, Dec 2: under 18 is a kid).
 // Her: an adult. A family: its adults and kids (someone not set counts as an adult). A contact: a kid
@@ -328,7 +328,7 @@ function headsF(io, key, year) {
   const f = famRecF(io, key);
   if (key.startsWith('f:')) return f ? famv.headsOfCounts(famv.familyCounts(f, all, bdays, day)) : { adults: 0, kids: 0 };
   const c = all.find((r) => r.id === key);
-  return famv.ageGroup(c?.data, famv.bornOf(bdays, key), day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
+  return famv.groupOf(c?.data, bdays, key, day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
 }
 // Her Feast people for the year, plus whoever is picked on the form, as { key, who, name }.
 function peopleChoices(io, year, picked = [], withFamilies = false) {

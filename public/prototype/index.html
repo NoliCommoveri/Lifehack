@@ -337,13 +337,14 @@ ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 .rdgopen { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0 0 0.6rem; }
 .rdgopen .btn2 { flex: 0 0 auto; padding: 0 1rem; }
 /* Calendar: dots coloured by kind, and a key under the month. */
-:root { --dot-appt: var(--accent); --dot-rem: #6B7A2E; --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; } }
-:root[data-theme="dark"] { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; }
+:root { --dot-appt: var(--accent); --dot-rem: #6B7A2E; --dot-bill: var(--amber); --dot-bday: #8A4FB0; --dot-holy: #2F5FA8; --dot-remember: #8C8C8C; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; --dot-remember: #A6A6A6; } }
+:root[data-theme="dark"] { --dot-rem: #C2D27A; --dot-bday: #C79BE6; --dot-holy: #8DB4F0; --dot-remember: #A6A6A6; }
 .month .dots3 { display: flex; gap: 0.15rem; justify-content: center; min-height: 0.4rem; }
 .month .dot.appt, .dotkey .dot.appt { background: var(--dot-appt); }
 .month .dot.bill, .dotkey .dot.bill { background: var(--dot-bill); }
 .month .dot.bday, .dotkey .dot.bday { background: var(--dot-bday); }
+.month .dot.remember, .dotkey .dot.remember { background: var(--dot-remember); }
 .month .dot.holy, .dotkey .dot.holy { background: var(--dot-holy); }
 .month .dot.rem, .dotkey .dot.rem { background: var(--dot-rem); }
 .dotkey { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-size: var(--text-sm); color: var(--muted); }
@@ -664,7 +665,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.62.0';
+const APP_VERSION = '0.62.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3413,16 +3414,22 @@ function ageOn(born, day) {
 // The birthday tied to a contact (Birthdays' "Who is this?"): its birth date, or ''.
 // birthdays: [{ data: { date, contactId } }]
 const bornOf = (birthdays, contactId) => (contactId && (birthdays || []).find((b) => b.data?.contactId === contactId)?.data.date) || '';
+// The day they passed away, from that birthday (Birthdays and milestones M1, Jen, Dec 3), or ''.
+const diedOf = (birthdays, contactId) => (contactId && (birthdays || []).find((b) => b.data?.contactId === contactId)?.data.died) || '';
 
-// Kid or adult on a day: { is: 'kid' | 'adult' | '', age: number | null, from: 'birthday' | 'choice' | '' }.
-function ageGroup(contact, born, day) {
+// Kid or adult on a day: { is: 'kid' | 'adult' | 'passed' | '', age: number | null, from: 'birthday' | 'choice' | 'passed' | '' }.
+// Someone who passed away by that day is 'passed', with the age they lived to, and counts as neither.
+function ageGroup(contact, born, day, died = '') {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(died || '') && day && died <= day) return { is: 'passed', age: born ? ageOn(born, died) : null, from: 'passed' };
   const age = born ? ageOn(born, day) : null;
   if (age != null && age >= 0) return { is: age < KID_AGE ? 'kid' : 'adult', age, from: 'birthday' };
   const k = cleanKidAdult(contact?.kidAdult);
   return { is: k, age: null, from: k ? 'choice' : '' };
 }
-// "Kid, 9", "Adult, 41", "Kid", "Adult", or ''.
-const ageGroupText = (g) => (!g.is ? '' : (g.is === 'kid' ? 'Kid' : 'Adult') + (g.age != null ? `, ${g.age}` : ''));
+// "Kid, 9", "Adult, 41", "Kid", "Adult", "In loving memory", or ''.
+const ageGroupText = (g) => (!g.is ? '' : g.is === 'passed' ? 'In loving memory' : (g.is === 'kid' ? 'Kid' : 'Adult') + (g.age != null ? `, ${g.age}` : ''));
+// A contact's group on a day, from the birthday tied to them.
+const groupOf = (contact, birthdays, contactId, day) => ageGroup(contact, bornOf(birthdays, contactId), day, diedOf(birthdays, contactId));
 // The line under a person's name: "Daughter · Adult, 41", "Grandson · Kid", or "Person".
 const personLine = (contact, g) => [cleanRelation(contact?.relation), ageGroupText(g)].filter(Boolean).join(' · ') || 'Person';
 
@@ -3440,16 +3447,16 @@ function membersOf(fam, contacts, birthdays, day) {
   for (const id of fam?.data.members || []) {
     const c = (contacts || []).find((r) => r.id === id);
     if (!c) continue;
-    out.push({ id, name: c.data.name, contact: c.data, group: ageGroup(c.data, bornOf(birthdays, id), day) });
+    out.push({ id, name: c.data.name, contact: c.data, group: groupOf(c.data, birthdays, id, day) });
   }
-  // Adults A to Z, then kids oldest first, then anyone not set.
-  const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : 2);
+  // Adults A to Z, then kids oldest first, then anyone not set, then those who passed away.
+  const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : m.group.is === 'passed' ? 3 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || (a.group.is === 'kid' ? (b.group.age ?? -1) - (a.group.age ?? -1) : 0) || a.name.localeCompare(b.name));
 }
 // { adults, kids, unset } on a day. Someone not set counts as an adult in a split (see headsOf).
 function familyCounts(fam, contacts, birthdays, day) {
   const n = { adults: 0, kids: 0, unset: 0 };
-  for (const m of membersOf(fam, contacts, birthdays, day)) n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
+  for (const m of membersOf(fam, contacts, birthdays, day)) if (m.group.is !== 'passed') n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
   return n;
 }
 const famPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -3508,6 +3515,152 @@ function splitByPeople(amount, lines, kidShare = 1) {
 function peopleSplitText(lines, kidShare) {
   const a = lines.reduce((t, l) => t + (l.adults || 0), 0), k = lines.reduce((t, l) => t + (l.kids || 0), 0);
   return [a ? famPlural(a, 'adult', 'adults') : '', k ? famPlural(k, 'kid', 'kids') + (kidShare === 0.5 ? ' at half' : kidShare === 0 ? ' free' : '') : ''].filter(Boolean).join(', ');
+}
+
+// ---- js/core/birthdays.js ----
+// Birthdays (Phase 6). Every birthday has the year they were born, so the age they turn is
+// worked out each year, never typed. A Feb 29 birthday shows on Feb 28 in other years (Fix 10).
+//
+// birthdays: { name, date: 'YYYY-MM-DD' (the day they were born), remind: { week, day, morning }, contactId?,
+//   died?: 'YYYY-MM-DD' | '' (the day they passed away, Birthdays and milestones M1, Jen, Dec 3),
+//   rememberRemind?: { week, day, morning } (for the day they passed; That morning by default) }
+// Once someone has passed away, their birthday still comes every year as "Would have been 80",
+// and the day they passed comes every year too, as "Remembering Dad · 3 years".
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+
+const LEADS = [
+  { id: 'week', label: 'A week before', days: 7, time: '18:00' },
+  { id: 'day', label: 'The day before', days: 1, time: '18:00' },
+  { id: 'morning', label: 'That morning', days: 0, time: '08:00' },
+];
+const DEFAULT_REMIND = { week: true, day: true, morning: true };
+const REMEMBER_REMIND = { week: false, day: false, morning: true };
+const isBdDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+// Has this person passed away by this day?
+const passedBy = (b, iso) => isBdDay(b?.died) && b.died <= iso;
+
+// The birthday in a given year.
+function birthdayIn(b, year) {
+  const { m, d } = parseISO(b.date);
+  if (m === 2 && d === 29 && !isLeapYear(year)) return `${year}-02-28`;
+  return toISO(year, m, d);
+}
+// The day they passed, in a given year (Feb 29 shows on Feb 28 too).
+const rememberIn = (b, year) => birthdayIn({ date: b.died }, year);
+const yearsSince = (b, iso) => Number(iso.slice(0, 4)) - Number(b.died.slice(0, 4));
+// The age they reached: "Lived to 79".
+function livedTo(b) {
+  if (!isBdDay(b?.died) || !isBdDay(b?.date)) return null;
+  let a = Number(b.died.slice(0, 4)) - Number(b.date.slice(0, 4));
+  if (b.died.slice(5) < b.date.slice(5)) a -= 1;
+  return a;
+}
+// The next day to remember them, on or after today: { date, years, days }, or null.
+function nextRemembering(b, today) {
+  if (!passedBy(b, today)) return null;
+  const y = Number(today.slice(0, 4));
+  let date = rememberIn(b, y);
+  if (date < today || yearsSince(b, date) < 1) date = rememberIn(b, y + 1);
+  return { date, years: yearsSince(b, date), days: daysBetween(today, date) };
+}
+const turnsOn = (b, iso) => Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4));
+
+// The next birthday on or after today: { date, turns, days }.
+function nextBirthday(b, today) {
+  const y = Number(today.slice(0, 4));
+  let date = birthdayIn(b, y);
+  if (date < today) date = birthdayIn(b, y + 1);
+  return { date, turns: turnsOn(b, date), days: daysBetween(today, date) };
+}
+
+// Soonest first; the same day sorts by name. Each birthday is a line, and so is each day to
+// remember someone who passed away: { ...r, kind: 'bday' | 'remember', next: { date, days, turns | years } }.
+function upcoming(list, today) {
+  const out = [];
+  for (const r of list) {
+    out.push({ ...r, kind: 'bday', next: nextBirthday(r.data, today) });
+    const m = nextRemembering(r.data, today);
+    if (m) out.push({ ...r, kind: 'remember', next: m });
+  }
+  return out.sort((a, b) => a.next.days - b.next.days || a.data.name.localeCompare(b.data.name) || (a.kind === 'bday' ? -1 : 1));
+}
+
+// Birthdays and days to remember on one day, for the calendar:
+// [{ id, name, kind: 'bday', turns, passed } | { id, name, kind: 'remember', years }].
+function birthdaysOn(list, iso) {
+  const y = Number(iso.slice(0, 4)), out = [];
+  for (const r of list) {
+    if (birthdayIn(r.data, y) === iso && turnsOn(r.data, iso) >= 0) out.push({ id: r.id, name: r.data.name, kind: 'bday', turns: turnsOn(r.data, iso), passed: passedBy(r.data, iso) });
+    if (isBdDay(r.data.died) && rememberIn(r.data, y) === iso && yearsSince(r.data, iso) >= 1) out.push({ id: r.id, name: r.data.name, kind: 'remember', years: yearsSince(r.data, iso) });
+  }
+  return out;
+}
+
+const turnsText = (n, passed = false) => (passed ? `Would have been ${n}` : n === 0 ? 'Born today' : `Turns ${n}`);
+const yearsText = (n) => `${n} year${n === 1 ? '' : 's'}`;
+const inDaysText = (n) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`);
+
+// Name and the day they were born, with the year, and the day they passed away if she adds it.
+// Returns { birthday } or { error }.
+function cleanBirthday({ name, date, remind, contactId, died, rememberRemind }, today) {
+  const n = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!n) return { error: 'Type their name first.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return { error: 'Pick the day they were born, with the year.' };
+  const { y, m, d } = parseISO(date);
+  if (toISO(y, m, d) !== date) return { error: 'That day isn’t on the calendar. Check it again.' };
+  if (y < 1900) return { error: 'Check the year they were born.' };
+  if (date > today) return { error: 'That day hasn’t happened yet. Pick the day they were born.' };
+  let gone = '';
+  if (died) {
+    if (!isBdDay(died)) return { error: 'Pick the day they passed away, with the year.' };
+    const x = parseISO(died);
+    if (toISO(x.y, x.m, x.d) !== died) return { error: 'That day isn’t on the calendar. Check it again.' };
+    if (died < date) return { error: 'The day they passed away is before their birthday. Check it again.' };
+    if (died > today) return { error: 'The day they passed away hasn’t happened yet. Check it again.' };
+    gone = died;
+  }
+  const r = remind || DEFAULT_REMIND, rr = rememberRemind || REMEMBER_REMIND;
+  const birthday = { name: n, date, remind: { week: !!r.week, day: !!r.day, morning: !!r.morning }, contactId: contactId || null };
+  if (gone) Object.assign(birthday, { died: gone, rememberRemind: { week: !!rr.week, day: !!rr.day, morning: !!rr.morning } });
+  return { birthday };
+}
+
+// Reminder pushes (Fix 3) for the next `days`. The text is generic, never the name.
+function birthdayReminders(list, today, timeZone, now = Date.now(), days = 30) {
+  const out = [];
+  for (const r of list) {
+    const b = r.data, remind = b.remind || DEFAULT_REMIND;
+    for (const y of [Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1]) {
+      const day = birthdayIn(b, y);
+      if (turnsOn(b, day) < 1) continue;
+      for (const lead of LEADS) {
+        if (!remind[lead.id]) continue;
+        const fire = addDays(day, -lead.days);
+        if (fire < today || fire > addDays(today, days)) continue;
+        const at = localToUtc(fire, lead.time, timeZone);
+        if (at < now) continue;
+        const text = lead.days === 0 ? 'A birthday today' : lead.days === 1 ? 'A birthday tomorrow' : 'A birthday in a week';
+        out.push({ at, text, tag: `bday-${r.id.slice(0, 12).replace(/[^\w-]/g, '_')}-${fire.replace(/-/g, '')}-${lead.id}` });
+      }
+    }
+    // The day they passed away, every year (That morning by default, Jen, Dec 3).
+    if (!isBdDay(b.died)) continue;
+    const rr = b.rememberRemind || REMEMBER_REMIND;
+    for (const y of [Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1]) {
+      const day = rememberIn(b, y);
+      if (yearsSince(b, day) < 1) continue;
+      for (const lead of LEADS) {
+        if (!rr[lead.id]) continue;
+        const fire = addDays(day, -lead.days);
+        if (fire < today || fire > addDays(today, days)) continue;
+        const at = localToUtc(fire, lead.time, timeZone);
+        if (at < now) continue;
+        const text = lead.days === 0 ? 'A day to remember today' : lead.days === 1 ? 'A day to remember tomorrow' : 'A day to remember in a week';
+        out.push({ at, text, tag: `rmb-${r.id.slice(0, 12).replace(/[^\w-]/g, '_')}-${fire.replace(/-/g, '')}-${lead.id}` });
+      }
+    }
+  }
+  return out;
 }
 
 // ---- js/core/money.js ----
@@ -5706,7 +5859,7 @@ function buyTileText(purchases, today) {
 }
 
 // ---- js/core/feast.js ----
-const famc = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+const famc = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, diedOf, ageGroup, ageGroupText, groupOf, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md). The rules only: no
 // screens, no storage. Shared by the app and the prototype.
 //
@@ -9935,7 +10088,7 @@ const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" dat
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind, svcId, SVC_STATUS, SVC_WHY, svcWhyWord, isFeastHoly, svcTimesOf, cleanSvcTimes, svcTimesText, servicesOn, svcOffOn, cleanFeastSvc, svcSpeaker, svcStatusText, svcStarted, svcSermons, sermonText, svcCounts, svcCountsText, parseSpeakerList, matchSpeakers, svcForLine, planPushes, planDayOfTag, JOURNAL_PHOTOS, cleanJournal, journalOf, journalOn, journalLine, journalDays, journalStart, journalKnown, printKindFor };
-const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, diedOf, ageGroup, ageGroupText, groupOf, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 const sdF = { STUDY_KINDS, ROLES, STATES, useCogwa, cogwaLoaded, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, versesIn, setVerses, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, quickVerses, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, firstOrder, shownEntries, matchEntry, fiChanged, booklet, bookletSquare };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md), shared word for word
 // by the app and the prototype so the two can't drift: the Holy Days page, the Feast trip page and
@@ -10249,7 +10402,7 @@ const nameOfF = (io, key, name) => (key && key.startsWith('n:') ? key.slice(2) :
 // A family's people on the Feast's first day: [{ id, name, is }].
 function membersF(io, key, year) {
   const f = famRecF(io, key), day = fc.feastDays(year)?.start || io.today();
-  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
+  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).filter((m) => m.group.is !== 'passed').map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
 }
 // Heads on a line of a split by people, on the Feast's first day (Jen, Dec 2: under 18 is a kid).
 // Her: an adult. A family: its adults and kids (someone not set counts as an adult). A contact: a kid
@@ -10260,7 +10413,7 @@ function headsF(io, key, year) {
   const f = famRecF(io, key);
   if (key.startsWith('f:')) return f ? famv.headsOfCounts(famv.familyCounts(f, all, bdays, day)) : { adults: 0, kids: 0 };
   const c = all.find((r) => r.id === key);
-  return famv.ageGroup(c?.data, famv.bornOf(bdays, key), day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
+  return famv.groupOf(c?.data, bdays, key, day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
 }
 // Her Feast people for the year, plus whoever is picked on the form, as { key, who, name }.
 function peopleChoices(io, year, picked = [], withFamilies = false) {
@@ -11951,7 +12104,7 @@ async function journalAct(act, d, io) {
 
 // ---- js/screens/contactview.js ----
 const contacts = { CONTACT_KINDS, CONTACT_GROUPS, groupContacts, kindLabel, SPECIALTIES, PORTAL_LABELS, emptyContact, phoneDigits, formatPhone, dialable, telLink, smsLink, validEmail, mailLink, addressText, mapsLink, placeMapsLink, cleanPortalUrl, portalHost, tidy, useCounts, pickerOrder, search, subtitle };
-const fam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+const fam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, diedOf, ageGroup, ageGroupText, groupOf, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 // Contacts and families (Fix 11c; families F1, docs/FAMILIES-PLAN.md, Jen, Dec 2), shared word for
 // word by the app and the prototype so the two can't drift: the Contacts list (families first, then
 // People, Doctors and offices, Pharmacies, Businesses), a contact's page, the contact form, and a
@@ -11971,9 +12124,10 @@ const escK = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;',
 const chipK = (act, v, on, label) => `<button class="chip" data-act="${act}" data-v="${escK(v)}" aria-pressed="${!!on}">${escK(label)}</button>`;
 
 // ---------- what a person's line says ----------
-const groupOfK = (io, id, data, day) => fam.ageGroup(data, fam.bornOf(io.birthdays(), id), day || io.today());
+const groupOfK = (io, id, data, day) => fam.groupOf(data, io.birthdays(), id, day || io.today());
 // The line under a contact's name: a doctor's kind and office; a person's relationship and kid or
-// adult ("Daughter · Adult, 41"); "Pharmacy" or "Business", then the office or what they do.
+// adult ("Daughter · Adult, 41"), or "Husband · In loving memory" once they passed away (Jen, Dec 3);
+// "Pharmacy" or "Business", then the office or what they do.
 function contactLineK(io, r) {
   return r.data.kind === 'person' ? fam.personLine(r.data, groupOfK(io, r.id, r.data)) : contacts.subtitle(r.data);
 }
@@ -12030,6 +12184,9 @@ function contactListK(io) {
     return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
   }).join('');
   const rest = contacts.groupContacts(list.filter((r) => !inFam.has(r.id)));
+  // Those who passed away come after the living in People (Jen, Dec 3).
+  const gone = (r) => (r.data.kind === 'person' && groupOfK(io, r.id, r.data).is === 'passed' ? 1 : 0);
+  for (const g of rest) g.list = [...g.list.filter((r) => !gone(r)), ...g.list.filter(gone)];
   return famHtml + rest.map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(families.length && g.kind === 'person' ? 'Other people' : g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
 }
 function contactsK(io) {
@@ -12069,13 +12226,14 @@ function newDraftK(io, kind, r = null) {
 function personFieldsK(io, c) {
   const inList = fam.RELATIONS.includes(c.relation), own = c.ownRelation || (c.relation && !inList);
   const opts = `<option value="">None</option>${fam.RELATIONS.map((x) => `<option ${!own && x === c.relation ? 'selected' : ''}>${escK(x)}</option>`).join('')}<option value="+" ${own ? 'selected' : ''}>In your own words</option>`;
-  const g = c.id ? fam.ageGroup(c, fam.bornOf(io.birthdays(), c.id), io.today()) : { from: '' };
+  const g = c.id ? fam.groupOf(c, io.birthdays(), c.id, io.today()) : { from: '' };
   const families = fam.familiesAZ(io.families());
   return `<section class="card stack">
       <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-cf="relationPick">${opts}</select></label>
       ${own ? `<label class="stack"><span class="label">In your own words</span><input class="input" data-cf="relation" value="${escK(c.relation)}" placeholder="For example Goddaughter" maxlength="40" autocomplete="off"></label>` : ''}
       <span class="label">Kid or adult?</span>
-      ${g.from === 'birthday' ? `<p style="margin:0">${escK(fam.ageGroupText(g))}, from their birthday.</p>`
+      ${g.from === 'passed' ? `<p style="margin:0">In loving memory${g.age != null ? `. Lived to ${g.age}` : ''}, from Birthdays.</p>`
+        : g.from === 'birthday' ? `<p style="margin:0">${escK(fam.ageGroupText(g))}, from their birthday.</p>`
         : `<div class="chips">${chipK('cKidAdult', 'kid', c.kidAdult === 'kid', 'Kid')}${chipK('cKidAdult', 'adult', c.kidAdult === 'adult', 'Adult')}</div>
       <span class="muted small">A birthday in Birthdays works it out instead: under ${fam.KID_AGE} is a kid.</span>`}
       ${families.length ? `<label class="stack"><span class="label">Family</span><select class="input" data-cf="family"><option value="">None</option>${families.map((f) => `<option value="${escK(f.id)}" ${c.family === f.id ? 'selected' : ''}>${escK(f.data.name)}</option>`).join('')}</select></label>` : ''}
@@ -12250,6 +12408,70 @@ function contactViewChange(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
   if (ds.cf && s.cdraft && (t.tagName === 'SELECT' || t.type === 'checkbox')) { setDraftFieldK(io, ds.cf, t.type === 'checkbox' ? t.checked : t.value); io.render(); return true; }
   return false;
+}
+
+// ---- js/screens/bdayview.js ----
+const bdv = { LEADS, DEFAULT_REMIND, REMEMBER_REMIND, passedBy, birthdayIn, rememberIn, yearsSince, livedTo, nextRemembering, turnsOn, nextBirthday, upcoming, birthdaysOn, turnsText, yearsText, inDaysText, cleanBirthday, birthdayReminders };
+// Birthdays and milestones (M1, docs/SPECIAL-DAYS-PLAN.md, Jen, Dec 3): the parts of the Birthdays
+// screens that the app (screens/records.js) and the prototype (prototype/proto.js) share word for
+// word, so the two can't drift: a line in the list, the top of a birthday's page, the In loving
+// memory card, the form's "turns" line and its "The day they passed away" part, and the toast.
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+
+const escBd = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const lowerBd = (t) => t.replace(/^\w/, (ch) => ch.toLowerCase());
+const isDayBd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+
+// "turns 38", or "would have been 80" once they passed away.
+const ageLineB = (b, iso, turns) => lowerBd(bdv.turnsText(turns, bdv.passedBy(b, iso)));
+
+// One line in the list (from bdv.upcoming): a birthday, or a day to remember someone.
+// open: the button's data attributes, like 'data-id="…"' (app) or 'data-i="…"' (prototype).
+function bdayRowB(r, famName, open) {
+  const line = r.kind === 'remember' ? [shortDate(r.next.date), bdv.yearsText(r.next.years)]
+    : [shortDate(r.next.date), ageLineB(r.data, r.next.date, r.next.turns), famName];
+  return `<button class="evrow" data-act="bdayOpen" ${open}><span class="what">${escBd(r.kind === 'remember' ? `Remembering ${r.data.name}` : r.data.name)}<div class="muted small" style="font-weight:400">${escBd(line.filter(Boolean).join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
+}
+
+// The top of a birthday's page; contactBtn is the "in your contacts" button, or ''.
+function bdayTopB(b, today, contactBtn) {
+  const n = bdv.nextBirthday(b, today);
+  return `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escBd(shortDate(n.date))}</strong> · ${escBd(ageLineB(b, n.date, n.turns))}</p><p class="muted" style="margin:0">${escBd(bdv.inDaysText(n.days))}</p>
+      ${contactBtn}</section>`;
+}
+
+// Under it, once they passed away: the day to remember them, and the age they lived to.
+function rememberCardB(b, today) {
+  if (!isDayBd(b.died)) return '';
+  const m = bdv.nextRemembering(b, today), lived = bdv.livedTo(b);
+  return `<section class="card stack"><p class="label" style="margin:0">In loving memory</p>
+      ${m ? `<p style="margin:0;font-size:var(--text-lg)"><strong>${escBd(shortDate(m.date))}</strong> · remembering, ${escBd(bdv.yearsText(m.years))}</p><p class="muted" style="margin:0">${escBd(bdv.inDaysText(m.days))}</p>` : ''}
+      <p style="margin:0">Passed away ${escBd(mdy(b.died))}${lived != null ? `. Lived to ${lived}` : ''}.</p></section>`;
+}
+
+// The form's line under the birthday: "Wed 12/09/2026 · turns 38" (or "would have been 80").
+function bdayPreviewB(d, today) {
+  if (!isDayBd(d.date) || d.date > today) return '';
+  const died = d.diedOpen && isDayBd(d.died) && d.died >= d.date && d.died <= today ? d.died : '';
+  const n = bdv.nextBirthday({ date: d.date }, today);
+  return `<p style="margin:0"><strong>${escBd(shortDate(n.date))}</strong> · ${escBd(ageLineB({ date: d.date, died }, n.date, n.turns))}</p>`;
+}
+
+// "+ The day they passed away", under the birthday (Jen, Dec 3); open, the day and its reminders.
+function bdayDiedB(d, today) {
+  if (!d.diedOpen) return '<button class="btn2" data-act="bdayDiedOn">+ The day they passed away</button>';
+  const rr = d.rememberRemind || bdv.REMEMBER_REMIND;
+  return `<section class="card stack"><label class="stack"><span class="label">The day they passed away</span><input class="input" type="date" data-yf="died" value="${escBd(d.died || '')}" max="${escBd(today)}">
+      <span class="muted small">Their birthday stays on your calendar as “would have been”, and this day comes every year to remember them.</span></label>
+      <p class="label" style="margin:0">Remind me on this day</p><div class="stack">${bdv.LEADS.map((l) => `<button class="chip" data-act="bdayRLead" data-k="${l.id}" aria-pressed="${!!rr[l.id]}">${escBd(l.label)}</button>`).join('')}</div>
+      <button class="btn2" data-act="bdayDiedOff">Remove this day</button></section>`;
+}
+
+// The toast after Save.
+function bdaySavedB(b, today, made) {
+  const n = bdv.nextBirthday(b, today);
+  const first = b.died ? `${b.name}’s birthday and the day they passed away are on your calendar every year.` : `${b.name}’s birthday is on your calendar every year.`;
+  return `${first} Next: ${shortDate(n.date)}, ${ageLineB(b, n.date, n.turns)}.${made ? ` ${b.name} is in your contacts too.` : ''}`;
 }
 
 // ---- js/core/bank.js (as bankCore) ----
@@ -12771,6 +12993,8 @@ const CONTACTS = {
   'Post office': { kind: 'Errand', sub: 'Mail', uses: 2, last: { reason: 'Mail', time: '10:00', len: 15 } },
   'Cousin Beth': { kind: 'Family', sub: 'Cousin', relation: 'Cousin', phone: '(423) 555-0100', canText: true, uses: 5, last: { reason: 'Visit', time: '18:00', len: 120 } },
   'Joan next door': { kind: 'Family', sub: 'Neighbor', relation: 'Neighbor', phone: '(423) 555-0131', canText: true, uses: 8, last: { reason: 'Visit', time: '15:00', len: 60 } },
+  // Someone who passed away (Birthdays and milestones M1, Jen, Dec 3): In loving memory, below the living.
+  'Uncle Walt': { kind: 'Family', sub: '', relation: 'Uncle', uses: 0 },
   // Her two families (F1, Jen, Dec 2): each person's relationship is to her; kids from a birthday or the Kid or adult choice.
   Jen: { kind: 'Family', sub: '', relation: 'Daughter', kidAdult: 'adult', phone: '(423) 555-0110', canText: true, uses: 0 },
   Mike: { kind: 'Family', sub: '', relation: 'Son-in-law', kidAdult: 'adult', uses: 0 },
@@ -12845,7 +13069,9 @@ const st = {
   ],
   // Each birthday can be tied to a contact (Who is this?, session 5); Gifts on its page come through it.
   birthdays: [{ name: 'Cousin Beth', date: '1988-12-09', contactId: 'c:Cousin Beth' }, { name: 'Joan next door', date: '1949-12-02', contactId: 'c:Joan next door' }, { name: 'Aunt Ruth', date: '1950-01-14', contactId: null }, { name: 'Friend Carol', date: '1961-02-21', contactId: null },
-    { name: 'Emma', date: '2016-03-14', contactId: 'c:Emma' }, { name: 'Caleb', date: '2008-11-02', contactId: 'c:Caleb' }],
+    { name: 'Emma', date: '2016-03-14', contactId: 'c:Emma' }, { name: 'Caleb', date: '2008-11-02', contactId: 'c:Caleb' },
+    // The day he passed away comes every year to remember him, and his birthday says "would have been" (Jen, Dec 3).
+    { name: 'Uncle Walt', date: '1944-12-20', contactId: 'c:Uncle Walt', died: '2023-12-12', rememberRemind: { week: false, day: false, morning: true } }],
   // Families (F1): one level, a person in one family at most.
   families: [{ id: 'fam-jen', data: { name: 'Jen’s family', members: ['c:Jen', 'c:Mike', 'c:Emma', 'c:Noah'], note: '' } }, { id: 'fam-ashley', data: { name: 'Ashley’s family', members: ['c:Ashley', 'c:David', 'c:Caleb', 'c:Lily', 'c:Grace'], note: 'Grace is the baby.' } }],
   deliveries: [
@@ -12997,11 +13223,10 @@ const shiftOn = (iso) => shiftFor(iso, { templates: PRESETS, week: { templateId:
 function greeting() { return 'Good morning!'; }
 function runsOut(m) { return addDays(m.last, Math.floor(m.qty / m.perDay)); }
 
-// Birthdays always have the year she was born, so the age is worked out, never typed.
-// A Feb 29 birthday shows on Feb 28 in years without a Feb 29 (Fix 10).
+// Birthdays always have the year she was born, so the age is worked out, never typed. The rules
+// (Feb 29 on Feb 28, "Would have been 80", the day to remember someone) are the app's core/birthdays.js.
 const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const bdayIn = (b, y) => (b.date.slice(5) === '02-29' && !leap(y) ? `${y}-02-28` : `${y}${b.date.slice(4)}`);
-const turns = (b, iso) => Number(iso.slice(0, 4)) - Number(b.date.slice(0, 4));
+const bdRecs = () => st.birthdays.map((b, i) => ({ id: String(i), data: b }));
 function itemsOn(iso) {
   const out = [];
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
@@ -13010,7 +13235,8 @@ function itemsOn(iso) {
   else if (sh) out.push({ time: sh.start, title: sh.why === 'winter' ? 'Work (winter Friday)' : 'Work', sub: `until ${t12(sh.end)}${off.length ? ` · ${hrs(off.reduce((s, u) => s + u.hours, 0))} off` : ''}`, kind: 'work', iso });
   for (const e of st.events.filter((e) => e.date === iso && st.marks[e.id] !== 'cancelled')) out.push({ time: e.time, title: e.home ? `${e.reason} ${e.who}` : e.who, sub: [e.home ? 'Reminder' : e.reason, pWhereText(e), e.car ? 'For ' + (st.cars.find((c) => c.id === e.car)?.data.name || 'your car') : ''].filter(Boolean).join(' · '), ev: e, kind: 'event', rem: !!e.home, status: st.marks[e.id] || 'planned' });
   for (const o of st.own) if (occurrences(o.rule, iso, iso).length && !(o.swaps || []).includes(iso) && !(o.skips || []).includes(iso)) out.push({ time: o.time, title: o.title, sub: describe(o.rule), kind: 'own', own: o, iso });
-  for (const b of st.birthdays) if (bdayIn(b, Number(iso.slice(0, 4))) === iso) out.push({ time: '', title: `${b.name}'s birthday`, sub: `Turns ${turns(b, iso)}`, kind: 'bday', who: b.name });
+  for (const x of birthdaysOn(bdRecs(), iso)) out.push(x.kind === 'bday' ? { time: '', title: `${x.name}'s birthday`, sub: turnsText(x.turns, x.passed), kind: 'bday', who: x.name, bi: Number(x.id), passed: x.passed }
+    : { time: '', title: `Remembering ${x.name}`, sub: yearsText(x.years), kind: 'remember', who: x.name, bi: Number(x.id) });
   for (const b of st.bills) if (!b.paid && !owesNothing(b) && b.due === iso) out.push({ time: '', title: `${b.name} due`, sub: usd0(b.amt), kind: 'bill', bill: b });
   for (const d of st.deliveries) if (d.date === iso) out.push({ time: '', title: `Dessert: ${d.d}`, sub: `For ${d.to}`, kind: 'dessert', del: d });
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id, iso });
@@ -13668,7 +13894,7 @@ function comingUp() {
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i);
     // As the app: bills due and holy days count too (Jen, Dec 1).
-    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'car', 'bill', 'holy'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
+    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'remember', 'car', 'bill', 'holy'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
   }
   const label = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso));
   const count = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
@@ -13707,7 +13933,7 @@ const viewToggle = () => `<div class="row" role="group" aria-label="Show">${[['m
 
 // One item on a day: Call, Text, Directions and the portal; Done, Moved it, Cancelled.
 function itemHtml(it) {
-  const c = it.ev ? CONTACTS[it.ev.who] : (it.kind === 'bday' ? CONTACTS[it.who] : null);
+  const c = it.ev ? CONTACTS[it.ev.who] : (it.kind === 'bday' && !it.passed ? CONTACTS[it.who] : null);
   const who2 = it.ev?.who || it.who;
   const when = it.time ? t12(it.time) : 'All day';
   const btn = (act, how, ic, label) => `<button class="btn2 linkbtn" data-act="${act}" data-how="${how}" data-who="${esc(who2)}">${icon(ic, 22)}<span>${label}</span></button>`;
@@ -13738,7 +13964,7 @@ function itemHtml(it) {
   // Nothing on the calendar she can't change (Jen, Nov 29): bills, birthdays and desserts too.
   const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`
     : it.bill ? `<button class="btn2" data-act="billEdit" data-id="${it.bill.id}">Change</button>`
-    : it.kind === 'bday' ? `<button class="btn2" data-act="bdayOpen" data-i="${st.birthdays.findIndex((b) => b.name === it.who)}">Gifts and Change</button>`
+    : it.kind === 'bday' || it.kind === 'remember' ? `<button class="btn2" data-act="bdayOpen" data-i="${it.bi}">${it.passed || it.kind === 'remember' ? 'Open' : 'Gifts and Change'}</button>`
     : it.del ? `<button class="btn2" data-act="delRemove" data-i="${st.deliveries.indexOf(it.del)}">Remove</button>` : '';
   return `<div class="item"><div class="when">${esc(when)}</div><div class="what" style="${it.status === 'cancelled' ? 'text-decoration:line-through;color:var(--muted)' : ''}">${esc(it.title)}</div><div class="muted">${esc(it.sub)}${it.ev?.repeat ? ' · ' + esc(it.ev.repeat) : ''}</div>${c?.office ? `<div class="muted">${esc(c.office)} · ${esc(c.sub)}</div>` : ''}${remind}${note}${exp}${status}${links}${more}</div>`;
 }
@@ -13790,8 +14016,10 @@ function weekHtml() {
 }
 
 // Month dots, coloured by kind. A day shows one dot for each kind it has.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
-const DOT_OF = { car: 'rem', event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', holy: 'holy' };
+// Remembering (Jen, Dec 3) is a soft gray dot, and in the key only once someone has passed away.
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }];
+const DOT_OF = { car: 'rem', event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', remember: 'remember', holy: 'holy' };
+const dotKeyKinds = () => DOT_KINDS.filter((k) => k.id !== 'remember' || st.birthdays.some((b) => b.died));
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -13809,7 +14037,7 @@ S.calendar = () => {
       <div class="monthnav"><button class="btn2" data-act="month" data-d="-1" aria-label="Previous month">${icon('back')}</button>
         <h2>${esc(monthName)}</h2><button class="btn2" data-act="month" data-d="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells.join('')}</div>
-      <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div></section>
+      <div class="dotkey">${dotKeyKinds().map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div></section>
     <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(st.sel))}</h2>${st.dayNoteOpen ? '' : `<button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNote">${st.dayNotes?.[st.sel] ? 'Change note' : '+ Day note'}</button>`}</div>
       ${st.dayNoteOpen ? `<div class="stack" style="margin:0.5rem 0"><textarea id="dayNoteIn" class="input" rows="2" placeholder="For example Church potluck: bring the pecan pie">${esc(st.dayNotes?.[st.sel] || '')}</textarea><div class="row"><button class="btn" data-act="dayNoteSave">Save</button><button class="btn2" data-act="dayNoteCancel">Cancel</button></div></div>`
         : st.dayNotes?.[st.sel] ? `<div class="note">${icon('list', 20)} ${esc(st.dayNotes[st.sel])}</div>` : ''}${items}</section>
@@ -15902,27 +16130,25 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 </main>`);
 
 S.birthdays = () => {
-  const y = Number(TODAY.slice(0, 4));
-  const next = st.birthdays.map((b, i) => { let d = bdayIn(b, y); if (d < TODAY) d = bdayIn(b, y + 1); return { ...b, i, d, n: daysBetween(TODAY, d) }; }).sort((a, b) => a.n - b.n);
-  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((b) => `<button class="evrow" data-act="bdayOpen" data-i="${b.i}"><span class="what">${esc(b.name)}<div class="muted small" style="font-weight:400">${esc([shortDate(b.d), `turns ${turns(b, b.d)}`, familyNameOf(st.families, b.contactId)].filter(Boolean).join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${b.n === 0 ? 'Today' : b.n === 1 ? 'Tomorrow' : `In ${b.n} days`}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>
+  const next = upcoming(bdRecs(), TODAY);
+  return shell('Birthdays', 'gift', `<main class="screen"><section class="card">${next.map((r) => bdayRowB(r, familyNameOf(st.families, r.data.contactId), `data-i="${r.id}"`)).join('')}</section>
     <button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
     <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications.</p></main>`, 'more');
 };
 // A birthday's own page (session 5): when it is, who it is, and the gifts she keeps for them.
 S.bday = () => {
   const b = st.birthdays[st.bdayI]; if (!b) return S.birthdays();
-  const y = Number(TODAY.slice(0, 4)); let d = bdayIn(b, y); if (d < TODAY) d = bdayIn(b, y + 1);
-  const n = daysBetween(TODAY, d), who = b.contactId ? b.contactId.replace(/^c:/, '') : '';
+  const who = b.contactId ? b.contactId.replace(/^c:/, '') : '';
   return shell(`${b.name}’s birthday`, 'gift', `<main class="screen">
-    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${esc(shortDate(d))}</strong> · turns ${turns(b, d)}</p><p class="muted" style="margin:0">${n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `In ${n} days`}</p>
-      ${who && CONTACTS[who] ? `<button class="btn2" data-act="openContact" data-who="${esc(who)}">${icon('phone', 20)} ${esc(who)} in your contacts</button>` : ''}</section>
-    ${cGiftsHtml(who && CONTACTS[who] ? b.contactId : null)}
+    ${bdayTopB(b, TODAY, who && CONTACTS[who] ? `<button class="btn2" data-act="openContact" data-who="${esc(who)}">${icon('phone', 20)} ${esc(who)} in your contacts</button>` : '')}
+    ${rememberCardB(b, TODAY)}
+    ${b.died ? '' : cGiftsHtml(who && CONTACTS[who] ? b.contactId : null)}
     <button class="btn2" data-act="bdayChange">Change this birthday</button>
     <button class="btn2" data-go="birthdays">Back</button></main>`, 'birthdays');
 };
 // "Who is this?" (Jen, Nov 30): her contacts, the same name first, or + New contact, which adds
 // the contact and the birthday with one Save.
-const newBdayP = (back) => ({ i: null, name: '', date: '', contactId: null, newContact: false, phone: '', remind: { week: true, day: true, morning: true }, back });
+const newBdayP = (back) => ({ i: null, name: '', date: '', contactId: null, newContact: false, phone: '', remind: { week: true, day: true, morning: true }, died: '', diedOpen: false, rememberRemind: { ...REMEMBER_REMIND }, back });
 // What she typed on the birthday form (the date box isn't caught as she types).
 const bKeep = () => { if (st.bday) for (const el of document.querySelectorAll('[data-yf]')) st.bday[el.dataset.yf] = el.value; };
 function bdayWhoP() {
@@ -15945,7 +16171,9 @@ S.bdayEdit = () => {
       <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
     <label class="stack"><span class="label">Birthday, with the year they were born</span><input class="input" type="date" data-yf="date" value="${esc(d.date)}" max="${TODAY}">
       <span class="muted small">Lifehack works out how old they turn each year.</span></label>
-    <section class="card stack"><p class="label">Remind me</p><div class="stack">${[['week', 'A week before'], ['day', 'The day before'], ['morning', 'That morning']].map(([k, l]) => `<button class="chip" data-act="bLead" data-k="${k}" aria-pressed="${!!d.remind[k]}">${l}</button>`).join('')}</div></section>
+    ${bdayPreviewB(d, TODAY)}
+    ${bdayDiedB(d, TODAY)}
+    <section class="card stack"><p class="label">Remind me</p><div class="stack">${LEADS.map((l) => `<button class="chip" data-act="bLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
     ${st.cMsg ? `<p class="bad">${esc(st.cMsg)}</p>` : ''}
     <button class="btn main" data-act="bSave">Save birthday</button>
     ${d.i != null ? '<button class="btn2" data-act="bDelete">Delete this birthday</button>' : ''}
@@ -16898,18 +17126,21 @@ root.addEventListener('click', (e) => {
     case 'dAdd': { const v = document.getElementById('dNew')?.value.trim(); if (v && !DESSERTS.includes(v)) DESSERTS.push(v); return render(); }
     case 'bdayOpen': st.bdayI = Number(d.i); return go('bday');
     case 'bdayNew': st.bday = newBdayP('birthdays'); st.cMsg = ''; return go('bdayEdit');
-    case 'bdayChange': { const b = st.birthdays[st.bdayI]; st.bday = { i: st.bdayI, name: b.name, date: b.date, contactId: b.contactId || null, newContact: false, phone: '', remind: { week: true, day: true, morning: true, ...b.remind }, back: 'bday' }; st.cMsg = ''; return go('bdayEdit'); }
+    case 'bdayChange': { const b = st.birthdays[st.bdayI]; st.bday = { i: st.bdayI, name: b.name, date: b.date, contactId: b.contactId || null, newContact: false, phone: '', remind: { week: true, day: true, morning: true, ...b.remind }, died: b.died || '', diedOpen: !!b.died, rememberRemind: { ...REMEMBER_REMIND, ...b.rememberRemind }, back: 'bday' }; st.cMsg = ''; return go('bdayEdit'); }
+    case 'bdayDiedOn': bKeep(); st.bday.diedOpen = true; return render();
+    case 'bdayDiedOff': bKeep(); Object.assign(st.bday, { diedOpen: false, died: '' }); return render();
+    case 'bdayRLead': bKeep(); st.bday.rememberRemind[d.k] = !st.bday.rememberRemind[d.k]; return render();
     case 'bdayWho': { bKeep(); const x = st.bday; if (d.id === 'new') { x.newContact = true; x.contactId = null; } else { x.newContact = false; x.contactId = d.id || null; if (d.id && !x.name.trim()) x.name = d.id.replace(/^c:/, ''); } return render(); }
     case 'bLead': bKeep(); st.bday.remind[d.k] = !st.bday.remind[d.k]; return render();
     case 'bSave': {
-      bKeep(); const x = st.bday, name = x.name.trim().replace(/\s+/g, ' ');
-      if (!name || !/^\d{4}-\d\d-\d\d$/.test(x.date || '')) { st.cMsg = 'Type a name and pick the birthday, with the year they were born.'; return render(); }
-      let made = false;
+      bKeep(); const x = st.bday, { birthday: rec, error } = cleanBirthday({ ...x, died: x.diedOpen ? x.died : '' }, TODAY);
+      if (error) { st.cMsg = error; return render(); }
+      const name = rec.name; let made = false;
       if (x.newContact) { if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: x.phone || '', canText: true, uses: 0 }; x.contactId = 'c:' + name; made = true; }
-      const rec = { name, date: x.date, contactId: x.contactId, remind: x.remind };
+      rec.contactId = x.contactId || null;
       if (x.i != null) st.birthdays[x.i] = rec; else st.birthdays.push(rec);
       st.bdayI = x.i != null ? x.i : st.birthdays.length - 1; st.bday = null;
-      toast(`${name}'s birthday is on your calendar every year.${made ? ` ${name} is in your contacts too.` : ''}`); return go('bday');
+      toast(bdaySavedB(rec, TODAY, made)); return go('bday');
     }
     case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(`Deleted ${b.name}’s birthday.`, () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
     case 'addRepeat': a.series = d.r; return render();
@@ -17408,6 +17639,8 @@ root.addEventListener('change', (e) => {
   if (e.target.id === 'dFor') { if (e.target.value === '+') { st.dForTyping = true; render(); return document.getElementById('dForNew')?.focus(); } st.dForTyping = false; st.dFor = e.target.value; return render(); }
   if (e.target.id === 'vfDoctor' || e.target.id === 'vfKind') { st.vFilter = e.target.value || 'All visits'; return render(); }
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
+  // A birthday's dates, as the app: the "turns" line under them follows at once.
+  if (e.target.type === 'date' && ds.yf && st.bday) { bKeep(); return render(); }
   if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
   if (e.target.id === 'bankKind') {

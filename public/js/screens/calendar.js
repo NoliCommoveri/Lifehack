@@ -16,7 +16,7 @@ import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, s
 import { payList, usd, usd2 } from './money.js';
 import { range12, t12 } from './today.js';
 import { holyEvRow, holyOn } from './tithes.js';
-import { bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
+import { anyPassed, bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
 import { carApptDone, carCountOn, carForLine, carLinkAsk, carLinkFor, carRowsOn } from './car.js';
 import { feastCount, feastRows } from './feast.js';
 import * as expenses from '../core/expenses.js';
@@ -176,7 +176,8 @@ function weekHtml() {
 // '11/29' in a heading; the year is in each day below.
 export const mdyShort = (iso) => shortDay(iso).slice(4, 9);
 // The month's dots, coloured by kind, with a key under the month.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'holy', label: 'Holy day' }];
+// Remembering (Jen, Dec 3) is a soft gray dot, and in the key only once someone has passed away.
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }];
 export function calendarHtml() {
   if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
@@ -187,7 +188,7 @@ export function calendarHtml() {
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
   for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, atHome(o.ev) ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
-  for (let d = first; d <= last; d = addDays(d, 1)) { if (bdaysOn(d).length) add(d, 'bday', bdaysOn(d).length); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (feastCount(d)) add(d, 'rem', feastCount(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
+  for (let d = first; d <= last; d = addDays(d, 1)) { for (const b of bdaysOn(d)) add(d, b.kind === 'remember' ? 'remember' : 'bday'); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (feastCount(d)) add(d, 'rem', feastCount(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['Su', 'Sunday'], ['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
@@ -199,7 +200,7 @@ export function calendarHtml() {
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
-      <div class="dotkey">${DOT_KINDS.map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
+      <div class="dotkey">${DOT_KINDS.filter((k) => k.id !== 'remember' || anyPassed()).map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
       </section>
     <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(sel))}</h2>${canEdit() && !st.dayNoteOpen ? `<button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNoteOpen">${dayNoteOf(sel) ? 'Change note' : '+ Day note'}</button>` : ''}</div>
       ${dayNoteHtml(sel)}${dayListHtml(sel)}</section>

@@ -20,9 +20,10 @@ const escK = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;',
 const chipK = (act, v, on, label) => `<button class="chip" data-act="${act}" data-v="${escK(v)}" aria-pressed="${!!on}">${escK(label)}</button>`;
 
 // ---------- what a person's line says ----------
-const groupOfK = (io, id, data, day) => fam.ageGroup(data, fam.bornOf(io.birthdays(), id), day || io.today());
+const groupOfK = (io, id, data, day) => fam.groupOf(data, io.birthdays(), id, day || io.today());
 // The line under a contact's name: a doctor's kind and office; a person's relationship and kid or
-// adult ("Daughter · Adult, 41"); "Pharmacy" or "Business", then the office or what they do.
+// adult ("Daughter · Adult, 41"), or "Husband · In loving memory" once they passed away (Jen, Dec 3);
+// "Pharmacy" or "Business", then the office or what they do.
 export function contactLineK(io, r) {
   return r.data.kind === 'person' ? fam.personLine(r.data, groupOfK(io, r.id, r.data)) : contacts.subtitle(r.data);
 }
@@ -79,6 +80,9 @@ export function contactListK(io) {
     return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
   }).join('');
   const rest = contacts.groupContacts(list.filter((r) => !inFam.has(r.id)));
+  // Those who passed away come after the living in People (Jen, Dec 3).
+  const gone = (r) => (r.data.kind === 'person' && groupOfK(io, r.id, r.data).is === 'passed' ? 1 : 0);
+  for (const g of rest) g.list = [...g.list.filter((r) => !gone(r)), ...g.list.filter(gone)];
   return famHtml + rest.map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(families.length && g.kind === 'person' ? 'Other people' : g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
 }
 export function contactsK(io) {
@@ -118,13 +122,14 @@ export function newDraftK(io, kind, r = null) {
 function personFieldsK(io, c) {
   const inList = fam.RELATIONS.includes(c.relation), own = c.ownRelation || (c.relation && !inList);
   const opts = `<option value="">None</option>${fam.RELATIONS.map((x) => `<option ${!own && x === c.relation ? 'selected' : ''}>${escK(x)}</option>`).join('')}<option value="+" ${own ? 'selected' : ''}>In your own words</option>`;
-  const g = c.id ? fam.ageGroup(c, fam.bornOf(io.birthdays(), c.id), io.today()) : { from: '' };
+  const g = c.id ? fam.groupOf(c, io.birthdays(), c.id, io.today()) : { from: '' };
   const families = fam.familiesAZ(io.families());
   return `<section class="card stack">
       <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-cf="relationPick">${opts}</select></label>
       ${own ? `<label class="stack"><span class="label">In your own words</span><input class="input" data-cf="relation" value="${escK(c.relation)}" placeholder="For example Goddaughter" maxlength="40" autocomplete="off"></label>` : ''}
       <span class="label">Kid or adult?</span>
-      ${g.from === 'birthday' ? `<p style="margin:0">${escK(fam.ageGroupText(g))}, from their birthday.</p>`
+      ${g.from === 'passed' ? `<p style="margin:0">In loving memory${g.age != null ? `. Lived to ${g.age}` : ''}, from Birthdays.</p>`
+        : g.from === 'birthday' ? `<p style="margin:0">${escK(fam.ageGroupText(g))}, from their birthday.</p>`
         : `<div class="chips">${chipK('cKidAdult', 'kid', c.kidAdult === 'kid', 'Kid')}${chipK('cKidAdult', 'adult', c.kidAdult === 'adult', 'Adult')}</div>
       <span class="muted small">A birthday in Birthdays works it out instead: under ${fam.KID_AGE} is a kid.</span>`}
       ${families.length ? `<label class="stack"><span class="label">Family</span><select class="input" data-cf="family"><option value="">None</option>${families.map((f) => `<option value="${escK(f.id)}" ${c.family === f.id ? 'selected' : ''}>${escK(f.data.name)}</option>`).join('')}</select></label>` : ''}
