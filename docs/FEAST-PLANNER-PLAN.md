@@ -2,14 +2,14 @@
 
 Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a printable report after and gonna have a journal section. 1) breakfast, lunch, dinner 2) church speaker for services and time 3) church activity for the day 4) other activity. Gonna connect into things to do and places to eat, and it's gonna have an in to log expenses against everything inside the planner. It's going to be the top card of the Feast page with other tiles beneath it." Then: "I don't think calendar would be the right place for this, right? It's less about work and appointments (except service times) and more about open time." And: "Make sure you look for opportunities to tie into other tables and info we keep to reduce typing."
 
-**Status: planned only; nothing built yet, and nothing goes into the prototype or the app until Jen answers the questions in part 6.** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
+**Status: planned; Jen answered every question on Dec 3 (part 6). Next to build, before Find places with AI.** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
 
 ---
 
 ## 1. What she'll be able to do
 
 - See a **planner card at the top of the Feast page**, above the tiles (Where I'm staying, Places to eat, Things to do, Friends going, Shared costs, Feast money).
-- Open **any day of the Feast** and plan it: **Breakfast**, **Lunch**, **Dinner**, the **services** (time and speaker), the **church activity** and **other activities**.
+- Open **any day she's there, travel days included**, and plan it: **Breakfast**, **Lunch**, **Dinner**, the **services** (time and speaker), the **church activity** and **other activities**.
 - Pick each meal from **Places to eat** and each activity from **Things to do**, so nothing is typed twice.
 - **Log an expense** from anything on the day, with the day, the place and the category already filled in.
 - Write a **journal** for each day.
@@ -21,13 +21,24 @@ Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a
 - **Not on the calendar** (Jen, Dec 3): the planner is about open time, not appointments. The calendar shows only the **service times** (as `SERVICES-PLAN.md` already plans). A meal or activity with a time (a 6:30 dinner reservation) stays in the planner only (Jen, Dec 3: "she may want to plan times or blocks for things, but it's not really a calendar event, just a special little thing for one week out of the year"). Each Feast day on the calendar gets **Open this day's plan** next to **+ Log Feast expense**, and that opens the planner on that day. Meals and activities don't show on the calendar.
 - **Later (Jen, Dec 3), not in this plan:** during the Feast, the Feast page gets its own main button in the bottom bar.
 
+### Arriving and leaving (Jen, Dec 3: "all days she's there, travel included")
+
+The trip gets **Leaving home** and **Back home** days, shown at the top of the planner card ("Leaving Thu 10/14 · Back Sun 10/24 · **Change**"). Nothing to type the first time, because they're filled from what she already keeps, the first that has an answer:
+
+1. **Where I'm staying**: the earliest check-in and the latest check-out.
+2. **Time off**: her Feast time off (the holy-day Add with **+ Day before** and **+ Day after**).
+3. **The Feast itself**: the first day through the Last Great Day.
+
+Once she changes them they're hers and stay put. Changing a stay or her time off afterwards never moves them, but the card says "Your hotel's check-in is Wed 10/13. **Start then?**" when they disagree. Travel days are marked "Travel day" on their page and have the same parts (meals, other activities, journal); services and the church activity show only on Feast days.
+
 ### The card
 
 Before the Feast:
 
 > **Your Feast days**
-> Fri 10/15 · Sat 10/16 · **Sun 10/17** · … · Sat 10/23 (a row of day chips; each opens that day)
-> 5 of 9 days planned · 3 dinners still open
+> Leaving Thu 10/14 · Back Sun 10/24 · **Change**
+> Thu 10/14 · Fri 10/15 · Sat 10/16 · **Sun 10/17** · … · Sun 10/24 (a row of day chips, travel days in a lighter color; each opens that day)
+> 5 of 11 days planned · 3 dinners still open
 
 During the Feast, it shows **today** (and its chips stay underneath):
 
@@ -47,7 +58,8 @@ Title "Mon 10/18 · Day 3 of 8" ("First holy day" or "Last Great Day" on those d
 
 ### Services (from the services plan)
 
-- The day's services, each with its **time** and **planned speaker**, then **Went**, **Watched online** or **Missed** once it's started. These are the same `services` records `SERVICES-PLAN.md` S2 plans, not a copy.
+- The day's services, each with its **time** and **planned speaker**, then **Went**, **Watched online** or **Missed** once it's started.
+- **Two doors, one set of records** (Jen, Dec 3): the **Services** tile on the Feast page stays, showing the whole Feast (`SERVICES-PLAN.md` S2); the planner shows one day. Both read and change the same `services` records, so marking Went on the planner shows on the tile and the other way round.
 - **Times typed once:** the Feast site's times ("Every day 10:00; also 2:00 on the holy days") fill every day. A day can be changed on its own.
 - **Speaker** from COGWA's ministers (as Bible study does): typing "Jon" finds Mr. Jon Smith. A new name goes into her own speakers, so it's in Bible study too.
 - **Paste the Feast's speaker list** once, to fill every day; each name is matched and confirmed, never guessed.
@@ -69,7 +81,7 @@ Each meal is a strip: **Where**, and if she likes a **time**, **who's going** an
   - **Find with AI** (once Find places with AI is built, 0.60.0): searches for this meal near her site, clean food only.
 - **Who's going** starts with her Feast people and the families going (from the trip), as chips.
 - **About how much**: worked out from the place's adult and kid cost and who's going ("About $112"), never typed.
-- Picking a place for a day also counts as the place's **Plan for** day, so Places to eat shows "Planned Mon dinner" without typing it again. A place can be on more than one day (breakfast at the same diner twice).
+- **The planner takes over a place's Plan for day** (Jen, Dec 3). Picking a place for a day shows on Places to eat as "Mon dinner, Thu breakfast", and the place's own page lists them, with **Plan it** opening the planner. A place can be on any number of days. A place already planned for a day (the one-day field today) shows on that day's planner as "Planned for today: Crab Shack. **Breakfast · Lunch · Dinner**", one tap to put it in a meal; nothing is moved without her.
 
 ### Church activity
 
@@ -87,12 +99,16 @@ Each meal is a strip: **Where**, and if she likes a **time**, **who's going** an
 
 Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.59.0) with the day, the place or thing, and the category (Food, Entertainment) already picked, so she only types the amount and taps **Paid with**. After saving, **How was it?** opens as it does now (stars, who ate what, would go again).
 
-- **Who paid?** on the same step, with three choices that each go to a table she already has:
+- **Who paid?** (Jen, Dec 3: yes) on the same step, with three choices that each go to a table she already has:
   - **I paid**: a second tithe expense (or My own money), as now.
   - **We split it**: a shared cost (Shared costs), split with who's going, with the second tithe choice as now.
   - **Someone else paid**: a Paid for me entry ("Jen paid for dinner at the Crab Shack"), never touching her money.
 - The strip then shows "Spent $64 · planned about $112", or "Jen paid".
 - The day's foot: "Spent today $176" with each part, and Feast money's day budget ("$43 left for today").
+
+### The night before (Jen, Dec 3: yes)
+
+From the evening before Leaving home through the evening before Back home, one reminder each night at her services reminder time (7:00 PM unless she changes it): "Lifehack: your plan for tomorrow." It replaces the services reminder on those nights, never adds a second one. Tapping it opens tomorrow's page. Settings → Reminders can turn it off. Like her other reminders, the words never say what's planned.
 
 ### Journal
 
@@ -103,7 +119,7 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
   - where they ate, stars and who ate what (from How was it?),
   - what they did,
   - what was spent.
-- **Add a photo** (one or a few), kept with her records as receipt photos are.
+- **Add a photo** (Jen, Dec 3: yes, compressed): up to 6 a day, shrunk on her phone to 1,200 px before they're locked and saved (about 150 KB each, smaller than receipt photos), kept with her records as receipt photos are. Settings → Data use counts them.
 - **Later** is fine: an empty journal never nags.
 
 ## 4. The report (to print or save as a PDF)
@@ -113,7 +129,7 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
 - **Cover:** "Feast of Tabernacles 2027 · Panama City Beach, FL", the dates, where she stayed, who went.
 - **One page per day:** the day and holy-day name; the services with times, speakers and Went or Missed; each meal with the place, stars and who ate what; the church activity and other activities; what was spent that day and who paid; the journal and its photos.
 - **Last page:** the Feast report's money summary (planned and spent per category, paid back by others, second tithe left), so one print covers the whole Feast.
-- Before the Feast, the same print gives a **plan to carry** (each day's times, places and addresses, no money or journal).
+- **A plan to carry** (Jen, Dec 3: yes): before and during the Feast, **Print** gives each day's times and blocks, services and speakers, places with addresses and phone numbers, and where she's staying with its confirmation number. No money and no journal.
 
 ## 5. How it ties into what she already keeps
 
@@ -139,7 +155,8 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
 
 ### New records (encrypted and synced, one record per thing)
 
-- `feast_days`: one per Feast day, id `feastday-2027-10-18` (so two phones make the same one): `{ year, date, journal, photos: [file ids] }`.
+- `feast_trips` gains `leave` and `home` (days, or '' to use stays, time off or the Feast's dates).
+- `feast_days`: one per day she's there, id `feastday-2027-10-18` (so two phones make the same one): `{ year, date, journal, photos: [file ids] }`.
 - `feast_plans`: one per planned thing on a day, so two phones never clash: `{ year, date, slot: 'breakfast' | 'lunch' | 'dinner' | 'church' | 'other', place (a `feast_places` id) | stay | friend | recipe | words, time, until (end of a block, or ''), who: [people and families], note }`.
 - `tithe_expenses`, `feast_shared` and `feast_gifts` gain `plan` (the `feast_plans` id) so the strip shows what was spent and who paid.
 - `services` as `SERVICES-PLAN.md` has them.
@@ -147,23 +164,26 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
 
 ---
 
-## 6. Questions for Jen
+## 6. Jen's answers (Dec 3)
 
-1. **Which days?** Only the Feast's 8 days, or from her check-in day to check-out day (travel days too, as Where I'm staying already knows)? I'd say check-in to check-out.
-2. **Services: fold S2 into this?** The services plan has S1 (Sabbaths and holy days all year) and S2 (the Feast's services on their own tile). I'd drop S2's separate tile and put the Feast's services in the planner instead, so there's one place for them. S1 stays as planned.
-3. **A place's "Plan for" day:** today a place has one planned day. Should the planner replace it (a place shows every day it's planned, "Mon dinner, Thu breakfast"), with today's planned days moved into the planner? I'd say yes.
-4. **Who paid?** Is **I paid / We split it / Someone else paid** on Log expense right, or should Log expense stay as it is?
-5. **Journal photos:** yes or no? Each photo counts toward her storage.
-6. **A plan to carry before the Feast:** print it too, or only the report afterwards?
-7. **The night before:** a reminder ("Lifehack: your plan for tomorrow") with tomorrow's first time? Its words stay generic, like her other reminders. The services plan already has one at 7:00 PM, so this would replace it during the Feast, not add a second.
-8. **Order:** after Find places with AI (0.60.0), or before it? Services S1 can come before or after.
+1. **Which days?** All days she's there, travel included, with arriving and leaving set as part 2 says.
+2. **Services:** keep the **Services** tile for the whole Feast; the planner shows one day. Two doors to the same records.
+3. **A place's Plan for day:** the planner takes it over; a place can be on several days.
+4. **Who paid?** Yes: I paid, We split it, Someone else paid.
+5. **Journal photos:** yes, compressed.
+6. **A plan to carry:** yes, print it.
+7. **The night before:** yes, "your plan for tomorrow", replacing the services reminder those nights.
+8. **Order:** before Find places with AI. So the planner is 0.60.0 to 0.62.0, and Find places with AI moves to 0.63.0.
 
-## 7. Sessions (once Jen answers)
+## 7. Sessions
 
 | Session | She'll be able to |
 |---|---|
-| **P1** | The planner card at the top of the Feast page and each day's page: meals from Places to eat (with the fitting ones first and about how much), the church activity, other activities from Things to do, services with times typed once and speakers from COGWA's list, Log expense on everything with who paid, and Open this day's plan on the calendar. |
-| **P2** | The journal with what's already known filled in above it (and photos, if Jen says yes), and the Feast print: one page per day, the money page, and (if Jen says yes) the plan to carry. |
+| **P1** (0.60.0) | The planner card at the top of the Feast page, with Leaving home and Back home; each day's page: meals from Places to eat (fitting ones first, about how much), At the hotel, Eat in, With friends, the church activity, other activities from Things to do, times and blocks, Log expense on everything with Who paid?, a place on several days, and Open this day's plan on the calendar. |
+| **P2** (0.61.0) | The Feast's services (`SERVICES-PLAN.md` S2): the **Services** tile for the whole Feast and the services on each day's page (the same records), times typed once, speakers from COGWA's list and a pasted speaker list, Went, Watched online or Missed, sick tied to How I feel, Add the sermon to Bible study, and the night-before reminder "your plan for tomorrow". |
+| **P3** (0.62.0) | The journal with what's already known filled in above it and up to 6 photos a day, the plan to carry, and the Feast print afterwards (cover, a page per day, the money page). |
+
+Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open meal. Sabbath and holy-day services all year (S1) come after, on the same records P2 makes.
 
 ## 8. Build and check
 

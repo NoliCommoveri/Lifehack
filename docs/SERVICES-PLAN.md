@@ -20,7 +20,7 @@ Jen's asks (Dec 2): "If Feast, have a tile/page for services too. Actually for S
 - **More → Services** (a new tile): the coming services with their speakers, then **This year**: went 38, watched online 4, missed 6 (sick 4, weather 2), each counted on its own, each opening the list. A print of the year, like the How I feel print.
 - **Holy Days → Feast → Services** (a new tile on the Feast page, Jen's "services tile"): **all the Feast's services on one page**, a day per row and both services on the days with two: "Mon 10/18 · 10:00 Mr. Jones (went) · 2:00 Mr. Brown (missed: sick)". Each opens to mark Went, Watched online or Missed or change the speaker. The Feast site's service times can be typed once ("Every day 10:00; also 2:00 on the holy days") and fill every day.
 
-**Dec 3:** the Feast daily planner (`FEAST-PLANNER-PLAN.md`) proposes folding S2's Feast services into the planner's days instead of a separate tile (its question 2).
+**Dec 3 (Jen):** S2 keeps its Services tile for the whole Feast, and the Feast daily planner (`FEAST-PLANNER-PLAN.md`) shows each day's services too: two doors to the same records. S2 is built as the planner's session P2 (0.61.0), with the night-before reminder saying "your plan for tomorrow" during the Feast. S1 comes after.
 
 ## The speaker list
 
