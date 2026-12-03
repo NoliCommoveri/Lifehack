@@ -527,6 +527,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('feast'); await tap('[data-act="fFriends"]'); await check('Friends going: Add a family', { shot: 'f2-friends' });
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family added to Friends going, with Undo', { undo: true, shot: 'f2-friends-jen' });
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family again: everyone is on the list already');
+    // The prototype's sample has reminders on; so does the app for these steps (the list's last line says so).
+    await app.evaluate(async () => { (await import('/js/screens/ui.js')).st.remindersOn = true; });
     await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
     // ---- Birthdays and milestones M1 (Jen, Dec 3): Uncle Walt passed away; his page, his form, the calendar, Contacts ----
     await goWork('birthdays'); await checkShown('Birthdays: Remembering Uncle Walt · 3 years, and his birthday would have been 82', 'm1-list');
@@ -547,7 +549,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="annivCancel"]');
     await goWork('birthdays'); await tap('[data-act="annivNew"]'); await tap('[data-act="annivSave"]'); await checkShown('Add an anniversary, Save with nothing: Pick what it is', 'm2-new-error');
     await tap('[data-act="annivCancel"]');
-    await goWork('contacts'); await tap('[data-act="openContact"][data-id="c:Jen"]'); await checkShown('Jen: Their milestones, Jen and Mike · 25th wedding anniversary ★', 'm2-jen');
+    await goWork('contacts'); await tap('[data-act="famFold"][data-id="fam-jen"]'); await tap('[data-act="contactFold"][data-id="c:Jen"]'); await tap('[data-act="openContact"][data-id="c:Jen"]');
+    await checkShown('Jen: Their milestones, Jen and Mike · 25th wedding anniversary ★', 'm2-jen');
+    await app.evaluate(async () => { (await import('/js/screens/ui.js')).st.remindersOn = false; });
     await goWork('feast');
     // ---- Feast money and Log Feast expense (0.59.0, Jen, Dec 3) ----
     await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Feast money: the sixth tile on Feast 2027', { shot: 'fm-feast' });

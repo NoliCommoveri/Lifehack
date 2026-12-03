@@ -21,7 +21,7 @@ import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
-import { annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
+import { msHintB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
@@ -74,7 +74,7 @@ export const anyPassed = () => (st.bdays || []).some((r) => r.data.died);
 export const anyAnniv = () => !!(st.annivs || []).length;
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
 export function birthdaysHtml() {
-  return msListB(msCx(), st.msFilter, `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${st.remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`);
+  return msListB(msCx(), st.msFilter, msHintB(st.remindersOn));
 }
 // An anniversary's page: when, which one, who, and the gifts she keeps for them.
 export function annivHtml() {

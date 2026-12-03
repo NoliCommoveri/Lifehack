@@ -89,6 +89,7 @@ export function annivRowB(mx, r) {
   return `<button class="evrow" data-act="annivOpen" ${mx.openA(r.id)}><span class="what">${escBd(annivWhoB(mx, r.data))}<div class="muted small" style="font-weight:400">${escBd([shortDate(r.next.date), annivLineB(mx, r.data, r.next)].join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
 }
 // The Birthdays and milestones screen: chips, then everything soonest first.
+export const msHintB = (remindersOn) => `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`;
 export function msListB(mx, filter, hint) {
   const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
   const list = f === 'all' ? all : all.filter((r) => r.kind === f);
@@ -115,6 +116,7 @@ export function annivTopB(mx, a, contactBtns) {
 // The anniversary form. d: { what, own, people, date, remind }; people: [{ id, name }] her person contacts.
 export function annivFormB(d, mx, people) {
   const own = !!d.own;
+  people = [...people].sort((a, b) => a.name.localeCompare(b.name));
   const picked = d.people || [], top = [...people.filter((p) => picked.includes(p.id)), ...people.filter((p) => !picked.includes(p.id))].slice(0, Math.max(6, picked.length));
   const rest = people.filter((p) => !top.includes(p));
   const chip = (id, label, ic) => `<button class="chip" data-act="annivWho" data-id="${escBd(id)}" aria-pressed="${picked.includes(id)}">${ic ? icon(ic, 18) + ' ' : ''}${escBd(label)}</button>`;
