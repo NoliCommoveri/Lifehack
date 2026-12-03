@@ -654,7 +654,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.59.0';
+const APP_VERSION = '0.60.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3057,8 +3057,9 @@ function cleanExpense({ date, holyDayId, catId, amount, note }, balance) {
 // an expense also keeps. place: a feast_places id; stay: a feast_stays id; paid: 'acct' (with acct),
 // 'env', 'card' or 'own'. My own money is over for the whole amount, so nothing that counts second
 // tithe or the Feast plan includes it.
-function feastExtras({ place, stay, paid, acct }, record) {
+function feastExtras({ place, stay, paid, acct, plan }, record) {
   const out = {};
+  if (plan) out.plan = String(plan); // the Feast planner's plan it was logged from (0.60.0)
   if (place) out.place = String(place);
   if (stay) out.stay = String(stay);
   if (['acct', 'env', 'card', 'own'].includes(paid)) out.paid = paid;
@@ -5864,11 +5865,12 @@ function filterPlaces(list, f = {}) {
 // first, then a kid; no cost last) or 'stars' (theirs first, then others'; none last).
 // totalOf(data) → the cost for who's going, or null (families F2): with it, Cost sorts by that total,
 // and places with no total go last, A to Z.
-function sortPlaces(list, by = 'day', totalOf = null) {
+// dayOf(r): the day it's planned (the planner's first day, P1), else its older one-day pick.
+function sortPlaces(list, by = 'day', totalOf = null, dayOf = (r) => r.data.day) {
   const name = (a, b) => a.data.name.localeCompare(b.data.name);
   const cost = totalOf ? (d) => totalOf(d) ?? Infinity : (d) => (d.costAdult != null ? d.costAdult : d.costKid != null ? d.costKid : Infinity);
   const stars = (d) => (d.starsUs || 0) * 10 + (d.starsThem || 0);
-  const f = by === 'name' ? name : by === 'stars' ? (a, b) => stars(b.data) - stars(a.data) || name(a, b) : by === 'cost' ? (a, b) => cost(a.data) - cost(b.data) || name(a, b) : (a, b) => (a.data.day || '9').localeCompare(b.data.day || '9') || name(a, b);
+  const f = by === 'name' ? name : by === 'stars' ? (a, b) => stars(b.data) - stars(a.data) || name(a, b) : by === 'cost' ? (a, b) => cost(a.data) - cost(b.data) || name(a, b) : (a, b) => (dayOf(a) || '9').localeCompare(dayOf(b) || '9') || name(a, b);
   return [...list].sort(f);
 }
 
@@ -5932,7 +5934,8 @@ const leftFrom = (places, year) => ofYear(places, year - 1).filter((r) => !r.dat
 
 // ---- lines ----
 const stayDatesText = (d) => (d.checkIn && d.checkOut ? `${shortDate(d.checkIn).slice(0, 9)} to ${shortDate(d.checkOut).slice(0, 9)}` : d.checkIn ? `From ${shortDate(d.checkIn).slice(0, 9)}` : '');
-const placeLine = (d) => (d.went ? [`Went ${mdy(d.went)}`, d.cat, starsLine(d), costText(d)] : [d.cat, starsLine(d), costText(d), d.day ? `Plan for ${shortDate(d.day).slice(0, 9)}` : '', d.where]).filter(Boolean).join(' · ');
+// planned: the days the planner has it ("Mon dinner, Thu breakfast"), which take over its older one-day pick.
+const placeLine = (d, planned = '') => (d.went ? [`Went ${mdy(d.went)}`, d.cat, starsLine(d), costText(d)] : [d.cat, starsLine(d), costText(d), planned ? `Planned ${planned}` : d.day ? `Plan for ${shortDate(d.day).slice(0, 9)}` : '', d.where]).filter(Boolean).join(' · ');
 // The Feast page's tiles' small lines.
 function tileLines(cx) {
   const n = (list) => list.length;
@@ -6007,7 +6010,7 @@ function cleanShared(d, year, today, headsOf = () => ({ adults: 1, kids: 0 })) {
     if (left) return { error: `The shares need to add up to ${usdFe(a.v)}: ${left}.` };
   }
   const shares = all.map((x) => ({ key: x.key, who: x.who, name: x.name, amount: amounts[x.key], ...(x.me ? { me: true } : {}), ...(split === 'people' ? { adults: heads[x.key].adults, kids: heads[x.key].kids } : {}) }));
-  return { data: { year, what, amount: a.v, paidOn: on, even: split === 'even', split, ...(split === 'people' ? { kidShare } : {}), shares, titheExpense: d.titheExpense || null } };
+  return { data: { year, what, amount: a.v, paidOn: on, even: split === 'even', split, ...(split === 'people' ? { kidShare } : {}), shares, titheExpense: d.titheExpense || null, ...(d.plan ? { plan: String(d.plan) } : {}) } };
 }
 // "Split by people: 4 adults, 9 kids at half", or ''.
 const splitLine = (r) => (splitOf(r) === 'people' ? `Split by people: ${famc.peopleSplitText(r.shares, r.kidShare ?? 1)}` : '');
@@ -6092,7 +6095,7 @@ function cleanGift(d, year, today) {
   if (a.error) return { error: a.error };
   const on = fDay(d.on, today);
   if (!on) return { error: 'Pick the day. It can’t be after today.' };
-  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300), ...(d.repay && a.v > 0 ? { repay: true, paid: d.paid || null } : {}) } };
+  return { data: { year, key: personKey(d), who: d.who || null, name: fText(d.name, 80), what, amount: a.v, on, note: String(d.note || '').trim().slice(0, 300), ...(d.repay && a.v > 0 ? { repay: true, paid: d.paid || null } : {}), ...(d.plan ? { plan: String(d.plan) } : {}) } };
 }
 // Her Feast people for a year: that year's, or else the year before's (remembered year to year).
 const feastPeople = (trips, year) => tripOf(trips, year)?.data.people || tripOf(trips, year - 1)?.data.people || [];
@@ -6214,6 +6217,168 @@ function backsTotal(shared, backs, year) {
   const ids = new Set(shared.filter((r) => r.data.year === year).map((r) => r.id));
   return fromCents(backs.filter((b) => ids.has(b.data.shared) && b.data.to !== 'covered').reduce((t, b) => t + cents(b.data.amount), 0));
 }
+
+// ---------- the daily planner (version 0.60.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md, session P1) ----------
+// A card at the top of the Feast page and a page per day, for every day she's there (travel days
+// too). Open time, not appointments: nothing here goes on the calendar or makes a reminder.
+//   feast_trips gains leave and home: the days she leaves home and is back ('' = worked out:
+//     her stays' earliest check-in and latest check-out, else her Feast time off, else the Feast).
+//   feast_plans { year, date, slot, at, place, stay, friend, recipe, words, time, until, who, cost, note }
+//     one per planned thing, so two phones never clash. slot: breakfast | lunch | dinner | church | other.
+//     at: 'place' (a feast_places id: a place to eat or a thing to do) | 'stay' (At the hotel) |
+//     'in' (Eat in, recipe: a recipe id or '') | 'friend' (a feast_friends id) | 'words' (her words).
+//     time and until: 'HH:MM' or '' (a start time, or a block). who: 'me', 'f:<family id>' or a
+//     contact id. cost: about how much, for her words (a place's comes from its prices).
+//   tithe_expenses, feast_shared and feast_gifts gain plan: the feast_plans id they were logged from.
+const PLAN_SLOTS = [
+  { id: 'breakfast', name: 'Breakfast', meal: true, at: '08:00' },
+  { id: 'lunch', name: 'Lunch', meal: true, at: '12:00' },
+  { id: 'dinner', name: 'Dinner', meal: true, at: '18:00' },
+  { id: 'church', name: 'Church activity', meal: false, at: '13:00' },
+  { id: 'other', name: 'Other activities', meal: false, at: '14:00' },
+];
+const MEALS = ['breakfast', 'lunch', 'dinner'];
+const slotOf = (id) => PLAN_SLOTS.find((x) => x.id === id) || PLAN_SLOTS[4];
+const fTime = (v) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '');
+const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+// The days she's there: { leave, home, days: [iso], feast: f, auto: { leave, home }, hint: { leave?, home? } }.
+// timeOff: her Feast time off days ([iso]). hint: her hotel's dates when she set her own and they differ.
+function tripDays(year, trip, stays, timeOff = []) {
+  const f = feastDays(year);
+  if (!f) return null;
+  const mine = ofYear(stays, year), ins = mine.map((r) => r.data.checkIn).filter(fIsDay).sort(), outs = mine.map((r) => r.data.checkOut).filter(fIsDay).sort();
+  const off = [...timeOff].filter(fIsDay).sort();
+  const auto = { leave: ins[0] || off[0] || f.start, home: outs[outs.length - 1] || off[off.length - 1] || f.end };
+  if (auto.home < auto.leave) auto.home = auto.leave;
+  const t = trip?.data || {}, leave = fIsDay(t.leave) ? t.leave : auto.leave, home = fIsDay(t.home) && t.home >= leave ? t.home : auto.home < leave ? leave : auto.home;
+  const days = [];
+  for (let d = leave; d <= home && days.length < 40; d = addDays(d, 1)) days.push(d);
+  const hint = {};
+  if (fIsDay(t.leave) && ins[0] && ins[0] !== t.leave) hint.leave = ins[0];
+  if (fIsDay(t.home) && outs.length && outs[outs.length - 1] !== t.home) hint.home = outs[outs.length - 1];
+  return { leave, home, days, feast: f, auto, hint };
+}
+// Leaving home and Back home as she typed them: { leave, home } or { error }. Within two weeks of the Feast.
+function cleanTripDays(d, year) {
+  const f = feastDays(year);
+  if (!f) return { error: 'That Feast isn’t on the calendar.' };
+  if (!fIsDay(d.leave) || !fIsDay(d.home)) return { error: 'Pick both days.' };
+  if (d.home < d.leave) return { error: 'Back home can’t be before you leave.' };
+  if (d.leave < addDays(f.start, -14) || d.home > addDays(f.end, 14)) return { error: 'Pick days within two weeks of the Feast.' };
+  return { leave: d.leave, home: d.home };
+}
+// "Leaving Thu 10/14 · Back Sun 10/24"
+const leaveText = (t) => `Leaving ${shortDate(t.leave).slice(0, 9)} · Back ${shortDate(t.home).slice(0, 9)}`;
+// What a day is: 'First holy day', 'Last Great Day', 'Day 3 of 8' or 'Travel day'.
+function dayKind(f, iso) {
+  if (iso < f.start || iso > f.end) return 'Travel day';
+  if (iso === f.start) return 'First holy day';
+  if (iso === f.end) return 'Last Great Day';
+  return `Day ${daysBetween(f.start, iso) + 1} of ${f.days.length}`;
+}
+const isFeastDay = (f, iso) => iso >= f.start && iso <= f.end;
+
+// A plan as she filled it in: { data } or { error }. days: the trip's days.
+function cleanPlan(d, year, days = []) {
+  if (!fIsDay(d.date) || (days.length && !days.includes(d.date))) return { error: 'Pick a day you’re there.' };
+  const slot = PLAN_SLOTS.some((x) => x.id === d.slot) ? d.slot : '';
+  if (!slot) return { error: 'Pick breakfast, lunch, dinner or an activity.' };
+  const at = ['place', 'stay', 'in', 'friend', 'words'].includes(d.at) ? d.at : 'words';
+  const words = fText(d.words, 80);
+  if (at === 'place' && !d.place) return { error: slotOf(slot).meal ? 'Pick a place to eat.' : 'Pick a thing to do.' };
+  if (at === 'stay' && !d.stay) return { error: 'Pick where you’re staying.' };
+  if (at === 'friend' && !d.friend) return { error: 'Pick who you’re with.' };
+  if (at === 'words' && !words) return { error: slot === 'church' ? 'Type the activity, like Family dance.' : slotOf(slot).meal ? 'Pick a place, or type where.' : 'Pick a thing to do, or type it.' };
+  const time = fTime(d.time), until = time ? fTime(d.until) : '';
+  if (until && until <= time) return { error: 'The end of the block needs to be after its start.' };
+  const cost = at === 'words' || at === 'friend' || at === 'in' ? fMoney(d.cost, 20) : { v: null };
+  if (cost.error) return { error: cost.error };
+  const who = (Array.isArray(d.who) ? d.who : []).map(String).filter((k, i, all) => k && all.indexOf(k) === i).slice(0, 30);
+  return { data: { year, date: d.date, slot, at, place: at === 'place' ? d.place : '', stay: at === 'stay' ? d.stay : '', friend: at === 'friend' ? d.friend : '', recipe: at === 'in' ? String(d.recipe || '') : '',
+    words: at === 'words' || at === 'in' || at === 'friend' ? words : '', time, until, who, cost: cost.v, where: slot === 'church' ? fText(d.where, 120) : '', note: String(d.note || '').trim().slice(0, 300) } };
+}
+// A plan's start for sorting: its time, else its part's usual time.
+const sortAt = (p) => p.time || slotOf(p.slot).at;
+const slotIx = (id) => PLAN_SLOTS.findIndex((x) => x.id === id);
+// A day's plans: in its parts (the day's page) or in time order (the card).
+const plansOn = (plans, iso) => plans.filter((r) => r.data.date === iso).sort((a, b) => slotIx(a.data.slot) - slotIx(b.data.slot) || sortAt(a.data).localeCompare(sortAt(b.data)));
+const plansInOrder = (plans, iso) => plansOn(plans, iso).sort((a, b) => sortAt(a.data).localeCompare(sortAt(b.data)) || slotIx(a.data.slot) - slotIx(b.data.slot));
+// "6:30 pm", "1:00 pm to 4:00 pm · 3 hrs", ''
+function timeText(p) {
+  if (!p.time) return '';
+  if (!p.until) return formatTime(p.time);
+  const mins = toMin(p.until) - toMin(p.time), h = Math.floor(mins / 60), m = mins % 60;
+  const long = h && m ? `${h} hr ${m} min` : h ? `${h} hr${h > 1 ? 's' : ''}` : `${m} min`;
+  return `${formatTime(p.time)} to ${formatTime(p.until)} · ${long}`;
+}
+// What a plan is, in her words. look: { place(id), stay(id), friend(id) → name, recipe(id) → title }
+function planLabel(p, look) {
+  if (p.at === 'place') return look.place(p.place) || 'A place (removed)';
+  if (p.at === 'stay') return `At ${look.stay(p.stay) || 'the hotel'}`;
+  if (p.at === 'in') return ['Eat in', look.recipe(p.recipe), p.words].filter(Boolean).join(' · ');
+  if (p.at === 'friend') return [`With ${look.friend(p.friend) || 'friends'}`, p.words].filter(Boolean).join(' · ');
+  return p.words;
+}
+// The days a place is planned: "Mon dinner, Thu breakfast" ('' for none).
+function plannedText(plans, placeId) {
+  return plans.filter((r) => r.data.at === 'place' && r.data.place === placeId).sort((a, b) => a.data.date.localeCompare(b.data.date) || slotIx(a.data.slot) - slotIx(b.data.slot))
+    .map((r) => `${FEAST_WEEKDAYS[weekday(r.data.date)]} ${slotOf(r.data.slot).meal ? slotOf(r.data.slot).name.toLowerCase() : ''}`.trim()).join(', ');
+}
+// The first day a place is planned (for Sort by Day planned): a plan, else its older one-day pick.
+function firstPlanned(plans, r) {
+  const ds = plans.filter((p) => p.data.at === 'place' && p.data.place === r.id).map((p) => p.data.date).sort();
+  return ds[0] || r.data.day || '';
+}
+const plannedOn = (plans, placeId, iso) => plans.some((p) => p.data.at === 'place' && p.data.place === placeId && p.data.date === iso);
+// Places for a part of a day, the ones that fit first: planned for that day, then something they
+// want served that weekday ("Prime rib today"), then the cuisine or category named for the meal
+// ("Breakfast" for breakfast), then A to Z. → [{ r, why }]
+function placesFor(places, plans, year, kind, slot, iso) {
+  const wd = weekday(iso), meal = slotOf(slot).name.toLowerCase();
+  return places.filter((r) => r.data.year === year && r.data.kind === kind).map((r) => {
+    const planned = r.data.day === iso || plannedOn(plans, r.id, iso);
+    const served = itemsOf(r.data).filter((it) => it.days?.length && it.days.includes(wd)).map((it) => it.name);
+    const named = low(r.data.cat) === meal;
+    return { r, rank: planned ? 0 : served.length ? 1 : named ? 2 : 3, why: planned ? 'Planned for this day' : served.length ? `${served.join(', ')} today` : '' };
+  }).sort((a, b) => a.rank - b.rank || a.r.data.name.localeCompare(b.r.data.name)).map(({ r, why }) => ({ r, why }));
+}
+// Places she planned for a day the older way (one day on the place), not yet in a meal or activity.
+const waitingOn = (places, plans, year, iso) => places.filter((r) => r.data.year === year && r.data.day === iso && !plannedOn(plans, r.id, iso)).sort((a, b) => a.data.name.localeCompare(b.data.name));
+// Church activities from earlier Feasts, as chips (newest first, each once).
+function churchNames(plans, year) {
+  const seen = new Set(), out = [];
+  for (const r of [...plans].filter((p) => p.data.slot === 'church' && p.data.words).sort((a, b) => b.data.date.localeCompare(a.data.date))) {
+    const k = low(r.data.words); if (seen.has(k)) continue; seen.add(k); out.push(r.data.words);
+  }
+  return out.slice(0, 10);
+}
+// The card's line: { planned (days with anything), of, dinners (days with no dinner) }.
+function planSummary(plans, days) {
+  const on = (iso) => plans.filter((r) => r.data.date === iso);
+  return { planned: days.filter((d) => on(d).length).length, of: days.length, dinners: days.filter((d) => !on(d).some((r) => r.data.slot === 'dinner')).length };
+}
+// "5 of 10 days planned · 3 dinners still open"
+const summaryText = (s) => [`${s.planned} of ${s.of} day${s.of === 1 ? '' : 's'} planned`, s.dinners ? `${s.dinners} dinner${s.dinners === 1 ? '' : 's'} still open` : 'Every dinner planned'].join(' · ');
+// The day the card opens on: today while she's there; before, the first day with a meal still open; after, the first day.
+function cardDay(t, plans, today) {
+  if (today >= t.leave && today <= t.home) return today;
+  if (today < t.leave) return t.days.find((d) => MEALS.some((m) => !plans.some((r) => r.data.date === d && r.data.slot === m))) || t.days[0];
+  return t.days[0];
+}
+// What was logged against a plan: { spent, paidBy: [names], split } from Log expense, a shared cost
+// or someone else paying. An expense logged at the same place on the same day (from Feast money)
+// counts too, when no plan was picked.
+function planPaid(plan, expenses, shared, gifts) {
+  const p = plan.data, mine = expenses.filter((r) => r.data.plan === plan.id || (!r.data.plan && p.at === 'place' && r.data.place === p.place && r.data.date === p.date));
+  const sh = shared.filter((r) => r.data.plan === plan.id), gs = gifts.filter((r) => r.data.plan === plan.id);
+  const spent = fromCents(mine.reduce((t, r) => t + cents(r.data.amount), 0) + sh.filter((r) => !r.data.titheExpense || !mine.some((e) => e.id === r.data.titheExpense)).reduce((t, r) => t + cents(r.data.amount), 0));
+  return { spent, count: mine.length + sh.length, split: sh.length > 0, paidBy: gs.map((r) => r.data.name || ''), gifts: gs };
+}
+// A day's spending (all Feast expenses dated that day, her own money too).
+const daySpent = (expenses, year, iso) => fromCents(expenses.filter((r) => r.data.holyDayId === feastHolyId(year) && r.data.date === iso).reduce((t, r) => t + cents(r.data.amount), 0));
+// The category a plan's expense starts with: Food for a meal, Entertainment for the rest.
+const planKind = (p) => (slotOf(p.slot).meal ? 'eat' : 'do');
 
 // ---- js/core/weight.js ----
 // Weight (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md): her weigh-ins, a line graph over
@@ -9537,7 +9702,7 @@ function cvSnapHtml(list, s, { back, backWords, canEdit }) {
 const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
 
 // ---- js/screens/feastview.js ----
-const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal };
+const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind };
 const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md), shared word for word
 // by the app and the prototype so the two can't drift: the Holy Days page, the Feast trip page and
@@ -9632,6 +9797,7 @@ function feastHtml(io) {
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escF(site || 'Feast site not picked yet')}</strong></p>
       <p class="muted" style="margin:0">${escF(fc.feastDatesText(f))}${f.estimated ? ' (estimated)' : ''}${cx.today <= f.end ? ` · ${escF(fc.feastWhenText(f, cx.today))}` : ''}</p>
       ${cx.canEdit ? `<button class="btn2" data-act="fSite">${site ? 'Change the site' : 'Add your Feast site'}</button>` : ''}</section>
+    ${plannerCardHtml(io, cx)}
     <div class="tiles moneytiles">
       ${money && season ? money : ''}
       ${tileF('fStays', 'home', 'Where I’m staying', t.stay, 't-teal')}
@@ -9708,11 +9874,11 @@ function placesHtml(io) {
   const left = fc.leftFrom(cx.places, cx.year).filter((r) => r.data.kind === k && !list.todo.concat(list.went).some((x) => x.data.name === r.data.name));
   const all = list.todo.concat(list.went), opts = fc.placeFilters(all), f = s.fFilter || {}, on = !!(f.item || f.cat || (f.day != null && f.day !== ''));
   const g = goingF(io, cx.year), total = g.group ? (d) => fc.groupCost(d, g.group.heads)?.total ?? null : null;
-  const sortBy = f.sort || 'day', pick = (l) => fc.sortPlaces(fc.filterPlaces(l, f), sortBy, total);
-  const todo = pick(list.todo), went = sortBy === 'day' ? fc.filterPlaces(list.went, f) : pick(list.went);
+  const sortBy = f.sort || 'day', pick = (l) => fc.sortPlaces(fc.filterPlaces(l, f), sortBy, total, (r) => fc.firstPlanned(plansF(io), r));
+  const todo = pick(list.todo), went = sortBy === 'day' ? fc.filterPlaces(list.went, f) : pick(list.went), plans = plansF(io);
   const exps = io.money(cx.year).expenses, spentOf = (r) => fc.spentLine(fc.placeSpent(exps, r.id), g.group ? fc.groupCost(r.data, g.group.heads)?.total ?? null : null);
   const row = (r) => { const d = r.data, open = s.fWent?.id === r.id, its = fc.matchingItems(d, f);
-    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d))}</div>` : ''}${fc.goingLine(d, g.group) ? `<div class="small" style="font-weight:400">${escF(fc.goingLine(d, g.group))}</div>` : ''}${its.length ? `<div class="small" style="font-weight:400">${escF(fc.itemsLine(its))}</div>` : ''}${d.went && d.ate?.length ? `<div class="small" style="font-weight:400">${escF(fc.ateLine(d.ate))}</div>` : ''}${spentOf(r) ? `<div class="small" style="font-weight:400">${escF(spentOf(r))}</div>` : ''}</button>
+    return `<div class="kv" style="align-items:center"><button ${plainBtn} data-act="fPlaceOpen" data-id="${escF(r.id)}"><strong>${escF(d.name)}</strong>${fc.placeLine(d, fc.plannedText(plans, r.id)) ? `<div class="muted small" style="font-weight:400">${escF(fc.placeLine(d, fc.plannedText(plans, r.id)))}</div>` : ''}${fc.goingLine(d, g.group) ? `<div class="small" style="font-weight:400">${escF(fc.goingLine(d, g.group))}</div>` : ''}${its.length ? `<div class="small" style="font-weight:400">${escF(fc.itemsLine(its))}</div>` : ''}${d.went && d.ate?.length ? `<div class="small" style="font-weight:400">${escF(fc.ateLine(d.ate))}</div>` : ''}${spentOf(r) ? `<div class="small" style="font-weight:400">${escF(spentOf(r))}</div>` : ''}</button>
       ${cx.canEdit && d.howAsk ? `<span class="stack" style="gap:0.2rem;align-items:flex-end"><button class="btn2" data-act="fHowOpen" data-id="${escF(r.id)}">How was it?</button><button class="link" style="min-height:0" data-act="fHowNo" data-id="${escF(r.id)}">No thanks</button></span>` : ''}
       ${cx.canEdit && !d.went && !d.howAsk && !open ? `<button class="btn2" data-act="fWent" data-id="${escF(r.id)}">We went</button>` : ''}</div>
       ${open ? `<div class="stack" style="margin:0.2rem 0 0.8rem"><label class="stack"><span class="label">When?</span><input class="input" type="date" data-ff="wentOn" value="${escF(s.fWent.on)}" max="${escF(cx.today)}"></label>
@@ -9754,7 +9920,7 @@ function placeEditHtml(io) {
       ${fieldF('Where (optional)', 'where', d.where, ' placeholder="An address or the area" maxlength="200"')}
       ${fieldF('Link (optional)', 'link', d.link, ' inputmode="url" placeholder="Its website or menu" maxlength="300"')}
       ${d.link ? `<a class="link" href="${escF(/^https?:\/\//i.test(d.link) ? d.link : 'https://' + d.link)}" target="_blank" rel="noopener">Open the link</a>` : ''}
-      ${f ? `<div><span class="label">Plan for a day? (optional)</span><div class="chips">${chipF('fPlaceDay', '', !d.day, 'No day')}${f.days.map((x) => chipF('fPlaceDay', x, d.day === x, day9(x))).join('')}</div></div>` : ''}
+      ${f ? plannedHereF(io, d) : ''}
       ${noteF(d.note)}</section>
     <section class="card stack"><p class="label" style="margin:0">${escF(w.items)}</p>
       ${(d.items || []).length ? '' : `<span class="muted small">${d.kind === 'do' ? 'Like the glass-bottom boat, with the days it runs.' : 'Like a painkiller or prime rib, with the days it’s served.'}</span>`}
@@ -9943,7 +10109,7 @@ function sharedEditHtml(io) {
     ${d.asking ? `<section class="card note stack"><span>Also remove the ${escF(usdF(exp?.amount || 0))} second tithe expense?</span>
       <button class="btn" data-act="fsRemoveDo" data-v="both">Remove both</button><button class="btn2" data-act="fsRemoveDo" data-v="keep">Keep the expense</button><button class="btn2" data-act="fsRemoveNo">Cancel</button></section>`
     : `<button class="btn main" data-act="fsSave">Save</button>
-    <button class="btn2" data-act="fShared">Cancel</button>
+    <button class="btn2" data-act="${d.back ? 'fDayBack' : 'fShared'}">Cancel</button>
     ${d.id ? '<button class="btn2" data-act="fsRemove">Remove</button>' : ''}`}</main>`;
 }
 function backHtml(io) {
@@ -9982,7 +10148,7 @@ function giftHtml(io) {
       ${noteF(d.note)}
       ${msgF(s.fMsg)}</section>
     <button class="btn main" data-act="fgSave">Save</button>
-    <button class="btn2" data-act="fShared">Cancel</button>
+    <button class="btn2" data-act="${d.back ? 'fDayBack' : 'fShared'}">Cancel</button>
     ${d.id ? '<button class="btn2" data-act="fgRemove">Remove</button>' : ''}</main>`;
 }
 
@@ -10019,6 +10185,7 @@ function pastHtml(io) {
 function feastInput(e, io) {
   const t = e.target, k = t.dataset?.ff, s = io.st;
   if (!k) return false;
+  if (plannerInput(e, io)) return true; // the daily planner (0.60.0)
   if (k === 'feastSite') { s.fSite = t.value; return true; }
   if (k === 'wentOn') { if (s.fWent) s.fWent.on = t.value; return true; }
   if (k === 'ateWho' || k === 'ateWhat') { const a = s.fPlace?.ate?.[Number(t.dataset.i)]; if (a) a[k === 'ateWho' ? 'who' : 'what'] = t.value; return true; }
@@ -10260,7 +10427,7 @@ async function feastAct(act, d, io) {
       const linked = f.titheExpense && io.titheExpense(f.titheExpense);
       let expId = linked ? f.titheExpense : null;
       if (!linked && f.tithe) {
-        const e = await io.addTitheExpense({ date: r.data.paidOn, holyDayId: `${f.year}-tabernacles`, catId: f.catId, amount: String(r.data.amount), note: r.data.what, env: f.env || '' });
+        const e = await io.addTitheExpense({ date: r.data.paidOn, holyDayId: `${f.year}-tabernacles`, catId: f.catId, amount: String(r.data.amount), note: r.data.what, env: f.env || '', place: f.place || null, plan: f.plan || null });
         if (e.error) return msg(e.error);
         expId = e.id;
       }
@@ -10272,7 +10439,7 @@ async function feastAct(act, d, io) {
       const people = [...had, ...keys.filter((k) => !had.includes(k))];
       if (!trip?.data.people || people.length !== trip.data.people.length) await io.save('feast_trips', fc.feastTripId(f.year), { ...(trip?.data || { site: '' }), year: f.year, people });
       const madeExp = expId && !linked;
-      s.fShared = null; s.fMsg = ''; io.go('feastShared');
+      s.fShared = null; s.fMsg = ''; io.go(f.back || 'feastShared'); // back to the day's plan when it came from there (0.60.0)
       const owe = r.data.shares.filter((x) => !x.me);
       io.undo(`Saved ${r.data.what}.${owe.length && r.data.split === 'even' ? ` ${owe.length === 1 ? `${nameOfF(io, owe[0].key, owe[0].name)} owes` : 'Each owes'} you ${usdF(owe[0].amount)}.` : ''}${madeExp ? ' Added to your second tithe.' : ''}`,
         async () => { if (was) await io.save('feast_shared', was.id, was.data); else await io.remove('feast_shared', id); if (madeExp) await io.removeTitheExpense(expId); io.render(); });
@@ -10346,7 +10513,7 @@ async function feastAct(act, d, io) {
       const g = s.fGift, r = fc.cleanGift(g, g.year, io.today());
       if (r.error) return msg(r.error);
       await io.save('feast_gifts', g.id, r.data);
-      s.fGift = null; s.fMsg = ''; io.go('feastShared'); io.toast(`Saved: ${nameOfF(io, r.data.key, r.data.name)} paid for ${r.data.what}.`); return true;
+      s.fGift = null; s.fMsg = ''; io.go(g.back || 'feastShared'); io.toast(`Saved: ${nameOfF(io, r.data.key, r.data.name)} paid for ${r.data.what}.`); return true;
     }
     case 'fgRepay': { const r = recOf(io.gifts(), d.id); if (!r || r.data.paid) return true;
       const data = { ...r.data }; if (d.v) data.repay = true; else { delete data.repay; delete data.paid; }
@@ -10396,7 +10563,7 @@ async function feastAct(act, d, io) {
     default: return false;
   }
 }
-const addDayF = (iso) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+const addDayF = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
 // ---------- Feast money (version 0.59.0, Jen, Dec 3, docs/TITHES-OVERVIEW-PLAN.md) ----------
 // Its own page from the Feast trip's Feast money tile, so it doesn't crowd her the rest of the year.
@@ -10453,7 +10620,8 @@ const fromCentsF = (v) => Math.round(v * 100) / 100;
 
 // ---- Log Feast expense: how much, paid with, what it was for, then save ----
 // io.st.fLog: { year, step, pad, paidKey, kind ('eat' | 'do' | 'stay' | 'none'), place, isNew, newName, newCat, stay, catId, date, note, back }
-const logSteps = (x) => (x.stay ? ['amount', 'paid', 'save'] : ['amount', 'paid', 'what', 'save']);
+// From the planner (0.60.0): Who paid? first, and nothing to pick for what it was for.
+const logSteps = (x) => (x.plan ? ['who', 'amount', 'paid', 'save'] : x.stay ? ['amount', 'paid', 'save'] : ['amount', 'paid', 'what', 'save']);
 const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 const feastLogTitle = (io) => (io.st.fLog?.stay ? 'Paid for it' : 'Log Feast expense');
 function feastLogHtml(io) {
@@ -10465,6 +10633,16 @@ function feastLogHtml(io) {
   const back = n > 1 ? '<button class="btn2" data-act="fmStepBack">Back</button>' : `<button class="btn2" data-act="fmCancel">Cancel</button>`;
   const own = x.paidKey === 'own', over = !own && amt > Math.max(0, m.balance) + 0.004 ? fromCentsF(amt - Math.max(0, m.balance)) : 0;
   const env = x.paidKey?.startsWith('env:') ? m.envs.find((e) => 'env:' + e.id === x.paidKey) : null;
+  if (x.step === 'who') {
+    const ch = (v, label, sub) => `<button class="evrow" data-act="fmWho" data-v="${v}"><span class="what">${escF(label)}<div class="muted small" style="font-weight:400">${escF(sub)}</div></span>${chevF()}</button>`;
+    return `<main class="screen">${head}
+    <section class="card"><p style="margin:0 0 0.4rem;font-size:var(--text-lg)"><strong>${escF(io.places().find((r) => r.id === x.place)?.data.name || x.note || '')}</strong></p><p class="label">Who paid?</p>
+      ${m.ready ? ch('me', 'I paid', 'From your second tithe, or your own money') : ''}
+      ${ch('split', 'We split it', 'Saved in Shared costs, with who owes you')}
+      ${ch('gift', 'Someone else paid', 'Saved in Paid for you. It never touches your money.')}</section>
+    ${m.ready ? '' : '<p class="muted small">Start Tithes to log what you paid yourself.</p>'}
+    <button class="btn2" data-act="fmCancel">Cancel</button></main>`;
+  }
   if (x.step === 'amount') return `<main class="screen">${head}
     <section class="card stack"><p class="label" style="margin:0">How much?</p><div class="amount money" aria-live="polite">${escF(usdF(amt).replace(/^(\$[\d,]+)$/, '$1.00'))}</div>
       <div class="numpad">${PAD_KEYS.map((k) => `<button data-act="fmPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
@@ -10475,8 +10653,9 @@ function feastLogHtml(io) {
     ${back}</main>`;
   if (x.step === 'what') {
     const today = io.today(), mine = (k) => io.places().filter((r) => r.data.year === x.year && r.data.kind === k)
-      .sort((a, b) => (b.data.day === today) - (a.data.day === today) || a.data.name.localeCompare(b.data.name));
-    const chips = (k) => mine(k).map((r) => `<button class="chip" data-act="fmPlace" data-id="${escF(r.id)}" aria-pressed="${x.place === r.id}">${escF(r.data.name)}${r.data.day === today ? ' · planned today' : ''}</button>`).join('');
+      .sort((a, b) => planToday(b) - planToday(a) || a.data.name.localeCompare(b.data.name));
+    const planToday = (r) => r.data.day === today || fc.plannedOn(plansF(io), r.id, today); // the planner's days too (0.60.0)
+    const chips = (k) => mine(k).map((r) => `<button class="chip" data-act="fmPlace" data-id="${escF(r.id)}" aria-pressed="${x.place === r.id}">${escF(r.data.name)}${planToday(r) ? ' · planned today' : ''}</button>`).join('');
     const eat = chips('eat'), todo = chips('do');
     return `<main class="screen">${head}
     <section class="card stack"><p class="label" style="margin:0">What was it for?</p>
@@ -10489,7 +10668,7 @@ function feastLogHtml(io) {
   }
   // save
   const place = x.place ? io.places().find((r) => r.id === x.place) : null, cats = io.feastCats(x.year);
-  const forText = x.stay ? io.stays().find((r) => r.id === x.stay)?.data.name : place ? place.data.name : '';
+  const forText = x.stay ? io.stays().find((r) => r.id === x.stay)?.data.name : place ? place.data.name : x.plan ? x.note : '';
   return `<main class="screen">${head}
     <section class="card"><div class="kv"><span>How much</span><strong class="money">${escF(usdF(amt))}</strong></div>
       <div class="kv"><span>Paid with</span><span>${escF(pick?.label || '')}</span></div>
@@ -10595,7 +10774,7 @@ async function feastMoneyAct(act, d, io) {
     case 'fmNext': { const st2 = logSteps(x); x.step = st2[st2.indexOf(x.step) + 1] || 'save'; x.msg = ''; io.render(); return true; }
     case 'fmStepBack': { const st2 = logSteps(x), i = st2.indexOf(x.step); x.step = st2[Math.max(0, i - 1)]; x.msg = ''; io.render(); return true; }
     case 'fmCancel': { const b = x?.back || 'feastMoney'; s.fLog = null; io.go(b); return true; }
-    case 'fmPaid': x.paidKey = d.v; x.step = x.stay ? 'save' : 'what'; io.render(); return true;
+    case 'fmPaid': x.paidKey = d.v; x.step = x.stay || x.plan ? 'save' : 'what'; io.render(); return true;
     case 'fmPlace': { const r = io.places().find((e) => e.id === d.id); if (!r) return true; Object.assign(x, { place: r.id, kind: r.data.kind, isNew: false, catId: fc.catForPick(r.data.kind, io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true; }
     case 'fmNew': Object.assign(x, { place: null, kind: d.v === 'do' ? 'do' : 'eat', isNew: true, catId: fc.catForPick(d.v === 'do' ? 'do' : 'eat', io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true;
     case 'fmNone': Object.assign(x, { place: null, kind: 'none', isNew: false, catId: x.catId || fc.catForPick('none', io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true;
@@ -10611,7 +10790,7 @@ async function feastMoneyAct(act, d, io) {
         placeId = made = await io.save('feast_places', null, r.data);
       }
       const pf = fc.paidFields(x.paidKey);
-      const res = await io.addTitheExpense({ date: x.date, holyDayId: fc.feastHolyId(x.year), catId: x.catId, amount: x.pad, note: x.note, env: pf.env, place: placeId || null, stay: x.stay || null, paid: pf.paid, acct: pf.acct });
+      const res = await io.addTitheExpense({ date: x.date, holyDayId: fc.feastHolyId(x.year), catId: x.catId, amount: x.pad, note: x.note, env: pf.env, place: placeId || null, stay: x.stay || null, paid: pf.paid, acct: pf.acct, plan: x.plan || null });
       if (res.error) { if (made) await io.remove('feast_places', made); return err(res.error); }
       s.fLastPaid = x.paidKey; if (x.catId && pf.paid !== 'own') s.lastCat = x.catId;
       const m = io.money(x.year), cat = io.feastCats(x.year).find((c) => c.id === x.catId)?.name, place = placeId ? io.places().find((r) => r.id === placeId) : null;
@@ -10668,6 +10847,334 @@ async function feastMoneyAct(act, d, io) {
     }
   }
   return false;
+}
+
+// ---------- the daily planner (version 0.60.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md, session P1) ----------
+// The top card of the Feast page (‹ › through the days, one-tap jobs) and a page per day (filling it
+// in, with ‹ › and the days as chips). Open time, not appointments: nothing here goes on the calendar.
+// More from io:
+//   io.plans()             feast_plans records [{ id, data }]
+//   io.timeOff(year) → [iso]   her Feast time off days (Time off's holy-day Add)
+//   io.recipes() → [{ id, title }]   her recipe box, for Eat in
+// io.st: fCard ({ year, day }: the card's day), fDay (the day page's day), fPlanF (the plan form), fTripF (Leaving and Back home).
+const plansF = (io) => io.plans?.() || [];
+const tripF = (io, year) => fc.tripDays(year, fc.tripOf(io.trips(), year), io.stays(), io.timeOff?.(year) || []);
+const lookF = (io) => {
+  const rec = (list, id) => list.find((r) => r.id === id);
+  return { place: (id) => rec(io.places(), id)?.data.name || '', stay: (id) => rec(io.stays(), id)?.data.name || '',
+    friend: (id) => { const r = rec(io.friends(), id); return r ? (r.data.contactId && io.contactName(r.data.contactId)) || r.data.name : ''; },
+    recipe: (id) => (io.recipes?.() || []).find((x) => x.id === id)?.title || '' };
+};
+const dayShort = (iso) => shortDate(iso).slice(0, 9);
+// Heads for who's going on a plan: her, a family, a contact (kid or adult) or a name typed in.
+const planHeads = (io, who, year) => who.reduce((h, k) => { const x = headsF(io, k, year); return { adults: h.adults + x.adults, kids: h.kids + x.kids }; }, { adults: 0, kids: 0 });
+// "About $112 for 2 adults, 4 kids" (a place's prices), "About $20" (her own guess), or ''.
+function aboutF(io, p) {
+  if (p.at === 'place') { const r = io.places().find((x) => x.id === p.place), h = planHeads(io, p.who || [], p.year), c = r && fc.groupCost(r.data, h); return c ? `About ${usdF(c.total)} for ${famv.headsText(h)}` : ''; }
+  return p.cost != null && p.cost !== '' ? `About ${usdF(p.cost)}` : '';
+}
+const whoNamesF = (io, who) => (who || []).map((k) => (k === 'me' ? 'Me' : nameOfF(io, k))).join(', ');
+// Who's going chips: her, the families, her Feast people and friends going.
+function whoChoicesF(io, year, picked = []) {
+  const out = [{ key: 'me', name: 'Me' }, ...famv.familiesAZ(io.families?.() || []).map((f) => ({ key: 'f:' + f.id, name: f.data.name }))];
+  const add = (k) => { if (k && !out.some((x) => x.key === k)) out.push({ key: k, name: nameOfF(io, k) }); };
+  for (const k of fc.feastPeople(io.trips(), year)) add(k);
+  for (const r of io.friends().filter((x) => x.data.year === year && x.data.contactId)) add(r.data.contactId);
+  for (const k of picked) add(k);
+  return out;
+}
+// The paid line under a plan: "Spent $64 · planned about $112", "Split · $96", "Jen paid".
+function paidLineF(io, r, m) {
+  const x = fc.planPaid(r, m.expenses, io.shared(), io.gifts()), out = [];
+  if (x.spent) out.push(`${x.split ? 'Split' : 'Spent'} ${usdF(x.spent)}`);
+  for (const g of x.gifts) out.push(`${nameOfF(io, g.data.key, g.data.name)} paid`);
+  const about = aboutF(io, { ...r.data, year: r.data.year });
+  if (out.length && x.spent && about) out[0] += ` · planned ${about.charAt(0).toLowerCase() + about.slice(1).replace(/ for .*/, '')}`;
+  return out.join(' · ');
+}
+// The card's lines and the day page's rows read alike: "Breakfast · Waffle House", "Family dance".
+const planWhat = (io, p) => { const s = fc.slotOf(p.slot), l = fc.planLabel(p, lookF(io)); return s.meal ? `${s.name} · ${l}` : l; };
+const startF = (p) => (p.time ? formatTime(p.time) + (p.until ? `–${formatTime(p.until)}` : '') : '');
+
+function plannerCardHtml(io, cx) {
+  const t = tripF(io, cx.year);
+  if (!t) return '';
+  const plans = plansF(io).filter((r) => r.data.year === cx.year), s = io.st, m = io.money(cx.year);
+  const day = s.fCard?.year === cx.year && t.days.includes(s.fCard.day) ? s.fCard.day : fc.cardDay(t, plans, cx.today);
+  const i = t.days.indexOf(day), on = fc.plansInOrder(plans, day), feastDay = fc.isFeastDay(t.feast, day);
+  const open = fc.MEALS.filter((mm) => !on.some((r) => r.data.slot === mm)).map((mm) => ({ open: mm, at: fc.slotOf(mm).at }));
+  const items = [...on.map((r) => ({ r, at: r.data.time || fc.slotOf(r.data.slot).at })), ...open].sort((a, b) => a.at.localeCompare(b.at) || (a.open ? 1 : -1));
+  const line = (x) => x.open
+    ? `<div class="kv" style="align-items:center;gap:0.5rem"><span>${escF(fc.slotOf(x.open).name)} · <span class="muted">open</span></span>${cx.canEdit ? `<button class="btn2" data-act="fPlanNew" data-d="${day}" data-slot="${x.open}">Pick a place</button>` : ''}</div>`
+    : `<button class="kv" data-act="fDayOpen" data-d="${day}" style="width:100%;align-items:center;gap:0.5rem;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;text-align:left;cursor:pointer"><span>${x.r.data.time ? `<span class="muted small">${escF(startF(x.r.data))}</span><br>` : ''}${escF(planWhat(io, x.r.data))}</span>${chevF()}</button>`;
+  const spent = m.ready ? fc.daySpent(m.expenses, cx.year, day) : 0, budget = m.ready && day === cx.today ? fc.dayBudget(m.plan.feast, m.counted, cx.year, cx.today) : null;
+  const money = budget ? `Spent today ${usdF(spent)} · ${budget.over ? `${usdF(fromCentsF(budget.spent - budget.perDay))} past today’s budget` : `${usdF(budget.left)} left for today`}` : spent ? `Spent ${day === cx.today ? 'today' : 'this day'} ${usdF(spent)}` : '';
+  const hint = cx.canEdit ? [t.hint.leave ? `<p class="note small" style="margin:0">Your hotel’s check-in is ${escF(dayShort(t.hint.leave))}. <button class="link" style="min-height:0;padding:0" data-act="fTripUse" data-k="leave">Start then?</button></p>` : '',
+    t.hint.home ? `<p class="note small" style="margin:0">Your hotel’s check-out is ${escF(dayShort(t.hint.home))}. <button class="link" style="min-height:0;padding:0" data-act="fTripUse" data-k="home">End then?</button></p>` : ''].join('') : '';
+  return `<section class="card stack" id="planner"><p class="label" style="margin:0">Your Feast days</p>
+    <p class="muted small" style="margin:0">${escF(fc.leaveText(t))}${cx.canEdit ? ` · <button class="link" style="min-height:0;padding:0" data-act="fTrip">Change</button>` : ''}</p>${hint}
+    <div class="monthnav">
+      <button class="btn2" data-act="fCardDay" data-v="-1" aria-label="The day before" ${i > 0 ? '' : 'disabled'}>${icon('back')}</button>
+      <span style="text-align:center;flex:1"><strong>${escF(day === cx.today ? `Today · ${dayShort(day)}` : dayShort(day))}</strong><br><span class="muted small">${escF(fc.dayKind(t.feast, day))}</span></span>
+      <button class="btn2" data-act="fCardDay" data-v="1" aria-label="The day after" ${i < t.days.length - 1 ? '' : 'disabled'}>${icon('chevron')}</button></div>
+    <div>${items.map(line).join('')}</div>
+    ${money ? `<p class="small" style="margin:0${budget?.over ? ';color:var(--amber)' : ''}">${escF(money)}</p>` : ''}
+    <button class="btn main" data-act="fDayOpen" data-d="${day}">${cx.canEdit ? 'Plan this day' : 'Open this day'}</button>
+    <p class="muted small" style="margin:0">${escF(fc.summaryText(fc.planSummary(plans, t.days)))}${feastDay ? '' : ''}</p></section>`;
+}
+
+// ---- a day's page ----
+const feastDayTitle = () => 'Your Feast days';
+function feastDayHtml(io) {
+  const cx = feastCx(io), t = tripF(io, cx.year), s = io.st;
+  if (!t) return '<main class="screen"><section class="card"><p style="margin:0">That Feast isn’t on the calendar.</p></section></main>';
+  const day = t.days.includes(s.fDay) ? s.fDay : t.days[0], i = t.days.indexOf(day), plans = plansF(io).filter((r) => r.data.year === cx.year), m = io.money(cx.year);
+  const on = fc.plansOn(plans, day), feastDay = fc.isFeastDay(t.feast, day), canLog = cx.canEdit && fc.canLogFeast(cx.year, cx.today);
+  const chips = t.days.map((d) => `<button class="chip" data-act="fDayGo" data-d="${d}" aria-pressed="${d === day}"${fc.isFeastDay(t.feast, d) ? '' : ' style="opacity:0.7"'}>${escF(`${fc.FEAST_WEEKDAYS[weekdayF(d)]} ${Number(d.slice(8, 10))}`)}</button>`).join('');
+  const waiting = cx.canEdit ? fc.waitingOn(io.places(), plans, cx.year, day) : [];
+  const wait = waiting.map((r) => `<section class="card note stack" style="margin-top:0"><span>Planned for this day: <strong>${escF(r.data.name)}</strong></span>
+      <div class="chips">${r.data.kind === 'eat' ? fc.MEALS.map((mm) => `<button class="chip" data-act="fWaitPut" data-id="${escF(r.id)}" data-slot="${mm}">${escF(fc.slotOf(mm).name)}</button>`).join('') : `<button class="chip" data-act="fWaitPut" data-id="${escF(r.id)}" data-slot="other">Add it</button>`}
+      <button class="chip" data-act="fWaitNo" data-id="${escF(r.id)}">Not this day</button></div></section>`).join('');
+  const row = (r) => { const p = r.data, sub = [startF(p) && fc.timeText(p), whoNamesF(io, p.who), aboutF(io, p), p.where].filter(Boolean).join(' · '), paid = m.ready || io.gifts().length ? paidLineF(io, r, m) : '';
+    return `<div class="stack" style="gap:0.3rem;padding:0.5rem 0;border-top:1px solid var(--line)">
+      <button ${plainBtn} data-act="fPlanOpen" data-id="${escF(r.id)}"><strong>${escF(fc.planLabel(p, lookF(io)))}</strong>${sub ? `<div class="muted small" style="font-weight:400">${escF(sub)}</div>` : ''}${p.note ? `<div class="small" style="font-weight:400">${escF(p.note)}</div>` : ''}${paid ? `<div class="small" style="font-weight:400"><strong>${escF(paid)}</strong></div>` : ''}</button>
+      ${canLog ? `<button class="btn2" data-act="fPlanPay" data-id="${escF(r.id)}" style="align-self:flex-start">${icon('money', 20)} Log expense</button>` : ''}</div>`; };
+  const part = (sl) => { const list = on.filter((r) => r.data.slot === sl.id), word = sl.id === 'church' ? 'a church activity' : sl.id === 'other' ? 'something to do' : sl.name.toLowerCase();
+    const add = cx.canEdit && (!sl.meal || !list.length) ? `<button class="btn2" data-act="fPlanNew" data-d="${day}" data-slot="${sl.id}" aria-label="Add ${escF(word)}">${icon('plus', 20)} Add</button>` : '';
+    return `<section class="card"><div class="kv" style="align-items:center;border:0;padding:0 0 0.3rem"><span class="label" style="margin:0">${escF(sl.name)}</span>${add}</div>
+      ${list.length ? list.map(row).join('') : `<p class="muted" style="margin:0">${escF(cx.canEdit ? `Would you like to plan ${word}?` : 'Nothing planned.')}</p>`}</section>`; };
+  const spent = m.ready ? fc.daySpent(m.expenses, cx.year, day) : 0, budget = m.ready && day === cx.today ? fc.dayBudget(m.plan.feast, m.counted, cx.year, cx.today) : null;
+  return `<main class="screen">
+    <section class="card stack"><div class="monthnav">
+      <button class="btn2" data-act="fDayGo" data-d="${t.days[i - 1] || ''}" aria-label="The day before" ${i > 0 ? '' : 'disabled'}>${icon('back')}</button>
+      <span style="text-align:center;flex:1"><strong style="font-size:var(--text-lg)">${escF(dayShort(day))}</strong><br><span class="muted">${escF(fc.dayKind(t.feast, day))}</span></span>
+      <button class="btn2" data-act="fDayGo" data-d="${t.days[i + 1] || ''}" aria-label="The day after" ${i < t.days.length - 1 ? '' : 'disabled'}>${icon('chevron')}</button></div>
+      <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;padding-bottom:0.2rem">${chips}</div></section>
+    ${wait}
+    ${fc.PLAN_SLOTS.filter((sl) => sl.id !== 'church' || feastDay).map(part).join('')}
+    ${spent || budget ? `<section class="card"><div class="kv" style="border:0;padding:0"><span>Spent ${day === cx.today ? 'today' : 'this day'}</span><span class="money">${escF(usdF(spent))}</span></div>
+      ${budget ? `<p class="small" style="margin:0.3rem 0 0${budget.over ? ';color:var(--amber)' : ''}">Food and Entertainment today: ${escF(usdF(budget.spent))}${budget.over ? `, ${escF(usdF(fromCentsF(budget.spent - budget.perDay)))} past it` : ` · ${escF(usdF(budget.left))} left for today`}</p>` : ''}</section>` : ''}
+    <button class="btn2" data-act="fBack">Back to the Feast</button></main>`;
+}
+const weekdayF = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
+
+// ---- a plan's form ----
+const planEditTitle = (io) => (io.st.fPlanF?.id ? 'Change the plan' : `Plan ${fc.slotOf(io.st.fPlanF?.slot).meal ? fc.slotOf(io.st.fPlanF?.slot).name.toLowerCase() : 'an activity'}`);
+function planEditHtml(io) {
+  const s = io.st, p = s.fPlanF;
+  if (!p) return '<main class="screen"></main>';
+  const t = tripF(io, p.year), sl = fc.slotOf(p.slot), plans = plansF(io), kind = sl.meal ? 'eat' : 'do';
+  const ch = (act, v, on, label, extra = '') => `<button class="chip" data-act="${act}" data-v="${escF(v)}" aria-pressed="${!!on}"${extra}>${escF(label)}</button>`;
+  const days = t ? t.days.map((d) => ch('fpDay', d, p.date === d, `${fc.FEAST_WEEKDAYS[weekdayF(d)]} ${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`)).join('') : '';
+  const slots = fc.PLAN_SLOTS.filter((x) => x.id !== 'church' || (t && fc.isFeastDay(t.feast, p.date))).map((x) => ch('fpSlot', x.id, p.slot === x.id, x.name)).join('');
+  let where = '';
+  if (p.slot === 'church') {
+    const names = fc.churchNames(plans.filter((r) => r.id !== p.id), p.year);
+    where = `${fieldF('What', 'pWords', p.words, ' placeholder="For example Family dance" maxlength="80"')}
+      ${names.length ? `<div class="chips">${names.map((n) => ch('fpWord', n, String(p.words).toLowerCase() === n.toLowerCase(), n)).join('')}</div>` : ''}
+      ${fieldF('Where (optional)', 'pWhere', p.where, ' placeholder="For example The convention center" maxlength="120"')}
+      ${t ? `<div><span class="label">Also on (optional)</span><div class="chips">${t.days.filter((d) => d !== p.date && fc.isFeastDay(t.feast, d)).map((d) => ch('fpAlso', d, (p.also || []).includes(d), `${fc.FEAST_WEEKDAYS[weekdayF(d)]} ${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`)).join('')}</div>${p.id ? '' : '<span class="muted small">Adds it on each day you pick, at the same time.</span>'}</div>` : ''}`;
+  } else {
+    const fits = fc.placesFor(io.places(), plans, p.year, kind, p.slot, p.date);
+    const placeChips = fits.map(({ r, why }) => ch('fpPlace', r.id, p.at === 'place' && p.place === r.id, why ? `${r.data.name} · ${why}` : r.data.name)).join('');
+    const stays = sl.meal ? fc.staysOf(io.stays(), p.year).map((r) => ch('fpStay', r.id, p.at === 'stay' && p.stay === r.id, `At ${r.data.name}`)).join('') : '';
+    const friends = fc.friendsOf(io.friends(), p.year, io.contactName), fl = friends.mine.concat(friends.others.flatMap((g) => g.list));
+    const friendChips = fl.map((r) => ch('fpFriend', r.id, p.at === 'friend' && p.friend === r.id, `With ${r.who}`)).join('');
+    const recipes = (io.recipes?.() || []).slice().sort((a, b) => a.title.localeCompare(b.title)).slice(0, 12);
+    where = `${fits.length ? `<div><span class="label">${sl.meal ? 'Your places to eat' : 'Your things to do'}</span><div class="chips">${placeChips}</div></div>` : `<p class="muted small" style="margin:0">${sl.meal ? 'No places to eat on your list yet.' : 'No things to do on your list yet.'}</p>`}
+      ${stays || (sl.meal ? ch('fpIn', '1', p.at === 'in', 'Eat in') : '') || friendChips ? `<div class="chips">${stays}${sl.meal ? ch('fpIn', '1', p.at === 'in', 'Eat in') : ''}${friendChips}</div>` : ''}
+      ${p.at === 'in' && recipes.length ? `<div><span class="label">From your recipe box (optional)</span><div class="chips">${recipes.map((r) => ch('fpRecipe', r.id, p.recipe === r.id, r.title)).join('')}</div></div>` : ''}
+      ${p.at === 'new' ? `<div class="stack">${fieldF(sl.meal ? 'The new place' : 'The new thing to do', 'pNewName', p.newName, ` placeholder="${sl.meal ? 'For example Waffle House' : 'For example Dino Mini Golf'}" maxlength="80"`)}
+        ${fieldF(sl.meal ? 'Cuisine (optional)' : 'Category (optional)', 'pNewCat', p.newCat, ' maxlength="40"')}<span class="muted small">It’s added to your ${sl.meal ? 'Places to eat' : 'Things to do'}.</span></div>`
+        : `<button class="btn2" data-act="fpNew">${icon('plus', 20)} ${sl.meal ? 'A new place to eat' : 'A new thing to do'}</button>`}
+      ${fieldF(p.at === 'in' ? 'What you’re making (optional)' : p.at === 'friend' ? 'Where (optional)' : sl.meal ? 'Or type where' : 'Or type it', 'pWords', p.words, ` placeholder="${sl.meal ? 'For example Picnic on the beach' : 'For example Pool time'}" maxlength="80"`)}`;
+  }
+  const about = p.at === 'place' ? aboutF(io, p) : '';
+  const who = whoChoicesF(io, p.year, p.who).map((x) => ch('fpWho', x.key, p.who.includes(x.key), x.name)).join('');
+  return `<main class="screen">
+    <section class="card stack"><div><span class="label">Which day?</span><div class="chips">${days}</div></div>
+      <div><span class="label">What part of the day?</span><div class="chips">${slots}</div></div></section>
+    <section class="card stack"><p class="label" style="margin:0">${p.slot === 'church' ? 'Church activity' : sl.meal ? 'Where?' : 'What?'}</p>${where}</section>
+    <section class="card stack">
+      <div class="pair"><label class="stack"><span class="label">Time (optional)</span><input class="input" type="time" data-ff="pTime" value="${escF(p.time)}"></label>
+        <label class="stack"><span class="label">Until (optional)</span><input class="input" type="time" data-ff="pUntil" value="${escF(p.until)}"${p.time ? '' : ' disabled'}></label></div>
+      <span class="muted small">A time, or a block like 1:00 to 4:00. It stays here, never on your calendar.</span>
+      <div><span class="label">Who’s going</span><div class="chips">${who}</div></div>
+      ${p.at === 'place' ? (about ? `<p style="margin:0">${escF(about)}</p>` : '') : fieldF('About how much? (optional)', 'pCost', p.cost, ' inputmode="decimal" placeholder="For example 20"')}
+      ${noteF(p.note)}
+      ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fpSave">Save</button>
+    <button class="btn2" data-act="fpCancel">Cancel</button>
+    ${p.id ? '<button class="btn2" data-act="fpRemove">Remove</button>' : ''}</main>`;
+}
+
+// ---- Leaving home and Back home ----
+function tripEditHtml(io) {
+  const s = io.st, x = s.fTripF;
+  if (!x) return '<main class="screen"></main>';
+  const t = tripF(io, x.year), f = t?.feast;
+  return `<main class="screen">
+    <section class="card stack">
+      <label class="stack"><span class="label">Leaving home</span><input class="input" type="date" data-ff="tLeave" value="${escF(x.leave)}"${f ? ` min="${addDayF(f.start, -14)}" max="${addDayF(f.end, 14)}"` : ''}></label>
+      <label class="stack"><span class="label">Back home</span><input class="input" type="date" data-ff="tHome" value="${escF(x.home)}"${f ? ` min="${addDayF(f.start, -14)}" max="${addDayF(f.end, 14)}"` : ''}></label>
+      <span class="muted small">Travel days get meals and activities, like the Feast days.</span>
+      ${msgF(s.fMsg)}</section>
+    <button class="btn main" data-act="fTripSave">Save</button>
+    ${t && (t.leave !== t.auto.leave || t.home !== t.auto.home) ? `<button class="btn2" data-act="fTripAuto">Use ${escF(dayShort(t.auto.leave))} to ${escF(dayShort(t.auto.home))}</button>` : ''}
+    <button class="btn2" data-act="fBack">Cancel</button></main>`;
+}
+
+// ---- the planner's taps ----
+const plannerTapNames = ['fCardDay', 'fDayOpen', 'fDayGo', 'fTrip', 'fTripUse', 'fTripSave', 'fTripAuto', 'fPlanNew', 'fPlanOpen', 'fpDay', 'fpSlot', 'fpPlace', 'fpStay', 'fpIn', 'fpFriend', 'fpRecipe', 'fpNew', 'fpWord', 'fpAlso', 'fpWho', 'fpSave', 'fpCancel', 'fpRemove', 'fWaitPut', 'fWaitNo', 'fPlanPay', 'fmWho', 'fDayBack'];
+const plannerEditTaps = ['fTrip', 'fTripUse', 'fTripSave', 'fTripAuto', 'fPlanNew', 'fPlanOpen', 'fpSave', 'fpRemove', 'fWaitPut', 'fWaitNo', 'fPlanPay', 'fmWho'];
+const blankPlan = (io, year, date, slot) => {
+  const going = fc.goingOf(fc.tripOf(io.trips(), year), io.families?.() || []).map((k) => (k === 'me' ? 'me' : 'f:' + k));
+  return { id: null, year, date, slot, at: '', place: '', stay: '', friend: '', recipe: '', words: '', where: '', time: '', until: '', who: going.length ? going : ['me'], cost: '', note: '', newName: '', newCat: '', also: [] };
+};
+function plannerInput(e, io) {
+  const t = e.target, k = t.dataset?.ff, s = io.st;
+  if (s.fTripF && (k === 'tLeave' || k === 'tHome')) { s.fTripF[k === 'tLeave' ? 'leave' : 'home'] = t.value; return true; }
+  const p = s.fPlanF;
+  if (!p || !['pWords', 'pWhere', 'pTime', 'pUntil', 'pCost', 'pNewName', 'pNewCat', 'note'].includes(k) || s.screen !== 'feastPlanEdit') return false;
+  if (k === 'pWords') { p.words = t.value; if (t.value.trim() && p.slot !== 'church' && !['in', 'friend'].includes(p.at)) { p.at = 'words'; p.place = ''; p.stay = ''; } return true; }
+  if (k === 'pTime') { p.time = t.value; const u = globalThis.document?.querySelector('[data-ff="pUntil"]'); if (u) u.disabled = !t.value; return true; }
+  p[{ pWhere: 'where', pUntil: 'until', pCost: 'cost', pNewName: 'newName', pNewCat: 'newCat', note: 'note' }[k]] = t.value;
+  return true;
+}
+async function plannerAct(act, d, io) {
+  const s = io.st, year = () => s.feastYear || fc.feastYearNow(io.today()), p = s.fPlanF, msg = (m) => { s.fMsg = m; io.render(); return true; };
+  switch (act) {
+    case 'fCardDay': {
+      const y = year(), t = tripF(io, y), plans = plansF(io).filter((r) => r.data.year === y);
+      const cur = s.fCard?.year === y && t.days.includes(s.fCard.day) ? s.fCard.day : fc.cardDay(t, plans, io.today()), i = t.days.indexOf(cur) + Number(d.v);
+      s.fCard = { year: y, day: t.days[Math.max(0, Math.min(t.days.length - 1, i))] }; io.render(); return true;
+    }
+    case 'fDayOpen': if (d.y) s.feastYear = Number(d.y); s.fDay = d.d; s.fCard = { year: year(), day: d.d }; s.fMsg = ''; io.go('feastDay'); return true;
+    case 'fDayBack': s.fShared = null; s.fGift = null; s.fMsg = ''; io.go('feastDay'); return true;
+    case 'fDayGo': if (!d.d) return true; s.fDay = d.d; s.fCard = { year: year(), day: d.d }; io.render(); return true;
+    case 'fTrip': { const t = tripF(io, year()); s.fTripF = { year: year(), leave: t.leave, home: t.home }; s.fMsg = ''; io.go('feastTripEdit'); return true; }
+    case 'fTripSave': case 'fTripAuto': case 'fTripUse': {
+      const y = act === 'fTripSave' ? s.fTripF.year : year(), t = tripF(io, y), trip = fc.tripOf(io.trips(), y);
+      let leave = '', home = '';
+      if (act === 'fTripSave') { const r = fc.cleanTripDays(s.fTripF, y); if (r.error) return msg(r.error); leave = r.leave === t.auto.leave ? '' : r.leave; home = r.home === t.auto.home ? '' : r.home; }
+      if (act === 'fTripUse') { leave = d.k === 'leave' ? '' : trip?.data.leave || ''; home = d.k === 'home' ? '' : trip?.data.home || ''; }
+      const was = trip?.data;
+      await io.save('feast_trips', fc.feastTripId(y), { ...(was || { site: '' }), year: y, leave, home });
+      const now = tripF(io, y);
+      s.fTripF = null; s.fMsg = '';
+      if (act === 'fTripUse') io.render(); else io.go('feast');
+      io.undo(fc.leaveText(now) + '.', async () => { await io.save('feast_trips', fc.feastTripId(y), was || { year: y, site: '' }); io.render(); });
+      return true;
+    }
+    case 'fPlanNew': {
+      const y = year(), t = tripF(io, y), date = t.days.includes(d.d) ? d.d : t.days.includes(s.fDay) ? s.fDay : t.days[0];
+      s.fPlanF = blankPlan(io, y, date, d.slot || 'dinner');
+      if (d.place) { const r = io.places().find((x) => x.id === d.place); if (r) Object.assign(s.fPlanF, { at: 'place', place: r.id, slot: r.data.kind === 'do' ? 'other' : s.fPlanF.slot }); }
+      s.fPlanBack = d.place ? 'feastPlace' : s.screen === 'feast' ? 'feast' : 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true;
+    }
+    case 'fPlanOpen': { const r = plansF(io).find((x) => x.id === d.id); if (!r) return true; s.fPlanF = { ...blankPlan(io, r.data.year, r.data.date, r.data.slot), ...r.data, id: r.id, cost: r.data.cost ?? '', who: [...(r.data.who || [])], also: [] }; s.fPlanBack = 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true; }
+    case 'fpDay': p.date = d.v; if (p.slot === 'church') { const t = tripF(io, p.year); if (!fc.isFeastDay(t.feast, d.v)) p.slot = 'other'; } p.also = (p.also || []).filter((x) => x !== d.v); io.render(); return true;
+    case 'fpSlot': { const wasMeal = fc.slotOf(p.slot).meal, meal = fc.slotOf(d.v).meal; p.slot = d.v; if (wasMeal !== meal || d.v === 'church') Object.assign(p, { at: d.v === 'church' ? 'words' : '', place: '', stay: '', friend: '', recipe: '' }); io.render(); return true; }
+    case 'fpPlace': Object.assign(p, p.at === 'place' && p.place === d.v ? { at: '', place: '' } : { at: 'place', place: d.v, stay: '', friend: '', words: '' }); io.render(); return true;
+    case 'fpStay': Object.assign(p, p.at === 'stay' && p.stay === d.v ? { at: '', stay: '' } : { at: 'stay', stay: d.v, place: '', friend: '', words: '' }); io.render(); return true;
+    case 'fpIn': Object.assign(p, p.at === 'in' ? { at: '', recipe: '' } : { at: 'in', place: '', stay: '', friend: '' }); io.render(); return true;
+    case 'fpFriend': Object.assign(p, p.at === 'friend' && p.friend === d.v ? { at: '', friend: '' } : { at: 'friend', friend: d.v, place: '', stay: '' }); io.render(); return true;
+    case 'fpRecipe': p.recipe = p.recipe === d.v ? '' : d.v; io.render(); return true;
+    case 'fpNew': Object.assign(p, { at: 'new', place: '', stay: '', friend: '' }); io.render(); globalThis.document?.querySelector('[data-ff="pNewName"]')?.focus(); return true;
+    case 'fpWord': p.words = String(p.words).toLowerCase() === d.v.toLowerCase() ? '' : d.v; p.at = 'words'; io.render(); return true;
+    case 'fpAlso': p.also = (p.also || []).includes(d.v) ? p.also.filter((x) => x !== d.v) : [...(p.also || []), d.v]; io.render(); return true;
+    case 'fpWho': p.who = p.who.includes(d.v) ? p.who.filter((k) => k !== d.v) : [...p.who, d.v]; io.render(); return true;
+    case 'fpCancel': { const b = s.fPlanBack || 'feastDay'; if (b === 'feastDay') s.fDay = p?.date || s.fDay; s.fPlanF = null; s.fMsg = ''; io.go(b); return true; }
+    case 'fpSave': {
+      const t = tripF(io, p.year);
+      let made = null, form = { ...p };
+      if (p.at === 'new') {
+        const r = fc.cleanPlace({ kind: fc.planKind(p), name: p.newName, cat: p.newCat }, p.year, io.today());
+        if (r.error) return msg(r.error);
+        form = { ...p, at: 'place', place: 'new' };
+      }
+      if (p.slot === 'church') form.at = 'words';
+      const r = fc.cleanPlan(form, p.year, t.days);
+      if (r.error) return msg(r.error);
+      if (p.at === 'new') { made = await io.save('feast_places', null, fc.cleanPlace({ kind: fc.planKind(p), name: p.newName, cat: p.newCat }, p.year, io.today()).data); r.data.place = made; }
+      const was = p.id && plansF(io).find((x) => x.id === p.id), id = await io.save('feast_plans', p.id, r.data), more = [];
+      if (!p.id && p.slot === 'church') for (const dd of (p.also || []).filter((x) => t.days.includes(x))) more.push(await io.save('feast_plans', null, { ...r.data, date: dd }));
+      // A place picked the older way for this day is in a meal now: its one-day pick is done with.
+      const pl = r.data.at === 'place' && io.places().find((x) => x.id === r.data.place), oldDay = pl && pl.data.day === r.data.date ? pl.data : null;
+      if (oldDay) await io.save('feast_places', pl.id, { ...oldDay, day: '' });
+      const b = s.fPlanBack || 'feastDay'; s.fDay = r.data.date; s.fCard = { year: p.year, day: r.data.date }; s.fPlanF = null; s.fMsg = ''; io.go(b);
+      const label = fc.planLabel(r.data, lookF(io)), what = fc.slotOf(r.data.slot).meal ? `${fc.slotOf(r.data.slot).name}: ${label}` : label;
+      io.undo(`${what}, ${dayShort(r.data.date)}${more.length ? ` and ${more.length} more day${more.length > 1 ? 's' : ''}` : ''}.`, async () => {
+        if (was) await io.save('feast_plans', was.id, was.data); else await io.remove('feast_plans', id);
+        for (const x of more) await io.remove('feast_plans', x);
+        if (made) await io.remove('feast_places', made);
+        if (oldDay) await io.save('feast_places', pl.id, oldDay);
+        io.render();
+      });
+      return true;
+    }
+    case 'fpRemove': {
+      const was = p?.id && plansF(io).find((x) => x.id === p.id);
+      if (!was) return true;
+      await io.remove('feast_plans', was.id);
+      s.fDay = was.data.date; s.fPlanF = null; io.go('feastDay');
+      io.undo(`Removed ${fc.planLabel(was.data, lookF(io))}.`, async () => { await io.save('feast_plans', was.id, was.data); io.render(); });
+      return true;
+    }
+    case 'fWaitPut': {
+      const r = io.places().find((x) => x.id === d.id), y = year();
+      if (!r) return true;
+      const plan = { ...blankPlan(io, y, r.data.day, d.slot), at: 'place', place: r.id }, ok = fc.cleanPlan(plan, y, tripF(io, y).days);
+      if (ok.error) return msg(ok.error);
+      const id = await io.save('feast_plans', null, ok.data), was = r.data;
+      await io.save('feast_places', r.id, { ...was, day: '' });
+      io.undo(`${fc.slotOf(d.slot).meal ? fc.slotOf(d.slot).name + ': ' : ''}${was.name}.`, async () => { await io.remove('feast_plans', id); await io.save('feast_places', r.id, was); io.render(); });
+      io.render(); return true;
+    }
+    case 'fWaitNo': {
+      const r = io.places().find((x) => x.id === d.id);
+      if (!r) return true;
+      const was = r.data; await io.save('feast_places', r.id, { ...was, day: '' });
+      io.undo(`${was.name}: not this day.`, async () => { await io.save('feast_places', r.id, was); io.render(); });
+      io.render(); return true;
+    }
+    // Log expense from a plan: Who paid? first, then Log Feast expense with the place, day and category filled in.
+    case 'fPlanPay': {
+      const r = plansF(io).find((x) => x.id === d.id);
+      if (!r) return true;
+      const pd = r.data, y = pd.year, m = io.money(y), keys = fc.paidChoices(m.accounts, m.envs).map((c) => c.key), today = io.today();
+      const pl = pd.at === 'place' ? io.places().find((x) => x.id === pd.place) : null;
+      s.fLog = { year: y, step: 'who', pad: '', paidKey: keys.includes(s.fLastPaid) ? s.fLastPaid : keys[0], kind: pl ? pl.data.kind : 'none', place: pl ? pl.id : null, isNew: false, newName: '', newCat: '', stay: null,
+        catId: fc.catForPick(fc.planKind(pd), io.feastCats(y), s.lastCat), date: pd.date <= today ? pd.date : today, note: pl ? '' : fc.planLabel(pd, lookF(io)).slice(0, 120), back: 'feastDay', msg: '', plan: r.id };
+      s.fDay = pd.date; io.go('feastLog'); return true;
+    }
+    case 'fmWho': {
+      const x = s.fLog, r = x && plansF(io).find((q) => q.id === x.plan);
+      if (!r) return true;
+      if (d.v === 'me') { x.step = 'amount'; io.render(); return true; }
+      const pd = r.data, what = `${fc.slotOf(pd.slot).meal ? fc.slotOf(pd.slot).name + ' at ' : ''}${fc.planLabel(pd, lookF(io)).replace(/^At /, '')}`.slice(0, 80);
+      if (d.v === 'split') {
+        const people = (pd.who || []).filter((k) => k !== 'me').map((k) => ({ key: k, who: fc.keyWho(k), name: nameOfF(io, k) }));
+        s.fShared = { id: null, year: pd.year, what, amount: '', paidOn: x.date, people, me: true, split: 'even', kidShare: 1, amounts: {}, tithe: false, catId: x.catId, env: '', titheExpense: null, plan: r.id, place: x.place, back: 'feastDay' };
+        s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; s.fLog = null; io.go('feastSharedEdit'); return true;
+      }
+      const first = (pd.who || []).find((k) => k !== 'me') || fc.feastPeople(io.trips(), pd.year)[0] || '';
+      s.fGift = { id: null, year: pd.year, key: first, who: first && fc.keyWho(first), name: first ? nameOfF(io, first) : '', what, amount: '', on: x.date, note: '', finding: false, plan: r.id, back: 'feastDay' };
+      s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; s.fLog = null; io.go('feastGift'); return true;
+    }
+  }
+  return false;
+}
+// A place's page: the days the planner has it, and Plan it (0.60.0). Its older one-day pick shows until it's in a meal.
+function plannedHereF(io, d) {
+  if (!d.id) return '';
+  const list = plansF(io).filter((r) => r.data.at === 'place' && r.data.place === d.id).sort((a, b) => a.data.date.localeCompare(b.data.date));
+  const old = d.day && !fc.plannedOn(plansF(io), d.id, d.day) ? d.day : '';
+  return `<div class="stack"><span class="label">Planned</span>
+    ${list.map((r) => `<button class="evrow" data-act="fDayOpen" data-y="${d.year}" data-d="${r.data.date}"><span class="what">${escF(dayShort(r.data.date))} · ${escF(fc.slotOf(r.data.slot).name)}${r.data.time ? `<div class="muted small" style="font-weight:400">${escF(fc.timeText(r.data))}</div>` : ''}</span>${chevF()}</button>`).join('')}
+    ${old ? `<button class="evrow" data-act="fDayOpen" data-y="${d.year}" data-d="${old}"><span class="what">${escF(dayShort(old))}<div class="muted small" style="font-weight:400">Picked for this day. Open it to put it in a meal.</div></span>${chevF()}</button>` : ''}
+    ${!list.length && !old ? '<span class="muted small">Not on a day yet.</span>' : ''}
+    ${io.canEdit() ? `<button class="btn2" data-act="fPlanNew" data-place="${escF(d.id)}" data-d="${escF(old || '')}" data-slot="${d.kind === 'do' ? 'other' : 'dinner'}">${icon('plus', 20)} Plan it</button>` : ''}</div>`;
 }
 
 // ---- js/screens/contactview.js ----
@@ -11795,7 +12302,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -12073,20 +12580,33 @@ Object.assign(st, {
   feastShared: [{ id: 'fsh1', data: { year: 2026, what: 'Hampton Inn, 9 nights', amount: 1240, paidOn: '2026-09-20', even: true, titheExpense: null,
     shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'c:Jen', who: 'c:Jen', name: 'Jen', amount: 413.33 }, { key: 'c:Ashley', who: 'c:Ashley', name: 'Ashley', amount: 413.33 }] } }],
   feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'c:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
+  // The daily planner (0.60.0): the first days of 2027 partly planned (Mon 10/18 is day 3, the banner's See it at the Feast), and a church activity from 2026.
+  feastPlans: [
+    { id: 'pl1', data: { year: 2027, date: '2027-10-16', slot: 'breakfast', at: 'stay', place: '', stay: 'fs2', friend: '', recipe: '', words: '', time: '08:00', until: '', who: ['me'], cost: null, where: '', note: '' } },
+    { id: 'pl2', data: { year: 2027, date: '2027-10-17', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Family dance', time: '19:00', until: '21:00', who: ['me'], cost: null, where: 'Convention center', note: '' } },
+    { id: 'pl3', data: { year: 2027, date: '2027-10-17', slot: 'other', at: 'place', place: 'fp7', stay: '', friend: '', recipe: '', words: '', time: '13:00', until: '15:00', who: ['me', 'c:Jen'], cost: null, where: '', note: '' } },
+    { id: 'pl4', data: { year: 2027, date: '2027-10-18', slot: 'breakfast', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Waffle House', time: '', until: '', who: ['me'], cost: 15, where: '', note: '' } },
+    { id: 'pl5', data: { year: 2027, date: '2027-10-18', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Seniors’ luncheon', time: '12:00', until: '', who: ['me'], cost: null, where: '', note: '' } },
+    { id: 'pl6', data: { year: 2027, date: '2027-10-18', slot: 'other', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Beach', time: '13:00', until: '16:00', who: ['me'], cost: null, where: '', note: 'Bring the umbrella.' } },
+    { id: 'pl0', data: { year: 2026, date: '2026-09-28', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Teen beach day', time: '', until: '', who: ['me'], cost: null, where: '', note: '' } },
+  ],
   feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
   shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
+  // The daily planner (0.60.0): its plans, her Feast time off and her recipe box.
+  plans: () => st.feastPlans, timeOff: (year) => (st.pto.used || []).filter((u) => u.holyDayId === `${year}-tabernacles`).map((u) => u.date),
+  recipes: () => st.recipes.map((r) => ({ id: r.id, title: r.data.title })),
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => tPlan(year).feast.cats.map((c) => ({ id: c.id, name: c.name })),
   titheCash: () => st.cash.filter((e) => e.tithe).map((e) => ({ id: e.id, name: e.name })),
-  async addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct }) {
+  async addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct, plan }) {
     const { record, error } = cleanExpense({ date, holyDayId, catId, amount, note }, tSum().balance);
     if (error) return { error };
     record.id = 'tx' + Date.now() + Math.random().toString(36).slice(2, 5);
-    Object.assign(record, feastExtras({ place, stay, paid, acct }, record));
+    Object.assign(record, feastExtras({ place, stay, paid, acct, plan }, record));
     const e = env && paid !== 'own' ? st.cash.find((x) => x.id === env) : null;
     if (e) { record.env = e.id; const used = spendFrom({ amount: envAmt(e) }, record.amount).used; if (used) addLine(e, { env: e.id, date: record.date, at: Date.now(), amount: -used, note: `${tHolyName(record.holyDayId)}${record.catId ? ' · ' + tCatName(tPlan(Number(record.holyDayId.slice(0, 4))), record.catId) : ''}`, from: { titheExpense: record.id } }, 'texp-' + record.id); }
     st.texpList.push(record);
@@ -12140,6 +12660,10 @@ S.feastMoney = () => shell(feastMoneyTitle(feastIo), 'sunset', feastMoneyHtml(fe
 S.feastLog = () => shell(feastLogTitle(feastIo), 'sunset', feastLogHtml(feastIo), st.fLog?.back || 'feastMoney');
 S.feastHow = () => shell('How was it?', 'sunset', feastHowHtml(feastIo), st.fHowBack || 'feastPlaces');
 S.feastReport = () => shell('Feast report', 'sunset', feastReportHtml(feastIo), 'feastMoney');
+// The daily planner (0.60.0): a day's page, a plan's form, and Leaving and back home.
+S.feastDay = () => shell(feastDayTitle(feastIo), 'sunset', feastDayHtml(feastIo), 'feast');
+S.feastPlanEdit = () => shell(planEditTitle(feastIo), 'sunset', planEditHtml(feastIo), st.fPlanBack || 'feastDay');
+S.feastTripEdit = () => shell('Leaving and back home', 'sunset', tripEditHtml(feastIo), 'feast');
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
@@ -12405,7 +12929,7 @@ function itemHtml(it) {
   if (it.kind === 'work') return workItemHtml(it);
   if (it.kind === 'own') return ownItemHtml(it);
   if (it.kind === 'car') return it.carRow;
-  if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${/-(tabernacles|lgd)$/.test(it.hid) ? `<button class="btn2" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}" data-back="calendar">+ Log Feast expense</button>` : `<button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button>`}</div>`;
+  if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${/-(tabernacles|lgd)$/.test(it.hid) ? `<button class="btn2" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}" data-back="calendar">+ Log Feast expense</button><button class="btn2" style="margin-top:0.4rem" data-act="fDayOpen" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}">Open this day’s plan</button>` : `<button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button>`}</div>`;
   // Nothing on the calendar she can't change (Jen, Nov 29): bills, birthdays and desserts too.
   const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`
     : it.bill ? `<button class="btn2" data-act="billEdit" data-id="${it.bill.id}">Change</button>`
@@ -15419,6 +15943,7 @@ root.addEventListener('click', (e) => {
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
+  if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
@@ -16181,7 +16706,7 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
 
 })();
 </script>

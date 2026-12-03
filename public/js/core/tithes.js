@@ -352,8 +352,9 @@ export function cleanExpense({ date, holyDayId, catId, amount, note }, balance) 
 // an expense also keeps. place: a feast_places id; stay: a feast_stays id; paid: 'acct' (with acct),
 // 'env', 'card' or 'own'. My own money is over for the whole amount, so nothing that counts second
 // tithe or the Feast plan includes it.
-export function feastExtras({ place, stay, paid, acct }, record) {
+export function feastExtras({ place, stay, paid, acct, plan }, record) {
   const out = {};
+  if (plan) out.plan = String(plan); // the Feast planner's plan it was logged from (0.60.0)
   if (place) out.place = String(place);
   if (stay) out.stay = String(stay);
   if (['acct', 'env', 'card', 'own'].includes(paid)) out.paid = paid;

@@ -107,10 +107,10 @@ const expList = () => { const back = titheBackNow(); return (st.titheExp || []).
 // envelope line when paid with second tithe cash. { id } or { error }.
 // Log Feast expense and Paid for it on a stay (0.59.0) also send place, stay, paid ('acct' | 'env' |
 // 'card' | 'own') and acct. My own money: the whole amount is over, so no count of second tithe has it.
-export async function addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct }) {
+export async function addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct, plan }) {
   const { record, error } = tithes.cleanExpense({ date, holyDayId, catId, amount, note }, titheNow().balance);
   if (error) return { error };
-  Object.assign(record, tithes.feastExtras({ place, stay, paid, acct }, record));
+  Object.assign(record, tithes.feastExtras({ place, stay, paid, acct, plan }, record));
   const envRec = env && paid !== 'own' ? (st.cash || []).find((r) => r.id === env) : null;
   if (envRec) record.env = envRec.id;
   const id = await store.put('tithe_expenses', record, { date: record.date });
@@ -188,7 +188,7 @@ export function holyOn(iso) {
 export function holyEvRow(iso, h, showDay = false) {
   return `<div class="evrow holy"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Holy day</span>
     <span class="what">${esc(h.title)}${h.sub ? `<div class="muted small" style="font-weight:400">${esc(h.sub)}</div>` : ''}
-    ${canEdit() ? (/-(tabernacles|lgd)$/.test(h.id) ? `<button class="btn2 small" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(h.id.slice(0, 4))}" data-d="${esc(iso)}" data-back="calendar">+ Log Feast expense</button>`
+    ${canEdit() ? (/-(tabernacles|lgd)$/.test(h.id) ? `<button class="btn2 small" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(h.id.slice(0, 4))}" data-d="${esc(iso)}" data-back="calendar">+ Log Feast expense</button><button class="btn2 small" style="margin-top:0.4rem" data-act="fDayOpen" data-y="${esc(h.id.slice(0, 4))}" data-d="${esc(iso)}">Open this day’s plan</button>`
       : `<button class="btn2 small" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(h.id)}">+ Second tithe expense</button>`) : ''}</span></div>`;
 }
 // Today's Tithes card: days to the Feast and the balance, or what's left at the Feast.

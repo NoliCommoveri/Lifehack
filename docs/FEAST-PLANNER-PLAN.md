@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a printable report after and gonna have a journal section. 1) breakfast, lunch, dinner 2) church speaker for services and time 3) church activity for the day 4) other activity. Gonna connect into things to do and places to eat, and it's gonna have an in to log expenses against everything inside the planner. It's going to be the top card of the Feast page with other tiles beneath it." Then: "I don't think calendar would be the right place for this, right? It's less about work and appointments (except service times) and more about open time." And: "Make sure you look for opportunities to tie into other tables and info we keep to reduce typing."
 
-**Status: planned; Jen answered every question on Dec 3 (part 6). Next to build, before Find places with AI.** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
+**Status: Jen answered every question on Dec 3 (part 6). P1 built Dec 3 (version 0.60.0, see "P1 as built" at the end); P2 and P3 next, then Find places with AI.** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
 
 ---
 
@@ -190,3 +190,20 @@ Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open 
 - Prototype first (`public/prototype/proto.js`), then the app, with the screens in `screens/feastview.js` (shared word for word by both) and the rules in `core/feast.js`, with tests (`tests/feast.test.js`): which places come first for a meal on a weekday, about how much for who's going, a place on several days, an expense's day and place from a plan, the journal's filled-in lines.
 - `tools/side-by-side.cjs` steps for the card (before, during and after the Feast), a day's page (empty, planned, and with spending), each part's form, Log expense from a plan, the journal and the print.
 - README's "What works now" and the recap once merged.
+
+## Filling it in: the card and the day's page (Jen, Dec 3: "do it that way")
+
+- **The card** is for looking and one-tap jobs: **‹ ›** flip through the days right on the card, **Pick a place** fills an open meal, and (P2) **Went** marks a service.
+- **The day's page** is for planning: **Plan this day** or any line on the card opens it, with the same **‹ ›** at the top and the days as a row of chips under them (travel days lighter) to jump straight to one. Adding, changing and removing, Log expense, and (P3) the journal are there.
+- Not a tile: tiles open a whole part of the trip; the planner is one day at a time.
+
+## P1 as built (Dec 3, version 0.60.0)
+
+- **The card** (`plannerCardHtml` in `screens/feastview.js`, shared word for word by the app and the prototype): Leaving and Back with **Change**, the hotel's dates offered when hers differ ("Start then?", "End then?"), ‹ day ›, the day in time order (a plan's time, else its part's usual time: breakfast 8, lunch 12, church activity 1, other 2, dinner 6) with each open meal and **Pick a place**, what was spent (with the day's budget on today, from Feast money), **Plan this day**, and "5 of 10 days planned · 3 dinners still open". It opens on today while she's there; before, on the first day with a meal open; after, on the first day.
+- **The day's page:** ‹ day › with "Travel day", "First holy day", "Day 3 of 8" or "Last Great Day", the days as chips, places picked for that day the older way ("Planned for this day: The Crab Shack" with **Breakfast · Lunch · Dinner** or **Add it**, and **Not this day**), then Breakfast, Lunch, Dinner, Church activity (Feast days only) and Other activities, each with **Add** (a meal only while it's empty), every plan with its time or block, who's going, about how much, note, what was spent or who paid, and **Log expense**; then what was spent that day.
+- **A plan's form:** Which day (chips), What part of the day, then for a meal: her places to eat (planned that day first, then "Prime rib today", then the cuisine named for the meal), **At Hampton Inn**, **Eat in** (with her recipe box), **With Cousin Beth** (friends going), **A new place to eat**, or her words; for an activity the same with Things to do; for a church activity: What (with names from past Feasts as chips), Where, and **Also on** other Feast days. Then Time and Until, Who's going (Me, families, her Feast people and friends going; her trip's Going to start), about how much (a place's prices for who's going, or her own guess) and a note.
+- **Log expense** from a plan opens Log Feast expense at **Who paid?**: **I paid** goes on with the day, place and category filled in (Food for a meal, Entertainment for the rest); **We split it** opens Shared costs' form filled in (what, day, who's going) and **Someone else paid** opens Paid for you's form; both come back to the day.
+- A place's page lists its planned days with **Plan it**; Places to eat says "Planned Mon dinner, Thu breakfast" and sorts by it. The calendar's Feast days have **Open this day's plan**.
+- Records as built: `feast_plans` (as part 5, plus `where` for a church activity), `feast_trips.leave` and `.home` ('' while worked out), and `plan` on `tithe_expenses`, `feast_shared` and `feast_gifts`. Rules in `core/feast.js` (the daily planner section), tests in `tests/planner.test.js`. No server change and no migration.
+- Not yet: the Feast's services (P2) and the journal and prints (P3), as planned.
+

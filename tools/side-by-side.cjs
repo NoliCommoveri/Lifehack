@@ -422,7 +422,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const r of sample.families) await store.put('families', r.data, { id: r.id });
       for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
-      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
       await store.put('tithe_setup', sample.titheSetup, { id: 'tithe-setup' });
@@ -544,6 +544,25 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fStayPay"][data-id="fs2"]'); await check('Feast money: Paid for it, $1,000 still to pay', { shot: 'fm-staypay' });
     await tap('[data-act="fmCancel"]'); await tap('[data-act="fStayOpen"][data-id="fs2"]'); await tap('[data-act="fStayRemove"]'); await check('Feast money: removing the hotel asks about its deposit', { shot: 'fm-stayremove' });
     await goWork('feastMoney'); await tap('[data-act="fmReport"]'); await check('Feast money: the Feast report', { shot: 'fm-report' });
+    await goWork('feast');
+    // ---- The daily planner (0.60.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P1) ----
+    await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Planner: Your Feast days on top of Feast 2027, leaving and back home, the first day with a meal open', { shot: 'pl-card' });
+    await tap('[data-act="fCardDay"][data-v="1"]'); await tap('[data-act="fCardDay"][data-v="1"]'); await tap('[data-act="fCardDay"][data-v="1"]'); await check('Planner: the card on Mon 10/18, day 3 of 8, in time order', { shot: 'pl-card-mon' });
+    await tap('#planner .btn.main'); await check('Planner: Mon 10/18, the Crab Shack waiting, breakfast, the luncheon and the beach', { shot: 'pl-day' });
+    await tap('[data-act="fWaitPut"][data-id="fp6"][data-slot="dinner"]'); await check('Planner: the Crab Shack put in dinner, with Undo', { undo: true, shot: 'pl-day-dinner' });
+    await tap('[data-act="fPlanNew"][data-slot="lunch"]'); await check('Planner: Plan lunch, the places that fit first', { shot: 'pl-form' });
+    await tap('[data-act="fpIn"]'); await fill('[data-ff="pWords"]', 'Sandwiches'); await fill('[data-ff="pTime"]', '12:30'); await check('Planner: Eat in, from the recipe box', { shot: 'pl-form-in' });
+    await tap('[data-act="fpSave"]'); await check('Planner: lunch saved, with Undo', { undo: true });
+    await tap('[data-act="fPlanNew"][data-slot="other"]'); await tap('[data-act="fpPlace"][data-v="fp7"]'); await fill('[data-ff="pTime"]', '15:00'); await fill('[data-ff="pUntil"]', '17:00'); await check('Planner: Dino Mini Golf as a block, about how much', { shot: 'pl-form-do' });
+    await tap('[data-act="fpSave"]'); await check('Planner: Mon 10/18 with dinner, lunch and golf', { shot: 'pl-day-full' });
+    await tap('[data-act="fPlanPay"]'); await check('Planner: Log expense, Who paid?', { shot: 'pl-who' });
+    await tap('[data-act="fmWho"][data-v="gift"]'); await check('Planner: Someone else paid, filled in from the plan', { shot: 'pl-gift' });
+    await tap('[data-act="fDayBack"]'); await tap('[data-act="fDayGo"][data-d="2027-10-17"]'); await check('Planner: Sun 10/17, the family dance and mini golf', { shot: 'pl-sun' });
+    await tap('[data-act="fDayGo"][data-d="2027-10-15"]'); await check('Planner: Fri 10/15, a travel day with no church activity', { shot: 'pl-travel' });
+    await goWork('feastPlaces'); await check('Planner: Places to eat says Planned Mon dinner');
+    await goWork('feast'); await tap('[data-act="fTrip"]'); await check('Planner: Leaving and back home', { shot: 'pl-trip' });
+    await fill('[data-ff="tLeave"]', '2027-10-14'); await tap('[data-act="fTripSave"]'); await check('Planner: leaving Thu 10/14, the hotel’s check-in offered', { undo: true, shot: 'pl-trip-hint' });
+    await tap('[data-act="fTripUse"][data-k="leave"]'); await check('Planner: back to the hotel’s check-in');
     await goWork('feast');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }

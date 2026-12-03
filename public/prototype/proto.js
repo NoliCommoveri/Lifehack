@@ -334,7 +334,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -612,20 +612,33 @@ Object.assign(st, {
   feastShared: [{ id: 'fsh1', data: { year: 2026, what: 'Hampton Inn, 9 nights', amount: 1240, paidOn: '2026-09-20', even: true, titheExpense: null,
     shares: [{ key: 'me', who: null, name: 'Me', amount: 413.34, me: true }, { key: 'c:Jen', who: 'c:Jen', name: 'Jen', amount: 413.33 }, { key: 'c:Ashley', who: 'c:Ashley', name: 'Ashley', amount: 413.33 }] } }],
   feastBacks: [{ id: 'fb1', data: { shared: 'fsh1', key: 'c:Jen', name: 'Jen', amount: 413.33, on: '2026-10-05', to: 'account' } }],
+  // The daily planner (0.60.0): the first days of 2027 partly planned (Mon 10/18 is day 3, the banner's See it at the Feast), and a church activity from 2026.
+  feastPlans: [
+    { id: 'pl1', data: { year: 2027, date: '2027-10-16', slot: 'breakfast', at: 'stay', place: '', stay: 'fs2', friend: '', recipe: '', words: '', time: '08:00', until: '', who: ['me'], cost: null, where: '', note: '' } },
+    { id: 'pl2', data: { year: 2027, date: '2027-10-17', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Family dance', time: '19:00', until: '21:00', who: ['me'], cost: null, where: 'Convention center', note: '' } },
+    { id: 'pl3', data: { year: 2027, date: '2027-10-17', slot: 'other', at: 'place', place: 'fp7', stay: '', friend: '', recipe: '', words: '', time: '13:00', until: '15:00', who: ['me', 'c:Jen'], cost: null, where: '', note: '' } },
+    { id: 'pl4', data: { year: 2027, date: '2027-10-18', slot: 'breakfast', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Waffle House', time: '', until: '', who: ['me'], cost: 15, where: '', note: '' } },
+    { id: 'pl5', data: { year: 2027, date: '2027-10-18', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Seniors’ luncheon', time: '12:00', until: '', who: ['me'], cost: null, where: '', note: '' } },
+    { id: 'pl6', data: { year: 2027, date: '2027-10-18', slot: 'other', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Beach', time: '13:00', until: '16:00', who: ['me'], cost: null, where: '', note: 'Bring the umbrella.' } },
+    { id: 'pl0', data: { year: 2026, date: '2026-09-28', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Teen beach day', time: '', until: '', who: ['me'], cost: null, where: '', note: '' } },
+  ],
   feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
   shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
+  // The daily planner (0.60.0): its plans, her Feast time off and her recipe box.
+  plans: () => st.feastPlans, timeOff: (year) => (st.pto.used || []).filter((u) => u.holyDayId === `${year}-tabernacles`).map((u) => u.date),
+  recipes: () => st.recipes.map((r) => ({ id: r.id, title: r.data.title })),
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => tPlan(year).feast.cats.map((c) => ({ id: c.id, name: c.name })),
   titheCash: () => st.cash.filter((e) => e.tithe).map((e) => ({ id: e.id, name: e.name })),
-  async addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct }) {
+  async addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct, plan }) {
     const { record, error } = cleanExpense({ date, holyDayId, catId, amount, note }, tSum().balance);
     if (error) return { error };
     record.id = 'tx' + Date.now() + Math.random().toString(36).slice(2, 5);
-    Object.assign(record, feastExtras({ place, stay, paid, acct }, record));
+    Object.assign(record, feastExtras({ place, stay, paid, acct, plan }, record));
     const e = env && paid !== 'own' ? st.cash.find((x) => x.id === env) : null;
     if (e) { record.env = e.id; const used = spendFrom({ amount: envAmt(e) }, record.amount).used; if (used) addLine(e, { env: e.id, date: record.date, at: Date.now(), amount: -used, note: `${tHolyName(record.holyDayId)}${record.catId ? ' · ' + tCatName(tPlan(Number(record.holyDayId.slice(0, 4))), record.catId) : ''}`, from: { titheExpense: record.id } }, 'texp-' + record.id); }
     st.texpList.push(record);
@@ -679,6 +692,10 @@ S.feastMoney = () => shell(feastMoneyTitle(feastIo), 'sunset', feastMoneyHtml(fe
 S.feastLog = () => shell(feastLogTitle(feastIo), 'sunset', feastLogHtml(feastIo), st.fLog?.back || 'feastMoney');
 S.feastHow = () => shell('How was it?', 'sunset', feastHowHtml(feastIo), st.fHowBack || 'feastPlaces');
 S.feastReport = () => shell('Feast report', 'sunset', feastReportHtml(feastIo), 'feastMoney');
+// The daily planner (0.60.0): a day's page, a plan's form, and Leaving and back home.
+S.feastDay = () => shell(feastDayTitle(feastIo), 'sunset', feastDayHtml(feastIo), 'feast');
+S.feastPlanEdit = () => shell(planEditTitle(feastIo), 'sunset', planEditHtml(feastIo), st.fPlanBack || 'feastDay');
+S.feastTripEdit = () => shell('Leaving and back home', 'sunset', tripEditHtml(feastIo), 'feast');
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
@@ -944,7 +961,7 @@ function itemHtml(it) {
   if (it.kind === 'work') return workItemHtml(it);
   if (it.kind === 'own') return ownItemHtml(it);
   if (it.kind === 'car') return it.carRow;
-  if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${/-(tabernacles|lgd)$/.test(it.hid) ? `<button class="btn2" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}" data-back="calendar">+ Log Feast expense</button>` : `<button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button>`}</div>`;
+  if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${/-(tabernacles|lgd)$/.test(it.hid) ? `<button class="btn2" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}" data-back="calendar">+ Log Feast expense</button><button class="btn2" style="margin-top:0.4rem" data-act="fDayOpen" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}">Open this day’s plan</button>` : `<button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button>`}</div>`;
   // Nothing on the calendar she can't change (Jen, Nov 29): bills, birthdays and desserts too.
   const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`
     : it.bill ? `<button class="btn2" data-act="billEdit" data-id="${it.bill.id}">Change</button>`
@@ -3958,6 +3975,7 @@ root.addEventListener('click', (e) => {
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
+  if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
@@ -4720,4 +4738,4 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
