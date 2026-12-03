@@ -271,7 +271,7 @@ const bdRecs = () => st.birthdays.map((b, i) => ({ id: String(i), data: b }));
 const anRecs = () => st.anniversaries.map((a, i) => ({ id: String(i), data: a }));
 // What the shared Birthdays and milestones parts (screens/bdayview.js) draw from.
 const mxP = () => ({ today: TODAY, bdays: bdRecs(), annivs: anRecs(), nameOf: (id) => (CONTACTS[String(id).replace(/^c:/, '')] ? String(id).replace(/^c:/, '') : ''),
-  famName: (id) => familyNameOf(st.families, id), openB: (id) => `data-i="${id}"`, openA: (id) => `data-i="${id}"`, canEdit: true });
+  famName: (id) => familyNameOf(st.families, id), openB: (id) => `data-id="${id}"`, openA: (id) => `data-id="${id}"`, canEdit: true });
 function itemsOn(iso) {
   const out = [];
   const sh = shiftOn(iso), off = ptoOn(iso), hol = holidayOn(iso);
@@ -4185,10 +4185,10 @@ root.addEventListener('click', (e) => {
     case 'logDessert': st.add = { step: 1, taps: 1, type: 'Dessert delivered' }; return go('add');
     case 'dRemove': DESSERTS.splice(Number(d.i), 1); return render();
     case 'dAdd': { const v = document.getElementById('dNew')?.value.trim(); if (v && !DESSERTS.includes(v)) DESSERTS.push(v); return render(); }
-    case 'bdayOpen': st.bdayI = Number(d.i); return go('bday');
+    case 'bdayOpen': st.bdayI = Number(d.i ?? d.id); return go('bday');
     // Anniversaries (M2, Jen, Dec 3)
     case 'msFilter': st.msFilter = d.v; return render();
-    case 'annivOpen': st.annivI = Number(d.i); return go('anniv');
+    case 'annivOpen': st.annivI = Number(d.i ?? d.id); return go('anniv');
     case 'annivNew': st.anniv = newAnnivP('birthdays'); return go('annivEdit');
     case 'annivChange': { const a = st.anniversaries[st.annivI]; st.anniv = { ...newAnnivP('anniv'), id: st.annivI, what: a.what, own: !ANNIV_KINDS.some((k) => k.id === a.what), people: [...a.people], date: a.date, remind: { ...ANNIV_REMIND, ...a.remind } }; return go('annivEdit'); }
     case 'annivWhat': aKeep(); if (d.v === '+') { if (!st.anniv.own) Object.assign(st.anniv, { own: true, what: '' }); } else Object.assign(st.anniv, { own: false, what: d.v }); return render();

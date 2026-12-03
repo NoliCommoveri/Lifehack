@@ -88,8 +88,10 @@ export const placeMapsLink = (place) => (String(place || '').trim() ? 'https://w
 // ---------- portal links (Fix 11c safety rules) ----------
 // Only https:// links are kept. Typing "portal.example.com" adds the https:// for her.
 // Returns the cleaned link, or '' if it isn't a safe web address.
+// A web address never has spaces, so any space or invisible character (a phone keyboard's space
+// after "https://", a zero-width mark from a pasted link) is taken out first (Jen, Dec 3).
 export function cleanPortalUrl(text) {
-  let t = String(text || '').trim();
+  let t = String(text || '').replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]+/g, '');
   if (!t) return '';
   if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = 'https://' + t;
   let u;
@@ -123,10 +125,11 @@ export function tidy(c) {
   if (!out.name) problems.push('Type a name first.');
   if (out.phone && !dialable(out.phone)) problems.push("That phone number doesn't look right.");
   if (out.email && !validEmail(out.email)) problems.push("That email address doesn't look right.");
+  // A link row left empty (+ Add a link, then nothing typed) is just dropped, not a problem (Jen, Dec 3).
   for (const p of c.portals || []) {
-    if (!p.url && !p.label) continue;
+    if (!String(p.url || '').replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]+/g, '')) continue;
     const url = cleanPortalUrl(p.url);
-    if (!url) { problems.push('Website links must start with https:// (a secure site).'); continue; }
+    if (!url) { problems.push(`The ${(p.label || '').trim() || 'website'} link doesn’t look right. Check it: it should look like https://mychart.example.org (a secure site).`); continue; }
     out.portals.push({ label: (p.label || '').trim() || 'Website', url });
   }
   return { contact: out, problems };

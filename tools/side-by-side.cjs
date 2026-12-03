@@ -532,13 +532,13 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
     // ---- Birthdays and milestones M1 (Jen, Dec 3): Uncle Walt passed away; his page, his form, the calendar, Contacts ----
     await goWork('birthdays'); await checkShown('Birthdays: Remembering Uncle Walt · 3 years, and his birthday would have been 82', 'm1-list');
-    await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="bdayOpen"][data-id="bday-6"]' : '[data-act="bdayOpen"][data-i="6"]'); await el.dispatchEvent('click'); });
+    await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="bdayOpen"][data-id="bday-6"]' : '[data-act="bdayOpen"][data-id="6"]'); await el.dispatchEvent('click'); });
     await checkShown('Uncle Walt’s birthday: would have been 82, In loving memory, no Gifts', 'm1-page');
     await tap('[data-act="bdayChange"]'); await checkShown('Change Uncle Walt’s birthday: the day he passed away, Remind me on this day', 'm1-form');
     await tap('[data-act="bdayDiedOff"]'); await checkShown('Remove this day: back to + The day they passed away, turns 82', 'm1-form-off');
     await goWork('contacts'); await checkShown('Contacts: Uncle Walt, In loving memory, below the living', 'm1-contacts');
     // ---- Birthdays and milestones M2 (Jen, Dec 3): anniversaries, the chips, a page, the form, Their milestones ----
-    const openAnniv = (i) => both(async (p, who) => { const el = await p.$(who === 'app' ? `[data-act="annivOpen"][data-id="anniv-${i}"]` : `[data-act="annivOpen"][data-i="${i}"]`); await el.dispatchEvent('click'); });
+    const openAnniv = (i) => both(async (p, who) => { const el = await p.$(who === 'app' ? `[data-act="annivOpen"][data-id="anniv-${i}"]` : `[data-act="annivOpen"][data-id="${i}"]`); await el.dispatchEvent('click'); });
     await goWork('birthdays'); await checkShown('Birthdays and milestones: Jen and Mike · 25th wedding anniversary ★ among the birthdays', 'm2-list');
     await tap('[data-act="msFilter"][data-v="anniv"]'); await checkShown('Anniversaries only: Jen and Mike, and your 42nd baptism anniversary', 'm2-anniv-only');
     await tap('[data-act="msFilter"][data-v="remember"]'); await checkShown('Remembering only: Uncle Walt', 'm2-remember-only');

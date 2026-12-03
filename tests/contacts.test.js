@@ -84,3 +84,15 @@ test('Contacts in buckets by kind, People first, A to Z in each (Jen, Dec 1)', a
   ]);
   assert.deepEqual(groupContacts([r('1', 'doctor', 'Dr. Patel')]).map((g) => g.label), ['Doctors and offices'], 'empty buckets are left out');
 });
+
+test('portal links: an empty link row is dropped, and spaces or invisible marks don’t break a good link (Jen, Dec 3)', async () => {
+  const c = await import('../public/js/core/contacts.js');
+  const { contact, problems } = c.tidy({ kind: 'doctor', name: 'Skin doctor', portals: [{ label: 'Patient portal', url: '' }, { label: 'Patient portal', url: 'https://www.skincancercosmeticsurgery.com' }] });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(contact.portals, [{ label: 'Patient portal', url: 'https://www.skincancercosmeticsurgery.com/' }]);
+  assert.equal(c.cleanPortalUrl('https:// www.example.com'), 'https://www.example.com/');
+  assert.equal(c.cleanPortalUrl('​https://www.example.com'), 'https://www.example.com/');
+  assert.equal(c.cleanPortalUrl('http://www.example.com'), '');
+  assert.equal(c.cleanPortalUrl('javascript:alert(1)'), '');
+  assert.match(c.tidy({ kind: 'doctor', name: 'X', portals: [{ label: 'Pay a bill', url: 'http://x.com' }] }).problems[0], /Pay a bill link/);
+});
