@@ -347,3 +347,17 @@ export function cleanExpense({ date, holyDayId, catId, amount, note }, balance) 
   const { over } = splitExpense(a, balance);
   return { record: { date, holyDayId: g, catId: feast ? catId || OTHER : '', amount: a, over, note: String(note || '').trim().slice(0, 120) } };
 }
+
+// Log Feast expense and Paid for it on a stay (version 0.59.0, docs/TITHES-OVERVIEW-PLAN.md): what
+// an expense also keeps. place: a feast_places id; stay: a feast_stays id; paid: 'acct' (with acct),
+// 'env', 'card' or 'own'. My own money is over for the whole amount, so nothing that counts second
+// tithe or the Feast plan includes it.
+export function feastExtras({ place, stay, paid, acct }, record) {
+  const out = {};
+  if (place) out.place = String(place);
+  if (stay) out.stay = String(stay);
+  if (['acct', 'env', 'card', 'own'].includes(paid)) out.paid = paid;
+  if (paid === 'acct' && acct) out.acct = String(acct);
+  if (paid === 'own') out.over = record.amount;
+  return out;
+}

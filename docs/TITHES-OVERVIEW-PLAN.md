@@ -2,7 +2,7 @@
 
 Jen's ask (Dec 3): "A tithes/financials overview: how much money she has in tithes (second tithe bank account plus envelopes marked for second tithe), and progress bars against the Feast plan for how much she's spent in each category. Plus a **Log Feast expense** that asks which account or envelope, asks if it's for one of her listed restaurants or activities or a new one, then collects the place's after info (rating, what we got, and so on). Trace all the tables and connections for the Feast and second tithe. Propose more."
 
-**Status: planned, every question answered (Jen, Dec 3). To be version 0.59.0, built into the prototype and the app in the same pull request (CLAUDE.md rule 3).** Find places with AI moves to 0.60.0.
+**Status: built Dec 3 (version 0.59.0), in the prototype and the app in the same pull request. See "As built" at the end.** Find places with AI moves to 0.60.0.
 
 ---
 
@@ -194,3 +194,14 @@ n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 
 - Prototype first (`public/prototype/proto.js`), then the app (`public/js/screens/tithes.js`, `public/js/screens/feastview.js` for the place rows), with the overview and Log Feast expense drawn by one shared file (like `feastview.js`) so the two can't drift. New rules in `core/tithes.js` and `core/feast.js` with tests (`tests/tithes.test.js`, `tests/feast.test.js`): Paid with choices, place picking and its category, own money left out of every count, the overview's numbers on her phone and on a helper's.
 - `tools/side-by-side.cjs` steps for: the Feast trip page with six tiles (and Feast money first during the Feast), the Feast money page (with accounts and envelopes, with something owed, at the Feast, a past Feast, on a helper's phone), each Log Feast expense step, How was it? and Later, a place showing what was spent.
 - The README's "What works now" and the recap once merged.
+
+## As built (Dec 3, version 0.59.0)
+
+- Everything above is in `screens/feastview.js` (shared word for word by the app and the prototype), with the rules in `core/feast.js` (Feast money section) and `core/tithes.js` (`feastExtras`). The app's numbers come from `feastMoneyOf` in `screens/tithes.js`; the prototype's from `feastIo.money`. Tests: `tests/feastmoney.test.js`.
+- Records as built: `tithe_expenses` gain `place`, `stay`, `paid` (`'acct'` with `acct`, `'env'` with `env` as before, `'card'`, `'own'`). `feast_places` gain `did`, `again` and `howAsk`. No server change and no migration.
+- The Feast money tile's line: "Second tithe $810 · $400 of $3,200 spent" the rest of the year; "$746 left · day 3" around the Feast; "Spent $3,050 of $3,200" once it's over.
+- The day's budget says "Food and Entertainment today: $90 · $43 left for today" (amber with "past it" once over).
+- Each Feast expense on the page shows the day and amount, then the place or stay, category, how it was paid and the note, with Delete (Undo puts it back, with its envelope line).
+- A place's own page shows **Spent here** (each day, amount and how it was paid) and, once they went, **Would go again?** and, for a thing to do, **What we did**. Opening a spent line from there isn't built (Tithes has no page for one expense yet).
+- The prototype's **See it at the Feast** (as on Tithes) shows the Feast money page on day 3 of the 2027 Feast.
+- Fixed while building (part 1, gap 6): the prototype's Second tithe history now lists only this tithe year and says "Carried from last year" as the app does.

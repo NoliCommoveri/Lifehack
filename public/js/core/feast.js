@@ -26,6 +26,7 @@
 import { addDays, daysBetween, mdy, shortDate } from './dates.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
 import * as famc from './families.js';
+import { catDollars, spentBy } from './tithes.js';
 
 export const feastTripId = (year) => `feasttrip-${year}`;
 const fText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -106,7 +107,7 @@ export function cleanPlace(d, year, today) {
   if (went && went > today) return { error: 'The day you went can’t be after today.' };
   let link = fText(d.link, 300);
   if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
-  return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, cat: fText(d.cat, 40), costAdult: adult.v, costKid: kid.v, items: cleanItems(d.items), starsThem: fStars(d.starsThem, false), starsUs: fStars(d.starsUs, true), ate: d.kind === 'do' || !went ? [] : cleanAte(d.ate), where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
+  return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, cat: fText(d.cat, 40), costAdult: adult.v, costKid: kid.v, items: cleanItems(d.items), starsThem: fStars(d.starsThem, false), starsUs: fStars(d.starsUs, true), ate: d.kind === 'do' || !went ? [] : cleanAte(d.ate), did: d.kind === 'do' && went ? fText(d.did, 80) : '', again: went && (d.again === true || d.again === false) ? d.again : null, howAsk: !!d.howAsk, where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
 }
 export function cleanFriend(d, year) {
   if (!d.contactId && !fText(d.name, 80)) return { error: 'Pick who’s going, or type their name.' };
@@ -421,4 +422,101 @@ export function netExpense(e, back) {
 // The tile's line.
 export function sharedTileLine(t, sharedCount, giftCount) {
   return t.total ? `Owed to you: ${usdFe(t.total)}` : sharedCount ? 'All paid back' : giftCount ? `Paid for you: ${giftCount}` : 'Would you like to keep track?';
+}
+
+// ---------- Feast money (version 0.59.0, Jen, Dec 3, docs/TITHES-OVERVIEW-PLAN.md) ----------
+// Its own page, a tile on the Feast trip page (first during the Feast). Second tithe expenses
+// (Tithes' own records, 'tithe_expenses') gain, from Log Feast expense and Paid for it on a stay:
+//   place: a feast_places id    stay: a feast_stays id
+//   paid: 'acct' (acct: the second tithe account's id) | 'env' (env, as before) | 'card' | 'own'
+//   'own' is My own money: its over is the whole amount, so no count of second tithe or of the
+//   Feast plan includes it, with no new rule anywhere else. It still shows on the place.
+// feast_places gain did (what they did, a thing to do), again (would go again: true, false or
+// null) and howAsk (she tapped Later on How was it?, so the place asks until she answers).
+export const feastHolyId = (year) => `${year}-tabernacles`;
+const isFeastExp = (e, year) => e.holyDayId === feastHolyId(year);
+const fromTitheF = (e) => fromCents(cents(e.amount) - cents(e.over || 0));
+// The Feast money tile goes first from 2 days before the first day through 2 days after the Last Great Day.
+export function feastSeason(year, today) { const f = feastDays(year); return !!f && today >= addDays(f.start, -2) && today <= addDays(f.end, 2); }
+// Log Feast expense works through 14 days after the Last Great Day (receipts logged late, as Tithes).
+export function canLogFeast(year, today) { const f = feastDays(year); return !!f && today <= addDays(f.end, 14); }
+// The category a pick fills in: Food for a place to eat, Entertainment for a thing to do, Lodging
+// for a stay; otherwise her last one, or Other. cats: [{ id, name }]
+export const PICK_CAT = { eat: 'food', do: 'fun', stay: 'lodging' };
+export function catForPick(kind, cats, last = '') {
+  const ids = cats.map((c) => c.id), want = PICK_CAT[kind];
+  if (want && ids.includes(want)) return want;
+  if (last && ids.includes(last)) return last;
+  return ids.includes('other') ? 'other' : ids[0] || '';
+}
+// Paid with: each second tithe account, each second tithe envelope, then Card or another account
+// and My own money. accounts: [{ id, name }], envs: [{ id, name, amount }] → [{ key, label, sub }]
+export function paidChoices(accounts, envs) {
+  return [
+    ...accounts.map((a) => ({ key: 'acct:' + a.id, label: a.name || 'Your second tithe account', sub: 'Second tithe account' })),
+    ...envs.map((e) => ({ key: 'env:' + e.id, label: e.name, sub: `Second tithe cash · ${usdFe(e.amount || 0)} in it` })),
+    { key: 'card', label: 'Card or another account', sub: 'Still from your second tithe' },
+    { key: 'own', label: 'My own money', sub: 'Not from your second tithe' },
+  ];
+}
+// What a pick saves on the expense.
+export const paidFields = (key) => (String(key).startsWith('acct:') ? { paid: 'acct', acct: key.slice(5) } : String(key).startsWith('env:') ? { paid: 'env', env: key.slice(4) } : key === 'own' ? { paid: 'own' } : { paid: 'card' });
+// "Feast cash", "Truist savings", "Card or another account", "My own money" ('' for an older one with none).
+export function paidText(e, accounts = [], envs = []) {
+  if (e.paid === 'own') return 'My own money';
+  if (e.env) return envs.find((x) => x.id === e.env)?.name || 'Second tithe cash';
+  if (e.paid === 'acct') return accounts.find((x) => x.id === e.acct)?.name || 'Your second tithe account';
+  return e.paid === 'card' ? 'Card or another account' : '';
+}
+// The Feast plan's bars. expenses: as Tithes counts them (paybacks into second tithe taken off).
+// → { planned, spent, left, over, pct, cats: [{ id, name, planned, spent, over, pct }] }, only
+// categories with something planned or spent. Spending in a category no longer in the plan shows under Other.
+export function feastBars(feastPlan, expenses, year) {
+  const d = catDollars(feastPlan), { byCat } = spentBy(expenses, year), ids = new Set(d.map((c) => c.id)), by = {};
+  for (const [k, v] of Object.entries(byCat)) { const id = ids.has(k) ? k : 'other'; by[id] = fromCents(cents(by[id] || 0) + cents(v)); }
+  const bar = (planned, spent) => ({ planned, spent, left: Math.max(0, fromCents(cents(planned) - cents(spent))), over: spent > planned ? fromCents(cents(spent) - cents(planned)) : 0, pct: planned > 0 ? Math.min(100, (spent / planned) * 100) : spent > 0 ? 100 : 0 });
+  const cats = d.map((c) => ({ id: c.id, name: c.name, ...bar(c.dollars, by[c.id] || 0) })).filter((c) => c.planned > 0 || c.spent > 0);
+  const planned = fromCents(d.reduce((t, c) => t + cents(c.dollars), 0)), spent = fromCents(Object.values(by).reduce((t, v) => t + cents(v), 0));
+  return { ...bar(planned, spent), cats };
+}
+// A day's budget at the Feast (Jen, Dec 3): what was left in Food and Entertainment when today
+// began, shared over the days left (today counts). null outside the Feast or with nothing planned there.
+// → { day, of, perDay, spent (today), left (today), over (today is past it) }
+export const DAY_CATS = ['food', 'fun'];
+export function dayBudget(feastPlan, expenses, year, today) {
+  const f = feastDays(year);
+  if (!f || today < f.start || today > f.end) return null;
+  const planned = catDollars(feastPlan).filter((c) => DAY_CATS.includes(c.id)).reduce((t, c) => t + cents(c.dollars), 0);
+  if (!planned) return null;
+  const mine = expenses.filter((e) => isFeastExp(e, year) && DAY_CATS.includes(e.catId));
+  const before = mine.filter((e) => e.date < today).reduce((t, e) => t + cents(fromTitheF(e)), 0);
+  const spent = fromCents(mine.filter((e) => e.date === today).reduce((t, e) => t + cents(fromTitheF(e)), 0));
+  const perDay = fromCents(Math.max(0, planned - before) / (daysBetween(today, f.end) + 1));
+  return { day: daysBetween(f.start, today) + 1, of: f.days.length, perDay, spent, left: Math.max(0, fromCents(cents(perDay) - cents(spent))), over: spent > perDay + 0.004 };
+}
+// A Feast year's expenses, newest first: [{ id, data }]
+export const feastExpenses = (expenses, year) => expenses.filter((r) => isFeastExp(r.data, year)).sort((a, b) => b.data.date.localeCompare(a.data.date));
+// What was spent at a place (all of it, own money too): { total, count, last }
+export function placeSpent(expenses, placeId) {
+  const list = expenses.filter((r) => r.data.place === placeId);
+  return { total: fromCents(list.reduce((t, r) => t + cents(r.data.amount), 0)), count: list.length, last: list.map((r) => r.data.date).sort().pop() || '' };
+}
+const mdF = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+// "Spent $64 on 10/18", "Spent $120 · 2 times, last 10/19", with " · planned about $112" when the
+// cost for who's going is known. '' when nothing was spent there.
+export function spentLine(ps, plannedAbout = null) {
+  if (!ps.count) return '';
+  const base = ps.count === 1 ? `Spent ${usdFe(ps.total)} on ${mdF(ps.last)}` : `Spent ${usdFe(ps.total)} · ${ps.count} times, last ${mdF(ps.last)}`;
+  return plannedAbout != null ? `${base} · planned about ${usdFe(plannedAbout)}` : base;
+}
+// Paid for a stay (Paid for it): the total of its expenses.
+export const stayPaid = (expenses, stayId) => fromCents(expenses.filter((r) => r.data.stay === stayId).reduce((t, r) => t + cents(r.data.amount), 0));
+// "Paid $400 of $1,240", "Paid $400", or ''.
+export const stayPaidLine = (paid, cost) => (paid > 0 ? (cost ? `Paid ${usdFe(paid)} of ${usdFe(cost)}` : `Paid ${usdFe(paid)}`) : '');
+// What's still to pay on a stay, for Paid for it's amount (empty when its cost isn't known or it's paid).
+export const stayLeft = (paid, cost) => (cost && cost > paid ? fromCents(cents(cost) - cents(paid)) : 0);
+// Paid back into her second tithe on a year's shared costs (for the Feast report).
+export function backsTotal(shared, backs, year) {
+  const ids = new Set(shared.filter((r) => r.data.year === year).map((r) => r.id));
+  return fromCents(backs.filter((b) => ids.has(b.data.shared) && b.data.to !== 'covered').reduce((t, b) => t + cents(b.data.amount), 0));
 }

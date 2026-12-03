@@ -426,6 +426,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
       await store.put('tithe_setup', sample.titheSetup, { id: 'tithe-setup' });
+      // Feast money (0.59.0): the 2027 plan and the hotel deposit.
+      for (const [y, pl] of Object.entries(sample.plans || {})) await store.put('holy_plan', pl, { id: 'holy-plan-' + y });
+      for (const { id, ...e } of sample.texp || []) await store.put('tithe_expenses', e, { id, date: e.date });
       await (await import('/js/screens/cash.js')).loadCash(); await (await import('/js/screens/tithes.js')).loadTithes();
       await feast.loadFeast();
     }, sample);
@@ -524,6 +527,23 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family added to Friends going, with Undo', { undo: true, shot: 'f2-friends-jen' });
     await tap('[data-act="fFriendFam"][data-v="fam-jen"]'); await check('Jen’s family again: everyone is on the list already');
     await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
+    await goWork('feast');
+    // ---- Feast money and Log Feast expense (0.59.0, Jen, Dec 3) ----
+    await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Feast money: the sixth tile on Feast 2027', { shot: 'fm-feast' });
+    await tap('[data-act="fMoney"]'); await check('Feast money 2027: second tithe by account and envelope, the plan’s bars, the deposit', { shot: 'fm-page' });
+    await tap('[data-act="feastLog"]'); await tap('[data-act="fmPad"][data-k="6"]'); await tap('[data-act="fmPad"][data-k="4"]'); await check('Feast money: Log Feast expense, how much', { shot: 'fm-amount' });
+    await tap('[data-act="fmNext"]'); await check('Feast money: Log Feast expense, Paid with', { shot: 'fm-paid' });
+    await tap('[data-act="fmPaid"][data-v="env:c1"]'); await check('Feast money: Log Feast expense, what was it for', { shot: 'fm-what' });
+    await tap('[data-act="fmPlace"][data-id="fp6"]'); await check('Feast money: Log Feast expense, Save with Food picked', { shot: 'fm-save' });
+    await tap('[data-act="fmSave"]'); await check('Feast money: How was it? after saving, with Undo', { undo: true, shot: 'fm-how' });
+    await tap('[data-act="fhLater"]'); await check('Feast money after the Crab Shack: $64 from Feast cash', { shot: 'fm-after' });
+    await goWork('feast'); await tap('[data-act="fEat"]'); await check('Feast money: Places to eat with How was it? and what was spent', { shot: 'fm-eat' });
+    await tap('[data-act="fHowOpen"][data-id="fp6"]'); await tap('[data-act="fStarsUs"][data-v="5"]'); await tap('[data-act="fhAgain"][data-v="1"]'); await check('Feast money: How was it? from the place', { shot: 'fm-how2' });
+    await tap('[data-act="fhSave"]'); await check('Feast money: the Crab Shack rated, went', { toast: true });
+    await goWork('feast'); await tap('[data-act="fStays"]'); await check('Feast money: Where you’re staying, Paid $400 of $1,400 and Paid for it', { shot: 'fm-stays' });
+    await tap('[data-act="fStayPay"][data-id="fs2"]'); await check('Feast money: Paid for it, $1,000 still to pay', { shot: 'fm-staypay' });
+    await tap('[data-act="fmCancel"]'); await tap('[data-act="fStayOpen"][data-id="fs2"]'); await tap('[data-act="fStayRemove"]'); await check('Feast money: removing the hotel asks about its deposit', { shot: 'fm-stayremove' });
+    await goWork('feastMoney'); await tap('[data-act="fmReport"]'); await check('Feast money: the Feast report', { shot: 'fm-report' });
     await goWork('feast');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }

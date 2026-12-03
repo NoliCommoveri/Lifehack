@@ -105,10 +105,13 @@ const titheBackNow = () => titheBacks(st.feastShared || [], st.feastBacks || [])
 const expList = () => { const back = titheBackNow(); return (st.titheExp || []).map((r) => netExpense(r.data, back[r.id])); };
 // A second tithe expense saved from somewhere else (a Feast shared cost, H2): Tithes' own rules, the
 // envelope line when paid with second tithe cash. { id } or { error }.
-export async function addTitheExpense({ date, holyDayId, catId, amount, note, env }) {
+// Log Feast expense and Paid for it on a stay (0.59.0) also send place, stay, paid ('acct' | 'env' |
+// 'card' | 'own') and acct. My own money: the whole amount is over, so no count of second tithe has it.
+export async function addTitheExpense({ date, holyDayId, catId, amount, note, env, place, stay, paid, acct }) {
   const { record, error } = tithes.cleanExpense({ date, holyDayId, catId, amount, note }, titheNow().balance);
   if (error) return { error };
-  const envRec = env ? (st.cash || []).find((r) => r.id === env) : null;
+  Object.assign(record, tithes.feastExtras({ place, stay, paid, acct }, record));
+  const envRec = env && paid !== 'own' ? (st.cash || []).find((r) => r.id === env) : null;
   if (envRec) record.env = envRec.id;
   const id = await store.put('tithe_expenses', record, { date: record.date });
   if (envRec) {
@@ -127,6 +130,15 @@ export async function removeTitheExpense(id) {
   return async () => { await store.put('tithe_expenses', r.data, { id: r.id, date: r.data.date }); st.titheExp = [...st.titheExp, r]; if (line) await restoreMove(line); };
 }
 export const titheExpenseInfo = (id) => { const r = (st.titheExp || []).find((x) => x.id === id); return r ? { amount: r.data.amount, catName: r.data.catId ? catName(planNow(Number(r.data.holyDayId.slice(0, 4))), r.data.catId) : holyName(r.data.holyDayId) } : null; };
+// Feast money (0.59.0): what its page shows for a Feast year (screens/feastview.js has the shape).
+export function feastMoneyOf(year) {
+  if (!st.titheSetup) return { ready: false, held: null, balance: 0, plan: planNow(year), counted: [], expenses: [], have: null, accounts: [], envs: [] };
+  const sum = titheNow(), accts = titheAccounts(), envs = titheEnvelopes();
+  const held = sum.held ? { accounts: accts.map((a) => ({ id: a.acct, name: a.label || 'Your second tithe account', balance: a.balance })), cash: envs.map((e) => ({ id: e.id, name: e.name, amount: e.amount })), total: sum.held.total } : null;
+  const pr = year === sum.year ? projectionNow(sum, planNow(year)) : null;
+  return { ready: true, held, balance: sum.balance, plan: planNow(year), counted: expList(), expenses: st.titheExp || [], have: pr?.feast && !pr.feast.past ? pr.feast.have : null,
+    accounts: accts.map((a) => ({ id: a.acct, name: a.label })), envs: envs.map((e) => ({ id: e.id, name: e.name, amount: e.amount })) };
+}
 export const feastCatsOf = (year) => planNow(year).feast.cats.map((c) => ({ id: c.id, name: c.name }));
 const pcList = () => Object.values(st.paychecks || {});
 // What she holds for second tithe (Jen, Nov 29): her second tithe accounts' balances plus her
@@ -144,7 +156,7 @@ const heldText = (h) => {
   const parts = [...h.accounts.map((a) => a.label), ...(c ? [`${c} cash`] : [])];
   return 'In ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]);
 };
-const planNow = (year = tithes.titheYearOf(today()).year) => tithes.planFor(year, st.plans);
+const planNow = (year = tithes.titheYearOf(today()).year) => tithes.planFor(year, st.plans || {});
 const recordedPaydays = () => pcList().filter((p) => p.total > 0).map((p) => p.payday);
 function projectionNow(sum = titheNow(), plan = planNow(sum.year)) {
   // What she holds, plus the second tithe still to move into it: that money is coming.
@@ -176,7 +188,8 @@ export function holyOn(iso) {
 export function holyEvRow(iso, h, showDay = false) {
   return `<div class="evrow holy"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Holy day</span>
     <span class="what">${esc(h.title)}${h.sub ? `<div class="muted small" style="font-weight:400">${esc(h.sub)}</div>` : ''}
-    ${canEdit() ? `<button class="btn2 small" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(h.id)}">+ Second tithe expense</button>` : ''}</span></div>`;
+    ${canEdit() ? (/-(tabernacles|lgd)$/.test(h.id) ? `<button class="btn2 small" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(h.id.slice(0, 4))}" data-d="${esc(iso)}" data-back="calendar">+ Log Feast expense</button>`
+      : `<button class="btn2 small" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(h.id)}">+ Second tithe expense</button>`) : ''}</span></div>`;
 }
 // Today's Tithes card: days to the Feast and the balance, or what's left at the Feast.
 export function titheCardHtml() {
