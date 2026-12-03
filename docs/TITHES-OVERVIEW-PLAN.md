@@ -82,33 +82,40 @@ feast_trips · feast_stays (cost, not linked) · feast_places (estimates, stars,
 
 ## 2. What Jen asked for, in detail
 
-### 2a. Tithes overview (the top of Tithes, all year)
+### 2a. Feast money: a page of its own, a tile on the Feast trip page (Jen, Dec 3)
 
-A new first card on **Tithes**, above the tiles, always there (not just at the Feast). It replaces today's at-the-Feast-only card.
+Jen (Dec 3): "I want this specific page for her to interact with during the Feast. I don't want it crowding her view the rest of the year. I DO want her to be able to go there and view it other times of year. Do it as a tile on the Feast of Tabernacles page."
 
-**Your tithes · 2026–27 tithe year**
+So nothing changes at the top of Tithes or on Today. The overview is its own page, **Feast money**, reached from the Feast trip page (Holy Days → Your Feast trip).
 
+**The tile.** A sixth tile on the Feast trip page, **Feast money** (the tithe icon), which makes three rows of two. It replaces today's **Feast money** button under the tiles (that button opened Tithes' Feast plan; the page links there now). The **Feast money** button on the Holy Days page opens this page too, so both lead to the same place. The tile's small line:
+- the rest of the year: "Second tithe $1,642 · $1,240 of $3,000 spent";
+- during the Feast (2 days before through 2 days after, as Tithes' at-the-Feast card): "$1,578 left · day 3". During those days the tile moves to the first spot, so it's the first thing she sees.
+
+**The page** (title "Feast money 2027"), from top to bottom:
+
+- **+ Log Feast expense**: a big button, first on the page (see 2b).
 - **Second tithe** (big): $1,642.18
   - One line per second tithe account: "Truist savings · $1,442.18"
   - One line per second tithe envelope: "Feast cash · $200.00"
   - Each line opens that account's or envelope's page.
-  - On a helper's phone (no balances): "About $1,642 from what's recorded", as now.
-- **First tithe**: "$160 paid · $80 still to pay" (opens First tithe).
-- **Owed to you for the Feast**: "$650 (Jen $400, Sue $250)", only when something's owed (from Shared costs; opens it).
+  - On a helper's phone (no balances): "About $1,642 from what's recorded", as on Tithes now.
+- **Feast plan · Oct 16 to 23, 2027**
+  - A bar for the whole Feast: "Spent $1,240 of $3,000", then "$1,760 left to spend · about $2,402 you'll have by then" (before the Feast).
+  - A bar per category with anything planned or spent: "Lodging $1,240 of $1,400", "Food $0 of $800", … A category over plan shows its bar full in amber with "$40 over".
+  - A payback put back into second tithe still counts only her share (as now).
+  - At the Feast: "Day 3 of 8" above the bars.
+  - **Change the plan** opens Tithes' Feast plan.
+- **Owed to you**: "$650 (Jen $400, Sue $250)", only when something's owed (opens Shared costs).
+- **Spent at the Feast**: that Feast's expenses, newest first: "Sat 10/18 · Crab Shack · Food · Feast cash · $64", each opening the expense (Delete as in Tithes). Own-money ones say "my own money".
 
-**Feast plan · Oct 16 to 23, 2027** (on the same card, under a line)
+For a past Feast (opened from Past Feasts), the same page shows that year's plan, bars and expenses, and today's second tithe isn't shown; Log Feast expense shows only through 14 days after it (as late receipts can be logged now).
 
-- A bar for the whole Feast: "Spent $1,240 of $3,000", then "$1,760 left to spend · $2,402 you'll have by then".
-- A bar per category with anything planned or spent: "Lodging $1,240 of $1,400", "Food $0 of $800", … A category over plan shows its bar full in amber with "$40 over".
-- **Paid back into second tithe** still counts only her share (as now).
-- At the Feast it adds the day: "Day 3 of 8 · $480 a day left for the rest" (see 3a).
-- Tapping the Feast plan part opens the Feast plan (to change amounts).
-
-The tiles stay as they are below it, except **Second tithe expense** becomes **Log Feast expense** during the Feast season (see below) and stays **Second tithe expense** the rest of the year.
+The Tithes screen keeps everything it has now, including its at-the-Feast card and **+ Second tithe expense**.
 
 ### 2b. Log Feast expense
 
-A button on the overview card (**+ Log Feast expense**), a tile on the Feast trip page next to Places to eat, and on each Feast day on the calendar. Each step is one screen with big buttons; she can go back to any step. Steps in order:
+On the Feast money page (**+ Log Feast expense**), and on each Feast day on the calendar. Each step is one screen with big buttons; she can go back to any step. Steps in order:
 
 1. **How much?** The number pad, as now, with "Second tithe left after this".
 2. **Paid with** (always asked, one picked to start: the last one she used):
@@ -165,7 +172,7 @@ k. **Go again**: next year's Places to eat starts with the places she rated 4 or
 
 ### All year
 
-l. **Every holy day gets bars**: Passover, Unleavened Bread, Pentecost, Trumpets and Atonement each get a thin bar on the overview (spent of planned), not just the Feast.
+l. **Every holy day gets bars**: Passover, Unleavened Bread, Pentecost, Trumpets and Atonement each get a thin bar (spent of planned) on Tithes' Holy day plan, not just the Feast.
 m. **A second tithe year chart**: one line through the tithe year: what's in second tithe each month against what the plan needs by the Feast.
 n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 7 days, a gentle line on Today ("First tithe from your 11/13 paycheck: Sent?"), off by default.
 
@@ -173,7 +180,7 @@ n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 
 
 ## 4. Questions for Jen
 
-1. **Where the overview goes.** Planned: the top of Tithes, replacing the card that only shows at the Feast. Or a page of its own (a **Tithes overview** tile on Money and on Tithes)?
+1. ~~Where the overview goes.~~ **Answered (Jen, Dec 3): its own page, Feast money, a tile on the Feast trip page.** Not on Tithes, so it doesn't crowd her the rest of the year (2a).
 2. **My own money.** Planned: Log Feast expense offers **My own money**, kept on the place but never counted in second tithe or the Feast plan. Keep it, or only second tithe choices?
 3. **How was it?** Planned: right after saving, with Later. Or only later (a "How was it?" on the place and on Today the next morning)?
 4. **Which of the proposals in part 3** to build now, later, or never? Suggested now: (a) a day's budget, (e) Paid for the stay, (h) the Feast report.
@@ -182,5 +189,5 @@ n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 
 ## 5. Build and check (once Jen answers)
 
 - Prototype first (`public/prototype/proto.js`), then the app (`public/js/screens/tithes.js`, `public/js/screens/feastview.js` for the place rows), with the overview and Log Feast expense drawn by one shared file (like `feastview.js`) so the two can't drift. New rules in `core/tithes.js` and `core/feast.js` with tests (`tests/tithes.test.js`, `tests/feast.test.js`): Paid with choices, place picking and its category, own money left out of every count, the overview's numbers on her phone and on a helper's.
-- `tools/side-by-side.cjs` steps for: the overview (with accounts and envelopes, with something owed, at the Feast, on a helper's phone), each Log Feast expense step, How was it? and Later, a place showing what was spent.
+- `tools/side-by-side.cjs` steps for: the Feast trip page with six tiles (and Feast money first during the Feast), the Feast money page (with accounts and envelopes, with something owed, at the Feast, a past Feast, on a helper's phone), each Log Feast expense step, How was it? and Later, a place showing what was spent.
 - The README's "What works now" and the recap once merged.
