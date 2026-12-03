@@ -12583,6 +12583,15 @@ function bdayDiedB(d, today) {
       <button class="btn2" data-act="bdayDiedOff">Remove this day</button></section>`;
 }
 
+// The words for someone who passed away (Jen, Dec 3): their page holds two days, so it's
+// "Remembering Uncle Walt" and "Change these days", not "this birthday". d is the form.
+const bdayTitleB = (b) => (b.died ? `Remembering ${b.name}` : `${b.name}’s birthday`);
+const bdayChangeB = (b) => (b.died ? 'Change these days' : 'Change this birthday');
+const bdayFormTitleB = (d, isNew) => (isNew ? 'Add a birthday' : d.diedOpen ? 'Change these days' : 'Change birthday');
+const bdaySaveB = (d) => (d.diedOpen ? 'Save these days' : 'Save birthday');
+const bdayDeleteB = (d) => (d.diedOpen ? 'Delete these days' : 'Delete this birthday');
+const bdayDeletedB = (b) => (b.died ? `Deleted ${b.name}’s days.` : `Deleted ${b.name}’s birthday.`);
+
 // The toast after Save.
 function bdaySavedB(b, today, made) {
   const n = bdv.nextBirthday(b, today);
@@ -12608,17 +12617,25 @@ function annivLineB(mx, a, n) {
 function annivRowB(mx, r) {
   return `<button class="evrow" data-act="annivOpen" ${mx.openA(r.id)}><span class="what">${escBd(annivWhoB(mx, r.data))}<div class="muted small" style="font-weight:400">${escBd([shortDate(r.next.date), annivLineB(mx, r.data, r.next)].join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
 }
-// The Birthdays and milestones screen: chips, then everything soonest first.
-const msHintB = (remindersOn) => `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`;
-function msListB(mx, filter, hint) {
-  const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
-  const list = f === 'all' ? all : all.filter((r) => r.kind === f);
+// The Birthdays and milestones screen: a search by name (filters as she types, Jen, Dec 3), the
+// chips, then everything soonest first.
+const msNameB = (mx, r) => (r.kind === 'anniv' ? annivWhoB(mx, r.data) : r.data.name);
+// The list under the search box, redrawn on its own as she types (#mslist), so the box keeps its place.
+function msRowsB(mx, filter, search) {
+  const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all', q = String(search || '').trim().toLowerCase();
+  const list = all.filter((r) => (f === 'all' || r.kind === f) && (!q || msNameB(mx, r).toLowerCase().includes(q)));
   const empty = !all.length ? 'Nothing here yet. Add each birthday and anniversary once, with the year, and Lifehack shows it every year.'
-    : f === 'bday' ? 'No birthdays yet.' : f === 'anniv' ? 'No anniversaries yet.' : 'No one to remember here.';
+    : q ? 'No one by that name.' : f === 'bday' ? 'No birthdays yet.' : f === 'anniv' ? 'No anniversaries yet.' : 'No one to remember here.';
+  return list.length ? `<section class="card">${list.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, mx.famName(r.data.contactId), mx.openB(r.id)))).join('')}</section>`
+    : `<section class="card"><p class="muted" style="margin:0">${escBd(empty)}</p></section>`;
+}
+const msHintB = (remindersOn) => `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`;
+function msListB(mx, filter, hint, search = '') {
+  const any = mx.bdays.length || mx.annivs.length, f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
   return `<main class="screen">
-    ${all.length ? `<div class="chips" role="group" aria-label="Show">${MS_FILTERS.map(([k, l]) => `<button class="chip" data-act="msFilter" data-v="${k}" aria-pressed="${f === k}">${escBd(l)}</button>`).join('')}</div>` : ''}
-    ${list.length ? `<section class="card">${list.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, mx.famName(r.data.contactId), mx.openB(r.id)))).join('')}</section>`
-      : `<section class="card"><p class="muted" style="margin:0">${escBd(empty)}</p></section>`}
+    ${any ? `<input id="msSearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escBd(search)}" autocomplete="off">
+    <div class="chips" role="group" aria-label="Show">${MS_FILTERS.map(([k, l]) => `<button class="chip" data-act="msFilter" data-v="${k}" aria-pressed="${f === k}">${escBd(l)}</button>`).join('')}</div>` : ''}
+    <div id="mslist">${msRowsB(mx, filter, search)}</div>
     ${mx.canEdit ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
     <button class="btn2" data-act="annivNew">${icon('plus', 22)} Add an anniversary</button>` : ''}
     <p class="muted small">${escBd(hint)}</p></main>`;
@@ -16337,7 +16354,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 </main>`);
 
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
-S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn)), 'more');
+S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn), st.msSearch), 'more');
 // An anniversary's page: when, which one, who, and gifts for them.
 S.anniv = () => {
   const a = st.anniversaries[st.annivI]; if (!a) return S.birthdays();
@@ -16357,11 +16374,11 @@ S.annivEdit = () => shell(st.anniv?.id != null ? 'Change anniversary' : 'Add an 
 S.bday = () => {
   const b = st.birthdays[st.bdayI]; if (!b) return S.birthdays();
   const who = b.contactId ? b.contactId.replace(/^c:/, '') : '';
-  return shell(`${b.name}’s birthday`, 'gift', `<main class="screen">
+  return shell(bdayTitleB(b), 'gift', `<main class="screen">
     ${bdayTopB(b, TODAY, who && CONTACTS[who] ? `<button class="btn2" data-act="openContact" data-who="${esc(who)}">${icon('phone', 20)} ${esc(who)} in your contacts</button>` : '')}
     ${rememberCardB(b, TODAY)}
     ${b.died ? '' : cGiftsHtml(who && CONTACTS[who] ? b.contactId : null)}
-    <button class="btn2" data-act="bdayChange">Change this birthday</button>
+    <button class="btn2" data-act="bdayChange">${esc(bdayChangeB(b))}</button>
     <button class="btn2" data-go="birthdays">Back</button></main>`, 'birthdays');
 };
 // "Who is this?" (Jen, Nov 30): her contacts, the same name first, or + New contact, which adds
@@ -16383,7 +16400,7 @@ function bdayWhoP() {
 }
 S.bdayEdit = () => {
   const d = st.bday;
-  return shell(d.i != null ? 'Change birthday' : 'Add a birthday', 'gift', `<main class="screen">
+  return shell(bdayFormTitleB(d, d.i == null), 'gift', `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" data-yf="name" value="${esc(d.name)}" autocomplete="off" placeholder="For example Cousin Beth"></label>
     <section class="card stack"><p class="label" style="margin:0">Who is this?</p><div id="bdayWho" class="stack">${bdayWhoP()}</div>
       <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
@@ -16393,8 +16410,8 @@ S.bdayEdit = () => {
     ${bdayDiedB(d, TODAY)}
     <section class="card stack"><p class="label">Remind me</p><div class="stack">${LEADS.map((l) => `<button class="chip" data-act="bLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
     ${st.cMsg ? `<p class="bad">${esc(st.cMsg)}</p>` : ''}
-    <button class="btn main" data-act="bSave">Save birthday</button>
-    ${d.i != null ? '<button class="btn2" data-act="bDelete">Delete this birthday</button>' : ''}
+    <button class="btn main" data-act="bSave">${esc(bdaySaveB(d))}</button>
+    ${d.i != null ? `<button class="btn2" data-act="bDelete">${esc(bdayDeleteB(d))}</button>` : ''}
     <button class="btn2" data-go="${esc(d.back || 'birthdays')}">Cancel</button></main>`, d.back || 'birthdays');
 };
 
@@ -17145,6 +17162,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT') { st.kdraft[e.target.dataset.kf] = e.target.value; return; }
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
+  if (e.target.id === 'msSearch') { st.msSearch = e.target.value; const el = document.getElementById('mslist'); if (el) el.innerHTML = msRowsB(mxP(), st.msFilter, st.msSearch); return; }
   if (e.target.dataset.nf && st.anniv && e.target.type !== 'date') { st.anniv[e.target.dataset.nf] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
@@ -17378,7 +17396,7 @@ root.addEventListener('click', (e) => {
       st.bdayI = x.i != null ? x.i : st.birthdays.length - 1; st.bday = null;
       toast(bdaySavedB(rec, TODAY, made)); return go('bday');
     }
-    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(`Deleted ${b.name}’s birthday.`, () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
+    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(bdayDeletedB(b), () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
     case 'addRepeat': a.series = d.r; return render();
     case 'dayNote': st.dayNoteOpen = true; render(); return document.getElementById('dayNoteIn')?.focus();
     case 'dayNoteCancel': st.dayNoteOpen = false; return render();

@@ -21,7 +21,7 @@ import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
-import { msHintB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
+import { bdayChangeB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
@@ -74,7 +74,7 @@ export const anyPassed = () => (st.bdays || []).some((r) => r.data.died);
 export const anyAnniv = () => !!(st.annivs || []).length;
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
 export function birthdaysHtml() {
-  return msListB(msCx(), st.msFilter, msHintB(st.remindersOn));
+  return msListB(msCx(), st.msFilter, msHintB(st.remindersOn), st.msSearch);
 }
 // An anniversary's page: when, which one, who, and the gifts she keeps for them.
 export function annivHtml() {
@@ -93,6 +93,8 @@ const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], date: 
 export const annivEditHtml = () => annivFormB(st.anniv, msCx(), annivPeople());
 // A person's milestones on their contact page.
 export const milestonesFor = (contactId) => msForB(msCx(), contactId);
+// The search on Birthdays and milestones: only the list under the box is redrawn as she types.
+export function msSearchTyped(v) { st.msSearch = v; const el = document.getElementById('mslist'); if (el) el.innerHTML = msRowsB(msCx(), st.msFilter, v); }
 // A birthday's own page (session 5): when it is, who it is, and the gifts she keeps for them.
 export function bdayHtml() {
   const r = (st.bdays || []).find((x) => x.id === st.bdayId);
@@ -102,7 +104,7 @@ export function bdayHtml() {
     ${bdayTopB(r.data, today(), k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : '')}
     ${rememberCardB(r.data, today())}
     ${r.data.died ? '' : giftsHtml(k ? k.id : null, 'bday')}
-    ${canEdit() ? '<button class="btn2" data-act="bdayChange">Change this birthday</button>' : ''}
+    ${canEdit() ? `<button class="btn2" data-act="bdayChange">${esc(bdayChangeB(r.data))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
 // "Who is this?" on the birthday form (Jen, Nov 30): her contacts, the ones with the same name
@@ -133,8 +135,8 @@ export function bdayEditHtml() {
     ${bdayDiedB(d, today())}
     <section class="card stack"><p class="label">Remind me</p><div class="stack">${birthdays.LEADS.map((l) => `<button class="chip" data-act="bdayLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="bdaySave">Save birthday</button>
-    ${d.id ? '<button class="btn2" data-act="bdayDelete">Delete this birthday</button>' : ''}
+    <button class="btn main" data-act="bdaySave">${esc(bdaySaveB(d))}</button>
+    ${d.id ? `<button class="btn2" data-act="bdayDelete">${esc(bdayDeleteB(d))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="${esc(d.back || 'birthdays')}">Cancel</button></main>`;
 }
 // ---- Expenses on a calendar item, with a receipt photo ----
@@ -319,7 +321,7 @@ export async function recordsAction(act, b) {
       const r = st.bdays.find((x) => x.id === st.bday.id);
       await store.remove(r.id); st.bdays = st.bdays.filter((x) => x.id !== r.id); st.bday = null; remindersChanged();
       set({ screen: 'birthdays' });
-      offerUndo(`Deleted ${r.data.name}’s birthday.`, async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
+      offerUndo(bdayDeletedB(r.data), async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
       return true;
     }
     // Expenses
@@ -417,8 +419,8 @@ export const section = {
     birthdays: { tab: 'more', draw: () => withMenu('Birthdays and milestones', 'gift', birthdaysHtml(), 'more') },
     anniv: { tab: 'more', draw: () => { const r = (st.annivs || []).find((x) => x.id === st.annivId); return withMenu(r ? annivWhoB(msCx(), r.data) : 'Anniversary', 'gift', annivHtml(), 'birthdays'); } },
     annivEdit: { tab: 'more', draw: () => withMenu(st.anniv?.id ? 'Change anniversary' : 'Add an anniversary', 'gift', annivEditHtml(), st.anniv?.back || 'birthdays') },
-    bdayEdit: { tab: 'more', draw: () => withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
-    bday: { tab: 'more', draw: () => withMenu(((st.bdays || []).find((x) => x.id === st.bdayId)?.data.name || 'Birthday') + '’s birthday', 'gift', bdayHtml(), 'birthdays') },
+    bdayEdit: { tab: 'more', draw: () => withMenu(bdayFormTitleB(st.bday || {}, !st.bday?.id), 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
+    bday: { tab: 'more', draw: () => withMenu((() => { const r = (st.bdays || []).find((x) => x.id === st.bdayId); return r ? bdayTitleB(r.data) : 'Birthday'; })(), 'gift', bdayHtml(), 'birthdays') },
     desserts: { tab: 'more', draw: () => withMenu('Desserts', 'cake', dessertsHtml(), 'more') },
     dessertLog: { tab: 'more', draw: () => withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts') },
     spending: { tab: 'more', draw: () => withMenu('Spending by event', 'money', spendingHtml(), 'money') },

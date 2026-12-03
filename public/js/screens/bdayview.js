@@ -63,6 +63,15 @@ export function bdayDiedB(d, today) {
       <button class="btn2" data-act="bdayDiedOff">Remove this day</button></section>`;
 }
 
+// The words for someone who passed away (Jen, Dec 3): their page holds two days, so it's
+// "Remembering Uncle Walt" and "Change these days", not "this birthday". d is the form.
+export const bdayTitleB = (b) => (b.died ? `Remembering ${b.name}` : `${b.name}’s birthday`);
+export const bdayChangeB = (b) => (b.died ? 'Change these days' : 'Change this birthday');
+export const bdayFormTitleB = (d, isNew) => (isNew ? 'Add a birthday' : d.diedOpen ? 'Change these days' : 'Change birthday');
+export const bdaySaveB = (d) => (d.diedOpen ? 'Save these days' : 'Save birthday');
+export const bdayDeleteB = (d) => (d.diedOpen ? 'Delete these days' : 'Delete this birthday');
+export const bdayDeletedB = (b) => (b.died ? `Deleted ${b.name}’s days.` : `Deleted ${b.name}’s birthday.`);
+
 // The toast after Save.
 export function bdaySavedB(b, today, made) {
   const n = bdv.nextBirthday(b, today);
@@ -88,17 +97,25 @@ export function annivLineB(mx, a, n) {
 export function annivRowB(mx, r) {
   return `<button class="evrow" data-act="annivOpen" ${mx.openA(r.id)}><span class="what">${escBd(annivWhoB(mx, r.data))}<div class="muted small" style="font-weight:400">${escBd([shortDate(r.next.date), annivLineB(mx, r.data, r.next)].join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
 }
-// The Birthdays and milestones screen: chips, then everything soonest first.
-export const msHintB = (remindersOn) => `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`;
-export function msListB(mx, filter, hint) {
-  const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
-  const list = f === 'all' ? all : all.filter((r) => r.kind === f);
+// The Birthdays and milestones screen: a search by name (filters as she types, Jen, Dec 3), the
+// chips, then everything soonest first.
+const msNameB = (mx, r) => (r.kind === 'anniv' ? annivWhoB(mx, r.data) : r.data.name);
+// The list under the search box, redrawn on its own as she types (#mslist), so the box keeps its place.
+export function msRowsB(mx, filter, search) {
+  const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all', q = String(search || '').trim().toLowerCase();
+  const list = all.filter((r) => (f === 'all' || r.kind === f) && (!q || msNameB(mx, r).toLowerCase().includes(q)));
   const empty = !all.length ? 'Nothing here yet. Add each birthday and anniversary once, with the year, and Lifehack shows it every year.'
-    : f === 'bday' ? 'No birthdays yet.' : f === 'anniv' ? 'No anniversaries yet.' : 'No one to remember here.';
+    : q ? 'No one by that name.' : f === 'bday' ? 'No birthdays yet.' : f === 'anniv' ? 'No anniversaries yet.' : 'No one to remember here.';
+  return list.length ? `<section class="card">${list.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, mx.famName(r.data.contactId), mx.openB(r.id)))).join('')}</section>`
+    : `<section class="card"><p class="muted" style="margin:0">${escBd(empty)}</p></section>`;
+}
+export const msHintB = (remindersOn) => `Birthdays and anniversaries show on the calendar every year, with the age they turn and which one it is. Reminders come as phone notifications${remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.`;
+export function msListB(mx, filter, hint, search = '') {
+  const any = mx.bdays.length || mx.annivs.length, f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
   return `<main class="screen">
-    ${all.length ? `<div class="chips" role="group" aria-label="Show">${MS_FILTERS.map(([k, l]) => `<button class="chip" data-act="msFilter" data-v="${k}" aria-pressed="${f === k}">${escBd(l)}</button>`).join('')}</div>` : ''}
-    ${list.length ? `<section class="card">${list.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, mx.famName(r.data.contactId), mx.openB(r.id)))).join('')}</section>`
-      : `<section class="card"><p class="muted" style="margin:0">${escBd(empty)}</p></section>`}
+    ${any ? `<input id="msSearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escBd(search)}" autocomplete="off">
+    <div class="chips" role="group" aria-label="Show">${MS_FILTERS.map(([k, l]) => `<button class="chip" data-act="msFilter" data-v="${k}" aria-pressed="${f === k}">${escBd(l)}</button>`).join('')}</div>` : ''}
+    <div id="mslist">${msRowsB(mx, filter, search)}</div>
     ${mx.canEdit ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
     <button class="btn2" data-act="annivNew">${icon('plus', 22)} Add an anniversary</button>` : ''}
     <p class="muted small">${escBd(hint)}</p></main>`;

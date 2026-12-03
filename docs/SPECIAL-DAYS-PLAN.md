@@ -65,3 +65,4 @@ Each session: change the prototype first, rebuild and republish it, then build t
 - Gifts on an anniversary are the first person's (a couple shares one Gifts card).
 - The calendar's key shows **Anniversary** once she has one.
 - The prototype's sample: Jen and Mike's wedding (12/15/2001, the 25th this month) and her own baptism (04/06/1985).
+- Jen, Dec 3: **Find someone** at the top of Birthdays and milestones filters by name as she types (a birthday's name, or an anniversary's people); only the list under the box redraws (`msRowsB`, `#mslist`), so the box keeps its place. For someone who passed away, their page is **Remembering Uncle Walt** with **Change these days** (and the form's title, Save and Delete say "these days"), since it holds two days.

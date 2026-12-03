@@ -58,3 +58,17 @@ test('reminders: a month before only for the big ones, and never a name', () => 
   const small = an.annivReminders([rec('x', { ...wed, date: '2002-12-15', remind: an.ANNIV_REMIND })], '2026-11-10', 'America/New_York', now, 40);
   assert.equal(small.length, 3); // the 24th: no month-before reminder
 });
+
+test('Birthdays and milestones: Find someone filters by name as she types (Jen, Dec 3)', async () => {
+  const { msRowsB } = await import('../public/js/screens/bdayview.js');
+  const mx = { today: '2026-12-03', bdays: [rec('b1', { name: 'Uncle Walt', date: '1944-12-20', died: '2023-12-12' }), rec('b2', { name: 'Cousin Beth', date: '1988-12-09' })],
+    annivs: [rec('a1', wed)], nameOf: (id) => ({ 'c:Jen': 'Jen', 'c:Mike': 'Mike' })[id] || '', famName: () => '', openB: (id) => `data-id="${id}"`, openA: (id) => `data-id="${id}"`, canEdit: true };
+  const walt = msRowsB(mx, 'all', 'walt');
+  assert.match(walt, /Remembering Uncle Walt/);
+  assert.match(walt, /would have been 82/);
+  assert.doesNotMatch(walt, /Cousin Beth|Jen and Mike/);
+  assert.match(msRowsB(mx, 'all', 'MIKE'), /Jen and Mike/);
+  assert.doesNotMatch(msRowsB(mx, 'anniv', 'beth'), /Cousin Beth/);
+  assert.match(msRowsB(mx, 'all', 'zzz'), /No one by that name/);
+  assert.equal((msRowsB(mx, 'all', '').match(/class="evrow"/g) || []).length, 4);
+});

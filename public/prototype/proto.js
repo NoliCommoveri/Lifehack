@@ -3178,7 +3178,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 </main>`);
 
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
-S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn)), 'more');
+S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn), st.msSearch), 'more');
 // An anniversary's page: when, which one, who, and gifts for them.
 S.anniv = () => {
   const a = st.anniversaries[st.annivI]; if (!a) return S.birthdays();
@@ -3198,11 +3198,11 @@ S.annivEdit = () => shell(st.anniv?.id != null ? 'Change anniversary' : 'Add an 
 S.bday = () => {
   const b = st.birthdays[st.bdayI]; if (!b) return S.birthdays();
   const who = b.contactId ? b.contactId.replace(/^c:/, '') : '';
-  return shell(`${b.name}’s birthday`, 'gift', `<main class="screen">
+  return shell(bdayTitleB(b), 'gift', `<main class="screen">
     ${bdayTopB(b, TODAY, who && CONTACTS[who] ? `<button class="btn2" data-act="openContact" data-who="${esc(who)}">${icon('phone', 20)} ${esc(who)} in your contacts</button>` : '')}
     ${rememberCardB(b, TODAY)}
     ${b.died ? '' : cGiftsHtml(who && CONTACTS[who] ? b.contactId : null)}
-    <button class="btn2" data-act="bdayChange">Change this birthday</button>
+    <button class="btn2" data-act="bdayChange">${esc(bdayChangeB(b))}</button>
     <button class="btn2" data-go="birthdays">Back</button></main>`, 'birthdays');
 };
 // "Who is this?" (Jen, Nov 30): her contacts, the same name first, or + New contact, which adds
@@ -3224,7 +3224,7 @@ function bdayWhoP() {
 }
 S.bdayEdit = () => {
   const d = st.bday;
-  return shell(d.i != null ? 'Change birthday' : 'Add a birthday', 'gift', `<main class="screen">
+  return shell(bdayFormTitleB(d, d.i == null), 'gift', `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" data-yf="name" value="${esc(d.name)}" autocomplete="off" placeholder="For example Cousin Beth"></label>
     <section class="card stack"><p class="label" style="margin:0">Who is this?</p><div id="bdayWho" class="stack">${bdayWhoP()}</div>
       <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
@@ -3234,8 +3234,8 @@ S.bdayEdit = () => {
     ${bdayDiedB(d, TODAY)}
     <section class="card stack"><p class="label">Remind me</p><div class="stack">${LEADS.map((l) => `<button class="chip" data-act="bLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
     ${st.cMsg ? `<p class="bad">${esc(st.cMsg)}</p>` : ''}
-    <button class="btn main" data-act="bSave">Save birthday</button>
-    ${d.i != null ? '<button class="btn2" data-act="bDelete">Delete this birthday</button>' : ''}
+    <button class="btn main" data-act="bSave">${esc(bdaySaveB(d))}</button>
+    ${d.i != null ? `<button class="btn2" data-act="bDelete">${esc(bdayDeleteB(d))}</button>` : ''}
     <button class="btn2" data-go="${esc(d.back || 'birthdays')}">Cancel</button></main>`, d.back || 'birthdays');
 };
 
@@ -3986,6 +3986,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT') { st.kdraft[e.target.dataset.kf] = e.target.value; return; }
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
+  if (e.target.id === 'msSearch') { st.msSearch = e.target.value; const el = document.getElementById('mslist'); if (el) el.innerHTML = msRowsB(mxP(), st.msFilter, st.msSearch); return; }
   if (e.target.dataset.nf && st.anniv && e.target.type !== 'date') { st.anniv[e.target.dataset.nf] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
@@ -4219,7 +4220,7 @@ root.addEventListener('click', (e) => {
       st.bdayI = x.i != null ? x.i : st.birthdays.length - 1; st.bday = null;
       toast(bdaySavedB(rec, TODAY, made)); return go('bday');
     }
-    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(`Deleted ${b.name}’s birthday.`, () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
+    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(bdayDeletedB(b), () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
     case 'addRepeat': a.series = d.r; return render();
     case 'dayNote': st.dayNoteOpen = true; render(); return document.getElementById('dayNoteIn')?.focus();
     case 'dayNoteCancel': st.dayNoteOpen = false; return render();
