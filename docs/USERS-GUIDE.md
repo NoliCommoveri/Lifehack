@@ -181,9 +181,9 @@ When your bank shows an ATM withdrawal, Money asks once whether you'd like to sp
 Money's main screen covers the bills due before your next paycheck. This one looks one paycheck further ahead: for each account, the bills that paycheck will have to cover, from the day it lands until the one after. Under **After that** is every bill due later still, soonest first. It's how you see a heavy stretch coming, like insurance and the phone bill landing on the same paycheck, while there's still time to plan for it.
 
 ### Bills and cards
-Every bill and card you've set up. A bill needs its amount (or a note that it varies, like electric), how often it comes, its next due date, who it's paid to and which account pays it. Adding the **Name on your bank statement**, which you can pick straight from your recent charges, is what lets Lifehack spot the payment on its own.
+Every bill and credit card you've set up. A bill needs its amount (or a note that it varies, like electric), how often it comes, its next due date, who it's paid to and which account pays it. Adding the **Name on your bank statement**, which you can pick straight from your recent charges, is what lets Lifehack spot the payment on its own.
 
-A card needs only its last four digits, never the full number, along with its rate, any promotional rate and when it ends, the due day, minimum, credit limit, and what you plan to pay. Cash back, a store discount and the day your statement closes are optional, but they make Which card more useful. Each card's page puts what your bank reports next to what you entered.
+A credit card needs only its last four digits, never the full number, along with its rate, any promotional rate and when it ends, the due day, minimum, credit limit, and what you plan to pay. Cash back, a store discount and the day your statement closes are optional, but they make Which card more useful. Each card's page puts what your bank reports next to what you entered.
 
 ### Payoff
 Choose an amount, a card and a number of months, and Payoff tells you the monthly payment, when it'll be paid off, and what the interest will come to.
