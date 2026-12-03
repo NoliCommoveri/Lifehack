@@ -146,7 +146,7 @@ Money pulls your paychecks, bills, cards, cash and bank accounts into one pictur
 It all starts with your pay schedule, in More → Settings → Pay schedule. You'll list the accounts your direct deposit goes into, with the amount and the usual deposit day for each. You'll also set how often you're paid, and when your last paycheck came. Add your bills and cards after that, and everything below builds on them.
 
 ### Money at a glance
-The card at the top answers the big questions in one place: what you have to spend until payday, what's in the bank, what's in your everyday accounts, checks you've written that haven't cleared, what you owe on cards, retirement, cash on hand, your second tithe, first tithe still to send, and the bills due before payday. Each line opens the screen behind it.
+The card at the top answers the big questions in one place: what you have to spend until payday, what's in the bank, what's in your everyday accounts, checks you've written that haven't cleared, what you owe on cards, retirement, cash on hand, your second tithe, first tithe still to send, and the bills due before payday. Tap a line to see more details.
 
 **How it's worked out:** "In the bank" is every account's balance except retirement, counting only what your bank has posted, less anything still pending. "Regular spending accounts" are just the accounts your paycheck goes into. "To spend until payday" is worked out for each of those accounts (below), then added together.
 
