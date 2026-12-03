@@ -422,7 +422,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const r of sample.families) await store.put('families', r.data, { id: r.id });
       for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
-      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['services', sample.feastSvcs || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['services', sample.feastSvcs || []], ['feast_journal', sample.feastJournal || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
       await store.put('tithe_setup', sample.titheSetup, { id: 'tithe-setup' });
@@ -592,6 +592,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await fill('[data-sf="title"]', 'Living in booths'); await tap('[data-act="sSave"]'); await check('Services: Sermon in Bible study, back on the day', { undo: true, shot: 'sv-sermon-done' });
     { const card = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.innerText.includes('night before a Feast day'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || '');
       await goWork('reminders'); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services: Settings → Reminders, the night before a Feast day' : `✗ Reminders card: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
+    await goWork('feast');
+    // ---- The journal and the print (0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----
+    // Photos are left out: the app's come from her phone's camera, the prototype's are samples.
+    await goWork('feastPast'); await tap('[data-act="feastOpen"][data-y="2026"]'); await check('Journal: Feast 2026, the Journal tile and Your Feast journal on the card', { shot: 'jr-feast' });
+    await tap('[data-act="fJournal"]'); await check('Journal: the whole Feast, newest day first, with what’s already kept', { shot: 'jr-tile' });
+    await tap('[data-act="fjNew"][data-d="2026-09-27"]'); await check('Journal: Log journal entry, Sun 09/27, already kept for this day', { shot: 'jr-form' });
+    await tap('[data-act="fjSave"]'); await check('Journal: a few words or a photo first');
+    await fill('[data-ff="jText"]', 'Pecan pancakes at Sunrise Café.'); await tap('[data-act="fjSave"]'); await check('Journal: saved, with Undo', { undo: true });
+    await tap('[data-act="fjOpen"][data-id="je3"]'); await check('Journal: changing an entry, with Remove', { shot: 'jr-change' });
+    await tap('[data-act="fjRemove"]'); await check('Journal: removed, with Undo', { undo: true });
+    await tap('[data-act="undo"]'); await dayOpen('2026', '2026-09-28'); await check('Journal: on Mon 09/28 of the planner, two entries', { shot: 'jr-day' });
+    await tap('[data-act="fBack"]'); await tap('[data-act="fPrint"]'); await check('Print: the whole Feast, a page a day, the money last', { shot: 'jr-print' });
+    await tap('[data-act="fprWhat"][data-v="carry"]'); await check('Print: the plan to carry', { shot: 'jr-carry' });
     await goWork('feast');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }

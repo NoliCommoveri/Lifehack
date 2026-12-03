@@ -28,6 +28,7 @@ import { findSpeakers, passagesText, speakerName, splitName } from './study.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
 import * as famc from './families.js';
 import { catDollars, spentBy } from './tithes.js';
+import { flDayMood, flDaySymptoms, flFace } from './feel.js';
 
 export const feastTripId = (year) => `feasttrip-${year}`;
 const fText = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
@@ -850,3 +851,60 @@ export function planPushes(t, time, today, timeZone, now = Date.now()) {
 }
 // The tomorrow a reminder opens ('feastplan-20271018' → '2027-10-18'), or ''.
 export const planDayOfTag = (tag) => { const m = /^feastplan-(\d{4})(\d{2})(\d{2})$/.exec(String(tag || '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
+
+// ---------- the journal (version 0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----------
+// A Journal tile on the Feast page and Log journal entry on each day of the planner, as many
+// entries a day as she likes. Each entry is its own record, so two phones never clash:
+//   feast_journal { year, date, at ('HH:MM', when it was written), text, photos: [{ id, kind: 'photo' }] }
+//     photos: up to 6, shrunk on her phone to 1,200 px before they're locked, kept like receipt photos.
+export const JOURNAL_PHOTOS = 6;
+// An entry as she wrote it: { data } or { error }. days: the trip's days; never a day after today.
+export function cleanJournal(d, year, days, today) {
+  if (!fIsDay(d.date) || (days.length && !days.includes(d.date)) || d.date > today) return { error: 'Pick a day you were there.' };
+  const text = String(d.text || '').replace(/\r\n/g, '\n').trim().slice(0, 5000);
+  const photos = (Array.isArray(d.photos) ? d.photos : []).filter((x) => x && x.id).slice(0, JOURNAL_PHOTOS).map((x) => ({ id: String(x.id), kind: 'photo' }));
+  if (!text && !photos.length) return { error: 'Write a few words or add a photo first.' };
+  return { data: { year, date: d.date, at: fTime(d.at) || '12:00', text, photos } };
+}
+// A year's entries, and a day's in the order they were written.
+export const journalOf = (entries, year) => entries.filter((r) => r.data.year === year);
+export const journalOn = (entries, iso) => entries.filter((r) => r.data.date === iso).sort((a, b) => a.data.at.localeCompare(b.data.at));
+// The Journal tile: "6 entries · 4 days", or "Write about your Feast".
+export function journalLine(entries, year) {
+  const list = journalOf(entries, year), n = list.length, days = new Set(list.map((r) => r.data.date)).size;
+  return n ? `${n} entr${n === 1 ? 'y' : 'ies'} · ${days} day${days === 1 ? '' : 's'}` : 'Write about your Feast';
+}
+// The days she can write about, newest first: the trip's days up to today.
+export const journalDays = (t, today) => t.days.filter((d) => d <= today).reverse();
+// The day a new entry starts on: today while she's there, else the last day she was there.
+export const journalStart = (t, today) => journalDays(t, today)[0] || '';
+// What Lifehack already knows about a day, shown above its entries so she doesn't write it twice:
+// her How I feel, the services (speaker, went or missed, the sermon), where they ate (stars, who
+// ate what), what they did, what was spent and who paid for something. → [{ k, text }]
+//   checkIns: How I feel check-ins that day. services: servicesOn() for the day. sermons: svcSermons().
+//   plans: plansOn() for the day. places: feast_places records. spent: daySpent(). gifts: feast_gifts records.
+//   look: as planLabel's, and who(key, name) → a name.
+export function journalKnown({ date, checkIns = [], services = [], sermons = {}, plans = [], places = [], spent = 0, gifts = [], look }) {
+  const out = [], place = (id) => places.find((r) => r.id === id);
+  const mood = flDayMood(checkIns), face = mood ? flFace(mood) : null, sym = flDaySymptoms(checkIns);
+  if (face || sym.length) out.push({ k: 'feel', text: ['How you felt:', [face ? `${face[1]} ${face[2]}` : '', sym.join(', ')].filter(Boolean).join(' · ')].join(' ') });
+  for (const v of services) {
+    const e = sermons[v.id];
+    out.push({ k: 'svc', text: [`${formatTime(v.time)} service`, svcSpeaker(v), svcStatusText(v), e ? `Sermon: ${sermonText(e)}` : ''].filter(Boolean).join(' · ') });
+  }
+  const rated = (d) => (d && d.went ? [d.starsUs ? `${d.starsUs}★` : '', ateLine(d.ate)].filter(Boolean) : []);
+  const seen = new Set();
+  for (const r of plans) {
+    const p = r.data, s = slotOf(p.slot), pl = p.at === 'place' ? place(p.place) : null;
+    if (pl) seen.add(pl.id);
+    out.push({ k: s.meal ? 'meal' : 'do', text: [s.meal ? `${s.name} · ${planLabel(p, look)}` : planLabel(p, look), ...rated(pl?.data)].join(' · ') });
+  }
+  for (const r of places.filter((x) => x.data.went === date && !seen.has(x.id)).sort((a, b) => a.data.name.localeCompare(b.data.name))) {
+    out.push({ k: r.data.kind === 'do' ? 'do' : 'meal', text: [r.data.kind === 'do' ? `Did ${r.data.name}` : `Ate at ${r.data.name}`, ...(r.data.kind === 'do' && r.data.did ? [r.data.did] : []), ...rated(r.data)].join(' · ') });
+  }
+  if (spent) out.push({ k: 'spent', text: `Spent ${usdFe(spent)}` });
+  for (const g of gifts.filter((x) => x.data.on === date)) out.push({ k: 'gift', text: `${look.who ? look.who(g.data.key, g.data.name) : g.data.name || 'Someone'} paid for ${g.data.what}${g.data.amount ? ` (${usdFe(g.data.amount)})` : ''}` });
+  return out;
+}
+// The print's two kinds: the plan to carry (before and during the Feast) and the whole Feast (after).
+export const printKindFor = (t, today) => (t && today > t.home ? 'feast' : 'carry');

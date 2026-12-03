@@ -17,10 +17,11 @@ export function pickFile(accept, capture) {
     input.click();
   });
 }
-// Photos are shrunk to about 1,600 px before locking (Fix 4), so one is a few hundred KB.
-export async function shrinkPhoto(file) {
+// Photos are shrunk to about 1,600 px before locking (Fix 4), so one is a few hundred KB; Feast
+// journal photos to 1,200 px (0.62.0), about 150 KB.
+export async function shrinkPhoto(file, max = 1600) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
   canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
@@ -30,7 +31,8 @@ export async function shrinkPhoto(file) {
 }
 const MAX_PDF = 10 * 1024 * 1024;
 // Asks for a photo (camera or gallery) or a PDF, locks it, and returns { id, kind } or null.
-export async function addFile(kind) {
+// kind: 'camera' opens the camera; 'pdf' a PDF; anything else lets her pick (the camera or her gallery).
+export async function addFile(kind, max = 1600) {
   const file = await pickFile(kind === 'pdf' ? 'application/pdf' : 'image/*', kind === 'camera');
   if (!file) return null;
   if (kind === 'pdf' || file.type === 'application/pdf') {
@@ -38,7 +40,7 @@ export async function addFile(kind) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     return { id: await store.putFile(bytes), kind: 'pdf', bytes };
   }
-  const bytes = await shrinkPhoto(file);
+  const bytes = await shrinkPhoto(file, max);
   return { id: await store.putFile(bytes), kind: 'photo', bytes, original: file };
 }
 export async function sendFilesNow(token) {

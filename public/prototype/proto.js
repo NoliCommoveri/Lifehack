@@ -334,7 +334,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit|Svcs|Svc)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit|Svcs|Svc|Journal|JournalEdit|Print)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -630,9 +630,15 @@ Object.assign(st, {
     { id: 'svc-2026-09-28-1', data: { date: '2026-09-28', slot: 1, kind: 'feast', time: '', speaker: null, speakerText: '', status: 'missed', why: 'weather', whyText: '', note: '', feel: null, off: false } },
   ],
   svcRemind: '19:00',
+  // The journal (0.62.0): last year's Feast, two entries on one day. Add a photo adds a sample picture here.
+  feastJournal: [
+    { id: 'je1', data: { year: 2026, date: '2026-09-26', at: '21:10', text: 'First holy day. Mr. Black spoke on living in booths, and Mr. Adkins in the afternoon. Dinner with Jen and Ashley after.', photos: [] } },
+    { id: 'je2', data: { year: 2026, date: '2026-09-28', at: '09:15', text: 'Rain all morning, so we stayed in.', photos: [] } },
+    { id: 'je3', data: { year: 2026, date: '2026-09-28', at: '21:40', text: 'The Crab Shack tonight. Jen paid! The prime rib was worth the wait.', photos: [] } },
+  ],
   feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs', feast_journal: 'feastJournal' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
   shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
@@ -687,6 +693,12 @@ const feastIo = {
   openFeastPlan: () => go('feastPlan'),
   openAccount: (id) => { st.bankTab = 'bank'; st.bankOpen = id; go('balances'); },
   openEnvelope: (id) => { st.envId = id; st.envMv = null; st.envBack = 'feastMoney'; go('envPage'); },
+  // The journal (0.62.0): Add a photo keeps a sample picture here.
+  journal: () => st.feastJournal,
+  async photo() { toast('In the app this opens the camera or your photos. Here, a sample photo is added.'); return { id: 'jp' + Date.now(), kind: 'photo' }; },
+  fileHtml: (file, title) => `<button class="link" data-act="receiptView" data-what="${esc(title)}">See it</button>`,
+  dropFile: () => {},
+  photoUrl: (file) => (file?.id ? samplePic('Feast', 195) : ''),
 };
 S.holy = () => shell('Holy Days', 'sunset', holyHtml(feastIo), 'more');
 S.feast = () => shell(feastTitle(feastIo), 'sunset', feastHtml(feastIo), 'holy');
@@ -713,6 +725,10 @@ S.feastSvcs = () => shell(svcsTitle(feastIo), 'sunset', svcsHtml(feastIo), 'feas
 S.feastSvc = () => shell(svcTitle(feastIo), 'sunset', svcHtml(feastIo), st.fSvc?.back || 'feastSvcs');
 S.feastSvcTimes = () => shell('Service times', 'sunset', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs');
 S.feastSvcPaste = () => shell('Paste the speaker list', 'sunset', svcPasteHtml(feastIo), 'feastSvcs');
+// The journal and the print (0.62.0).
+S.feastJournal = () => shell(journalTitle(feastIo), 'sunset', journalHtml(feastIo), 'feast');
+S.feastJournalEdit = () => shell(journalEditTitle(feastIo), 'sunset', journalEditHtml(feastIo), st.fJour?.back || 'feastJournal');
+S.feastPrint = () => shell(feastPrintTitle(feastIo), 'sunset', feastPrintHtml(feastIo), st.fPrint?.back || 'feast');
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
@@ -3995,6 +4011,7 @@ root.addEventListener('click', (e) => {
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
   if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
   if (svcTapNames.includes(d.act)) { svcAct(d.act, d, feastIo); return; }
+  if (journalTapNames.includes(d.act)) { journalAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
@@ -4757,4 +4774,4 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, feastJournal: st.feastJournal, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });

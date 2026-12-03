@@ -596,6 +596,16 @@ button.flrow { cursor: pointer; }
 /* Feast money (0.59.0): a category past its plan shows its bar full in amber. */
 .progress.over span { background: var(--amber); }
 
+/* The Feast journal (0.62.0): photos three across, square; in the Feast print each day starts a page. */
+.jpics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.4rem; }
+.jpics img, .jpics .jpic0 { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.jpics .jpic0 { display: grid; place-items: center; background: var(--line); color: var(--muted); font-size: var(--text-sm); }
+@media print {
+  .fprint .card { break-inside: avoid; page-break-inside: avoid; }
+  .fprint .fpday { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; }
+  .fprint .jpics img { break-inside: avoid; }
+}
+
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -654,7 +664,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.61.0';
+const APP_VERSION = '0.62.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -6545,6 +6555,63 @@ function planPushes(t, time, today, timeZone, now = Date.now()) {
 // The tomorrow a reminder opens ('feastplan-20271018' → '2027-10-18'), or ''.
 const planDayOfTag = (tag) => { const m = /^feastplan-(\d{4})(\d{2})(\d{2})$/.exec(String(tag || '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 
+// ---------- the journal (version 0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----------
+// A Journal tile on the Feast page and Log journal entry on each day of the planner, as many
+// entries a day as she likes. Each entry is its own record, so two phones never clash:
+//   feast_journal { year, date, at ('HH:MM', when it was written), text, photos: [{ id, kind: 'photo' }] }
+//     photos: up to 6, shrunk on her phone to 1,200 px before they're locked, kept like receipt photos.
+const JOURNAL_PHOTOS = 6;
+// An entry as she wrote it: { data } or { error }. days: the trip's days; never a day after today.
+function cleanJournal(d, year, days, today) {
+  if (!fIsDay(d.date) || (days.length && !days.includes(d.date)) || d.date > today) return { error: 'Pick a day you were there.' };
+  const text = String(d.text || '').replace(/\r\n/g, '\n').trim().slice(0, 5000);
+  const photos = (Array.isArray(d.photos) ? d.photos : []).filter((x) => x && x.id).slice(0, JOURNAL_PHOTOS).map((x) => ({ id: String(x.id), kind: 'photo' }));
+  if (!text && !photos.length) return { error: 'Write a few words or add a photo first.' };
+  return { data: { year, date: d.date, at: fTime(d.at) || '12:00', text, photos } };
+}
+// A year's entries, and a day's in the order they were written.
+const journalOf = (entries, year) => entries.filter((r) => r.data.year === year);
+const journalOn = (entries, iso) => entries.filter((r) => r.data.date === iso).sort((a, b) => a.data.at.localeCompare(b.data.at));
+// The Journal tile: "6 entries · 4 days", or "Write about your Feast".
+function journalLine(entries, year) {
+  const list = journalOf(entries, year), n = list.length, days = new Set(list.map((r) => r.data.date)).size;
+  return n ? `${n} entr${n === 1 ? 'y' : 'ies'} · ${days} day${days === 1 ? '' : 's'}` : 'Write about your Feast';
+}
+// The days she can write about, newest first: the trip's days up to today.
+const journalDays = (t, today) => t.days.filter((d) => d <= today).reverse();
+// The day a new entry starts on: today while she's there, else the last day she was there.
+const journalStart = (t, today) => journalDays(t, today)[0] || '';
+// What Lifehack already knows about a day, shown above its entries so she doesn't write it twice:
+// her How I feel, the services (speaker, went or missed, the sermon), where they ate (stars, who
+// ate what), what they did, what was spent and who paid for something. → [{ k, text }]
+//   checkIns: How I feel check-ins that day. services: servicesOn() for the day. sermons: svcSermons().
+//   plans: plansOn() for the day. places: feast_places records. spent: daySpent(). gifts: feast_gifts records.
+//   look: as planLabel's, and who(key, name) → a name.
+function journalKnown({ date, checkIns = [], services = [], sermons = {}, plans = [], places = [], spent = 0, gifts = [], look }) {
+  const out = [], place = (id) => places.find((r) => r.id === id);
+  const mood = flDayMood(checkIns), face = mood ? flFace(mood) : null, sym = flDaySymptoms(checkIns);
+  if (face || sym.length) out.push({ k: 'feel', text: ['How you felt:', [face ? `${face[1]} ${face[2]}` : '', sym.join(', ')].filter(Boolean).join(' · ')].join(' ') });
+  for (const v of services) {
+    const e = sermons[v.id];
+    out.push({ k: 'svc', text: [`${formatTime(v.time)} service`, svcSpeaker(v), svcStatusText(v), e ? `Sermon: ${sermonText(e)}` : ''].filter(Boolean).join(' · ') });
+  }
+  const rated = (d) => (d && d.went ? [d.starsUs ? `${d.starsUs}★` : '', ateLine(d.ate)].filter(Boolean) : []);
+  const seen = new Set();
+  for (const r of plans) {
+    const p = r.data, s = slotOf(p.slot), pl = p.at === 'place' ? place(p.place) : null;
+    if (pl) seen.add(pl.id);
+    out.push({ k: s.meal ? 'meal' : 'do', text: [s.meal ? `${s.name} · ${planLabel(p, look)}` : planLabel(p, look), ...rated(pl?.data)].join(' · ') });
+  }
+  for (const r of places.filter((x) => x.data.went === date && !seen.has(x.id)).sort((a, b) => a.data.name.localeCompare(b.data.name))) {
+    out.push({ k: r.data.kind === 'do' ? 'do' : 'meal', text: [r.data.kind === 'do' ? `Did ${r.data.name}` : `Ate at ${r.data.name}`, ...(r.data.kind === 'do' && r.data.did ? [r.data.did] : []), ...rated(r.data)].join(' · ') });
+  }
+  if (spent) out.push({ k: 'spent', text: `Spent ${usdFe(spent)}` });
+  for (const g of gifts.filter((x) => x.data.on === date)) out.push({ k: 'gift', text: `${look.who ? look.who(g.data.key, g.data.name) : g.data.name || 'Someone'} paid for ${g.data.what}${g.data.amount ? ` (${usdFe(g.data.amount)})` : ''}` });
+  return out;
+}
+// The print's two kinds: the plan to carry (before and during the Feast) and the whole Feast (after).
+const printKindFor = (t, today) => (t && today > t.home ? 'feast' : 'carry');
+
 // ---- js/core/weight.js ----
 // Weight (Phase 14, docs/WEIGHT-MOOD-FUTURE-WEEKS-PLAN.md): her weigh-ins, a line graph over
 // 1, 3, 6 or 12 months, the change across it, and an optional goal weight.
@@ -9867,7 +9934,7 @@ function cvSnapHtml(list, s, { back, backWords, canEdit }) {
 const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
 
 // ---- js/screens/feastview.js ----
-const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind, svcId, SVC_STATUS, SVC_WHY, svcWhyWord, isFeastHoly, svcTimesOf, cleanSvcTimes, svcTimesText, servicesOn, svcOffOn, cleanFeastSvc, svcSpeaker, svcStatusText, svcStarted, svcSermons, sermonText, svcCounts, svcCountsText, parseSpeakerList, matchSpeakers, svcForLine, planPushes, planDayOfTag };
+const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind, svcId, SVC_STATUS, SVC_WHY, svcWhyWord, isFeastHoly, svcTimesOf, cleanSvcTimes, svcTimesText, servicesOn, svcOffOn, cleanFeastSvc, svcSpeaker, svcStatusText, svcStarted, svcSermons, sermonText, svcCounts, svcCountsText, parseSpeakerList, matchSpeakers, svcForLine, planPushes, planDayOfTag, JOURNAL_PHOTOS, cleanJournal, journalOf, journalOn, journalLine, journalDays, journalStart, journalKnown, printKindFor };
 const famv = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, ageGroup, ageGroupText, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
 const sdF = { STUDY_KINDS, ROLES, STATES, useCogwa, cogwaLoaded, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, versesIn, setVerses, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, quickVerses, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, firstOrder, shownEntries, matchEntry, fiChanged, booklet, bookletSquare };
 // Holy Days and the Feast trip (Phase 13, session H1, docs/HOLY-DAYS-PLAN.md), shared word for word
@@ -9971,6 +10038,7 @@ function feastHtml(io) {
       ${tileF('fDo', 'pin', 'Things to do', t.todo, 't-green')}
       ${tileF('fFriends', 'smile', 'Friends going', t.friends, 't-purple')}
       ${tileF('fSvcs', 'mic', 'Services', svcTileLine(io, cx), 't-teal')}
+      ${tileF('fJournal', 'edit', 'Journal', fc.journalLine(io.journal?.() || [], cx.year), 't-purple')}
       ${tileF('fShared', 'tithe', 'Shared costs', t.shared, 't-sun')}
       ${money && !season ? money : ''}
     </div>
@@ -10354,6 +10422,7 @@ function feastInput(e, io) {
   if (!k) return false;
   if (plannerInput(e, io)) return true; // the daily planner (0.60.0)
   if (svcInput(e, io)) return true; // the Feast's services (0.61.0)
+  if (journalInput(e, io)) return true; // the journal (0.62.0)
   if (k === 'feastSite') { s.fSite = t.value; return true; }
   if (k === 'wentOn') { if (s.fWent) s.fWent.on = t.value; return true; }
   if (k === 'ateWho' || k === 'ateWhat') { const a = s.fPlace?.ate?.[Number(t.dataset.i)]; if (a) a[k === 'ateWho' ? 'who' : 'what'] = t.value; return true; }
@@ -10875,9 +10944,8 @@ function feastHowHtml(io) {
 function feastReportHtml(io) {
   const cx = feastCx(io), f = cx.f, m = io.money(cx.year);
   if (!f || !m.ready) return '<main class="screen"></main>';
-  const b = fc.feastBars(m.plan.feast, m.counted, cx.year), stay = cx.stays[0];
+  const stay = cx.stays[0];
   const went = cx.places.filter((r) => r.data.year === cx.year && r.data.went).sort((a, b2) => a.data.went.localeCompare(b2.data.went) || a.data.name.localeCompare(b2.data.name));
-  const back = fc.backsTotal(io.shared(), io.backs(), cx.year), own = fc.feastExpenses(m.expenses, cx.year).reduce((t, r) => t + (r.data.over || 0), 0);
   const placeRow = (r) => { const d = r.data, ps = fc.placeSpent(m.expenses, r.id);
     return `<div class="kv"><span><strong>${escF(d.name)}</strong> <span class="muted small">${escF(d.kind === 'do' ? 'Thing to do' : 'Place to eat')} · ${escF(shortDate(d.went).slice(0, 9))}</span>
       ${[d.starsUs ? `Us ${d.starsUs}★` : '', d.again === true ? 'Would go again' : d.again === false ? 'Wouldn’t go again' : ''].filter(Boolean).length ? `<br><span class="small">${escF([d.starsUs ? `Us ${d.starsUs}★` : '', d.again === true ? 'Would go again' : d.again === false ? 'Wouldn’t go again' : ''].filter(Boolean).join(' · '))}</span>` : ''}
@@ -10885,15 +10953,23 @@ function feastReportHtml(io) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Feast of Tabernacles ${cx.year}</strong></p>
       <p style="margin:0">${escF([cx.trip?.data.site, fc.feastDatesText(f)].filter(Boolean).join(' · '))}</p>${stay ? `<p class="muted" style="margin:0">Stayed at ${escF(stay.data.name)}</p>` : ''}</section>
-    <section class="card"><p class="label">Planned and spent</p>
+    ${moneyCardF(io, cx, m)}
+    <section class="card"><p class="label">Where we went</p>${went.length ? went.map(placeRow).join('') : '<p class="muted" style="margin:0">No places marked as went yet.</p>'}</section>
+    <div class="noprint stack"><button class="btn main" data-act="print" data-what="your Feast report">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
+    <button class="btn2 noprint" data-act="fmBack">Back</button></main>`;
+}
+
+// Planned and spent, paid back by others, from her own money and second tithe left: the Feast
+// report's money, and the last page of the Feast print (0.62.0).
+function moneyCardF(io, cx, m, cls = '') {
+  const b = fc.feastBars(m.plan.feast, m.counted, cx.year);
+  const back = fc.backsTotal(io.shared(), io.backs(), cx.year), own = fc.feastExpenses(m.expenses, cx.year).reduce((t, r) => t + (r.data.over || 0), 0);
+  return `<section class="card${cls}"><p class="label">Planned and spent</p>
       ${b.cats.map((c) => `<div class="kv"><span>${escF(c.name)}</span><span class="money">${escF(usdF(c.spent))} of ${escF(usdF(c.planned))}</span></div>`).join('')}
       <div class="kv total"><span>Feast</span><span class="money">${escF(usdF(b.spent))} of ${escF(usdF(b.planned))}</span></div>
       ${back ? `<div class="kv"><span>Paid back by others</span><span class="money">${escF(usdF(back))}</span></div>` : ''}
       ${own ? `<div class="kv"><span>From my own money</span><span class="money">${escF(usdF(fromCentsF(own)))}</span></div>` : ''}
-      ${cx.year === cx.nowYear ? `<div class="kv"><span>Second tithe left</span><span class="money">${escF(usdF(m.balance))}</span></div>` : ''}</section>
-    <section class="card"><p class="label">Where we went</p>${went.length ? went.map(placeRow).join('') : '<p class="muted" style="margin:0">No places marked as went yet.</p>'}</section>
-    <div class="noprint stack"><button class="btn main" data-act="print" data-what="your Feast report">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
-    <button class="btn2 noprint" data-act="fmBack">Back</button></main>`;
+      ${cx.year === cx.nowYear ? `<div class="kv"><span>Second tithe left</span><span class="money">${escF(usdF(m.balance))}</span></div>` : ''}</section>`;
 }
 
 // ---- Feast money's taps ----
@@ -11067,9 +11143,9 @@ const startF = (p) => (p.time ? formatTime(p.time) + (p.until ? `–${formatTime
 function plannerCardHtml(io, cx) {
   const t = tripF(io, cx.year);
   if (!t) return '';
-  const plans = plansF(io).filter((r) => r.data.year === cx.year), s = io.st, m = io.money(cx.year);
+  const plans = plansF(io).filter((r) => r.data.year === cx.year), s = io.st, m = io.money(cx.year), journal = fc.journalOf(io.journal?.() || [], cx.year);
   const day = s.fCard?.year === cx.year && t.days.includes(s.fCard.day) ? s.fCard.day : fc.cardDay(t, plans, cx.today);
-  const i = t.days.indexOf(day), on = fc.plansInOrder(plans, day), feastDay = fc.isFeastDay(t.feast, day);
+  const i = t.days.indexOf(day), on = fc.plansInOrder(plans, day);
   const open = fc.MEALS.filter((mm) => !on.some((r) => r.data.slot === mm)).map((mm) => ({ open: mm, at: fc.slotOf(mm).at }));
   const items = [...svcCardItems(io, cx, t, day), ...on.map((r) => ({ r, at: r.data.time || fc.slotOf(r.data.slot).at })), ...open].sort((a, b) => a.at.localeCompare(b.at) || (a.open ? 1 : 0) - (b.open ? 1 : 0) || (a.html ? -1 : 0) - (b.html ? -1 : 0));
   const line = (x) => x.html ? x.html : x.open
@@ -11088,7 +11164,10 @@ function plannerCardHtml(io, cx) {
     <div>${items.map(line).join('')}</div>
     ${money ? `<p class="small" style="margin:0${budget?.over ? ';color:var(--amber)' : ''}">${escF(money)}</p>` : ''}
     <button class="btn main" data-act="fDayOpen" data-d="${day}">${cx.canEdit ? 'Plan this day' : 'Open this day'}</button>
-    <p class="muted small" style="margin:0">${escF(fc.summaryText(fc.planSummary(plans, t.days)))}${feastDay ? '' : ''}</p></section>`;
+    ${cx.canEdit && day === cx.today ? `<button class="btn2" data-act="fjNew" data-d="${day}">${icon('edit', 20)} Log journal entry</button>` : ''}
+    <button class="btn2" data-act="fPrint">${icon('print', 20)} Print</button>
+    ${cx.today > t.home ? `<button class="link" style="min-height:0;padding:0;text-align:left" data-act="fJournal">${escF(journal.length ? `Your Feast journal · ${fc.journalLine(journal, cx.year)}` : 'Your Feast journal · nothing written yet')}</button>`
+      : `<p class="muted small" style="margin:0">${escF(fc.summaryText(fc.planSummary(plans, t.days)))}</p>`}</section>`;
 }
 
 // ---- a day's page ----
@@ -11121,6 +11200,7 @@ function feastDayHtml(io) {
     ${wait}
     ${feastDay ? svcDayHtml(io, cx, t, day) : ''}
     ${fc.PLAN_SLOTS.filter((sl) => sl.id !== 'church' || feastDay).map(part).join('')}
+    ${day <= cx.today ? journalDayF(io, cx, day) : ''}
     ${spent || budget ? `<section class="card"><div class="kv" style="border:0;padding:0"><span>Spent ${day === cx.today ? 'today' : 'this day'}</span><span class="money">${escF(usdF(spent))}</span></div>
       ${budget ? `<p class="small" style="margin:0.3rem 0 0${budget.over ? ';color:var(--amber)' : ''}">Food and Entertainment today: ${escF(usdF(budget.spent))}${budget.over ? `, ${escF(usdF(fromCentsF(budget.spent - budget.perDay)))} past it` : ` · ${escF(usdF(budget.left))} left for today`}</p>` : ''}</section>` : ''}
     <button class="btn2" data-act="fBack">Back to the Feast</button></main>`;
@@ -11668,6 +11748,203 @@ async function svcAct(act, d, io) {
       return true;
     }
     case 'svRemindSet': { const was = io.svcRemind?.() || ''; await io.setSvcRemind?.(d.v); io.render(); io.undo(d.v ? `The night before: on, at ${formatTime(d.v)}.` : 'The night before: off.', async () => { await io.setSvcRemind?.(was); io.render(); }); return true; }
+  }
+  return false;
+}
+
+// ---------- the journal and the print (version 0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----------
+// A Journal tile on the Feast page (the whole Feast, newest day first) and Log journal entry on each
+// day of the planner and on today's card, as many entries a day as she likes. What Lifehack already
+// knows about a day shows above its entries, so she doesn't write it twice. Print: the plan to carry
+// before and during the Feast, the whole Feast after (a cover, a page a day, the money last).
+// More from io:
+//   io.journal()           feast_journal records [{ id, data }]
+//   io.photo() → { id, kind } | null    a photo from the camera or her gallery, shrunk to 1,200 px and locked
+//   io.fileHtml(file, title)   its See it button      io.dropFile(file)   a photo not kept
+//   io.photoUrl(file) → a picture's address, or '' while it's on its way (the app fetches it, then draws again)
+//   io.undo(text, fn, fileIds)   fileIds: photos to remove once the Undo is gone
+// io.st: fJour (an entry's form), fPrint ({ year, what: 'carry' | 'feast', back }).
+const journalF = (io) => io.journal?.() || [];
+// What's already known about a day (core/feast.js journalKnown).
+function knownF(io, year, t, day) {
+  const trip = fc.tripOf(io.trips(), year), svcs = fc.isFeastDay(t.feast, day) ? fc.servicesOn(t.feast, trip, svcRecsF(io), day) : [], m = io.money(year);
+  return fc.journalKnown({ date: day, checkIns: (io.checkIns?.() || []).filter((c) => c.date === day), services: svcs, sermons: fc.svcSermons(io.studyEntries?.() || [], svcs),
+    plans: fc.plansOn(plansF(io).filter((r) => r.data.year === year), day), places: io.places().filter((r) => r.data.year === year), spent: m.ready ? fc.daySpent(m.expenses, year, day) : 0,
+    gifts: io.gifts().filter((r) => r.data.year === year), look: { ...lookF(io), who: (k, n) => nameOfF(io, k, n) } });
+}
+const knownHtmlF = (lines, cls = 'muted small') => `<div class="stack" style="gap:0.15rem">${lines.map((l) => `<span class="${cls}">${escF(l.text)}</span>`).join('')}</div>`;
+const jPicsF = (io, photos) => (photos?.length ? `<div class="jpics">${photos.map((p) => { const u = io.photoUrl?.(p) || ''; return u ? `<img src="${escF(u)}" alt="Photo">` : '<span class="jpic0">Photo</span>'; }).join('')}</div>` : '');
+// One entry: the time it was written, her words and her photos. Tapping it changes it.
+function jEntryF(io, r, canEdit) {
+  const e = r.data, inner = `<span class="muted small">${escF(formatTime(e.at))}</span>${e.text ? `<div style="font-weight:400;white-space:pre-wrap">${escF(e.text)}</div>` : ''}${jPicsF(io, e.photos)}`;
+  return `<div style="padding-top:0.5rem;border-top:1px solid var(--line)">${canEdit ? `<button data-act="fjOpen" data-id="${escF(r.id)}" style="text-align:left;padding:0;min-height:0;background:none;border:0;color:inherit;font:inherit;width:100%">${inner}</button>` : `<div>${inner}</div>`}</div>`;
+}
+// The day's page: its Journal, once the day has come.
+function journalDayF(io, cx, day) {
+  const list = fc.journalOn(fc.journalOf(journalF(io), cx.year), day);
+  return `<section class="card stack" style="gap:0.4rem"><span class="label" style="margin:0">Journal</span>
+    ${list.length ? list.map((r) => jEntryF(io, r, cx.canEdit)).join('') : `<p class="muted" style="margin:0">${cx.canEdit ? 'How was the day? Write a few words or add a photo.' : 'Nothing written.'}</p>`}
+    ${cx.canEdit ? `<button class="btn2" data-act="fjNew" data-d="${day}" style="align-self:flex-start">${icon('edit', 20)} Log journal entry</button>` : ''}</section>`;
+}
+
+// ---- the Journal tile: the whole Feast, newest day first ----
+const journalTitle = () => 'Journal';
+function journalHtml(io) {
+  const cx = feastCx(io), t = tripF(io, cx.year);
+  if (!t) return '<main class="screen"><section class="card"><p style="margin:0">That Feast isn’t on the calendar.</p></section></main>';
+  const entries = fc.journalOf(journalF(io), cx.year), days = fc.journalDays(t, cx.today);
+  const day = (d) => { const known = knownF(io, cx.year, t, d), list = fc.journalOn(entries, d);
+    return `<section class="card stack" style="gap:0.4rem"><p class="label" style="margin:0">${escF(dayShort(d))} · ${escF(fc.dayKind(t.feast, d))}</p>
+      ${known.length ? knownHtmlF(known) : ''}
+      ${list.map((r) => jEntryF(io, r, cx.canEdit)).join('')}
+      ${!known.length && !list.length && !cx.canEdit ? '<p class="muted" style="margin:0">Nothing written.</p>' : ''}
+      ${cx.canEdit ? `<button class="btn2" data-act="fjNew" data-d="${d}" style="align-self:flex-start">${icon('edit', 20)} Log journal entry</button>` : ''}</section>`; };
+  return `<main class="screen">
+    ${days.length ? '' : `<section class="card"><p style="margin:0">Your journal starts ${escF(dayShort(t.leave))}, the day you leave home. Each day you can write how it was and add photos.</p></section>`}
+    ${days.map(day).join('')}
+    <button class="btn2" data-act="fPrint">${icon('print', 20)} Print</button>
+    <button class="btn2" data-act="fBack">Back to the Feast</button></main>`;
+}
+
+// ---- an entry: Log journal entry, or one tapped to change ----
+const journalEditTitle = (io) => (io.st.fJour?.id ? 'Change the entry' : 'Log journal entry');
+function journalEditHtml(io) {
+  const s = io.st, x = s.fJour;
+  if (!x) return '<main class="screen"></main>';
+  const t = tripF(io, x.year), days = t ? fc.journalDays(t, io.today()).reverse() : [], known = t ? knownF(io, x.year, t, x.date) : [];
+  const chips = days.map((d) => `<button class="chip" data-act="fjDay" data-v="${d}" aria-pressed="${x.date === d}">${escF(`${fc.FEAST_WEEKDAYS[weekdayF(d)]} ${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`)}</button>`).join('');
+  return `<main class="screen">
+    <section class="card stack"><div><span class="label">Which day?</span><div class="chips">${chips}</div></div>
+      ${known.length ? `<div class="stack" style="gap:0.2rem"><span class="label" style="margin:0">Already kept for this day</span>${knownHtmlF(known)}</div>` : ''}</section>
+    <section class="card stack">
+      <label class="stack"><span class="label">How was it?</span><textarea class="input" data-ff="jText" rows="6" placeholder="For example The sermon on the booths, then the beach with Jen">${escF(x.text)}</textarea></label>
+      <span class="muted small">Written ${escF(formatTime(x.at))}</span></section>
+    <section class="card stack"><p class="label" style="margin:0">Photos (optional)</p>
+      ${jPicsF(io, x.photos)}
+      ${x.photos.map((p, i) => `<div class="kv"><span>Photo ${i + 1}</span><span>${io.fileHtml(p, `Photo ${i + 1}`)} <button class="link" data-act="fjPhotoOff" data-i="${i}">Take it off</button></span></div>`).join('')}
+      ${x.photos.length < fc.JOURNAL_PHOTOS ? `<button class="btn2" data-act="fjPhoto">${icon('camera', 20)} Add a photo</button>` : ''}
+      <span class="muted small">Up to ${fc.JOURNAL_PHOTOS}. Each is made smaller on your phone first.</span></section>
+    ${msgF(s.fMsg)}
+    <button class="btn main" data-act="fjSave">Save</button>
+    <button class="btn2" data-act="fjCancel">Cancel</button>
+    ${x.id ? '<button class="btn2" data-act="fjRemove">Remove</button>' : ''}</main>`;
+}
+
+// ---- Print: the plan to carry, or the whole Feast ----
+const feastPrintTitle = () => 'Print the Feast';
+function feastPrintHtml(io) {
+  const cx = feastCx(io), t = tripF(io, cx.year);
+  if (!t) return '<main class="screen"><section class="card"><p style="margin:0">That Feast isn’t on the calendar.</p></section></main>';
+  const what = io.st.fPrint?.what || fc.printKindFor(t, cx.today);
+  return `<main class="screen fprint">
+    <div class="noprint stack"><div class="chips">${chipF('fprWhat', 'carry', what === 'carry', 'The plan to carry')}${chipF('fprWhat', 'feast', what === 'feast', 'The whole Feast')}</div>
+      <span class="muted small">${what === 'carry' ? 'Each day’s times, services and places, and where you’re staying. No money and no journal.' : 'A cover, a page for each day with its journal and photos, and the money at the end.'}</span>
+      <button class="btn main" data-act="print" data-what="${what === 'carry' ? 'your plan to carry' : 'your Feast'}">Print or save as PDF</button>
+      <p class="small muted" style="margin:0">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
+    ${what === 'carry' ? carryF(io, cx, t) : wholeF(io, cx, t)}
+    <button class="btn2 noprint" data-act="fPrintBack">Back</button></main>`;
+}
+// The plan to carry: where she's staying, then each day's services and plans in time order.
+function carryF(io, cx, t) {
+  const year = cx.year, trip = cx.trip, plans = plansF(io).filter((r) => r.data.year === year);
+  const stays = cx.stays.map((r) => { const d = r.data, when = [d.checkIn ? `Check in ${dayShort(d.checkIn)}` : '', d.checkOut ? `Check out ${dayShort(d.checkOut)}` : ''].filter(Boolean).join(' · ');
+    return `<section class="card stack" style="gap:0.2rem"><p class="label" style="margin:0">Where you’re staying</p><p style="margin:0"><strong>${escF(d.name)}</strong></p>
+      ${[d.address, d.phone, when, d.confirm ? `Confirmation ${d.confirm}` : ''].filter(Boolean).map((l) => `<p style="margin:0">${escF(l)}</p>`).join('')}</section>`; }).join('');
+  const day = (d) => {
+    const svcs = fc.isFeastDay(t.feast, d) ? fc.servicesOn(t.feast, trip, svcRecsF(io), d) : [];
+    const items = [...svcs.map((v) => ({ at: v.time, when: formatTime(v.time), what: `Service${fc.svcSpeaker(v) ? ' · ' + fc.svcSpeaker(v) : ''}`, sub: '' })),
+      ...fc.plansInOrder(plans, d).map((r) => { const p = r.data, pl = p.at === 'place' ? io.places().find((q) => q.id === p.place) : null, st2 = p.at === 'stay' ? io.stays().find((q) => q.id === p.stay) : null;
+        return { at: p.time || fc.slotOf(p.slot).at, when: p.time ? fc.timeText(p) : '', what: planWhat(io, p), sub: [pl?.data.where, st2?.data.address, p.where, p.who?.length > 1 ? whoNamesF(io, p.who) : ''].filter(Boolean).join(' · ') }; })]
+      .sort((a, b) => a.at.localeCompare(b.at));
+    return `<section class="card"><p class="label">${escF(dayShort(d))} · ${escF(fc.dayKind(t.feast, d))}</p>
+      ${items.length ? items.map((x) => `<div class="kv"><span>${x.when ? `<span class="muted small">${escF(x.when)}</span><br>` : ''}${escF(x.what)}${x.sub ? `<br><span class="small">${escF(x.sub)}</span>` : ''}</span></div>`).join('') : '<p class="muted" style="margin:0">Nothing planned.</p>'}</section>`;
+  };
+  return `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Feast of Tabernacles ${year}</strong></p>
+      <p style="margin:0">${escF([trip?.data.site, fc.feastDatesText(cx.f)].filter(Boolean).join(' · '))}</p><p class="muted" style="margin:0">${escF(fc.leaveText(t))}</p></section>
+    ${stays}${t.days.map(day).join('')}`;
+}
+// The whole Feast: a cover, a page for each day (what's known, then the journal with its photos), the money last.
+function wholeF(io, cx, t) {
+  const year = cx.year, entries = fc.journalOf(journalF(io), year), m = io.money(year), stay = cx.stays[0];
+  const fams = goingF(io, year).going.filter((k) => k !== 'me').map((id) => (io.families?.() || []).find((f) => f.id === id)?.data.name).filter(Boolean);
+  const went = [...fams, ...(cx.trip?.data.people || []).map((k) => nameOfF(io, k))].filter((n, i, all) => n && all.indexOf(n) === i);
+  const day = (d) => { const known = knownF(io, year, t, d), list = fc.journalOn(entries, d);
+    return `<section class="card stack fpday" style="gap:0.4rem"><p style="margin:0;font-size:var(--text-lg)"><strong>${escF(dayShort(d))}</strong> · ${escF(fc.dayKind(t.feast, d))}</p>
+      ${known.length ? knownHtmlF(known, 'small') : ''}
+      ${list.map((r) => jEntryF(io, r, false)).join('')}
+      ${!known.length && !list.length ? '<p class="muted" style="margin:0">Nothing kept for this day.</p>' : ''}</section>`; };
+  return `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Feast of Tabernacles ${year}</strong></p>
+      <p style="margin:0">${escF([cx.trip?.data.site, fc.feastDatesText(cx.f)].filter(Boolean).join(' · '))}</p>
+      ${stay ? `<p style="margin:0">Stayed at ${escF(stay.data.name)}</p>` : ''}
+      ${went.length ? `<p style="margin:0">With ${escF(went.join(', '))}</p>` : ''}
+      <p class="muted" style="margin:0">${escF(fc.leaveText(t))} · ${escF(entries.length ? fc.journalLine(entries, year) : 'No journal entries')}</p></section>
+    ${t.days.map(day).join('')}
+    ${m.ready ? moneyCardF(io, cx, m, ' fpday') : ''}`;
+}
+
+// ---- the journal's typing and taps ----
+function journalInput(e, io) {
+  const t = e.target, s = io.st;
+  if (t.dataset?.ff === 'jText' && s.fJour && s.screen === 'feastJournalEdit') { s.fJour.text = t.value; return true; }
+  return false;
+}
+const journalTapNames = ['fJournal', 'fjNew', 'fjOpen', 'fjDay', 'fjPhoto', 'fjPhotoOff', 'fjSave', 'fjCancel', 'fjRemove', 'fPrint', 'fprWhat', 'fPrintBack'];
+const journalEditTaps = ['fjNew', 'fjOpen', 'fjPhoto', 'fjSave', 'fjRemove'];
+async function journalAct(act, d, io) {
+  const s = io.st, year = () => s.feastYear || fc.feastYearNow(io.today()), x = s.fJour, msg = (m) => { s.fMsg = m; io.render(); return true; };
+  const backOf = () => ({ feastJournal: 'feastJournal', feastDay: 'feastDay' }[s.screen] || 'feast');
+  const leave = (b, date) => { if (b === 'feastDay' && date) s.fDay = date; s.fJour = null; s.fMsg = ''; io.go(b); };
+  switch (act) {
+    case 'fJournal': if (d.y) s.feastYear = Number(d.y); s.fMsg = ''; io.go('feastJournal'); return true;
+    case 'fjNew': {
+      const y = year(), t = tripF(io, y), days = t ? fc.journalDays(t, io.today()) : [], date = days.includes(d.d) ? d.d : days[0];
+      if (!date) return true;
+      s.fJour = { id: null, year: y, date, at: io.now?.() || '12:00', text: '', photos: [], orig: [], back: backOf() }; s.fMsg = ''; io.go('feastJournalEdit'); return true;
+    }
+    case 'fjOpen': {
+      const r = journalF(io).find((q) => q.id === d.id);
+      if (!r) return true;
+      s.fJour = { ...r.data, id: r.id, photos: (r.data.photos || []).map((p) => ({ ...p })), orig: (r.data.photos || []).map((p) => p.id), back: backOf() }; s.fMsg = ''; io.go('feastJournalEdit'); return true;
+    }
+    case 'fjDay': x.date = d.v; io.render(); return true;
+    case 'fjPhoto': {
+      if (x.photos.length >= fc.JOURNAL_PHOTOS) return true;
+      const f = await io.photo?.();
+      if (f && s.fJour === x) { x.photos.push({ id: f.id, kind: 'photo' }); io.render(); }
+      return true;
+    }
+    case 'fjPhotoOff': { const [p] = x.photos.splice(Number(d.i), 1); if (p && !x.orig.includes(p.id)) io.dropFile?.(p); io.render(); return true; }
+    case 'fjCancel': { for (const p of x?.photos || []) if (!x.orig.includes(p.id)) io.dropFile?.(p); leave(x?.back || 'feastJournal', x?.date); return true; }
+    case 'fjSave': {
+      const t = tripF(io, x.year), r = fc.cleanJournal(x, x.year, t ? t.days : [], io.today());
+      if (r.error) return msg(r.error);
+      const was = x.id ? journalF(io).find((q) => q.id === x.id) : null, id = await io.save('feast_journal', x.id, r.data);
+      const kept = new Set(r.data.photos.map((p) => p.id)), dropped = x.orig.filter((p) => !kept.has(p)), added = r.data.photos.filter((p) => !x.orig.includes(p.id));
+      s.fCard = { year: x.year, day: r.data.date }; leave(x.back, r.data.date);
+      // Photos taken off stay until the Undo is gone, so Undo brings them back.
+      io.undo(`Saved your entry for ${dayShort(r.data.date)}.`, async () => {
+        if (was) await io.save('feast_journal', was.id, was.data); else await io.remove('feast_journal', id);
+        for (const p of added) io.dropFile?.(p);
+        io.render();
+      }, dropped);
+      return true;
+    }
+    case 'fjRemove': {
+      const was = x?.id && journalF(io).find((q) => q.id === x.id);
+      if (!was) return true;
+      for (const p of x.photos) if (!x.orig.includes(p.id)) io.dropFile?.(p);
+      await io.remove('feast_journal', was.id);
+      leave(x.back, was.data.date);
+      io.undo(`Removed your entry for ${dayShort(was.data.date)}.`, async () => { await io.save('feast_journal', was.id, was.data); io.render(); }, (was.data.photos || []).map((p) => p.id));
+      return true;
+    }
+    case 'fPrint': {
+      if (d.y) s.feastYear = Number(d.y);
+      const y = year();
+      s.fPrint = { year: y, what: d.v || fc.printKindFor(tripF(io, y), io.today()), back: s.screen === 'feastJournal' ? 'feastJournal' : 'feast' }; io.go('feastPrint'); return true;
+    }
+    case 'fprWhat': s.fPrint = { ...(s.fPrint || { back: 'feast' }), what: d.v }; io.render(); return true;
+    case 'fPrintBack': { const b = s.fPrint?.back || 'feast'; s.fPrint = null; io.go(b); return true; }
   }
   return false;
 }
@@ -12797,7 +13074,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit|Svcs|Svc)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit|Svcs|Svc|Journal|JournalEdit|Print)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -13093,9 +13370,15 @@ Object.assign(st, {
     { id: 'svc-2026-09-28-1', data: { date: '2026-09-28', slot: 1, kind: 'feast', time: '', speaker: null, speakerText: '', status: 'missed', why: 'weather', whyText: '', note: '', feel: null, off: false } },
   ],
   svcRemind: '19:00',
+  // The journal (0.62.0): last year's Feast, two entries on one day. Add a photo adds a sample picture here.
+  feastJournal: [
+    { id: 'je1', data: { year: 2026, date: '2026-09-26', at: '21:10', text: 'First holy day. Mr. Black spoke on living in booths, and Mr. Adkins in the afternoon. Dinner with Jen and Ashley after.', photos: [] } },
+    { id: 'je2', data: { year: 2026, date: '2026-09-28', at: '09:15', text: 'Rain all morning, so we stayed in.', photos: [] } },
+    { id: 'je3', data: { year: 2026, date: '2026-09-28', at: '21:40', text: 'The Crab Shack tonight. Jen paid! The prime rib was worth the wait.', photos: [] } },
+  ],
   feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs', feast_journal: 'feastJournal' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
   shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
@@ -13150,6 +13433,12 @@ const feastIo = {
   openFeastPlan: () => go('feastPlan'),
   openAccount: (id) => { st.bankTab = 'bank'; st.bankOpen = id; go('balances'); },
   openEnvelope: (id) => { st.envId = id; st.envMv = null; st.envBack = 'feastMoney'; go('envPage'); },
+  // The journal (0.62.0): Add a photo keeps a sample picture here.
+  journal: () => st.feastJournal,
+  async photo() { toast('In the app this opens the camera or your photos. Here, a sample photo is added.'); return { id: 'jp' + Date.now(), kind: 'photo' }; },
+  fileHtml: (file, title) => `<button class="link" data-act="receiptView" data-what="${esc(title)}">See it</button>`,
+  dropFile: () => {},
+  photoUrl: (file) => (file?.id ? samplePic('Feast', 195) : ''),
 };
 S.holy = () => shell('Holy Days', 'sunset', holyHtml(feastIo), 'more');
 S.feast = () => shell(feastTitle(feastIo), 'sunset', feastHtml(feastIo), 'holy');
@@ -13176,6 +13465,10 @@ S.feastSvcs = () => shell(svcsTitle(feastIo), 'sunset', svcsHtml(feastIo), 'feas
 S.feastSvc = () => shell(svcTitle(feastIo), 'sunset', svcHtml(feastIo), st.fSvc?.back || 'feastSvcs');
 S.feastSvcTimes = () => shell('Service times', 'sunset', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs');
 S.feastSvcPaste = () => shell('Paste the speaker list', 'sunset', svcPasteHtml(feastIo), 'feastSvcs');
+// The journal and the print (0.62.0).
+S.feastJournal = () => shell(journalTitle(feastIo), 'sunset', journalHtml(feastIo), 'feast');
+S.feastJournalEdit = () => shell(journalEditTitle(feastIo), 'sunset', journalEditHtml(feastIo), st.fJour?.back || 'feastJournal');
+S.feastPrint = () => shell(feastPrintTitle(feastIo), 'sunset', feastPrintHtml(feastIo), st.fPrint?.back || 'feast');
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
@@ -16458,6 +16751,7 @@ root.addEventListener('click', (e) => {
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
   if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
   if (svcTapNames.includes(d.act)) { svcAct(d.act, d, feastIo); return; }
+  if (journalTapNames.includes(d.act)) { journalAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
@@ -17220,7 +17514,7 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, feastJournal: st.feastJournal, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
 
 })();
 </script>
