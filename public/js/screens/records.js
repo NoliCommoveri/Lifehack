@@ -21,6 +21,8 @@ import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { contactsNamed } from '../core/collection.js';
 import { giftsHtml } from './collection.js';
+import { bdayChangeB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
+import * as anv from '../core/anniversaries.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
 import { spendFrom } from '../core/cash.js';
 import { carNameOf } from './car.js';
@@ -29,6 +31,7 @@ import { carNameOf } from './car.js';
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
 export async function loadRecords() {
   st.bdays = await store.all('birthdays');
+  st.annivs = await store.all('anniversaries');
   st.expenses = await store.all('expenses');
   const dl = (await store.get(DESSERTS_ID))?.data;
   st.dessertList = dl?.names || null;
@@ -37,7 +40,7 @@ export async function loadRecords() {
   st.deliveries = await store.all('dessert_deliveries');
 }
 const DESSERTS_ID = 'desserts-list';
-const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, contactId: null, newContact: false, phone: '', back });
+const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, contactId: null, newContact: false, phone: '', died: '', diedOpen: false, rememberRemind: { ...birthdays.REMEMBER_REMIND }, back });
 export const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
 // A dessert delivery, saved (Log a dessert, or Add → Dessert delivered).
 export async function saveDelivery(delivery) {
@@ -45,29 +48,63 @@ export async function saveDelivery(delivery) {
   st.deliveries.push({ id, table: 'dessert_deliveries', date: delivery.date, data: delivery });
 }
 // ---- Birthdays ----
-export function bdaysOn(iso) { return birthdays.birthdaysOn(st.bdays || [], iso); }
+// Birthdays, days to remember and anniversaries on a day (anniversaries: { id, kind: 'anniv', who, line }).
+export function bdaysOn(iso) {
+  const mx = msCx();
+  return [...birthdays.birthdaysOn(st.bdays || [], iso), ...anv.annivsOn(st.annivs || [], iso).map((x) => {
+    const a = st.annivs.find((r) => r.id === x.id).data;
+    return { ...x, who: annivWhoB(mx, a), line: annivLineB(mx, a, x).replace(/^\w/, (ch) => ch.toUpperCase()) };
+  })];
+}
+// What the shared Birthdays and milestones parts (screens/bdayview.js) draw from.
+export function msCx() {
+  return { today: today(), bdays: st.bdays || [], annivs: st.annivs || [], nameOf: (id) => (st.contacts || []).find((x) => x.id === id)?.data.name || '',
+    famName: (id) => famc.familyNameOf(st.families, id), openB: (id) => `data-id="${esc(id)}"`, openA: (id) => `data-id="${esc(id)}"`, canEdit: canEdit() };
+}
+// A birthday on the calendar, or a day to remember someone who passed away (Jen, Dec 3).
 export function bdayEvRow(iso, b, showDay = false) {
-  return `<button class="evrow" data-act="bdayOpen" data-id="${esc(b.id)}"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Birthday</span>
-    <span class="what">${esc(b.name)}’s birthday<div class="muted small" style="font-weight:400">${esc(birthdays.turnsText(b.turns))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+  if (b.kind === 'anniv') return `<button class="evrow" data-act="annivOpen" data-id="${esc(b.id)}"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}Anniversary</span>
+    <span class="what">${esc(b.who)}<div class="muted small" style="font-weight:400">${esc(b.line)}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+  const remember = b.kind === 'remember';
+  return `<button class="evrow" data-act="bdayOpen" data-id="${esc(b.id)}"><span class="when">${showDay ? esc(dayLabel(iso)) + '<br>' : ''}${remember ? 'Remembering' : 'Birthday'}</span>
+    <span class="what">${esc(remember ? `Remembering ${b.name}` : `${b.name}’s birthday`)}<div class="muted small" style="font-weight:400">${esc(remember ? birthdays.yearsText(b.years) : birthdays.turnsText(b.turns, b.passed))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
 }
+// Is anyone in Birthdays someone who passed away? (The calendar's key shows Remembering then.)
+export const anyPassed = () => (st.bdays || []).some((r) => r.data.died);
+export const anyAnniv = () => !!(st.annivs || []).length;
+// Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
 export function birthdaysHtml() {
-  const list = birthdays.upcoming(st.bdays || [], today());
-  return `<main class="screen">
-    ${list.length ? `<section class="card">${list.map((r) => `<button class="evrow" data-act="bdayOpen" data-id="${esc(r.id)}"><span class="what">${esc(r.data.name)}<div class="muted small" style="font-weight:400">${esc([shortDay(r.next.date), `turns ${r.next.turns}`, famc.familyNameOf(st.families, r.data.contactId)].filter(Boolean).join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${esc(birthdays.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>`
-      : '<section class="card"><p class="muted" style="margin:0">No birthdays yet. Add each one once, with the year they were born, and Lifehack shows it every year with the age they turn.</p></section>'}
-    ${canEdit() ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>` : ''}
-    <p class="muted small">Birthdays show on the calendar every year, with the age they turn. Reminders come as phone notifications${st.remindersOn ? '' : ' once reminders are on (More → Settings → Reminders)'}.</p></main>`;
+  return msListB(msCx(), st.msFilter, msHintB(st.remindersOn), st.msSearch);
 }
+// An anniversary's page: when, which one, who, and the gifts she keeps for them.
+export function annivHtml() {
+  const r = (st.annivs || []).find((x) => x.id === st.annivId);
+  if (!r) return '<main class="screen"><p>That anniversary was deleted.</p><button class="btn2" data-act="go" data-to="birthdays">Back</button></main>';
+  const mx = msCx(), people = (r.data.people || []).filter((id) => id !== 'me' && mx.nameOf(id));
+  const btns = people.map((id) => `<button class="btn2" data-act="openContact" data-id="${esc(id)}">${icon('phone', 20)} ${esc(mx.nameOf(id))} in your contacts</button>`).join('');
+  return `<main class="screen">
+    ${annivTopB(mx, r.data, btns)}
+    ${people.length && !anv.annivPassed(r.data, st.bdays || [], today()) ? giftsHtml(people[0], 'anniv') : ''}
+    ${canEdit() ? '<button class="btn2" data-act="annivChange">Change this anniversary</button>' : ''}
+    <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
+}
+const annivPeople = () => (st.contacts || []).filter((x) => x.data.kind === 'person' && x.data.name).map((x) => ({ id: x.id, name: x.data.name }));
+const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], date: '', remind: { ...anv.ANNIV_REMIND }, msg: '', back });
+export const annivEditHtml = () => annivFormB(st.anniv, msCx(), annivPeople());
+// A person's milestones on their contact page.
+export const milestonesFor = (contactId) => msForB(msCx(), contactId);
+// The search on Birthdays and milestones: only the list under the box is redrawn as she types.
+export function msSearchTyped(v) { st.msSearch = v; const el = document.getElementById('mslist'); if (el) el.innerHTML = msRowsB(msCx(), st.msFilter, v); }
 // A birthday's own page (session 5): when it is, who it is, and the gifts she keeps for them.
 export function bdayHtml() {
   const r = (st.bdays || []).find((x) => x.id === st.bdayId);
   if (!r) return '<main class="screen"><p>That birthday was deleted.</p><button class="btn2" data-act="go" data-to="birthdays">Back</button></main>';
-  const n = birthdays.nextBirthday(r.data, today()), k = (st.contacts || []).find((x) => x.id === r.data.contactId);
+  const k = (st.contacts || []).find((x) => x.id === r.data.contactId);
   return `<main class="screen">
-    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${esc(shortDay(n.date))}</strong> · turns ${n.turns}</p><p class="muted" style="margin:0">${esc(birthdays.inDaysText(n.days ?? daysBetween(today(), n.date)))}</p>
-      ${k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : ''}</section>
-    ${giftsHtml(k ? k.id : null, 'bday')}
-    ${canEdit() ? '<button class="btn2" data-act="bdayChange">Change this birthday</button>' : ''}
+    ${bdayTopB(r.data, today(), k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : '')}
+    ${rememberCardB(r.data, today())}
+    ${r.data.died ? '' : giftsHtml(k ? k.id : null, 'bday')}
+    ${canEdit() ? `<button class="btn2" data-act="bdayChange">${esc(bdayChangeB(r.data))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
 // "Who is this?" on the birthday form (Jen, Nov 30): her contacts, the ones with the same name
@@ -94,11 +131,12 @@ export function bdayEditHtml() {
       <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
     <label class="stack"><span class="label">Birthday, with the year they were born</span><input class="input" type="date" data-yf="date" value="${esc(d.date)}" max="${today()}">
       <span class="muted small">Lifehack works out how old they turn each year.</span></label>
-    ${d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date <= today() ? (() => { const n = birthdays.nextBirthday({ date: d.date }, today()); return `<p style="margin:0"><strong>${esc(shortDay(n.date))}</strong> · turns ${n.turns}</p>`; })() : ''}
+    ${bdayPreviewB(d, today())}
+    ${bdayDiedB(d, today())}
     <section class="card stack"><p class="label">Remind me</p><div class="stack">${birthdays.LEADS.map((l) => `<button class="chip" data-act="bdayLead" data-k="${l.id}" aria-pressed="${!!d.remind[l.id]}">${esc(l.label)}</button>`).join('')}</div></section>
     ${st.msg ? `<p class="bad">${esc(st.msg)}</p>` : ''}
-    <button class="btn main" data-act="bdaySave">Save birthday</button>
-    ${d.id ? '<button class="btn2" data-act="bdayDelete">Delete this birthday</button>' : ''}
+    <button class="btn main" data-act="bdaySave">${esc(bdaySaveB(d))}</button>
+    ${d.id ? `<button class="btn2" data-act="bdayDelete">${esc(bdayDeleteB(d))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="${esc(d.back || 'birthdays')}">Cancel</button></main>`;
 }
 // ---- Expenses on a calendar item, with a receipt photo ----
@@ -204,6 +242,37 @@ export async function recordsAction(act, b) {
     case 'fileOpen': await openFile({ id: d.id, kind: d.k }, d.back, d.title); return true;
     // birthdays
     case 'bdayNew': st.bday = newBday('birthdays'); set({ screen: 'bdayEdit', msg: '' }); return true;
+    // anniversaries (M2, Jen, Dec 3)
+    case 'msFilter': st.msFilter = d.v; render(); return true;
+    case 'annivOpen': if (!(st.annivs || []).some((x) => x.id === d.id)) return true; st.annivId = d.id; set({ screen: 'anniv', msg: '' }); return true;
+    case 'annivNew': st.anniv = newAnniv('birthdays'); set({ screen: 'annivEdit' }); return true;
+    case 'annivChange': {
+      const r = (st.annivs || []).find((x) => x.id === st.annivId);
+      if (!r) return true;
+      st.anniv = { ...newAnniv('anniv'), id: r.id, what: r.data.what, own: !anv.ANNIV_KINDS.some((k) => k.id === r.data.what), people: [...r.data.people], date: r.data.date, remind: { ...anv.ANNIV_REMIND, ...r.data.remind } };
+      set({ screen: 'annivEdit' }); return true;
+    }
+    case 'annivWhat': if (d.v === '+') { if (!st.anniv.own) Object.assign(st.anniv, { own: true, what: '' }); } else Object.assign(st.anniv, { own: false, what: d.v }); render(); return true;
+    case 'annivWho': { const x = st.anniv; x.people = x.people.includes(d.id) ? x.people.filter((p) => p !== d.id) : [...x.people, d.id].slice(-2); render(); return true; }
+    case 'annivLead': st.anniv.remind[d.k] = !st.anniv.remind[d.k]; render(); return true;
+    case 'annivCancel': { const back = st.anniv?.back || 'birthdays'; st.anniv = null; set({ screen: back }); return true; }
+    case 'annivSave': {
+      const x = st.anniv, { anniversary, error } = anv.cleanAnniv(x, today());
+      if (error) { x.msg = error; render(); return true; }
+      const id = await store.put('anniversaries', anniversary, x.id ? { id: x.id } : {});
+      st.annivs = [...(st.annivs || []).filter((r) => r.id !== id), { id, table: 'anniversaries', data: anniversary }];
+      st.anniv = null; st.annivId = id; remindersChanged();
+      set({ screen: 'anniv', msg: '' });
+      toast(annivSavedB(msCx(), anniversary));
+      return true;
+    }
+    case 'annivDelete': {
+      const r = st.annivs.find((x) => x.id === st.anniv.id), who = annivWhoB(msCx(), r.data);
+      await store.remove(r.id); st.annivs = st.annivs.filter((x) => x.id !== r.id); st.anniv = null; remindersChanged();
+      set({ screen: 'birthdays' });
+      offerUndo(`Deleted the anniversary for ${who}.`, async () => { await store.put('anniversaries', r.data, { id: r.id }); st.annivs.push(r); remindersChanged(); });
+      return true;
+    }
     case 'bdayOpen': {
       // Her birthday's page, on every phone; Change is on it.
       if (!(st.bdays || []).some((x) => x.id === d.id)) return true;
@@ -212,7 +281,8 @@ export async function recordsAction(act, b) {
     case 'bdayChange': {
       const r = (st.bdays || []).find((x) => x.id === st.bdayId);
       if (!r) return true;
-      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, contactId: r.data.contactId || null, newContact: false, phone: '', back: 'bday' };
+      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, contactId: r.data.contactId || null, newContact: false, phone: '',
+        died: r.data.died || '', diedOpen: !!r.data.died, rememberRemind: { ...birthdays.REMEMBER_REMIND, ...r.data.rememberRemind }, back: 'bday' };
       set({ screen: 'bdayEdit', msg: '' }); return true;
     }
     case 'bdayWho': {
@@ -222,8 +292,12 @@ export async function recordsAction(act, b) {
       render(); return true;
     }
     case 'bdayLead': st.bday.remind[d.k] = !st.bday.remind[d.k]; render(); return true;
+    // The day they passed away, under the birthday (Jen, Dec 3).
+    case 'bdayDiedOn': st.bday.diedOpen = true; render(); return true;
+    case 'bdayDiedOff': Object.assign(st.bday, { diedOpen: false, died: '' }); render(); return true;
+    case 'bdayRLead': st.bday.rememberRemind[d.k] = !st.bday.rememberRemind[d.k]; render(); return true;
     case 'bdaySave': {
-      const x = st.bday, { birthday, error } = birthdays.cleanBirthday(x, today());
+      const x = st.bday, { birthday, error } = birthdays.cleanBirthday({ ...x, died: x.diedOpen ? x.died : '' }, today());
       if (error) { set({ msg: error }); return true; }
       // + New contact: the contact first (a Person, with their phone if she typed one), then the birthday tied to it.
       let made = null;
@@ -237,18 +311,17 @@ export async function recordsAction(act, b) {
       }
       const id = await store.put('birthdays', birthday, x.id ? { id: x.id } : {});
       st.bdays = [...st.bdays.filter((r) => r.id !== id), { id, table: 'birthdays', data: birthday }];
-      const n = birthdays.nextBirthday(birthday, today());
       st.bday = null; remindersChanged();
       st.bdayId = id;
       set({ screen: 'bday', msg: '' }); // her birthday's page, with Gifts and Change
-      toast(`${birthday.name}’s birthday is on your calendar every year. Next: ${shortDay(n.date)}, turns ${n.turns}.${made ? ` ${birthday.name} is in your contacts too.` : ''}`);
+      toast(bdaySavedB(birthday, today(), !!made));
       return true;
     }
     case 'bdayDelete': {
       const r = st.bdays.find((x) => x.id === st.bday.id);
       await store.remove(r.id); st.bdays = st.bdays.filter((x) => x.id !== r.id); st.bday = null; remindersChanged();
       set({ screen: 'birthdays' });
-      offerUndo(`Deleted ${r.data.name}’s birthday.`, async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
+      offerUndo(bdayDeletedB(r.data), async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
       return true;
     }
     // Expenses
@@ -343,9 +416,11 @@ export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadRecords,
   screens: {
-    birthdays: { tab: 'more', draw: () => withMenu('Birthdays', 'gift', birthdaysHtml(), 'more') },
-    bdayEdit: { tab: 'more', draw: () => withMenu(st.bday?.id ? 'Change birthday' : 'Add a birthday', 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
-    bday: { tab: 'more', draw: () => withMenu(((st.bdays || []).find((x) => x.id === st.bdayId)?.data.name || 'Birthday') + '’s birthday', 'gift', bdayHtml(), 'birthdays') },
+    birthdays: { tab: 'more', draw: () => withMenu('Birthdays and milestones', 'gift', birthdaysHtml(), 'more') },
+    anniv: { tab: 'more', draw: () => { const r = (st.annivs || []).find((x) => x.id === st.annivId); return withMenu(r ? annivWhoB(msCx(), r.data) : 'Anniversary', 'gift', annivHtml(), 'birthdays'); } },
+    annivEdit: { tab: 'more', draw: () => withMenu(st.anniv?.id ? 'Change anniversary' : 'Add an anniversary', 'gift', annivEditHtml(), st.anniv?.back || 'birthdays') },
+    bdayEdit: { tab: 'more', draw: () => withMenu(bdayFormTitleB(st.bday || {}, !st.bday?.id), 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },
+    bday: { tab: 'more', draw: () => withMenu((() => { const r = (st.bdays || []).find((x) => x.id === st.bdayId); return r ? bdayTitleB(r.data) : 'Birthday'; })(), 'gift', bdayHtml(), 'birthdays') },
     desserts: { tab: 'more', draw: () => withMenu('Desserts', 'cake', dessertsHtml(), 'more') },
     dessertLog: { tab: 'more', draw: () => withMenu('Log a dessert', 'cake', dessertLogHtml(), 'desserts') },
     spending: { tab: 'more', draw: () => withMenu('Spending by event', 'money', spendingHtml(), 'money') },
@@ -354,5 +429,5 @@ export const section = {
   // Its other taps: true when one was handled.
   act: recordsAction,
   // Taps that change her information: a helper's phone that's only looking can't use them.
-  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertForUse', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
+  edits: ['bdayNew', 'bdayChange', 'bdaySave', 'bdayDelete', 'annivNew', 'annivChange', 'annivSave', 'annivDelete', 'expNew', 'expSave', 'expDelete', 'expPhoto', 'expChange', 'expEnv', 'dessertLogOpen', 'dessertForUse', 'dessertSave', 'dessertAdd', 'dessertRemove', 'dessertDeliveryDelete', 'texpPhoto'],
 };

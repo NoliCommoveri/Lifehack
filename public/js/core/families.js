@@ -26,16 +26,22 @@ export function ageOn(born, day) {
 // The birthday tied to a contact (Birthdays' "Who is this?"): its birth date, or ''.
 // birthdays: [{ data: { date, contactId } }]
 export const bornOf = (birthdays, contactId) => (contactId && (birthdays || []).find((b) => b.data?.contactId === contactId)?.data.date) || '';
+// The day they passed away, from that birthday (Birthdays and milestones M1, Jen, Dec 3), or ''.
+export const diedOf = (birthdays, contactId) => (contactId && (birthdays || []).find((b) => b.data?.contactId === contactId)?.data.died) || '';
 
-// Kid or adult on a day: { is: 'kid' | 'adult' | '', age: number | null, from: 'birthday' | 'choice' | '' }.
-export function ageGroup(contact, born, day) {
+// Kid or adult on a day: { is: 'kid' | 'adult' | 'passed' | '', age: number | null, from: 'birthday' | 'choice' | 'passed' | '' }.
+// Someone who passed away by that day is 'passed', with the age they lived to, and counts as neither.
+export function ageGroup(contact, born, day, died = '') {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(died || '') && day && died <= day) return { is: 'passed', age: born ? ageOn(born, died) : null, from: 'passed' };
   const age = born ? ageOn(born, day) : null;
   if (age != null && age >= 0) return { is: age < KID_AGE ? 'kid' : 'adult', age, from: 'birthday' };
   const k = cleanKidAdult(contact?.kidAdult);
   return { is: k, age: null, from: k ? 'choice' : '' };
 }
-// "Kid, 9", "Adult, 41", "Kid", "Adult", or ''.
-export const ageGroupText = (g) => (!g.is ? '' : (g.is === 'kid' ? 'Kid' : 'Adult') + (g.age != null ? `, ${g.age}` : ''));
+// "Kid, 9", "Adult, 41", "Kid", "Adult", "In loving memory", or ''.
+export const ageGroupText = (g) => (!g.is ? '' : g.is === 'passed' ? 'In loving memory' : (g.is === 'kid' ? 'Kid' : 'Adult') + (g.age != null ? `, ${g.age}` : ''));
+// A contact's group on a day, from the birthday tied to them.
+export const groupOf = (contact, birthdays, contactId, day) => ageGroup(contact, bornOf(birthdays, contactId), day, diedOf(birthdays, contactId));
 // The line under a person's name: "Daughter · Adult, 41", "Grandson · Kid", or "Person".
 export const personLine = (contact, g) => [cleanRelation(contact?.relation), ageGroupText(g)].filter(Boolean).join(' · ') || 'Person';
 
@@ -53,16 +59,16 @@ export function membersOf(fam, contacts, birthdays, day) {
   for (const id of fam?.data.members || []) {
     const c = (contacts || []).find((r) => r.id === id);
     if (!c) continue;
-    out.push({ id, name: c.data.name, contact: c.data, group: ageGroup(c.data, bornOf(birthdays, id), day) });
+    out.push({ id, name: c.data.name, contact: c.data, group: groupOf(c.data, birthdays, id, day) });
   }
-  // Adults A to Z, then kids oldest first, then anyone not set.
-  const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : 2);
+  // Adults A to Z, then kids oldest first, then anyone not set, then those who passed away.
+  const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : m.group.is === 'passed' ? 3 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || (a.group.is === 'kid' ? (b.group.age ?? -1) - (a.group.age ?? -1) : 0) || a.name.localeCompare(b.name));
 }
 // { adults, kids, unset } on a day. Someone not set counts as an adult in a split (see headsOf).
 export function familyCounts(fam, contacts, birthdays, day) {
   const n = { adults: 0, kids: 0, unset: 0 };
-  for (const m of membersOf(fam, contacts, birthdays, day)) n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
+  for (const m of membersOf(fam, contacts, birthdays, day)) if (m.group.is !== 'passed') n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
   return n;
 }
 const famPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

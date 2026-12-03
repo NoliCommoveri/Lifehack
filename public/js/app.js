@@ -32,7 +32,7 @@ import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as study } from './screens/study.js';
 import { studyTyped } from './screens/study.js';
-import { bdayWhoHtml, dessertForPicked } from './screens/records.js';
+import { bdayWhoHtml, dessertForPicked, msSearchTyped } from './screens/records.js';
 import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
@@ -196,6 +196,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'texpOn' && st.texp) st.texp.date = e.target.value;
   if (e.target.id === 'tcCkOn' && st.tcCheck) st.tcCheck.on = e.target.value;
   const ds = e.target.dataset;
+  if (e.target.id === 'msSearch') return msSearchTyped(e.target.value); // Birthdays and milestones: filter as she types
+  if (ds.nf && st.anniv && e.target.type !== 'date') st.anniv[ds.nf] = e.target.value; // an anniversary's own words
   if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
   // A birthday's name: contacts with the same name come first under Who is this?
   if (ds.yf === 'name' && st.bday) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoHtml(); }
@@ -267,6 +269,8 @@ root.addEventListener('change', async (e) => {
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   // Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
+  if (id === 'annivWhoMore' && st.anniv && e.target.value) { const x = st.anniv; if (!x.people.includes(e.target.value)) x.people = [...x.people, e.target.value].slice(-2); return render(); }
+  if (e.target.type === 'date' && e.target.dataset.nf && st.anniv) { st.anniv[e.target.dataset.nf] = e.target.value; return render(); }
   if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }

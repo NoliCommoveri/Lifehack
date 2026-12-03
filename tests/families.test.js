@@ -162,3 +162,16 @@ test('Contacts: a family is folded to its name; tapping it shows its people and 
   st.famsOpen = []; st.contactSearch = 'cal';
   assert.match(cv.contactListK(io), /aria-expanded="true"[\s\S]*Caleb/);
 });
+
+test('someone who passed away: In loving memory, counted as neither, listed last (Jen, Dec 3)', () => {
+  const people = [C('w', 'Walt', { relation: 'Uncle', kidAdult: 'adult' }), C('a', 'Ann', { kidAdult: 'adult' })];
+  const bdays = [{ data: { contactId: 'w', date: '1944-12-20', died: '2023-12-12' } }];
+  const g = fam.groupOf(people[0].data, bdays, 'w', '2026-12-03');
+  assert.deepEqual(g, { is: 'passed', age: 78, from: 'passed' });
+  assert.equal(fam.personLine(people[0].data, g), 'Uncle · In loving memory');
+  // Before the day they passed, they were an adult.
+  assert.equal(fam.groupOf(people[0].data, bdays, 'w', '2020-01-01').is, 'adult');
+  const f = { id: 'f', data: { name: 'Fam', members: ['w', 'a'] } };
+  assert.deepEqual(fam.membersOf(f, people, bdays, '2026-12-03').map((m) => m.name), ['Ann', 'Walt']);
+  assert.deepEqual(fam.familyCounts(f, people, bdays, '2026-12-03'), { adults: 1, kids: 0, unset: 0 });
+});
