@@ -3,7 +3,8 @@
 // and gives More its tile and the calendar its check-in and check-out rows.
 //
 // Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends', and for shared costs (H2)
-// 'feast_shared', 'feast_backs', 'feast_gifts' (core/feast.js has their shapes).
+// 'feast_shared', 'feast_backs', 'feast_gifts', and the daily planner's 'feast_plans' (0.60.0)
+// (core/feast.js has their shapes).
 import * as store from '../core/store.js';
 import * as contactsCore from '../core/contacts.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel } from './ui.js';
@@ -12,9 +13,10 @@ import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheEx
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
-  feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml } from './feastview.js';
+  feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
+  feastDayHtml, feastDayTitle, planEditHtml, planEditTitle, tripEditHtml, plannerAct, plannerTapNames, plannerEditTaps } from './feastview.js';
 
-const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
+const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans' };
 export async function loadFeast() {
   for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
 }
@@ -28,6 +30,10 @@ export const feastIo = {
   shared: () => st.feastShared || [],
   backs: () => st.feastBacks || [],
   gifts: () => st.feastGifts || [],
+  // The daily planner (0.60.0): its plans, her Feast time off (Time off's holy-day Add) and her recipe box.
+  plans: () => st.feastPlans || [],
+  timeOff: (year) => (st.pto?.used || []).filter((u) => u.holyDayId === `${year}-tabernacles`).map((u) => u.date),
+  recipes: () => (st.recipes || []).map((r) => ({ id: r.id, title: r.data.title })),
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => feastCatsOf(year),
   titheCash: () => titheEnvelopes().map((e) => ({ id: e.id, name: e.name })),
@@ -102,8 +108,11 @@ export const section = {
     feastLog: { tab: 'more', draw: () => draw(feastLogTitle(feastIo), feastLogHtml(feastIo), st.fLog?.back || 'feastMoney') },
     feastHow: { tab: 'more', draw: () => draw('How was it?', feastHowHtml(feastIo), st.fHowBack || 'feastPlaces') },
     feastReport: { tab: 'more', draw: () => draw('Feast report', feastReportHtml(feastIo), 'feastMoney') },
+    feastDay: { tab: 'more', draw: () => draw(feastDayTitle(feastIo), feastDayHtml(feastIo), 'feast') },
+    feastPlanEdit: { tab: 'more', draw: () => draw(planEditTitle(feastIo), planEditHtml(feastIo), st.fPlanBack || 'feastDay') },
+    feastTripEdit: { tab: 'more', draw: () => draw('Leaving and back home', tripEditHtml(feastIo), 'feast') },
   },
   // Every tap goes to the shared handler.
-  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)])]),
-  edits: [...feastEditTaps, ...feastMoneyEditTaps],
+  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)]), ...plannerTapNames.map((name) => [name, (b) => plannerAct(name, b.dataset, feastIo)])]),
+  edits: [...feastEditTaps, ...feastMoneyEditTaps, ...plannerEditTaps],
 };
