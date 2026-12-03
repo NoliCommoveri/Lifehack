@@ -11,6 +11,7 @@ import { lockChoice, lockDue } from '../core/leaving.js';
 import { BAD_INVITE, openHelpAsk, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
+import { openPlanDay } from './feast.js';
 import { startInstall, needsUpdate, getUpdate, forceUpdate } from './install.js';
 import { router } from './ui.js';
 // ---------- start ----------
@@ -24,7 +25,9 @@ export async function start() {
   // A helper's request link (Jen, Dec 2) opens here as …/#help=CODE.FINGERPRINT. Shown once
   // she's in, or straight away if Lifehack is already open.
   takeHelpLink();
-  addEventListener('hashchange', () => { if (takeHelpLink() && st.key) { const l = helpLink; helpLink = null; openHelpAsk(l); } });
+  addEventListener('hashchange', () => { if (takeHelpLink() && st.key) { const l = helpLink; helpLink = null; openHelpAsk(l); } if (takePlanLink() && st.key) { const d = planLink; planLink = null; openPlanDay(d); } });
+  // A night-before reminder (0.61.0) opens here as …/#plan=2027-10-18: that day on the Feast planner, once she's in.
+  takePlanLink();
   st.homeTz = await store.getMeta('homeTz');
   if (await store.getMeta('setupDone')) {
     // A newer Lifehack is out: it updates before she can unlock (Jen, Dec 1).
@@ -49,7 +52,14 @@ export async function start() {
   }
   set({ screen: 'welcome', msg: '' });
 }
-let helpLink = null;
+let helpLink = null, planLink = null;
+function takePlanLink() {
+  const m = /plan=(\d{4}-\d{2}-\d{2})/.exec(location.hash || '');
+  if (!m) return false;
+  history.replaceState(history.state, '', location.pathname);
+  planLink = m[1];
+  return true;
+}
 function takeHelpLink() {
   const l = account.helpFromLink(location.hash);
   if (!l) return false;
@@ -82,6 +92,7 @@ export async function afterUnlock(key) {
     set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
   }
   if (helpLink) { const l = helpLink; helpLink = null; openHelpAsk(l); }
+  else if (planLink && !sheet && !st.helper) { const d = planLink; planLink = null; openPlanDay(d); }
   // Check your recovery sheet once (Jen, Dec 1): Today asks until any of her phones has.
   if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.

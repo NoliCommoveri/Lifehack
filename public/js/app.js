@@ -118,6 +118,7 @@ setInterval(() => { if (!document.hidden) { syncNow(); noteHere(); } }, 60 * 100
 // Her phone's Back button (Jen, Dec 2): back a screen, never out of Lifehack from Today.
 window.addEventListener('popstate', () => {
   if (!store.isUnlocked()) return; // locked: Back closes Lifehack, as before
+  if (/plan=\d{4}-\d{2}-\d{2}/.test(location.hash)) return; // a night-before reminder opening its day (session.js), not Back
   backTap(root, st.screen)?.click();
   holdBack();
 });

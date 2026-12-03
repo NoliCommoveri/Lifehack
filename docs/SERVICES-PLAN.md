@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 2): "If Feast, have a tile/page for services too. Actually for Sabbaths in general, a place for her to mark Went or Missed, with a planned speaker and a reason for missed and notes. Then for the Feast, where we have services every day and twice on some days, a way to see all of it at once. It should tie into her daily How I feel so she doesn't type sickness in two places." Then: "Plan, don't just build." And: "Planned speaker should pull from the same COGWA minister list as Bible study."
 
-**Planned only; nothing built yet. Jen answered questions 1 to 4 on Dec 2 (below); only the order is open.** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed.
+**S2 (the Feast's services) built Dec 3 as the planner's P2, version 0.61.0 (`FEAST-PLANNER-PLAN.md`, "P2 as built"); S1 not yet. Jen answered questions 1 to 4 on Dec 2 (below).** Prototype first, then the app, in one pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed.
 
 ## What she'll be able to do
 
