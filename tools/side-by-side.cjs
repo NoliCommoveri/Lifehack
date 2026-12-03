@@ -421,6 +421,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const r of sample.contacts) await store.put('contacts', r.data, { id: r.id });
       for (const r of sample.families) await store.put('families', r.data, { id: r.id });
       for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
+      for (const [i, a] of (sample.anniversaries || []).entries()) await store.put('anniversaries', a, { id: 'anniv-' + i });
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['services', sample.feastSvcs || []], ['feast_journal', sample.feastJournal || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
@@ -534,6 +535,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="bdayChange"]'); await checkShown('Change Uncle Walt’s birthday: the day he passed away, Remind me on this day', 'm1-form');
     await tap('[data-act="bdayDiedOff"]'); await checkShown('Remove this day: back to + The day they passed away, turns 82', 'm1-form-off');
     await goWork('contacts'); await checkShown('Contacts: Uncle Walt, In loving memory, below the living', 'm1-contacts');
+    // ---- Birthdays and milestones M2 (Jen, Dec 3): anniversaries, the chips, a page, the form, Their milestones ----
+    const openAnniv = (i) => both(async (p, who) => { const el = await p.$(who === 'app' ? `[data-act="annivOpen"][data-id="anniv-${i}"]` : `[data-act="annivOpen"][data-i="${i}"]`); await el.dispatchEvent('click'); });
+    await goWork('birthdays'); await checkShown('Birthdays and milestones: Jen and Mike · 25th wedding anniversary ★ among the birthdays', 'm2-list');
+    await tap('[data-act="msFilter"][data-v="anniv"]'); await checkShown('Anniversaries only: Jen and Mike, and your 42nd baptism anniversary', 'm2-anniv-only');
+    await tap('[data-act="msFilter"][data-v="remember"]'); await checkShown('Remembering only: Uncle Walt', 'm2-remember-only');
+    await tap('[data-act="msFilter"][data-v="all"]');
+    await openAnniv(0); await checkShown('Jen and Mike: 25th wedding anniversary ★, A big one, Wedding since 12/15/2001, Gifts', 'm2-page');
+    await tap('[data-act="annivChange"]'); await checkShown('Change anniversary: Wedding, Jen and Mike, the day, Remind me with a month before', 'm2-form');
+    await tap('[data-act="annivWhat"][data-v="+"]'); await checkShown('In your own words: the box for it', 'm2-form-own');
+    await tap('[data-act="annivCancel"]');
+    await goWork('birthdays'); await tap('[data-act="annivNew"]'); await tap('[data-act="annivSave"]'); await checkShown('Add an anniversary, Save with nothing: Pick what it is', 'm2-new-error');
+    await tap('[data-act="annivCancel"]');
+    await goWork('contacts'); await tap('[data-act="openContact"][data-id="c:Jen"]'); await checkShown('Jen: Their milestones, Jen and Mike · 25th wedding anniversary ★', 'm2-jen');
     await goWork('feast');
     // ---- Feast money and Log Feast expense (0.59.0, Jen, Dec 3) ----
     await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Feast money: the sixth tile on Feast 2027', { shot: 'fm-feast' });

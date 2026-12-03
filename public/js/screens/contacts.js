@@ -9,6 +9,7 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today } fro
 import { evRow } from './calendar.js';
 import { withMenu } from './ui.js';
 import * as cv from './contactview.js';
+import { milestonesFor } from './records.js';
 // ---------- contacts (Phase 1, Fix 11c) ----------
 // Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
 // Encrypted records like everything else. Helper phones can look; changes are made on her phone.
@@ -39,6 +40,7 @@ export const contactIo = {
   contacts: () => st.contacts || [],
   families: () => st.families || [],
   birthdays: () => st.bdays || [],
+  milestonesHtml: (id) => milestonesFor(id),
   today: () => today(),
   canEdit: () => canEdit(),
   get viewOnly() { return VIEW_ONLY; },

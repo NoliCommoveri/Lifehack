@@ -40,6 +40,7 @@ const WORDS = {
   recipe: { thing: 'recipe', name: (d) => d.title },
   desserts: { thing: 'dessert list', name: () => '' },
   birthdays: { thing: 'birthday', name: (d) => d.name },
+  anniversaries: { thing: 'anniversary', name: (d) => d.what },
   bible: { thing: 'Bible study book', name: (d) => d.book },
   study: { thing: 'Bible study entry', name: (d) => d.title || d.course || d.topic || (d.passages || []).map((p) => p.book).join(', ') },
   speakers: { thing: 'speaker', name: (d) => [d.title, d.first, d.last].filter(Boolean).join(' ') },

@@ -9,6 +9,7 @@
 //   io.contacts()      [{ id, data }] (data as core/contacts.js)      io.families()  [{ id, data }]
 //   io.birthdays()     [{ data: { date, contactId } }]                io.today()  io.canEdit()  io.viewOnly
 //   io.comingHtml(id)  rows for a contact's Coming up ('' when nothing)
+//   io.milestonesHtml(id)  rows for Their milestones: birthday, remembering, anniversaries ('' when nothing)
 //   io.saveFamily(id, data) → id     io.removeFamily(id)     io.addPerson(contact) → id (a new person contact)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
@@ -100,11 +101,12 @@ export const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === i
 export function contactK(io) {
   const r = contactByK(io, io.st.contactId);
   if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
-  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), r.id) : null, coming = io.comingHtml(r.id);
+  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), r.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
   return `<main class="screen">
     ${contactCardK(io, r)}
     ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.contacts(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
+    ${milestones ? `<section class="card"><p class="label">Their milestones</p>${milestones}</section>` : ''}
     ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
     ${!io.canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
   </main>`;

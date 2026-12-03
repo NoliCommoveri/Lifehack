@@ -17,6 +17,7 @@ import { svcRemindHtml } from './feastview.js';
 import { HV_TAB_WORDS } from './healthview.js';
 import { buyPushes, buyTileLine } from './purchases.js';
 import * as birthdays from '../core/birthdays.js';
+import * as annivs from '../core/anniversaries.js';
 import * as account from '../core/account.js';
 import * as activity from '../core/activity.js';
 import { heldLines } from '../core/activity.js';
@@ -145,7 +146,7 @@ export async function uploadReminders(force = false) {
   // opened after a month must not send what it had then (Jen, Dec 1).
   if (!pushReady() || !store.isUnlocked() || !store.hasPulled()) return;
   const tz = st.settings.home.timeZone;
-  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz), ...feastPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
+  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...annivs.annivReminders(st.annivs || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz), ...feastPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
   await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list, appVersion: APP_VERSION } });
@@ -409,7 +410,7 @@ export function moreHtml() {
       ${tile('work', 'briefcase', 'Work', 't-teal')}${tile('money', 'money', 'Money', 't-green')}
       <button class="tile t-yellow" data-act="food">${icon('cart', 34)}Food</button>${tile('contacts', 'phone', 'Contacts', 't-teal')}
       ${tile('tithes', 'tithe', 'Tithes', 't-green')}${tile('bible', 'book', 'Bible study', 't-purple')}
-      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('birthdays', 'gift', 'Birthdays', 't-yellow')}
+      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('birthdays', 'gift', 'Birthdays and milestones', 't-yellow')}
       ${tile('coll', 'box', 'My Collection', 't-green')}${carTileHtml()}
       ${buyTileHtml()}${holyTileHtml()}
     </div>

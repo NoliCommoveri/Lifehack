@@ -4,7 +4,7 @@ Mom's ask (Dec 3, passed on by Jen): "Can you add anniversaries. Also need a dat
 
 Jen's framing (Dec 3): expand Birthdays to cover the major milestone dates of each person she cares about.
 
-**Jen answered Dec 3 (below) and OK'd it. Two sessions, M1 then M2.** Each goes prototype first, then the app, in one pull request per session (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, and everything can be changed or removed.
+**Jen answered Dec 3 (below) and OK'd it. Two sessions, M1 then M2, both built Dec 3 (versions 0.62.1 and 0.62.2).** Each goes prototype first, then the app, in one pull request per session (CLAUDE.md rule 3). Jen's standing rules hold: nothing is required, and everything can be changed or removed.
 
 ## What she'll be able to do
 
@@ -56,3 +56,12 @@ Each session: change the prototype first, rebuild and republish it, then build t
 - Families: `ageGroup(contact, born, day, died)` gives `is: 'passed'` ("In loving memory"), and `groupOf` reads both dates from Birthdays. Family counts and the Feast's family chips leave them out; Contacts lists them after the living.
 - The calendar's key shows **Remembering** (a gray dot) only once someone in Birthdays has passed away.
 - The prototype's sample has Uncle Walt (born 12/20/1944, passed away 12/12/2023).
+
+## M2 as built (Dec 3, version 0.62.2)
+
+- The rules are in `core/anniversaries.js` (built into the prototype): `nextAnniv`, `annivsOn`, `annivLabel` ("25th wedding anniversary", "3rd work anniversary", "1st anniversary: Moved to Tennessee"), `annivWho` ("Jen and Mike", "You"), `annivPassed`, `cleanAnniv`, `annivReminders` ("A big anniversary in a month", "An anniversary in a week", "tomorrow", "today").
+- The record: table `anniversaries`, `{ what, date, people: ['me' | contactId] (one or two), remind: { month, week, day, morning } }`. People are picked from her contacts (or Me); there is no typed name for someone not in Contacts. No Worker change, no migration.
+- What both draw is in `screens/bdayview.js`: the list with its chips (`msListB`), a row, the page's top (`annivTopB`), the form (`annivFormB`), the toast, and a person's milestones (`msForB`, through `io.milestonesHtml` on the shared contact page).
+- Gifts on an anniversary are the first person's (a couple shares one Gifts card).
+- The calendar's key shows **Anniversary** once she has one.
+- The prototype's sample: Jen and Mike's wedding (12/15/2001, the 25th this month) and her own baptism (04/06/1985).

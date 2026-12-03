@@ -1,9 +1,16 @@
 // Birthdays and milestones (M1, docs/SPECIAL-DAYS-PLAN.md, Jen, Dec 3): the parts of the Birthdays
 // screens that the app (screens/records.js) and the prototype (prototype/proto.js) share word for
 // word, so the two can't drift: a line in the list, the top of a birthday's page, the In loving
-// memory card, the form's "turns" line and its "The day they passed away" part, and the toast.
+// memory card, the form's "turns" line and its "The day they passed away" part, and the toast;
+// and (M2) the Birthdays and milestones list, an anniversary's page and form, and a person's milestones.
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+//
+// mx, what the M2 parts draw from (the app and the prototype each make one):
+//   mx.today  mx.bdays [{ id, data }]  mx.annivs [{ id, data }]  mx.nameOf(contactId) → name or ''
+//   mx.famName(contactId) → family name or ''   mx.openB(id) / mx.openA(id) → a row's data attributes
+//   mx.canEdit
 import * as bdv from '../core/birthdays.js';
+import * as anv from '../core/anniversaries.js';
 import { mdy, shortDate } from '../core/dates.js';
 import { icon } from '../icons.js';
 
@@ -61,4 +68,83 @@ export function bdaySavedB(b, today, made) {
   const n = bdv.nextBirthday(b, today);
   const first = b.died ? `${b.name}’s birthday and the day they passed away are on your calendar every year.` : `${b.name}’s birthday is on your calendar every year.`;
   return `${first} Next: ${shortDate(n.date)}, ${ageLineB(b, n.date, n.turns)}.${made ? ` ${b.name} is in your contacts too.` : ''}`;
+}
+
+// ---------- Birthdays and milestones (M2, Jen, Dec 3) ----------
+export const MS_FILTERS = [['all', 'All'], ['bday', 'Birthdays'], ['anniv', 'Anniversaries'], ['remember', 'Remembering']];
+const annivPassedB = (mx, a, iso) => anv.annivPassed(a, mx.bdays, iso);
+export const annivWhoB = (mx, a) => anv.annivWho(a, mx.nameOf);
+
+// Every birthday, day to remember and anniversary, soonest first: [{ id, data, kind, next }].
+export function msUpcomingB(mx) {
+  const rows = [...bdv.upcoming(mx.bdays, mx.today), ...mx.annivs.map((r) => ({ ...r, kind: 'anniv', next: anv.nextAnniv(r.data, mx.today) }))];
+  const nameB = (r) => (r.kind === 'anniv' ? annivWhoB(mx, r.data) : r.data.name);
+  return rows.sort((a, b) => a.next.days - b.next.days || nameB(a).localeCompare(nameB(b)));
+}
+// An anniversary's line: "Sat 12/15/2026 · 25th wedding anniversary ★".
+export function annivLineB(mx, a, n) {
+  return `${anv.annivLine(a, n.years, annivPassedB(mx, a, n.date))}${n.big ? ' ★' : ''}`;
+}
+export function annivRowB(mx, r) {
+  return `<button class="evrow" data-act="annivOpen" ${mx.openA(r.id)}><span class="what">${escBd(annivWhoB(mx, r.data))}<div class="muted small" style="font-weight:400">${escBd([shortDate(r.next.date), annivLineB(mx, r.data, r.next)].join(' · '))}</div></span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
+}
+// The Birthdays and milestones screen: chips, then everything soonest first.
+export function msListB(mx, filter, hint) {
+  const all = msUpcomingB(mx), f = MS_FILTERS.some(([k]) => k === filter) ? filter : 'all';
+  const list = f === 'all' ? all : all.filter((r) => r.kind === f);
+  const empty = !all.length ? 'Nothing here yet. Add each birthday and anniversary once, with the year, and Lifehack shows it every year.'
+    : f === 'bday' ? 'No birthdays yet.' : f === 'anniv' ? 'No anniversaries yet.' : 'No one to remember here.';
+  return `<main class="screen">
+    ${all.length ? `<div class="chips" role="group" aria-label="Show">${MS_FILTERS.map(([k, l]) => `<button class="chip" data-act="msFilter" data-v="${k}" aria-pressed="${f === k}">${escBd(l)}</button>`).join('')}</div>` : ''}
+    ${list.length ? `<section class="card">${list.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, mx.famName(r.data.contactId), mx.openB(r.id)))).join('')}</section>`
+      : `<section class="card"><p class="muted" style="margin:0">${escBd(empty)}</p></section>`}
+    ${mx.canEdit ? `<button class="btn main" data-act="bdayNew">${icon('plus', 24)} Add a birthday</button>
+    <button class="btn2" data-act="annivNew">${icon('plus', 22)} Add an anniversary</button>` : ''}
+    <p class="muted small">${escBd(hint)}</p></main>`;
+}
+
+// An anniversary's page: when it is, which one, who (contactBtns), and since when.
+export function annivTopB(mx, a, contactBtns) {
+  const n = anv.nextAnniv(a, mx.today);
+  return `<section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escBd(shortDate(n.date))}</strong> · ${escBd(annivLineB(mx, a, n))}</p><p class="muted" style="margin:0">${escBd(bdv.inDaysText(n.days))}</p>
+      ${n.big ? `<p style="margin:0">★ A big one. ${a.remind?.month ? 'You’ll get a reminder a month before.' : ''}</p>` : ''}
+      <p class="muted" style="margin:0">${escBd(a.what)} since ${escBd(mdy(a.date))}</p>
+      ${contactBtns}</section>`;
+}
+
+// The anniversary form. d: { what, own, people, date, remind }; people: [{ id, name }] her person contacts.
+export function annivFormB(d, mx, people) {
+  const own = !!d.own;
+  const picked = d.people || [], top = [...people.filter((p) => picked.includes(p.id)), ...people.filter((p) => !picked.includes(p.id))].slice(0, Math.max(6, picked.length));
+  const rest = people.filter((p) => !top.includes(p));
+  const chip = (id, label, ic) => `<button class="chip" data-act="annivWho" data-id="${escBd(id)}" aria-pressed="${picked.includes(id)}">${ic ? icon(ic, 18) + ' ' : ''}${escBd(label)}</button>`;
+  let preview = '';
+  if (isDayBd(d.date) && d.date <= mx.today) { const n = anv.nextAnniv(d, mx.today); preview = `<p style="margin:0"><strong>${escBd(shortDate(n.date))}</strong> · ${escBd(annivLineB(mx, d, n))}</p>`; }
+  return `<main class="screen">
+    <section class="card stack"><p class="label" style="margin:0">What is it?</p>
+      <div class="chips">${anv.ANNIV_KINDS.map((k) => `<button class="chip" data-act="annivWhat" data-v="${escBd(k.id)}" aria-pressed="${!own && d.what === k.id}">${escBd(k.id)}</button>`).join('')}<button class="chip" data-act="annivWhat" data-v="+" aria-pressed="${!!own}">In your own words</button></div>
+      ${own ? `<input class="input" data-nf="what" value="${escBd(d.what || '')}" maxlength="40" placeholder="For example Moved to Tennessee" autocomplete="off">` : ''}</section>
+    <section class="card stack"><p class="label" style="margin:0">Who? One or two</p>
+      <div class="chips">${chip('me', 'Me')}${top.map((p) => chip(p.id, p.name, 'phone')).join('')}</div>
+      ${rest.length ? `<select id="annivWhoMore" class="input" aria-label="Someone else in your contacts"><option value="">Someone else…</option>${rest.map((p) => `<option value="${escBd(p.id)}">${escBd(p.name)}</option>`).join('')}</select>` : ''}
+      <span class="muted small">${picked.length ? escBd(annivWhoB(mx, { people: picked })) : 'For a wedding, pick both of them.'}</span></section>
+    <label class="stack"><span class="label">The day, with the year</span><input class="input" type="date" data-nf="date" value="${escBd(d.date || '')}" max="${escBd(mx.today)}">
+      <span class="muted small">Lifehack works out which one it is each year.</span></label>
+    ${preview}
+    <section class="card stack"><p class="label">Remind me</p><div class="stack">${anv.ANNIV_LEADS.map((l) => `<button class="chip" data-act="annivLead" data-k="${l.id}" aria-pressed="${!!d.remind?.[l.id]}">${escBd(l.label)}</button>`).join('')}</div>
+      <span class="muted small">The big ones are the 25th, 40th, 50th and 60th.</span></section>
+    ${d.msg ? `<p class="bad">${escBd(d.msg)}</p>` : ''}
+    <button class="btn main" data-act="annivSave">Save anniversary</button>
+    ${d.id != null ? '<button class="btn2" data-act="annivDelete">Delete this anniversary</button>' : ''}
+    <button class="btn2" data-act="annivCancel">Cancel</button></main>`;
+}
+export function annivSavedB(mx, a) {
+  const n = anv.nextAnniv(a, mx.today);
+  return `${annivWhoB(mx, a)}: on your calendar every year. Next: ${shortDate(n.date)}, ${annivLineB(mx, a, n)}.`;
+}
+
+// A person's milestones on their contact page: their birthday, the day to remember them, their anniversaries.
+export function msForB(mx, contactId) {
+  const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).includes(contactId) : r.data.contactId === contactId));
+  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
 }
