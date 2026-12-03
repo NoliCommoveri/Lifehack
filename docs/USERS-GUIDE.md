@@ -12,11 +12,11 @@ The bar along the bottom takes you to **Today**, **Calendar**, **Add**, **Health
 
 **Help**, in the top corner of every screen, sends Jen a message telling her which screen you were on, so she can give you a call. If the message can't get through, Lifehack will let you know to call her directly.
 
-Back, whether the arrow at the top or your phone's own button, returns you to exactly where you were, not the top of the page. On Today it does nothing, so you can't close Lifehack by accident.
+Back buttons take you to your previous screen.
 
 Almost anything you delete or change offers **Undo** for a few seconds afterward, so a stray tap never costs you anything.
 
-Lifehack stays unlocked for as long as you choose in Settings, then asks for your fingerprint again. And if you're catching up on something that happened earlier, like a bill you paid Tuesday or a reading you forgot to log, you can set the day back. Lifehack just won't accept a day that hasn't happened yet.
+In Settings, you can choose how long an unlock lasts before requiring your fingerprint or PIN again.
 
 ---
 
@@ -26,7 +26,7 @@ Lifehack stays unlocked for as long as you choose in Settings, then asks for you
 
 Today is meant to answer "what do I need to know right now?" without you hunting for it.
 
-At the top you'll see the date and today's sunset. Below that, Lifehack only speaks up when something needs you: the morning after an appointment it asks whether it happened, and offers to book the next one. On payday it asks whether your money came in. It also flags a car service that's due, a warranty about to run out, a large card charge you might want to keep a record of, or a work evening that would run too close to a holy day.
+At the top you'll see the date and today's sunset. Below that, Lifehack only speaks up when something needs you: the morning after an appointment it asks whether it happened, and offers to book the next one. On payday it asks whether your money came in. It also flags a car service that's due, a warranty about to run out, a large card charge you might want to keep a record of, or a work evening that would run too close to a Holy Day.
 
 Your work day shows as a bar with your hours, breaks and lunch, and sunset as an orange line, so you can see at a glance how Friday fits. On the Sabbath it simply wishes you a happy Sabbath. Under that, **Coming up** counts what's on your calendar for the week ahead, and four cards cover the rest: what's **Next up**, the **Bills** still due before payday (with anything overdue named), your latest blood sugar, weight and any refill that's coming due, and your second tithe. During the Feast, that card tracks your day and what's left to spend. Your Bible study plan sits at the bottom.
 
@@ -38,9 +38,9 @@ None of this needs to be entered on Today itself. It pulls from wherever you've 
 
 ## Calendar
 
-The calendar holds your appointments, events and reminders, and it fills in on its own with everything else Lifehack knows about a day: bills coming due, birthdays, holy days, work hours, time off, car reminders and Feast days.
+The calendar holds your appointments, events and reminders, and it fills in on its own with everything else Lifehack knows about a day: bills coming due, birthdays, Holy Days, work hours, time off, car reminders and Feast days.
 
-Switch between **Month** and **Week** at the top. Each day with something on it gets a coloured dot, with a key under the month. Open a day to see its list, add something to it, or leave yourself a **Day note** for the whole day ("Church potluck: bring the pecan pie"). Tapping the work line on a day is the quickest way to take time off or adjust your hours for that day. Feast days and holy days have their own shortcuts for logging what you spend.
+Switch between **Month** and **Week** at the top. Each day with something on it gets a coloured dot, with a key under the month. Open a day to see its list, add something to it, or leave yourself a **Day note** for the whole day ("Church potluck: bring the pecan pie"). Tapping the work line on a day is the quickest way to take time off or adjust your hours for that day. Feast days and Holy Days have their own shortcuts for logging what you spend.
 
 ## An item on the calendar
 
@@ -126,14 +126,14 @@ Set when each break and lunch starts and how long it runs. A day you haven't set
 ### Time off
 At a glance: the hours you have now, what you'll have after the days you've already planned, and what you'll have by the Feast, with the Feast's days counted and an amber warning if you'd come up short.
 
-To plan time off, choose the Feast or another holy day (with easy buttons to add a travel day on either end) or any other dates. Lifehack marks which of those days are work days from your schedule and totals the hours. Company holidays never count against you.
+To plan time off, choose the Feast or another Holy Day (with easy buttons to add a travel day on either end) or any other dates. Lifehack marks which of those days are work days from your schedule and totals the hours. Company holidays never count against you.
 
 Set it up once: how your time off builds (all on January 1, monthly, or each paycheck), how much each time, the balance on your latest pay stub, how long a full day is, and what happens to unused hours at year's end. If your rate goes up on your work anniversary, give the new rate its start day and the hours before it keep the old rate.
 
 **How it's worked out:** your current balance, plus each accrual on the day it's due, minus your planned days as each one arrives. Nothing comes off until the day itself.
 
 ### Sunset almanac
-The next eight Fridays and any holy-day evenings, with sunset at home and the time you need to leave work. Turn on **Winter Fridays** and every Friday uses your earliest schedule, unless you've changed that particular day.
+The next eight Fridays and any Holy Day evenings, with sunset at home and the time you need to leave work. Turn on **Winter Fridays** and every Friday uses your earliest schedule, unless you've changed that particular day.
 
 **How it's worked out:** your stop time is sunset at home, minus the cushion you set in Settings under "Stop work before sunset by."
 
@@ -202,7 +202,7 @@ Before a bigger purchase, enter the amount (and the store, if one of your cards 
 Everyday spending comes from your last 30 days of bank charges that aren't bills, card payments, transfers or checks, unless you'd rather enter a weekly figure yourself. Cards without room or that would leave you short go to the bottom; the rest are ranked from least to most expensive.
 
 ### Spending by event
-What each appointment and trip cost, what you've spent on the car and big purchases, and your second tithe spending by holy day, with receipts attached.
+What each appointment and trip cost, what you've spent on the car and big purchases, and your second tithe spending by Holy Day, with receipts attached.
 
 ### My money places
 One list of every bank account, card and envelope, and what each one is for: your paycheck accounts and the bills that come out of them, your second tithe account, and anything you've labelled savings or not in use. Open an account to see what you have to spend, and how Lifehack got there: what's posted, what's pending, and what's still out in checks.
@@ -241,7 +241,7 @@ Entering someone here once means they're available everywhere else in Lifehack: 
 
 ## Tithes
 
-Your second tithe, first tithe and holy day plans, with the Feast countdown at the top and a quick way to log a second tithe expense.
+Your second tithe, first tithe and Holy Day plans, with the Feast countdown at the top and a quick way to log a second tithe expense.
 
 To get started, enter the second tithe you have today (including your most recent paycheck's) and the first tithe you've paid so far this tithe year.
 
@@ -255,13 +255,13 @@ What you've paid this year and what's still to send. Record each payment with th
 
 **How it's worked out:** first tithe due is 10% of this tithe year's paychecks. The tithe year starts the day after the Last Great Day, and the total starts over then.
 
-### Holy day plan and Feast plan
-What you plan to spend for each holy day this year, and roughly what you'll have by then. The Feast plan breaks down by lodging, food, travel, entertainment, gifts and anything you add, in dollars or as a share of the total.
+### Holy Day plan and Feast plan
+What you plan to spend for each Holy Day this year, and roughly what you'll have by then. The Feast plan breaks down by lodging, food, travel, entertainment, gifts and anything you add, in dollars or as a share of the total.
 
-**How it's worked out:** what you'll have by a given holy day is your second tithe today, plus your usual second tithe for each payday before it, minus what's still planned for the holy days ahead of it. Your usual second tithe is 10% of your last three paychecks, averaged. If the plan is more than you'll have, the gap shows in amber.
+**How it's worked out:** what you'll have by a given Holy Day is your second tithe today, plus your usual second tithe for each payday before it, minus what's still planned for the Holy Days ahead of it. Your usual second tithe is 10% of your last three paychecks, averaged. If the plan is more than you'll have, the gap shows in amber.
 
 ### Second tithe expense
-Record the holy day, the category and the amount, with a receipt photo if you have one. If it's more than you have left, Lifehack records the difference as coming from your own money; it never stops you.
+Record the Holy Day, the category and the amount, with a receipt photo if you have one. If it's more than you have left, Lifehack records the difference as coming from your own money; it never stops you.
 
 ### Moving it to your second tithe account
 Once you've picked your second tithe account in Balances, Tithes shows what to move there from each paycheck, and marks it done when your bank shows it arrive.
@@ -322,7 +322,7 @@ A month before a warranty runs out, Today gives you a heads-up so there's time t
 
 ## Holy Days
 
-This year's Feast with its site, dates and countdown, the next eight holy days, Feast money, and your past Feasts.
+This year's Feast with its site, dates and countdown, the next eight Holy Days, Feast money, and your past Feasts.
 
 ### The Feast
 **Your Feast days** is a day-by-day planner covering meals, services and activities, travel days included. Around it are your lodging details, the places to eat and things to do (with prices, ratings and what's served which day), friends who are going, shared costs and who's paid you back, your Feast money, the services with each speaker and whether you attended, and a journal for each day, with photos. Before you leave, print the plan to take with you; afterward, print the whole Feast as a keepsake.
