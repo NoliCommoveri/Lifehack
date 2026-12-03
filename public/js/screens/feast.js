@@ -8,10 +8,11 @@ import * as store from '../core/store.js';
 import * as contactsCore from '../core/contacts.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel } from './ui.js';
 import { contactName } from './health.js';
-import { addTitheExpense, feastCatsOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
+import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
-  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml } from './feastview.js';
+  pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
+  feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml } from './feastview.js';
 
 const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts' };
 export async function loadFeast() {
@@ -64,7 +65,12 @@ export const feastIo = {
   today: () => today(),
   canEdit: () => canEdit(),
   openDay: (iso) => { st.calView = 'month'; st.calDay = iso; st.calMonth = iso.slice(0, 7); set({ screen: 'calendar', msg: '' }); },
-  openFeastMoney: () => set({ screen: st.titheSetup ? 'feastPlan' : 'tithes', msg: '' }),
+  // Feast money (0.59.0): its page, and the pages it opens.
+  money: (year) => feastMoneyOf(year),
+  openTithes: () => set({ screen: 'tithes', msg: '' }),
+  openFeastPlan: () => set({ screen: 'feastPlan', msg: '' }),
+  openAccount: (id) => { st.bankTab = 'bank'; st.bankOpen = id; set({ screen: 'balances', msg: '' }); },
+  openEnvelope: (id) => { st.envId = id; st.envMv = null; st.envBack = 'feastMoney'; set({ screen: 'envPage', msg: '' }); },
 };
 // For the rest of the app: More's tile and the calendar's rows.
 export const holyTile = () => holyTileText(feastIo);
@@ -92,8 +98,12 @@ export const section = {
     feastBack: { tab: 'more', draw: () => draw('Paid me back', backHtml(feastIo), 'feastShared') },
     feastGift: { tab: 'more', draw: () => draw(giftTitle(feastIo), giftHtml(feastIo), 'feastShared') },
     feastGiftPay: { tab: 'more', draw: () => draw('Paid them back', giftPayHtml(feastIo), 'feastShared') },
+    feastMoney: { tab: 'more', draw: () => draw(feastMoneyTitle(feastIo), feastMoneyHtml(feastIo), 'feast') },
+    feastLog: { tab: 'more', draw: () => draw(feastLogTitle(feastIo), feastLogHtml(feastIo), st.fLog?.back || 'feastMoney') },
+    feastHow: { tab: 'more', draw: () => draw('How was it?', feastHowHtml(feastIo), st.fHowBack || 'feastPlaces') },
+    feastReport: { tab: 'more', draw: () => draw('Feast report', feastReportHtml(feastIo), 'feastMoney') },
   },
   // Every tap goes to the shared handler.
-  taps: Object.fromEntries(feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)])),
-  edits: feastEditTaps,
+  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)])]),
+  edits: [...feastEditTaps, ...feastMoneyEditTaps],
 };

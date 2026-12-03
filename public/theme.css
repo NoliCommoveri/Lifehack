@@ -583,3 +583,5 @@ button.flrow { cursor: pointer; }
 /* A popup asking one thing (Labs' Compare: Two dates or Two tests; Jen, Dec 1). */
 .popwrap { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }
+/* Feast money (0.59.0): a category past its plan shows its bar full in amber. */
+.progress.over span { background: var(--amber); }
