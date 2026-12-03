@@ -269,9 +269,9 @@ root.addEventListener('change', async (e) => {
   if (id === 'bankKind') return bankKindPicked(e.target.dataset.id, e.target.value);
   if (id === 'cTagMerge') return collMergePicked(e.target.dataset.id, e.target.value);
   // Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
-  if (id === 'annivWhoMore' && st.anniv && e.target.value) { const x = st.anniv; if (!x.people.includes(e.target.value)) x.people = [...x.people, e.target.value].slice(-2); return render(); }
+  if (id === 'annivWhoMore' && st.anniv && e.target.value) { const x = st.anniv; if (!x.people.includes(e.target.value)) x.people = [...x.people, e.target.value].slice(x.newOpen ? -1 : -2); return render(); }
   if (e.target.type === 'date' && e.target.dataset.nf && st.anniv) { st.anniv[e.target.dataset.nf] = e.target.value; return render(); }
-  if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.contactId = e.target.value; st.bday.newContact = false; return render(); }
+  if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.pick = e.target.value; st.bday.newContact = false; return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }

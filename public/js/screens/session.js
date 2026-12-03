@@ -12,6 +12,7 @@ import { BAD_INVITE, openHelpAsk, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
 import { openPlanDay } from './feast.js';
+import { tidyPeople } from './records.js';
 import { startInstall, needsUpdate, getUpdate, forceUpdate } from './install.js';
 import { router } from './ui.js';
 // ---------- start ----------
@@ -75,6 +76,8 @@ export async function afterUnlock(key) {
   await store.openSession(key, createClock(deviceId));
   key = store.sessionRing();
   await loadAll();
+  // A phone that doesn't sync has no other phone to wait for (core/people.js).
+  if (!st.helper && !st.synced) await tidyPeople().catch(() => {});
   const settings = st.settings;
   st.remindersOn = !!(await store.getMeta('remindersOn'));
   st.lockAfter = lockChoice(await store.getMeta('lockAfter'));
@@ -155,6 +158,9 @@ async function syncOnce() {
   // Changes from her other phones: reload every section, so nothing on this phone is older than
   // the server and her reminder list is built from what's current.
   if (pulled) await loadAll();
+  if (!store.isUnlocked()) return;
+  // Her phone gives old birthdays and anniversaries their people once it has what's new (core/people.js).
+  if (!st.helper && store.hasPulled()) await tidyPeople().catch((e) => logProblem('People: ' + e.message));
   if (!store.isUnlocked()) return;
   uploadReminders().catch(() => {}); // sends only when the list changed
   await sendFilesNow(token); // receipt photos and lab reports waiting on this phone

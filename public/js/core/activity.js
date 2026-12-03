@@ -66,8 +66,9 @@ const WORDS = {
   families: { thing: 'family', name: (d) => d.name },
   purchases: { thing: 'big purchase', name: (d) => d.what },
 };
-// Records that are bookkeeping, not her information: never listed.
-const QUIET = new Set(['activity', 'problems']);
+// Records that are bookkeeping, not her information: never listed. People (core/people.js) are
+// made by a birthday, an anniversary or a contact, which is listed itself.
+const QUIET = new Set(['activity', 'problems', 'people']);
 
 export const isLogged = (table) => !QUIET.has(table);
 

@@ -9,7 +9,7 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today } fro
 import { evRow } from './calendar.js';
 import { withMenu } from './ui.js';
 import * as cv from './contactview.js';
-import { milestonesFor } from './records.js';
+import { bdaysLinked, milestonesFor, tidyPeople } from './records.js';
 // ---------- contacts (Phase 1, Fix 11c) ----------
 // Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
 // Encrypted records like everything else. Helper phones can look; changes are made on her phone.
@@ -39,7 +39,7 @@ export const contactIo = {
   get st() { return st; }, // read when used: ui.js may still be loading when this file is
   contacts: () => st.contacts || [],
   families: () => st.families || [],
-  birthdays: () => st.bdays || [],
+  birthdays: () => bdaysLinked(), // each with the contact it is, through its person (core/people.js)
   milestonesHtml: (id) => milestonesFor(id),
   today: () => today(),
   canEdit: () => canEdit(),
@@ -57,6 +57,7 @@ export const contactIo = {
   async addPerson(contact) {
     const id = await store.put('contacts', contact);
     st.contacts = [...(st.contacts || []), { id, table: 'contacts', data: contact }];
+    await tidyPeople(); // a new Person contact is a person in Birthdays and milestones too
     return id;
   },
   go: (screen) => set({ screen, msg: '' }),
@@ -96,6 +97,7 @@ export async function contactAction(act, b) {
       const i = st.contacts.findIndex((r) => r.id === newId);
       if (i >= 0) st.contacts[i] = { ...st.contacts[i], data: contact }; else st.contacts.push({ id: newId, table: 'contacts', data: contact });
       if (contact.kind === 'person' || id) await cv.setFamilyK(contactIo, newId, family);
+      await tidyPeople(); // a new Person contact is a person in Birthdays and milestones too; a new name reaches theirs
       const back = st.cReturn;
       st.cdraft = null;
       toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);

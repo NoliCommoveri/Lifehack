@@ -422,6 +422,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const r of sample.families) await store.put('families', r.data, { id: r.id });
       for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
       for (const [i, a] of (sample.anniversaries || []).entries()) await store.put('anniversaries', a, { id: 'anniv-' + i });
+      for (const r of sample.people || []) await store.put('people', r.data, { id: r.id }); // who the birthdays and anniversaries are (core/people.js)
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['services', sample.feastSvcs || []], ['feast_journal', sample.feastJournal || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.

@@ -2,7 +2,7 @@
 // Like birthdays, each has the year it started, so "25th" is worked out every year, never typed.
 //
 // anniversaries: { what: one of ANNIV_KINDS or her own words, date: 'YYYY-MM-DD',
-//   people: ['me' | contactId] (one or two), remind: { month, week, day, morning } }
+//   people: ['me' | personId] (one or two; core/people.js, Jen, Dec 3), remind: { month, week, day, morning } }
 // month: a month before, only in a big year (25th, 40th, 50th, 60th). Reminders never name anyone.
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
 import { birthdayIn, inDaysText, passedBy } from './birthdays.js';
@@ -40,9 +40,10 @@ export function annivLabel(a, years) {
   const k = ANNIV_KINDS.find((x) => x.id === a.what);
   return k ? `${ordinal(years)} ${k.phrase}` : a.what ? `${ordinal(years)} anniversary: ${a.what}` : `${ordinal(years)} anniversary`;
 }
-// Has someone in it passed away by that day? birthdays: [{ data: { contactId, died } }]
+// Has someone in it passed away by that day? birthdays: [{ data: { personId, died } }] (or, before
+// Dec 3, contactId).
 export function annivPassed(a, birthdays, iso) {
-  return (a.people || []).some((id) => id !== 'me' && (birthdays || []).some((b) => b.data?.contactId === id && passedBy(b.data, iso)));
+  return (a.people || []).some((id) => id !== 'me' && (birthdays || []).some((b) => (b.data?.personId === id || b.data?.contactId === id) && passedBy(b.data, iso)));
 }
 // The line for a year: "25th wedding anniversary", or "would have been 50 years" once one has passed away.
 export const annivLine = (a, years, passed) => (passed ? `would have been ${years} year${years === 1 ? '' : 's'}` : annivLabel(a, years));
@@ -74,7 +75,7 @@ export function cleanAnniv({ what, people, date, remind }, today) {
   const w = String(what || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!w) return { error: 'Pick what it is, or type it in your own words.' };
   const ps = [...new Set((people || []).filter(Boolean))].slice(0, 2);
-  if (!ps.length) return { error: 'Pick who it’s for: you, or someone in your contacts.' };
+  if (!ps.length) return { error: 'Pick who it’s for, or tap + Someone new and type their name.' };
   if (!annivDay(date)) return { error: 'Pick the day it happened, with the year.' };
   const { y, m, d } = parseISO(date);
   if (toISO(y, m, d) !== date) return { error: 'That day isn’t on the calendar. Check it again.' };

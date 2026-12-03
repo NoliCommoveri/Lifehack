@@ -17,6 +17,7 @@ import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
+import { bdaysLinked } from './records.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
   feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
@@ -71,7 +72,7 @@ export const feastIo = {
   // Families (F1): a whole family can be one line of a shared cost, and a split by people counts heads.
   families: () => st.families || [],
   contactsAll: () => st.contacts || [],
-  birthdays: () => st.bdays || [],
+  birthdays: () => bdaysLinked(), // each with the contact it is, through its person (core/people.js)
   async save(table, id, data) {
     const key = TABLE_KEY[table];
     id = await store.put(table, data, id ? { id } : {});
