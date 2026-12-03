@@ -203,5 +203,5 @@ n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 
 - The day's budget says "Food and Entertainment today: $90 · $43 left for today" (amber with "past it" once over).
 - Each Feast expense on the page shows the day and amount, then the place or stay, category, how it was paid and the note, with Delete (Undo puts it back, with its envelope line).
 - A place's own page shows **Spent here** (each day, amount and how it was paid) and, once they went, **Would go again?** and, for a thing to do, **What we did**. Opening a spent line from there isn't built (Tithes has no page for one expense yet).
-- The prototype's **See it at the Feast** (as on Tithes) shows the Feast money page on day 3 of the 2027 Feast.
+- The prototype's banner has **See it at the Feast** on the Feast pages (outside the page, so the side-by-side check compares only what the app shows), for day 3 of the 2027 Feast.
 - Fixed while building (part 1, gap 6): the prototype's Second tithe history now lists only this tithe year and says "Carried from last year" as the app does.

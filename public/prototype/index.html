@@ -11795,7 +11795,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button></div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -12135,9 +12135,8 @@ S.feastFriends = () => shell('Friends going', 'sunset', friendsHtml(feastIo), 'f
 S.feastFriend = () => shell(st.fFriend?.id ? 'Change a friend' : 'Add a friend', 'sunset', friendEditHtml(feastIo), 'feastFriends');
 S.feastPast = () => shell('Past Feasts', 'sunset', pastHtml(feastIo), 'holy');
 S.feastShared = () => shell('Shared costs', 'sunset', sharedHtml(feastIo), 'feast');
-// Feast money (0.59.0). The prototype's See it at the Feast (as on Tithes) shows day 3 of the 2027 Feast.
-const feastDemoRow = () => `<div class="row"><button class="btn2" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button></div>`;
-S.feastMoney = () => shell(feastMoneyTitle(feastIo), 'sunset', feastMoneyHtml(feastIo).replace('<main class="screen">', '<main class="screen">' + feastDemoRow()), 'feast');
+// Feast money (0.59.0). The banner's See it at the Feast (on the Feast pages) shows day 3 of the 2027 Feast.
+S.feastMoney = () => shell(feastMoneyTitle(feastIo), 'sunset', feastMoneyHtml(feastIo), 'feast');
 S.feastLog = () => shell(feastLogTitle(feastIo), 'sunset', feastLogHtml(feastIo), st.fLog?.back || 'feastMoney');
 S.feastHow = () => shell('How was it?', 'sunset', feastHowHtml(feastIo), st.fHowBack || 'feastPlaces');
 S.feastReport = () => shell('Feast report', 'sunset', feastReportHtml(feastIo), 'feastMoney');
