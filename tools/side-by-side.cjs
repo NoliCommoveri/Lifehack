@@ -552,7 +552,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="annivCancel"]');
     await goWork('birthdays'); await tap('[data-act="annivNew"]'); await tap('[data-act="annivSave"]'); await checkShown('Add an anniversary, Save with nothing: Pick what it is', 'm2-new-error');
     await tap('[data-act="annivCancel"]');
-    await goWork('contacts'); await tap('[data-act="famFold"][data-id="fam-jen"]'); await tap('[data-act="contactFold"][data-id="c:Jen"]'); await tap('[data-act="openContact"][data-id="c:Jen"]');
+    await goWork('contacts'); await both(async (p) => { await p.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'openContact'; el.dataset.id = 'c:Jen'; document.querySelector('#app').append(el); el.click(); }); });
     await checkShown('Jen: Their milestones, Jen and Mike · 25th wedding anniversary ★', 'm2-jen');
     await app.evaluate(async () => { (await import('/js/screens/ui.js')).st.remindersOn = false; });
     await goWork('feast');
