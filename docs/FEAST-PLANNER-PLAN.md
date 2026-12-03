@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a printable report after and gonna have a journal section. 1) breakfast, lunch, dinner 2) church speaker for services and time 3) church activity for the day 4) other activity. Gonna connect into things to do and places to eat, and it's gonna have an in to log expenses against everything inside the planner. It's going to be the top card of the Feast page with other tiles beneath it." Then: "I don't think calendar would be the right place for this, right? It's less about work and appointments (except service times) and more about open time." And: "Make sure you look for opportunities to tie into other tables and info we keep to reduce typing."
 
-**Status: Jen answered every question on Dec 3 (part 6). P1 built Dec 3 (version 0.60.0, see "P1 as built" at the end); P2 and P3 next, then Find places with AI.** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
+**Status: Jen answered every question on Dec 3 (part 6). P1 built Dec 3 (version 0.60.0, see "P1 as built" at the end); P2 built Dec 3 (version 0.61.0, "P2 as built"); P3 next, then Find places with AI. Dec 3 (Jen): the journal is a tile as well as Log journal entry on the planner, several entries a day (part 3, Journal).** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
 
 ---
 
@@ -12,7 +12,7 @@ Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a
 - Open **any day she's there, travel days included**, and plan it: **Breakfast**, **Lunch**, **Dinner**, the **services** (time and speaker), the **church activity** and **other activities**.
 - Pick each meal from **Places to eat** and each activity from **Things to do**, so nothing is typed twice.
 - **Log an expense** from anything on the day, with the day, the place and the category already filled in.
-- Write a **journal** for each day.
+- Keep a **journal**: a **Journal** tile on the Feast page, and **Log journal entry** on each day of the planner, as many entries a day as she likes (Jen, Dec 3).
 - **Print the Feast** afterwards as a report, one page per day, or save it as a PDF.
 
 ## 2. Where it lives
@@ -110,16 +110,19 @@ Every meal and activity has **Log expense**. It opens **Log Feast expense** (0.5
 
 From the evening before Leaving home through the evening before Back home, one reminder each night at her services reminder time (7:00 PM unless she changes it): "Lifehack: your plan for tomorrow." It replaces the services reminder on those nights, never adds a second one. Tapping it opens tomorrow's page. Settings → Reminders can turn it off. Like her other reminders, the words never say what's planned.
 
-### Journal
+### Journal (Jen, Dec 3: a tile, and Log journal entry on the planner, several a day)
 
-- A big box for the day, at the bottom: **How was today?**
-- Already filled in above it, so she doesn't write it twice:
+- **Its own tile on the Feast page:** **Journal**, beside the other tiles ("6 entries · 4 days", or "Write about your Feast"). It opens the whole Feast's journal, newest day first, each day with its entries and **Log journal entry**.
+- **On the planner:** each day's page has **Log journal entry** (and the card has it on today). It opens a new entry for that day; the day can be changed to an earlier one.
+- **As many entries as she likes on one day** (Jen, Dec 3: "multiple accepted for a single day"): each is its own record with the time it was written ("8:40 pm"), so "after services" and "after dinner" are two entries, and two phones never clash. Each can be changed or removed (Undo).
+- An entry: **How was it?** (her words), and **Add a photo**.
+- Already known, shown above the day's entries so she doesn't write it twice:
   - her **How I feel** face and symptoms that day (from How I feel, if she checked in),
   - who spoke and the sermon titles (from Services and Bible study),
   - where they ate, stars and who ate what (from How was it?),
   - what they did,
   - what was spent.
-- **Add a photo** (Jen, Dec 3: yes, compressed): up to 6 a day, shrunk on her phone to 1,200 px before they're locked and saved (about 150 KB each, smaller than receipt photos), kept with her records as receipt photos are. Settings → Data use counts them.
+- **Add a photo** (Jen, Dec 3: yes, compressed): up to 6 an entry, shrunk on her phone to 1,200 px before they're locked and saved (about 150 KB each, smaller than receipt photos), kept with her records as receipt photos are. Settings → Data use counts them.
 - **Later** is fine: an empty journal never nags.
 
 ## 4. The report (to print or save as a PDF)
@@ -156,7 +159,7 @@ From the evening before Leaving home through the evening before Back home, one r
 ### New records (encrypted and synced, one record per thing)
 
 - `feast_trips` gains `leave` and `home` (days, or '' to use stays, time off or the Feast's dates).
-- `feast_days`: one per day she's there, id `feastday-2027-10-18` (so two phones make the same one): `{ year, date, journal, photos: [file ids] }`.
+- `feast_journal`: one per journal entry (Jen, Dec 3: several a day), so two phones never clash: `{ year, date, at (the time written, 'HH:MM'), text, photos: [file ids] }`.
 - `feast_plans`: one per planned thing on a day, so two phones never clash: `{ year, date, slot: 'breakfast' | 'lunch' | 'dinner' | 'church' | 'other', place (a `feast_places` id) | stay | friend | recipe | words, time, until (end of a block, or ''), who: [people and families], note }`.
 - `tithe_expenses`, `feast_shared` and `feast_gifts` gain `plan` (the `feast_plans` id) so the strip shows what was spent and who paid.
 - `services` as `SERVICES-PLAN.md` has them.
@@ -181,7 +184,7 @@ From the evening before Leaving home through the evening before Back home, one r
 |---|---|
 | **P1** (0.60.0) | The planner card at the top of the Feast page, with Leaving home and Back home; each day's page: meals from Places to eat (fitting ones first, about how much), At the hotel, Eat in, With friends, the church activity, other activities from Things to do, times and blocks, Log expense on everything with Who paid?, a place on several days, and Open this day's plan on the calendar. |
 | **P2** (0.61.0) | The Feast's services (`SERVICES-PLAN.md` S2): the **Services** tile for the whole Feast and the services on each day's page (the same records), times typed once, speakers from COGWA's list and a pasted speaker list, Went, Watched online or Missed, sick tied to How I feel, Add the sermon to Bible study, and the night-before reminder "your plan for tomorrow". |
-| **P3** (0.62.0) | The journal with what's already known filled in above it and up to 6 photos a day, the plan to carry, and the Feast print afterwards (cover, a page per day, the money page). |
+| **P3** (0.62.0) | The journal: a **Journal** tile on the Feast page and **Log journal entry** on each day of the planner, as many entries a day as she likes (Jen, Dec 3), with what's already known shown above them and up to 6 photos an entry; the plan to carry, and the Feast print afterwards (cover, a page per day with all its journal entries, the money page). |
 
 Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open meal. Sabbath and holy-day services all year (S1) come after, on the same records P2 makes.
 
@@ -194,8 +197,9 @@ Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open 
 ## Filling it in: the card and the day's page (Jen, Dec 3: "do it that way")
 
 - **The card** is for looking and one-tap jobs: **‹ ›** flip through the days right on the card, **Pick a place** fills an open meal, and (P2) **Went** marks a service.
-- **The day's page** is for planning: **Plan this day** or any line on the card opens it, with the same **‹ ›** at the top and the days as a row of chips under them (travel days lighter) to jump straight to one. Adding, changing and removing, Log expense, and (P3) the journal are there.
-- Not a tile: tiles open a whole part of the trip; the planner is one day at a time.
+- **The day's page** is for planning: **Plan this day** or any line on the card opens it, with the same **‹ ›** at the top and the days as a row of chips under them (travel days lighter) to jump straight to one. Adding, changing and removing, Log expense, and (P3) **Log journal entry** are there.
+- **The journal is also a tile** (Jen, Dec 3): the whole Feast's entries in one place.
+- The planner is not a tile: tiles open a whole part of the trip (Services and Journal among them); the planner is one day at a time.
 
 ## P1 as built (Dec 3, version 0.60.0)
 
@@ -207,3 +211,17 @@ Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open 
 - Records as built: `feast_plans` (as part 5, plus `where` for a church activity), `feast_trips.leave` and `.home` ('' while worked out), and `plan` on `tithe_expenses`, `feast_shared` and `feast_gifts`. Rules in `core/feast.js` (the daily planner section), tests in `tests/planner.test.js`. No server change and no migration.
 - Not yet: the Feast's services (P2) and the journal and prints (P3), as planned.
 
+
+## P2 as built (Dec 3, version 0.61.0)
+
+- **Service times, typed once:** the Feast's **Services** tile (and the planner, while none are set) asks "What time are services?": **Every day** (10:00) and **Also on the holy days** (2:00, optional; the first holy day and the Last Great Day). They fill every Feast day. Kept on the Feast trip (`feast_trips.svc`), so each year has its own.
+- **A service** shows its time, its speaker ("Speaker not known yet" until one is picked) and, once it's started, **Went**, **Watched online** or **Missed** (one tap for Went and Watched online, with Undo; Missed asks **Why?**: Sick, Weather, Travel, Car trouble, Work, Other with her words). Tapping it opens the service: its time (a day changed on its own keeps its own), the speaker, what happened, a note, and **No service this day**.
+- **Speaker** from COGWA's ministers and her own speakers, as Bible study: typing "Jon" finds Mr. Jon Smith; **Add "Jon Rivers"** puts a new name in her own speakers, so it's in Bible study too.
+- **Missed because Sick** shows "You said you were sick that day in How I feel (Headache, Cough)" when she already checked in sick; otherwise it asks the face and the symptoms and saves one How I feel check-in for that day.
+- **Add the sermon to Bible study** under a service she went to or watched: Bible study's Sermon form with the day and the speaker filled in, back to the day after saving. The service then shows "Sermon in Bible study: Matthew 5" (a sermon that day by that speaker; for a service with no speaker, that day's other sermon).
+- **Paste the speaker list:** one box for the Feast's list as it was sent ("Mon 10/18 10:00 Jon Smith", or a day's line with its services under it). Each line shows the service it goes to and the speakers it could be; one that matches only one speaker is picked already, the rest she picks (or **As typed**, or **Skip**), and **Save** puts them in. Nothing is guessed: a name matching two speakers waits for her.
+- **On the planner:** each Feast day's page starts with **Services**; the card lists them in time order with the meals ("10:00 am Service · Mr. Jon Smith") and, once one has started on today, **Went**.
+- **The Services tile** shows the whole Feast, a day per row with both services on the holy days, and "Went 5 · Watched online 1 · Missed 1 (sick 1)" after.
+- **The night before:** "Your plan for tomorrow", at 7:00 PM, every evening from the night before Leaving home to the night before Back home. Settings → Reminders has **The night before a Feast day** with the time and **Off**. Tapping it opens tomorrow's page on the planner.
+- Records as built: `feast_trips.svc` `{ every, holy }`, and `services` `{ date, slot (1 or 2), kind: 'feast', time, speaker (Bible study's speaker reference) | null, speakerText, status, why, whyText, note, feel (a check-in id) | null, off }`, id `svc-2027-10-18-1`; the reminder time in her settings (`svcRemind`, '19:00' unless changed, '' for off). No server change and no migration.
+- Not yet: Sabbath and holy-day services all year and on the calendar (`SERVICES-PLAN.md` S1, on the same `services` records).

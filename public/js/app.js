@@ -116,8 +116,10 @@ document.addEventListener('visibilitychange', () => {
 // While she's using it, sync once a minute too, so her other phones keep up.
 setInterval(() => { if (!document.hidden) { syncNow(); noteHere(); } }, 60 * 1000);
 // Her phone's Back button (Jen, Dec 2): back a screen, never out of Lifehack from Today.
+// A night-before reminder opens its day with …/#plan= (session.js): that isn't Back.
 window.addEventListener('popstate', () => {
   if (!store.isUnlocked()) return; // locked: Back closes Lifehack, as before
+  if (/plan=\d/.test(location.hash)) return; // a reminder opening a day
   backTap(root, st.screen)?.click();
   holdBack();
 });

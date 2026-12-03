@@ -334,7 +334,7 @@ function shell(title, ic, inner, backTo) {
   };
   const lead = backTo ? `<button class="barbtn plain" data-go="${backTo}" aria-label="Back">${icon('back', 28)}</button>` : icon(ic, 26);
   return `<header class="bar">${lead}<h1>${esc(title)}</h1><button class="barbtn" data-act="help">${icon('help', 22)}Help</button></header>
-    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
+    <div class="demo"><strong>Prototype</strong> with sample data. Nothing you tap is saved. <button class="link" style="min-height:0;padding:0 0.3rem" data-act="dayFlip">${TODAY === FRIDAY ? 'See Saturday' : 'Back to Friday'}</button>${/^feast(Money|Log|How|Report|Day|PlanEdit|Svcs|Svc)?$/.test(st.screen) ? `<button class="link" style="min-height:0;padding:0 0.3rem" data-act="feastDemo">${st.feastDemo ? 'Back to today' : 'See it at the Feast'}</button>` : ''}</div>
     ${inner}
     ${st.firstRun ? '' : `<nav class="menu" aria-label="Main">${tab('today', 'Today', 'home')}${tab('calendar', 'Calendar', 'calendar')}${tab('add', 'Add')}${tab('health', 'Health', 'heart')}${tab('more', 'More', 'grid')}</nav>`}`;
 }
@@ -594,7 +594,7 @@ S.carBills = () => shell('Bills for the car', 'car', carBillsHtml(carIo, carCx(c
 // ---- Holy Days and the Feast trip (H1, docs/HOLY-DAYS-PLAN.md): the shared screens, with sample
 // records: last year's Feast (2026) as she kept it, and 2027 not planned yet.
 Object.assign(st, {
-  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['c:Jen', 'c:Ashley'] } }],
+  feastTrips: [{ id: 'feasttrip-2026', data: { year: 2026, site: 'Panama City Beach, Florida', people: ['c:Jen', 'c:Ashley'], svc: { every: '10:00', holy: '14:00' } } }],
   feastStays: [{ id: 'fs2', data: { year: 2027, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2027-10-15', checkOut: '2027-10-24', confirm: 'HX7730', cost: 1400, booked: true, note: '', onCal: false } },
     { id: 'fs1', data: { year: 2026, name: 'Hampton Inn', address: '15525 Front Beach Rd, Panama City Beach, FL 32413', phone: '(850) 555-0175', checkIn: '2026-09-25', checkOut: '2026-10-04', confirm: 'HX4821', cost: 1240, booked: true, note: 'Ocean view, third floor.', onCal: false } }],
   feastPlaces: [
@@ -622,15 +622,27 @@ Object.assign(st, {
     { id: 'pl6', data: { year: 2027, date: '2027-10-18', slot: 'other', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Beach', time: '13:00', until: '16:00', who: ['me'], cost: null, where: '', note: 'Bring the umbrella.' } },
     { id: 'pl0', data: { year: 2026, date: '2026-09-28', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Teen beach day', time: '', until: '', who: ['me'], cost: null, where: '', note: '' } },
   ],
+  // The Feast's services (0.61.0): 2026's, marked (2027 has no times yet, so the planner asks for them).
+  feastSvcs: [
+    { id: 'svc-2026-09-26-1', data: { date: '2026-09-26', slot: 1, kind: 'feast', time: '', speaker: { id: 'cogwa-21653', title: 'Mr.', first: 'Gary', last: 'Black' }, speakerText: '', status: 'went', why: '', whyText: '', note: '', feel: null, off: false } },
+    { id: 'svc-2026-09-26-2', data: { date: '2026-09-26', slot: 2, kind: 'feast', time: '', speaker: { id: 'cogwa-21631', title: 'Mr.', first: 'Justin', last: 'Adkins' }, speakerText: '', status: 'went', why: '', whyText: '', note: '', feel: null, off: false } },
+    { id: 'svc-2026-09-27-1', data: { date: '2026-09-27', slot: 1, kind: 'feast', time: '', speaker: null, speakerText: 'Mr. Dan Rivers', status: 'online', why: '', whyText: '', note: 'Watched from the hotel.', feel: null, off: false } },
+    { id: 'svc-2026-09-28-1', data: { date: '2026-09-28', slot: 1, kind: 'feast', time: '', speaker: null, speakerText: '', status: 'missed', why: 'weather', whyText: '', note: '', feel: null, off: false } },
+  ],
+  svcRemind: '19:00',
   feastGifts: [{ id: 'fg1', data: { year: 2026, key: 'c:Jen', who: 'c:Jen', name: 'Jen', what: 'Dinner at the Crab Shack', amount: 64, on: '2026-09-28', note: '' } }],
 });
-const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans' };
+const feastTable = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs' };
 const feastIo = {
   st, trips: () => st.feastTrips, stays: () => st.feastStays, places: () => st.feastPlaces, friends: () => st.feastFriends,
   shared: () => st.feastShared, backs: () => st.feastBacks, gifts: () => st.feastGifts,
   // The daily planner (0.60.0): its plans, her Feast time off and her recipe box.
   plans: () => st.feastPlans, timeOff: (year) => (st.pto.used || []).filter((u) => u.holyDayId === `${year}-tabernacles`).map((u) => u.date),
   recipes: () => st.recipes.map((r) => ({ id: r.id, title: r.data.title })),
+  // The Feast's services (0.61.0): How I feel, Bible study and COGWA's ministers are the prototype's own.
+  services: () => st.feastSvcs, checkIns: () => st.pFeel, saveFeel: (data) => hvIoP.save('feel', null, data), removeFeel: (id) => hvIoP.remove('feel', id),
+  studyEntries: () => st.study, mySpeakers: () => st.mySpeakers, saveSpeaker: (id, data) => studyIo.save('speakers', id, data), loadCogwa: async () => ({ CONGS, SPEAKERS }),
+  now: () => '08:30', svcRemind: () => st.svcRemind, setSvcRemind: async (v) => { st.svcRemind = v; },
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => tPlan(year).feast.cats.map((c) => ({ id: c.id, name: c.name })),
   titheCash: () => st.cash.filter((e) => e.tithe).map((e) => ({ id: e.id, name: e.name })),
@@ -696,6 +708,11 @@ S.feastReport = () => shell('Feast report', 'sunset', feastReportHtml(feastIo), 
 S.feastDay = () => shell(feastDayTitle(feastIo), 'sunset', feastDayHtml(feastIo), 'feast');
 S.feastPlanEdit = () => shell(planEditTitle(feastIo), 'sunset', planEditHtml(feastIo), st.fPlanBack || 'feastDay');
 S.feastTripEdit = () => shell('Leaving and back home', 'sunset', tripEditHtml(feastIo), 'feast');
+// The Feast's services (0.61.0): the Services tile, a service, the times and Paste the speaker list.
+S.feastSvcs = () => shell(svcsTitle(feastIo), 'sunset', svcsHtml(feastIo), 'feast');
+S.feastSvc = () => shell(svcTitle(feastIo), 'sunset', svcHtml(feastIo), st.fSvc?.back || 'feastSvcs');
+S.feastSvcTimes = () => shell('Service times', 'sunset', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs');
+S.feastSvcPaste = () => shell('Paste the speaker list', 'sunset', svcPasteHtml(feastIo), 'feastSvcs');
 S.feastSharedEdit = () => shell(sharedEditTitle(feastIo), 'sunset', sharedEditHtml(feastIo), 'feastShared');
 S.feastBack = () => shell('Paid me back', 'sunset', backHtml(feastIo), 'feastShared');
 S.feastGift = () => shell(giftTitle(feastIo), 'sunset', giftHtml(feastIo), 'feastShared');
@@ -3872,6 +3889,7 @@ S.reminders = () => shell('Reminders', 'bell', `<main class="screen">
     <p class="muted">${st.remindersOn ? 'This phone shows a reminder before each item that has one, even when Lifehack is closed.' : 'Turn them on to get a reminder before appointments, even when Lifehack is closed.'}</p>
     ${st.remindersOn ? '<button class="btn main" data-act="remindTest">Send me a test reminder</button><button class="btn2" data-act="remindToggle">Turn off on this phone</button>' : '<button class="btn main" data-act="remindToggle">Turn on reminders</button>'}</section>
   <section class="card"><div class="line"><span>Reminders waiting</span><strong>4</strong></div><div class="line"><span>Next one</span><strong>${esc(shortDate('2026-12-06'))}, 8:00 am</strong></div></section>
+  ${svcRemindHtml(feastIo)}
   <p class="small muted">Reminders say only the kind of item and the time, like "Appointment today at 10:30 am" or "A refill is coming up", because they pass through Lifehack's server. Open Lifehack to see the rest.</p></main>`, 'settings');
 
 // Settings → Activity: changes made from a helper's phone (Fix 7). Sample entries.
@@ -3976,6 +3994,7 @@ root.addEventListener('click', (e) => {
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
   if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
+  if (svcTapNames.includes(d.act)) { svcAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
   if (hvTapNames.includes(d.act)) { hvAct(d.act, d, hvIoP); return; }
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
@@ -4738,4 +4757,4 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays } });

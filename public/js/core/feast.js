@@ -23,7 +23,8 @@
 // Feast money stays in Tithes (Feast plan, second tithe expenses). A shared cost can save a second
 // tithe expense through Tithes' own code, and a payback put back with her second tithe comes off what
 // the Feast plan counts as spent (Jen's question 2, Dec 2: her share).
-import { addDays, daysBetween, formatTime, mdy, shortDate, weekday } from './dates.js';
+import { addDays, daysBetween, formatTime, localToUtc, mdy, shortDate, weekday } from './dates.js';
+import { findSpeakers, passagesText, speakerName, splitName } from './study.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
 import * as famc from './families.js';
 import { catDollars, spentBy } from './tithes.js';
@@ -684,3 +685,168 @@ export function planPaid(plan, expenses, shared, gifts) {
 export const daySpent = (expenses, year, iso) => fromCents(expenses.filter((r) => r.data.holyDayId === feastHolyId(year) && r.data.date === iso).reduce((t, r) => t + cents(r.data.amount), 0));
 // The category a plan's expense starts with: Food for a meal, Entertainment for the rest.
 export const planKind = (p) => (slotOf(p.slot).meal ? 'eat' : 'do');
+
+// ---------- the Feast's services (version 0.61.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P2, SERVICES-PLAN.md S2) ----------
+// The Services tile (the whole Feast) and each day of the planner (one day) read and change the
+// same records: two doors, one set of records.
+//   feast_trips gains svc: { every, holy } ('HH:MM' or ''): the Feast site's times, typed once.
+//     every: each Feast day; holy: a second service on the first holy day and the Last Great Day.
+//   services { date, slot: 1 | 2, kind: 'feast', time, speaker, speakerText, status, why, whyText, note, feel, off }
+//     id svcId(date, slot), so two phones marking the same service make one record. Saved only when
+//     she changes something; until then a day's services come from the trip's times.
+//     speaker: Bible study's speaker reference ({ id, title, first, last }) or null; speakerText: a
+//     name from a pasted list she kept as typed. status: '' | 'went' | 'online' (its own, never
+//     counted as went) | 'missed'. why (missed): one of SVC_WHY; whyText: her words for Other.
+//     feel: the How I feel check-in for Missed because sick. off: no service that day.
+export const svcId = (date, slot) => `svc-${date}-${slot}`;
+export const SVC_STATUS = { went: 'Went', online: 'Watched online', missed: 'Missed' };
+export const SVC_WHY = [['sick', 'Sick'], ['weather', 'Weather'], ['travel', 'Travel'], ['car', 'Car trouble'], ['work', 'Work'], ['other', 'Other']];
+export const svcWhyWord = (id) => SVC_WHY.find((w) => w[0] === id)?.[1] || '';
+// The two holy days of the Feast, the days with a second service.
+export const isFeastHoly = (f, iso) => !!f && (iso === f.start || iso === f.end);
+export const svcTimesOf = (trip) => ({ every: fTime(trip?.data.svc?.every), holy: fTime(trip?.data.svc?.holy) });
+// The times as she typed them: { svc } or { error }.
+export function cleanSvcTimes(d) {
+  const every = fTime(d.every), holy = fTime(d.holy);
+  if (!every && !holy) return { error: 'Type the time of the services, like 10:00 am.' };
+  if (every && holy && every === holy) return { error: 'The holy days’ second service needs another time.' };
+  return { svc: { every, holy } };
+}
+// "Every day 10:00 am · Also 2:00 pm on the holy days"
+export function svcTimesText(t) {
+  return [t.every ? `Every day ${formatTime(t.every)}` : '', t.holy ? `${t.every ? 'Also ' : ''}${formatTime(t.holy)} on the holy days` : ''].filter(Boolean).join(' · ');
+}
+const svcBlank = { kind: 'feast', time: '', speaker: null, speakerText: '', status: '', why: '', whyText: '', note: '', feel: null, off: false };
+// A day's services, in time order: [{ id, date, slot, own (a record is saved), ...the record's fields }].
+// recs: services records [{ id, data }]. Only Feast days have services.
+export function servicesOn(f, trip, recs, iso) {
+  if (!f || !isFeastDay(f, iso)) return [];
+  const t = svcTimesOf(trip), out = [];
+  for (const slot of [1, 2]) {
+    const id = svcId(iso, slot), r = recs.find((x) => x.id === id), base = slot === 1 ? t.every : isFeastHoly(f, iso) ? t.holy : '';
+    if (r?.data.off) continue;
+    const time = fTime(r?.data.time) || base;
+    if (!time) continue;
+    out.push({ ...svcBlank, ...(r?.data || {}), id, date: iso, slot, time, own: !!r, base });
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time));
+}
+// Services she took off a day (No service this day), so the day can offer them back.
+export const svcOffOn = (recs, iso) => recs.filter((r) => r.data.date === iso && r.data.off).map((r) => r.data.slot);
+// The record a service saves: what's kept, tidied. { data } or { error }.
+export function cleanFeastSvc(d) {
+  if (!fIsDay(d.date) || ![1, 2].includes(Number(d.slot))) return { error: 'That service isn’t on the Feast.' };
+  const time = fTime(d.time);
+  if (!time && !d.off) return { error: 'Type the time of the service.' };
+  const status = Object.hasOwn(SVC_STATUS, d.status) ? d.status : '';
+  const why = status === 'missed' && SVC_WHY.some((w) => w[0] === d.why) ? d.why : '';
+  const whyText = why === 'other' ? fText(d.whyText, 60) : '';
+  if (why === 'other' && !whyText) return { error: 'Type why you missed it, or pick another reason.' };
+  const sp = d.speaker && d.speaker.id ? { id: String(d.speaker.id), title: d.speaker.title || '', first: d.speaker.first || '', last: d.speaker.last || '' } : null;
+  return { data: { date: d.date, slot: Number(d.slot), kind: 'feast', time, speaker: sp, speakerText: sp ? '' : fText(d.speakerText, 60), status, why, whyText,
+    note: String(d.note || '').trim().slice(0, 300), feel: why === 'sick' && d.feel ? String(d.feel) : null, off: !!d.off } };
+}
+// "Mr. Jon Smith", a name kept as typed, or ''.
+export const svcSpeaker = (v) => speakerName(v.speaker) || v.speakerText || '';
+// "Went", "Watched online", "Missed: sick", "Missed: Flat tire".
+export function svcStatusText(v) {
+  if (!v.status) return '';
+  if (v.status !== 'missed') return SVC_STATUS[v.status];
+  const w = v.why === 'other' ? v.whyText : svcWhyWord(v.why).toLowerCase();
+  return w ? `Missed: ${w}` : 'Missed';
+}
+// Has it started? (Went, Watched online and Missed show from its start on.) now: 'HH:MM' today.
+export const svcStarted = (v, today, now) => v.date < today || (v.date === today && now >= v.time);
+// The sermons in Bible study for a day's services: that day, that speaker; a sermon with no
+// speaker or another one goes to a service she went to or watched that has no speaker, in time
+// order. list: servicesOn(); entries: study records. → { [service id]: entry }
+export function svcSermons(entries, list) {
+  if (!list.length) return {};
+  const day = list[0].date, out = {}, used = new Set();
+  const sermons = entries.filter((e) => e.data.kind === 'sermon' && e.data.done === day).sort((a, b) => (a.data.at || 0) - (b.data.at || 0));
+  for (const v of list) {
+    const e = v.speaker?.id && sermons.find((x) => !used.has(x.id) && x.data.speaker?.id === v.speaker.id);
+    if (e) { out[v.id] = e; used.add(e.id); }
+  }
+  const ids = new Set(list.map((v) => v.speaker?.id).filter(Boolean));
+  const rest = sermons.filter((x) => !used.has(x.id) && !(x.data.speaker?.id && ids.has(x.data.speaker.id)));
+  for (const v of list.filter((x) => !out[x.id] && !x.speaker?.id && (x.status === 'went' || x.status === 'online'))) {
+    const e = rest.shift(); if (!e) break; out[v.id] = e;
+  }
+  return out;
+}
+export const sermonText = (e) => e.data.title || passagesText(e.data.passages || []) || 'Sermon';
+// The Feast's count: { went, online, missed, why: { sick: 1 }, of }.
+export function svcCounts(list) {
+  const c = { went: 0, online: 0, missed: 0, why: {}, of: list.length };
+  for (const v of list) {
+    if (v.status) c[v.status]++;
+    if (v.status === 'missed' && v.why) c.why[v.why] = (c.why[v.why] || 0) + 1;
+  }
+  return c;
+}
+// "Went 5 · Watched online 1 · Missed 2 (sick 1, weather 1)", or '' before any is marked.
+export function svcCountsText(c) {
+  const why = Object.entries(c.why).map(([k, n]) => `${k === 'other' ? 'other' : svcWhyWord(k).toLowerCase()} ${n}`).join(', ');
+  return [c.went ? `Went ${c.went}` : '', c.online ? `Watched online ${c.online}` : '', c.missed ? `Missed ${c.missed}${why ? ` (${why})` : ''}` : ''].filter(Boolean).join(' · ');
+}
+
+// ---- Paste the speaker list ----
+// The Feast's list as it was sent, one line at a time: "Mon 10/18 10:00 Jon Smith", "Oct 18:" then
+// "10 am – Mr. Jon Smith" under it. → [{ line, date, time, name }]: a line with no day takes the day
+// above it; no time means the day's first service. Lines that aren't a service are left out.
+const SVC_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export function parseSpeakerList(text, year) {
+  const out = [];
+  let day = '';
+  for (const raw of String(text || '').split(/\r?\n/).slice(0, 80)) {
+    let line = raw.trim();
+    if (!line) continue;
+    let date = '', m;
+    if ((m = /(?:^|\b)(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b/.exec(line))) { date = `${year}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`; line = line.replace(m[0], ' '); }
+    else if ((m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i.exec(line))) { date = `${year}-${String(SVC_MONTHS.indexOf(m[1].toLowerCase()) + 1).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`; line = line.replace(m[0], ' '); }
+    if (date && !fIsDay(date)) date = '';
+    line = line.replace(/\b(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(day|nesday|sday|urday)?\b\.?,?/gi, ' ');
+    let time = '';
+    if ((m = /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?(?=[\s,–—:-]|$)/i.exec(line)) && (m[2] || m[3])) {
+      let h = Number(m[1]); const mm = m[2] || '00', pm = /^p/i.test(m[3] || ''), am = /^a/i.test(m[3] || '');
+      if (pm && h < 12) h += 12; if (am && h === 12) h = 0; if (!m[3] && h >= 1 && h <= 7) h += 12; // a bare 2:00 is the afternoon
+      if (h < 24 && Number(mm) < 60) time = `${String(h).padStart(2, '0')}:${mm}`;
+      line = line.replace(m[0], ' ');
+    }
+    const name = line.replace(/\b(speaker|sermon|sermonette|service|services|morning|afternoon|day\s*\d+)\b:?/gi, ' ').replace(/[–—:,;|()-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (date && !name && !time) { day = date; continue; }
+    if (date) day = date;
+    if (!day || !/[a-z]/i.test(name)) continue;
+    out.push({ line: raw.trim(), date: day, time, name });
+  }
+  return out;
+}
+// The speakers a pasted name could be (COGWA's and hers), best first; a title like Mr. is left out.
+export function matchSpeakers(list, name) {
+  const { first, last } = splitName(name);
+  return last ? findSpeakers(list, [first, last].filter(Boolean).join(' ')) : [];
+}
+// Which service a pasted line goes to: the one at its time that day, else the day's first. → a servicesOn row or null.
+export function svcForLine(f, trip, recs, x) {
+  const list = servicesOn(f, trip, recs, x.date);
+  if (!list.length) return null;
+  return (x.time && list.find((v) => v.time === x.time)) || (!x.time ? list[0] : null);
+}
+
+// ---- The night before (0.61.0) ----
+// "Your plan for tomorrow", at her time ('HH:MM', '' for off), each evening from the night before
+// Leaving home to the night before Back home. t: tripDays(). Never says what's planned.
+export function planPushes(t, time, today, timeZone, now = Date.now()) {
+  if (!t || !fTime(time)) return [];
+  const out = [];
+  for (const d of t.days) {
+    const eve = addDays(d, -1);
+    if (eve < today) continue;
+    const at = localToUtc(eve, time, timeZone);
+    if (at >= now) out.push({ at, text: 'Your plan for tomorrow', tag: `feastplan-${d.replace(/-/g, '')}` });
+  }
+  return out;
+}
+// The tomorrow a reminder opens ('feastplan-20271018' → '2027-10-18'), or ''.
+export const planDayOfTag = (tag) => { const m = /^feastplan-(\d{4})(\d{2})(\d{2})$/.exec(String(tag || '')); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };

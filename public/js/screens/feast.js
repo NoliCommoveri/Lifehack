@@ -3,20 +3,25 @@
 // and gives More its tile and the calendar its check-in and check-out rows.
 //
 // Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends', and for shared costs (H2)
-// 'feast_shared', 'feast_backs', 'feast_gifts', and the daily planner's 'feast_plans' (0.60.0)
-// (core/feast.js has their shapes).
+// 'feast_shared', 'feast_backs', 'feast_gifts', the daily planner's 'feast_plans' (0.60.0) and the
+// Feast's 'services' (0.61.0) (core/feast.js has their shapes).
 import * as store from '../core/store.js';
 import * as contactsCore from '../core/contacts.js';
-import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel } from './ui.js';
+import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel, zone } from './ui.js';
+import * as fcore from '../core/feast.js';
+import { hvIo } from './wellness.js';
+import { studyIo } from './study.js';
+import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
   feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
-  feastDayHtml, feastDayTitle, planEditHtml, planEditTitle, tripEditHtml, plannerAct, plannerTapNames, plannerEditTaps } from './feastview.js';
+  feastDayHtml, feastDayTitle, planEditHtml, planEditTitle, tripEditHtml, plannerAct, plannerTapNames, plannerEditTaps,
+  svcsHtml, svcsTitle, svcHtml, svcTitle, svcTimesHtml, svcPasteHtml, svcAct, svcTapNames, svcEditTaps } from './feastview.js';
 
-const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans' };
+const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs' };
 export async function loadFeast() {
   for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
 }
@@ -34,6 +39,19 @@ export const feastIo = {
   plans: () => st.feastPlans || [],
   timeOff: (year) => (st.pto?.used || []).filter((u) => u.holyDayId === `${year}-tabernacles`).map((u) => u.date),
   recipes: () => (st.recipes || []).map((r) => ({ id: r.id, title: r.data.title })),
+  // The Feast's services (0.61.0): their records, How I feel for Missed because sick, Bible study's
+  // sermons and speakers, COGWA's ministers, the time now, and the night-before reminder's time.
+  services: () => st.feastSvcs || [],
+  checkIns: () => st.feel || [],
+  saveFeel: (data) => hvIo.save('feel', null, data),
+  removeFeel: (id) => hvIo.remove('feel', id),
+  studyEntries: () => st.study || [],
+  mySpeakers: () => st.mySpeakers || {},
+  saveSpeaker: (id, data) => studyIo.save('speakers', id, data),
+  loadCogwa: () => import('../core/cogwa.js'),
+  now: () => new Intl.DateTimeFormat('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
+  svcRemind: () => svcRemindTime(),
+  async setSvcRemind(v) { if (!st.settings) return; st.settings.svcRemind = v; await store.saveSettings(st.settings); remindersChanged(); },
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => feastCatsOf(year),
   titheCash: () => titheEnvelopes().map((e) => ({ id: e.id, name: e.name })),
@@ -55,6 +73,7 @@ export const feastIo = {
     const key = TABLE_KEY[table];
     id = await store.put(table, data, id ? { id } : {});
     st[key] = [...(st[key] || []).filter((r) => r.id !== id), { id, table, data }];
+    if (table === 'feast_trips' || table === 'feast_stays') remindersChanged(); // the night-before reminders follow the trip's days
     return id;
   },
   async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
@@ -78,6 +97,18 @@ export const feastIo = {
   openAccount: (id) => { st.bankTab = 'bank'; st.bankOpen = id; set({ screen: 'balances', msg: '' }); },
   openEnvelope: (id) => { st.envId = id; st.envMv = null; st.envBack = 'feastMoney'; set({ screen: 'envPage', msg: '' }); },
 };
+// The night before a Feast day (0.61.0): '19:00' unless she changed it, '' when off.
+const svcRemindTime = () => (st.settings?.svcRemind ?? '19:00');
+// Its pushes, for settings.js's list: the coming (or current) Feast trip's evenings.
+export function feastPushes(tz) {
+  const y = fcore.feastYearNow(today()), t = fcore.tripDays(y, fcore.tripOf(st.feastTrips || [], y), st.feastStays || [], feastIo.timeOff(y));
+  return fcore.planPushes(t, svcRemindTime(), today(), tz);
+}
+// A night-before reminder tapped (…/#plan=2027-10-18): that day on the planner.
+export function openPlanDay(iso) {
+  st.feastYear = Number(iso.slice(0, 4)); st.fDay = iso; st.fCard = { year: st.feastYear, day: iso };
+  set({ screen: 'feastDay', msg: '' });
+}
 // For the rest of the app: More's tile and the calendar's rows.
 export const holyTile = () => holyTileText(feastIo);
 export const feastRows = (iso, showDay = false) => feastRowsOn(feastIo, iso, showDay ? dayLabel(iso) : '');
@@ -111,8 +142,13 @@ export const section = {
     feastDay: { tab: 'more', draw: () => draw(feastDayTitle(feastIo), feastDayHtml(feastIo), 'feast') },
     feastPlanEdit: { tab: 'more', draw: () => draw(planEditTitle(feastIo), planEditHtml(feastIo), st.fPlanBack || 'feastDay') },
     feastTripEdit: { tab: 'more', draw: () => draw('Leaving and back home', tripEditHtml(feastIo), 'feast') },
+    // The Feast's services (0.61.0).
+    feastSvcs: { tab: 'more', draw: () => draw(svcsTitle(feastIo), svcsHtml(feastIo), 'feast') },
+    feastSvc: { tab: 'more', draw: () => draw(svcTitle(feastIo), svcHtml(feastIo), st.fSvc?.back || 'feastSvcs') },
+    feastSvcTimes: { tab: 'more', draw: () => draw('Service times', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs') },
+    feastSvcPaste: { tab: 'more', draw: () => draw('Paste the speaker list', svcPasteHtml(feastIo), 'feastSvcs') },
   },
   // Every tap goes to the shared handler.
-  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)]), ...plannerTapNames.map((name) => [name, (b) => plannerAct(name, b.dataset, feastIo)])]),
-  edits: [...feastEditTaps, ...feastMoneyEditTaps, ...plannerEditTaps],
+  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)]), ...plannerTapNames.map((name) => [name, (b) => plannerAct(name, b.dataset, feastIo)]), ...svcTapNames.map((name) => [name, (b) => svcAct(name, b.dataset, feastIo)])]),
+  edits: [...feastEditTaps, ...feastMoneyEditTaps, ...plannerEditTaps, ...svcEditTaps],
 };

@@ -422,7 +422,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const r of sample.families) await store.put('families', r.data, { id: r.id });
       for (const [i, b] of sample.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
-      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
+      for (const [table, list] of [['feast_trips', sample.trips], ['feast_stays', sample.stays], ['feast_places', sample.places], ['feast_friends', sample.friends], ['feast_shared', sample.shared], ['feast_backs', sample.backs], ['feast_gifts', sample.gifts], ['feast_plans', sample.feastPlans || []], ['services', sample.feastSvcs || []], ['cash_moves', sample.cashMoves]]) for (const r of list) await store.put(table, r.data, { id: r.id });
       // Shared costs (H2) offer second tithe cash and a Feast expense: the prototype's envelopes and Tithes start go in too.
       for (const e of sample.cash) await store.put('cash', { name: e.name, amount: e.amount, tithe: e.tithe }, { id: e.id });
       await store.put('tithe_setup', sample.titheSetup, { id: 'tithe-setup' });
@@ -563,6 +563,35 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('feast'); await tap('[data-act="fTrip"]'); await check('Planner: Leaving and back home', { shot: 'pl-trip' });
     await fill('[data-ff="tLeave"]', '2027-10-14'); await tap('[data-act="fTripSave"]'); await check('Planner: leaving Thu 10/14, the hotel’s check-in offered', { undo: true, shot: 'pl-trip-hint' });
     await tap('[data-act="fTripUse"][data-k="leave"]'); await check('Planner: back to the hotel’s check-in');
+    await goWork('feast');
+    // ---- The Feast's services (0.61.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P2) ----
+    const dayOpen = (y, d) => both(async (p) => { await p.evaluate(({ y, d }) => { const el = document.createElement('button'); el.dataset.act = 'fDayOpen'; el.dataset.y = y; el.dataset.d = d; document.querySelector('#app').append(el); el.click(); }, { y, d }); });
+    await check('Services: the Services tile on Feast 2027, times not set yet', { shot: 'sv-feast' });
+    await tap('[data-act="fSvcs"]'); await check('Services: the whole Feast, no times yet', { shot: 'sv-tile-empty' });
+    await tap('[data-act="svTimes"]'); await check('Services: the times, typed once', { shot: 'sv-times' });
+    await tap('[data-act="svTimesSave"]'); await check('Services: every day 10:00, and 2:00 on the holy days', { undo: true, shot: 'sv-tile' });
+    await tap('[data-act="svOpen"][data-id="svc-2027-10-16-1"]'); await check('Services: a service before it starts', { shot: 'sv-form' });
+    await app.waitForTimeout(800); await fill('[data-ff="svSp"]', 'gary'); await check('Services: typing finds Mr. Gary Black', { shot: 'sv-find' });
+    await tap('[data-act="svSpPick"][data-id="cogwa-21653"]'); await check('Services: Mr. Gary Black picked');
+    await tap('[data-act="svSave"]'); await check('Services: saved, with Undo', { undo: true });
+    await tap('[data-act="svPaste"]'); await check('Services: Paste the speaker list');
+    await fill('[data-ff="svPasteText"]', 'Sun 10/17 10:00 Justin Adkins\nMon 10/18\n10 am – Mr. Jon Smith\nTue 10/19 10:00 Dan Rivers');
+    await tap('[data-act="svPasteRead"]'); await check('Services: the pasted list, each name to confirm', { shot: 'sv-paste' });
+    await tap('[data-act="svPasteSave"]'); await check('Services: Save says which still need a pick');
+    await tap('[data-act="svPastePick"][data-i="1"][data-v="typed"]'); await tap('[data-act="svPastePick"][data-i="2"][data-v="skip"]'); await tap('[data-act="svPasteSave"]'); await check('Services: 2 speakers saved', { undo: true, shot: 'sv-tile-speakers' });
+    await tap('[data-act="fBack"]'); await check('Services: the planner card with the day’s services', { shot: 'sv-card' });
+    await tap('#planner .btn.main'); await check('Services: first on the day’s page', { shot: 'sv-day' });
+    await goWork('feastPast'); await tap('[data-act="feastOpen"][data-y="2026"]'); await check('Services: Feast 2026, the tile with the count');
+    await tap('[data-act="fSvcs"]'); await check('Services: Feast 2026, went, watched online and missed', { shot: 'sv-2026' });
+    await tap('[data-act="svOpen"][data-id="svc-2026-09-29-1"]'); await tap('[data-act="svStatus"][data-v="missed"]'); await tap('[data-act="svWhy"][data-v="sick"]'); await check('Services: Missed because sick asks how she felt', { shot: 'sv-sick' });
+    await tap('[data-act="svFace"][data-v="2"]'); await tap('[data-act="svSym"][data-v="headache"]'); await tap('[data-act="svSave"]'); await check('Services: missed, sick, saved in How I feel too', { undo: true });
+    await tap('[data-act="svOpen"][data-id="svc-2026-09-29-1"]'); await check('Services: You said you were sick that day in How I feel', { shot: 'sv-sick-had' });
+    await tap('[data-act="svCancel"]'); await dayOpen('2026', '2026-09-30'); await check('Services: Wed 09/30, Went, Watched online or Missed', { shot: 'sv-day-2026' });
+    await tap('[data-act="svMark"][data-v="went"]'); await check('Services: Went in one tap', { undo: true });
+    await tap('[data-act="svSermon"]'); await check('Services: Add the sermon to Bible study, the day filled in', { shot: 'sv-sermon' });
+    await fill('[data-sf="title"]', 'Living in booths'); await tap('[data-act="sSave"]'); await check('Services: Sermon in Bible study, back on the day', { undo: true, shot: 'sv-sermon-done' });
+    { const card = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.innerText.includes('night before a Feast day'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || '');
+      await goWork('reminders'); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services: Settings → Reminders, the night before a Feast day' : `✗ Reminders card: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
     await goWork('feast');
     await goWork('titheHistory');
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
