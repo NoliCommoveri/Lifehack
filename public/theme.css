@@ -585,3 +585,13 @@ button.flrow { cursor: pointer; }
 .popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }
 /* Feast money (0.59.0): a category past its plan shows its bar full in amber. */
 .progress.over span { background: var(--amber); }
+
+/* The Feast journal (0.62.0): photos three across, square; in the Feast print each day starts a page. */
+.jpics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.4rem; }
+.jpics img, .jpics .jpic0 { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-sm); }
+.jpics .jpic0 { display: grid; place-items: center; background: var(--line); color: var(--muted); font-size: var(--text-sm); }
+@media print {
+  .fprint .card { break-inside: avoid; page-break-inside: avoid; }
+  .fprint .fpday { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; }
+  .fprint .jpics img { break-inside: avoid; }
+}

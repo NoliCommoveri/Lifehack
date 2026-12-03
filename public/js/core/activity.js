@@ -60,6 +60,7 @@ const WORDS = {
   feast_backs: { thing: 'Feast payback', name: (d) => (d.amount ? `$${Number(d.amount).toFixed(2)}${d.name ? ' from ' + d.name : ''}` : '') },
   feast_gifts: { thing: 'thing paid for her at the Feast', name: (d) => d.what },
   feast_plans: { thing: 'Feast day plan', name: (d) => (d.date ? mdy(d.date) : '') },
+  feast_journal: { thing: 'Feast journal entry', name: (d) => (d.date ? mdy(d.date) : '') },
   services: { thing: 'Feast service', name: (d) => (d.date ? mdy(d.date) : '') },
   families: { thing: 'family', name: (d) => d.name },
   purchases: { thing: 'big purchase', name: (d) => d.what },

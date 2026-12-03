@@ -2,10 +2,12 @@
 // they can be tested without a phone.
 
 // The file ids a record uses: a receipt photo (expenses, second tithe expenses), a lab report,
-// a recipe's photos and its page picture, or a My Collection item's finished and in the box photos.
+// a recipe's photos and its page picture, a My Collection item's finished and in the box photos, or
+// a Feast journal entry's photos (0.62.0).
 export function filesOf(table, data) {
   if (!data) return [];
   if (table === 'recipe') return [...new Set([...(data.photoFileIds || []), data.picture?.id].filter(Boolean))];
+  if (table === 'feast_journal') return [...new Set((data.photos || []).map((x) => x?.id).filter(Boolean))];
   if (table === 'collection') return [...new Set([data.photos?.finished?.id, data.photos?.box?.id].filter(Boolean))];
   return data.file?.id ? [data.file.id] : [];
 }

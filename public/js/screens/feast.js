@@ -4,8 +4,10 @@
 //
 // Tables: 'feast_trips', 'feast_stays', 'feast_places', 'feast_friends', and for shared costs (H2)
 // 'feast_shared', 'feast_backs', 'feast_gifts', the daily planner's 'feast_plans' (0.60.0) and the
-// Feast's 'services' (0.61.0) (core/feast.js has their shapes).
+// Feast's 'services' (0.61.0), and the journal's 'feast_journal' (0.62.0) (core/feast.js has their shapes).
 import * as store from '../core/store.js';
+import { API_URL } from '../config.js';
+import { addFile, fileBtn } from './files.js';
 import * as contactsCore from '../core/contacts.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel, zone } from './ui.js';
 import * as fcore from '../core/feast.js';
@@ -19,9 +21,10 @@ import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRows
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
   feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
   feastDayHtml, feastDayTitle, planEditHtml, planEditTitle, tripEditHtml, plannerAct, plannerTapNames, plannerEditTaps,
-  svcsHtml, svcsTitle, svcHtml, svcTitle, svcTimesHtml, svcPasteHtml, svcAct, svcTapNames, svcEditTaps } from './feastview.js';
+  svcsHtml, svcsTitle, svcHtml, svcTitle, svcTimesHtml, svcPasteHtml, svcAct, svcTapNames, svcEditTaps,
+  journalHtml, journalTitle, journalEditHtml, journalEditTitle, feastPrintHtml, feastPrintTitle, journalAct, journalTapNames, journalEditTaps } from './feastview.js';
 
-const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs' };
+const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs', feast_journal: 'feastJournal' };
 export async function loadFeast() {
   for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
 }
@@ -86,7 +89,7 @@ export const feastIo = {
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),
   toast: (t) => toast(t),
-  undo: (t, fn) => offerUndo(t, fn),
+  undo: (t, fn, files) => offerUndo(t, fn, { files: files || [] }),
   today: () => today(),
   canEdit: () => canEdit(),
   openDay: (iso) => { st.calView = 'month'; st.calDay = iso; st.calMonth = iso.slice(0, 7); set({ screen: 'calendar', msg: '' }); },
@@ -96,7 +99,28 @@ export const feastIo = {
   openFeastPlan: () => set({ screen: 'feastPlan', msg: '' }),
   openAccount: (id) => { st.bankTab = 'bank'; st.bankOpen = id; set({ screen: 'balances', msg: '' }); },
   openEnvelope: (id) => { st.envId = id; st.envMv = null; st.envBack = 'feastMoney'; set({ screen: 'envPage', msg: '' }); },
+  // The journal (0.62.0): its entries, and their photos (shrunk to 1,200 px, locked and kept like receipt photos).
+  journal: () => st.feastJournal || [],
+  async photo() { const f = await addFile('photo', 1200); return f ? { id: f.id, kind: 'photo' } : null; },
+  fileHtml: (file, title) => fileBtn(file, st.screen, title, 'See it'),
+  dropFile: (file) => { if (file?.id) store.removeFile(file.id).catch(() => {}); },
+  photoUrl: (file) => photoUrl(file),
 };
+// A journal photo's picture for the page and the print: fetched and unlocked the first time, then
+// drawn again. Kept in st, so it's gone when Lifehack locks.
+function photoUrl(file) {
+  if (!file?.id) return '';
+  const pics = (st.fPics ||= {});
+  if (file.id in pics) return pics[file.id];
+  pics[file.id] = '';
+  (async () => {
+    try {
+      const bytes = await store.getFile(file.id, API_URL, await store.getMeta('token'));
+      if (bytes && st.fPics === pics) { pics[file.id] = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); render(); } else delete pics[file.id];
+    } catch { delete pics[file.id]; }
+  })();
+  return '';
+}
 // The night before a Feast day (0.61.0): '19:00' unless she changed it, '' when off.
 const svcRemindTime = () => (st.settings?.svcRemind ?? '19:00');
 // Its pushes, for settings.js's list: the coming (or current) Feast trip's evenings.
@@ -147,8 +171,12 @@ export const section = {
     feastSvc: { tab: 'more', draw: () => draw(svcTitle(feastIo), svcHtml(feastIo), st.fSvc?.back || 'feastSvcs') },
     feastSvcTimes: { tab: 'more', draw: () => draw('Service times', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs') },
     feastSvcPaste: { tab: 'more', draw: () => draw('Paste the speaker list', svcPasteHtml(feastIo), 'feastSvcs') },
+    // The journal and the print (0.62.0).
+    feastJournal: { tab: 'more', draw: () => draw(journalTitle(feastIo), journalHtml(feastIo), 'feast') },
+    feastJournalEdit: { tab: 'more', draw: () => draw(journalEditTitle(feastIo), journalEditHtml(feastIo), st.fJour?.back || 'feastJournal') },
+    feastPrint: { tab: 'more', draw: () => draw(feastPrintTitle(feastIo), feastPrintHtml(feastIo), st.fPrint?.back || 'feast') },
   },
   // Every tap goes to the shared handler.
-  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)]), ...plannerTapNames.map((name) => [name, (b) => plannerAct(name, b.dataset, feastIo)]), ...svcTapNames.map((name) => [name, (b) => svcAct(name, b.dataset, feastIo)])]),
-  edits: [...feastEditTaps, ...feastMoneyEditTaps, ...plannerEditTaps, ...svcEditTaps],
+  taps: Object.fromEntries([...feastTapNames.map((name) => [name, (b) => feastAct(name, b.dataset, feastIo)]), ...feastMoneyTapNames.map((name) => [name, (b) => feastMoneyAct(name, b.dataset, feastIo)]), ...plannerTapNames.map((name) => [name, (b) => plannerAct(name, b.dataset, feastIo)]), ...svcTapNames.map((name) => [name, (b) => svcAct(name, b.dataset, feastIo)]), ...journalTapNames.map((name) => [name, (b) => journalAct(name, b.dataset, feastIo)])]),
+  edits: [...feastEditTaps, ...feastMoneyEditTaps, ...plannerEditTaps, ...svcEditTaps, ...journalEditTaps],
 };
