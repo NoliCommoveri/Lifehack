@@ -173,7 +173,7 @@ On payday, Today and Money ask whether your pay came in. If your bank already sh
 **How it's worked out:** first tithe and second tithe are each 10% of the paycheck total. What's left is the paycheck minus both tithes and the bills due before the next payday, shown in amber if it comes up short.
 
 ### Cash
-Your cash envelopes at home, each with its own name, balance and history. Put money in or take it out with a note ("birthday card for Emma"). Every so often, count what's actually there and enter it; Lifehack records the difference so the history always adds up. An envelope marked for second tithe counts toward your second tithe.
+Here is where you keep track of cash. Label and fill "envelopes" for a quick reference of the money you have at home. Create a Second Tithe envelope to accurately track your available Feast funds. Put money in or take it out with a note ("birthday card for Emma"). Every so often, count what's actually there and enter it; Lifehack records the difference so the history always adds up.
 
 When your bank shows an ATM withdrawal, Money asks once whether you'd like to split it into envelopes or note what it paid for.
 
