@@ -2,7 +2,7 @@
 
 Jen's ask (Dec 3): "A tithes/financials overview: how much money she has in tithes (second tithe bank account plus envelopes marked for second tithe), and progress bars against the Feast plan for how much she's spent in each category. Plus a **Log Feast expense** that asks which account or envelope, asks if it's for one of her listed restaurants or activities or a new one, then collects the place's after info (rating, what we got, and so on). Trace all the tables and connections for the Feast and second tithe. Propose more."
 
-**Status: planned, not built.** Nothing here is in the prototype or the app yet. Jen answers the questions at the end, then it's built into the prototype and the app in the same pull request (CLAUDE.md rule 3).
+**Status: planned, every question answered (Jen, Dec 3). To be version 0.59.0, built into the prototype and the app in the same pull request (CLAUDE.md rule 3).** Find places with AI moves to 0.60.0.
 
 ---
 
@@ -181,10 +181,13 @@ n. **First tithe reminder**: when a paycheck's first tithe isn't recorded after 
 ## 4. Questions for Jen
 
 1. ~~Where the overview goes.~~ **Answered (Jen, Dec 3): its own page, Feast money, a tile on the Feast trip page.** Not on Tithes, so it doesn't crowd her the rest of the year (2a).
-2. **My own money.** Planned: Log Feast expense offers **My own money**, kept on the place but never counted in second tithe or the Feast plan. Keep it, or only second tithe choices?
-3. **How was it?** Planned: right after saving, with Later. Or only later (a "How was it?" on the place and on Today the next morning)?
-4. **Which of the proposals in part 3** to build now, later, or never? Suggested now: (a) a day's budget, (e) Paid for the stay, (h) the Feast report.
-5. **Order.** Planned as version 0.59.0, before Find places with AI (which moves to 0.60.0). Or after it?
+2. ~~My own money.~~ **Answered (Jen, Dec 3, "your recs"): keep it.** Paid with offers **My own money**: kept on the place and in Spent at the Feast, never counted in second tithe or the Feast plan.
+3. ~~How was it?~~ **Answered: right after saving, with Later.** Later leaves "How was it?" on the place's row until she fills it in or taps No thanks.
+4. ~~Which proposals now.~~ **Answered: now (a) a day's budget, (e) Paid for it on a stay, (h) the Feast report.** The rest stay proposals for later.
+   - (a) shows on the Feast money page at the Feast, under "Day 3 of 8": "$480 a day left for the rest", from what's left in Food and Entertainment and the days left (today counts). Amber once today's Food and Entertainment spending is past it.
+   - (e) on a stay's page: **Paid for it** with how much (the cost, or a deposit), the day and Paid with (as Log Feast expense step 2). It saves a Lodging expense linked to the stay (`tithe_expenses.stay`), and the stay shows "Paid $400 of $1,240". Removing the stay asks "Also remove the $400 Lodging expense?" as Shared costs does.
+   - (h) **Feast report** on the Feast money page (and on each Past Feast): one page to print or save as a PDF, with the plan and spent per category, each place with stars and who ate what, paid back by others, and second tithe left.
+5. ~~Order.~~ **Answered: this is next, version 0.59.0.** Find places with AI moves to 0.60.0.
 
 ## 5. Build and check (once Jen answers)
 
