@@ -47,8 +47,8 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
 // A contact's button names it by its record on her phone and by its name in the prototype: the same button.
-// A name tag made just now has a random id on her phone and a clock id in the prototype: the same tag.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|[A-Za-z0-9]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// A name tag or place made just now has a random id on her phone and a clock id in the prototype: the same one.
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|f\d{13}[a-z0-9]{4}|[A-Za-z0-9_-]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -140,7 +140,11 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const withText = (sel, text) => ({ js: '([s, t]) => [...document.querySelectorAll(s)].find((x) => x.textContent.includes(t))', arg: [sel, text] });
   const check = async (name, opts = {}) => {
     if (!want(name)) return;
-    const a = await snap(app), q = await snap(pr);
+    let a = await snap(app), q = await snap(pr);
+    // An Undo bar from an earlier step goes after 7 seconds on both, but the clocks stand still while the
+    // pictures are taken, so one can still be up on one side: on a step that isn't about Undo, 7 seconds
+    // pass on both and they're compared again (an Undo this step offered is still caught below).
+    if (a.undo !== q.undo && !opts.undo) { await Promise.all([app, pr].map((p) => p.clock.runFor(7100).catch(() => {}))); const a2 = await snap(app), q2 = await snap(pr); if (!a2.undo && !q2.undo) { a = a2; q = q2; } }
     const out = [];
     if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
     if (a.back !== q.back) out.push(`back: app "${a.back}" / prototype "${q.back}"`);
@@ -509,6 +513,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const [y, pl] of Object.entries(sample.plans || {})) await store.put('holy_plan', pl, { id: 'holy-plan-' + y });
       for (const { id, ...e } of sample.texp || []) await store.put('tithe_expenses', e, { id, date: e.date });
       await (await import('/js/screens/cash.js')).loadCash(); await (await import('/js/screens/tithes.js')).loadTithes();
+      // Eat in offers her recipe box: the prototype's recipes go in too.
+      for (const r of sample.recipes || []) await store.put('recipe', r.data, { id: r.id });
+      await (await import('/js/screens/food.js')).loadFood();
       await feast.loadFeast();
     }, sample);
     await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); const ok = a && a === q; await verdict(`More: the Holy Days tile, "${a}"`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '#app main [data-go="holy"], #app main [data-to="holy"]' }); }
