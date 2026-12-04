@@ -215,10 +215,19 @@ function makeLooker(browser, { shots, save }) {
       // below or behind it, which is not this step's business.
       const x0 = Math.ceil(Math.max(0, r.left + scrollX)), y0 = Math.ceil(Math.max(0, r.top + scrollY));
       const x1 = Math.floor(r.right + scrollX), y1 = Math.floor(r.bottom + scrollY);
+      // What floats over the page and isn't part of it (the bottom menu, a toast, the top bar) stays
+      // where the screen is, so in a picture of one part it lands somewhere different on each:
+      // hidden for the picture. Pictures of the whole page keep them.
+      for (const f of document.querySelectorAll('body *')) {
+        if (f.contains(el) || el.contains(f)) continue;
+        const pos = getComputedStyle(f).position;
+        if (pos === 'fixed' || pos === 'sticky') { f.dataset.lookHid = f.style.visibility; f.style.visibility = 'hidden'; }
+      }
       return { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0), radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }; }, { spec }) : undefined;
     if (spec && !clip) return null;
     const { radius = 0, ...box } = clip || {};
     const png = (await p.screenshot({ fullPage: true, clip: clip ? box : undefined, animations: 'disabled', caret: 'hide', mask: masks.map((m) => p.locator(m)), maskColor: '#888888' })).toString('base64');
+    if (clip) await p.evaluate(() => { for (const f of document.querySelectorAll('[data-look-hid]')) { f.style.visibility = f.dataset.lookHid; delete f.dataset.lookHid; } });
     return { png, radius };
   }
   // A and Q: her phone (the app) and the prototype, on the same step. Returns one result per look.
