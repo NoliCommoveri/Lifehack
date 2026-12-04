@@ -31,6 +31,13 @@ A page of five tiles, each with a small count:
 ### A person's name
 - **First name, or what you call them** ("Aunt Ruth"), **Last name (optional)**, **Also called (optional, with commas)**. Shown as "First Last".
 - The same three boxes take the place of **Name** on the contact form for a Person; doctors and businesses keep one Name.
+
+### Relationship to you, and Kid or adult (Jen, Dec 4)
+Jen: "Give the person table the relationship to you field." Today **Relationship to you** and **Kid or adult?** are on a Person contact (not on the family). They move to the person, so someone with no contact (a grandkid) has them too:
+- On **Change name** (the person's form, renamed **Change**) under the name boxes, the same as on the contact form today: Relationship to you (the list, or in her own words) and Kid or adult? ("Adult, 41, from their birthday" when there's a birthday).
+- The contact form for a Person shows them as now, and saves them to the person.
+- The line under a name (Personal contacts, All people, a family) reads from the person: "Daughter · Adult, 41".
+- **Her answers from before move by themselves**, with the names: each Person contact's relationship and kid or adult go to its person. After that the person's are the ones used.
 - **Her names from before** move by themselves: a plain name like "Jen Smith" or "Mary Ann Smith" splits at the last space (Jen / Smith; Mary Ann / Smith). A name that starts with Aunt, Uncle, Cousin, Grandma, Grandpa, Nana, Papa, Mom, Dad, Brother, Sister, Dr., Mr., Mrs., Ms., Miss, Pastor or Friend, that has a word in small letters ("Joan next door"), or that has more than three words stays whole in First name. She can fix any on their page.
 
 ### No more doubles
@@ -38,7 +45,8 @@ A page of five tiles, each with a small count:
 - **Same person as…** on a person's page: pick the other one, see what happens, and **Make them one person**. The one in her contacts stays (or the page she started on); the other's name goes into Also called; their anniversaries move over; if both had a birthday she picks which to keep, and the other goes. If both are in her contacts: "Both are in your contacts. Delete one of them in Contacts first." Undo puts them back.
 
 ### Records
-- `people`: `{ first, last, also: [text], name (First Last, kept in step), contactId }`. Everything else as in 0.62.3. No Worker change, no migration.
+- `people`: `{ first, last, also: [text], name (First Last, kept in step), relation, kidAdult, contactId }`. A contact's `relation` and `kidAdult` are copied to its person once and no longer read. Everything else as in 0.62.3.
+- **No Worker change and no database migration**: records are encrypted and generic, so the move happens on her phone after it syncs (as in 0.62.3), all on its own. Nothing for Jen to do in Cloudflare.
 
 ## Session P2: Families, Gifts and the Feast use people
 
