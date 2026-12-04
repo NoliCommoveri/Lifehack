@@ -11,7 +11,7 @@ const escV = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;',
 const fieldV = (label, key, value, extra = '') => `<label class="stack"><span class="label">${escV(label)}</span><input class="input" data-itf="${key}" value="${escV(value ?? '')}" autocomplete="off"${extra}></label>`;
 const chipsV = (act, list, now) => `<div class="chips">${list.map((v) => `<button class="chip" data-act="${act}" data-v="${escV(v)}" aria-pressed="${now === v}">${escV(v)}</button>`).join('')}</div>`;
 
-// What is it? Book, Movie, Game or Something else.
+// What is it? Book, Movie, Game, Toy (Jen, Dec 4) or Something else.
 export function cvTypeHtml(d) {
   const t = ccol.itemType(d);
   return `<section class="card stack"><p class="label" style="margin:0">What is it?</p><div class="chips">${ccol.ITEM_TYPES.map(([v, w]) => `<button class="chip" data-act="cType" data-v="${v}" aria-pressed="${t === v}">${escV(w)}</button>`).join('')}</div></section>`;
@@ -20,7 +20,7 @@ export function cvTypeHtml(d) {
 export const cvNameLabel = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].name : 'Name');
 export const cvNameExample = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d)].example : 'For example Raptor Roar');
 // The photo boxes: a book or movie has a cover, a game a box photo; everything else keeps both.
-export const cvPhotoSlots = (d) => (ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
+export const cvPhotoSlots = (d) => (ccol.itemType(d) === 'toy' ? [['box', 'Photo'], ...(d.photos?.finished ? [['finished', 'Finished photo']] : [])] : ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
 
 // Category (Genre for movies): typed, with the ones she's used before to tap.
 function categoryV(d, past) {
@@ -45,6 +45,7 @@ export function cvBasicsHtml(d, past = []) {
 export function cvMoreHtml(d, open) {
   const t = ccol.itemType(d);
   if (!t) return '';
+  if (t === 'toy') return cvToyMoreHtml(d, open);
   const w = ccol.TYPE_WORDS[t];
   const filled = [[w.maker, t !== 'book' && d.author], [w.series, d.series], [w.company, d.publisher], ['Year', d.year], [w.length.replace(/ \(minutes\)/, ''), t === 'book' ? d.pages : d.minutes], ['Rating', d.rating], ['Ages', d.ages], [w.code, t === 'book' ? d.isbn : d.barcode], ['Summary', d.summary]].filter(([, v]) => v).map(([k]) => k);
   const strip = `<button class="foldrow" data-act="cDetails" aria-expanded="${!!open}"><span><strong>More details</strong> <span class="muted small">${filled.length ? escV(filled.join(', ')) : 'All optional'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
@@ -60,6 +61,27 @@ export function cvMoreHtml(d, open) {
     ${t === 'game' ? fieldV('Ages', 'ages', d.ages, ' placeholder="For example 8+" maxlength="8"') : ''}
     ${code}
     <label class="stack"><span class="label">Summary</span><textarea class="input" data-itf="summary" rows="3" maxlength="1500">${escV(d.summary)}</textarea></label></section>`;
+}
+
+// A toy's More details (Jen, Dec 4): What kind, Brand, Ages, Needs batteries, Barcode.
+function cvToyMoreHtml(d, open) {
+  const filled = [['Kind', d.toyKind], ['Brand', d.publisher], ['Ages', d.ages], ['Needs batteries', d.batteries], ['Barcode', d.barcode]].filter(([, v]) => v).map(([k]) => k);
+  const strip = `<button class="foldrow" data-act="cDetails" aria-expanded="${!!open}"><span><strong>More details</strong> <span class="muted small">${filled.length ? escV(filled.join(', ')) : 'All optional'}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
+  if (!open) return strip;
+  return `${strip}<section class="card stack">
+    <p class="label" style="margin:0">What kind of toy?</p>${chipsV('cToyKind', ccol.TOY_KINDS, d.toyKind)}
+    ${fieldV('Brand', 'publisher', d.publisher, ' placeholder="For example LEGO" maxlength="80"')}
+    <div class="row" style="flex-wrap:nowrap;align-items:flex-end"><div style="flex:1">${fieldV('Ages', 'ages', d.ages, ' placeholder="For example 3+" maxlength="8"')}</div><div style="flex:1">${fieldV('Needs batteries', 'batteries', d.batteries, ' placeholder="For example AA ×3" maxlength="20"')}</div></div>
+    ${fieldV('Barcode', 'barcode', d.barcode, ' inputmode="numeric"')}</section>`;
+}
+
+// Show in (Jen, Dec 4): her buckets, so a new thing lands in the right one with a tap. On when
+// the bucket shows it now.
+export function cvShowInHtml(d, buckets, tags) {
+  if (!buckets.length) return '';
+  const it = { data: { ...d, wish: false } };
+  return `<section class="card stack"><p class="label" style="margin:0">Show in</p><div class="chips">${ccol.sortBuckets(buckets).map((b) => `<button class="chip" data-act="cShowIn" data-id="${escV(b.id)}" aria-pressed="${ccol.inBucket(it, b, tags)}">${escV(b.data.name)}</button>`).join('')}</div>
+    <span class="muted small">Tap a bucket to put it there. It can be in more than one.</span></section>`;
 }
 
 // Lent to (all three types, and anything else): who has it and since when. `people`: her person
@@ -79,12 +101,12 @@ export function cvLentText(l, nameOf, year) {
   return `Lent${l.to ? ` to ${nameOf(l.to)}` : ''}${y ? ` ${m}/${dd}${y === year ? '' : '/' + y}` : ''}`;
 }
 // The picture an item without a photo shows: a book, a film, dice, or a box.
-export const cvIconName = (d) => ({ book: 'book', movie: 'film', game: 'dice' })[ccol.itemType(d)] || 'box';
+export const cvIconName = (d) => ({ book: 'book', movie: 'film', game: 'dice', toy: 'toy' })[ccol.itemType(d)] || 'box';
 // A bucket's tile icon.
-export const cvBucketIcon = (kind) => ({ kit: 'box', book: 'book', movie: 'film', game: 'dice' })[kind] || 'tag';
-// What kind of bucket? Plain, Kit, Books, Movies or Games, and what each one shows.
+export const cvBucketIcon = (kind) => ({ kit: 'box', book: 'book', movie: 'film', game: 'dice', toy: 'toy' })[kind] || 'tag';
+// What kind of bucket? Plain, Kit, Books, Movies, Games or Toys, and what each one shows.
 export function cvBucketKindHtml(d) {
-  const words = { plain: 'Anything with its tags shows here.', kit: 'Kits have Done, a finished photo and an in the box photo.', book: 'Every book shows here, and anything with its tags.', movie: 'Every movie shows here, and anything with its tags.', game: 'Every game shows here, and anything with its tags.' };
+  const words = { plain: 'Anything with its tags shows here.', kit: 'Kits have Done, a finished photo and an in the box photo.', book: 'Every book shows here, and anything with its tags.', movie: 'Every movie shows here, and anything with its tags.', game: 'Every game shows here, and anything with its tags.', toy: 'Every toy shows here, and anything with its tags.' };
   const k = ccol.BUCKET_KINDS.some(([v]) => v === d.kind) ? d.kind : 'plain';
   return `<div class="chips">${ccol.BUCKET_KINDS.map(([v, w]) => `<button class="chip" data-act="cbKind" data-v="${v}" aria-pressed="${k === v}">${escV(w)}</button>`).join('')}</div>
       <span class="muted small">${words[k]}</span>`;
@@ -98,6 +120,7 @@ export function cvPrintLines(d) {
   const t = ccol.itemType(d);
   if (!t) return '';
   const w = ccol.TYPE_WORDS[t], line = (k, v) => (v ? `<div><strong>${escV(k)}:</strong> ${escV(v)}</div>` : '');
+  if (t === 'toy') return line('Kind', d.toyKind) + line('Brand', d.publisher) + line('Ages', d.ages) + line('Needs batteries', d.batteries) + line('Barcode', d.barcode);
   return line(w.maker, t !== 'book' ? d.author : '') + line(w.series, [d.series, d.volume].filter(Boolean).join(' ')) + line(w.category, d.category) + line(t === 'game' ? 'Console' : 'Format', d.format)
     + line('Animated', d.animated === true ? 'Yes' : d.animated === false ? 'No, live action' : '') + line('Kind', d.gameKind)
     + line('Players', d.players) + line(w.company, d.publisher) + line('Year', d.year) + line(w.length.replace(/ \(minutes\)/, ''), t === 'book' ? (d.pages ? `${d.pages}` : '') : d.minutes ? `${d.minutes} min` : '')
@@ -225,14 +248,17 @@ export const cvCopiesLine = (copies) => { const w = [...new Set(copies.map((x) =
 // rowHtml(item, copies) draws one row. search: a search is showing, so it's in the order the
 // search found and has no letters. The movie filter (Animated, Live action) shows on a Movies
 // list once she's marked any.
-export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null, game = null } = {}) {
+// toy (Jen, Dec 4): { who, kind, tag, notGiven, sort, tags, skip, nameOf }, a Toys bucket's filters and order.
+export function cvListHtml(list, rowHtml, { search = false, empty = 'Nothing here yet.', anim = null, game = null, toy = null } = {}) {
   const filt = (anim && list.some((i) => typeof i.data.animated === 'boolean')
-    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '') + (game ? cvGameChips(list, game) : '');
+    ? `<div class="chips">${[['', 'All'], ['yes', 'Animated'], ['no', 'Live action']].map(([v, w]) => `<button class="chip" data-act="cAnimShow" data-v="${v}" aria-pressed="${(anim.now || '') === v}">${w}</button>`).join('')}</div>` : '') + (game ? cvGameChips(list, game) : '') + (toy ? cvToyChips(list, toy) : '');
   let shown = anim ? ccol.animatedFilter(list, anim.now) : list;
   if (game) shown = ccol.gameFilter(shown, game);
+  if (toy) shown = ccol.toyFilter(shown, toy.tags, toy);
   if (!shown.length) return `${filt}<p class="muted" style="margin:0">${escV(empty)}</p>`;
-  const groups = ccol.groupCopies(search ? shown : ccol.byName(shown));
-  if (search || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
+  const sort = toy ? toy.sort || 'new' : 'az';
+  const groups = ccol.groupCopies(search ? shown : sort === 'az' ? ccol.byName(shown) : ccol.toySort(shown, sort, toy.nameOf));
+  if (search || sort !== 'az' || groups.length < 12) return filt + groups.map((g) => rowHtml(g.item, g.copies)).join('');
   const parts = ccol.byLetter(groups);
   return `${filt}<nav class="cjump" aria-label="Jump to a letter"><span class="muted small">Jump to:</span>${parts.map((p) => `<button class="cjumpl" data-act="cJump" data-v="${escV(p.letter)}">${escV(p.letter)}</button>`).join('')}</nav>
     ${parts.map((p) => `<div class="cletter" id="cl-${p.letter === '#' ? 'num' : p.letter}"><span>${escV(p.letter)}</span><button class="link small" data-act="cJump" data-v="top">Top</button></div>${p.groups.map((g) => rowHtml(g.item, g.copies)).join('')}`).join('')}`;
@@ -246,6 +272,18 @@ export function cvGameChips(list, game) {
   const consoles = kind === 'Video game' ? ccol.consolesIn(list) : [];
   return `<div class="chips">${[['', 'All'], ...kinds.map((k) => [k, k])].map(([v, w]) => `<button class="chip" data-act="cGameShow" data-v="${escV(v)}" aria-pressed="${kind === v}">${escV(w)}</button>`).join('')}</div>
     ${consoles.length > 1 ? `<div class="chips">${[['', 'All consoles'], ...consoles.map((x) => [x, ccol.shortConsole(x)])].map(([v, w]) => `<button class="chip" data-act="cConsoleShow" data-v="${escV(v)}" aria-pressed="${(game.console || '') === v}">${escV(w)}</button>`).join('')}</div>` : ''}`;
+}
+// Toys (Jen, Dec 4): Sort by, then For who, What kind and a tag (only what the toys have), and
+// Not given yet. Each row says All first; a tap on another picks it.
+export function cvToyChips(list, toy) {
+  const ch = ccol.toyChoices(list, toy.tags, { skip: toy.skip || [], nameOf: toy.nameOf });
+  const rowOf = (k, label, opts, now) => (opts.length ? `<p class="label" style="margin:0">${label}</p><div class="chips">${[['', 'All'], ...opts].map(([v, w]) => `<button class="chip" data-act="cToyShow" data-k="${k}" data-v="${escV(v)}" aria-pressed="${(now || '') === v}">${escV(w)}</button>`).join('')}</div>` : '');
+  const sort = toy.sort || 'new';
+  return `<div class="stack" style="gap:0.4rem;margin-bottom:0.6rem"><p class="label" style="margin:0">Sort by</p><div class="chips">${ccol.TOY_SORTS.map(([v, w]) => `<button class="chip" data-act="cToyShow" data-k="sort" data-v="${v}" aria-pressed="${sort === v}">${w}</button>`).join('')}</div>
+    ${rowOf('who', 'For who', ch.who.map((x) => [x, toy.nameOf(x)]), ch.who.includes(toy.who) ? toy.who : '')}
+    ${rowOf('kind', 'What kind', ch.kinds.map((x) => [x, x]), ch.kinds.includes(toy.kind) ? toy.kind : '')}
+    ${rowOf('tag', 'Tag', ch.tags.map((x) => [x, toy.nameOf(x)]), ch.tags.includes(toy.tag) ? toy.tag : '')}
+    <div class="chips"><button class="chip" data-act="cToyShow" data-k="notGiven" data-v="" aria-pressed="${!toy.notGiven}">All</button><button class="chip" data-act="cToyShow" data-k="notGiven" data-v="1" aria-pressed="${!!toy.notGiven}">Not given yet</button></div></div>`;
 }
 // Where Jump to goes: a letter's part, or the top of the list.
 export function cvJump(v) {
@@ -275,7 +313,7 @@ export const cvNewCopy = (d, today) => ({ ...structuredClone(d), id: null, type:
 // puzzle, a wish, or anything that isn't a book, movie or game.
 export function cvCoverAsk(d) {
   const t = ccol.itemType(d), title = String(d?.name || '').trim();
-  if (!t || d.wish || !title) return null;
+  if (!t || t === 'toy' || d.wish || !title) return null;
   const year = Number(d.year) || null;
   if (t === 'movie') return /TV series/i.test(d.category || '') ? { kind: 'tv', title } : { kind: 'movie', title, year };
   if (t === 'book') return { kind: 'book', title, author: String(d.author || '').trim() };

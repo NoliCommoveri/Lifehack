@@ -340,7 +340,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const sample = await pr.evaluate(() => protoSample());
     await app.evaluate(async (sample) => {
       const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const coll = await import('/js/screens/collection.js');
-      ui.st.settings.collectionStarted = true; ui.st.settings.collectionTypes = true; await store.saveSettings(ui.st.settings);
+      ui.st.settings.collectionStarted = true; ui.st.settings.collectionTypes = true; ui.st.settings.collectionToys = true; await store.saveSettings(ui.st.settings);
       for (const t of await store.all('collection_tags')) await store.remove(t.id);
       for (const b of await store.all('collection_buckets')) await store.remove(b.id);
       for (const t of sample.tags) await store.put('collection_tags', t.data, { id: t.id });
@@ -413,6 +413,22 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       await tap('[data-act="undo"]'); await picPart('Find covers, Undo: every cover taken off again', 'main', 'coll-covers-undone');
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
+    // Toys and Show in (Jen, Dec 4).
+    await goWork('coll'); await check('Toys: the Toys tile on My Collection', { shot: 'toys-coll' });
+    await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Sort by, For who, What kind, Tag, Not given yet', { shot: 'toys-bucket' });
+    await tap('[data-act="cToyShow"][data-k="who"][data-v="ctag-emma"]'); await check('Toys: For Emma', { shot: 'toys-emma' });
+    await tap('[data-act="cToyShow"][data-k="notGiven"][data-v="1"]'); await check('Toys: For Emma, Not given yet', { shot: 'toys-emma-notgiven' });
+    await tap('[data-act="cToyShow"][data-k="who"][data-v=""]'); await tap('[data-act="cToyShow"][data-k="notGiven"][data-v=""]'); await tap('[data-act="cToyShow"][data-k="tag"][data-v="ctag-xmas26"]'); await tap('[data-act="cToyShow"][data-k="sort"][data-v="price"]'); await check('Toys: Christmas 2026, by Price', { shot: 'toys-xmas-price' });
+    await goWork('collPrint'); await check('Toys: Print Toys, Christmas 2026, by Price', { shot: 'toys-print' });
+    await goWork('collBucket'); await tap('[data-act="cToyShow"][data-k="tag"][data-v=""]'); await tap('[data-act="cToyShow"][data-k="kind"][data-v="Vehicle"]'); await check('Toys: Vehicle', { shot: 'toys-vehicle' });
+    await tap('[data-act="cOpen"][data-id="ct2"]'); await check('Toys: a toy, Show in, Photo, For, Price, Note open', { shot: 'toys-item' });
+    await tap('[data-act="cDetails"]'); await check('Toys: More details, What kind of toy?, Brand, Ages, Needs batteries, Barcode', { shot: 'toys-more' });
+    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await tap('[data-act="cNew"]'); await check('Toys: Add to Toys, a toy, Show in Toys on', { shot: 'toys-new' });
+    await goWork('coll'); await tap('[data-act="cNew"]'); await check('Show in: Add something, every bucket off', { shot: 'showin-new' });
+    await tap('[data-act="cShowIn"][data-id="cbucket-toys"]'); await tap('[data-act="cShowIn"][data-id="cb-dinos"]'); await check('Show in: Toys and Dinosaurs on, a toy', { shot: 'showin-on' });
+    await tap('[data-act="cShowIn"][data-id="cb-dinos"]'); await fill('[data-itf="name"]', 'Bubble Wand'); await tap('[data-act="cSave"]'); await check('Show in: saved Bubble Wand, a toy', { toast: true, shot: 'showin-saved' });
+    await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Bubble Wand is in Toys', { shot: 'toys-after' });
+    await goWork('coll'); await tap('[data-act="cBucketNew"]'); await check('Toys: New bucket, Toys is a kind', { shot: 'toys-bucketkind' });
     await goWork('settings'); }
   // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);

@@ -33,10 +33,11 @@ test('The first time: the starting tags and the Book Nooks Kit bucket (Jen, Nov 
   reset();
   coll.collHtml(); await tick(); await tick();
   assert.ok(st.cTags.some((t) => t.data.name === 'Book Nook'));
-  // Books, Movies and Games (Jen, Dec 2) come right after, once.
-  assert.deepEqual(st.cBuckets.map((b) => [b.data.name, b.data.kind]), [['Book Nooks', 'kit'], ['Books', 'book'], ['Movies', 'movie'], ['Games', 'game']]);
+  // Books, Movies, Games and Toys (Jen, Dec 2 and 4) come right after, once.
+  assert.deepEqual(st.cBuckets.map((b) => [b.data.name, b.data.kind]), [['Book Nooks', 'kit'], ['Books', 'book'], ['Movies', 'movie'], ['Games', 'game'], ['Toys', 'toy']]);
   assert.equal(st.settings.collectionStarted, true);
   assert.equal(st.settings.collectionTypes, true);
+  assert.equal(st.settings.collectionToys, true);
   const h = coll.collHtml();
   assert.match(h, /id="cSearch"[\s\S]*data-act="cBucket" data-id="cbucket-book-nooks"[\s\S]*Book Nooks[\s\S]*New bucket[\s\S]*Add something[\s\S]*Tags/);
   // Not again, even after she deletes them all.
@@ -182,4 +183,38 @@ test('A Movies bucket: A to Z with Jump to, copies on one row, Animated or Live 
   assert.equal(st.cItems.filter((r) => r.data.name === 'Aladdin').length, 3, 'saved without "already in your collection"');
   await tap('cAnimShow', { v: '' });
   assert.match(coll.bucketHtml(), /3 copies/);
+});
+
+test('Toys (Jen, Dec 4): her Toy-tagged things become toys once, Show in, and the Toys filters', async () => {
+  const C = await import('../public/js/core/collection.js');
+  reset({ settings: { collectionStarted: true, collectionTypes: true } });
+  st.cTags = [...C.STARTING_TAGS.map((t) => ({ ...t })), { id: 'emma', data: { name: 'Emma', kind: 'person' } }];
+  st.cBuckets = C.TYPE_BUCKETS.filter((b) => b.data.kind !== 'toy').map((b) => ({ ...b }));
+  st.cItems = [{ id: 'r1', data: { ...C.emptyItem('2026-11-02', ['ctag-toy', 'emma']), name: 'Raptor Roar', forWho: 'emma' } }];
+  coll.collHtml(); await tick(); await tick();
+  assert.equal(st.settings.collectionToys, true);
+  assert.ok(st.cBuckets.some((b) => b.id === 'cbucket-toys' && b.data.kind === 'toy'));
+  assert.equal(st.cItems.find((i) => i.id === 'r1').data.type, 'toy');
+  // Add something → Show in Toys: a toy, with For, Price, Note open.
+  await tap('cNew');
+  assert.match(coll.itemHtml(), /What is it\?[\s\S]*Show in[\s\S]*data-act="cShowIn" data-id="cbucket-toys" aria-pressed="false"/);
+  await tap('cShowIn', { id: 'cbucket-toys' });
+  assert.equal(st.cDraft.type, 'toy');
+  assert.equal(st.cMore, true);
+  const h = coll.itemHtml();
+  assert.match(h, /data-act="cType" data-v="toy" aria-pressed="true"[\s\S]*data-id="cbucket-toys" aria-pressed="true"[\s\S]*Photo[\s\S]*For \(optional\)/);
+  await tap('cDetails'); await tap('cToyKind', { v: 'Plush' });
+  Object.assign(st.cDraft, { name: 'Bear' });
+  await tap('cSave'); await tick();
+  const bear = st.cItems.find((i) => i.data.name === 'Bear');
+  assert.deepEqual([bear.data.type, bear.data.toyKind], ['toy', 'Plush']);
+  // The Toys bucket: For who, What kind, Not given yet.
+  await tap('cBucket', { id: 'cbucket-toys' });
+  let b = coll.bucketHtml();
+  assert.match(b, /Sort by[\s\S]*Newest bought[\s\S]*For who[\s\S]*Emma[\s\S]*What kind[\s\S]*Plush[\s\S]*Not given yet/);
+  await tap('cToyShow', { k: 'who', v: 'emma' });
+  b = coll.bucketHtml();
+  assert.match(b, /Raptor Roar/); assert.doesNotMatch(b, /data-id="[^"]*">.*Bear/);
+  await tap('cToyShow', { k: 'notGiven', v: '1' });
+  assert.equal(st.cToy.notGiven, true);
 });

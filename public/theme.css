@@ -479,6 +479,11 @@ button.card.paidfold { background: var(--surface); border: 1px solid var(--line)
 .cphotobox { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .cgallery { align-self: center; text-align: center; min-height: 2.75rem; font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .cphoto img { width: 100%; height: 6.5rem; object-fit: cover; border-radius: 0.5rem; }
+/* Add's "What kind of thing?" (Jen, Dec 4): always two across, at any phone width; the words
+   get smaller on a narrow phone and wrap between words, never off the tile. */
+.typetiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.typetiles .tile { min-width: 0; padding: 0.6rem 0.4rem; font-size: min(1em, 4.6vw); line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
+.typetiles .tile > span { overflow-wrap: anywhere; }
 .ctiles .tile { min-height: 5.4rem; gap: 0.2rem; }
 .ctiles .tile .small { font-weight: 400; color: var(--muted); }
 .cprint { display: grid; gap: 0.6rem; }
