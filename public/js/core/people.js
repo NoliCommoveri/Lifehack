@@ -28,31 +28,31 @@ import { cleanKidAdult, cleanRelation } from './families.js';
 // ---- names (Jen, Dec 4) ----
 // Words that make a name a label, not a first and last name: "Aunt Ruth" stays whole.
 const NAME_TITLES = ['aunt', 'auntie', 'uncle', 'cousin', 'grandma', 'grandpa', 'granny', 'nana', 'papa', 'mom', 'dad', 'brother', 'sister', 'dr', 'mr', 'mrs', 'ms', 'miss', 'pastor', 'friend'];
-const tidyName = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
+const tidyPp = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
 // A name from before (one box) as { first, last }: a plain "Jen Smith" or "Mary Ann Smith" splits at
 // the last space; one that starts with a title, has a word in small letters ("Joan next door") or
 // has more than three words stays whole in first.
-export function splitName(name) {
-  const n = tidyName(name), w = n.split(' ');
+export function splitPersonName(name) {
+  const n = tidyPp(name), w = n.split(' ');
   if (w.length < 2 || w.length > 3) return { first: n, last: '' };
   if (NAME_TITLES.includes(w[0].toLowerCase().replace(/\.$/, ''))) return { first: n, last: '' };
   if (!w.every((x) => /^[A-Z\u00C0-\u00DE]/.test(x))) return { first: n, last: '' };
   return { first: w.slice(0, -1).join(' '), last: w[w.length - 1] };
 }
-export const joinName = (first, last) => [tidyName(first), tidyName(last)].filter(Boolean).join(' ');
+export const joinName = (first, last) => [tidyPp(first), tidyPp(last)].filter(Boolean).join(' ');
 // Also called, typed with commas, as a list (and back).
-export const alsoList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(tidyName).filter(Boolean))].slice(0, 6);
+export const alsoList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(tidyPp).filter(Boolean))].slice(0, 6);
 export const alsoText = (list) => (list || []).join(', ');
 // A person's name as she sees it: "First Last". (A record from before Dec 4 had it in name.)
-export const pName = (d) => joinName(d?.first, d?.last) || tidyName(d?.name);
+export const pName = (d) => joinName(d?.first, d?.last) || tidyPp(d?.name);
 // A person record from a name in one box (and a contact's relationship, kid or adult).
 export function personRecord(name, contactId = null, c = {}) {
-  const { first, last } = splitName(name);
+  const { first, last } = splitPersonName(name);
   return { first, last, also: [], relation: cleanRelation(c.relation), kidAdult: cleanKidAdult(c.kidAdult), contactId };
 }
 // A person with a new name typed in one box (a birthday's Name): split carefully, as above.
 export function withName(data, name) {
-  const { name: was, ...rest } = data, sp = splitName(name);
+  const { name: was, ...rest } = data, sp = splitPersonName(name);
   return { ...rest, first: sp.first, last: sp.last, also: data.also || [] };
 }
 
@@ -80,7 +80,7 @@ export function bdayStored(b, p) {
 export const linkPeople = (people) => (people || []).map((p) => (p.data?.name === pName(p.data) ? p : { ...p, data: { ...p.data, name: pName(p.data) } }));
 // The person form: { first, last, also, relation, kidAdult } → { person } (without contactId) or { error }.
 export function cleanPerson(d) {
-  const first = tidyName(d.first).slice(0, 60), last = tidyName(d.last).slice(0, 60);
+  const first = tidyPp(d.first).slice(0, 60), last = tidyPp(d.last).slice(0, 60);
   if (!first && !last) return { error: 'Type their name: a first name, or what you call them.' };
   const name = joinName(first, last);
   return { person: { first: first || last, last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
@@ -116,7 +116,7 @@ export function personIdFor(people, contacts, id) {
 // "Is this someone already here?" (Jen, Dec 4): the choices (personChoices) whose name or an Also
 // called name is the one she typed, or close to it.
 export function likelyPeople(choices, typed) {
-  if (!tidyName(typed)) return [];
+  if (!tidyPp(typed)) return [];
   const recs = (choices || []).flatMap((x) => [x.name, ...(x.also || [])].map((n) => ({ x, data: { name: n } })));
   return [...new Set(contactsNamed(recs, typed).map((r) => r.x))];
 }
@@ -180,14 +180,14 @@ export function planPeople({ contacts = [], bdays = [], annivs = [], people = []
   // the newest, so its person takes it.
   for (const c of contacts || []) {
     if (c.data?.kind !== 'person') continue;
-    const pid = forContact(c.id), p = have.get(pid), n = tidyName(c.data.name);
+    const pid = forContact(c.id), p = have.get(pid), n = tidyPp(c.data.name);
     if (n && n !== pName(p.data)) change(pid, { ...withName(p.data, n), ...(pName(p.data) ? { also: alsoList([...(p.data.also || []), pName(p.data)]).filter((x) => x.toLowerCase() !== n.toLowerCase()) } : {}) });
   }
   // People from before get first and last names (and lose the name kept beside them); a contact's
   // Relationship to you and Kid or adult move to its person once (Jen, Dec 4).
   for (const p of [...have.values()]) {
     let d = p.data;
-    if (!('first' in d)) { const sp = splitName(d.name); d = { ...d, first: sp.first, last: sp.last }; }
+    if (!('first' in d)) { const sp = splitPersonName(d.name); d = { ...d, first: sp.first, last: sp.last }; }
     if ('name' in d) d = personStored(d);
     if (!Array.isArray(d.also)) d = { ...d, also: [] };
     if (!('relation' in d)) { const c = byIdPp(contacts, d.contactId); d = { ...d, relation: cleanRelation(c?.data.relation), kidAdult: cleanKidAdult(c?.data.kidAdult) }; }
@@ -205,7 +205,7 @@ export function planPeople({ contacts = [], bdays = [], annivs = [], people = []
     const p = have.get(pid);
     // Already moved, and its person is still on its way from another phone: leave it.
     if (!p) continue;
-    const n = tidyName(d.name);
+    const n = tidyPp(d.name);
     if (n && pName(p.data) && n.toLowerCase() !== pName(p.data).toLowerCase() && !(p.data.also || []).some((x) => x.toLowerCase() === n.toLowerCase())) change(pid, { ...p.data, also: alsoList([...(p.data.also || []), n]) });
     const next = bdayStored({ ...d, personId: pid }, have.get(pid).data);
     if (Object.keys(next).length !== Object.keys(d).length || next.personId !== d.personId) out.bdays.push({ id: b.id, data: next });

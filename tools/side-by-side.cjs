@@ -642,12 +642,15 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('settings'); }
   // ---- Contacts and families (F1, Jen, Dec 2): the shared screens, with the same contacts, families and birthdays ----
-  { await goWork('contacts'); await check('Contacts: the two families, then other people, doctors, pharmacies, businesses', { shot: 'contacts' });
-    await tap('[data-act="famFold"][data-id="fam-jen"]'); await check('Contacts: Jen’s family unfolded, with More about Jen’s family', { shot: 'contacts-famopen' });
-    await tap('[data-act="contactFold"][data-id="c:Jen"]'); await check('Contacts: Jen open, with Call and Text');
-    await tap('[data-act="contactFold"][data-id="c:Dr. Patel"]'); await check('Contacts: Dr. Patel open, with her portal');
-    await fill('#csearch', 'gr'); await check('Find someone: “gr” finds Grace in Ashley’s family');
-    await fill('#csearch', ''); await tap('[data-act="famFold"][data-id="fam-ashley"]'); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
+  // People (P1, Jen, Dec 4): the contact lists are three tiles on People.
+  { await goWork('contacts'); await check('Personal contacts: her Person contacts, A to Z, Uncle Walt last', { shot: 'contacts' });
+    await tap('[data-act="contactFold"][data-id="c:Jen"]'); await check('Personal contacts: Jen open, with Call and Text');
+    await fill('#csearch', 'gr'); await check('Find someone: “gr” finds Grace');
+    await fill('#csearch', ''); await goWork('bizContacts'); await check('Business and medical contacts: doctors, pharmacies, businesses', { shot: 'bizcontacts' });
+    await tap('[data-act="contactFold"][data-id="c:Dr. Patel"]'); await check('Business and medical contacts: Dr. Patel open, with her portal');
+    await goWork('families'); await check('Family links: the two families', { shot: 'families' });
+    await tap('[data-act="famFold"][data-id="fam-jen"]'); await check('Family links: Jen’s family unfolded, with More about Jen’s family', { shot: 'contacts-famopen' });
+    await tap('[data-act="famFold"][data-id="fam-ashley"]'); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family: 3 adults, 1 kid, 1 not set', { shot: 'family' });
     await tap('[data-act="openContact"][data-id="c:Caleb"]'); await check('Caleb: Grandson, an adult at 18 from his birthday, in Ashley’s family', { shot: 'contact-caleb' });
     await tap('[data-act="editContact"]'); await check('Change Caleb: relationship, kid or adult from the birthday, family', { shot: 'contact-form' });
     await tap('[data-act="cancelContact"]'); await tap('[data-act="famOpen"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });
@@ -659,11 +662,32 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="openContact"][data-id="c:Grace"]'); await tap('[data-act="editContact"]'); await tap('[data-act="cKidAdult"][data-v="kid"]');
     await both(async (p) => { await p.selectOption('[data-cf="relationPick"]', '+'); }); await fill('[data-cf="relation"]', 'Youngest grandbaby'); await check('Grace: her own words and Kid', { shot: 'contact-own' });
     await tap('[data-act="saveContact"]'); await check('Grace saved: Youngest grandbaby · Kid', { toast: true });
-    await goWork('contacts'); await tap('[data-act="famNew"]'); await check('Make a family: the empty form');
+    await goWork('families'); await tap('[data-act="famNew"]'); await check('Make a family: the empty form');
     await tap('[data-act="famSave"]'); await check('A family needs a name');
     await fill('[data-famf="name"]', 'Cousins'); await tap('[data-act="famPick"][data-id="c:Cousin Beth"]'); await tap('[data-act="famSave"]'); await check('Saved: Cousins', { toast: true });
     await tap('[data-act="famRemove"]'); await check('Removed Cousins, with Undo', { undo: true });
-    await tap('[data-act="newContact"]'); await tap('[data-act="cKind"][data-k="person"]'); await check('Add a contact: a person, with relationship and kid or adult', { shot: 'contact-new' });
+    await goWork('contacts'); await tap('[data-act="newContact"]'); await check('Add a person: First name, Last name, Also called, relationship and kid or adult', { shot: 'contact-new' });
+    await fill('[data-cf="first"]', 'Jen'); await check('Add a person: “Jen” asks Is this someone already here?');
+    await goWork('bizContacts'); await tap('[data-act="newContact"]'); await check('Add a doctor or business: Who is it? without Person', { shot: 'biz-new' });
+    await goWork('settings'); }
+  // ---- People (P1, Jen, Dec 4): the tile, All people, a person's page and form, Same person as…, Delete ----
+  { await goWork('more'); await check('More: People in place of Contacts and Birthdays and milestones', { shot: 'more-people' });
+    await goWork('people'); await check('People: five tiles with counts', { shot: 'people' });
+    await goWork('allPeople'); await check('All people: everyone, in her contacts or not', { shot: 'allpeople' });
+    await fill('#ppSearch', 'ruth'); await check('All people: Find someone “ruth”');
+    await fill('#ppSearch', '');
+    const openNamed = (name) => both(async (p) => { await p.evaluate((n) => [...document.querySelectorAll('[data-act="personOpen"]')].find((e) => e.textContent.includes(n))?.click(), name); });
+    await openNamed('Aunt Ruth'); await check('Aunt Ruth: not in her contacts, her birthday, Add a phone number, Delete', { shot: 'person-ruth' });
+    await tap('[data-act="personChange"]'); await check('Change Aunt Ruth: names, Also called, relationship, kid or adult from her birthday', { shot: 'person-form' });
+    await fill('[data-pf="also"]', 'Ruthie'); await tap('[data-act="personSave"]'); await check('Aunt Ruth saved: Also called Ruthie', { toast: true });
+    await tap('[data-act="personMerge"]'); await check('Same person as…: pick the other one', { shot: 'person-merge' });
+    await both(async (p) => { const v = await p.evaluate(() => [...document.querySelectorAll('#mergeOther option')].find((o) => o.textContent === 'Friend Carol')?.value); await p.selectOption('#mergeOther', v); });
+    await check('Same person as… Friend Carol: both have a birthday, which one is right?');
+    await tap('[data-act="mergeCancel"]'); await tap('[data-act="personDelete"]'); await check('Deleted Aunt Ruth, with her birthday, and Undo', { undo: true });
+    await goWork('allPeople'); await openNamed('Jen'); await check('Jen: in her contacts, her card, her anniversary', { shot: 'person-jen' });
+    await goWork('allPeople'); await tap('[data-act="personNew"]'); await fill('[data-pf="first"]', 'Bobby'); await check('Add a person: Bobby, a new name', { shot: 'person-new' });
+    await tap('[data-act="personSave"]'); await check('Bobby is in People', { toast: true });
+    await tap('[data-act="personPhone"]'); await check('Bobby: + Add a phone number opens the contact form with his name');
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

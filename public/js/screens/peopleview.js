@@ -8,7 +8,7 @@
 //   io.st  io.people() [{ id, data }]  io.contacts() (with each person's relationship, people.linkContacts)
 //   io.bdays() (with contactId, people.linkBdays)  io.annivs()  io.families()  io.today()  io.canEdit()  io.viewOnly
 //   io.goAttr(screen) → a button's attributes to open a screen    io.contactAttr(contact) → to open a contact
-//   io.cardHtml(contact) → the contact's card (Call, Text …)      io.milestonesHtml(personId) → rows
+//   io.cardHtml(contact, opts) → the contact's card (Call, Text …; contactview.contactCardK's opts)      io.milestonesHtml(personId) → rows
 import * as pcore from '../core/people.js';
 import * as pfam from '../core/families.js';
 import { mdy } from '../core/dates.js';
@@ -81,7 +81,7 @@ export function personPagePv(io) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escPv(line)}</strong></p>
       ${also.length ? `<p class="muted" style="margin:0">Also called ${escPv(also.join(', '))}</p>` : ''}</section>
-    ${c ? `${io.cardHtml(c)}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
+    ${c ? `${io.cardHtml(c, { noLine: true })}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
       : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}

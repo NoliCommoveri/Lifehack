@@ -101,7 +101,7 @@ test('an anniversary knows someone passed away through their person', () => {
 });
 
 test('names: a careful split of names from before, the form, and Also called', () => {
-  const sp = (n) => Object.values(pp.splitName(n));
+  const sp = (n) => Object.values(pp.splitPersonName(n));
   assert.deepEqual(sp('Jen Smith'), ['Jen', 'Smith']);
   assert.deepEqual(sp('Mary Ann Smith'), ['Mary Ann', 'Smith']);
   assert.deepEqual(sp('José García'), ['José', 'García']);

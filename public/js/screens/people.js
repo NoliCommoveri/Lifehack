@@ -23,7 +23,7 @@ export const peopleIo = {
   get viewOnly() { return VIEW_ONLY; },
   goAttr: (to) => `data-act="go" data-to="${esc(to)}"`,
   contactAttr: (c) => `data-act="openContact" data-id="${esc(c?.id || '')}"`,
-  cardHtml: (c) => cv.contactCardK(contactIo, c),
+  cardHtml: (c, opts) => cv.contactCardK(contactIo, c, opts),
   milestonesHtml: (pid) => milestonesForPerson(pid),
 };
 

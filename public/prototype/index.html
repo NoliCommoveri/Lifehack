@@ -665,7 +665,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.62.3';
+const APP_VERSION = '0.62.4';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3775,21 +3775,91 @@ function annivReminders(list, today, timeZone, now = Date.now(), days = 31) {
 }
 
 // ---- js/core/people.js ----
-// People behind Birthdays and milestones (Jen, Dec 3): a light record for each person her
-// birthdays and anniversaries are about, so she can add everyone she has ever known without
-// adding them to Contacts. No page code here, and no screen of its own: a person is made when she
-// adds someone new on a birthday, an anniversary or a contact (a Person), and the birthday and
-// anniversaries of the same person point at the same record.
+// People (Jen, Dec 3 and 4): a record for each person her birthdays, anniversaries and Person
+// contacts are about, so she can add everyone she has ever known without adding them to Contacts,
+// and a person's name is kept in one place (Jen, Dec 4: "we should not have names stored in
+// multiple places"). No page code here: the People screens are screens/peopleview.js.
 //
-// people: { name, contactId: string | null }
-//   contactId: the contact this person is, if she has one. Their name then comes from Contacts.
-// birthdays: { …, personId }  (before Dec 3: contactId, moved by planPeople)
-// anniversaries: { …, people: ['me' | personId] }  (before Dec 3: contact ids, moved by planPeople)
+// people: { first, last, also: [text], relation, kidAdult, contactId: string | null }
+//   first: their first name, or what she calls them ("Aunt Ruth"); last: optional. "First Last"
+//   is worked out when it's shown (pName), never stored. also: other names she calls them.
+//   relation, kidAdult: Relationship to you and Kid or adult (core/families.js), moved here from a
+//   Person contact, so someone with no contact has them too.
+//   contactId: the Person contact this person is, if she has one.
+// contacts (kind 'person'): no name, relation or kidAdult of their own once their person has
+//   them; doctors and businesses keep their own name.
+// birthdays: { …, personId }: no name of its own once its person is there.
+// anniversaries: { …, people: ['me' | personId] }
+// In memory, a Person contact, a birthday and a person carry the name worked out from the person
+// (linkPeople, linkContacts, linkBdays), so every screen reads data.name as before; what's written
+// leaves it out (personStored, contactStored, bdayStored). Records from before move on her phone
+// (planPeople), on their own.
 //
 // A person made for a contact, or for a birthday made before Dec 3, has an id worked out from it
 // (personForContactId, personForBdayId), so two phones moving the same old record write the
 // same person instead of two.
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+
+// ---- names (Jen, Dec 4) ----
+// Words that make a name a label, not a first and last name: "Aunt Ruth" stays whole.
+const NAME_TITLES = ['aunt', 'auntie', 'uncle', 'cousin', 'grandma', 'grandpa', 'granny', 'nana', 'papa', 'mom', 'dad', 'brother', 'sister', 'dr', 'mr', 'mrs', 'ms', 'miss', 'pastor', 'friend'];
+const tidyPp = (v) => String(v ?? '').trim().replace(/\s+/g, ' ');
+// A name from before (one box) as { first, last }: a plain "Jen Smith" or "Mary Ann Smith" splits at
+// the last space; one that starts with a title, has a word in small letters ("Joan next door") or
+// has more than three words stays whole in first.
+function splitPersonName(name) {
+  const n = tidyPp(name), w = n.split(' ');
+  if (w.length < 2 || w.length > 3) return { first: n, last: '' };
+  if (NAME_TITLES.includes(w[0].toLowerCase().replace(/\.$/, ''))) return { first: n, last: '' };
+  if (!w.every((x) => /^[A-Z\u00C0-\u00DE]/.test(x))) return { first: n, last: '' };
+  return { first: w.slice(0, -1).join(' '), last: w[w.length - 1] };
+}
+const joinName = (first, last) => [tidyPp(first), tidyPp(last)].filter(Boolean).join(' ');
+// Also called, typed with commas, as a list (and back).
+const alsoList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(tidyPp).filter(Boolean))].slice(0, 6);
+const alsoText = (list) => (list || []).join(', ');
+// A person's name as she sees it: "First Last". (A record from before Dec 4 had it in name.)
+const pName = (d) => joinName(d?.first, d?.last) || tidyPp(d?.name);
+// A person record from a name in one box (and a contact's relationship, kid or adult).
+function personRecord(name, contactId = null, c = {}) {
+  const { first, last } = splitPersonName(name);
+  return { first, last, also: [], relation: cleanRelation(c.relation), kidAdult: cleanKidAdult(c.kidAdult), contactId };
+}
+// A person with a new name typed in one box (a birthday's Name): split carefully, as above.
+function withName(data, name) {
+  const { name: was, ...rest } = data, sp = splitPersonName(name);
+  return { ...rest, first: sp.first, last: sp.last, also: data.also || [] };
+}
+
+// ---- one place for a name (Jen, Dec 4) ----
+// What's written: a person without the name worked out from first and last; a Person contact
+// without the name, relationship and kid or adult its person has (p: its person's data, or null);
+// a birthday without the name its person has, and without a contact (that's on its person).
+function personStored(d) { const { name, ...rest } = d || {}; return rest; }
+function contactStored(c, p) {
+  if (c?.kind !== 'person' || !p) return c;
+  const out = { ...c };
+  if (pName(p) && ('first' in p)) delete out.name;
+  if ('relation' in p) { delete out.relation; delete out.kidAdult; }
+  return out;
+}
+function bdayStored(b, p) {
+  if (!b?.personId) return b;
+  const { contactId, ...out } = b;
+  if (p && pName(p) && ('first' in p)) delete out.name;
+  return out;
+}
+// What every screen reads: people with their name, Person contacts with their person's name,
+// relationship and kid or adult, and birthdays with their person's name and contact. Safe to run
+// again on records that already have them.
+const linkPeople = (people) => (people || []).map((p) => (p.data?.name === pName(p.data) ? p : { ...p, data: { ...p.data, name: pName(p.data) } }));
+// The person form: { first, last, also, relation, kidAdult } → { person } (without contactId) or { error }.
+function cleanPerson(d) {
+  const first = tidyPp(d.first).slice(0, 60), last = tidyPp(d.last).slice(0, 60);
+  if (!first && !last) return { error: 'Type their name: a first name, or what you call them.' };
+  const name = joinName(first, last);
+  return { person: { first: first || last, last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
+}
 
 const personForContactId = (cid) => `pc-${cid}`.slice(0, 64);
 const personForBdayId = (bid) => `pb-${bid}`.slice(0, 64);
@@ -3800,12 +3870,12 @@ const personOfContact = (people, cid) => (cid && (people || []).find((p) => p.da
 // Is this person in her contacts (a contact that's still there)?
 const personContact = (p, contacts) => (p?.data?.contactId && byIdPp(contacts, p.data.contactId)) || null;
 
-// A person's name: their contact's, or the one she typed. An id that isn't a person (a contact id
-// from before Dec 3) still reads as that contact's name.
+// A person's name. An id that isn't a person (a contact id from before Dec 3) still reads as that
+// contact's name.
 function personName(people, contacts, id) {
   const p = byIdPp(people, id);
   if (!p) return byIdPp(contacts, id)?.data.name || '';
-  return personContact(p, contacts)?.data.name || p.data.name || '';
+  return pName(p.data) || personContact(p, contacts)?.data.name || '';
 }
 
 // The person for an id from a form: a person's own id, or for a contact id, the person who is that
@@ -3815,16 +3885,40 @@ function personIdFor(people, contacts, id) {
   const p = personOfContact(people, id);
   if (p) return { id: p.id };
   const c = byIdPp(contacts, id);
-  return c ? { id: personForContactId(id), add: { name: c.data.name, contactId: id } } : { id };
+  return c ? { id: personForContactId(id), add: personRecord(c.data.name, id, c.data) } : { id };
 }
 
-// Birthdays with the contact each one is, worked out through its person, as data.contactId: what
-// Families, the Feast and a contact's page read. Birthdays not moved yet keep their own.
+// "Is this someone already here?" (Jen, Dec 4): the choices (personChoices) whose name or an Also
+// called name is the one she typed, or close to it.
+function likelyPeople(choices, typed) {
+  if (!tidyPp(typed)) return [];
+  const recs = (choices || []).flatMap((x) => [x.name, ...(x.also || [])].map((n) => ({ x, data: { name: n } })));
+  return [...new Set(contactsNamed(recs, typed).map((r) => r.x))];
+}
+
+// Person contacts with their name, Relationship to you and Kid or adult from their person: what
+// every screen reads. One whose person isn't here yet keeps what it has.
+function linkContacts(contacts, people) {
+  const of = new Map();
+  for (const p of people || []) if (p.data?.contactId && !of.has(p.data.contactId)) of.set(p.data.contactId, p);
+  return (contacts || []).map((c) => {
+    if (c.data?.kind !== 'person') return c;
+    const p = of.get(c.id);
+    if (!p) return c;
+    const d = { ...c.data, name: pName(p.data) || c.data.name || '' };
+    if ('relation' in p.data) Object.assign(d, { relation: p.data.relation || '', kidAdult: p.data.kidAdult || '' });
+    return { ...c, data: d };
+  });
+}
+
+// Birthdays with their person's name, and the contact each one is as data.contactId (Families, the
+// Feast and a contact's page read it). One whose person isn't here yet keeps what it has.
 function linkBdays(bdays, people) {
+  const by = new Map((people || []).map((p) => [p.id, p]));
   return (bdays || []).map((r) => {
     if (!r.data?.personId) return r;
-    const p = byIdPp(people, r.data.personId);
-    return { ...r, data: { ...r.data, contactId: p?.data.contactId || null } };
+    const p = by.get(r.data.personId);
+    return { ...r, data: { ...r.data, name: (p && pName(p.data)) || r.data.name || '', contactId: p?.data.contactId || null } };
   });
 }
 
@@ -3832,45 +3926,64 @@ function linkBdays(bdays, people) {
 // A Person contact who has no person yet (on a phone that hasn't moved its old records) is there
 // by its contact id; saving makes their person (personIdFor). skip: person or contact ids to leave out.
 function personChoices(people, contacts, skip = []) {
-  const fromPeople = (people || []).map((p) => ({ id: p.id, name: personName(people, contacts, p.id), contact: !!personContact(p, contacts), cid: p.data?.contactId || '' }));
-  const fromContacts = (contacts || []).filter((c) => c.data?.kind === 'person' && !personOfContact(people, c.id)).map((c) => ({ id: c.id, name: c.data.name, contact: true, cid: c.id }));
+  const fromPeople = (people || []).map((p) => ({ id: p.id, name: personName(people, contacts, p.id), contact: !!personContact(p, contacts), also: p.data?.also || [], cid: p.data?.contactId || '' }));
+  const fromContacts = (contacts || []).filter((c) => c.data?.kind === 'person' && !personOfContact(people, c.id)).map((c) => ({ id: c.id, name: c.data.name, contact: true, also: [], cid: c.id }));
   return [...fromPeople, ...fromContacts].filter((x) => x.name && !skip.includes(x.id) && !(x.cid && skip.includes(x.cid)))
     .map(({ cid, ...x }) => x)
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
 }
 
-// What to write so every birthday, anniversary and Person contact has its person: people to add
-// (or rename, when their contact's name changed), and birthdays and anniversaries that still
-// point at a contact. Nothing to write once it's all done, so it's safe to run every time.
-// Returns { people: [{ id, data }], bdays: [{ id, data }], annivs: [{ id, data }] }.
+// What to write so every birthday, anniversary and Person contact has its person, and each name is
+// in one place: people to add or change, birthdays and anniversaries that still point at a
+// contact, and Person contacts and birthdays that still have a name of their own. Takes the
+// records as they're stored (not linked). Nothing to write once it's all done, so it's safe to
+// run every time. Returns { people, bdays, annivs, contacts }: each [{ id, data }].
 function planPeople({ contacts = [], bdays = [], annivs = [], people = [] }) {
-  const out = { people: [], bdays: [], annivs: [] };
+  const out = { people: [], bdays: [], annivs: [], contacts: [] };
   const have = new Map((people || []).map((p) => [p.id, p]));
   const ofContact = new Map();
   for (const p of have.values()) if (p.data?.contactId && !ofContact.has(p.data.contactId)) ofContact.set(p.data.contactId, p.id);
   const add = (id, data) => { const r = { id, data }; have.set(id, r); out.people.push(r); return id; };
-  const forContact = (cid, name) => {
+  const change = (id, data) => { const i = out.people.findIndex((r) => r.id === id); const r = { id, data }; have.set(id, r); if (i >= 0) out.people[i] = r; else out.people.push(r); };
+  const forContact = (cid) => {
     if (ofContact.has(cid)) return ofContact.get(cid);
-    const id = personForContactId(cid);
+    const id = personForContactId(cid), c = byIdPp(contacts, cid);
     ofContact.set(cid, id);
-    return have.has(id) ? id : add(id, { name: name || byIdPp(contacts, cid)?.data.name || '', contactId: cid });
+    return have.has(id) ? id : add(id, personRecord(c?.data.name || '', cid, c?.data || {}));
   };
-  // A Person contact is a person; a renamed contact's person takes its new name.
+  // A Person contact is a person. A name it still has of its own (saved by an older Lifehack) is
+  // the newest, so its person takes it.
   for (const c of contacts || []) {
-    if (!c.data?.name) continue;
-    const pid = ofContact.get(c.id);
-    if (pid) { const p = have.get(pid); if (p.data.name !== c.data.name && !out.people.includes(p)) out.people.push({ id: pid, data: { ...p.data, name: c.data.name } }); }
-    else if (c.data.kind === 'person') forContact(c.id, c.data.name);
+    if (c.data?.kind !== 'person') continue;
+    const pid = forContact(c.id), p = have.get(pid), n = tidyPp(c.data.name);
+    if (n && n !== pName(p.data)) change(pid, { ...withName(p.data, n), ...(pName(p.data) ? { also: alsoList([...(p.data.also || []), pName(p.data)]).filter((x) => x.toLowerCase() !== n.toLowerCase()) } : {}) });
   }
-  // A birthday points at its person, not a contact.
+  // People from before get first and last names (and lose the name kept beside them); a contact's
+  // Relationship to you and Kid or adult move to its person once (Jen, Dec 4).
+  for (const p of [...have.values()]) {
+    let d = p.data;
+    if (!('first' in d)) { const sp = splitPersonName(d.name); d = { ...d, first: sp.first, last: sp.last }; }
+    if ('name' in d) d = personStored(d);
+    if (!Array.isArray(d.also)) d = { ...d, also: [] };
+    if (!('relation' in d)) { const c = byIdPp(contacts, d.contactId); d = { ...d, relation: cleanRelation(c?.data.relation), kidAdult: cleanKidAdult(c?.data.kidAdult) }; }
+    if (d !== p.data) change(p.id, d);
+  }
+  // A birthday points at its person, not a contact. A name of its own that isn't its person's goes
+  // into their Also called, so nothing she typed is lost.
   for (const b of bdays || []) {
     const d = b.data || {};
-    // Already moved (its person may still be on its way from another phone): nothing to do.
-    if (d.personId) continue;
-    const pid = d.contactId ? forContact(d.contactId, byIdPp(contacts, d.contactId)?.data.name || d.name) : personForBdayId(b.id);
-    if (!have.has(pid)) add(pid, { name: d.name || '', contactId: null });
-    const { contactId, ...rest } = d;
-    out.bdays.push({ id: b.id, data: { ...rest, personId: pid } });
+    let pid = d.personId;
+    if (!pid) {
+      pid = d.contactId && byIdPp(contacts, d.contactId) ? forContact(d.contactId) : personForBdayId(b.id);
+      if (!have.has(pid)) add(pid, personRecord(d.name || ''));
+    }
+    const p = have.get(pid);
+    // Already moved, and its person is still on its way from another phone: leave it.
+    if (!p) continue;
+    const n = tidyPp(d.name);
+    if (n && pName(p.data) && n.toLowerCase() !== pName(p.data).toLowerCase() && !(p.data.also || []).some((x) => x.toLowerCase() === n.toLowerCase())) change(pid, { ...p.data, also: alsoList([...(p.data.also || []), n]) });
+    const next = bdayStored({ ...d, personId: pid }, have.get(pid).data);
+    if (Object.keys(next).length !== Object.keys(d).length || next.personId !== d.personId) out.bdays.push({ id: b.id, data: next });
   }
   // An anniversary's people are 'me' or people; a contact there becomes that contact's person.
   for (const a of annivs || []) {
@@ -3878,8 +3991,62 @@ function planPeople({ contacts = [], bdays = [], annivs = [], people = [] }) {
     const next = ps.map((id) => (id === 'me' || have.has(id) ? id : byIdPp(contacts, id) ? forContact(id) : id));
     if (next.some((id, i) => id !== ps[i])) out.annivs.push({ id: a.id, data: { ...a.data, people: next } });
   }
+  // A Person contact keeps no name, relationship or kid or adult once its person has them.
+  for (const c of contacts || []) {
+    if (c.data?.kind !== 'person') continue;
+    const next = contactStored(c.data, have.get(ofContact.get(c.id))?.data);
+    if (Object.keys(next).length !== Object.keys(c.data).length) out.contacts.push({ id: c.id, data: next });
+  }
   return out;
 }
+
+// ---- Same person as… (Jen, Dec 4) ----
+// Which one stays: the one in her contacts, or the one whose page she started on (a). Both in her
+// contacts can't be one person here: { error }. Returns { keep, gone } (ids).
+function mergeOrder(people, contacts, a, b) {
+  const ca = personContact(byIdPp(people, a), contacts), cb = personContact(byIdPp(people, b), contacts);
+  if (ca && cb) return { error: 'Both are in your contacts. Delete one of them in Contacts first, then try again.' };
+  return cb ? { keep: b, gone: a } : { keep: a, gone: b };
+}
+// What making two people one writes. keepBday: the birthday to keep when both had one.
+// Returns { error } or { person: { id, data }, removePeople: [id], putBdays: [{ id, data }],
+// removeBdays: [id], putAnnivs: [{ id, data }], needBday: [birthday ids] when both have one and keepBday isn't one of them }.
+function planMerge({ people = [], contacts = [], bdays = [], annivs = [] }, a, b, keepBday = '') {
+  const o = mergeOrder(people, contacts, a, b);
+  if (o.error) return o;
+  const keep = byIdPp(people, o.keep), gone = byIdPp(people, o.gone);
+  if (!keep || !gone || keep.id === gone.id) return { error: 'Pick someone else.' };
+  const goneName = personName(people, contacts, gone.id), keepName = personName(people, contacts, keep.id);
+  const also = alsoList([...(keep.data.also || []), goneName, ...(gone.data.also || [])]).filter((n) => n.toLowerCase() !== keepName.toLowerCase());
+  const person = { id: keep.id, data: { ...personStored(keep.data), also, relation: keep.data.relation || gone.data.relation || '', kidAdult: keep.data.kidAdult || gone.data.kidAdult || '' } };
+  const kb = bdays.filter((r) => r.data.personId === keep.id), gb = bdays.filter((r) => r.data.personId === gone.id);
+  const out = { keep: keep.id, gone: gone.id, person, removePeople: [gone.id], putBdays: [], removeBdays: [], putAnnivs: [] };
+  if (kb.length && gb.length) {
+    const ids = [...kb, ...gb].map((r) => r.id);
+    if (!ids.includes(keepBday)) return { ...out, needBday: ids };
+    for (const r of [...kb, ...gb]) if (r.id !== keepBday) out.removeBdays.push(r.id);
+    if (gb.some((r) => r.id === keepBday)) out.putBdays.push({ id: keepBday, data: { ...gb.find((r) => r.id === keepBday).data, personId: keep.id } });
+  } else for (const r of gb) out.putBdays.push({ id: r.id, data: { ...r.data, personId: keep.id } });
+  for (const r of annivs) {
+    const ps = r.data.people || [];
+    if (!ps.includes(gone.id)) continue;
+    out.putAnnivs.push({ id: r.id, data: { ...r.data, people: [...new Set(ps.map((x) => (x === gone.id ? keep.id : x)))] } });
+  }
+  return out;
+}
+// What deleting someone not in her contacts writes: their birthday goes, they come off anniversaries,
+// and an anniversary left with no one goes. { removeBdays: [id], putAnnivs: [{ id, data }], removeAnnivs: [id] }.
+function planDeletePerson({ bdays = [], annivs = [] }, pid) {
+  const out = { removeBdays: bdays.filter((r) => r.data.personId === pid).map((r) => r.id), putAnnivs: [], removeAnnivs: [] };
+  for (const r of annivs) {
+    const ps = r.data.people || [];
+    if (!ps.includes(pid)) continue;
+    const left = ps.filter((x) => x !== pid);
+    if (left.length) out.putAnnivs.push({ id: r.id, data: { ...r.data, people: left } }); else out.removeAnnivs.push(r.id);
+  }
+  return out;
+}
+
 
 // ---- js/core/money.js ----
 // Money math (Phase 4). These are estimates to help her plan, not advice.
@@ -12323,6 +12490,7 @@ async function journalAct(act, d, io) {
 // ---- js/screens/contactview.js ----
 const contacts = { CONTACT_KINDS, CONTACT_GROUPS, groupContacts, kindLabel, SPECIALTIES, PORTAL_LABELS, emptyContact, phoneDigits, formatPhone, dialable, telLink, smsLink, validEmail, mailLink, addressText, mapsLink, placeMapsLink, cleanPortalUrl, portalHost, tidy, useCounts, pickerOrder, search, subtitle };
 const fam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, diedOf, ageGroup, ageGroupText, groupOf, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+const kpeople = { splitPersonName, joinName, alsoList, alsoText, pName, personRecord, withName, personStored, contactStored, bdayStored, linkPeople, cleanPerson, personForContactId, personForBdayId, personOfContact, personContact, personName, personIdFor, likelyPeople, linkContacts, linkBdays, personChoices, planPeople, mergeOrder, planMerge, planDeletePerson };
 // Contacts and families (Fix 11c; families F1, docs/FAMILIES-PLAN.md, Jen, Dec 2), shared word for
 // word by the app and the prototype so the two can't drift: the Contacts list (families first, then
 // People, Doctors and offices, Pharmacies, Businesses), a contact's page, the contact form, and a
@@ -12337,6 +12505,10 @@ const fam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, d
 //   io.milestonesHtml(id)  rows for Their milestones: birthday, remembering, anniversaries ('' when nothing)
 //   io.saveFamily(id, data) → id     io.removeFamily(id)     io.addPerson(contact) → id (a new person contact)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)
+//   io.personOf(contactId) → the person who is that contact, or null (People, Jen, Dec 4)
+//   io.choices() → everyone she can pick ([{ id, name, contact, also }], for "Is this someone already here?")
+// People (Jen, Dec 4): the list comes in three, one for each tile on People: 'person' (Personal
+// contacts), 'biz' (Business and medical contacts) and 'fam' (Family links).
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
 
 const escK = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -12367,8 +12539,9 @@ function contactLinksK(c, { where = '', place = '' } = {}) {
   return { btns, portals };
 }
 // The card on an appointment and on a contact's own page.
-function contactCardK(io, r, { open = false } = {}) {
-  const c = r.data, sub = io ? contactLineK(io, r) : contacts.subtitle(c), addr = contacts.addressText(c.address);
+// noLine: without the line under the name (a person's page in People shows it above the card).
+function contactCardK(io, r, { open = false, noLine = false } = {}) {
+  const c = r.data, sub = noLine ? '' : io ? contactLineK(io, r) : contacts.subtitle(c), addr = contacts.addressText(c.address);
   const { btns, portals } = contactLinksK(c);
   return `<section class="card stack">
     ${open ? `<button class="icard plainbtn" data-act="openContact" data-id="${escK(r.id)}">${icon(c.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${escK(c.name)}</div>${sub ? `<div class="muted">${escK(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`
@@ -12390,31 +12563,37 @@ function rowK(io, r) {
 }
 // A family is folded to its name until she taps it (Jen, Dec 2); open, its people, then More about it.
 const famHeadK = (io, f, n, open) => `<button class="foldrow" data-act="famFold" data-id="${escK(f.id)}" aria-expanded="${open}" style="margin-top:0.6rem"><span><span class="label" style="margin:0">${escK(f.data.name)}</span><span class="muted small"> · ${escK(fam.countsText(n))}</span></span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>`;
-function contactListK(io) {
-  const all = io.contacts(), list = contacts.search(all, io.st.contactSearch || ''), searching = !!(io.st.contactSearch || '').trim();
-  if (!list.length) return `<p class="muted">${all.length ? 'No one by that name.' : 'No contacts yet.'}</p>`;
+const CONTACT_MODES = { person: 'Personal contacts', biz: 'Business and medical contacts', fam: 'Family links' };
+const inModeK = (mode, r) => (mode === 'person' ? r.data.kind === 'person' : mode === 'biz' ? r.data.kind !== 'person' : true);
+function contactListK(io, mode = io.st.contactsMode || 'person') {
+  const all = io.contacts(), search = mode === 'fam' ? '' : io.st.contactSearch || '';
+  const mine = all.filter((r) => inModeK(mode, r)), list = contacts.search(mine, search);
   const families = fam.familiesAZ(io.families()), today = io.today();
-  const inFam = new Set(families.flatMap((f) => f.data.members || []));
-  // Each family as a group, adults first (Jen, Dec 2), then the rest in buckets by kind, People first.
-  const famHtml = families.map((f) => {
-    const people = fam.membersOf(f, all, io.birthdays(), today).map((m) => list.find((r) => r.id === m.id)).filter(Boolean);
-    if (searching && !people.length) return '';
-    const open = searching || (io.st.famsOpen || []).includes(f.id);
-    return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
-  }).join('');
-  const rest = contacts.groupContacts(list.filter((r) => !inFam.has(r.id)));
-  // Those who passed away come after the living in People (Jen, Dec 3).
+  // Family links: each family folded to its name, adults first when open (Jen, Dec 2).
+  if (mode === 'fam') {
+    if (!families.length) return '<p class="muted">No families yet. Make one, and it shows how many kids and adults are in it.</p>';
+    return families.map((f) => {
+      const people = fam.membersOf(f, all, io.birthdays(), today).map((m) => all.find((r) => r.id === m.id)).filter(Boolean);
+      const open = (io.st.famsOpen || []).includes(f.id);
+      return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
+    }).join('');
+  }
+  if (!list.length) return `<p class="muted">${mine.length ? 'No one by that name.' : mode === 'person' ? 'No people in your contacts yet.' : 'No doctors or businesses yet.'}</p>`;
+  // Those who passed away come after the living (Jen, Dec 3).
   const gone = (r) => (r.data.kind === 'person' && groupOfK(io, r.id, r.data).is === 'passed' ? 1 : 0);
-  for (const g of rest) g.list = [...g.list.filter((r) => !gone(r)), ...g.list.filter(gone)];
-  return famHtml + rest.map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(families.length && g.kind === 'person' ? 'Other people' : g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
+  if (mode === 'person') return [...list.filter((r) => !gone(r)), ...list.filter(gone)].map((r) => rowK(io, r)).join('');
+  return contacts.groupContacts(list).map((g) => `<p class="label" style="margin:0.6rem 0 0">${escK(g.label)}</p>` + g.list.map((r) => rowK(io, r)).join('')).join('');
 }
-function contactsK(io) {
-  const n = io.contacts().length;
+function contactsK(io, mode = 'person') {
+  io.st.contactsMode = mode;
+  const n = io.contacts().filter((r) => inModeK(mode, r)).length;
+  const add = mode === 'person' ? `<button class="btn main" data-act="newContact" data-k="person">${icon('plus', 24)} Add a person</button>`
+    : mode === 'biz' ? `<button class="btn main" data-act="newContact" data-k="biz">${icon('plus', 24)} Add a doctor or business</button>`
+    : `<button class="btn main" data-act="famNew">${icon('plus', 24)} Make a family</button>`;
   return `<main class="screen">
-    ${n > 6 ? `<input id="csearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escK(io.st.contactSearch || '')}" autocomplete="off">` : ''}
-    <div class="stack" id="clist">${contactListK(io)}</div>
-    ${!io.canEdit() ? `<p class="small muted">${escK(io.viewOnly)}</p>` : `<button class="btn main" data-act="newContact">${icon('plus', 24)} Add a contact</button>
-    <button class="btn2" data-act="famNew">${icon('plus', 22)} Make a family</button>`}
+    ${mode !== 'fam' && n > 6 ? `<input id="csearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escK(io.st.contactSearch || '')}" autocomplete="off">` : ''}
+    <div class="stack" id="clist">${contactListK(io, mode)}</div>
+    ${!io.canEdit() ? `<p class="small muted">${escK(io.viewOnly)}</p>` : add}
   </main>`;
 }
 
@@ -12435,13 +12614,27 @@ function contactK(io) {
 }
 
 // ---------- the contact form ----------
+// A new Person: "Is this someone already here?" as she types their name (People, Jen, Dec 4).
+function contactDupK(io) {
+  const c = io.st.cdraft;
+  // Not when it's for someone already here (+ Add a phone number on their page in People).
+  if (!c || c.id || c.forPerson || c.kind !== 'person' || !io.choices) return '';
+  const matches = kpeople.likelyPeople(io.choices(), kpeople.joinName(c.first, c.last));
+  if (!matches.length) return '';
+  return `<span class="muted small">Is this someone already here?</span><div class="chips">${matches.slice(0, 4).map((x) => `<button class="chip" data-act="cDup" data-id="${escK(x.id)}">${x.contact ? icon('phone', 18) + ' ' : ''}${escK(x.name)}</button>`).join('')}</div>`;
+}
 // st.cdraft: the contact's fields, plus id, ownSpecialty, ownRelation, family (a family id or '').
 const contactFormTitleK = (io) => (io.st.cdraft?.id ? 'Change contact' : 'Add a contact');
+// kind 'biz': a doctor first, with no Person to pick. A Person's name is First, Last and Also called,
+// from their person (or split from the contact's name).
 function newDraftK(io, kind, r = null) {
+  const only = kind === 'person' ? 'person' : kind === 'biz' ? 'biz' : '';
+  if (kind === 'biz') kind = 'doctor';
   const base = contacts.emptyContact(kind);
-  if (!r) return { ...base, relation: '', kidAdult: '', id: null, family: '' };
-  const f = fam.familyOf(io.families(), r.id);
-  return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), id: r.id, family: f ? f.id : '' };
+  if (!r) return { ...base, relation: '', kidAdult: '', first: '', last: '', also: '', id: null, family: '', only };
+  const f = fam.familyOf(io.families(), r.id), p = io.personOf?.(r.id), sp = kpeople.splitPersonName(r.data.name);
+  const names = p && 'first' in p.data ? { first: p.data.first, last: p.data.last, also: kpeople.alsoText(p.data.also) } : { first: sp.first, last: sp.last, also: '' };
+  return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), ...names, id: r.id, family: f ? f.id : '', only: '' };
 }
 function personFieldsK(io, c) {
   const inList = fam.RELATIONS.includes(c.relation), own = c.ownRelation || (c.relation && !inList);
@@ -12462,7 +12655,8 @@ function personFieldsK(io, c) {
 function contactFormK(io) {
   const c = io.st.cdraft;
   if (!c) return '<main class="screen"></main>';
-  const kinds = contacts.CONTACT_KINDS.map((k) => `<button class="chip" data-act="cKind" data-k="${k.id}" aria-pressed="${c.kind === k.id}">${escK(k.label)}</button>`).join('');
+  // From Business and medical contacts, no Person; from Personal contacts, no question (People, Jen, Dec 4).
+  const kinds = contacts.CONTACT_KINDS.filter((k) => c.only !== 'biz' || k.id !== 'person').map((k) => `<button class="chip" data-act="cKind" data-k="${k.id}" aria-pressed="${c.kind === k.id}">${escK(k.label)}</button>`).join('');
   const inList = contacts.SPECIALTIES.includes(c.specialty);
   const own = c.ownSpecialty || (c.specialty && !inList);
   const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${escK(x)}</option>`).join('');
@@ -12473,8 +12667,13 @@ function contactFormK(io) {
       <input class="input" data-cf="portals.${i}.url" value="${escK(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
       <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
   return `<main class="screen">
-    ${c.id ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
-    ${field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
+    ${c.id || c.only === 'person' ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
+    ${c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
+    ${field('last', 'Last name (optional)', c.last ?? '', 'maxlength="60" placeholder="For example Carter"')}
+    <div id="cDup" class="stack">${contactDupK(io)}</div>
+    <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-cf="also" value="${escK(c.also ?? '')}" autocomplete="off" placeholder="For example Annie">
+      <span class="muted small">Other names you call them, with commas. Find someone finds them by these too.</span></label>`
+      : field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
     ${c.kind === 'person' ? personFieldsK(io, c) : ''}
     ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
       ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
@@ -12497,12 +12696,17 @@ function contactFormK(io) {
   </main>`;
 }
 // The draft, ready for contacts.tidy: { draft, family }. A person keeps relation and kidAdult.
+// names: a Person's { first, last, also } for their person (People, Jen, Dec 4), or null.
 function draftForSaveK(d) {
-  const { id, ownSpecialty, ownRelation, family, ...draft } = d;
+  const { id, ownSpecialty, ownRelation, family, only, first, last, also, ...draft } = d;
   if (ownSpecialty && !String(draft.specialty || '').trim()) draft.specialty = 'Other';
-  if (draft.kind === 'person') { draft.relation = fam.cleanRelation(draft.relation); draft.kidAdult = fam.cleanKidAdult(draft.kidAdult); }
-  else { delete draft.relation; delete draft.kidAdult; }
-  return { id, draft, family: draft.kind === 'person' ? family || '' : '' };
+  let names = null;
+  if (draft.kind === 'person') {
+    draft.relation = fam.cleanRelation(draft.relation); draft.kidAdult = fam.cleanKidAdult(draft.kidAdult);
+    const f = String(first ?? '').trim(), l = String(last ?? '').trim();
+    if (first !== undefined) { draft.name = kpeople.joinName(f || l, f ? l : ''); names = { first: f || l, last: f ? l : '', also: kpeople.alsoList(also) }; }
+  } else { delete draft.relation; delete draft.kidAdult; }
+  return { id, draft, family: draft.kind === 'person' ? family || '' : '', names };
 }
 // After a contact is saved: put them in the family picked on the form (and out of any other).
 async function setFamilyK(io, contactId, famId) {
@@ -12519,6 +12723,13 @@ async function dropFromFamilyK(io, contactId) {
   const before = f.data;
   await io.saveFamily(f.id, { ...before, members: before.members.filter((m) => m !== contactId) });
   return async () => { const now = io.families().find((x) => x.id === f.id); if (now) await setFamilyK(io, contactId, f.id); };
+}
+// Who is it? changed on a new contact: a Person's name moves into First and Last, and back (People, Jen, Dec 4).
+function kindChangeK(d, k) {
+  if (k === 'person' && d.kind !== 'person' && !d.first && !d.last && d.name) Object.assign(d, kpeople.splitPersonName(d.name));
+  if (k !== 'person' && d.kind === 'person' && (d.first || d.last)) d.name = kpeople.joinName(d.first, d.last);
+  d.kind = k;
+  if (k !== 'doctor') { d.specialty = ''; d.ownSpecialty = false; }
 }
 // Typing or picking in the contact form ("address.city", "portals.0.url", relationPick and so on).
 function setDraftFieldK(io, path, value) {
@@ -12537,7 +12748,7 @@ const familyByK = (io, id) => io.families().find((f) => f.id === id) || null;
 const familyTitleK = (io) => familyByK(io, io.st.famId)?.data.name || 'Family';
 function familyK(io) {
   const f = familyByK(io, io.st.famId);
-  if (!f) return `<main class="screen"><section class="card"><p>This family isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
+  if (!f) return `<main class="screen"><section class="card"><p>This family isn't here any more.</p></section><button class="btn2" data-act="go" data-to="families">Back</button></main>`;
   const all = io.contacts(), today = io.today(), people = fam.membersOf(f, all, io.birthdays(), today);
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escK(fam.countsText(fam.familyCounts(f, all, io.birthdays(), today)))}</strong></p>
@@ -12581,7 +12792,7 @@ async function contactViewAct(act, ds, io) {
     case 'contactFold': s.contactOpen = s.contactOpen === ds.id ? null : ds.id; return io.render();
     case 'famFold': { const o = s.famsOpen || []; s.famsOpen = o.includes(ds.id) ? o.filter((x) => x !== ds.id) : [...o, ds.id]; return io.render(); }
     case 'famOpen': s.famId = ds.id; return io.go('family');
-    case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'contacts' }; s.famMsg = ''; return io.go('familyEdit');
+    case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'families' }; s.famMsg = ''; return io.go('familyEdit');
     case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }
     case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : [...d.members, ds.id]; return io.render(); }
     case 'famNewOne': s.famDraft.newOne = { name: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newName"]')?.focus();
@@ -12601,11 +12812,11 @@ async function contactViewAct(act, ds, io) {
       s.famDraft = null; s.famMsg = ''; s.famId = id;
       io.toast(d.id ? 'Saved.' : `Made ${data.name}.`); return io.go('family');
     }
-    case 'famCancel': { const back = s.famDraft?.back || 'contacts'; s.famDraft = null; s.famMsg = ''; return io.go(back); }
+    case 'famCancel': { const back = s.famDraft?.back || 'families'; s.famDraft = null; s.famMsg = ''; return io.go(back); }
     case 'famRemove': {
       const f = familyByK(io, s.famId); if (!f) return;
       await io.removeFamily(f.id);
-      io.go('contacts');
+      io.go('families');
       // Its people stay in Contacts as they are.
       return io.undo(`Removed ${f.data.name}. Its people are still in your contacts.`, async () => { await io.saveFamily(f.id, f.data); });
     }
@@ -12615,12 +12826,17 @@ async function contactViewAct(act, ds, io) {
 // Typing: the search box, the contact form and the family form. True if it was one.
 function contactViewInput(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
-  if (t.id === 'csearch') { s.contactSearch = t.value; const list = globalThis.document?.getElementById('clist'); if (list) list.innerHTML = contactListK(io); return true; }
+  if (t.id === 'csearch') { s.contactSearch = t.value; const list = globalThis.document?.getElementById('clist'); if (list) list.innerHTML = contactListK(io, s.contactsMode); return true; }
   if (ds.famf && s.famDraft) {
     if (ds.famf === 'newName' || ds.famf === 'newRelation') { s.famDraft.newOne[ds.famf === 'newName' ? 'name' : 'relation'] = t.value; return true; }
     s.famDraft[ds.famf] = t.value; return true;
   }
-  if (ds.cf && s.cdraft && t.tagName !== 'SELECT' && t.type !== 'checkbox') { setDraftFieldK(io, ds.cf, t.value); return true; }
+  if (ds.cf && s.cdraft && t.tagName !== 'SELECT' && t.type !== 'checkbox') {
+    setDraftFieldK(io, ds.cf, t.value);
+    // A new Person's name: "Is this someone already here?" under it, redrawn on its own.
+    if (ds.cf === 'first' || ds.cf === 'last') { const box = globalThis.document?.getElementById('cDup'); if (box) box.innerHTML = contactDupK(io); }
+    return true;
+  }
   return false;
 }
 // Picking in the contact form (dropdowns and the text-messages box). True if it was one.
@@ -12827,6 +13043,190 @@ function msForB(mx, contactId) {
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).some((id) => id === pid || id === contactId) : r.data.contactId === contactId));
   return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
 }
+// A person's milestones on their page in People (Jen, Dec 4): their birthday, the day to remember them, their anniversaries.
+function msForPersonB(mx, personId) {
+  const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).includes(personId) : r.data.personId === personId));
+  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+}
+
+
+// ---- js/screens/peopleview.js ----
+const pcore = { splitPersonName, joinName, alsoList, alsoText, pName, personRecord, withName, personStored, contactStored, bdayStored, linkPeople, cleanPerson, personForContactId, personForBdayId, personOfContact, personContact, personName, personIdFor, likelyPeople, linkContacts, linkBdays, personChoices, planPeople, mergeOrder, planMerge, planDeletePerson };
+const pfam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, diedOf, ageGroup, ageGroupText, groupOf, personLine, familyOf, familyNameOf, familiesAZ, membersOf, familyCounts, countsText, headsOfCounts, headsText, cleanFamily, takeOutOfOthers, memberChoices, KID_SHARES, cleanKidShare, splitByPeople, peopleSplitText };
+// People (docs/PEOPLE-PLAN.md, session P1, Jen, Dec 4): the People tile's page, All people, a
+// person's page, a person's form (names, Also called, Relationship to you, Kid or adult), Same person
+// as…, and "Is this someone already here?". Shared word for word by the app (screens/people.js) and
+// the prototype (prototype/proto.js), so the two can't drift.
+// The prototype builds this file in (prototype/build.mjs), so names here must not clash.
+//
+// io, what these draw from (the app and the prototype each make one):
+//   io.st  io.people() [{ id, data }]  io.contacts() (with each person's relationship, people.linkContacts)
+//   io.bdays() (with contactId, people.linkBdays)  io.annivs()  io.families()  io.today()  io.canEdit()  io.viewOnly
+//   io.goAttr(screen) → a button's attributes to open a screen    io.contactAttr(contact) → to open a contact
+//   io.cardHtml(contact, opts) → the contact's card (Call, Text …; contactview.contactCardK's opts)      io.milestonesHtml(personId) → rows
+
+const escPv = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const personPv = (io, id) => io.people().find((p) => p.id === id) || null;
+const contactOfPv = (io, p) => pcore.personContact(p, io.contacts());
+const personNamePv = (io, id) => pcore.personName(io.people(), io.contacts(), id);
+// Everyone she can pick or find: people, and Person contacts with no person yet ([{ id, name, contact, also }]).
+const choicesPv = (io, skip = []) => pcore.personChoices(io.people(), io.contacts(), skip);
+const bdayOfPv = (io, p) => io.bdays().find((b) => b.data.personId === p.id) || null;
+const annivsOfPv = (io, id) => io.annivs().filter((a) => (a.data.people || []).includes(id));
+// Kid or adult on a day, from their birthday or the choice: as on a contact (core/families.js).
+const groupPv = (io, p) => { const b = bdayOfPv(io, p); return pfam.ageGroup(p.data, b?.data.date || '', io.today(), b?.data.died || ''); };
+
+// ---------- the People tile's page ----------
+function peopleHubPv(io) {
+  const cs = io.contacts(), mine = cs.filter((c) => c.data.kind === 'person').length, biz = cs.length - mine;
+  const nb = io.bdays().length, na = io.annivs().length, nf = io.families().length, np = choicesPv(io).length;
+  const tile = (to, ic, title, tint, small) => `<button class="tile ${tint}" ${io.goAttr(to)}>${icon(ic, 34)}${escPv(title)}<span class="small" style="font-weight:400">${escPv(small)}</span></button>`;
+  return `<main class="screen">
+    <div class="tiles">
+      ${tile('contacts', 'phone', 'Personal contacts', 't-teal', plural(mine, 'person', 'people'))}${tile('bizContacts', 'heart', 'Business and medical contacts', 't-green', plural(biz, 'contact', 'contacts'))}
+      ${tile('birthdays', 'gift', 'Birthdays and milestones', 't-yellow', [plural(nb, 'birthday', 'birthdays'), na ? plural(na, 'anniversary', 'anniversaries') : ''].filter(Boolean).join(' · '))}${tile('families', 'home', 'Family links', 't-purple', plural(nf, 'family', 'families'))}
+      ${tile('allPeople', 'list', 'All people', 't-teal', plural(np, 'person', 'people'))}
+    </div>
+  </main>`;
+}
+
+// ---------- All people ----------
+// The line under a name: "Daughter · In your contacts · Birthday 12/09 · 1 anniversary", or In loving memory.
+function personLinePv(io, x) {
+  const p = personPv(io, x.id);
+  if (!p) return 'In your contacts';
+  const g = groupPv(io, p), b = bdayOfPv(io, p), n = annivsOfPv(io, p.id).length;
+  if (g.is === 'passed') return ['In loving memory', pfam.cleanRelation(p.data.relation)].filter(Boolean).join(' · ');
+  return [pfam.cleanRelation(p.data.relation), x.contact ? 'In your contacts' : '', b ? `Birthday ${mdy(b.data.date).slice(0, 5)}` : '', n ? plural(n, 'anniversary', 'anniversaries') : ''].filter(Boolean).join(' · ');
+}
+const passedPv = (io, x) => { const p = personPv(io, x.id); return p ? groupPv(io, p).is === 'passed' : false; };
+// The list under Find someone, redrawn on its own as she types (#pplist).
+function allRowsPv(io, search) {
+  const all = choicesPv(io), q = String(search || '').trim().toLowerCase();
+  const list = all.filter((x) => !q || [x.name, ...(x.also || [])].some((n) => n.toLowerCase().includes(q)));
+  if (!list.length) return `<section class="card"><p class="muted" style="margin:0">${all.length ? 'No one by that name.' : 'No one here yet. Add someone, or add a birthday or an anniversary.'}</p></section>`;
+  const sorted = [...list.filter((x) => !passedPv(io, x)), ...list.filter((x) => passedPv(io, x))];
+  const row = (x) => {
+    const p = personPv(io, x.id), open = p ? `data-act="personOpen" data-id="${escPv(x.id)}"` : io.contactAttr(io.contacts().find((c) => c.id === x.id));
+    return `<button class="evrow" ${open}><span class="what">${x.contact ? icon('phone', 18) + ' ' : ''}${escPv(x.name)}<div class="muted small" style="font-weight:400">${escPv(personLinePv(io, x))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+  };
+  return `<section class="card">${sorted.map(row).join('')}</section>`;
+}
+function allPeoplePv(io) {
+  const n = choicesPv(io).length;
+  return `<main class="screen">
+    ${n ? `<input id="ppSearch" class="input" type="search" placeholder="Find someone" aria-label="Find someone" value="${escPv(io.st.ppSearch || '')}" autocomplete="off">` : ''}
+    <div id="pplist">${allRowsPv(io, io.st.ppSearch)}</div>
+    ${io.canEdit() ? `<button class="btn main" data-act="personNew">${icon('plus', 24)} Add a person</button>` : `<p class="small muted">${escPv(io.viewOnly)}</p>`}
+  </main>`;
+}
+
+// ---------- a person's page ----------
+const personTitlePv = (io) => personNamePv(io, io.st.personId) || 'Person';
+function personPagePv(io) {
+  const p = personPv(io, io.st.personId);
+  if (!p) return `<main class="screen"><section class="card"><p>This person isn't here any more.</p></section><button class="btn2" ${io.goAttr('allPeople')}>Back</button></main>`;
+  const c = contactOfPv(io, p), name = personNamePv(io, p.id), g = groupPv(io, p), b = bdayOfPv(io, p), rows = io.milestonesHtml(p.id);
+  const line = pfam.personLine(p.data, g), also = p.data.also || [];
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escPv(line)}</strong></p>
+      ${also.length ? `<p class="muted" style="margin:0">Also called ${escPv(also.join(', '))}</p>` : ''}</section>
+    ${c ? `${io.cardHtml(c, { noLine: true })}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
+      : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
+    <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
+      ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
+      ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
+    ${io.canEdit() ? `<button class="btn2" data-act="personChange">Change</button><button class="btn2" data-act="personMerge">Same person as…</button>${c ? '' : '<button class="btn2" data-act="personDelete">Delete</button>'}` : ''}
+    <button class="btn2" ${io.goAttr(io.st.personBack || 'allPeople')}>Back</button>
+  </main>`;
+}
+
+// ---------- "Is this someone already here?" ----------
+// Under a new name as she types: a chip for each close match (act: what a tap does).
+function dupPv(matches, act) {
+  if (!matches.length) return '';
+  return `<span class="muted small">Is this someone already here?</span><div class="chips">${matches.slice(0, 4).map((x) => `<button class="chip" data-act="${escPv(act)}" data-id="${escPv(x.id)}">${x.contact ? icon('phone', 18) + ' ' : ''}${escPv(x.name)}</button>`).join('')}</div>`;
+}
+
+// ---------- a person's form ----------
+// st.pdraft: { id (null for new), first, last, also (text), relation, ownRelation, kidAdult }
+const personFormTitlePv = (io) => (io.st.pdraft?.id ? 'Change' : 'Add a person');
+const personDupPv = (io) => (io.st.pdraft?.id ? '' : dupPv(pcore.likelyPeople(choicesPv(io), pcore.joinName(io.st.pdraft?.first, io.st.pdraft?.last)), 'personDup'));
+// Relationship to you and Kid or adult (Jen, Dec 4; as on the contact form).
+function relationPv(io, d, p) {
+  const inList = pfam.RELATIONS.includes(d.relation), own = d.ownRelation || (d.relation && !inList);
+  const opts = `<option value="">None</option>${pfam.RELATIONS.map((x) => `<option ${!own && x === d.relation ? 'selected' : ''}>${escPv(x)}</option>`).join('')}<option value="+" ${own ? 'selected' : ''}>In your own words</option>`;
+  const g = p ? groupPv(io, p) : { from: '' }, chip = (v, l) => `<button class="chip" data-act="pKidAdult" data-v="${v}" aria-pressed="${d.kidAdult === v}">${l}</button>`;
+  return `<section class="card stack">
+      <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-pf="relationPick">${opts}</select></label>
+      ${own ? `<label class="stack"><span class="label">In your own words</span><input class="input" data-pf="relation" value="${escPv(d.relation)}" placeholder="For example Goddaughter" maxlength="40" autocomplete="off"></label>` : ''}
+      <span class="label">Kid or adult?</span>
+      ${g.from === 'passed' ? `<p style="margin:0">In loving memory${g.age != null ? `. Lived to ${g.age}` : ''}, from Birthdays.</p>`
+        : g.from === 'birthday' ? `<p style="margin:0">${escPv(pfam.ageGroupText(g))}, from their birthday.</p>`
+        : `<div class="chips">${chip('kid', 'Kid')}${chip('adult', 'Adult')}</div><span class="muted small">A birthday in Birthdays works it out instead: under ${pfam.KID_AGE} is a kid.</span>`}
+    </section>`;
+}
+function personFormPv(io) {
+  const d = io.st.pdraft;
+  if (!d) return '<main class="screen"></main>';
+  const p = d.id ? personPv(io, d.id) : null;
+  const field = (f, label, v, attrs) => `<label class="stack"><span class="label">${label}</span><input class="input" data-pf="${f}" value="${escPv(v)}" autocomplete="off" ${attrs}></label>`;
+  return `<main class="screen">
+    ${field('first', 'First name, or what you call them', d.first, 'maxlength="60" placeholder="For example Robert, or Aunt Ruth"')}
+    ${field('last', 'Last name (optional)', d.last, 'maxlength="60" placeholder="For example Smith"')}
+    <div id="ppDup" class="stack">${personDupPv(io)}</div>
+    <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-pf="also" value="${escPv(d.also)}" autocomplete="off" placeholder="For example Bobby, Bob">
+      <span class="muted small">Other names you call them, with commas. Find someone finds them by these too.</span></label>
+    ${relationPv(io, d, p)}
+    ${io.st.pmsg ? `<p class="bad">${escPv(io.st.pmsg)}</p>` : ''}
+    <button class="btn main" data-act="personSave">Save</button>
+    <button class="btn2" data-act="personCancel">Cancel</button>
+  </main>`;
+}
+// The form's fields for someone (or blank).
+function personDraftPv(p, back) {
+  const d = p?.data || {}, rel = pfam.cleanRelation(d.relation);
+  return { id: p?.id || null, first: d.first ?? d.name ?? '', last: d.last || '', also: pcore.alsoText(d.also), relation: rel, ownRelation: !!rel && !pfam.RELATIONS.includes(rel), kidAdult: d.kidAdult || '', back };
+}
+// Typing or picking on the form. True when it was one.
+function personFieldPv(io, f, v) {
+  const d = io.st.pdraft;
+  if (!d || !f) return false;
+  if (f === 'relationPick') { d.ownRelation = v === '+'; d.relation = v === '+' ? '' : v; return true; }
+  d[f] = v;
+  return true;
+}
+
+// ---------- Same person as… ----------
+// st.merge: { id: whose page she started on, other: the one picked, keepBday }; plan from people.planMerge.
+function mergePv(io, plan) {
+  const m = io.st.merge, name = personNamePv(io, m.id);
+  const others = choicesPv(io, [m.id]).filter((x) => personPv(io, x.id));
+  const close = pcore.likelyPeople(others, name).filter((x) => x.id !== m.other);
+  const pick = m.other ? others.find((x) => x.id === m.other) : null;
+  let summary = '';
+  if (pick && plan) {
+    if (plan.error) summary = `<p class="bad">${escPv(plan.error)}</p>`;
+    else {
+      const keepName = personNamePv(io, plan.keep), goneName = personNamePv(io, plan.gone);
+      const both = io.bdays().filter((b) => [plan.keep, plan.gone].includes(b.data.personId));
+      summary = `<section class="card stack"><p style="margin:0"><strong>${escPv(keepName)}</strong> stays. ${escPv(goneName)} goes into Also called, and their birthday and anniversaries move to ${escPv(keepName)}.</p>
+        ${both.length > 1 ? `<span class="label">Both have a birthday. Which one is right?</span><div class="chips">${both.map((b) => `<button class="chip" data-act="mergeBday" data-id="${escPv(b.id)}" aria-pressed="${m.keepBday === b.id}">${escPv(mdy(b.data.date))}</button>`).join('')}</div>` : ''}</section>
+        ${plan.needBday ? '' : '<button class="btn main" data-act="mergeSave">Make them one person</button>'}`;
+    }
+  }
+  return `<main class="screen">
+    <p style="margin:0">Is ${escPv(name)} someone who's here twice? Pick the other one, and the two become one person.</p>
+    ${close.length ? dupPv(close, 'mergePick') : ''}
+    <select id="mergeOther" class="input" aria-label="The other one"><option value="">${pick ? escPv(pick.name) : 'Pick someone…'}</option>${others.filter((x) => x.id !== m.other).map((x) => `<option value="${escPv(x.id)}">${escPv(x.name)}</option>`).join('')}</select>
+    ${summary}
+    <button class="btn2" data-act="mergeCancel">Cancel</button>
+  </main>`;
+}
+const mergeDonePv = (io, plan) => `${personNamePv(io, plan.keep)} is one person now.`;
+const personDeletedPv = (name) => `Deleted ${name}, with their birthday.`;
+const personSavedPv = (name, isNew) => (isNew ? `${name} is in People.` : 'Saved.');
 
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
@@ -13592,11 +13992,11 @@ function tidyPeopleP() {
   st.people ||= [];
   const plan = planPeople({ contacts: cRecsP(), bdays: bdRecs(), annivs: anRecs(), people: st.people });
   for (const p of plan.people) { const i = st.people.findIndex((x) => x.id === p.id); if (i >= 0) st.people[i] = p; else st.people.push(p); }
-  for (const b of plan.bdays) st.birthdays[Number(b.id)] = b.data;
+  for (const b of plan.bdays) st.birthdays[Number(b.id)] = b.data; // no name of its own: it's its person's (one place, Jen, Dec 4)
   for (const a of plan.annivs) st.anniversaries[Number(a.id)] = a.data;
 }
 const personP = (id) => (st.people || []).find((p) => p.id === id) || null;
-const putPersonP = (id, data) => { st.people = [...st.people.filter((p) => p.id !== id), { id, data }]; };
+const putPersonP = (id, data) => { const r = { id, data: personStored(data) }; st.people = st.people.some((p) => p.id === id) ? st.people.map((p) => (p.id === id ? r : p)) : [...st.people, r]; };
 // A pick on a form, as a person id (a contact with no person yet gets one now).
 function personForP(id) {
   if (id === 'me') return id;
@@ -14024,7 +14424,7 @@ const feastIo = {
     return id;
   },
   async remove(table, id) { st[feastTable[table]] = st[feastTable[table]].filter((x) => x.id !== id); },
-  async addPerson(name) { if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: '', canText: true, uses: 0 }; return 'c:' + name; },
+  async addPerson(name) { if (!CONTACTS[name]) { CONTACTS[name] = { kind: 'Family', sub: '', phone: '', canText: true, uses: 0 }; putPersonP(personForContactId('c:' + name), personRecord(name, 'c:' + name)); } return 'c:' + name; }, // a person too (one place, Jen, Dec 4)
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   today: () => tToday(), canEdit: () => true,
   openDay: (iso) => { st.sel = iso; st.calMonth = iso.slice(0, 7); st.calView = 'month'; go('calendar'); },
@@ -16503,8 +16903,8 @@ S.reading = () => {
 // Everything as tiles, the most used first. Settings is last.
 S.more = () => shell('More', 'grid', `<main class="screen">
   <div class="tiles">
-    ${[['work', 'briefcase', 'Work', 't-teal'], ['money', 'money', 'Money', 't-green'], ['food', 'cart', 'Food', 't-yellow'], ['contacts', 'phone', 'Contacts', 't-teal'],
-      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['birthdays', 'gift', 'Birthdays and milestones', 't-yellow'], ['coll', 'box', 'My Collection', 't-green']]
+    ${[['work', 'briefcase', 'Work', 't-teal'], ['money', 'money', 'Money', 't-green'], ['food', 'cart', 'Food', 't-yellow'], ['people', 'phone', 'People', 't-teal'],
+      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['coll', 'box', 'My Collection', 't-green']]
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
     <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
@@ -16514,7 +16914,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
 </main>`);
 
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
-S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn), st.msSearch), 'more');
+S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn), st.msSearch), 'people');
 // An anniversary's page: when, which one, who, and gifts for them.
 S.anniv = () => {
   const a = st.anniversaries[st.annivI]; if (!a) return S.birthdays();
@@ -17098,19 +17498,106 @@ function cRecP(n, c) {
 const cRecsP = () => Object.entries(CONTACTS).map(([n, c]) => cRecP(n, c));
 // Birthdays with the contact each one is, through its person (Families, the Feast, Contacts read these).
 const bdayRecsP = () => linkBdays(bdRecs(), st.people);
+// A Person's name, Relationship to you and Kid or adult are their person's (one place, Jen, Dec 4).
+const cLinkedP = () => linkContacts(cRecsP(), st.people || []);
 const contactIoP = {
-  st, contacts: cRecsP, milestonesHtml: (id) => msForB(mxP(), id), families: () => st.families, birthdays: bdayRecsP, today: () => TODAY, canEdit: () => true, viewOnly: '',
+  st, contacts: cLinkedP, personOf: (cid) => personOfContact(st.people, cid), choices: () => personChoices(st.people, cLinkedP()), milestonesHtml: (id) => msForB(mxP(), id), families: () => st.families, birthdays: bdayRecsP, today: () => TODAY, canEdit: () => true, viewOnly: '',
   comingHtml: (id) => st.events.filter((e) => 'c:' + e.who === id && e.date >= TODAY).sort((a, b) => a.date.localeCompare(b.date)).map((e) => `<button class="evrow" data-go="calendar" data-sel="${e.date}"><span class="when">${esc(dayName(e.date))}<br>${esc(t12(e.time))}</span><span class="what">${esc(e.reason)}</span><span class="chev">${icon('chevron')}</span></button>`).join(''),
   async saveFamily(id, data) { id = id || 'fam' + Date.now() + Math.random().toString(36).slice(2, 5); const r = st.families.find((f) => f.id === id); if (r) r.data = data; else st.families.push({ id, data }); return id; },
   async removeFamily(id) { st.families = st.families.filter((f) => f.id !== id); },
-  async addPerson(c) { CONTACTS[c.name] = { kind: 'Family', sub: '', relation: c.relation || '', kidAdult: c.kidAdult || '', phone: c.phone || '', canText: !!c.canText, uses: 0 }; return 'c:' + c.name; },
+  async addPerson(c) { CONTACTS[c.name] = { kind: 'Family', sub: '', phone: c.phone || '', canText: !!c.canText, uses: 0 }; putPersonP(personForContactId('c:' + c.name), personRecord(c.name, 'c:' + c.name, c)); return 'c:' + c.name; }, // a person too (one place, Jen, Dec 4)
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, async () => { await fn(); render(); }); render(); },
 };
-S.contacts = () => shell('Contacts', 'phone', contactsK(contactIoP), 'more');
-S.contact = () => shell(st.who, 'phone', contactK({ ...contactIoP, st: Object.assign(st, { contactId: 'c:' + st.who }) }), 'contacts');
+// The three contact lists on People (Jen, Dec 4).
+S.contacts = () => shell(CONTACT_MODES.person, 'phone', contactsK(contactIoP, 'person'), 'people');
+S.bizContacts = () => shell(CONTACT_MODES.biz, 'heart', contactsK(contactIoP, 'biz'), 'people');
+S.families = () => shell(CONTACT_MODES.fam, 'home', contactsK(contactIoP, 'fam'), 'people');
+const cListOfP = (n) => (CONTACTS[n] && kindOfCP(n, CONTACTS[n]) !== 'person' ? 'bizContacts' : 'contacts');
+S.contact = () => shell(st.who, 'phone', contactK({ ...contactIoP, st: Object.assign(st, { contactId: 'c:' + st.who }) }), st.contactBackP || cListOfP(st.who));
 S.contactEdit = () => shell(contactFormTitleK(contactIoP), 'phone', contactFormK(contactIoP), null);
-S.family = () => shell(familyTitleK(contactIoP), 'home', familyK(contactIoP), 'contacts');
+S.family = () => shell(familyTitleK(contactIoP), 'home', familyK(contactIoP), 'families');
 S.familyEdit = () => shell(familyFormTitleK(contactIoP), 'home', familyFormK(contactIoP), null);
+
+// ---------- People (docs/PEOPLE-PLAN.md, P1, Jen, Dec 4): the app's own screens (screens/peopleview.js) ----------
+const peopleIoP = {
+  st, people: () => linkPeople(st.people || []), contacts: cLinkedP, bdays: () => bdayRecsP(), annivs: anRecs, families: () => st.families, today: () => TODAY, canEdit: () => true, viewOnly: '',
+  goAttr: (to) => `data-go="${esc(to)}"`, contactAttr: (c) => `data-act="openContact" data-who="${esc(c?.data.name || '')}"`,
+  cardHtml: (c, opts) => contactCardK(contactIoP, c, opts), milestonesHtml: (pid) => msForPersonB(mxP(), pid),
+};
+const mergePlanP = () => (st.merge?.other ? planMerge({ people: peopleIoP.people(), contacts: cLinkedP(), bdays: bdayRecsP(), annivs: anRecs() }, st.merge.id, st.merge.other, st.merge.keepBday) : null);
+S.people = () => shell('People', 'phone', peopleHubPv(peopleIoP), 'more');
+S.allPeople = () => shell('All people', 'list', allPeoplePv(peopleIoP), 'people');
+S.person = () => shell(personTitlePv(peopleIoP), 'phone', personPagePv(peopleIoP), st.personBack || 'allPeople');
+S.personEdit = () => shell(personFormTitlePv(peopleIoP), 'phone', personFormPv(peopleIoP), null);
+S.personMerge = () => shell('Same person as…', 'phone', mergePv(peopleIoP, mergePlanP()), 'person');
+const openPersonP = (id, back) => { st.personId = id; if (back) st.personBack = back; go('person'); };
+// A person's name changed: here their contact is kept by name, so it takes the new one.
+function renameContactP(cid, name) {
+  const old = String(cid || '').slice(2);
+  if (!CONTACTS[old] || old === name || !name) return;
+  CONTACTS[name] = CONTACTS[old]; delete CONTACTS[old];
+  const nid = 'c:' + name;
+  for (const f of st.families) f.data.members = f.data.members.map((m) => (m === cid ? nid : m));
+  for (const p of st.people || []) if (p.data.contactId === cid) p.data = { ...p.data, contactId: nid };
+  if (st.who === old) st.who = name;
+}
+// Taps on People, as the app's (screens/people.js). True when it was one.
+function peopleTapP(act, d) {
+  switch (act) {
+    case 'personOpen': openPersonP(d.id, st.screen === 'person' ? st.personBack : st.screen === 'allPeople' ? 'allPeople' : st.screen); return true;
+    case 'personNew': st.pdraft = personDraftPv(null, 'allPeople'); st.pmsg = ''; go('personEdit'); return true;
+    case 'personChange': st.pdraft = personDraftPv(personP(st.personId), 'person'); st.pmsg = ''; go('personEdit'); return true;
+    case 'pKidAdult': { const x = st.pdraft; x.kidAdult = x.kidAdult === d.v ? '' : d.v; render(); return true; }
+    case 'personCancel': { const back = st.pdraft?.back || 'allPeople'; st.pdraft = null; go(back); return true; }
+    case 'personDup': st.pdraft = null; openPersonP(d.id, 'allPeople'); return true;
+    case 'cDup': { st.cdraft = null; if (personP(d.id)) openPersonP(d.id, 'contacts'); else { st.who = String(d.id).replace(/^c:/, ''); go('contact'); } return true; }
+    case 'personSave': {
+      const x = st.pdraft, { person, error } = cleanPerson(x);
+      if (error) { st.pmsg = error; render(); return true; }
+      const was = x.id ? personP(x.id) : null, id = x.id || newPersonIdP();
+      putPersonP(id, { ...(was?.data || {}), ...person, contactId: was?.data.contactId || null });
+      if (was?.data.contactId) renameContactP(was.data.contactId, pName(person));
+      st.pdraft = null; st.pmsg = '';
+      toast(personSavedPv(pName(person), !x.id));
+      openPersonP(id, x.id ? undefined : 'allPeople'); return true;
+    }
+    case 'personPhone': {
+      const p = personP(st.personId); if (!p) return true;
+      st.cdraft = { ...newDraftK(contactIoP, 'person'), first: p.data.first || '', last: p.data.last || '', also: alsoText(p.data.also), relation: p.data.relation || '', kidAdult: p.data.kidAdult || '', forPerson: p.id };
+      st.cfrom = 'person'; st.msg = ''; go('contactEdit'); return true;
+    }
+    case 'personBday': { st.bday = { ...newBdayP('person'), name: personName(st.people, cLinkedP(), st.personId), pick: st.personId }; st.cMsg = ''; go('bdayEdit'); return true; }
+    case 'personAnniv': st.anniv = { ...newAnnivP('person'), people: [st.personId] }; go('annivEdit'); return true;
+    case 'personDelete': {
+      const p = personP(st.personId); if (!p || personContact(p, cRecsP())) return true;
+      const plan = planDeletePerson({ bdays: bdRecs(), annivs: anRecs() }, p.id), name = personName(st.people, cLinkedP(), p.id);
+      const before = { people: [...st.people], birthdays: [...st.birthdays], anniversaries: st.anniversaries.map((a) => ({ ...a })) };
+      for (const a of plan.putAnnivs) st.anniversaries[Number(a.id)] = a.data;
+      st.birthdays = st.birthdays.filter((b, i) => !plan.removeBdays.includes(String(i)));
+      st.anniversaries = st.anniversaries.filter((a, i) => !plan.removeAnnivs.includes(String(i)));
+      st.people = st.people.filter((r) => r.id !== p.id);
+      undoBar(personDeletedPv(name), () => Object.assign(st, before));
+      go('allPeople'); return true;
+    }
+    case 'personMerge': st.merge = { id: st.personId, other: '', keepBday: '' }; go('personMerge'); return true;
+    case 'mergePick': Object.assign(st.merge, { other: d.id, keepBday: '' }); render(); return true;
+    case 'mergeBday': st.merge.keepBday = d.id; render(); return true;
+    case 'mergeCancel': st.merge = null; go('person'); return true;
+    case 'mergeSave': {
+      const plan = mergePlanP(); if (!plan || plan.error || plan.needBday) return true;
+      const before = { people: [...st.people], birthdays: [...st.birthdays], anniversaries: [...st.anniversaries] };
+      putPersonP(plan.person.id, plan.person.data);
+      for (const r of plan.putBdays) st.birthdays[Number(r.id)] = bdayStored(r.data, null);
+      for (const r of plan.putAnnivs) st.anniversaries[Number(r.id)] = r.data;
+      st.birthdays = st.birthdays.filter((b, i) => !plan.removeBdays.includes(String(i)));
+      st.people = st.people.filter((r) => !plan.removePeople.includes(r.id));
+      const text = mergeDonePv(peopleIoP, plan);
+      st.merge = null; undoBar(text, () => Object.assign(st, before));
+      openPersonP(plan.keep); return true;
+    }
+  }
+  return false;
+}
 
 // ---------- Settings (as on her phone) ----------
 S.settings = () => shell('Settings', 'gear', `<main class="screen">
@@ -17318,6 +17805,13 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.kf && st.kdraft && e.target.tagName !== 'SELECT') { st.kdraft[e.target.dataset.kf] = e.target.value; return; }
   if (e.target.id === 'myname') { st.name = e.target.value.trim(); return; }
   if (['bpOn', 'tcOn', 'tcCkOn', 'tMoveOn', 'texpOn', 'readDate', 'readTime'].includes(e.target.id)) { st[e.target.id] = e.target.value; return; }
+  // People: Find someone, and a person's form (as the app's screens/people.js).
+  if (e.target.id === 'ppSearch') { st.ppSearch = e.target.value; const el = document.getElementById('pplist'); if (el) el.innerHTML = allRowsPv(peopleIoP, e.target.value); return; }
+  if (e.target.dataset.pf && st.pdraft && e.target.tagName !== 'SELECT') {
+    personFieldPv(peopleIoP, e.target.dataset.pf, e.target.value);
+    if (['first', 'last'].includes(e.target.dataset.pf)) { const el = document.getElementById('ppDup'); if (el) el.innerHTML = personDupPv(peopleIoP); }
+    return;
+  }
   if (e.target.id === 'msSearch') { st.msSearch = e.target.value; const el = document.getElementById('mslist'); if (el) el.innerHTML = msRowsB(mxP(), st.msFilter, st.msSearch); return; }
   if (e.target.dataset.nf && st.anniv && e.target.type !== 'date') { st.anniv[e.target.dataset.nf] = e.target.value; return; }
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (e.target.dataset.yf === 'name') { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
@@ -17378,6 +17872,7 @@ root.addEventListener('click', (e) => {
   if (buyTapNames.includes(d.act)) { buyAct(d.act, d, buyIo); return; }
   if (wcTapNames.includes(d.act)) { wcAct(d.act, d, wcIoP); return; }
   if (collAct(d.act, d)) return;
+  if (peopleTapP(d.act, d)) return;
   switch (d.act) {
     case 'go': if (d.to === 'joinCode' || d.to === 'restoreSheet') return toast('In the app: bring Lifehack from your other phone with its code, or from your recovery sheet.');
       return go(d.to); // a shared screen's data-act="go" (collview.js)
@@ -17535,7 +18030,7 @@ root.addEventListener('click', (e) => {
       const NEW = '+new', { anniversary, error } = cleanAnniv({ ...x, people: [...x.people, ...(typed ? [NEW] : [])] }, TODAY);
       if (error) { x.msg = error; return render(); }
       // Someone new is a person of their own, not a contact.
-      if (typed) { const pid = newPersonIdP(); putPersonP(pid, { name: typed, contactId: null }); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
+      if (typed) { const pid = newPersonIdP(); putPersonP(pid, personRecord(typed)); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
       anniversary.people = anniversary.people.map(personForP);
       if (x.id != null) st.anniversaries[x.id] = anniversary; else st.anniversaries.push(anniversary);
       toast(annivSavedB(mxP(), anniversary));
@@ -17549,7 +18044,7 @@ root.addEventListener('click', (e) => {
     case 'bdayDiedOn': bKeep(); st.bday.diedOpen = true; return render();
     case 'bdayDiedOff': bKeep(); Object.assign(st.bday, { diedOpen: false, died: '' }); return render();
     case 'bdayRLead': bKeep(); st.bday.rememberRemind[d.k] = !st.bday.rememberRemind[d.k]; return render();
-    case 'bdayWho': { bKeep(); const x = st.bday; if (d.id === 'new') { x.newContact = true; x.pick = null; } else { x.newContact = false; x.pick = d.id || null; if (d.id && !x.name.trim()) x.name = personName(st.people, cRecsP(), d.id); } return render(); }
+    case 'bdayWho': { bKeep(); const x = st.bday; if (d.id === 'new') { x.newContact = true; x.pick = null; } else { x.newContact = false; x.pick = d.id || null; if (d.id) x.name = personName(st.people, cLinkedP(), d.id); } return render(); } // picking someone is their name (one place, Jen, Dec 4)
     case 'bLead': bKeep(); st.bday.remind[d.k] = !st.bday.remind[d.k]; return render();
     case 'bSave': case 'bSaveMore': {
       bKeep(); const x = st.bday, { birthday: rec, error } = cleanBirthday({ ...x, died: x.diedOpen ? x.died : '' }, TODAY);
@@ -17560,24 +18055,26 @@ root.addEventListener('click', (e) => {
         if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: x.phone || '', canText: true, uses: 0 };
         made = true;
         pid = own && !own.data.contactId ? own.id : personForContactId('c:' + name);
-        putPersonP(pid, { name, contactId: 'c:' + name });
+        putPersonP(pid, { ...(own && !own.data.contactId ? withName(own.data, name) : personRecord(name)), contactId: 'c:' + name });
       } else if (x.pick) {
         pid = personForP(x.pick); // someone she has already: in her contacts, or on an anniversary
         const p = personP(pid);
-        if (p && !p.data.contactId && p.data.name !== name) putPersonP(pid, { ...p.data, name });
+        // The Name box is their name, kept on the person (Jen, Dec 4); their contact takes it too.
+        if (p && pName(p.data) !== name) { putPersonP(pid, withName(p.data, name)); if (p.data.contactId) renameContactP(p.data.contactId, name); }
       } else {
         // No one picked: their own person, not in her contacts.
         pid = own && !own.data.contactId ? own.id : newPersonIdP();
-        putPersonP(pid, { name, contactId: null });
+        putPersonP(pid, own && !own.data.contactId ? withName(own.data, name) : personRecord(name));
       }
       rec.personId = pid;
-      if (x.i != null) st.birthdays[x.i] = rec; else st.birthdays.push(rec);
+      const kept = bdayStored(rec, personP(pid).data); // no name of its own (one place, Jen, Dec 4)
+      if (x.i != null) st.birthdays[x.i] = kept; else st.birthdays.push(kept);
       toast(bdaySavedB(rec, TODAY, made));
       if (d.act === 'bSaveMore') { st.bday = newBdayP(x.back); st.cMsg = ''; return go('bdayEdit'); }
       st.bdayI = x.i != null ? x.i : st.birthdays.length - 1; st.bday = null;
       return go('bday');
     }
-    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i]; st.birthdays.splice(i, 1); st.bday = null; undoBar(bdayDeletedB(b), () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
+    case 'bDelete': { const i = st.bday.i, b = st.birthdays[i], shown = bdayRecsP()[i].data; st.birthdays.splice(i, 1); st.bday = null; undoBar(bdayDeletedB(shown), () => st.birthdays.splice(i, 0, b)); return go('birthdays'); }
     case 'addRepeat': a.series = d.r; return render();
     case 'dayNote': st.dayNoteOpen = true; render(); return document.getElementById('dayNoteIn')?.focus();
     case 'dayNoteCancel': st.dayNoteOpen = false; return render();
@@ -17626,18 +18123,19 @@ root.addEventListener('click', (e) => {
       undoBar(`Moved to ${dayName(nd)}.`, () => { ev.date = from; ev.time = fromT; st.sel = from; st.calMonth = from.slice(0, 7); }); return render(); }
     case 'offerYes': { const n = st.offerNext; st.offerNext = null; st.add = { step: 3, taps: 1, type: 'Doctor', who: n.who, reason: n.reason, time: n.time, same: true }; return go('add'); }
     case 'offerNo': st.offerNext = null; return render();
-    case 'openContact': st.who = d.who || String(d.id || '').replace(/^c:/, ''); return go('contact');
+    case 'openContact': st.who = d.who || String(d.id || '').replace(/^c:/, ''); st.contactBackP = ['event', 'health', 'bday', 'person', 'allPeople', 'families', 'family'].includes(st.screen) ? st.screen : cListOfP(st.who); return go('contact');
     case 'editContact': { st.cfrom = 'contact'; st.cdraft = newDraftK(contactIoP, cRecP(st.who, CONTACTS[st.who]).data.kind, cRecP(st.who, CONTACTS[st.who])); st.msg = ''; return go('contactEdit'); }
     case 'deleteContact': {
       // As the app: out of her contacts and her family, with Undo.
       const n = st.who, was = CONTACTS[n], fam0 = st.families.find((f) => f.data.members.includes('c:' + n));
       delete CONTACTS[n]; if (fam0) fam0.data = { ...fam0.data, members: fam0.data.members.filter((m) => m !== 'c:' + n) };
       undoBar(`Deleted ${n}.`, () => { CONTACTS[n] = was; if (fam0 && !fam0.data.members.includes('c:' + n)) fam0.data = { ...fam0.data, members: [...fam0.data.members, 'c:' + n] }; render(); });
-      return go('contacts');
+      return go(was.kind === 'Family' ? 'contacts' : 'bizContacts');
     }
-    case 'cancelContact': { const back = st.cfrom; st.cdraft = null; return go(back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts'); }
-    case 'newContact': st.cfrom = d.from || 'contacts'; st.cdraft = newDraftK(contactIoP, st.cfrom === 'add' && a?.type === 'Doctor' ? 'doctor' : st.cfrom === 'add' ? 'person' : 'doctor'); st.msg = ''; return go('contactEdit');
-    case 'cKind': { const k = d.k; st.cdraft.kind = k; if (k !== 'doctor') { st.cdraft.specialty = ''; st.cdraft.ownSpecialty = false; } return render(); }
+    case 'cancelContact': { const back = st.cfrom; st.cdraft = null; return go(['add', 'contact', 'health', 'person', 'bizContacts'].includes(back) ? back : 'contacts'); }
+    // From Personal contacts a Person; from Business and medical contacts a doctor, pharmacy or business.
+    case 'newContact': st.cfrom = d.from || (st.screen === 'bizContacts' ? 'bizContacts' : 'contacts'); st.cdraft = newDraftK(contactIoP, st.cfrom === 'add' ? (a?.type === 'Doctor' ? 'doctor' : 'person') : d.k || 'doctor'); st.msg = ''; return go('contactEdit');
+    case 'cKind': kindChangeK(st.cdraft, d.k); return render();
     case 'cPortalAdd': st.cdraft.portals.push({ label: PORTAL_LABELS[0], url: '' }); return render();
     case 'cPortalRemove': st.cdraft.portals.splice(Number(d.i), 1); return render();
     case 'saveContact': return saveContact();
@@ -18076,9 +18574,11 @@ root.addEventListener('change', (e) => {
   if (e.target.id === 'cTagMerge') return collMergePicked(ds.id, e.target.value);
   // A birthday's dates, as the app: the "turns" line under them follows at once.
   if (e.target.type === 'date' && ds.yf && st.bday) { bKeep(); return render(); }
+  if (e.target.dataset.pf === 'relationPick' && st.pdraft) { personFieldPv(peopleIoP, 'relationPick', e.target.value); return render(); }
+  if (e.target.id === 'mergeOther' && st.merge && e.target.value) { Object.assign(st.merge, { other: e.target.value, keepBday: '' }); return render(); }
   if (e.target.id === 'annivWhoMore' && st.anniv && e.target.value) { aKeep(); const x = st.anniv; if (!x.people.includes(e.target.value)) x.people = [...x.people, e.target.value].slice(x.newOpen ? -1 : -2); return render(); }
   if (e.target.type === 'date' && ds.nf && st.anniv) { aKeep(); return render(); }
-  if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.pick = e.target.value; st.bday.newContact = false; return render(); }
+  if (e.target.id === 'bdayWhoMore' && st.bday && e.target.value) { bKeep(); st.bday.pick = e.target.value; st.bday.newContact = false; st.bday.name = personName(st.people, cLinkedP(), e.target.value) || st.bday.name; return render(); }
   // What kind of bank account is this? Second tithe and credit card save at once (Jen, Nov 30).
   if (e.target.id === 'bankKind') {
     const v = e.target.value, a = BANKS.find((x) => x.id === ds.id); st.bankGroupFor = null;
@@ -18105,29 +18605,38 @@ function undoBar(text, fn) {
 }
 
 async function saveContact() {
-  const { id, draft, family } = draftForSaveK(st.cdraft);
+  const forPerson = st.cdraft.forPerson, { id, draft, family, names } = draftForSaveK(st.cdraft);
+  delete draft.forPerson;
   const { contact, problems } = tidy(draft);
   if (problems.length) { st.msg = problems[0]; return render(); }
   const k = contact.kind, kindMap = { doctor: 'Doctor', pharmacy: 'Errand', person: 'Family', vendor: 'Home upkeep' };
   const was = id ? CONTACTS[id.slice(2)] : null, oldName = id ? id.slice(2) : null;
-  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), notes: contact.notes, portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 }, ...(k === 'person' ? { relation: contact.relation, kidAdult: contact.kidAdult } : {}) };
+  CONTACTS[contact.name] = { kind: kindMap[k], sub: k === 'doctor' ? contact.specialty : kindLabel(k), office: contact.office, phone: contact.phone, canText: contact.canText, email: contact.email, address: addressText(contact.address), notes: contact.notes, portal: contact.portals[0] ? { ...contact.portals[0], for: 'Schedule, messages and results' } : null, uses: 0, last: { reason: k === 'doctor' ? 'Checkup' : 'Visit', time: '10:00', len: 30 } };
   if (was) {
     Object.assign(CONTACTS[contact.name], { uses: was.uses, last: was.last, sub: k === 'doctor' ? contact.specialty || was.sub : was.sub });
-    // A new name is a new key here: her families and birthdays follow it.
+    // A new name is a new key here: her families and people follow it.
     if (oldName !== contact.name) {
       delete CONTACTS[oldName];
       for (const f of st.families) f.data.members = f.data.members.map((m) => (m === id ? 'c:' + contact.name : m));
-      for (const b of st.birthdays) if (b.contactId === id) b.contactId = 'c:' + contact.name;
       for (const p of st.people || []) if (p.data.contactId === id) p.data = { ...p.data, contactId: 'c:' + contact.name };
     }
   }
   const newId = 'c:' + contact.name;
+  // A Person's names, Relationship to you and Kid or adult are kept on their person: the one she
+  // added a phone number for, or theirs (one place, Jen, Dec 4).
+  if (k === 'person') {
+    const p = (forPerson && personP(forPerson)) || personOfContact(st.people, newId), base = p?.data || personRecord(contact.name, newId);
+    putPersonP(p?.id || personForContactId(newId), { ...base, ...(names || splitPersonName(contact.name)), relation: cleanRelation(contact.relation), kidAdult: cleanKidAdult(contact.kidAdult), contactId: newId });
+  }
   if (k === 'person' || id) await setFamilyK(contactIoP, newId, family);
-  tidyPeopleP(); // a new Person contact is a person in Birthdays and milestones too; a new name reaches theirs
+  tidyPeopleP();
   toast(was ? 'Saved.' : `${contact.name} is in your contacts.`);
+  const back = st.cfrom;
   st.msg = ''; st.cdraft = null;
-  if (st.cfrom === 'health') { st.htab = 'history'; st.hview = 'doctors'; return go('health'); }
-  if (st.cfrom === 'add' && st.add) { st.add.who = contact.name; st.add.step = 2; addTap(); return go('add'); }
+  if (back === 'health') { st.htab = 'history'; st.hview = 'doctors'; return go('health'); }
+  if (back === 'add' && st.add) { st.add.who = contact.name; st.add.step = 2; addTap(); return go('add'); }
+  if (back === 'person' && forPerson) return go('person');
+  st.contactBackP = back === 'contact' ? st.contactBackP || cListOfP(contact.name) : cListOfP(contact.name);
   st.who = contact.name; return go('contact');
 }
 

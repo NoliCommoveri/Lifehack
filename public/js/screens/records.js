@@ -93,7 +93,7 @@ export async function saveContact(contact, { id = null, names = null, forPerson 
     const p = (forPerson && personR(forPerson)) || ppl.personOfContact(st.people, cid);
     const base = p?.data || ppl.personRecord(contact.name, cid);
     const typed = String(contact.name || '').trim().replace(/\s+/g, ' ');
-    const n = names || (ppl.pName(base) === typed ? {} : ppl.splitName(typed));
+    const n = names || (ppl.pName(base) === typed ? {} : ppl.splitPersonName(typed));
     await putPerson(p?.id || ppl.personForContactId(cid), { ...base, ...n, relation: famc.cleanRelation(contact.relation ?? base.relation), kidAdult: famc.cleanKidAdult(contact.kidAdult ?? base.kidAdult), contactId: cid });
   }
   return putContact(contact, cid);

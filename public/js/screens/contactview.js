@@ -50,8 +50,9 @@ export function contactLinksK(c, { where = '', place = '' } = {}) {
   return { btns, portals };
 }
 // The card on an appointment and on a contact's own page.
-export function contactCardK(io, r, { open = false } = {}) {
-  const c = r.data, sub = io ? contactLineK(io, r) : contacts.subtitle(c), addr = contacts.addressText(c.address);
+// noLine: without the line under the name (a person's page in People shows it above the card).
+export function contactCardK(io, r, { open = false, noLine = false } = {}) {
+  const c = r.data, sub = noLine ? '' : io ? contactLineK(io, r) : contacts.subtitle(c), addr = contacts.addressText(c.address);
   const { btns, portals } = contactLinksK(c);
   return `<section class="card stack">
     ${open ? `<button class="icard plainbtn" data-act="openContact" data-id="${escK(r.id)}">${icon(c.kind === 'doctor' ? 'heart' : 'phone', 28)}<div class="body"><div class="title">${escK(c.name)}</div>${sub ? `<div class="muted">${escK(sub)}</div>` : ''}</div><span class="chev">${icon('chevron')}</span></button>`
@@ -127,7 +128,8 @@ export function contactK(io) {
 // A new Person: "Is this someone already here?" as she types their name (People, Jen, Dec 4).
 export function contactDupK(io) {
   const c = io.st.cdraft;
-  if (!c || c.id || c.kind !== 'person' || !io.choices) return '';
+  // Not when it's for someone already here (+ Add a phone number on their page in People).
+  if (!c || c.id || c.forPerson || c.kind !== 'person' || !io.choices) return '';
   const matches = kpeople.likelyPeople(io.choices(), kpeople.joinName(c.first, c.last));
   if (!matches.length) return '';
   return `<span class="muted small">Is this someone already here?</span><div class="chips">${matches.slice(0, 4).map((x) => `<button class="chip" data-act="cDup" data-id="${escK(x.id)}">${x.contact ? icon('phone', 18) + ' ' : ''}${escK(x.name)}</button>`).join('')}</div>`;
@@ -141,7 +143,7 @@ export function newDraftK(io, kind, r = null) {
   if (kind === 'biz') kind = 'doctor';
   const base = contacts.emptyContact(kind);
   if (!r) return { ...base, relation: '', kidAdult: '', first: '', last: '', also: '', id: null, family: '', only };
-  const f = fam.familyOf(io.families(), r.id), p = io.personOf?.(r.id), sp = kpeople.splitName(r.data.name);
+  const f = fam.familyOf(io.families(), r.id), p = io.personOf?.(r.id), sp = kpeople.splitPersonName(r.data.name);
   const names = p && 'first' in p.data ? { first: p.data.first, last: p.data.last, also: kpeople.alsoText(p.data.also) } : { first: sp.first, last: sp.last, also: '' };
   return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), ...names, id: r.id, family: f ? f.id : '', only: '' };
 }
@@ -235,7 +237,7 @@ export async function dropFromFamilyK(io, contactId) {
 }
 // Who is it? changed on a new contact: a Person's name moves into First and Last, and back (People, Jen, Dec 4).
 export function kindChangeK(d, k) {
-  if (k === 'person' && d.kind !== 'person' && !d.first && !d.last && d.name) Object.assign(d, kpeople.splitName(d.name));
+  if (k === 'person' && d.kind !== 'person' && !d.first && !d.last && d.name) Object.assign(d, kpeople.splitPersonName(d.name));
   if (k !== 'person' && d.kind === 'person' && (d.first || d.last)) d.name = kpeople.joinName(d.first, d.last);
   d.kind = k;
   if (k !== 'doctor') { d.specialty = ''; d.ownSpecialty = false; }
