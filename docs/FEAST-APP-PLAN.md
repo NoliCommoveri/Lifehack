@@ -2,7 +2,7 @@
 
 Jen's ask (Dec 4): "A whole standalone feast planner app that families could use to function like a shared calendar app but preloaded with feast info. The feast page we built is like a starting point. But this would be multi user. It would allow individuals to track their second tithe wallets, join a family for shared scheduling, and invite friends in other families to join them for activities. We would preload it with speaking schedules, housing, restaurant, and activities from various sites. No cost, encrypted data, easy magic link or 'input this code' for signups and family joins. Write me up a plan document to take to another repo. And plan to let us easily integrate into mom's app for relevant info so she doesn't have to type twice."
 
-**Status: plan only. Nothing is built. It lives in Lifehack's docs for now; copy this file into the new repo as its first commit (GitHub's website: the new repo → Add file → Create new file → paste).** "Feast Planner" is a working name (question 1 in part 11).
+**Status: plan only. Nothing is built. Jen answered all 13 questions on Dec 4 (part 11). It lives in Lifehack's docs for now; copy this file into the new repo as its first commit (GitHub's website: the new repo → Add file → Create new file → paste).** The app is **Feast Planner** at **feast.immotus.app**. It's **invite-only at first**: Jen starts the first families, then anyone with a family code or an invitation joins; one switch on `/ops` opens sign-up to everyone later.
 
 How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's built; part 8 is how it joins up with Mom's app; parts 9 and 10 are the order of sessions; part 11 is the questions Jen answers before session 1.
 
@@ -45,6 +45,7 @@ How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's b
 - **Shared costs**: "I paid dinner for all three families": split even, by people (kids at half), or by amounts; who still owes, paybacks, I'll cover it, and what someone paid for you. The same rules Lifehack has.
 - Nobody else sees your wallet, not even your family, unless you choose **Share my Feast budget with my family** (totals only).
 - It never polices anyone: going over says so and saves anyway (Lifehack's rule).
+- **I track my tithes elsewhere** (Jen, Dec 4): anyone can turn this on in Settings. The wallet, its tile and Log Feast expense go away for them; shared costs still work (what others owe them, what they owe). Mom uses it, because her own app keeps her second tithe; with her apps linked (part 8), a shared cost from Feast Planner shows up in her own app, where one tap logs it as a second tithe expense.
 
 **Works with no signal.** The whole app is kept on the phone, as Lifehack is. Changes sync when signal comes back.
 
@@ -52,12 +53,14 @@ How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's b
 - **Getting in:** a parent taps **Set up Emma's phone** on the kid's name in the family. The kid's phone shows a code; the parent types it (or scans it), both see the same 6 digits, and the parent taps **Yes**. No email, no password, nothing the kid types but a 4-digit PIN (or the phone's fingerprint).
 - **What the kid sees:** big buttons, three screens: **Today** (what the family's doing, the service and speaker, where they're eating), **My Feast money**, and **The whole Feast** (the family calendar, day by day).
 - **My Feast money:** their own little wallet. Money in from **a parent** ("Dad gave you $40 of Feast money"), **a gift** (Grandma) or **their own** (saved up). They log what they spend (big number pad, a few picture categories: Food, Fun, Gifts, Souvenirs, Other) and see what's left as a jar emptying. Going over says "That's more than you have. Ask a parent." and saves anyway, never blocked.
-- **Parents see the kid's wallet** (always; it's under the family's key, not the kid's own). A parent can add money in, fix an entry or undo one. Money a parent gives a kid comes out of that parent's own wallet as a Feast expense ("Gave Emma Feast money"), so it's typed once.
+- **Parents see the kid's wallet**, always; **brothers and sisters don't** (Jen, Dec 4). Each kid's wallet has its own key, locked for that kid and each adult in the family. A parent can add money in, fix an entry or undo one. Money a parent gives a kid comes out of that parent's own wallet as a Feast expense ("Gave Emma Feast money"), so it's typed once.
 - **Calendar edit access, locked or unlocked per kid**, by a parent on the kid's name: **Can change the family's plans**, on or off.
   - **Off (the start):** the kid sees everything the family plans and can tap **Ask to add** ("Can we go to Dino Mini Golf on Tuesday?"). Parents get it with **Add it** or **Not this time**, and the kid sees the answer.
   - **On:** the kid adds and changes family plans like anyone in the family. Each change shows who made it.
   - Either way the kid can always keep **their own** plans (Just me), like "Meet Ava at the playground at 3".
-- **Invitations:** a kid doesn't invite or accept other families (question 12). Their friends' parents invite the family; the kid sees "Ava's family invited you".
+- **Invitations** (Jen, Dec 4): a kid with calendar editing on can tap **Invite Ava's family**, but it goes to a parent first, with **Send it** or **Not this time**; nothing reaches another family without a parent's OK. With editing off, it's an **Ask to add** like any other. Invitations from other families come to the parents; the kid sees "Ava's family invited you".
+- **Any age** (Jen, Dec 4): no age limit in the app; a parent sets up the kid's phone when they think the kid is ready.
+- **A birth date is optional** (Jen, Dec 4): with one, kid or adult (for costs) works itself out and they turn adult at 18, as in Mom's app; without one, a parent picks kid or adult.
 - **Grows up by itself:** at 18 (or when a parent taps **Make Emma an adult**), the kid can add an email, and their wallet moves to their own key.
 
 ---
@@ -68,7 +71,8 @@ How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's b
 |---|---|---|
 | Feast sites, dates, halls, service times, speaker schedules, hotel lists, places, activities, reviews | Anyone (it's public info) | No: it's the shared catalog |
 | Your wallet, expenses, receipts, journal, Just-me plans | You (all your phones) | Yes, your own key |
-| A kid's wallet and their own plans | The kid and the family's adults | Yes, the family key |
+| A kid's wallet | That kid and the family's adults (not brothers and sisters) | Yes, the kid's own wallet key |
+| A kid's own plans and asks | The kid and the family's adults | Yes, the family key |
 | Family plans, members, stays, saved places, shared costs within the family | Your family's members | Yes, the family key |
 | An invited plan | Everyone invited | Yes, that plan's own key |
 | Your email | The server, to send sign-in links | Kept for sign-in only; never shown to anyone |
@@ -92,7 +96,7 @@ What the server can always see: that an account exists, its email, which account
 
 Everything Jen already knows how to run, so there's nothing new to learn:
 
-- **One Cloudflare Worker** serves the app and the API from one address (like `feast.immotus.app`). Deploys happen when Jen merges a pull request on GitHub.
+- **One Cloudflare Worker** serves the app and the API from one address (`feast.immotus.app`). Deploys happen when Jen merges a pull request on GitHub.
 - **D1** database for accounts, families, encrypted records and the catalog. **R2** for receipt photos (encrypted) and catalog pictures.
 - **No build step** app: plain HTML, CSS and JavaScript modules, a service worker for offline, installable to the home screen.
 - **Migrations apply themselves** (Lifehack's `worker/src/gate.js` pattern, copied over), and **`/ops`** with the `OPS_TOKEN` secret shows migrations, health and counts.
@@ -118,6 +122,7 @@ Copied once, then kept in step: a change to one of these in either repo goes int
 Lifehack has one household and one key. Feast Planner has many people, many families and plans shared across families, so it needs a key for each:
 
 - **Each person** has their own key pair, made on their first phone, never sent anywhere readable. Their phones unlock it with the fingerprint (passkey) or a 6-digit PIN; the recovery sheet holds it too.
+- **Each kid's wallet** has its own key, locked for the kid and the family's adults only, so brothers and sisters can't open it.
 - **Each family** has a family key. When someone joins, a family member's phone locks the family key for the new person's public key. The server only ever passes it along, locked.
 - **Each invited plan** has its own key, locked for each person invited.
 - Leaving or being removed makes a new key for what comes next (Lifehack's "Removing a phone locks it out", per family).
@@ -129,7 +134,7 @@ Lifehack has one household and one key. Feast Planner has many people, many fami
 - **Every phone lost, no sheet**: your own wallet and journal are gone (that's what "the server can't read it" means), but your family can let you back in: any family member's phone sees "Sam's new phone wants back in", checks the 6 digits match, and taps **Let them in**. Family plans and shared costs come back. The app says this plainly at sign-up, next to **Print my recovery sheet**.
 - Synced passkeys (Google Password Manager on Android, iCloud Keychain on iPhone) carry the unlock to a new phone of the same kind by themselves, where the phone supports it; the code and sheet cover the rest.
 
-**Sending the email.** Cloudflare can't send email to just anyone for free by itself. Plan: **Resend's free tier** (3,000 emails a month, 100 a day) with its key as a secret Jen adds in the Cloudflare dashboard. If that's ever used up, sign-in falls back to **Join with a code** from a phone already signed in, and `/ops` says so in red. Question 4 in part 11.
+**Sending the email.** Cloudflare can't send email to just anyone for free by itself. Plan: **Resend's free tier** (3,000 emails a month, 100 a day) with its key as a secret Jen adds in the Cloudflare dashboard. If that's ever used up, sign-in falls back to **Join with a code** from a phone already signed in, and `/ops` says so in red. (Jen, Dec 4: email link or code, with Resend.)
 
 **Join codes.** 8 characters, no look-alike letters (no 0/O, 1/I), case doesn't matter. A family code works for 7 days and for as many people as the organizer allows (default 10); **New code** turns the old one off. A sign-in code works once, for 15 minutes. Five wrong tries locks that code for an hour. Rate limits per address, as Lifehack has.
 
@@ -179,7 +184,7 @@ Public, plain, read by everyone, cached on phones for offline. One set per Feast
 
 **Not copied:** anything behind a members-only sign-in (COGWA's member pages), Google or Yelp reviews (their terms forbid it, and Google's place data costs money). Every catalog entry links back to where it came from.
 
-**Other church groups' sites** (UCG, LCG and others keep the Feast too): the catalog has an `org` field from day one so they can be added later without changes. Start with COGWA only (question 3).
+**Other church groups' sites** (UCG, LCG and others keep the Feast too): the catalog has an `org` field from day one so they can be added later without changes. COGWA only to start (Jen, Dec 4).
 
 ---
 
@@ -189,7 +194,7 @@ The rule: **each kind of thing has one home**, and the other app shows it.
 
 | Thing | Its home | The other app |
 |---|---|---|
-| Her second tithe money (balance, paychecks, bank, tithe moves) | **Lifehack** (her bank is there) | Feast Planner's wallet for her says "Kept in Lifehack" and shows the total left, if she allows it |
+| Her second tithe money (balance, paychecks, bank, tithe moves, Feast expenses) | **Lifehack** (her bank is there) | Mom turns on **I track my tithes elsewhere** in Feast Planner (Jen, Dec 4), so it has no wallet for her |
 | Her Feast expenses | **Lifehack** (Log Feast expense) | A shared cost she logs can also go to the family in Feast Planner, so others see what they owe |
 | Feast site, dates, services, speakers, hotel list, places to eat, things to do | **Feast Planner's catalog** | Lifehack reads it: no typing |
 | The family's plans, invitations, who's going | **Feast Planner** | Lifehack's planner and Friends going show them, tagged "From Feast Planner" |
@@ -203,11 +208,11 @@ The catalog is public, so Lifehack can read it straight from Feast Planner's add
 - **Places to eat / Things to do**: **Add from the Feast list** shows the catalog's places near her site; one tap copies one in with `catalogId` set.
 - **Where I'm staying**: the site's hotel list, one tap to add.
 
-This could replace most of Lifehack's planned "Find places with AI" (0.63.0 in the README) and H3 (question 6).
+**Jen, Dec 4: Lifehack waits for this.** Lifehack's planned "Find places with AI" and H3 (Feast site from COGWA's list) aren't built in Lifehack; they come from Feast Planner's catalog in session 9. Lifehack's next session moves on to Sabbath services all year (`SERVICES-PLAN.md` S1).
 
 ### Step 2: Link her Feast Planner account (two-way)
 
-- Jen (or Mom) makes Mom's Feast Planner account and joins the family.
+- Jen makes Mom's Feast Planner account with her and joins the family. **Mom uses both apps** (Jen, Dec 4): Feast Planner on her phone too, and her own app, with everything the same in both.
 - In Lifehack: **Feast → Link Feast Planner**. Lifehack shows the same "add a phone" code screen Feast Planner uses; Feast Planner on any of Mom's family's phones (or Jen's) shows **Let Lifehack in?** with the 6 matching digits. Yes gives Lifehack a device key for Mom's Feast Planner account.
 - That link is kept as one encrypted Lifehack record, so **her phones and helper phones both have it** (CLAUDE.md rule 1b: nothing works only on her phone). A helper phone can link, unlink and see what's linked.
 - From then on, at each Lifehack sync, Lifehack's phone code also syncs her Feast Planner records, decrypting on the phone (the servers never see them in the clear; neither server talks to the other).
@@ -258,7 +263,7 @@ If it grows past this during the Feast, Cloudflare's paid Workers plan is $5 a m
 | **7. Friends and invitations** | Connect with friends, invite them to a plan, see Going / Maybe / Can't and the group cost | Friend links, plan keys, shares |
 | **7b. Kids** | Set up a kid's phone, give them Feast money, lock or unlock their calendar editing, see and answer their asks | Kid devices with a parent's OK, kid records, the server's edit check |
 | **8. Shared costs** | Split a cost across families, track paybacks, I'll cover it, gifts | Copied Lifehack rules, cross-family shares |
-| **9. Lifehack reads the catalog** (Lifehack repo) | In Mom's app: pick her site, add places and hotels from the Feast list, speakers filled in | CORS, catalog API, Lifehack prototype first |
+| **9. Lifehack reads the catalog** (Lifehack repo; replaces its own Find places with AI and H3) | In Mom's app: pick her site, add places and hotels from the Feast list, speakers filled in | CORS, catalog API, Lifehack prototype first |
 | **10. Lifehack link** (both repos) | In Mom's app: her family's plans and invitations show up; what she adds shows in Feast Planner | fpclient, fpId, two-way merge |
 | **11. Polish** | Offline everywhere, print the whole trip, the journal | Service worker, print pages |
 
@@ -275,18 +280,18 @@ Start from Lifehack's sections 1 (no command line), 1b (adapted: "never gate any
 
 ---
 
-## 11. Questions for Jen before session 0
+## 11. Jen's answers (Dec 4)
 
-1. **Name and address.** "Feast Planner" for now. Something else? An address like `feast.immotus.app`?
-2. **Who can sign up.** Anyone with the link, or only by invite (a family code) at first? Invite-only keeps it small and free while it's new.
-3. **Which church groups.** COGWA's sites only to start (recommended), or others from the beginning?
-4. **Email.** OK to use Resend's free tier for the sign-in emails (Jen makes a free account and adds its key in the Cloudflare dashboard)? Or codes only, no email at all, to start?
-5. **Site helpers.** Is there someone at each site who'd keep the speaker schedule up to date, or does Jen do it all from the admin page?
-6. **Lifehack's own Feast lookups.** Once Feast Planner's catalog is up, should Lifehack's planned "Find places with AI" and H3 (Feast site from COGWA's list) read from it instead of being built separately? Building them in Lifehack first and moving later is also fine.
-7. **Mom's account.** Will Mom use Feast Planner herself, or only through Lifehack (Jen sets up her account and links it)?
-8. **The wallet for people who also use Lifehack.** Mom's second tithe stays in Lifehack (her bank is there) and Feast Planner only shows the total. OK?
-9. **Reviews.** Should ratings from other families be shown, or only your own family's?
-10. **Kids' birthdays.** Store a kid's birth date (so kid or adult works out by itself, as in Lifehack), or only "kid" or "adult"? Less stored is safer.
-11. **Kids' age.** From what age can a kid have their own phone in the app? (No limit, with a parent setting it up, is simplest.)
-12. **Kids and other families.** Should a kid with calendar editing on be able to invite a friend's family, or always leave that to parents?
-13. **Brothers and sisters.** Can kids see each other's wallets, or only parents?
+1. **Name and address:** Feast Planner, at feast.immotus.app.
+2. **Who can sign up:** invite-only at first; a switch on `/ops` opens it later.
+3. **Church groups:** COGWA's sites only to start; others can be added later.
+4. **Sign-in:** email link or 6-digit code, sent with Resend's free tier (Jen makes the account and adds its key in the Cloudflare dashboard, click path in the new repo's README at session 1).
+5. **The catalog:** Jen runs the admin page and can name site helpers who keep their own site's schedule and hotels up to date.
+6. **Mom's app:** waits for Feast Planner's catalog rather than building Find places with AI and H3 itself.
+7. **Mom:** uses both apps.
+8. **Mom's money:** an **I track my tithes elsewhere** option for anyone, which Mom uses; her own app keeps her second tithe.
+9. **Ratings:** from all families (once 3 or more rate a place), plus your own family's.
+10. **Kids' ages:** a birth date, optional; kid or adult picked by hand without one.
+11. **Kids' phones:** any age; a parent decides.
+12. **Kids inviting other families:** a kid with editing on can, but a parent OKs it first.
+13. **Brothers and sisters:** can't see each other's wallets; only parents can.
