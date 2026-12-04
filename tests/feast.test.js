@@ -28,7 +28,9 @@ test('what she types: only the name is needed; dates, cost and the day she went 
   assert.equal(fc.cleanPlace({ name: 'Crab Shack', link: 'crabshack.example' }, 2027, '2026-12-04').data.link, 'https://crabshack.example');
   assert.match(fc.cleanPlace({ kind: 'do' }, 2027, '2026-12-04').error, /Dino Mini Golf/);
   assert.match(fc.cleanFriend({}, 2027).error, /Pick who/);
-  assert.deepEqual(fc.cleanFriend({ contactId: 'p1', name: 'Beth', sameSite: false, site: 'Branson' }, 2027).data, { year: 2027, contactId: 'p1', name: 'Beth', site: 'Branson', note: '' });
+  assert.deepEqual(fc.cleanFriend({ personId: 'p1', name: 'Beth', sameSite: false, site: 'Branson' }, 2027).data, { year: 2027, personId: 'p1', name: 'Beth', site: 'Branson', note: '' });
+  // Who a friend is: their person, or (saved before People P2) their contact.
+  assert.equal(fc.friendRef({ contactId: 'c1' }), 'c1'); assert.equal(fc.friendRef({ personId: 'p1', contactId: 'c1' }), 'p1');
 });
 
 test('lists: places not been to first, friends by site, past years, last year\'s leftovers, the calendar\'s rows', () => {
@@ -70,7 +72,8 @@ const type = (key, value) => feast.feastTyped({ target: { dataset: { ff: key }, 
 function reset(patch = {}) {
   clearTimeout(st.undoT);
   for (const k of Object.keys(st)) delete st[k];
-  Object.assign(st, { screen: 'holy', helper: false, editing: false, firstRun: false, settings: {}, contacts: [{ id: 'p1', table: 'contacts', data: { name: 'Cousin Beth', kind: 'person' } }], feastTrips: [], feastStays: [], feastPlaces: [], feastFriends: [], ...patch });
+  Object.assign(st, { screen: 'holy', helper: false, editing: false, firstRun: false, settings: {}, contacts: [{ id: 'p1', table: 'contacts', data: { name: 'Cousin Beth', kind: 'person' } }],
+    people: [{ id: 'pp1', table: 'people', data: { first: 'Cousin Beth', last: '', name: 'Cousin Beth', also: [], contactId: 'p1' } }, { id: 'pp2', table: 'people', data: { first: 'Grandma Jo', last: '', name: 'Grandma Jo', also: [], contactId: null } }], feastTrips: [], feastStays: [], feastPlaces: [], feastFriends: [], ...patch });
 }
 
 test('the Feast trip on her phone: a site, where she\'s staying, We went on an earlier day, a friend, and Remove with Undo', async () => {
@@ -91,9 +94,13 @@ test('the Feast trip on her phone: a site, where she\'s staying, We went on an e
   const id = st.feastPlaces[0].id, earlier = ui.today().slice(0, 8) + '01';
   await tap('fWent', { id }); type('wentOn', earlier); await tap('fWentSave');
   assert.equal(st.feastPlaces[0].data.went, earlier);
-  // A friend from her contacts, at another site.
-  await tap('fFriends'); await tap('fFriendNew'); st.screen = 'feastFriend'; await tap('fWho', { id: 'p1' }); await tap('fFriendSite', { v: '' }); type('site', 'Panama City Beach'); await tap('fFriendSave');
-  assert.deepEqual((await storeM.all('feast_friends')).map((r) => [r.data.contactId, r.data.site]), [['p1', 'Panama City Beach']]);
+  // A friend from People (People P2: everyone, in her contacts or not), at another site.
+  await tap('fFriends'); await tap('fFriendNew'); st.screen = 'feastFriend';
+  st.fFind = 'jo'; assert.match(view.whoListHtml(feast.feastIo), /data-act="fWho" data-id="pp2">Grandma Jo/);
+  st.fFind = 'Aunt May'; assert.match(view.whoListHtml(feast.feastIo), /Add Aunt May to People/);
+  st.fFind = '';
+  await tap('fWho', { id: 'pp1' }); await tap('fFriendSite', { v: '' }); type('site', 'Panama City Beach'); await tap('fFriendSave');
+  assert.deepEqual((await storeM.all('feast_friends')).map((r) => [r.data.personId, r.data.site]), [['pp1', 'Panama City Beach']]);
   assert.match(view.friendsHtml(feast.feastIo), /At Panama City Beach[\s\S]*Cousin Beth/);
   // Remove, then Undo puts it back.
   await tap('fStayOpen', { id: st.feastStays[0].id }); await tap('fStayRemove');
@@ -199,9 +206,10 @@ test('paybacks: never more than owed, a day not after today, cash needs an envel
 
 test('families F2: Going on a family shows its cost and sorts by it; Who ate what and Friends going add a family', async () => {
   globalThis.document.querySelector ||= () => null;
-  const ours = async () => (await storeM.all('feast_friends')).filter((r) => /^a\d$/.test(r.data.contactId || ''));
-  const P = (id, name, extra = {}) => ({ id, table: 'contacts', data: { kind: 'person', name, ...extra } });
-  reset({ contacts: [P('a1', 'Ashley', { kidAdult: 'adult' }), P('a2', 'David', { kidAdult: 'adult' }), P('a3', 'Caleb', { kidAdult: 'kid' }), P('a4', 'Lily', { kidAdult: 'kid' })],
+  const ours = async () => (await storeM.all('feast_friends')).filter((r) => /^a\d$/.test(r.data.personId || ''));
+  // A family's people are people (People P2), in her contacts or not.
+  const P = (id, name, extra = {}) => ({ id, table: 'people', data: { first: name, last: '', also: [], contactId: null, name, ...extra } });
+  reset({ contacts: [], people: [P('a1', 'Ashley', { kidAdult: 'adult' }), P('a2', 'David', { kidAdult: 'adult' }), P('a3', 'Caleb', { kidAdult: 'kid' }), P('a4', 'Lily', { kidAdult: 'kid' })],
     families: [{ id: 'fam-a', table: 'families', data: { name: 'Ashley’s family', members: ['a1', 'a2', 'a3', 'a4'], note: '' } }], bdays: [] });
   const y = fc.feastYearNow(ui.today());
   await tap('feastOpen', { y: String(y) }); await tap('fEat');
@@ -228,7 +236,7 @@ test('families F2: Going on a family shows its cost and sorts by it; Who ate wha
   // Friends going: Add a family adds each person once, at her site, with Undo.
   await tap('fFriends'); st.screen = 'feastFriends';
   await tap('fFriendFam', { v: 'fam-a' });
-  assert.deepEqual((await ours()).map((r) => [r.data.contactId, r.data.site]).sort(), [['a1', ''], ['a2', ''], ['a3', ''], ['a4', '']]);
+  assert.deepEqual((await ours()).map((r) => [r.data.personId, r.data.site]).sort(), [['a1', ''], ['a2', ''], ['a3', ''], ['a4', '']]);
   await tap('fFriendFam', { v: 'fam-a' });
   assert.equal((await ours()).length, 4);
   assert.match(view.friendsHtml(feast.feastIo), /Everyone in Ashley’s family is on the list already/);

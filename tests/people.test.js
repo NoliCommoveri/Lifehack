@@ -25,7 +25,7 @@ test('moving old links: every Person contact, birthday and anniversary gets its 
   assert.deepEqual(plan.annivs, [rec('a1', { what: 'Wedding', date: '2001-12-15', people: ['pc-cJen', 'pc-cMike'] })]);
   // Run again on what it wrote: nothing more to do.
   const people = plan.people, after = (list, moved) => list.map((r) => moved.find((m) => m.id === r.id) || r);
-  assert.deepEqual(pp.planPeople({ contacts: after(contacts, plan.contacts), bdays: after(bdays, plan.bdays), annivs: after(annivs, plan.annivs), people }), { people: [], bdays: [], annivs: [], contacts: [] });
+  assert.deepEqual(pp.planPeople({ contacts: after(contacts, plan.contacts), bdays: after(bdays, plan.bdays), annivs: after(annivs, plan.annivs), people }), { people: [], bdays: [], annivs: [], contacts: [], other: [] });
   // On screen, everyone still has their name.
   const shown = pp.linkContacts(after(contacts, plan.contacts), people), sb = pp.linkBdays(after(bdays, plan.bdays), people);
   assert.deepEqual(shown.map((c) => c.data.name), ['Jen', 'Mike', 'Dr. Patel', 'Uncle Walt']);
@@ -164,5 +164,61 @@ test('Same person as…: the one in her contacts stays, the other name goes to A
 
 test('deleting someone not in her contacts: their birthday, and them off anniversaries', () => {
   const out = pp.planDeletePerson({ bdays: [rec('b1', { personId: 'p1' }), rec('b2', { personId: 'p2' })], annivs: [rec('a1', { people: ['me', 'p1'] }), rec('a2', { people: ['p1'] })] }, 'p1');
-  assert.deepEqual(out, { removeBdays: ['b1'], putAnnivs: [rec('a1', { people: ['me'] })], removeAnnivs: ['a2'] });
+  assert.deepEqual(out, { removeBdays: ['b1'], putAnnivs: [rec('a1', { people: ['me'] })], removeAnnivs: ['a2'], puts: [] });
+});
+
+// ---------- People P2 (Jen, Dec 4): families, gifts and the Feast use people ----------
+test('moving old links (P2): a family\'s contacts, a name tag\'s, a Feast friend\'s and her Feast people become their person, once', () => {
+  const contacts = [rec('c1', { kind: 'person', name: 'Jen Smith' }), rec('c2', { kind: 'person', name: 'Mike Smith' }), rec('d1', { kind: 'doctor', name: 'Dr. Patel' })];
+  const people = [rec('pc-c1', { first: 'Jen', last: 'Smith', also: [], relation: '', kidAdult: '', contactId: 'c1' }), rec('pOwn', { first: 'Emma', last: 'Smith', also: [], relation: '', kidAdult: 'kid', contactId: null })];
+  const families = [rec('f1', { name: 'Jen’s family', members: ['c1', 'c2', 'pOwn', 'gone'], note: '' })];
+  const tags = [rec('t1', { name: 'Jen Smith', kind: 'person', contactId: 'c1' }), rec('t2', { name: 'Dr. Patel', kind: 'person', contactId: 'd1' }), rec('t3', { name: 'Toy', kind: 'plain' })];
+  const friends = [rec('fr1', { year: 2027, contactId: 'c2', name: 'Mike Smith', site: '', note: '' }), rec('fr2', { year: 2027, contactId: null, name: 'Bob', site: '', note: '' })];
+  const trips = [rec('feasttrip-2027', { year: 2027, site: '', people: ['c1', 'n:Ashley', 'pOwn'] })];
+  const plan = pp.planPeople({ contacts, people, families, tags, friends, trips });
+  const o = Object.fromEntries(plan.other.map((x) => [x.id, x]));
+  assert.deepEqual(o.f1.data.members, ['pc-c1', 'pc-c2', 'pOwn', 'gone']);
+  assert.deepEqual([o.t1.data.personId, 'contactId' in o.t1.data], ['pc-c1', false]);
+  assert.ok(!o.t2 && !o.t3, 'a doctor\'s tag stays the contact\'s');
+  assert.deepEqual([o.fr1.data.personId, 'contactId' in o.fr1.data, o.fr2], ['pc-c2', false, undefined]);
+  assert.deepEqual(o['feasttrip-2027'].data.people, ['pc-c1', 'n:Ashley', 'pOwn']);
+  assert.ok(plan.people.some((p) => p.id === 'pc-c2'), 'Mike gets his person');
+  // Once moved, nothing more to write.
+  const apply = (list, table) => list.map((r) => plan.other.find((x) => x.table === table && x.id === r.id) || r);
+  const again = pp.planPeople({ contacts, people: [...people.filter((p) => !plan.people.some((x) => x.id === p.id)), ...plan.people], families: apply(families, 'families'), tags: apply(tags, 'collection_tags'), friends: apply(friends, 'feast_friends'), trips: apply(trips, 'feast_trips') });
+  assert.deepEqual(again.other, []);
+});
+
+test('Same person as… (P2): their family, name tag, Friends going, Feast people and Feast costs move to the one who stays', () => {
+  const people = [rec('pBob', { first: 'Robert', last: 'Smith', also: [], contactId: 'cB' }), rec('pBobby', { first: 'Bobby', last: '', also: [], contactId: null })];
+  const contacts = [rec('cB', { kind: 'person', name: 'Robert Smith' })];
+  const families = [rec('fa', { name: 'A', members: ['pBobby', 'x'] })];
+  const tags = [rec('tK', { name: 'Robert', kind: 'person', personId: 'pBob' }), rec('tG', { name: 'Bobby', kind: 'person', personId: 'pBobby' })];
+  const buckets = [rec('bk', { name: 'Gifts', tags: ['tG'] })];
+  const friends = [rec('fr', { year: 2027, personId: 'pBobby', name: 'Bobby', site: '' })];
+  const trips = [rec('t27', { year: 2027, people: ['pBobby', 'me'] })];
+  const shared = [rec('s1', { year: 2027, what: 'Hotel', shares: [{ key: 'me', me: true, amount: 100 }, { key: 'pBobby', who: 'pBobby', name: 'Bobby', amount: 100 }] }),
+    rec('s2', { year: 2027, what: 'Gas', shares: [{ key: 'pBobby', who: 'pBobby', name: 'Bobby', amount: 10 }, { key: 'cB', who: 'cB', name: 'Robert', amount: 10 }] })];
+  const backs = [rec('k1', { shared: 's1', key: 'pBobby', amount: 50 })];
+  const fgifts = [rec('g1', { year: 2027, key: 'pBobby', who: 'pBobby', name: 'Bobby', what: 'Dinner' })];
+  const m = pp.planMerge({ people, contacts, families, tags, buckets, friends, trips, shared, backs, fgifts }, 'pBobby', 'pBob');
+  assert.equal(m.keep, 'pBob');
+  const put = Object.fromEntries(m.puts.map((x) => [x.id, x.data]));
+  assert.deepEqual(put.fa.members, ['pBob', 'x']);
+  assert.equal(put.tG.mergedInto, 'tK'); assert.deepEqual(put.bk.tags, ['tK']);
+  assert.equal(put.fr.personId, 'pBob');
+  assert.deepEqual(put.t27.people, ['pBob', 'me']);
+  assert.equal(put.s1.shares[1].key, 'pBob'); assert.equal(put.k1.key, 'pBob');
+  assert.ok(!put.s2, 'a cost with both of them keeps them apart');
+  assert.equal(put.g1.key, 'pBob');
+});
+
+test('deleting someone (P2): out of their family and her Feast people; their name tag and Friends going keep their name', () => {
+  const out = pp.planDeletePerson({ families: [rec('fa', { name: 'A', members: ['p1', 'p2'] })], tags: [rec('t', { name: 'Old', kind: 'person', personId: 'p1' })],
+    friends: [rec('fr', { year: 2027, personId: 'p1', name: 'Old' })], trips: [rec('t27', { year: 2027, people: ['p1'] })] }, 'p1', 'Aunt Ruth');
+  const put = Object.fromEntries(out.puts.map((x) => [x.id, x.data]));
+  assert.deepEqual(put.fa.members, ['p2']);
+  assert.deepEqual(put.t, { name: 'Aunt Ruth', kind: 'person' });
+  assert.deepEqual([put.fr.personId, put.fr.name], [null, 'Aunt Ruth']);
+  assert.deepEqual(put.t27.people, []);
 });

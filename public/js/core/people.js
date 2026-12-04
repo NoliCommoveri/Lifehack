@@ -162,9 +162,11 @@ export function personChoices(people, contacts, skip = []) {
 // in one place: people to add or change, birthdays and anniversaries that still point at a
 // contact, and Person contacts and birthdays that still have a name of their own. Takes the
 // records as they're stored (not linked). Nothing to write once it's all done, so it's safe to
-// run every time. Returns { people, bdays, annivs, contacts }: each [{ id, data }].
-export function planPeople({ contacts = [], bdays = [], annivs = [], people = [] }) {
-  const out = { people: [], bdays: [], annivs: [], contacts: [] };
+// run every time. Returns { people, bdays, annivs, contacts }: each [{ id, data }], and other:
+// [{ table, id, data }] (People P2, Jen, Dec 4: a family's contacts, a name tag's contact, a Feast
+// friend's contact and her Feast people become their person).
+export function planPeople({ contacts = [], bdays = [], annivs = [], people = [], families = [], tags = [], friends = [], trips = [] }) {
+  const out = { people: [], bdays: [], annivs: [], contacts: [], other: [] };
   const have = new Map((people || []).map((p) => [p.id, p]));
   const ofContact = new Map();
   for (const p of have.values()) if (p.data?.contactId && !ofContact.has(p.data.contactId)) ofContact.set(p.data.contactId, p.id);
@@ -222,6 +224,28 @@ export function planPeople({ contacts = [], bdays = [], annivs = [], people = []
     const next = contactStored(c.data, have.get(ofContact.get(c.id))?.data);
     if (Object.keys(next).length !== Object.keys(c.data).length) out.contacts.push({ id: c.id, data: next });
   }
+  // People P2: what pointed at a Person contact points at its person.
+  const isPc = (id) => !!id && !have.has(id) && byIdPp(contacts, id)?.data?.kind === 'person';
+  const toP = (id) => (isPc(id) ? forContact(id) : id);
+  for (const f of families || []) {
+    const ms = f.data?.members || [], next = [...new Set(ms.map(toP))];
+    if (next.length !== ms.length || next.some((id, i) => id !== ms[i])) out.other.push({ table: 'families', id: f.id, data: { ...f.data, members: next } });
+  }
+  for (const t of tags || []) {
+    if (!isPc(t.data?.contactId)) continue;
+    const { contactId, ...d } = t.data;
+    out.other.push({ table: 'collection_tags', id: t.id, data: { ...d, personId: forContact(contactId) } });
+  }
+  for (const r of friends || []) {
+    if (!isPc(r.data?.contactId)) continue;
+    const { contactId, ...d } = r.data;
+    out.other.push({ table: 'feast_friends', id: r.id, data: { ...d, personId: forContact(contactId) } });
+  }
+  for (const r of trips || []) {
+    const ps = r.data?.people;
+    if (!Array.isArray(ps) || !ps.some(isPc)) continue;
+    out.other.push({ table: 'feast_trips', id: r.id, data: { ...r.data, people: [...new Set(ps.map(toP))] } });
+  }
   return out;
 }
 
@@ -235,8 +259,10 @@ export function mergeOrder(people, contacts, a, b) {
 }
 // What making two people one writes. keepBday: the birthday to keep when both had one.
 // Returns { error } or { person: { id, data }, removePeople: [id], putBdays: [{ id, data }],
-// removeBdays: [id], putAnnivs: [{ id, data }], needBday: [birthday ids] when both have one and keepBday isn't one of them }.
-export function planMerge({ people = [], contacts = [], bdays = [], annivs = [] }, a, b, keepBday = '') {
+// removeBdays: [id], putAnnivs: [{ id, data }], needBday: [birthday ids] when both have one and keepBday isn't one of them,
+// puts: [{ table, id, data }], removes: [{ table, id }] } (People P2: their family, name tag, Friends going,
+// her Feast people, and their shared costs, paybacks and gifts at the Feast move to the one who stays).
+export function planMerge({ people = [], contacts = [], bdays = [], annivs = [], families = [], tags = [], buckets = [], friends = [], trips = [], shared = [], backs = [], fgifts = [] }, a, b, keepBday = '') {
   const o = mergeOrder(people, contacts, a, b);
   if (o.error) return o;
   const keep = byIdPp(people, o.keep), gone = byIdPp(people, o.gone);
@@ -245,7 +271,7 @@ export function planMerge({ people = [], contacts = [], bdays = [], annivs = [] 
   const also = alsoList([...(keep.data.also || []), goneName, ...(gone.data.also || [])]).filter((n) => n.toLowerCase() !== keepName.toLowerCase());
   const person = { id: keep.id, data: { ...personStored(keep.data), also, relation: keep.data.relation || gone.data.relation || '', kidAdult: keep.data.kidAdult || gone.data.kidAdult || '' } };
   const kb = bdays.filter((r) => r.data.personId === keep.id), gb = bdays.filter((r) => r.data.personId === gone.id);
-  const out = { keep: keep.id, gone: gone.id, person, removePeople: [gone.id], putBdays: [], removeBdays: [], putAnnivs: [] };
+  const out = { keep: keep.id, gone: gone.id, person, removePeople: [gone.id], putBdays: [], removeBdays: [], putAnnivs: [], puts: [], removes: [] };
   if (kb.length && gb.length) {
     const ids = [...kb, ...gb].map((r) => r.id);
     if (!ids.includes(keepBday)) return { ...out, needBday: ids };
@@ -257,18 +283,62 @@ export function planMerge({ people = [], contacts = [], bdays = [], annivs = [] 
     if (!ps.includes(gone.id)) continue;
     out.putAnnivs.push({ id: r.id, data: { ...r.data, people: [...new Set(ps.map((x) => (x === gone.id ? keep.id : x)))] } });
   }
+  // People P2. Who the gone one was anywhere: their id, or the contact they were (records from before).
+  const was = [gone.id, gone.data.contactId].filter(Boolean), isGone = (id) => was.includes(id);
+  const put = (table, id, data) => out.puts.push({ table, id, data });
+  // Their family: the one who stays takes their place, unless they're in a family already.
+  const keepFam = families.find((f) => (f.data.members || []).includes(keep.id));
+  for (const f of families) {
+    const ms = f.data.members || [];
+    if (!ms.some(isGone)) continue;
+    put('families', f.id, { ...f.data, members: [...new Set(ms.flatMap((m) => (isGone(m) ? (keepFam && keepFam.id !== f.id ? [] : [keep.id]) : [m])))] });
+  }
+  // Their name tag: into the one who stays's tag (two become one), or it becomes theirs.
+  const liveTag = (pid, also) => tags.find((t) => !t.data.mergedInto && [t.data.personId, t.data.contactId].some((x) => x && (x === pid || x === also)));
+  const gt = liveTag(gone.id, gone.data.contactId), kt = liveTag(keep.id, keep.data.contactId);
+  if (gt && kt && gt.id !== kt.id) {
+    put('collection_tags', gt.id, { ...gt.data, mergedInto: kt.id });
+    for (const bk of buckets.filter((x) => (x.data.tags || []).includes(gt.id))) put('collection_buckets', bk.id, { ...bk.data, tags: [...new Set(bk.data.tags.map((x) => (x === gt.id ? kt.id : x)))] });
+  } else if (gt && !kt) { const { contactId, ...d } = gt.data; put('collection_tags', gt.id, { ...d, personId: keep.id }); }
+  // Friends going: theirs becomes the one who stays's, unless that year has them already.
+  for (const r of friends) {
+    const ref = r.data.personId || r.data.contactId;
+    if (!isGone(ref)) continue;
+    const has = friends.some((x) => x.id !== r.id && x.data.year === r.data.year && [x.data.personId, x.data.contactId].some((y) => y && (y === keep.id || y === keep.data.contactId)));
+    if (has) out.removes.push({ table: 'feast_friends', id: r.id });
+    else { const { contactId, ...d } = r.data; put('feast_friends', r.id, { ...d, personId: keep.id }); }
+  }
+  for (const r of trips) {
+    const ps = r.data.people || [];
+    if (ps.some(isGone)) put('feast_trips', r.id, { ...r.data, people: [...new Set(ps.map((x) => (isGone(x) ? keep.id : x)))] });
+  }
+  // Shared costs, their paybacks, and what they paid for her: keyed to the one who stays (a cost
+  // that has both of them keeps them apart).
+  const keyed = [keep.id, keep.data.contactId].filter(Boolean);
+  for (const r of shared) {
+    const sh = r.data.shares || [];
+    if (!sh.some((x) => isGone(x.key)) || sh.some((x) => keyed.includes(x.key))) continue;
+    put('feast_shared', r.id, { ...r.data, shares: sh.map((x) => (isGone(x.key) ? { ...x, key: keep.id, who: keep.id } : x)) });
+    for (const bk of backs.filter((y) => y.data.shared === r.id && isGone(y.data.key))) put('feast_backs', bk.id, { ...bk.data, key: keep.id });
+  }
+  for (const r of fgifts) if (isGone(r.data.key)) put('feast_gifts', r.id, { ...r.data, key: keep.id, who: keep.id });
   return out;
 }
 // What deleting someone not in her contacts writes: their birthday goes, they come off anniversaries,
-// and an anniversary left with no one goes. { removeBdays: [id], putAnnivs: [{ id, data }], removeAnnivs: [id] }.
-export function planDeletePerson({ bdays = [], annivs = [] }, pid) {
-  const out = { removeBdays: bdays.filter((r) => r.data.personId === pid).map((r) => r.id), putAnnivs: [], removeAnnivs: [] };
+// and an anniversary left with no one goes. People P2: they come out of their family and her Feast
+// people, and their name tag and Friends going keep their name (name: as she sees it now).
+// { removeBdays: [id], putAnnivs: [{ id, data }], removeAnnivs: [id], puts: [{ table, id, data }] }.
+export function planDeletePerson({ bdays = [], annivs = [], families = [], tags = [], friends = [], trips = [] }, pid, name = '') {
+  const out = { removeBdays: bdays.filter((r) => r.data.personId === pid).map((r) => r.id), putAnnivs: [], removeAnnivs: [], puts: [] };
   for (const r of annivs) {
     const ps = r.data.people || [];
     if (!ps.includes(pid)) continue;
     const left = ps.filter((x) => x !== pid);
     if (left.length) out.putAnnivs.push({ id: r.id, data: { ...r.data, people: left } }); else out.removeAnnivs.push(r.id);
   }
+  for (const f of families) if ((f.data.members || []).includes(pid)) out.puts.push({ table: 'families', id: f.id, data: { ...f.data, members: f.data.members.filter((m) => m !== pid) } });
+  for (const t of tags) if (t.data.personId === pid) { const { personId, ...d } = t.data; out.puts.push({ table: 'collection_tags', id: t.id, data: { ...d, name: name || d.name } }); }
+  for (const r of friends) if (r.data.personId === pid) out.puts.push({ table: 'feast_friends', id: r.id, data: { ...r.data, personId: null, name: name || r.data.name } });
+  for (const r of trips) if ((r.data.people || []).includes(pid)) out.puts.push({ table: 'feast_trips', id: r.id, data: { ...r.data, people: r.data.people.filter((x) => x !== pid) } });
   return out;
 }
-

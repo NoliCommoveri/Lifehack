@@ -16,7 +16,9 @@
 //                           animated: true | false | null (movies: Animated or Live action; null when not set) }
 //                           format is the version she has: DVD or Blu-ray for a movie, Hardcover or Paperback
 //                           for a book, the console for a video game (Jen, Dec 2: copies).
-//   'collection_tags'     { name, kind: 'person' | 'plain', contactId?, mergedInto? }
+//   'collection_tags'     { name, kind: 'person' | 'plain', personId?, contactId?, mergedInto? }
+//                         personId: a name tag for someone in People (People P2, Jen, Dec 4); contactId: a
+//                         doctor's or business's, or (from before) a Person contact's, moved to personId on her phone
 //   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
 //                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
@@ -212,10 +214,14 @@ export function tagRoot(tags, id) {
 }
 // Tags she sees (not merged away), by name.
 export const liveTags = (tags) => tags.filter((t) => !t.data.mergedInto).sort((a, b) => tagName(a).localeCompare(tagName(b)));
-// A tag's name: a name tag tied to a contact shows the contact's name now.
+// Who a name tag is for: a person's id, or a contact's.
+export const tagRef = (t) => t?.data.personId || t?.data.contactId || null;
+// A tag's name: a name tag tied to a person or a contact shows their name now. named: people (with
+// data.name, people.linkPeople) and contacts, [{ id, data: { name } }].
 export function tagName(t, contacts = []) {
   if (!t) return '';
-  if (t.data.contactId) { const c = contacts.find((x) => x.id === t.data.contactId); if (c) return c.data.name; }
+  const ref = tagRef(t);
+  if (ref) { const c = contacts.find((x) => x.id === ref); if (c?.data.name) return c.data.name; }
   return t.data.name;
 }
 // An item's tags, merges followed, each once, and only tags that still exist.
@@ -230,10 +236,11 @@ export function cleanTag(name, others = [], contacts = []) {
   if (others.some((o) => !o.data.mergedInto && tagName(o, contacts).toLowerCase() === n.toLowerCase())) return { error: `You already have a ${n} tag.` };
   return { name: n };
 }
-// Names she might want as a name tag (Jen, Nov 30): her contacts, people first, matching what she
-// typed, leaving out contacts that already have a tag. [{ id: contact id, name }]
+// Names she might want as a name tag (Jen, Nov 30): People first (People P2), then her doctors and
+// businesses, matching what she typed, leaving out those who already have a tag.
+// contacts: [{ id, data: { name, kind } }], people as kind 'person'. [{ id, name }]
 export function contactSuggestions(contacts = [], tags = [], typed = '') {
-  const q = plain(typed), taken = new Set(tags.filter((t) => !t.data.mergedInto).map((t) => t.data.contactId).filter(Boolean));
+  const q = plain(typed), taken = new Set(tags.filter((t) => !t.data.mergedInto).map(tagRef).filter(Boolean));
   return contacts.filter((c) => c.data.name && !taken.has(c.id) && (!q || plain(c.data.name).split(' ').some((w) => w.startsWith(q)) || plain(c.data.name).startsWith(q)))
     .sort((a, b) => (a.data.kind === 'person' ? 0 : 1) - (b.data.kind === 'person' ? 0 : 1) || a.data.name.localeCompare(b.data.name))
     .slice(0, 6).map((c) => ({ id: c.id, name: c.data.name }));
@@ -457,12 +464,13 @@ export const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(
 export const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
 
 // ---- gifts for a person (Birthdays, session 5) ----
-// The live name tag tied to a contact, if any.
-export const personTag = (tags, contactId) => (contactId ? tags.find((t) => !t.data.mergedInto && t.data.contactId === contactId) || null : null);
+// The live name tag for a person (or a contact), if any. also: the contact they are, for a tag
+// saved before People P2 that her phone hasn't moved yet.
+export const personTag = (tags, id, also = null) => (id ? tags.find((t) => !t.data.mergedInto && (tagRef(t) === id || (also && tagRef(t) === also))) || null : null);
 // What she has for someone: items with their name tag, For them, or given to them.
 // { toGive: [items], wish: [Wish list items for them], given: [items, newest given first] }
-export function giftsFor(items, tags, contactId) {
-  const t = personTag(tags, contactId);
+export function giftsFor(items, tags, personId, also = null) {
+  const t = personTag(tags, personId, also);
   if (!t) return { toGive: [], wish: [], given: [] };
   const theirs = items.filter((i) => itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id || (i.data.given?.to && tagRoot(tags, i.data.given.to) === t.id));
   return {

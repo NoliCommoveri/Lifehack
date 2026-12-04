@@ -4,7 +4,9 @@
 // A person contact gains:
 //   relation: one of RELATIONS, or her own words, or '' (always her relationship to Mom: Jen is Daughter)
 //   kidAdult: 'kid' | 'adult' | ''   (used only when there's no birthday for them)
-// families: { name, members: [contactId], note }   one level (Jen, Dec 2); a person is in one family at most.
+// families: { name, members: [personId], note }   one level (Jen, Dec 2); a person is in one family at most.
+//   A member is a person (core/people.js, People P2, Jen, Dec 4), in her contacts or not. A family
+//   from before had contact ids; they move to their people on her phone (people.planPeople).
 // A kid is under KID_AGE on the day that matters (today on Contacts, the Feast's first day on a Feast cost).
 // A birthday always wins over the Kid or adult choice, so a kid who turns 18 becomes an adult by herself.
 
@@ -52,23 +54,27 @@ export const familyOf = (families, contactId) => (contactId && (families || []).
 export const familyNameOf = (families, contactId) => familyOf(families, contactId)?.data.name || '';
 export const familiesAZ = (families) => [...(families || [])].sort((a, b) => a.data.name.localeCompare(b.data.name, undefined, { sensitivity: 'base' }));
 
-// Who's in a family, as people on a day: [{ id, name, contact, group }].
-// contacts: [{ id, data }]. Members whose contact is gone are left out.
-export function membersOf(fam, contacts, birthdays, day) {
+// A person's group on a day, from their birthday (birthdays with personId) or their Kid or adult.
+const bdayOfPerson = (birthdays, pid) => (pid && (birthdays || []).find((b) => b.data?.personId === pid)) || null;
+export const groupOfPerson = (pdata, birthdays, pid, day) => { const b = bdayOfPerson(birthdays, pid); return ageGroup(pdata, b?.data.date || '', day, b?.data.died || ''); };
+// Who's in a family, as people on a day: [{ id, name, contact, group }] (contact: the person's data,
+// with relation and kidAdult, for personLine). people: [{ id, data }] with data.name (people.linkPeople).
+// Members who are gone are left out.
+export function membersOf(fam, people, birthdays, day) {
   const out = [];
   for (const id of fam?.data.members || []) {
-    const c = (contacts || []).find((r) => r.id === id);
-    if (!c) continue;
-    out.push({ id, name: c.data.name, contact: c.data, group: groupOf(c.data, birthdays, id, day) });
+    const p = (people || []).find((r) => r.id === id);
+    if (!p) continue;
+    out.push({ id, name: p.data.name || '', contact: p.data, group: groupOfPerson(p.data, birthdays, id, day) });
   }
   // Adults A to Z, then kids oldest first, then anyone not set, then those who passed away.
   const rank = (m) => (m.group.is === 'adult' ? 0 : m.group.is === 'kid' ? 1 : m.group.is === 'passed' ? 3 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || (a.group.is === 'kid' ? (b.group.age ?? -1) - (a.group.age ?? -1) : 0) || a.name.localeCompare(b.name));
 }
 // { adults, kids, unset } on a day. Someone not set counts as an adult in a split (see headsOf).
-export function familyCounts(fam, contacts, birthdays, day) {
+export function familyCounts(fam, people, birthdays, day) {
   const n = { adults: 0, kids: 0, unset: 0 };
-  for (const m of membersOf(fam, contacts, birthdays, day)) if (m.group.is !== 'passed') n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
+  for (const m of membersOf(fam, people, birthdays, day)) if (m.group.is !== 'passed') n[m.group.is === 'kid' ? 'kids' : m.group.is === 'adult' ? 'adults' : 'unset'] += 1;
   return n;
 }
 const famPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -82,11 +88,11 @@ export const headsOfCounts = (n) => ({ adults: n.adults + n.unset, kids: n.kids 
 // "2 adults, 4 kids" for a split line (never "not set").
 export const headsText = (h) => [h.adults ? famPlural(h.adults, 'adult', 'adults') : '', h.kids ? famPlural(h.kids, 'kid', 'kids') : ''].filter(Boolean).join(', ') || 'No one';
 
-// The family form: { name, members: [contactId], note }. Returns { data } or { error }.
-export function cleanFamily(d, contacts) {
+// The family form: { name, members: [personId], note }. Returns { data } or { error }. people: [{ id }].
+export function cleanFamily(d, people) {
   const name = famText(d.name, 40);
   if (!name) return { error: 'Type a name for the family, like Jen’s family.' };
-  const ids = new Set((contacts || []).map((r) => r.id));
+  const ids = new Set((people || []).map((r) => r.id));
   const members = [...new Set((d.members || []).filter((id) => ids.has(id)))];
   return { data: { name, members, note: String(d.note || '').trim().slice(0, 300) } };
 }
@@ -101,12 +107,22 @@ export function takeOutOfOthers(families, famId, members) {
   }
   return out;
 }
-// Someone a family's people are being picked from: her person contacts, A to Z, with the family
-// they're in now (if another one). [{ id, name, inOther: family name | '' }]
-export function memberChoices(contacts, families, famId) {
-  return (contacts || []).filter((r) => r.data.kind === 'person' && r.data.name)
-    .map((r) => { const f = familyOf(families, r.id); return { id: r.id, name: r.data.name, inOther: f && f.id !== famId ? f.data.name : '' }; })
+// Someone a family's people are being picked from: everyone in People, A to Z, with the family
+// they're in now (if another one). choices: [{ id, name }] (people.personChoices).
+// [{ id, name, inOther: family name | '' }]
+export function memberChoices(choices, families, famId) {
+  return (choices || []).filter((r) => r.name)
+    .map((r) => { const f = familyOf(families, r.id); return { id: r.id, name: r.name, inOther: f && f.id !== famId ? f.data.name : '' }; })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+// Make a family (Jen, Dec 4): once the first person is ticked, everyone with their last name who
+// isn't in another family is ticked too. people: [{ id, data: { last } }]. → the members after the tick.
+export function tickSameLast(members, picked, people, families, famId) {
+  if (members.length) return [...members, picked];
+  const last = String((people || []).find((p) => p.id === picked)?.data.last || '').trim().toLowerCase();
+  if (!last) return [picked];
+  const same = (people || []).filter((p) => p.id !== picked && String(p.data.last || '').trim().toLowerCase() === last && !(familyOf(families, p.id) && familyOf(families, p.id).id !== famId)).map((p) => p.id);
+  return [picked, ...same];
 }
 
 // ---------- splitting by people ----------

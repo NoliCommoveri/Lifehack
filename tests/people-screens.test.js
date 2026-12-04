@@ -247,14 +247,16 @@ test('one place for a name (Jen, Dec 4): every way of adding a Person keeps the 
   assert.deepEqual(['name', 'relation', 'kidAdult'].map((k) => k in sj), [false, false, false]);
   const pj = ppl.personOfContact(st.people, jen.id);
   assert.deepEqual([(await stored(pj.id)).first, (await stored(pj.id)).last, 'name' in (await stored(pj.id)), (await stored(pj.id)).relation], ['Jen', 'Smith', false, 'Daughter']);
-  // A family's Add someone new.
+  // A family's Add someone new: a person in People, not a contact (People P2).
   await cvw.contactViewAct('famNew', {}, cs.contactIo);
-  st.famDraft.newOne = { name: '', relation: '', kidAdult: '' }; // + Add someone new
-  Object.assign(st.famDraft.newOne, { name: 'Caleb Smith', kidAdult: 'kid' });
+  globalThis.document.querySelector ||= () => null;
+  await cvw.contactViewAct('famNewOne', {}, cs.contactIo);
+  Object.assign(st.famDraft.newOne, { first: 'Caleb', last: 'Smith', kidAdult: 'kid' });
   await cvw.contactViewAct('famAddNew', {}, cs.contactIo);
-  const caleb = st.contacts.find((c) => c.data.name === 'Caleb Smith');
-  assert.equal('name' in (await stored(caleb.id)), false);
-  assert.equal(ppl.personOfContact(st.people, caleb.id).data.kidAdult, 'kid');
+  assert.ok(!st.contacts.some((c) => c.data.name === 'Caleb Smith'), 'not a contact');
+  const caleb = st.people.find((p) => p.data.first === 'Caleb');
+  assert.deepEqual([caleb.data.last, caleb.data.kidAdult, caleb.data.contactId, (await stored(caleb.id)).first], ['Smith', 'kid', null, 'Caleb']);
+  assert.ok(st.famDraft.members.includes(caleb.id));
   // Changing the person's name is the only write: their contact and birthday show it.
   st.personId = pj.id; await ptap('personChange'); st.pdraft.first = 'Jenny'; await ptap('personSave');
   assert.equal(st.contacts.find((c) => c.id === jen.id).data.name, 'Jenny Smith');
@@ -269,4 +271,61 @@ test('one place for a name (Jen, Dec 4): every way of adding a Person keeps the 
   // Picking someone on a birthday fills in their name.
   await rtap('bdayNew'); st.bday.name = 'Jen'; await rtap('bdayWho', { id: pj.id });
   assert.equal(st.bday.name, 'Jenny Smith');
+});
+
+// ---------- People P2 (Jen, Dec 4): everything linked to a person on their page ----------
+test('a person\'s page (P2): Gifts, their family or a chip to put them in one, and the Feast; each adds what they don\'t have yet', async () => {
+  const fcore = await import('../public/js/core/feast.js');
+  const pp = await import('../public/js/screens/people.js');
+  const pv = await import('../public/js/screens/peopleview.js');
+  const y = fcore.feastYearNow(ui.today());
+  const P = (id, first, last, extra = {}) => ({ id, table: 'people', data: { first, last, also: [], relation: '', kidAdult: '', contactId: null, name: [first, last].filter(Boolean).join(' '), ...extra } });
+  reset({ screen: 'person', contacts: [], people: [P('pE', 'Emma', 'Smith', { kidAdult: 'kid' }), P('pN', 'Noah', 'Smith'), P('pR', 'Aunt Ruth', '')],
+    families: [{ id: 'fJ', table: 'families', data: { name: 'Jen’s family', members: [], note: '' } }],
+    feastFriends: [], feastTrips: [], feastShared: [{ id: 's1', table: 'feast_shared', data: { year: y, what: 'Hotel', amount: 620, paidOn: ui.today(), shares: [{ key: 'me', me: true, amount: 310 }, { key: 'pE', who: 'pE', name: 'Emma Smith', amount: 310 }] } }],
+    feastBacks: [], feastGifts: [{ id: 'g1', table: 'feast_gifts', data: { year: y, key: 'pE', who: 'pE', name: 'Emma Smith', what: 'Dinner', amount: 64, on: ui.today() } }] });
+  st.personId = 'pE';
+  const tapP = (act, data = {}) => pp.section.act(act, { dataset: data });
+  let h = pv.personPagePv(pp.peopleIo);
+  assert.match(h, /Their milestones[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*data-act="cGift" data-contact="pE"[\s\S]*Family[\s\S]*Put them in a family:[\s\S]*data-act="personFam" data-id="fJ">Jen’s family[\s\S]*Make a family/);
+  assert.match(h, new RegExp(`The Feast ${y}[\\s\\S]*Add them to Friends going[\\s\\S]*Hotel[\\s\\S]*Their share \\$310 · Owes \\$310[\\s\\S]*Dinner \\$64[\\s\\S]*Paid for you`));
+  // Put them in a family: the card shows it, with a tap to it.
+  await tapP('personFam', { id: 'fJ' });
+  assert.deepEqual(st.families[0].data.members, ['pE']);
+  assert.match(pv.personPagePv(pp.peopleIo), /data-act="famOpen" data-id="fJ"[\s\S]*Jen’s family[\s\S]*1 kid/);
+  // + Add them to Friends going, with Undo.
+  await tapP('personFeastAdd');
+  assert.deepEqual(st.feastFriends.map((r) => [r.data.personId, r.data.year, r.data.site]), [['pE', y, '']]);
+  assert.match(pv.personPagePv(pp.peopleIo), /data-act="personFeastFriends"[\s\S]*Going[\s\S]*Same site as you/);
+  await st.undo.fn();
+  assert.equal(st.feastFriends.length, 0);
+  // + Make a family from Noah's page: everyone named Smith who isn't in a family is ticked.
+  st.personId = 'pN';
+  await tapP('personFamNew');
+  assert.equal(st.screen, 'familyEdit');
+  assert.deepEqual(st.famDraft.members, ['pN']);
+  st.personId = 'pR'; st.families[0].data.members = [];
+  await tapP('personFamNew');
+  assert.deepEqual(st.famDraft.members, ['pR']);
+  st.personId = 'pN';
+  await tapP('personFamNew');
+  assert.deepEqual(st.famDraft.members.sort(), ['pE', 'pN']);
+  // Shared costs opens on the Feast's year.
+  await tapP('personFeastShared');
+  assert.deepEqual([st.screen, st.feastYear], ['feastShared', y]);
+});
+
+test('deleting someone (P2) takes them out of their family and keeps their name on Friends going; Undo puts it back', async () => {
+  const pp = await import('../public/js/screens/people.js');
+  const P = (id, first) => ({ id, table: 'people', data: { first, last: '', also: [], relation: '', kidAdult: '', contactId: null, name: first } });
+  reset({ screen: 'person', contacts: [], people: [P('pA', 'Aunt Ruth'), P('pB', 'Bob')], families: [{ id: 'f', table: 'families', data: { name: 'F', members: ['pA', 'pB'], note: '' } }],
+    feastFriends: [{ id: 'fr', table: 'feast_friends', data: { year: 2027, personId: 'pA', name: 'Ruth', site: '', note: '' } }], feastTrips: [], cTags: [] });
+  await saveAll();
+  st.personId = 'pA';
+  await pp.section.act('personDelete', { dataset: {} });
+  assert.deepEqual(st.families[0].data.members, ['pB']);
+  assert.deepEqual([st.feastFriends[0].data.personId, st.feastFriends[0].data.name], [null, 'Aunt Ruth']);
+  await st.undo.fn();
+  assert.deepEqual(st.families[0].data.members, ['pA', 'pB']);
+  assert.equal(st.feastFriends[0].data.personId, 'pA');
 });
