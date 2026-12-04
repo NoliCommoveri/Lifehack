@@ -17,7 +17,7 @@ import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
-import { bdaysLinked } from './records.js';
+import { bdaysLinked, saveContact } from './records.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
   feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
@@ -83,9 +83,7 @@ export const feastIo = {
   async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
   async addPerson(name) {
     const { contact } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name });
-    const id = await store.put('contacts', contact);
-    st.contacts = [...(st.contacts || []), { id, table: 'contacts', data: contact }];
-    return id;
+    return saveContact(contact); // a person too (one place for a name, Jen, Dec 4)
   },
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),

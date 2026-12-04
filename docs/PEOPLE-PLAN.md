@@ -44,11 +44,22 @@ Jen: "Give the person table the relationship to you field." Today **Relationship
 - **As she types a new name**, on a birthday, an anniversary's **+ Someone new**, a new person and a new Person contact: "Is this someone already here?" with a chip for each close match (by name or Also called, and close spellings). A tap picks them; nothing new is made.
 - **Same person as…** on a person's page: pick the other one, see what happens, and **Make them one person**. The one in her contacts stays (or the page she started on); the other's name goes into Also called; their anniversaries move over; if both had a birthday she picks which to keep, and the other goes. If both are in her contacts: "Both are in your contacts. Delete one of them in Contacts first." Undo puts them back.
 
+### A name is kept in one place (Jen, Dec 4)
+Jen: "We should not have names stored in multiple places." A person's name, Relationship to you and Kid or adult are kept on the person, and nowhere else:
+- **A Person contact** keeps no name, relationship or kid or adult of its own; they're worked out from its person each time they're shown. Doctors, pharmacies and businesses aren't people, so they keep their own name.
+- **A birthday** keeps no name of its own; it's its person's. The **Name** box on a birthday is their name: changing it there changes it everywhere, and picking someone fills it in with theirs.
+- **"First Last"** isn't kept either; it's worked out from First name and Last name.
+- **Every way of adding a Person makes the person** with the name: the contact form, a birthday's **+ New contact**, a family's **Add someone new**, and adding a friend at the Feast.
+- **Her records from before move by themselves** on her phone, as below, and then the old copies are cleared. A birthday that called someone by another name than their contact ("Bobby" for Robert Smith) keeps that name in their **Also called**, so nothing she typed is lost.
+
 ### Records
-- `people`: `{ first, last, also: [text], name (First Last, kept in step), relation, kidAdult, contactId }`. A contact's `relation` and `kidAdult` are copied to its person once and no longer read. Everything else as in 0.62.3.
+- `people`: `{ first, last, also: [text], relation, kidAdult, contactId }`. The only place a person's name, relationship and kid or adult are kept.
+- `contacts` (a Person): no `name`, `relation` or `kidAdult` once its person has them. `birthdays`: `personId`, and no `name` once its person has one.
 - **No Worker change and no database migration**: records are encrypted and generic, so the move happens on her phone after it syncs (as in 0.62.3), all on its own. Nothing for Jen to do in Cloudflare.
 
-## Session P2: Families, Gifts and the Feast use people
+## Session P2: Families, Gifts and the Feast use people, and everything about a person on their page
+
+- **A person's page shows everything linked to them** (Jen, Dec 4): their contact card, their special days (birthday, the day to remember them, anniversaries), the gifts for them and given to them, the families they're in, and the Feast (going, splitting costs), each with a tap to it, and a way to add the ones they don't have yet.
 
 - **Family links:** a member is a person, in her contacts or not; **Add someone new** in a family makes a person, not a contact. **Make a family**: once the first person is in, everyone with the same last name shows ticked; she unticks anyone and adds others (another last name or none). The family's name is hers ("Jen's family"). Kid or adult from their birthday, or the Kid or adult choice, as now.
 - **Gifts:** a name tag in My Collection is for a person, so Gifts, For and Given to work for anyone, and show on their page and their birthday.

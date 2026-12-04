@@ -24,6 +24,11 @@ test.after(() => clearTimeout(st.undoT));
 
 const rtap = (act, data = {}) => rec.section.act(act, { dataset: data });
 const C = (id, name, kind = 'person') => ({ id, table: 'contacts', data: { name, kind } });
+// Her records as they'd be stored (tidyPeople reads the store), in place of whatever an earlier test left.
+async function saveAll() {
+  for (const t of ['contacts', 'birthdays', 'anniversaries', 'people']) for (const r of await storeM.all(t)) await storeM.remove(r.id);
+  for (const [t, list] of [['contacts', st.contacts], ['birthdays', st.bdays], ['anniversaries', st.annivs], ['people', st.people]]) for (const r of list || []) await storeM.put(t, r.data, { id: r.id });
+}
 function reset(patch = {}) {
   clearTimeout(st.undoT);
   for (const k of Object.keys(st)) delete st[k];
@@ -102,6 +107,7 @@ test('her phone moves birthdays and anniversaries from before Dec 3 to people, o
     bdays: [{ id: 'b1', table: 'birthdays', data: { name: 'Jen', date: '1988-12-09', contactId: 'cJen' } }, { id: 'b2', table: 'birthdays', data: { name: 'Ruth', date: '1950-01-14', contactId: null } }],
     annivs: [{ id: 'a1', table: 'anniversaries', data: { what: 'Wedding', date: '2001-12-15', people: ['cJen', 'me'] } }],
   });
+  await saveAll(); // tidyPeople reads them as they're stored
   await rec.tidyPeople();
   assert.deepEqual(st.people.map((p) => p.id).sort(), ['pb-b2', 'pc-cJen']);
   assert.deepEqual(st.bdays.map((b) => b.data.personId), ['pc-cJen', 'pb-b2']);
@@ -179,7 +185,7 @@ test('+ Add a phone number makes them a Person contact, the same person; the con
   assert.ok(c);
   assert.equal(st.people.length, 1, 'the same person');
   assert.equal(st.people[0].data.contactId, c.id);
-  assert.match(pv.personPagePv(pp.peopleIo), /423-555-0100[\s\S]*More about Robert Smith in your contacts/);
+  assert.match(pv.personPagePv(pp.peopleIo), /\(423\) 555-0100[\s\S]*More about Robert Smith in your contacts/);
   assert.doesNotMatch(pv.personPagePv(pp.peopleIo), /data-act="personDelete"/);
   // Their relationship now comes from the person, on Personal contacts too.
   await ptap('personChange'); st.pdraft.relation = 'Grandson'; await ptap('personSave');
@@ -209,10 +215,10 @@ test('Same person as…: Bobby and Robert become one, birthdays picked, with Und
   assert.equal(st.people[0].data.relation, 'Son');
   assert.deepEqual(st.bdays.map((b) => [b.id, b.data.personId]), [['b1', 'pR']]);
   assert.deepEqual(st.annivs[0].data.people, ['me', 'pR']);
-  await st.undo();
+  await st.undo.fn();
   assert.deepEqual(st.people.map((p) => p.id).sort(), ['pB', 'pR']);
   assert.equal(st.bdays.length, 2);
-  assert.equal((await storeM.get('pB')).data.name, 'Bobby');
+  assert.equal((await storeM.get('pB')).data.first, 'Bobby');
 });
 
 test('Delete someone not in her contacts: their birthday too, off anniversaries, with Undo', async () => {
@@ -223,6 +229,44 @@ test('Delete someone not in her contacts: their birthday too, off anniversaries,
   await ptap('personDelete');
   assert.equal(st.screen, 'allPeople');
   assert.deepEqual([st.people.length, st.bdays.length, st.annivs.length], [0, 0, 0]);
-  await st.undo();
+  await st.undo.fn();
   assert.deepEqual([st.people.length, st.bdays.length, st.annivs.length], [1, 1, 1]);
+});
+
+test('one place for a name (Jen, Dec 4): every way of adding a Person keeps the name on the person only', async () => {
+  reset({ contacts: [] });
+  await saveAll();
+  const stored = async (id) => (await storeM.get(id)).data;
+  // The contact form.
+  await ctap('newContact', { k: 'person' });
+  Object.assign(st.cdraft, { first: 'Jen', last: 'Smith', relation: 'Daughter' });
+  await ctap('saveContact');
+  const jen = st.contacts.find((c) => c.data.name === 'Jen Smith');
+  assert.ok(jen, 'shown with her name');
+  const sj = await stored(jen.id);
+  assert.deepEqual(['name', 'relation', 'kidAdult'].map((k) => k in sj), [false, false, false]);
+  const pj = ppl.personOfContact(st.people, jen.id);
+  assert.deepEqual([(await stored(pj.id)).first, (await stored(pj.id)).last, 'name' in (await stored(pj.id)), (await stored(pj.id)).relation], ['Jen', 'Smith', false, 'Daughter']);
+  // A family's Add someone new.
+  await cvw.contactViewAct('famNew', {}, cs.contactIo);
+  st.famDraft.newOne = { name: '', relation: '', kidAdult: '' }; // + Add someone new
+  Object.assign(st.famDraft.newOne, { name: 'Caleb Smith', kidAdult: 'kid' });
+  await cvw.contactViewAct('famAddNew', {}, cs.contactIo);
+  const caleb = st.contacts.find((c) => c.data.name === 'Caleb Smith');
+  assert.equal('name' in (await stored(caleb.id)), false);
+  assert.equal(ppl.personOfContact(st.people, caleb.id).data.kidAdult, 'kid');
+  // Changing the person's name is the only write: their contact and birthday show it.
+  st.personId = pj.id; await ptap('personChange'); st.pdraft.first = 'Jenny'; await ptap('personSave');
+  assert.equal(st.contacts.find((c) => c.id === jen.id).data.name, 'Jenny Smith');
+  assert.equal('name' in (await stored(jen.id)), false);
+  // + New contact on a birthday.
+  await rtap('bdayNew');
+  Object.assign(st.bday, { name: 'Cousin Beth', date: '1988-12-09' });
+  await rtap('bdayWho', { id: 'new' });
+  await rtap('bdaySave');
+  const beth = st.contacts.find((c) => c.data.name === 'Cousin Beth'), b = st.bdays.find((x) => x.data.name === 'Cousin Beth');
+  assert.deepEqual(['name' in (await stored(beth.id)), 'name' in (await stored(b.id))], [false, false]);
+  // Picking someone on a birthday fills in their name.
+  await rtap('bdayNew'); st.bday.name = 'Jen'; await rtap('bdayWho', { id: pj.id });
+  assert.equal(st.bday.name, 'Jenny Smith');
 });

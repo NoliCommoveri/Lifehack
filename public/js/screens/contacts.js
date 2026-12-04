@@ -9,12 +9,13 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today } fro
 import { evRow } from './calendar.js';
 import { withMenu } from './ui.js';
 import * as cv from './contactview.js';
-import { bdaysLinked, milestonesFor, personR, putPerson, savePersonOfContact, tidyPeople } from './records.js';
+import { bdaysLinked, milestonesFor, putContact, saveContact as savePersonOrContact } from './records.js';
 import * as ppl from '../core/people.js';
 // ---------- contacts (Phase 1, Fix 11c) ----------
 // Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
 // Encrypted records like everything else. Helper phones can look; changes are made on her phone.
-export async function loadContacts() { st.contacts = await store.all('contacts'); st.families = await store.all('families'); }
+// Each Person with their name from their person (records.js relinkPeople, after every section loads).
+export async function loadContacts() { st.contacts = ppl.linkContacts(await store.all('contacts'), st.people || []); st.families = await store.all('families'); }
 export const contactById = (id) => (id ? st.contacts?.find((r) => r.id === id) : null);
 export function pickContact(id) {
   const c = contactById(id);
@@ -39,7 +40,7 @@ export function whoWithHtml(d) {
 export const contactIo = {
   get st() { return st; }, // read when used: ui.js may still be loading when this file is
   // With each Person's Relationship to you and Kid or adult from their person (People, Jen, Dec 4).
-  contacts: () => ppl.linkContacts(st.contacts || [], st.people || []),
+  contacts: () => st.contacts || [], // each Person with their name from their person (records.js)
   personOf: (cid) => ppl.personOfContact(st.people, cid),
   choices: () => ppl.personChoices(st.people, st.contacts),
   families: () => st.families || [],
@@ -58,12 +59,7 @@ export const contactIo = {
     return id;
   },
   async removeFamily(id) { await store.remove(id); st.families = (st.families || []).filter((r) => r.id !== id); },
-  async addPerson(contact) {
-    const id = await store.put('contacts', contact);
-    st.contacts = [...(st.contacts || []), { id, table: 'contacts', data: contact }];
-    await tidyPeople(); // a new Person contact is a person in Birthdays and milestones too
-    return id;
-  },
+  addPerson: (contact) => savePersonOrContact(contact), // a person too (one place for a name, Jen, Dec 4)
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),
   toast: (t) => toast(t),
@@ -83,7 +79,7 @@ export async function contactAction(act, b) {
     // From Personal contacts a Person; from Business and medical contacts a doctor, pharmacy or business.
     case 'newContact': st.cdraft = cv.newDraftK(contactIo, b.dataset.k || 'doctor'); st.cReturn = st.screen === 'bizContacts' ? 'bizContacts' : 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
-      const r = contactIo.contacts().find((x) => x.id === st.contactId); // with their person's relationship
+      const r = contactById(st.contactId);
       st.cdraft = cv.newDraftK(contactIo, r.data.kind, r);
       st.cReturn = 'contact'; set({ screen: 'contactEdit', msg: '' }); return true;
     }
@@ -99,15 +95,11 @@ export async function contactAction(act, b) {
       delete draft.forPerson;
       const { contact, problems } = contacts.tidy(draft);
       if (problems.length) return set({ msg: problems[0] }), true;
-      const newId = await store.put('contacts', contact, id ? { id } : {});
-      const i = st.contacts.findIndex((r) => r.id === newId);
-      if (i >= 0) st.contacts[i] = { ...st.contacts[i], data: contact }; else st.contacts.push({ id: newId, table: 'contacts', data: contact });
+      // A Person's names, Relationship to you and Kid or adult are kept on their person: the one she
+      // added a phone number for, or theirs (People, Jen, Dec 4).
+      const fp = contact.kind === 'person' ? forPerson : null;
+      const newId = await savePersonOrContact(contact, { id, names, forPerson: fp });
       if (contact.kind === 'person' || id) await cv.setFamilyK(contactIo, newId, family);
-      // Their person: the one she added a phone number for, or theirs (People, Jen, Dec 4).
-      const fp = forPerson && personR(forPerson);
-      if (fp && contact.kind === 'person') await putPerson(fp.id, { ...fp.data, ...(names || {}), name: contact.name, relation: contact.relation || '', kidAdult: contact.kidAdult || '', contactId: newId });
-      else await savePersonOfContact(newId, names, contact);
-      await tidyPeople(); // a new Person contact is a person in Birthdays and milestones too; a new name reaches theirs
       const back = st.cReturn;
       st.cdraft = null;
       toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);
@@ -115,7 +107,7 @@ export async function contactAction(act, b) {
       // From Add → Who? → Someone new: she's picked, and Add goes on to What for?
       if (back === 'add' && st.add) { st.add.who = { id: newId, name: contact.name }; st.add.step = 2; return set({ screen: 'add', msg: '' }), true; }
       if (back === 'health') { st.htab = 'history'; return set({ screen: 'health', msg: '' }), true; }
-      if (back === 'person' && fp) return set({ screen: 'person', msg: '' }), true; // + Add a phone number, from their page in People
+      if (back === 'person' && forPerson) return set({ screen: 'person', msg: '' }), true; // + Add a phone number, from their page in People
       st.contactId = newId; st.contactBack = back === 'contact' ? st.contactBack || listOf({ data: contact }) : listOf({ data: contact });
       set({ screen: 'contact', msg: '' }); return true;
     }
@@ -127,8 +119,7 @@ export async function contactAction(act, b) {
       set({ screen: listOf(r) });
       // Her calendar items keep their titles; they just stop showing the card. Undo puts them back in their family too.
       offerUndo(`Deleted ${before.name}.`, async () => {
-        await store.put('contacts', before, { id: r.id });
-        st.contacts.push({ id: r.id, table: 'contacts', data: before });
+        await putContact(before, r.id);
         if (backIn) await backIn();
       });
       return true;

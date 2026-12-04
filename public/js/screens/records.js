@@ -33,6 +33,7 @@ export async function loadRecords() {
   st.bdays = await store.all('birthdays');
   st.annivs = await store.all('anniversaries');
   st.people = await store.all('people');
+  relinkPeople();
   st.expenses = await store.all('expenses');
   const dl = (await store.get(DESSERTS_ID))?.data;
   st.dessertList = dl?.names || null;
@@ -54,9 +55,48 @@ export const bdaysLinked = () => ppl.linkBdays(st.bdays || [], st.people || []);
 const personNameR = (id) => ppl.personName(st.people || [], st.contacts || [], id);
 export const personR = (id) => (st.people || []).find((p) => p.id === id) || null;
 const contactOfR = (pid) => ppl.personContact(personR(pid), st.contacts || []);
+// A name is kept in one place, on the person (Jen, Dec 4). On screen, a Person contact, a birthday
+// and a person carry the name worked out from it; run after people change (and after a load).
+// A record put in its list where it was (or at the end, when it's new).
+const upsertR = (list, r) => ((list || []).some((x) => x.id === r.id) ? list.map((x) => (x.id === r.id ? r : x)) : [...(list || []), r]);
+export function relinkPeople() {
+  st.people = ppl.linkPeople(st.people || []);
+  if (st.contacts) st.contacts = ppl.linkContacts(st.contacts, st.people);
+  if (st.bdays) st.bdays = ppl.linkBdays(st.bdays, st.people);
+}
+// Every save of a person, a contact or a birthday comes through these, so what's written never has
+// a name its person has.
 export async function putPerson(id, data) {
-  await store.put('people', data, { id });
-  st.people = [...(st.people || []).filter((p) => p.id !== id), { id, table: 'people', data }];
+  await store.put('people', ppl.personStored(data), { id });
+  st.people = upsertR(st.people, { id, table: 'people', data });
+  relinkPeople();
+}
+export async function putContact(data, id = null) {
+  const p = data.kind === 'person' && id ? ppl.personOfContact(st.people, id) : null;
+  id = await store.put('contacts', ppl.contactStored(data, p?.data), id ? { id } : {});
+  st.contacts = upsertR(st.contacts, { id, table: 'contacts', data });
+  relinkPeople();
+  return id;
+}
+export async function putBday(data, id) {
+  await store.put('birthdays', ppl.bdayStored(data, personR(data.personId)?.data), { id });
+  st.bdays = upsertR(st.bdays, { id, table: 'birthdays', data });
+  relinkPeople();
+}
+// A contact saved anywhere (the contact form, a family's Add someone new, the Feast): a Person is a
+// person too, made first, with the name (names: { first, last, also } from the form, or the
+// name split carefully), Relationship to you and Kid or adult. forPerson: the person she added a
+// phone number for (People). Returns the contact's id.
+export async function saveContact(contact, { id = null, names = null, forPerson = null } = {}) {
+  const cid = id || store.newRecordId();
+  if (contact.kind === 'person') {
+    const p = (forPerson && personR(forPerson)) || ppl.personOfContact(st.people, cid);
+    const base = p?.data || ppl.personRecord(contact.name, cid);
+    const typed = String(contact.name || '').trim().replace(/\s+/g, ' ');
+    const n = names || (ppl.pName(base) === typed ? {} : ppl.splitName(typed));
+    await putPerson(p?.id || ppl.personForContactId(cid), { ...base, ...n, relation: famc.cleanRelation(contact.relation ?? base.relation), kidAdult: famc.cleanKidAdult(contact.kidAdult ?? base.kidAdult), contactId: cid });
+  }
+  return putContact(contact, cid);
 }
 // A pick on a form, as a person id: a contact she picked gets its person now if it has none yet.
 async function personFor(id) {
@@ -65,15 +105,6 @@ async function personFor(id) {
   if (p.add) await putPerson(p.id, p.add);
   return p.id;
 }
-// After a contact is saved from the contact form (People, Jen, Dec 4): a Person's names, Relationship
-// to you and Kid or adult go to their person (made now if they have none).
-export async function savePersonOfContact(cid, names, contact) {
-  if (contact.kind !== 'person') return;
-  const p = ppl.personOfContact(st.people, cid), id = p?.id || ppl.personForContactId(cid);
-  const base = p?.data || ppl.personRecord(contact.name, cid);
-  const n = names || { first: base.first, last: base.last, also: base.also || [] };
-  await putPerson(id, { ...base, ...n, name: contact.name, relation: contact.relation || '', kidAdult: contact.kidAdult || '', contactId: cid });
-}
 // A person's milestones on their page in People.
 export const milestonesForPerson = (pid) => msForPersonB(msCx(), pid);
 // Gives every Person contact, birthday and anniversary its person: on her phone after each sync
@@ -81,13 +112,18 @@ export const milestonesForPerson = (pid) => msForPersonB(msCx(), pid);
 // contact is saved. Nothing to write once it's done. Behind the scenes, so not in the helper's list.
 export async function tidyPeople() {
   if (!store.isUnlocked() || !st.bdays || !st.contacts) return;
-  const plan = ppl.planPeople({ contacts: st.contacts, bdays: st.bdays, annivs: st.annivs || [], people: st.people || [] });
-  if (!plan.people.length && !plan.bdays.length && !plan.annivs.length) return;
+  // As stored, not as shown: whether a name is still kept twice is only on the records themselves.
+  const [contacts, bdays, annivs, people] = await Promise.all(['contacts', 'birthdays', 'anniversaries', 'people'].map((t) => store.all(t)));
+  const plan = ppl.planPeople({ contacts, bdays, annivs, people });
+  if (!plan.people.length && !plan.bdays.length && !plan.annivs.length && !plan.contacts.length) return;
+  const swap = (list, r, table) => upsertR(list, { id: r.id, table, data: r.data });
   await store.withoutLog(async () => {
-    for (const p of plan.people) await putPerson(p.id, p.data);
-    for (const b of plan.bdays) { await store.put('birthdays', b.data, { id: b.id }); st.bdays = st.bdays.map((r) => (r.id === b.id ? { ...r, data: b.data } : r)); }
-    for (const a of plan.annivs) { await store.put('anniversaries', a.data, { id: a.id }); st.annivs = st.annivs.map((r) => (r.id === a.id ? { ...r, data: a.data } : r)); }
+    for (const p of plan.people) { await store.put('people', p.data, { id: p.id }); st.people = swap(st.people, p, 'people'); }
+    for (const b of plan.bdays) { await store.put('birthdays', b.data, { id: b.id }); st.bdays = swap(st.bdays, b, 'birthdays'); }
+    for (const a of plan.annivs) { await store.put('anniversaries', a.data, { id: a.id }); st.annivs = swap(st.annivs, a, 'anniversaries'); }
+    for (const c of plan.contacts) { await store.put('contacts', c.data, { id: c.id }); st.contacts = swap(st.contacts, c, 'contacts'); }
   });
+  relinkPeople();
 }
 // ---- Birthdays ----
 // Birthdays, days to remember and anniversaries on a day (anniversaries: { id, kind: 'anniv', who, line }).
@@ -333,7 +369,7 @@ export async function recordsAction(act, b) {
     case 'bdayWho': {
       const x = st.bday;
       if (d.id === 'new') { x.newContact = true; x.pick = null; }
-      else { x.newContact = false; x.pick = d.id || null; if (d.id && !x.name.trim()) x.name = personNameR(d.id); }
+      else { x.newContact = false; x.pick = d.id || null; if (d.id) x.name = personNameR(d.id); } // picking someone is their name (one place, Jen, Dec 4)
       render(); return true;
     }
     case 'bdayLead': st.bday.remind[d.k] = !st.bday.remind[d.k]; render(); return true;
@@ -345,34 +381,31 @@ export async function recordsAction(act, b) {
       const x = st.bday, { birthday, error } = birthdays.cleanBirthday({ ...x, died: x.diedOpen ? x.died : '' }, today());
       if (error) { set({ msg: error }); return true; }
       delete birthday.contactId; // who it is goes through its person (core/people.js, Jen, Dec 3)
-      const id = x.id || store.newRecordId(), own = personR(x.ownPid);
-      let made = null, pid;
+      const id = x.id || store.newRecordId(), own = personR(x.ownPid), ownFree = own && !own.data.contactId ? own : null;
+      let made = false, pid;
       if (x.newContact) {
-        // + New contact: the contact first (a Person, with their phone if she typed one), and its
-        // person: the one this birthday already had if they weren't in her contacts, or a new one.
+        // + New contact: a Person, with their phone if she typed one, and its person: the one this
+        // birthday already had if they weren't in her contacts, or a new one.
         const { contact, problems } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name: birthday.name, phone: x.phone || '' });
         if (problems.length) { set({ msg: problems[0] }); return true; }
-        const cid = await store.put('contacts', contact);
-        made = { id: cid, table: 'contacts', data: contact };
-        st.contacts = [...(st.contacts || []), made];
-        pid = own && !own.data.contactId ? own.id : ppl.personForContactId(cid);
-        await putPerson(pid, { ...(own && !own.data.contactId ? ppl.withName(own.data, birthday.name) : ppl.personRecord(birthday.name)), contactId: cid });
+        const cid = await saveContact(contact, { forPerson: ownFree?.id });
+        pid = ppl.personOfContact(st.people, cid).id; made = true;
       } else if (x.pick) {
         pid = await personFor(x.pick); // someone she has already: in her contacts, or on an anniversary
         const p = personR(pid);
-        if (p && !p.data.contactId && p.data.name !== birthday.name) await putPerson(pid, ppl.withName(p.data, birthday.name));
+        // The Name box is their name, kept on the person (Jen, Dec 4).
+        if (p && ppl.pName(p.data) !== birthday.name) await putPerson(pid, ppl.withName(p.data, birthday.name));
       } else {
         // No one picked: their own person, not in her contacts.
-        pid = own && !own.data.contactId ? own.id : ppl.personForBdayId(id);
+        pid = ownFree ? ownFree.id : ppl.personForBdayId(id);
         const was = personR(pid);
         if (!was || was.data.contactId) await putPerson(pid, ppl.personRecord(birthday.name));
-        else if (was.data.name !== birthday.name) await putPerson(pid, ppl.withName(was.data, birthday.name));
+        else if (ppl.pName(was.data) !== birthday.name) await putPerson(pid, ppl.withName(was.data, birthday.name));
       }
       birthday.personId = pid;
-      await store.put('birthdays', birthday, { id });
-      st.bdays = [...st.bdays.filter((r) => r.id !== id), { id, table: 'birthdays', data: birthday }];
+      await putBday(birthday, id);
       remindersChanged();
-      toast(bdaySavedB(birthday, today(), !!made));
+      toast(bdaySavedB(birthday, today(), made));
       if (act === 'bdaySaveMore') { st.bday = newBday(x.back); set({ screen: 'bdayEdit', msg: '' }); return true; }
       st.bday = null; st.bdayId = id;
       set({ screen: 'bday', msg: '' }); // her birthday's page, with Gifts and Change
@@ -382,7 +415,7 @@ export async function recordsAction(act, b) {
       const r = st.bdays.find((x) => x.id === st.bday.id);
       await store.remove(r.id); st.bdays = st.bdays.filter((x) => x.id !== r.id); st.bday = null; remindersChanged();
       set({ screen: 'birthdays' });
-      offerUndo(bdayDeletedB(r.data), async () => { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); remindersChanged(); });
+      offerUndo(bdayDeletedB(r.data), async () => { await putBday(r.data, r.id); remindersChanged(); });
       return true;
     }
     // Expenses

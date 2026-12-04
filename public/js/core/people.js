@@ -1,17 +1,22 @@
-// People behind Birthdays and milestones (Jen, Dec 3): a light record for each person her
-// birthdays and anniversaries are about, so she can add everyone she has ever known without
-// adding them to Contacts. No page code here, and no screen of its own: a person is made when she
-// adds someone new on a birthday, an anniversary or a contact (a Person), and the birthday and
-// anniversaries of the same person point at the same record.
+// People (Jen, Dec 3 and 4): a record for each person her birthdays, anniversaries and Person
+// contacts are about, so she can add everyone she has ever known without adding them to Contacts,
+// and a person's name is kept in one place (Jen, Dec 4: "we should not have names stored in
+// multiple places"). No page code here: the People screens are screens/peopleview.js.
 //
-// people: { first, last, also: [text], name, relation, kidAdult, contactId: string | null }
-//   first: their first name, or what she calls them ("Aunt Ruth"); last: optional; name: "First Last",
-//   kept in step; also: other names she calls them (Also called, Jen, Dec 4).
+// people: { first, last, also: [text], relation, kidAdult, contactId: string | null }
+//   first: their first name, or what she calls them ("Aunt Ruth"); last: optional. "First Last"
+//   is worked out when it's shown (pName), never stored. also: other names she calls them.
 //   relation, kidAdult: Relationship to you and Kid or adult (core/families.js), moved here from a
-//   Person contact (Jen, Dec 4), so someone with no contact has them too.
-//   contactId: the contact this person is, if she has one. Their name then comes from Contacts.
-// birthdays: { …, personId }  (before Dec 3: contactId, moved by planPeople)
-// anniversaries: { …, people: ['me' | personId] }  (before Dec 3: contact ids, moved by planPeople)
+//   Person contact, so someone with no contact has them too.
+//   contactId: the Person contact this person is, if she has one.
+// contacts (kind 'person'): no name, relation or kidAdult of their own once their person has
+//   them; doctors and businesses keep their own name.
+// birthdays: { …, personId }: no name of its own once its person is there.
+// anniversaries: { …, people: ['me' | personId] }
+// In memory, a Person contact, a birthday and a person carry the name worked out from the person
+// (linkPeople, linkContacts, linkBdays), so every screen reads data.name as before; what's written
+// leaves it out (personStored, contactStored, bdayStored). Records from before move on her phone
+// (planPeople), on their own.
 //
 // A person made for a contact, or for a birthday made before Dec 3, has an id worked out from it
 // (personForContactId, personForBdayId), so two phones moving the same old record write the
@@ -38,22 +43,47 @@ export const joinName = (first, last) => [tidyName(first), tidyName(last)].filte
 // Also called, typed with commas, as a list (and back).
 export const alsoList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(tidyName).filter(Boolean))].slice(0, 6);
 export const alsoText = (list) => (list || []).join(', ');
+// A person's name as she sees it: "First Last". (A record from before Dec 4 had it in name.)
+export const pName = (d) => joinName(d?.first, d?.last) || tidyName(d?.name);
 // A person record from a name in one box (and a contact's relationship, kid or adult).
 export function personRecord(name, contactId = null, c = {}) {
   const { first, last } = splitName(name);
-  return { first, last, also: [], name: joinName(first, last), relation: cleanRelation(c.relation), kidAdult: cleanKidAdult(c.kidAdult), contactId };
+  return { first, last, also: [], relation: cleanRelation(c.relation), kidAdult: cleanKidAdult(c.kidAdult), contactId };
 }
 // A person with a new name typed in one box (a birthday's Name): split carefully, as above.
 export function withName(data, name) {
-  const sp = splitName(name);
-  return { ...data, first: sp.first, last: sp.last, name: joinName(sp.first, sp.last), also: data.also || [] };
+  const { name: was, ...rest } = data, sp = splitName(name);
+  return { ...rest, first: sp.first, last: sp.last, also: data.also || [] };
 }
+
+// ---- one place for a name (Jen, Dec 4) ----
+// What's written: a person without the name worked out from first and last; a Person contact
+// without the name, relationship and kid or adult its person has (p: its person's data, or null);
+// a birthday without the name its person has, and without a contact (that's on its person).
+export function personStored(d) { const { name, ...rest } = d || {}; return rest; }
+export function contactStored(c, p) {
+  if (c?.kind !== 'person' || !p) return c;
+  const out = { ...c };
+  if (pName(p) && ('first' in p)) delete out.name;
+  if ('relation' in p) { delete out.relation; delete out.kidAdult; }
+  return out;
+}
+export function bdayStored(b, p) {
+  if (!b?.personId) return b;
+  const { contactId, ...out } = b;
+  if (p && pName(p) && ('first' in p)) delete out.name;
+  return out;
+}
+// What every screen reads: people with their name, Person contacts with their person's name,
+// relationship and kid or adult, and birthdays with their person's name and contact. Safe to run
+// again on records that already have them.
+export const linkPeople = (people) => (people || []).map((p) => (p.data?.name === pName(p.data) ? p : { ...p, data: { ...p.data, name: pName(p.data) } }));
 // The person form: { first, last, also, relation, kidAdult } → { person } (without contactId) or { error }.
 export function cleanPerson(d) {
   const first = tidyName(d.first).slice(0, 60), last = tidyName(d.last).slice(0, 60);
   if (!first && !last) return { error: 'Type their name: a first name, or what you call them.' };
   const name = joinName(first, last);
-  return { person: { first: first || last, last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), name: joinName(first || last, first ? last : ''), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
+  return { person: { first: first || last, last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
 }
 
 export const personForContactId = (cid) => `pc-${cid}`.slice(0, 64);
@@ -65,12 +95,12 @@ export const personOfContact = (people, cid) => (cid && (people || []).find((p) 
 // Is this person in her contacts (a contact that's still there)?
 export const personContact = (p, contacts) => (p?.data?.contactId && byIdPp(contacts, p.data.contactId)) || null;
 
-// A person's name: their contact's, or the one she typed. An id that isn't a person (a contact id
-// from before Dec 3) still reads as that contact's name.
+// A person's name. An id that isn't a person (a contact id from before Dec 3) still reads as that
+// contact's name.
 export function personName(people, contacts, id) {
   const p = byIdPp(people, id);
   if (!p) return byIdPp(contacts, id)?.data.name || '';
-  return personContact(p, contacts)?.data.name || p.data.name || '';
+  return pName(p.data) || personContact(p, contacts)?.data.name || '';
 }
 
 // The person for an id from a form: a person's own id, or for a contact id, the person who is that
@@ -91,24 +121,29 @@ export function likelyPeople(choices, typed) {
   return [...new Set(contactsNamed(recs, typed).map((r) => r.x))];
 }
 
-// Person contacts with their Relationship to you and Kid or adult from their person (Jen, Dec 4):
-// what Families, the Feast and the Contacts screens read. A person not moved yet keeps the contact's.
+// Person contacts with their name, Relationship to you and Kid or adult from their person: what
+// every screen reads. One whose person isn't here yet keeps what it has.
 export function linkContacts(contacts, people) {
+  const of = new Map();
+  for (const p of people || []) if (p.data?.contactId && !of.has(p.data.contactId)) of.set(p.data.contactId, p);
   return (contacts || []).map((c) => {
     if (c.data?.kind !== 'person') return c;
-    const p = personOfContact(people, c.id);
-    if (!p || !('relation' in p.data)) return c;
-    return { ...c, data: { ...c.data, relation: p.data.relation || '', kidAdult: p.data.kidAdult || '' } };
+    const p = of.get(c.id);
+    if (!p) return c;
+    const d = { ...c.data, name: pName(p.data) || c.data.name || '' };
+    if ('relation' in p.data) Object.assign(d, { relation: p.data.relation || '', kidAdult: p.data.kidAdult || '' });
+    return { ...c, data: d };
   });
 }
 
-// Birthdays with the contact each one is, worked out through its person, as data.contactId: what
-// Families, the Feast and a contact's page read. Birthdays not moved yet keep their own.
+// Birthdays with their person's name, and the contact each one is as data.contactId (Families, the
+// Feast and a contact's page read it). One whose person isn't here yet keeps what it has.
 export function linkBdays(bdays, people) {
+  const by = new Map((people || []).map((p) => [p.id, p]));
   return (bdays || []).map((r) => {
     if (!r.data?.personId) return r;
-    const p = byIdPp(people, r.data.personId);
-    return { ...r, data: { ...r.data, contactId: p?.data.contactId || null } };
+    const p = by.get(r.data.personId);
+    return { ...r, data: { ...r.data, name: (p && pName(p.data)) || r.data.name || '', contactId: p?.data.contactId || null } };
   });
 }
 
@@ -123,55 +158,69 @@ export function personChoices(people, contacts, skip = []) {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
 }
 
-// What to write so every birthday, anniversary and Person contact has its person: people to add
-// (or rename, when their contact's name changed), and birthdays and anniversaries that still
-// point at a contact. Nothing to write once it's all done, so it's safe to run every time.
-// Returns { people: [{ id, data }], bdays: [{ id, data }], annivs: [{ id, data }] }.
+// What to write so every birthday, anniversary and Person contact has its person, and each name is
+// in one place: people to add or change, birthdays and anniversaries that still point at a
+// contact, and Person contacts and birthdays that still have a name of their own. Takes the
+// records as they're stored (not linked). Nothing to write once it's all done, so it's safe to
+// run every time. Returns { people, bdays, annivs, contacts }: each [{ id, data }].
 export function planPeople({ contacts = [], bdays = [], annivs = [], people = [] }) {
-  const out = { people: [], bdays: [], annivs: [] };
+  const out = { people: [], bdays: [], annivs: [], contacts: [] };
   const have = new Map((people || []).map((p) => [p.id, p]));
   const ofContact = new Map();
   for (const p of have.values()) if (p.data?.contactId && !ofContact.has(p.data.contactId)) ofContact.set(p.data.contactId, p.id);
   const add = (id, data) => { const r = { id, data }; have.set(id, r); out.people.push(r); return id; };
-  const forContact = (cid, name) => {
-    if (ofContact.has(cid)) return ofContact.get(cid);
-    const id = personForContactId(cid);
-    ofContact.set(cid, id);
-    const c = byIdPp(contacts, cid);
-    return have.has(id) ? id : add(id, personRecord(name || c?.data.name || '', cid, c?.data || {}));
-  };
   const change = (id, data) => { const i = out.people.findIndex((r) => r.id === id); const r = { id, data }; have.set(id, r); if (i >= 0) out.people[i] = r; else out.people.push(r); };
-  // A Person contact is a person; a renamed contact's person takes its new name.
+  const forContact = (cid) => {
+    if (ofContact.has(cid)) return ofContact.get(cid);
+    const id = personForContactId(cid), c = byIdPp(contacts, cid);
+    ofContact.set(cid, id);
+    return have.has(id) ? id : add(id, personRecord(c?.data.name || '', cid, c?.data || {}));
+  };
+  // A Person contact is a person. A name it still has of its own (saved by an older Lifehack) is
+  // the newest, so its person takes it.
   for (const c of contacts || []) {
-    if (!c.data?.name) continue;
-    const pid = ofContact.get(c.id);
-    if (pid) { const p = have.get(pid); if (p.data.name !== c.data.name) change(pid, { ...p.data, ...splitName(c.data.name), name: joinName(splitName(c.data.name).first, splitName(c.data.name).last) }); }
-    else if (c.data.kind === 'person') forContact(c.id, c.data.name);
+    if (c.data?.kind !== 'person') continue;
+    const pid = forContact(c.id), p = have.get(pid), n = tidyName(c.data.name);
+    if (n && n !== pName(p.data)) change(pid, { ...withName(p.data, n), ...(pName(p.data) ? { also: alsoList([...(p.data.also || []), pName(p.data)]).filter((x) => x.toLowerCase() !== n.toLowerCase()) } : {}) });
   }
-  // People from 0.62.3 get first and last names; a contact's Relationship to you and Kid or adult
-  // move to its person once (Jen, Dec 4).
+  // People from before get first and last names (and lose the name kept beside them); a contact's
+  // Relationship to you and Kid or adult move to its person once (Jen, Dec 4).
   for (const p of [...have.values()]) {
     let d = p.data;
-    if (!('first' in d)) { const sp = splitName(d.name); d = { ...d, first: sp.first, last: sp.last, name: joinName(sp.first, sp.last) || d.name }; }
+    if (!('first' in d)) { const sp = splitName(d.name); d = { ...d, first: sp.first, last: sp.last }; }
+    if ('name' in d) d = personStored(d);
     if (!Array.isArray(d.also)) d = { ...d, also: [] };
     if (!('relation' in d)) { const c = byIdPp(contacts, d.contactId); d = { ...d, relation: cleanRelation(c?.data.relation), kidAdult: cleanKidAdult(c?.data.kidAdult) }; }
     if (d !== p.data) change(p.id, d);
   }
-  // A birthday points at its person, not a contact.
+  // A birthday points at its person, not a contact. A name of its own that isn't its person's goes
+  // into their Also called, so nothing she typed is lost.
   for (const b of bdays || []) {
     const d = b.data || {};
-    // Already moved (its person may still be on its way from another phone): nothing to do.
-    if (d.personId) continue;
-    const pid = d.contactId ? forContact(d.contactId, byIdPp(contacts, d.contactId)?.data.name || d.name) : personForBdayId(b.id);
-    if (!have.has(pid)) add(pid, personRecord(d.name || ''));
-    const { contactId, ...rest } = d;
-    out.bdays.push({ id: b.id, data: { ...rest, personId: pid } });
+    let pid = d.personId;
+    if (!pid) {
+      pid = d.contactId && byIdPp(contacts, d.contactId) ? forContact(d.contactId) : personForBdayId(b.id);
+      if (!have.has(pid)) add(pid, personRecord(d.name || ''));
+    }
+    const p = have.get(pid);
+    // Already moved, and its person is still on its way from another phone: leave it.
+    if (!p) continue;
+    const n = tidyName(d.name);
+    if (n && pName(p.data) && n.toLowerCase() !== pName(p.data).toLowerCase() && !(p.data.also || []).some((x) => x.toLowerCase() === n.toLowerCase())) change(pid, { ...p.data, also: alsoList([...(p.data.also || []), n]) });
+    const next = bdayStored({ ...d, personId: pid }, have.get(pid).data);
+    if (Object.keys(next).length !== Object.keys(d).length || next.personId !== d.personId) out.bdays.push({ id: b.id, data: next });
   }
   // An anniversary's people are 'me' or people; a contact there becomes that contact's person.
   for (const a of annivs || []) {
     const ps = a.data?.people || [];
     const next = ps.map((id) => (id === 'me' || have.has(id) ? id : byIdPp(contacts, id) ? forContact(id) : id));
     if (next.some((id, i) => id !== ps[i])) out.annivs.push({ id: a.id, data: { ...a.data, people: next } });
+  }
+  // A Person contact keeps no name, relationship or kid or adult once its person has them.
+  for (const c of contacts || []) {
+    if (c.data?.kind !== 'person') continue;
+    const next = contactStored(c.data, have.get(ofContact.get(c.id))?.data);
+    if (Object.keys(next).length !== Object.keys(c.data).length) out.contacts.push({ id: c.id, data: next });
   }
   return out;
 }
@@ -194,7 +243,7 @@ export function planMerge({ people = [], contacts = [], bdays = [], annivs = [] 
   if (!keep || !gone || keep.id === gone.id) return { error: 'Pick someone else.' };
   const goneName = personName(people, contacts, gone.id), keepName = personName(people, contacts, keep.id);
   const also = alsoList([...(keep.data.also || []), goneName, ...(gone.data.also || [])]).filter((n) => n.toLowerCase() !== keepName.toLowerCase());
-  const person = { id: keep.id, data: { ...keep.data, also, relation: keep.data.relation || gone.data.relation || '', kidAdult: keep.data.kidAdult || gone.data.kidAdult || '' } };
+  const person = { id: keep.id, data: { ...personStored(keep.data), also, relation: keep.data.relation || gone.data.relation || '', kidAdult: keep.data.kidAdult || gone.data.kidAdult || '' } };
   const kb = bdays.filter((r) => r.data.personId === keep.id), gb = bdays.filter((r) => r.data.personId === gone.id);
   const out = { keep: keep.id, gone: gone.id, person, removePeople: [gone.id], putBdays: [], removeBdays: [], putAnnivs: [] };
   if (kb.length && gb.length) {

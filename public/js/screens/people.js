@@ -6,7 +6,7 @@ import * as ppl from '../core/people.js';
 import * as pv from './peopleview.js';
 import * as cv from './contactview.js';
 import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bdaysLinked, milestonesForPerson, newAnniv, newBday, personR, putPerson } from './records.js';
+import { bdaysLinked, milestonesForPerson, newAnniv, newBday, personR, putBday, putPerson, relinkPeople } from './records.js';
 import { contactIo } from './contacts.js';
 import { remindersChanged } from './settings.js';
 
@@ -14,7 +14,7 @@ import { remindersChanged } from './settings.js';
 export const peopleIo = {
   get st() { return st; },
   people: () => st.people || [],
-  contacts: () => ppl.linkContacts(st.contacts || [], st.people || []),
+  contacts: () => st.contacts || [], // each Person with their name from their person (records.js)
   bdays: () => bdaysLinked(),
   annivs: () => st.annivs || [],
   families: () => st.families || [],
@@ -63,18 +63,10 @@ async function peopleAction(act, b) {
       const x = st.pdraft, { person, error } = ppl.cleanPerson(x);
       if (error) { st.pmsg = error; render(); return true; }
       const was = x.id ? personR(x.id) : null, id = x.id || store.newRecordId();
+      // Their name is kept here only, so their contact and their birthday show it too (Jen, Dec 4).
       await putPerson(id, { ...(was?.data || {}), ...person, contactId: was?.data.contactId || null });
-      // Their contact and their birthday take the new name.
-      const k = was?.data.contactId && (st.contacts || []).find((c) => c.id === was.data.contactId);
-      if (k) {
-        const data = { ...k.data, name: person.name, relation: person.relation, kidAdult: person.kidAdult };
-        await store.put('contacts', data, { id: k.id }); st.contacts = st.contacts.map((c) => (c.id === k.id ? { ...c, data } : c));
-      }
-      for (const r of (st.bdays || []).filter((r) => r.data.personId === id && r.data.name !== person.name)) {
-        const data = { ...r.data, name: person.name }; await store.put('birthdays', data, { id: r.id }); st.bdays = st.bdays.map((y) => (y.id === r.id ? { ...y, data } : y));
-      }
       st.pdraft = null; st.pmsg = '';
-      toast(pv.personSavedPv(person.name, !x.id));
+      toast(pv.personSavedPv(ppl.pName(person), !x.id));
       openPerson(id, x.id ? undefined : 'allPeople');
       return true;
     }
@@ -98,7 +90,7 @@ async function peopleAction(act, b) {
       remindersChanged(); set({ screen: 'allPeople' });
       offerUndo(pv.personDeletedPv(name), async () => {
         await putPerson(p.id, p.data);
-        for (const r of [...gone.bdays]) { await store.put('birthdays', r.data, { id: r.id }); st.bdays.push(r); }
+        for (const r of gone.bdays) await putBday(r.data, r.id);
         for (const r of gone.annivs) { await store.put('anniversaries', r.data, { id: r.id }); st.annivs = [...st.annivs.filter((y) => y.id !== r.id), r]; }
         remindersChanged();
       });
@@ -114,20 +106,22 @@ async function peopleAction(act, b) {
       const before = { people: [...st.people], bdays: [...st.bdays], annivs: [...st.annivs] };
       const touched = [plan.keep, plan.gone, ...plan.removeBdays, ...plan.putBdays.map((r) => r.id), ...plan.putAnnivs.map((r) => r.id)];
       await putPerson(plan.person.id, plan.person.data);
-      for (const r of plan.putBdays) await store.put('birthdays', r.data, { id: r.id });
+      for (const r of plan.putBdays) await putBday(r.data, r.id);
       for (const r of plan.putAnnivs) await store.put('anniversaries', r.data, { id: r.id });
       for (const id of [...plan.removeBdays, ...plan.removePeople]) await store.remove(id);
       st.people = st.people.filter((r) => !plan.removePeople.includes(r.id));
-      st.bdays = st.bdays.filter((r) => !plan.removeBdays.includes(r.id)).map((r) => plan.putBdays.find((x) => x.id === r.id) ? { ...r, data: plan.putBdays.find((x) => x.id === r.id).data } : r);
+      st.bdays = st.bdays.filter((r) => !plan.removeBdays.includes(r.id));
+      relinkPeople();
       st.annivs = st.annivs.map((r) => plan.putAnnivs.find((x) => x.id === r.id) ? { ...r, data: plan.putAnnivs.find((x) => x.id === r.id).data } : r);
       const text = pv.mergeDonePv(peopleIo, plan);
       st.merge = null; remindersChanged(); openPerson(plan.keep);
       offerUndo(text, async () => {
+        Object.assign(st, { people: before.people, bdays: before.bdays, annivs: before.annivs });
         for (const id of touched) {
-          const t = [['people', before.people], ['birthdays', before.bdays], ['anniversaries', before.annivs]].find(([, l]) => l.some((r) => r.id === id));
-          if (t) await store.put(t[0], t[1].find((r) => r.id === id).data, { id });
+          const p = before.people.find((r) => r.id === id), b = before.bdays.find((r) => r.id === id), a = before.annivs.find((r) => r.id === id);
+          if (p) await putPerson(id, p.data); else if (b) await putBday(b.data, id); else if (a) await store.put('anniversaries', a.data, { id });
         }
-        Object.assign(st, { people: before.people, bdays: before.bdays, annivs: before.annivs }); remindersChanged();
+        remindersChanged();
       });
       return true;
     }
