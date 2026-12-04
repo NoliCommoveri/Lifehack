@@ -28,6 +28,9 @@ import { lockNow, syncNow } from './session.js';
 import { LOCK_CHOICES, lockChoice } from '../core/leaving.js';
 import { cleanDeposits } from '../core/pay.js';
 import { withMenu } from './ui.js'; // 'Sat 11/28/2026'
+import { ownOverviewHtml } from './carview.js';
+import { liveCars } from '../core/car.js';
+import { totalSpent } from '../core/purchases.js';
 import { installSettingsHtml } from './install.js';
 import { bankChoices, bankForDeposit, bankHere, fetchBank, matchDeposit } from './balances.js';
 import { ptoSettingsLine } from './work.js';
@@ -403,9 +406,12 @@ const carTileHtml = () => `<button class="tile t-teal" data-act="go" data-to="ca
 const buyTileHtml = () => `<button class="tile t-yellow" data-act="go" data-to="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTileLine())}</span></button>`;
 // Holy Days (H1, its own tile): the coming Feast.
 const holyTileHtml = () => `<button class="tile t-purple" data-act="go" data-to="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTile())}</span></button>`;
-// Things I Own (Jen, Dec 4): My Collection, Car and Big purchases under one tile on More.
+// Things I Own (Jen, Dec 4): My Collection, Car and Big purchases under one tile on More, with an
+// overview above them: how many things, the car paid off or not, and what big purchases cost.
 export function ownHtml() {
+  const overview = ownOverviewHtml({ things: (st.cItems || []).filter((i) => !i.data.wish).length, cars: liveCars(st.cars || []), spent: totalSpent(st.purchases || []) });
   return `<main class="screen">
+    ${overview}
     <div class="tiles">
       <button class="tile t-green" data-act="go" data-to="coll">${icon('box', 34)}My Collection</button>
       ${carTileHtml()}${buyTileHtml()}

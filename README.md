@@ -225,6 +225,10 @@ She can fill in something she did on an earlier day, not only today: **Paid on**
 ### Things I Own (version 0.62.8, Jen, Dec 4)
 
 - **More → Things I Own:** one tile on More for **My Collection**, **Car** and **Big purchases**. Car and Big purchases still say what's coming up ("Oil change in 4 days", "Dishwasher warranty ends in 24 days"). Back on each of the three comes to Things I Own.
+- **Overview** at the top of Things I Own: how many things are in My Collection ("1,203 things"), each car with a check and **Paid off 08/15/2024** (or **Not paid off yet**), and what her big purchases cost in all, gone ones and protection plans too ("$4,327 spent").
+- **It's paid off** on the car's form (under Buying it), with an optional **Paid off on** day; About this car shows it.
+- **Pick from My Collection** on the Gifts card (a birthday, an anniversary or a person's page): her things that aren't given yet, searched as she types. Tapping one makes it a gift for them, under Ready to give, with Undo.
+- **Their milestones** (a person's page and their contact): no name again. The kind in bold (**Birthday**, **Wedding**, **Baptism**, **Passed away**), **with** anyone else in it ("with Cerion D-Ray Carson"), and the day it happened, oldest first, with how many days until the next one.
 
 ### My Collection (versions 0.26.0 and 0.27.0, `docs/COLLECTION-PLAN.md`, Jen, Nov 29 and 30)
 

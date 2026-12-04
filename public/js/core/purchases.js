@@ -187,6 +187,12 @@ export function rowText(p, today) {
   return [p.from, p.bought ? buyMonthYear(p.bought) : p.boughtYear, c ? (c.ended ? 'warranty ended' : `covered until ${buyMonthYear(c.until)}`) : ''].filter(Boolean).join(' · ');
 }
 // More's tile line: a warranty ending, or how many she keeps.
+// What she's spent on big purchases, gone ones too (Things I Own's overview, Jen, Dec 4):
+// every price and every protection plan's cost.
+export function totalSpent(purchases) {
+  const n = (v) => (typeof v === 'number' && v > 0 ? v : 0);
+  return bR2(purchases.reduce((t, r) => t + n(r.data.price) + (r.data.plans || []).reduce((u, x) => u + n(x.cost), 0), 0));
+}
 export function buyTileText(purchases, today) {
   const e = endingSoon(purchases, today)[0];
   if (e) return `${e.p.what} warranty ends ${e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`}`;

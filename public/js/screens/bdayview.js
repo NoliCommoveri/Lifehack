@@ -203,15 +203,26 @@ export function annivSavedB(mx, a) {
   return `${annivWhoB(mx, a)}: on your calendar every year. Next: ${shortDate(n.date)}, ${annivLineB(mx, a, n)}.`;
 }
 
-// A person's milestones on their contact page: their birthday, the day to remember them, their anniversaries.
+// A person's milestones, on their contact page and their page in People (Jen, Dec 4): no name
+// again, since it's their page. The kind in bold (Birthday, Wedding, Baptism, Passed away), "with"
+// anyone else in it, and the day it happened, oldest first. ids: who this page is for.
+function msOwnRowsB(mx, rows, ids) {
+  const at = (r) => (r.kind === 'anniv' ? r.data.date : r.kind === 'remember' ? r.data.died : r.data.date) || '';
+  return [...rows].sort((a, b) => at(a).localeCompare(at(b))).map((r) => {
+    const anniv = r.kind === 'anniv';
+    const kind = anniv ? r.data.what || 'Anniversary' : r.kind === 'remember' ? 'Passed away' : 'Birthday';
+    const others = anniv ? (r.data.people || []).filter((id) => !ids.includes(id)).map((id) => (id === 'me' ? 'you' : mx.nameOf(id))).filter(Boolean) : [];
+    const lines = [others.length ? `with ${others.join(' and ')}` : '', at(r) ? shortDate(at(r)) : ''].filter(Boolean);
+    return `<button class="evrow" data-act="${anniv ? 'annivOpen' : 'bdayOpen'}" ${anniv ? mx.openA(r.id) : mx.openB(r.id)}><span class="what">${escBd(kind)}${lines.map((l) => `<div class="muted small" style="font-weight:400">${escBd(l)}</div>`).join('')}</span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
+  }).join('');
+}
 export function msForB(mx, contactId) {
   const pid = mx.personOf?.(contactId) || contactId;
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).some((id) => id === pid || id === contactId) : r.data.contactId === contactId));
-  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+  return msOwnRowsB(mx, rows, [pid, contactId]);
 }
-// A person's milestones on their page in People (Jen, Dec 4): their birthday, the day to remember them, their anniversaries.
 export function msForPersonB(mx, personId) {
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).includes(personId) : r.data.personId === personId));
-  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+  return msOwnRowsB(mx, rows, [personId]);
 }
 

@@ -118,7 +118,9 @@ test('her phone moves birthdays and anniversaries from before Dec 3 to people, o
   assert.deepEqual((await storeM.get('a1')).data.people, ['pc-cJen', 'me']);
   // What reads birthdays by contact (Families, the Feast, Their milestones) still finds Jen's.
   assert.equal(rec.bdaysLinked()[0].data.contactId, 'cJen');
-  assert.match(rec.milestonesFor('cJen'), /turns[\s\S]*25th wedding anniversary/);
+  // Their milestones (Jen, Dec 4): the kind, with whom, the day it happened, oldest first; no name again.
+  assert.match(rec.milestonesFor('cJen'), /Birthday<div[^>]*>Fri 12\/09\/1988<\/div>[\s\S]*Wedding<div[^>]*>with you<\/div><div[^>]*>Sat 12\/15\/2001</);
+  assert.doesNotMatch(rec.milestonesFor('cJen'), /Jen|turns|anniversary/);
   const n = st.people.length;
   await rec.tidyPeople();
   assert.equal(st.people.length, n);
@@ -153,7 +155,7 @@ test('a person: Add a person, Is this someone already here?, their page, Change 
   await ptap('personDup', { id: 'pR' });
   assert.deepEqual([st.screen, st.personId, st.people.length], ['person', 'pR', 1], 'their page, and nothing new');
   let h = pv.personPagePv(pp.peopleIo);
-  assert.match(h, /Also called Bobby[\s\S]*Add a phone number[\s\S]*Their milestones[\s\S]*turns[\s\S]*Add an anniversary[\s\S]*Change[\s\S]*Same person as…[\s\S]*Delete/);
+  assert.match(h, /Also called Bobby[\s\S]*Add a phone number[\s\S]*Their milestones[\s\S]*Birthday<div[^>]*>Fri 12\/09\/1960[\s\S]*Add an anniversary[\s\S]*Change[\s\S]*Same person as…[\s\S]*Delete/);
   assert.doesNotMatch(h, /Add their birthday/);
   await ptap('personChange');
   Object.assign(st.pdraft, { first: 'Rob', also: 'Bobby, Bob', relation: 'Son', kidAdult: 'adult' });

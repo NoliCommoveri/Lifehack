@@ -5,6 +5,7 @@
 // Records (encrypted and synced like everything else, one record per thing so two phones never clash):
 //   'cars'          { name, year, make, model, color, plate, vin, tires, oil, wipers, battery,
 //                     bought, from, price, paidWith, insurer: { company, policy, phone },
+//                     paidOff: bool, paidOffOn: '' | date (optional; Things I Own's overview, Jen, Dec 4),
 //                     billIds: [bill id], gone: '' | date (Sold or gone) }
 //   'car_service'   { car, what: [text], on: date, miles: number | null,
 //                     where: { contactId } | { text } | null, cost: number | null, env: envelope id | '',
@@ -38,7 +39,7 @@ export const carExpenseId = (serviceId) => 'carx-' + serviceId;
 
 // ---- the car ----
 export function emptyCar() {
-  return { name: '', year: '', make: '', model: '', color: '', plate: '', vin: '', tires: '', oil: '', wipers: '', battery: '', bought: '', from: '', price: '', paidWith: '', insurer: { company: '', policy: '', phone: '' }, billIds: [], gone: '' };
+  return { name: '', year: '', make: '', model: '', color: '', plate: '', vin: '', tires: '', oil: '', wipers: '', battery: '', bought: '', from: '', price: '', paidWith: '', paidOff: false, paidOffOn: '', insurer: { company: '', policy: '', phone: '' }, billIds: [], gone: '' };
 }
 // What she typed: { car } or { error }. Only a name is needed.
 export function cleanCar(c, today) {
@@ -49,16 +50,20 @@ export function cleanCar(c, today) {
   if (c.bought && (!carIsDate(c.bought) || c.bought > today)) return { error: 'Pick the day you bought it, or leave it empty.' };
   const p = String(c.price ?? '').trim() === '' ? null : readAmount(c.price);
   if (p != null && !(p >= 0 && p < 1000000)) return { error: 'Type the price in dollars, like 18500, or leave it empty.' };
+  if (c.paidOff && c.paidOffOn && (!carIsDate(c.paidOffOn) || c.paidOffOn > today)) return { error: 'Pick the day you paid it off, or leave it empty.' };
   const ins = c.insurer || {};
   return { car: {
     name, year, make: carText(c.make, 30), model: carText(c.model, 30), color: carText(c.color, 20),
     plate: carText(c.plate, 12).toUpperCase(), vin: String(c.vin ?? '').replace(/\s/g, '').toUpperCase().slice(0, 17),
     tires: carText(c.tires, 40), oil: carText(c.oil, 60), wipers: carText(c.wipers, 60), battery: carText(c.battery, 60),
     bought: c.bought || '', from: carText(c.from, 60), price: p == null ? '' : carR2(p), paidWith: carText(c.paidWith, 40),
+    paidOff: !!c.paidOff, paidOffOn: c.paidOff && carIsDate(c.paidOffOn) ? c.paidOffOn : '',
     insurer: { company: carText(ins.company, 40), policy: carText(ins.policy, 30), phone: carText(ins.phone, 20) },
     billIds: [...new Set((c.billIds || []).filter((x) => typeof x === 'string' && x))], gone: carIsDate(c.gone) ? c.gone : '',
   } };
 }
+// Paid off (Jen, Dec 4): "Paid off 03/15/2024", "Paid off", or "Not paid off yet".
+export const paidOffText = (c) => (c.paidOff ? `Paid off${c.paidOffOn ? ' ' + mdy(c.paidOffOn) : ''}` : 'Not paid off yet');
 // "2019 Toyota Corolla · Silver"
 export const carLine = (c) => [[c.year, c.make, c.model].filter(Boolean).join(' '), c.color].filter(Boolean).join(' · ');
 // Cars she still has, then Past cars.
