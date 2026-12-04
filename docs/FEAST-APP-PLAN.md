@@ -184,6 +184,39 @@ Public, plain, read by everyone, cached on phones for offline. One set per Feast
 
 **Not copied:** anything behind a members-only sign-in (COGWA's member pages), Google or Yelp reviews (their terms forbid it, and Google's place data costs money). Every catalog entry links back to where it came from.
 
+### Rate these places: a public page (Jen, Dec 4)
+
+A page anyone can open, no app and no sign-in, at **feast.immotus.app/rate** (and `/rate/<site>` for one Feast site), so ratings come in from everyone at the Feast, not only families using Feast Planner.
+
+**What someone sees**
+- The Feast site (picked from COGWA's list, or already picked from the link), then its **Places to eat** and **Things to do** in two tabs, with a search box and the categories as chips (Breakfast, Seafood, Outdoors…).
+- Each place: name, category, about how far from the hall, and its rating so far.
+- Tap one: **How was it?** 1 to 5 stars, big enough for a thumb. Then, all optional: **Clean food tips** (chips: "Turkey or beef bacon", "Most dishes have shellfish", "Pork in a lot of dishes", "Asked and they'll swap it", and a short line in their own words), **Good for kids?** (Yes / Some / No), **About how much each?** (adult and kid), **Would you go again?** and a short note (200 characters).
+- **Send**, then "Thanks! Your rating counts toward 4.6★ from 24 people." and **Rate another**.
+- **Not on the list?** lets them type a place's name and town; it goes to Jen's (or the site helper's) queue, never straight onto the list.
+- A line at the bottom: "Plan your whole Feast with your family: Feast Planner" with how to get in (invite-only for now, so: "Ask someone who uses it for a family code").
+
+**Getting it to people:** a QR code card for each site, printable from the admin page ("Rate the places you've been. Scan me."), to share in the site's announcements, a group text or on a table at the hall. Jen prints it from the admin page; nothing to install.
+
+**What's kept, and nothing else**
+- The stars and the optional answers, the place, the day.
+- No name, email, phone or location. No accounts, no cookies that follow anyone.
+- To stop someone rating the same place over and over: the browser remembers what it rated (on that phone only), and the Worker keeps a scrambled code of the address it came from (a one-way hash, with a salt that changes every day, so it can't be turned back into the address or tied together across days). One rating per place per address per day; a second one replaces the first.
+- **Cloudflare Turnstile** (free, no puzzles for real people, nothing to install) on Send, so bots can't flood it. Rate limits per address, as the app has.
+
+**Keeping it honest**
+- Every public rating is tagged **public** and kept apart from app families' ratings, so the two can be shown together or apart (question 14 below).
+- A place shows a public rating only once **3 or more** have come in, so one person can't make or break it.
+- Notes and typed clean-food lines are held until Jen or that site's helper taps **OK** on the admin page (stars and chip answers count right away). A batch of near-identical ratings in a short time (the same few addresses, all 1★ or all 5★) is held for a look and shown on `/ops`.
+- **Hide** on any rating, on the admin page. A place owner can't remove ratings, but Jen can.
+- Words on the page: "Ratings come from people at the Feast. They're opinions, not checks of the kitchen."
+
+**How it feeds the app**
+- Public ratings go into the same public catalog as the app's (part 7), so everyone in Feast Planner and Mom's own app (session 9 of part 10) sees them, with the clean-food tips and kid prices too: nobody types them twice.
+- A family in Feast Planner who rates a place in the app counts once, not again on the public page if they use both (the app rating wins for that family).
+
+**Records (public, plain, in the catalog):** `ratings { place, site, year, source: 'public' | 'app', stars, kids, costAdult, costKid, again, tips: [chip], tipText, note, held, hidden, day, who: hashed address or family id }`. Only counts and the held notes ever show on `/ops`.
+
 **Other church groups' sites** (UCG, LCG and others keep the Feast too): the catalog has an `org` field from day one so they can be added later without changes. COGWA only to start (Jen, Dec 4).
 
 ---
@@ -243,6 +276,7 @@ These go into Lifehack's prototype and the README's roadmap only when Jen says t
 | R2 | 10 GB | About 20,000 receipt photos at Lifehack's size |
 | OpenStreetMap | Free, with fair use | Weekly pull per site is well within it |
 | Resend email | 3,000 a month, 100 a day | 100 sign-ins a day; the rest use codes |
+| Cloudflare Turnstile | Free | Every public rating |
 | Claude Haiku (catalog reading only) | Not free: about a few dollars a year | Uses the Lifehack key or its own |
 
 If it grows past this during the Feast, Cloudflare's paid Workers plan is $5 a month and lifts every limit here far beyond need. `/ops` shows each count against its limit, amber at 70%. Users never pay.
@@ -259,6 +293,7 @@ If it grows past this during the Feast, Cloudflare's paid Workers plan is $5 a m
 | **3. Catalog: sites and services** | Pick a Feast site; see its days, hall, service times and speakers | Catalog tables, admin page with Haiku reading, site helper role |
 | **4. The family planner** | Plan each day with the family: meals, services, activities; print a day or the trip | Planner records, visibility, family sync |
 | **5. Catalog: stays, places, activities** | Browse hotels, places to eat and things to do near the hall; save them; suggest and rate | OSM weekly pull, clean-food notes, catalogId updates |
+| **5b. Rate these places** | Anyone, with no app, rates places at their Feast site from a link or QR card; ratings show in Feast Planner (and later Mom's app) | The public `/rate` page, Turnstile, held notes on the admin page, the printable QR card |
 | **6. Second tithe wallet** | Set your Feast budget, log money in and expenses with photos, see what's left | Personal records, photos in R2 |
 | **7. Friends and invitations** | Connect with friends, invite them to a plan, see Going / Maybe / Can't and the group cost | Friend links, plan keys, shares |
 | **7b. Kids** | Set up a kid's phone, give them Feast money, lock or unlock their calendar editing, see and answer their asks | Kid devices with a parent's OK, kid records, the server's edit check |
