@@ -4219,7 +4219,7 @@ root.addEventListener('click', (e) => {
       const NEW = '+new', { anniversary, error } = cleanAnniv({ ...x, people: [...x.people, ...(typed ? [NEW] : [])] }, TODAY);
       if (error) { x.msg = error; return render(); }
       // Someone new is a person of their own, not a contact.
-      if (typed) { const pid = newPersonIdP(); putPersonP(pid, { name: typed, contactId: null }); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
+      if (typed) { const pid = newPersonIdP(); putPersonP(pid, personRecord(typed)); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
       anniversary.people = anniversary.people.map(personForP);
       if (x.id != null) st.anniversaries[x.id] = anniversary; else st.anniversaries.push(anniversary);
       toast(annivSavedB(mxP(), anniversary));
@@ -4244,15 +4244,15 @@ root.addEventListener('click', (e) => {
         if (!CONTACTS[name]) CONTACTS[name] = { kind: 'Family', sub: '', phone: x.phone || '', canText: true, uses: 0 };
         made = true;
         pid = own && !own.data.contactId ? own.id : personForContactId('c:' + name);
-        putPersonP(pid, { name, contactId: 'c:' + name });
+        putPersonP(pid, { ...(own && !own.data.contactId ? withName(own.data, name) : personRecord(name)), contactId: 'c:' + name });
       } else if (x.pick) {
         pid = personForP(x.pick); // someone she has already: in her contacts, or on an anniversary
         const p = personP(pid);
-        if (p && !p.data.contactId && p.data.name !== name) putPersonP(pid, { ...p.data, name });
+        if (p && !p.data.contactId && p.data.name !== name) putPersonP(pid, withName(p.data, name));
       } else {
         // No one picked: their own person, not in her contacts.
         pid = own && !own.data.contactId ? own.id : newPersonIdP();
-        putPersonP(pid, { name, contactId: null });
+        putPersonP(pid, own && !own.data.contactId ? withName(own.data, name) : personRecord(name));
       }
       rec.personId = pid;
       if (x.i != null) st.birthdays[x.i] = rec; else st.birthdays.push(rec);

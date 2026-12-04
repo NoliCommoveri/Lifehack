@@ -20,7 +20,7 @@ import { contactName } from './health.js';
 import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { giftsHtml } from './collection.js';
-import { bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msListB, rememberCardB } from './bdayview.js';
+import { bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import * as ppl from '../core/people.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
@@ -41,7 +41,7 @@ export async function loadRecords() {
   st.deliveries = await store.all('dessert_deliveries');
 }
 const DESSERTS_ID = 'desserts-list';
-const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, pick: null, ownPid: null, newContact: false, phone: '', died: '', diedOpen: false, rememberRemind: { ...birthdays.REMEMBER_REMIND }, back });
+export const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, pick: null, ownPid: null, newContact: false, phone: '', died: '', diedOpen: false, rememberRemind: { ...birthdays.REMEMBER_REMIND }, back });
 export const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
 // A dessert delivery, saved (Log a dessert, or Add → Dessert delivered).
 export async function saveDelivery(delivery) {
@@ -52,9 +52,9 @@ export async function saveDelivery(delivery) {
 // Birthdays, each with the contact it is worked out through its person (Families, the Feast, Contacts read these).
 export const bdaysLinked = () => ppl.linkBdays(st.bdays || [], st.people || []);
 const personNameR = (id) => ppl.personName(st.people || [], st.contacts || [], id);
-const personR = (id) => (st.people || []).find((p) => p.id === id) || null;
+export const personR = (id) => (st.people || []).find((p) => p.id === id) || null;
 const contactOfR = (pid) => ppl.personContact(personR(pid), st.contacts || []);
-async function putPerson(id, data) {
+export async function putPerson(id, data) {
   await store.put('people', data, { id });
   st.people = [...(st.people || []).filter((p) => p.id !== id), { id, table: 'people', data }];
 }
@@ -65,6 +65,17 @@ async function personFor(id) {
   if (p.add) await putPerson(p.id, p.add);
   return p.id;
 }
+// After a contact is saved from the contact form (People, Jen, Dec 4): a Person's names, Relationship
+// to you and Kid or adult go to their person (made now if they have none).
+export async function savePersonOfContact(cid, names, contact) {
+  if (contact.kind !== 'person') return;
+  const p = ppl.personOfContact(st.people, cid), id = p?.id || ppl.personForContactId(cid);
+  const base = p?.data || ppl.personRecord(contact.name, cid);
+  const n = names || { first: base.first, last: base.last, also: base.also || [] };
+  await putPerson(id, { ...base, ...n, name: contact.name, relation: contact.relation || '', kidAdult: contact.kidAdult || '', contactId: cid });
+}
+// A person's milestones on their page in People.
+export const milestonesForPerson = (pid) => msForPersonB(msCx(), pid);
 // Gives every Person contact, birthday and anniversary its person: on her phone after each sync
 // (birthdays and anniversaries from before Dec 3, or saved by an older Lifehack), and after a
 // contact is saved. Nothing to write once it's done. Behind the scenes, so not in the helper's list.
@@ -121,7 +132,7 @@ export function annivHtml() {
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
 const annivPeople = () => ppl.personChoices(st.people, st.contacts);
-const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], newOpen: false, newName: '', date: '', remind: { ...anv.ANNIV_REMIND }, msg: '', back });
+export const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], newOpen: false, newName: '', date: '', remind: { ...anv.ANNIV_REMIND }, msg: '', back });
 export const annivEditHtml = () => annivFormB(st.anniv, msCx(), annivPeople());
 // A person's milestones on their contact page.
 export const milestonesFor = (contactId) => msForB(msCx(), contactId);
@@ -287,7 +298,7 @@ export async function recordsAction(act, b) {
       const NEW = '+new', { anniversary, error } = anv.cleanAnniv({ ...x, people: [...x.people, ...(typed ? [NEW] : [])] }, today());
       if (error) { x.msg = error; render(); return true; }
       // Someone new is a person of their own, not a contact.
-      if (typed) { const pid = store.newRecordId(); await putPerson(pid, { name: typed, contactId: null }); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
+      if (typed) { const pid = store.newRecordId(); await putPerson(pid, ppl.personRecord(typed)); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
       for (const [i, p] of anniversary.people.entries()) anniversary.people[i] = await personFor(p);
       const id = await store.put('anniversaries', anniversary, x.id ? { id: x.id } : {});
       st.annivs = [...(st.annivs || []).filter((r) => r.id !== id), { id, table: 'anniversaries', data: anniversary }];
@@ -345,15 +356,17 @@ export async function recordsAction(act, b) {
         made = { id: cid, table: 'contacts', data: contact };
         st.contacts = [...(st.contacts || []), made];
         pid = own && !own.data.contactId ? own.id : ppl.personForContactId(cid);
-        await putPerson(pid, { name: birthday.name, contactId: cid });
+        await putPerson(pid, { ...(own && !own.data.contactId ? ppl.withName(own.data, birthday.name) : ppl.personRecord(birthday.name)), contactId: cid });
       } else if (x.pick) {
         pid = await personFor(x.pick); // someone she has already: in her contacts, or on an anniversary
         const p = personR(pid);
-        if (p && !p.data.contactId && p.data.name !== birthday.name) await putPerson(pid, { ...p.data, name: birthday.name });
+        if (p && !p.data.contactId && p.data.name !== birthday.name) await putPerson(pid, ppl.withName(p.data, birthday.name));
       } else {
         // No one picked: their own person, not in her contacts.
         pid = own && !own.data.contactId ? own.id : ppl.personForBdayId(id);
-        if (personR(pid)?.data.name !== birthday.name || personR(pid)?.data.contactId) await putPerson(pid, { name: birthday.name, contactId: null });
+        const was = personR(pid);
+        if (!was || was.data.contactId) await putPerson(pid, ppl.personRecord(birthday.name));
+        else if (was.data.name !== birthday.name) await putPerson(pid, ppl.withName(was.data, birthday.name));
       }
       birthday.personId = pid;
       await store.put('birthdays', birthday, { id });
@@ -464,7 +477,7 @@ export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadRecords,
   screens: {
-    birthdays: { tab: 'more', draw: () => withMenu('Birthdays and milestones', 'gift', birthdaysHtml(), 'more') },
+    birthdays: { tab: 'more', draw: () => withMenu('Birthdays and milestones', 'gift', birthdaysHtml(), 'people') },
     anniv: { tab: 'more', draw: () => { const r = (st.annivs || []).find((x) => x.id === st.annivId); return withMenu(r ? annivWhoB(msCx(), r.data) : 'Anniversary', 'gift', annivHtml(), 'birthdays'); } },
     annivEdit: { tab: 'more', draw: () => withMenu(st.anniv?.id ? 'Change anniversary' : 'Add an anniversary', 'gift', annivEditHtml(), st.anniv?.back || 'birthdays') },
     bdayEdit: { tab: 'more', draw: () => withMenu(bdayFormTitleB(st.bday || {}, !st.bday?.id), 'gift', bdayEditHtml(), st.bday?.back || 'birthdays') },

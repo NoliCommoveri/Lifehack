@@ -34,12 +34,12 @@ test('a person made earlier for a contact is used, and takes the contact’s new
   const people = [rec('p1', { name: 'Jenny', contactId: 'cJen' })];
   const plan = pp.planPeople({ contacts, bdays: [rec('b1', { name: 'Jen', date: '1988-12-09', contactId: 'cJen' })], people });
   assert.equal(plan.bdays[0].data.personId, 'p1');
-  assert.deepEqual(plan.people.find((p) => p.id === 'p1').data, { name: 'Jen', contactId: 'cJen' });
+  assert.deepEqual(plan.people.find((p) => p.id === 'p1').data, { name: 'Jen', first: 'Jen', last: '', also: [], relation: '', kidAdult: '', contactId: 'cJen' });
 });
 
 test('a birthday tied to a contact that was deleted keeps its name', () => {
   const plan = pp.planPeople({ contacts: [], bdays: [rec('b1', { name: 'Old friend', date: '1950-01-01', contactId: 'gone' })] });
-  assert.deepEqual(plan.people, [rec('pc-gone', { name: 'Old friend', contactId: 'gone' })]);
+  assert.deepEqual(plan.people, [rec('pc-gone', { first: 'Old friend', last: '', also: [], name: 'Old friend', relation: '', kidAdult: '', contactId: 'gone' })]);
   assert.equal(plan.bdays[0].data.personId, 'pc-gone');
 });
 
@@ -51,14 +51,14 @@ test('names, choices and the contact each birthday is', () => {
   assert.equal(pp.personName(people, contacts, 'cMike'), 'Mike'); // not moved yet
   assert.equal(pp.personName(people, contacts, 'nobody'), '');
   // Person contacts with no person yet are there by their contact id; the doctor isn't.
-  assert.deepEqual(pp.personChoices(people, contacts), [{ id: 'p2', name: 'Aunt Ruth', contact: false }, { id: 'p3', name: 'Bob', contact: false }, { id: 'p1', name: 'Jen', contact: true },
-    { id: 'cMike', name: 'Mike', contact: true }, { id: 'cWalt', name: 'Uncle Walt', contact: true }]);
+  assert.deepEqual(pp.personChoices(people, contacts), [{ id: 'p2', name: 'Aunt Ruth', contact: false, also: [] }, { id: 'p3', name: 'Bob', contact: false, also: [] }, { id: 'p1', name: 'Jen', contact: true, also: [] },
+    { id: 'cMike', name: 'Mike', contact: true, also: [] }, { id: 'cWalt', name: 'Uncle Walt', contact: true, also: [] }]);
   assert.deepEqual(pp.personChoices(people, contacts, ['p2', 'p3', 'cWalt']).map((x) => x.id), ['p1', 'cMike']);
   assert.deepEqual(pp.personChoices(people, contacts, ['cJen']).map((x) => x.id), ['p2', 'p3', 'cMike', 'cWalt']); // skipped by its contact too
   // Saving a pick: a person's id stays; a contact's is its person, made now if it has none.
   assert.deepEqual(pp.personIdFor(people, contacts, 'p2'), { id: 'p2' });
   assert.deepEqual(pp.personIdFor(people, contacts, 'cJen'), { id: 'p1' });
-  assert.deepEqual(pp.personIdFor(people, contacts, 'cMike'), { id: 'pc-cMike', add: { name: 'Mike', contactId: 'cMike' } });
+  assert.deepEqual(pp.personIdFor(people, contacts, 'cMike'), { id: 'pc-cMike', add: { first: 'Mike', last: '', also: [], name: 'Mike', relation: '', kidAdult: '', contactId: 'cMike' } });
   assert.equal(pp.personOfContact(people, 'cJen').id, 'p1');
   const linked = pp.linkBdays([rec('b1', { personId: 'p1' }), rec('b2', { personId: 'p2' }), rec('b3', { contactId: 'cWalt' })], people);
   assert.deepEqual(linked.map((b) => b.data.contactId), ['cJen', null, 'cWalt']);
@@ -70,4 +70,69 @@ test('an anniversary knows someone passed away through their person', () => {
   const bdays = [rec('b', { personId: 'pc-cWalt', date: '1944-12-20', died: '2023-12-12' })];
   assert.equal(an.annivPassed(ours, bdays, '2026-06-18'), true);
   assert.equal(an.annivPassed(ours, bdays, '2020-06-18'), false);
+});
+
+test('names: a careful split of names from before, the form, and Also called', () => {
+  const sp = (n) => Object.values(pp.splitName(n));
+  assert.deepEqual(sp('Jen Smith'), ['Jen', 'Smith']);
+  assert.deepEqual(sp('Mary Ann Smith'), ['Mary Ann', 'Smith']);
+  assert.deepEqual(sp('José García'), ['José', 'García']);
+  for (const n of ['Aunt Ruth', 'Joan next door', 'Dr. Patel', 'Cousin Beth', 'Emma', 'Bob Van Der Berg', 'Friend Carol', 'Grandma Jo']) assert.deepEqual(sp(n), [n, ''], n);
+  assert.equal(pp.joinName(' Jen ', 'Smith'), 'Jen Smith');
+  assert.deepEqual(pp.alsoList('Bobby,  bob , Bobby,,'), ['Bobby', 'bob']);
+  assert.match(pp.cleanPerson({ first: ' ', last: '' }).error, /Type their name/);
+  assert.deepEqual(pp.cleanPerson({ first: 'Robert', last: 'Smith', also: 'Bobby, Robert Smith', relation: 'Son', kidAdult: 'adult' }).person,
+    { first: 'Robert', last: 'Smith', also: ['Bobby'], name: 'Robert Smith', relation: 'Son', kidAdult: 'adult' });
+  assert.equal(pp.cleanPerson({ first: '', last: 'Smith' }).person.name, 'Smith');
+});
+
+test('moving: a contact’s Relationship to you and Kid or adult go to its person, and people from before get names', () => {
+  const cs = [rec('cJen', { kind: 'person', name: 'Jen Smith', relation: 'Daughter', kidAdult: 'adult' })];
+  const plan = pp.planPeople({ contacts: cs, people: [rec('p1', { name: 'Jen Smith', contactId: 'cJen' }), rec('p2', { name: 'Aunt Ruth', contactId: null })] });
+  assert.deepEqual(plan.people.find((p) => p.id === 'p1').data, { name: 'Jen Smith', contactId: 'cJen', first: 'Jen', last: 'Smith', also: [], relation: 'Daughter', kidAdult: 'adult' });
+  assert.deepEqual(plan.people.find((p) => p.id === 'p2').data, { name: 'Aunt Ruth', contactId: null, first: 'Aunt Ruth', last: '', also: [], relation: '', kidAdult: '' });
+  // A new Person contact's person has them from the start.
+  assert.equal(pp.planPeople({ contacts: cs }).people[0].data.relation, 'Daughter');
+  // Once moved, the person's are the ones read.
+  const people = [rec('p1', { first: 'Jen', last: 'Smith', name: 'Jen Smith', relation: 'Granddaughter', kidAdult: '', contactId: 'cJen' })];
+  assert.equal(pp.linkContacts(cs, people)[0].data.relation, 'Granddaughter');
+  assert.equal(pp.linkContacts(cs, [])[0].data.relation, 'Daughter');
+});
+
+test('Is this someone already here? by name, Also called and close spellings', () => {
+  const ch = [{ id: 'p1', name: 'Robert Smith', also: ['Bobby'] }, { id: 'p2', name: 'Aunt Ruth', also: [] }];
+  assert.deepEqual(pp.likelyPeople(ch, 'bobby').map((x) => x.id), ['p1']);
+  assert.deepEqual(pp.likelyPeople(ch, 'Robert Smith').map((x) => x.id), ['p1']);
+  assert.deepEqual(pp.likelyPeople(ch, 'Aunt Ruthh').map((x) => x.id), ['p2']);
+  assert.deepEqual(pp.likelyPeople(ch, 'Carol'), []);
+  assert.deepEqual(pp.likelyPeople(ch, '  '), []);
+});
+
+test('Same person as…: the one in her contacts stays, the other name goes to Also called, birthdays and anniversaries follow', () => {
+  const cs = [rec('cBob', { kind: 'person', name: 'Robert Smith' }), rec('cX', { kind: 'person', name: 'X' })];
+  const people = [rec('pBob', { first: 'Robert', last: 'Smith', name: 'Robert Smith', also: [], relation: '', kidAdult: '', contactId: 'cBob' }),
+    rec('pBobby', { first: 'Bobby', last: '', name: 'Bobby', also: ['Bob'], relation: 'Son', kidAdult: 'adult', contactId: null }),
+    rec('pX', { first: 'X', name: 'X', contactId: 'cX' })];
+  const annivs = [rec('a1', { people: ['me', 'pBobby'] }), rec('a2', { people: ['pBob', 'pBobby'] })];
+  // Started on Bobby's page: Robert (in her contacts) stays.
+  let m = pp.planMerge({ people, contacts: cs, bdays: [rec('b1', { personId: 'pBobby', date: '1960-01-01' })], annivs }, 'pBobby', 'pBob');
+  assert.equal(m.keep, 'pBob');
+  assert.deepEqual(m.person.data.also, ['Bobby', 'Bob']);
+  assert.equal(m.person.data.relation, 'Son');
+  assert.deepEqual(m.putBdays, [rec('b1', { personId: 'pBob', date: '1960-01-01' })]);
+  assert.deepEqual(m.putAnnivs, [rec('a1', { people: ['me', 'pBob'] }), rec('a2', { people: ['pBob'] })]);
+  assert.deepEqual(m.removePeople, ['pBobby']);
+  // Both have a birthday: she picks one.
+  const bdays = [rec('b1', { personId: 'pBobby', date: '1960-01-01' }), rec('b2', { personId: 'pBob', date: '1960-02-02' })];
+  m = pp.planMerge({ people, contacts: cs, bdays, annivs }, 'pBob', 'pBobby');
+  assert.deepEqual(m.needBday, ['b2', 'b1']);
+  m = pp.planMerge({ people, contacts: cs, bdays, annivs }, 'pBob', 'pBobby', 'b1');
+  assert.deepEqual([m.removeBdays, m.putBdays], [['b2'], [rec('b1', { personId: 'pBob', date: '1960-01-01' })]]);
+  // Both in her contacts: not here.
+  assert.match(pp.planMerge({ people, contacts: cs }, 'pBob', 'pX').error, /Both are in your contacts/);
+});
+
+test('deleting someone not in her contacts: their birthday, and them off anniversaries', () => {
+  const out = pp.planDeletePerson({ bdays: [rec('b1', { personId: 'p1' }), rec('b2', { personId: 'p2' })], annivs: [rec('a1', { people: ['me', 'p1'] }), rec('a2', { people: ['p1'] })] }, 'p1');
+  assert.deepEqual(out, { removeBdays: ['b1'], putAnnivs: [rec('a1', { people: ['me'] })], removeAnnivs: ['a2'] });
 });

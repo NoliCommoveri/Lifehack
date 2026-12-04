@@ -271,7 +271,7 @@ test('a birthday: Who is this? with the same-name contact first; + New contact m
   // It points at Mia's person (made now), and through it at her contact (core/people.js, Dec 3).
   assert.equal(st.bdays[0].data.personId, 'pc-p1');
   assert.ok(!('contactId' in st.bdays[0].data));
-  assert.deepEqual(st.people.find((x) => x.id === 'pc-p1').data, { name: 'Mia Jones', contactId: 'p1' });
+  assert.deepEqual(['name', 'first', 'last', 'contactId'].map((k) => st.people.find((x) => x.id === 'pc-p1').data[k]), ['Mia Jones', 'Mia', 'Jones', 'p1']);
   assert.equal(rec.bdaysLinked()[0].data.contactId, 'p1');
   // Change keeps who it is (it used to be lost on every save).
   await rtap('bdayChange');

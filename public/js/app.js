@@ -30,6 +30,8 @@ import { wcTyped } from './screens/money.js';
 import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
+import { section as people } from './screens/people.js';
+import { peopleTyped, peoplePicked } from './screens/people.js';
 import { section as study } from './screens/study.js';
 import { studyTyped } from './screens/study.js';
 import { bdayWhoHtml, dessertForPicked, msSearchTyped } from './screens/records.js';
@@ -56,7 +58,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, health, wellness, money, balances, cash, places, collection, car, purchases, feast, tithes, records, study, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, people, health, wellness, money, balances, cash, places, collection, car, purchases, feast, tithes, records, study, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -79,7 +81,8 @@ root.addEventListener('click', async (e) => {
       if (b.dataset.to === 'settings') st.dataUse = await store.dataUseThisMonth();
       // Add starts again at its first question, unless she's partway through it (as the prototype).
       if (b.dataset.to === 'add') { st.addDate = null; if (st.screen !== 'add' || !st.add || st.add.step === 5) st.add = { step: 0 }; }
-      if (b.dataset.to === 'contacts') st.contactSearch = '';
+      if (['contacts', 'bizContacts'].includes(b.dataset.to)) st.contactSearch = '';
+      if (b.dataset.to === 'allPeople' && st.screen === 'people') st.ppSearch = '';
       if (b.dataset.htab) st.htab = b.dataset.htab;
       if (b.dataset.tab && b.dataset.to === 'balances') st.bankTab = b.dataset.tab; // Money at a glance: Owed on cards opens Cards
       if (b.dataset.mode) st.printMode = b.dataset.mode;
@@ -154,6 +157,7 @@ root.addEventListener('input', (e) => {
   if (carTyped(e)) return; // Car: its details, Log service, a reminder
   if (feastTyped(e)) return; // Holy Days: the Feast trip's forms
   if (contactViewInput(e, contactIo)) return; // Contacts: the search, the contact form and the family form
+  if (peopleTyped(e)) return; // People: Find someone, and a person's form
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
   if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending
@@ -305,6 +309,7 @@ root.addEventListener('change', async (e) => {
     return render();
   }
   if (contactViewChange(e, contactIo)) return; // Contacts: the form's dropdowns and the text-messages box
+  if (peoplePicked(e)) return; // People: Relationship to you, and Same person as…
   if (st.moveDraft && (id === 'movedate' || id === 'movetime')) {
     st.moveDraft[id === 'movedate' ? 'date' : 'time'] = e.target.value;
     return render();

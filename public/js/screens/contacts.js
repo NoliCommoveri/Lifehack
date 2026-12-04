@@ -9,7 +9,8 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today } fro
 import { evRow } from './calendar.js';
 import { withMenu } from './ui.js';
 import * as cv from './contactview.js';
-import { bdaysLinked, milestonesFor, tidyPeople } from './records.js';
+import { bdaysLinked, milestonesFor, personR, putPerson, savePersonOfContact, tidyPeople } from './records.js';
+import * as ppl from '../core/people.js';
 // ---------- contacts (Phase 1, Fix 11c) ----------
 // Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
 // Encrypted records like everything else. Helper phones can look; changes are made on her phone.
@@ -37,7 +38,10 @@ export function whoWithHtml(d) {
 // The shared screens (screens/contactview.js) read her records through this.
 export const contactIo = {
   get st() { return st; }, // read when used: ui.js may still be loading when this file is
-  contacts: () => st.contacts || [],
+  // With each Person's Relationship to you and Kid or adult from their person (People, Jen, Dec 4).
+  contacts: () => ppl.linkContacts(st.contacts || [], st.people || []),
+  personOf: (cid) => ppl.personOfContact(st.people, cid),
+  choices: () => ppl.personChoices(st.people, st.contacts),
   families: () => st.families || [],
   birthdays: () => bdaysLinked(), // each with the contact it is, through its person (core/people.js)
   milestonesHtml: (id) => milestonesFor(id),
@@ -68,35 +72,41 @@ export const contactIo = {
 // Kept for the calendar's item page and Add (they show a contact's card and links).
 export const contactLinksHtml = (c, opts) => cv.contactLinksK(c, opts);
 export const contactCardHtml = (r, opts) => cv.contactCardK(contactIo, r, opts);
-export const contactListHtml = () => cv.contactListK(contactIo);
+export const contactListHtml = (mode) => cv.contactListK(contactIo, mode);
+// Where a contact's page goes back to: where she came from, or its list on People.
+const listOf = (r) => (r?.data.kind === 'person' ? 'contacts' : 'bizContacts');
 // Typing into the contact form: "address.city", "portals.0.url" and so on.
 export function setDraftField(path, value) { cv.setDraftFieldK(contactIo, path, value); }
 export async function contactAction(act, b) {
   switch (act) {
-    case 'openContact': st.contactId = b.dataset.id; st.contactBack = ['event', 'health', 'bday'].includes(st.screen) ? st.screen : 'contacts'; set({ screen: 'contact' }); return true;
-    case 'newContact': st.cdraft = cv.newDraftK(contactIo, 'doctor'); st.cReturn = 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
+    case 'openContact': st.contactId = b.dataset.id; st.contactBack = ['event', 'health', 'bday', 'person', 'allPeople', 'families', 'family'].includes(st.screen) ? st.screen : listOf(contactById(b.dataset.id)); set({ screen: 'contact' }); return true;
+    // From Personal contacts a Person; from Business and medical contacts a doctor, pharmacy or business.
+    case 'newContact': st.cdraft = cv.newDraftK(contactIo, b.dataset.k || 'doctor'); st.cReturn = st.screen === 'bizContacts' ? 'bizContacts' : 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
-      const r = contactById(st.contactId);
+      const r = contactIo.contacts().find((x) => x.id === st.contactId); // with their person's relationship
       st.cdraft = cv.newDraftK(contactIo, r.data.kind, r);
       st.cReturn = 'contact'; set({ screen: 'contactEdit', msg: '' }); return true;
     }
     case 'cKind': {
-      const k = b.dataset.k;
-      st.cdraft.kind = k;
-      if (k !== 'doctor') { st.cdraft.specialty = ''; st.cdraft.ownSpecialty = false; }
+      cv.kindChangeK(st.cdraft, b.dataset.k);
       render(); return true;
     }
     case 'cPortalAdd': st.cdraft.portals.push({ label: contacts.PORTAL_LABELS[0], url: '' }); render(); return true;
     case 'cPortalRemove': st.cdraft.portals.splice(Number(b.dataset.i), 1); render(); return true;
-    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : 'contacts', msg: '' }); return true; }
+    case 'cancelContact': { const back = st.cReturn; st.cdraft = null; set({ screen: back === 'edit' ? 'edit' : back === 'add' ? 'add' : back === 'contact' ? 'contact' : back === 'health' ? 'health' : back === 'person' ? 'person' : back === 'bizContacts' ? 'bizContacts' : 'contacts', msg: '' }); return true; }
     case 'saveContact': {
-      const { id, draft, family } = cv.draftForSaveK(st.cdraft);
+      const forPerson = st.cdraft.forPerson, { id, draft, family, names } = cv.draftForSaveK(st.cdraft);
+      delete draft.forPerson;
       const { contact, problems } = contacts.tidy(draft);
       if (problems.length) return set({ msg: problems[0] }), true;
       const newId = await store.put('contacts', contact, id ? { id } : {});
       const i = st.contacts.findIndex((r) => r.id === newId);
       if (i >= 0) st.contacts[i] = { ...st.contacts[i], data: contact }; else st.contacts.push({ id: newId, table: 'contacts', data: contact });
       if (contact.kind === 'person' || id) await cv.setFamilyK(contactIo, newId, family);
+      // Their person: the one she added a phone number for, or theirs (People, Jen, Dec 4).
+      const fp = forPerson && personR(forPerson);
+      if (fp && contact.kind === 'person') await putPerson(fp.id, { ...fp.data, ...(names || {}), name: contact.name, relation: contact.relation || '', kidAdult: contact.kidAdult || '', contactId: newId });
+      else await savePersonOfContact(newId, names, contact);
       await tidyPeople(); // a new Person contact is a person in Birthdays and milestones too; a new name reaches theirs
       const back = st.cReturn;
       st.cdraft = null;
@@ -105,7 +115,8 @@ export async function contactAction(act, b) {
       // From Add → Who? → Someone new: she's picked, and Add goes on to What for?
       if (back === 'add' && st.add) { st.add.who = { id: newId, name: contact.name }; st.add.step = 2; return set({ screen: 'add', msg: '' }), true; }
       if (back === 'health') { st.htab = 'history'; return set({ screen: 'health', msg: '' }), true; }
-      st.contactId = newId; st.contactBack = 'contacts';
+      if (back === 'person' && fp) return set({ screen: 'person', msg: '' }), true; // + Add a phone number, from their page in People
+      st.contactId = newId; st.contactBack = back === 'contact' ? st.contactBack || listOf({ data: contact }) : listOf({ data: contact });
       set({ screen: 'contact', msg: '' }); return true;
     }
     case 'deleteContact': {
@@ -113,7 +124,7 @@ export async function contactAction(act, b) {
       await store.remove(r.id);
       st.contacts = st.contacts.filter((x) => x.id !== r.id);
       const backIn = await cv.dropFromFamilyK(contactIo, r.id);
-      set({ screen: 'contacts' });
+      set({ screen: listOf(r) });
       // Her calendar items keep their titles; they just stop showing the card. Undo puts them back in their family too.
       offerUndo(`Deleted ${before.name}.`, async () => {
         await store.put('contacts', before, { id: r.id });
@@ -130,11 +141,14 @@ export const section = {
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadContacts,
   screens: {
-    contacts: { tab: 'more', draw: () => withMenu('Contacts', 'phone', cv.contactsK(contactIo), 'more') },
-    contact: { tab: 'more', draw: () => withMenu(contactById(st.contactId)?.data.name || 'Contact', 'phone', cv.contactK(contactIo), st.contactBack || 'contacts') },
+    // The three contact lists on People (Jen, Dec 4).
+    contacts: { tab: 'more', draw: () => withMenu(cv.CONTACT_MODES.person, 'phone', cv.contactsK(contactIo, 'person'), 'people') },
+    bizContacts: { tab: 'more', draw: () => withMenu(cv.CONTACT_MODES.biz, 'heart', cv.contactsK(contactIo, 'biz'), 'people') },
+    families: { tab: 'more', draw: () => withMenu(cv.CONTACT_MODES.fam, 'home', cv.contactsK(contactIo, 'fam'), 'people') },
+    contact: { tab: 'more', draw: () => withMenu(contactById(st.contactId)?.data.name || 'Contact', 'phone', cv.contactK(contactIo), st.contactBack || listOf(contactById(st.contactId))) },
     contactEdit: { tab: () => (st.cReturn === 'health' ? 'health' : st.cReturn === 'edit' || st.cReturn === 'add' ? 'add' : 'more'), draw: () => withMenu(cv.contactFormTitleK(contactIo), 'phone', cv.contactFormK(contactIo), null) },
     // Families (F1, Jen, Dec 2).
-    family: { tab: 'more', draw: () => withMenu(cv.familyTitleK(contactIo), 'home', cv.familyK(contactIo), 'contacts') },
+    family: { tab: 'more', draw: () => withMenu(cv.familyTitleK(contactIo), 'home', cv.familyK(contactIo), 'families') },
     familyEdit: { tab: 'more', draw: () => withMenu(cv.familyFormTitleK(contactIo), 'home', cv.familyFormK(contactIo), null) },
   },
   // Its other taps: true when one was handled.

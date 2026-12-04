@@ -197,3 +197,9 @@ export function msForB(mx, contactId) {
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).some((id) => id === pid || id === contactId) : r.data.contactId === contactId));
   return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
 }
+// A person's milestones on their page in People (Jen, Dec 4): their birthday, the day to remember them, their anniversaries.
+export function msForPersonB(mx, personId) {
+  const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).includes(personId) : r.data.personId === personId));
+  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+}
+
