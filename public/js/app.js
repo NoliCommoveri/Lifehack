@@ -204,8 +204,8 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'msSearch') return msSearchTyped(e.target.value); // Birthdays and milestones: filter as she types
   if (ds.nf && st.anniv && e.target.type !== 'date') { st.anniv[ds.nf] = e.target.value; if (ds.nf === 'newName') { const box = document.getElementById('annivDup'); if (box) box.innerHTML = annivDupHtml(); } } // an anniversary's own words
   if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
-  // A birthday's name: contacts with the same name come first under Who is this?
-  if (ds.yf === 'name' && st.bday) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoHtml(); }
+  // A birthday's name: people in People with the same name come first under Who is this?
+  if (['first', 'middle', 'last'].includes(ds.yf) && st.bday) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoHtml(); }
   if (ds.pr && st.proc) st.proc[ds.pr] = e.target.value;
   if (ds.lf && st.lab && e.target.type !== 'date') st.lab[ds.lf] = e.target.value;
   if (ds.lv && st.lab) st.lab.vals[ds.lv] = e.target.value;
@@ -276,7 +276,7 @@ root.addEventListener('change', async (e) => {
   // Add many at once: the file Claude sent, picked on the phone (Jen, Dec 2).
   if (id === 'annivWhoMore' && st.anniv && e.target.value) { const x = st.anniv; if (!x.people.includes(e.target.value)) x.people = [...x.people, e.target.value].slice(x.newOpen ? -1 : -2); return render(); }
   if (e.target.type === 'date' && e.target.dataset.nf && st.anniv) { st.anniv[e.target.dataset.nf] = e.target.value; return render(); }
-  if (id === 'bdayWhoMore' && st.bday && e.target.value) { st.bday.pick = e.target.value; st.bday.newContact = false; st.bday.name = ppl.personName(st.people, st.contacts, e.target.value) || st.bday.name; return render(); }
+  if (id === 'bdayWhoMore' && st.bday && e.target.value) { const p = (st.people || []).find((x) => x.id === e.target.value); st.bday.pick = e.target.value; if (p) Object.assign(st.bday, { first: p.data.first ?? p.data.name ?? '', middle: p.data.middle || '', last: p.data.last || '' }); return render(); }
   if (id === 'bankTag') return bankTagPicked(e.target.dataset.id, e.target.value);
   if (id === 'ptoDay' && st.ptoDraft) { st.ptoDraft.monthDay = Number(e.target.value); return; }
   if (id === 'myname' && st.settings && !st.helper) { st.settings.name = e.target.value.trim().slice(0, 40); await store.saveSettings(st.settings); return toast('Saved.'); }

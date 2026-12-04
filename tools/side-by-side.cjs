@@ -700,6 +700,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('allPeople'); await tap('[data-act="personNew"]'); await fill('[data-pf="first"]', 'Bobby'); await check('Add a person: Bobby, a new name', { shot: 'person-new' });
     await tap('[data-act="personSave"]'); await check('Bobby is in People', { toast: true });
     await tap('[data-act="personPhone"]'); await check('Bobby: + Add a phone number opens the contact form with his name');
+    // Birthday names (Jen, Dec 4): First, Middle and Last name, Who is this? from People only, and a door to their page.
+    await goWork('allPeople'); await openNamed('Bobby'); await tap('[data-act="personChange"]'); await check('Change Bobby: First, Middle name (optional), Last name', { shot: 'person-middle' });
+    await goWork('birthdays'); await tap('[data-act="bdayNew"]'); await check('Add a birthday: First, Middle and Last name; Who is this? lists People, no New contact', { shot: 'bday-names' });
+    await fill('[data-yf="first"]', 'Bobby'); await check('Typing Bobby: Already in People: Bobby');
+    await tap('[data-act="bdayWho"]'); await check('Picked Bobby: his name in the boxes, No one, kept in People');
+    await goWork('allPeople'); await openNamed('Friend Carol'); await tap('[data-act="bdayOpen"]'); await check('Friend Carol’s birthday: Friend Carol in People', { shot: 'bday-door' });
     await goWork('settings'); }
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');

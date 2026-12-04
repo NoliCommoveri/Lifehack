@@ -42,7 +42,7 @@ test('a person made earlier for a contact is used, and takes the contact’s new
   const plan = pp.planPeople({ contacts, bdays: [rec('b1', { name: 'Jen', date: '1988-12-09', contactId: 'cJen' })], people });
   assert.equal(plan.bdays[0].data.personId, 'p1');
   // The name the contact still had (saved by an older Lifehack) is the newest; the old one is kept in Also called.
-  assert.deepEqual(plan.people.find((p) => p.id === 'p1').data, { first: 'Jen', last: '', also: ['Jenny'], relation: '', kidAdult: '', contactId: 'cJen' });
+  assert.deepEqual(plan.people.find((p) => p.id === 'p1').data, { first: 'Jen', middle: '', last: '', also: ['Jenny'], relation: '', kidAdult: '', contactId: 'cJen' });
 });
 
 test('a birthday tied to a contact that was deleted keeps its name, on a person of its own', () => {
@@ -110,8 +110,12 @@ test('names: a careful split of names from before, the form, and Also called', (
   assert.deepEqual(pp.alsoList('Bobby,  bob , Bobby,,'), ['Bobby', 'bob']);
   assert.match(pp.cleanPerson({ first: ' ', last: '' }).error, /Type their name/);
   assert.deepEqual(pp.cleanPerson({ first: 'Robert', last: 'Smith', also: 'Bobby, Robert Smith', relation: 'Son', kidAdult: 'adult' }).person,
-    { first: 'Robert', last: 'Smith', also: ['Bobby'], relation: 'Son', kidAdult: 'adult' });
+    { first: 'Robert', middle: '', last: 'Smith', also: ['Bobby'], relation: 'Son', kidAdult: 'adult' });
   assert.equal(pp.pName(pp.cleanPerson({ first: '', last: 'Smith' }).person), 'Smith');
+  // Middle name (Jen, Dec 4): shown between first and last, and optional.
+  const muffy = pp.cleanPerson({ first: 'Muffy', middle: 'Doretta Mae', last: 'Chrouser' }).person;
+  assert.equal(pp.pName(muffy), 'Muffy Doretta Mae Chrouser');
+  assert.deepEqual(pp.withNames({ first: 'Muffy Doretta Mae Chrouser', last: '', also: [], name: 'x' }, { first: 'Muffy', middle: 'Doretta Mae', last: 'Chrouser' }), { first: 'Muffy', middle: 'Doretta Mae', last: 'Chrouser', also: [] });
 });
 
 test('moving: a contact’s Relationship to you and Kid or adult go to its person, and people from before get names', () => {
