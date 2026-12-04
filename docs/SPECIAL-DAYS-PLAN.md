@@ -66,3 +66,25 @@ Each session: change the prototype first, rebuild and republish it, then build t
 - The calendar's key shows **Anniversary** once she has one.
 - The prototype's sample: Jen and Mike's wedding (12/15/2001, the 25th this month) and her own baptism (04/06/1985).
 - Jen, Dec 3: **Find someone** at the top of Birthdays and milestones filters by name as she types (a birthday's name, or an anniversary's people); only the list under the box redraws (`msRowsB`, `#mslist`), so the box keeps its place. For someone who passed away, their page is **Remembering Uncle Walt** with **Change these days** (and the form's title, Save and Delete say "these days"), since it holds two days.
+
+## People behind birthdays and anniversaries (Jen, Dec 3, version 0.62.3)
+
+Jen (Dec 3): Mom wants birthdays and anniversaries for basically everyone she has ever known, without clogging up her contacts. "Let's build a backend people table that can link to birthdays, anniversaries or contacts … adding a new contact, birthday or anniversary can pull from this table." No card or screen for people: "just logic that adding new on any one of the three creates this record."
+
+- **Table `people`**: `{ name, contactId: string | null }` (`core/people.js`, built into the prototype). A person in her contacts takes the contact's name.
+- **Birthdays** point at `personId` (no more `contactId`). No one picked under Who is this? makes the birthday's own person, not a contact; + New contact makes the contact and its person (or gives the birthday's own person that contact). Who is this? (`bdayWhoB`, shared) lists everyone without a birthday yet, contacts with a phone mark.
+- **Anniversaries'** `people` are `'me'` or person ids. **+ Someone new** (`annivWhoNew`, a name box) makes a person; with it open, one other can be picked.
+- **Save and add another** (`saveMoreB`) on a new birthday or anniversary saves and opens a blank form.
+- **Made by:** a new birthday, a new anniversary person, a new Person contact (`tidyPeople` after a contact is saved), and picking a Person contact who has none yet.
+- **Moving old records:** `planPeople` works out what to write; her phone (not a helper's) runs it after each sync, or at unlock on a phone that doesn't sync. People made for old records get fixed ids (`pc-<contact>`, `pb-<birthday>`), so two phones moving the same record write the same person. People writes stay out of the helper's activity list.
+- **Readers by contact** (Families' kid or adult, the Feast, a contact's Their milestones, a birthday's contact button and Gifts) use `linkBdays`, which gives each birthday its contact through its person, so they work as before.
+- No Worker change, no migration.
+
+### Proposed next, waiting on Jen (Dec 3)
+
+Jen: "check the other pages like Feast and Gifts for contact links too so they can pull/build people instead. My 4 year old doesn't really need a contact record. Propose before changing any of that." What still needs a contact today:
+
+1. **Gifts (My Collection):** a person's name tag points at a contact, so Gifts on a birthday only show for someone in her contacts ("Pick who this is from your contacts"). Proposed: name tags point at a person, so Gifts, For and Given to work for anyone in Birthdays and milestones.
+2. **Families:** members are contacts. Proposed: a family member can be a person with no contact (a grandkid), kid or adult from their birthday as now.
+3. **Feast:** Going, friends at the Feast, and splitting shared costs by people list Person contacts. Proposed: they list people, including ones with no contact.
+

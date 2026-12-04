@@ -268,12 +268,20 @@ test('a birthday: Who is this? with the same-name contact first; + New contact m
   await rtap('bdayWho', { id: 'p1' });
   await rtap('bdaySave');
   assert.equal(st.screen, 'bday');
-  assert.equal(st.bdays[0].data.contactId, 'p1');
+  // It points at Mia's person (made now), and through it at her contact (core/people.js, Dec 3).
+  assert.equal(st.bdays[0].data.personId, 'pc-p1');
+  // As stored: no contact and no name of its own; both are worked out from its person (one place, Jen, Dec 4).
+  const saved = (await storeM.get(st.bdays[0].id)).data;
+  assert.deepEqual(['contactId' in saved, 'name' in saved], [false, false]);
+  assert.equal(st.bdays[0].data.name, 'Mia Jones');
+  assert.deepEqual(['name', 'first', 'last', 'contactId'].map((k) => st.people.find((x) => x.id === 'pc-p1').data[k]), ['Mia Jones', 'Mia', 'Jones', 'p1']);
+  assert.equal(rec.bdaysLinked()[0].data.contactId, 'p1');
   // Change keeps who it is (it used to be lost on every save).
   await rtap('bdayChange');
-  assert.equal(st.bday.contactId, 'p1');
+  assert.equal(st.bday.pick, 'pc-p1');
   await rtap('bdaySave');
-  assert.equal(st.bdays[0].data.contactId, 'p1');
+  assert.equal(rec.bdaysLinked()[0].data.contactId, 'p1');
+  assert.equal(st.people.length, 1, 'no second person for Mia');
   // + New contact: one Save adds the contact and the birthday, tied together.
   st.screen = 'birthdays';
   await rtap('bdayNew');
@@ -285,7 +293,7 @@ test('a birthday: Who is this? with the same-name contact first; + New contact m
   const beth = st.contacts.find((x) => x.data.name === 'Cousin Beth');
   assert.ok(beth, 'the contact was added');
   assert.equal(beth.data.kind, 'person');
-  assert.equal(st.bdays.find((b) => b.data.name === 'Cousin Beth').data.contactId, beth.id);
+  assert.equal(rec.bdaysLinked().find((b) => b.data.name === 'Cousin Beth').data.contactId, beth.id);
   // Her page: Gifts, + Add a gift makes Beth's name tag and starts a gift For her.
   h = rec.bdayHtml();
   assert.match(h, /turns[\s\S]*Cousin Beth in your contacts[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);

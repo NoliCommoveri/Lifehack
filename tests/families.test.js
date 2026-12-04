@@ -149,18 +149,21 @@ test('a birthday names the family its contact is in', () => {
 });
 
 // ---------- Contacts: families folded until she taps one (Jen, Dec 2) ----------
-test('Contacts: a family is folded to its name; tapping it shows its people and More about it; a search opens it', async () => {
+test('Family links: a family is folded to its name; tapping it shows its people and More about it; Personal contacts finds them by name', async () => {
   const cv = await import('../public/js/screens/contactview.js');
   const st = {};
   const io = { st, contacts: () => contacts, families: () => [ashley], birthdays: () => bdays, today: () => '2026-12-04', canEdit: () => true, viewOnly: '', render: () => true, go: () => true };
-  let html = cv.contactListK(io);
+  let html = cv.contactListK(io, 'fam');
   assert.match(html, /data-act="famFold" data-id="fa" aria-expanded="false"[\s\S]*Ashley’s family/);
   assert.doesNotMatch(html, /data-act="contactFold" data-id="c3"|More about Ashley’s family/);
   await cv.contactViewAct('famFold', { id: 'fa' }, io);
-  html = cv.contactListK(io);
+  html = cv.contactListK(io, 'fam');
   assert.match(html, /aria-expanded="true"[\s\S]*data-act="contactFold" data-id="c3"[\s\S]*data-act="famOpen" data-id="fa">More about Ashley’s family/);
-  st.famsOpen = []; st.contactSearch = 'cal';
-  assert.match(cv.contactListK(io), /aria-expanded="true"[\s\S]*Caleb/);
+  // People (Jen, Dec 4): families are on Family links; Personal contacts lists people, with no families.
+  st.contactSearch = 'cal';
+  html = cv.contactListK(io, 'person');
+  assert.match(html, /Caleb/);
+  assert.doesNotMatch(html, /famFold/);
 });
 
 test('someone who passed away: In loving memory, counted as neither, listed last (Jen, Dec 3)', () => {

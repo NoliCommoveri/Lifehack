@@ -408,9 +408,9 @@ export function moreHtml() {
   return `<main class="screen">
     <div class="tiles">
       ${tile('work', 'briefcase', 'Work', 't-teal')}${tile('money', 'money', 'Money', 't-green')}
-      <button class="tile t-yellow" data-act="food">${icon('cart', 34)}Food</button>${tile('contacts', 'phone', 'Contacts', 't-teal')}
+      <button class="tile t-yellow" data-act="food">${icon('cart', 34)}Food</button>${tile('people', 'phone', 'People', 't-teal')}
       ${tile('tithes', 'tithe', 'Tithes', 't-green')}${tile('bible', 'book', 'Bible study', 't-purple')}
-      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('birthdays', 'gift', 'Birthdays and milestones', 't-yellow')}
+      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}
       ${tile('coll', 'box', 'My Collection', 't-green')}${carTileHtml()}
       ${buyTileHtml()}${holyTileHtml()}
     </div>
