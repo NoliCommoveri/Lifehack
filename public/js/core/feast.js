@@ -11,8 +11,10 @@
 //     (0 Sunday to 6 Saturday), [] for every day. starsThem: how others rated it (0.5 to 5, as a
 //     review site shows it) and starsUs: what they thought (1 to 5), or null. ate: after they went
 //     to a place to eat, who ate what, [{ who, what }].
-//   feast_friends { year, contactId, name, site, note }   site '' means the same site as hers
-//   feast_trips   gains people: [contactId], her Feast people for that year (H2), filled in from the year before
+//   feast_friends { year, personId, name, site, note }   site '' means the same site as hers
+//                 personId: who it is in People (People P2, Jen, Dec 4); one from before had contactId
+//   feast_trips   gains people: [personId], her Feast people for that year (H2), filled in from the year before
+//                 (a contact id from before moves to its person, people.planPeople)
 // Shared costs (H2, Dec 2):
 //   feast_shared  { year, what, amount, paidOn, even, shares: [{ key, who, name, amount, me? }], titheExpense: id | null }
 //                 key: 'me', a contact id, or 'n:<name>'. titheExpense: the second tithe expense saved with it.
@@ -112,8 +114,8 @@ export function cleanPlace(d, year, today) {
   return { data: { year, kind: d.kind === 'do' ? 'do' : 'eat', name, cat: fText(d.cat, 40), costAdult: adult.v, costKid: kid.v, items: cleanItems(d.items), starsThem: fStars(d.starsThem, false), starsUs: fStars(d.starsUs, true), ate: d.kind === 'do' || !went ? [] : cleanAte(d.ate), did: d.kind === 'do' && went ? fText(d.did, 80) : '', again: went && (d.again === true || d.again === false) ? d.again : null, howAsk: !!d.howAsk, where: fText(d.where, 200), link, note: String(d.note || '').trim().slice(0, 500), day: fIsDay(d.day) ? d.day : '', went } };
 }
 export function cleanFriend(d, year) {
-  if (!d.contactId && !fText(d.name, 80)) return { error: 'Pick who’s going, or type their name.' };
-  return { data: { year, contactId: d.contactId || null, name: fText(d.name, 80), site: d.sameSite === false ? fText(d.site, 80) : '', note: String(d.note || '').trim().slice(0, 300) } };
+  if (!d.personId && !fText(d.name, 80)) return { error: 'Pick who’s going, or type their name.' };
+  return { data: { year, personId: d.personId || null, name: fText(d.name, 80), site: d.sameSite === false ? fText(d.site, 80) : '', note: String(d.note || '').trim().slice(0, 300) } };
 }
 export const cleanSite = (v) => fText(v, 80);
 
@@ -212,9 +214,11 @@ export function goingLine(d, group) {
   return c ? `About ${usdFe(c.total)} for ${group.name} (${famc.headsText(group.heads)}${c.kidMissing ? '; kid price not set' : ''})` : '';
 }
 
+// Who a friend going is: their person (or, saved before People P2, their contact).
+export const friendRef = (d) => d?.personId || d?.contactId || null;
 // Friends going: at her site first, then other sites, by site.
 export function friendsOf(friends, year, nameOf) {
-  const list = ofYear(friends, year).map((r) => ({ ...r, who: (r.data.contactId && nameOf(r.data.contactId)) || r.data.name || 'Someone' }))
+  const list = ofYear(friends, year).map((r) => ({ ...r, who: (friendRef(r.data) && nameOf(friendRef(r.data))) || r.data.name || 'Someone' }))
     .sort((a, b) => a.who.localeCompare(b.who));
   const other = list.filter((r) => r.data.site);
   const sites = [...new Set(other.map((r) => r.data.site))].sort((a, b) => a.localeCompare(b));
@@ -334,6 +338,20 @@ export const myShare = (rec) => rec.data.shares.find((x) => x.me)?.amount ?? nul
 export const allBack = (rec, backs) => sharedOwed(rec, backs).every((p) => p.owed === 0);
 export const sharedOf = (shared, year) => ofYear(shared, year).sort((a, b) => b.data.paidOn.localeCompare(a.data.paidOn) || a.data.what.localeCompare(b.data.what));
 export const giftsOf = (gifts, year) => ofYear(gifts, year).sort((a, b) => (b.data.on || '').localeCompare(a.data.on || '') || a.data.what.localeCompare(b.data.what));
+// Someone at the Feast in a year (People P2, Jen, Dec 4): their Friends going line, their shared
+// costs and what they paid for her. refs: their person id and (saved before) the contact they are.
+// { year, friend: record | null, costs: [{ id, what, share, owed }], paid: [{ id, what, amount }] }
+export function personFeast({ friends = [], shared = [], backs = [], gifts = [] }, refs, year) {
+  const is = (id) => !!id && refs.includes(id);
+  const friend = ofYear(friends, year).find((r) => is(friendRef(r.data))) || null;
+  const costs = sharedOf(shared, year).flatMap((r) => sharedOwed(r, backs).filter((x) => is(x.key)).map((x) => ({ id: r.id, what: r.data.what, share: x.share, owed: x.owed })));
+  const paid = giftsOf(gifts, year).filter((r) => is(r.data.key)).map((r) => ({ id: r.id, what: r.data.what, amount: r.data.amount }));
+  return { year, friend, costs, paid };
+}
+// "Their share $310 · Owes $310", or "Their share $310 · Paid back".
+export const personCostText = (c) => `Their share ${usdFe(c.share)} · ${c.owed > 0 ? `Owes ${usdFe(c.owed)}` : 'Paid back'}`;
+// "Dinner $64" (no amount when it was a gift of something), under it "Paid for you".
+export const personPaidText = (g) => `${g.what}${g.amount != null ? ` ${usdFe(g.amount)}` : ''}`;
 // Owed to her this year, by person: { total, people: [{ name, owed }] } (names as she sees them now).
 export function owedTotals(shared, backs, year, nameOf = () => '') {
   const by = new Map();

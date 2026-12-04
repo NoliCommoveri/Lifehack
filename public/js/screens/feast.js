@@ -8,7 +8,6 @@
 import * as store from '../core/store.js';
 import { API_URL } from '../config.js';
 import { addFile, fileBtn } from './files.js';
-import * as contactsCore from '../core/contacts.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel, zone } from './ui.js';
 import * as fcore from '../core/feast.js';
 import { hvIo } from './wellness.js';
@@ -17,7 +16,8 @@ import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
 import { addMove, removeMove, restoreMove, titheEnvelopes } from './cash.js';
-import { bdaysLinked, saveContact } from './records.js';
+import { addPersonOnly, bdaysLinked } from './records.js';
+import * as ppl from '../core/people.js';
 import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRowsOn, feastSiteHtml, feastTapNames, feastTitle, friendEditHtml, friendsHtml, holyHtml, holyTileText,
   pastHtml, placeEditHtml, placesHtml, placesTitle, stayEditHtml, staysHtml, sharedHtml, sharedEditHtml, sharedEditTitle, backHtml, giftHtml, giftTitle, giftPayHtml,
   feastMoneyAct, feastMoneyEditTaps, feastMoneyHtml, feastMoneyTapNames, feastMoneyTitle, feastLogHtml, feastLogTitle, feastHowHtml, feastReportHtml,
@@ -67,11 +67,12 @@ export const feastIo = {
     if (env) await addMove(env, { env: env.id, date, at: Date.now(), amount, note, from: { feastBack: id } }, { id });
   },
   async cashDrop(id) { const m = await removeMove(id); return m ? async () => restoreMove(m) : null; },
-  people: () => (st.contacts || []).filter((r) => r.data.kind === 'person' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
-  contactName: (id) => contactName(id),
+  // Everyone in People (People P2, Jen, Dec 4), and a name for a person id or (saved before) a contact id.
+  people: () => ppl.personChoices(st.people, st.contacts),
+  contactName: (id) => ppl.personName(st.people || [], st.contacts || [], id) || contactName(id),
   // Families (F1): a whole family can be one line of a shared cost, and a split by people counts heads.
   families: () => st.families || [],
-  contactsAll: () => st.contacts || [],
+  peopleAll: () => st.people || [], // with data.name (records.js relinkPeople)
   birthdays: () => bdaysLinked(), // each with the contact it is, through its person (core/people.js)
   async save(table, id, data) {
     const key = TABLE_KEY[table];
@@ -81,10 +82,8 @@ export const feastIo = {
     return id;
   },
   async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
-  async addPerson(name) {
-    const { contact } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name });
-    return saveContact(contact); // a person too (one place for a name, Jen, Dec 4)
-  },
+  // Someone new is a person in People, not a contact (People P2, as a family's Add someone new).
+  addPerson: (name) => addPersonOnly(ppl.personRecord(name)),
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),
   toast: (t) => toast(t),

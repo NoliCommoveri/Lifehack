@@ -14,6 +14,8 @@
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)
 //   io.personOf(contactId) → the person who is that contact, or null (People, Jen, Dec 4)
 //   io.choices() → everyone she can pick ([{ id, name, contact, also }], for "Is this someone already here?")
+//   io.people() → everyone in People [{ id, data }] with data.name (People P2: a family's people are people)
+//   io.addPersonOnly({ first, last, relation, kidAdult }) → id: someone new in People, not a contact (a family's Add someone new)
 // People (Jen, Dec 4): the list comes in three, one for each tile on People: 'person' (Personal
 // contacts), 'biz' (Business and medical contacts) and 'fam' (Family links).
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
@@ -84,9 +86,9 @@ export function contactListK(io, mode = io.st.contactsMode || 'person') {
   if (mode === 'fam') {
     if (!families.length) return '<p class="muted">No families yet. Make one, and it shows how many kids and adults are in it.</p>';
     return families.map((f) => {
-      const people = fam.membersOf(f, all, io.birthdays(), today).map((m) => all.find((r) => r.id === m.id)).filter(Boolean);
+      const people = fam.membersOf(f, io.people(), io.birthdays(), today);
       const open = (io.st.famsOpen || []).includes(f.id);
-      return famHeadK(io, f, fam.familyCounts(f, all, io.birthdays(), today), open) + (open ? people.map((r) => rowK(io, r)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
+      return famHeadK(io, f, fam.familyCounts(f, io.people(), io.birthdays(), today), open) + (open ? people.map((m) => memberRowK(io, m)).join('') + `<button class="btn2" data-act="famOpen" data-id="${escK(f.id)}">More about ${escK(f.data.name)}</button>` : '');
     }).join('');
   }
   if (!list.length) return `<p class="muted">${mine.length ? 'No one by that name.' : mode === 'person' ? 'No people in your contacts yet.' : 'No doctors or businesses yet.'}</p>`;
@@ -108,15 +110,22 @@ export function contactsK(io, mode = 'person') {
   </main>`;
 }
 
+// One of a family's people (People P2): their name, a phone mark when they're in her contacts, and
+// their line; a tap opens their page in People.
+function memberRowK(io, m) {
+  const inC = !!m.contact.contactId && io.contacts().some((c) => c.id === m.contact.contactId);
+  return `<button class="evrow" data-act="personOpen" data-id="${escK(m.id)}"><span class="what">${inC ? icon('phone', 18) + ' ' : ''}${escK(m.name)}<div class="muted small" style="font-weight:400">${escK(fam.personLine(m.contact, m.group))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+}
+
 // ---------- a contact's page ----------
 export const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === id) : null) || null;
 export function contactK(io) {
   const r = contactByK(io, io.st.contactId);
   if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
-  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), r.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
+  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), io.personOf?.(r.id)?.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
   return `<main class="screen">
     ${contactCardK(io, r)}
-    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.contacts(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
+    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.people(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
     ${milestones ? `<section class="card"><p class="label">Their milestones</p>${milestones}</section>` : ''}
     ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
@@ -143,7 +152,7 @@ export function newDraftK(io, kind, r = null) {
   if (kind === 'biz') kind = 'doctor';
   const base = contacts.emptyContact(kind);
   if (!r) return { ...base, relation: '', kidAdult: '', first: '', last: '', also: '', id: null, family: '', only };
-  const f = fam.familyOf(io.families(), r.id), p = io.personOf?.(r.id), sp = kpeople.splitPersonName(r.data.name);
+  const p = io.personOf?.(r.id), f = fam.familyOf(io.families(), p?.id), sp = kpeople.splitPersonName(r.data.name);
   const names = p && 'first' in p.data ? { first: p.data.first, last: p.data.last, also: kpeople.alsoText(p.data.also) } : { first: sp.first, last: sp.last, also: '' };
   return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), ...names, id: r.id, family: f ? f.id : '', only: '' };
 }
@@ -219,21 +228,15 @@ export function draftForSaveK(d) {
   } else { delete draft.relation; delete draft.kidAdult; }
   return { id, draft, family: draft.kind === 'person' ? family || '' : '', names };
 }
-// After a contact is saved: put them in the family picked on the form (and out of any other).
-export async function setFamilyK(io, contactId, famId) {
+// After a contact is saved, or on a person's page: put the person in the family picked (and out of
+// any other). A deleted contact's person stays in their family (People P2).
+export async function setFamilyK(io, personId, famId) {
+  if (!personId) return;
   for (const f of io.families()) {
-    const has = (f.data.members || []).includes(contactId), want = f.id === famId;
+    const has = (f.data.members || []).includes(personId), want = f.id === famId;
     if (has === want) continue;
-    await io.saveFamily(f.id, { ...f.data, members: want ? [...(f.data.members || []), contactId] : f.data.members.filter((m) => m !== contactId) });
+    await io.saveFamily(f.id, { ...f.data, members: want ? [...(f.data.members || []), personId] : f.data.members.filter((m) => m !== personId) });
   }
-}
-// After a contact is deleted: out of their family. Returns an undo function (back into it), or null.
-export async function dropFromFamilyK(io, contactId) {
-  const f = fam.familyOf(io.families(), contactId);
-  if (!f) return null;
-  const before = f.data;
-  await io.saveFamily(f.id, { ...before, members: before.members.filter((m) => m !== contactId) });
-  return async () => { const now = io.families().find((x) => x.id === f.id); if (now) await setFamilyK(io, contactId, f.id); };
 }
 // Who is it? changed on a new contact: a Person's name moves into First and Last, and back (People, Jen, Dec 4).
 export function kindChangeK(d, k) {
@@ -260,11 +263,11 @@ export const familyTitleK = (io) => familyByK(io, io.st.famId)?.data.name || 'Fa
 export function familyK(io) {
   const f = familyByK(io, io.st.famId);
   if (!f) return `<main class="screen"><section class="card"><p>This family isn't here any more.</p></section><button class="btn2" data-act="go" data-to="families">Back</button></main>`;
-  const all = io.contacts(), today = io.today(), people = fam.membersOf(f, all, io.birthdays(), today);
+  const all = io.people(), today = io.today(), people = fam.membersOf(f, all, io.birthdays(), today);
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escK(fam.countsText(fam.familyCounts(f, all, io.birthdays(), today)))}</strong></p>
       ${people.length ? '' : '<p class="muted" style="margin:0">No one in it yet. Tap Change to pick who’s in it.</p>'}</section>
-    ${people.length ? `<section class="card">${people.map((m) => `<button class="evrow" data-act="openContact" data-id="${escK(m.id)}"><span class="what">${escK(m.name)}<div class="muted small" style="font-weight:400">${escK(fam.personLine(m.contact, m.group))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
+    ${people.length ? `<section class="card">${people.map((m) => memberRowK(io, m)).join('')}</section>` : ''}
     ${f.data.note ? `<section class="card"><p class="label">Note</p><div style="white-space:pre-wrap">${escK(f.data.note)}</div></section>` : ''}
     ${!io.canEdit() ? '' : '<button class="btn2" data-act="famChange">Change</button><button class="btn2" data-act="famRemove">Remove this family</button>'}
   </main>`;
@@ -273,16 +276,18 @@ export const familyFormTitleK = (io) => (io.st.famDraft?.id ? 'Change the family
 export function familyFormK(io) {
   const d = io.st.famDraft;
   if (!d) return '<main class="screen"></main>';
-  const choices = fam.memberChoices(io.contacts(), io.families(), d.id);
+  const choices = fam.memberChoices(io.people().map((p) => ({ id: p.id, name: p.data.name })), io.families(), d.id);
   const moving = choices.filter((p) => p.inOther && d.members.includes(p.id));
   const n = d.newOne;
   return `<main class="screen">
     <label class="stack"><span class="label">Name</span><input class="input" data-famf="name" value="${escK(d.name)}" placeholder="For example Jen’s family" maxlength="40" autocomplete="off"></label>
     <section class="card stack"><span class="label">Who’s in it?</span>
-      ${choices.length ? `<div class="chips">${choices.map((p) => `<button class="chip" data-act="famPick" data-id="${escK(p.id)}" aria-pressed="${d.members.includes(p.id)}">${escK(p.name)}</button>`).join('')}</div>` : '<p class="muted" style="margin:0">No people in your contacts yet. Add someone new here.</p>'}
+      ${choices.length ? `<div class="chips">${choices.map((p) => `<button class="chip" data-act="famPick" data-id="${escK(p.id)}" aria-pressed="${d.members.includes(p.id)}">${escK(p.name)}</button>`).join('')}</div>` : '<p class="muted" style="margin:0">No one in People yet. Add someone new here.</p>'}
+      ${!d.id && choices.length ? '<span class="muted small">Tick the first one, and everyone with their last name is ticked too. Untick anyone who isn’t in it.</span>' : ''}
       ${moving.length ? `<p class="muted small" style="margin:0">${escK(moving.map((p) => `${p.name} moves from ${p.inOther}`).join('. '))}.</p>` : ''}
       ${n ? `<div class="stack" style="gap:0.6rem">
-        <label class="stack"><span class="label">Their name</span><input class="input" data-famf="newName" value="${escK(n.name)}" placeholder="For example Emma" maxlength="80" autocomplete="off"></label>
+        <label class="stack"><span class="label">First name, or what you call them</span><input class="input" data-famf="newFirst" value="${escK(n.first)}" placeholder="For example Emma" maxlength="60" autocomplete="off"></label>
+        <label class="stack"><span class="label">Last name (optional)</span><input class="input" data-famf="newLast" value="${escK(n.last)}" placeholder="For example Smith" maxlength="60" autocomplete="off"></label>
         <label class="stack"><span class="label">Relationship to you (optional)</span><select class="input" data-famf="newRelation"><option value="">None</option>${fam.RELATIONS.map((x) => `<option ${x === n.relation ? 'selected' : ''}>${escK(x)}</option>`).join('')}</select></label>
         <span class="label">Kid or adult?</span><div class="chips">${chipK('famNewKid', 'kid', n.kidAdult === 'kid', 'Kid')}${chipK('famNewKid', 'adult', n.kidAdult === 'adult', 'Adult')}</div>
         <button class="btn" data-act="famAddNew">Add to the family</button></div>`
@@ -305,18 +310,20 @@ export async function contactViewAct(act, ds, io) {
     case 'famOpen': s.famId = ds.id; return io.go('family');
     case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'families' }; s.famMsg = ''; return io.go('familyEdit');
     case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }
-    case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : [...d.members, ds.id]; return io.render(); }
-    case 'famNewOne': s.famDraft.newOne = { name: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newName"]')?.focus();
+    // Make a family (People P2): the first one ticked ticks everyone with their last name too.
+    case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : d.id ? [...d.members, ds.id] : fam.tickSameLast(d.members, ds.id, io.people(), io.families(), d.id); return io.render(); }
+    case 'famNewOne': s.famDraft.newOne = { first: '', last: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newFirst"]')?.focus();
     case 'famNewKid': { const n = s.famDraft.newOne; n.kidAdult = n.kidAdult === ds.v ? '' : ds.v; return io.render(); }
     case 'famAddNew': {
-      const n = s.famDraft.newOne, { contact, problems } = contacts.tidy({ ...contacts.emptyContact('person'), name: n.name });
-      if (problems.length) { s.famMsg = 'Type their name first.'; return io.render(); }
-      const id = await io.addPerson({ ...contact, relation: fam.cleanRelation(n.relation), kidAdult: fam.cleanKidAdult(n.kidAdult) });
+      // Someone new is a person in People, not a contact (People P2, Jen, Dec 4).
+      const n = s.famDraft.newOne, { person, error } = kpeople.cleanPerson(n);
+      if (error) { s.famMsg = 'Type their name first.'; return io.render(); }
+      const id = await io.addPersonOnly(person);
       s.famDraft.members = [...s.famDraft.members, id]; s.famDraft.newOne = null; s.famMsg = '';
-      io.toast(`${contact.name} is in your contacts.`); return io.render();
+      io.toast(`${kpeople.pName(person)} is in People.`); return io.render();
     }
     case 'famSave': {
-      const d = s.famDraft, { data, error } = fam.cleanFamily(d, io.contacts());
+      const d = s.famDraft, { data, error } = fam.cleanFamily(d, io.people());
       if (error) { s.famMsg = error; return io.render(); }
       const id = await io.saveFamily(d.id, data);
       for (const o of fam.takeOutOfOthers(io.families(), id, data.members)) await io.saveFamily(o.id, o.data);
@@ -328,8 +335,8 @@ export async function contactViewAct(act, ds, io) {
       const f = familyByK(io, s.famId); if (!f) return;
       await io.removeFamily(f.id);
       io.go('families');
-      // Its people stay in Contacts as they are.
-      return io.undo(`Removed ${f.data.name}. Its people are still in your contacts.`, async () => { await io.saveFamily(f.id, f.data); });
+      // Its people stay in People as they are.
+      return io.undo(`Removed ${f.data.name}. Its people are still in People.`, async () => { await io.saveFamily(f.id, f.data); });
     }
     case 'cKidAdult': { const d = s.cdraft; d.kidAdult = d.kidAdult === ds.v ? '' : ds.v; return io.render(); }
   }
@@ -339,7 +346,7 @@ export function contactViewInput(e, io) {
   const t = e.target, ds = t.dataset, s = io.st;
   if (t.id === 'csearch') { s.contactSearch = t.value; const list = globalThis.document?.getElementById('clist'); if (list) list.innerHTML = contactListK(io, s.contactsMode); return true; }
   if (ds.famf && s.famDraft) {
-    if (ds.famf === 'newName' || ds.famf === 'newRelation') { s.famDraft.newOne[ds.famf === 'newName' ? 'name' : 'relation'] = t.value; return true; }
+    if (ds.famf === 'newFirst' || ds.famf === 'newLast' || ds.famf === 'newRelation') { s.famDraft.newOne[{ newFirst: 'first', newLast: 'last', newRelation: 'relation' }[ds.famf]] = t.value; return true; }
     s.famDraft[ds.famf] = t.value; return true;
   }
   if (ds.cf && s.cdraft && t.tagName !== 'SELECT' && t.type !== 'checkbox') {

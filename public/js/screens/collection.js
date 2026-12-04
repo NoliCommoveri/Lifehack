@@ -27,7 +27,12 @@ export async function loadCollection() {
 const items = () => st.cItems || [];
 const tags = () => st.cTags || [];
 const buckets = () => st.cBuckets || [];
-const contacts = () => st.contacts || [];
+// Who a name tag can be for (People P2, Jen, Dec 4): everyone in People (with their name), then her
+// contacts; a name tag shows its person's or contact's name now (c.tagName).
+const contacts = () => [...(st.people || []).map((p) => ({ id: p.id, data: { ...p.data, kind: 'person' } })), ...(st.contacts || [])];
+// New tag's suggestions: People, then her doctors and businesses (a Person contact is in People).
+const tagChoices = () => [...(st.people || []).map((p) => ({ id: p.id, data: { ...p.data, kind: 'person' } })), ...(st.contacts || []).filter((k) => k.data.kind !== 'person')];
+const isPersonId = (id) => (st.people || []).some((p) => p.id === id);
 const tagLabel = (id) => c.tagName(tags().find((t) => t.id === c.tagRoot(tags(), id)), contacts());
 const day = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y ? `${m}/${d}/${y}` : ''; };
 const bucket = () => buckets().find((b) => b.id === st.cBucketId) || null;
@@ -185,8 +190,8 @@ function newTagHtml(where) {
     <div id="cTagSug">${tagSugHtml()}</div></div>`;
 }
 export function tagSugHtml() {
-  const sug = c.contactSuggestions(contacts(), tags(), st.cTagText || '');
-  return sug.length ? `<span class="muted small">From your contacts:</span><div class="chips" style="margin-top:0.3rem">${sug.map((x) => `<button class="chip" data-act="cTagContact" data-id="${esc(x.id)}" data-w="${esc(st.cTagNew || '')}">${icon('phone', 18)} ${esc(x.name)}</button>`).join('')}</div>` : '';
+  const sug = c.contactSuggestions(tagChoices(), tags(), st.cTagText || '');
+  return sug.length ? `<span class="muted small">From People and your contacts:</span><div class="chips" style="margin-top:0.3rem">${sug.map((x) => `<button class="chip" data-act="cTagContact" data-id="${esc(x.id)}" data-w="${esc(st.cTagNew || '')}">${icon('phone', 18)} ${esc(x.name)}</button>`).join('')}</div>` : '';
 }
 // Photos, big: the finished photo, then the in the box photo. With no signal, the small one shows.
 export function photosHtml() {
@@ -233,9 +238,9 @@ export function tagsHtml() {
   const live = c.liveTags(tags());
   const count = (id) => items().filter((i) => c.itemTagIds(i, tags()).includes(id)).length;
   return `<main class="screen">
-    <section class="card">${live.map((x) => `<button class="evrow" data-act="cTagOpen" data-id="${esc(x.id)}"><span class="what">${esc(c.tagName(x, contacts()))}<div class="muted small" style="font-weight:400">${count(x.id)} thing${count(x.id) === 1 ? '' : 's'}${x.data.contactId ? ' · from your contacts' : ''}</div></span><span class="chev">${icon('chevron')}</span></button>
+    <section class="card">${live.map((x) => `<button class="evrow" data-act="cTagOpen" data-id="${esc(x.id)}"><span class="what">${esc(c.tagName(x, contacts()))}<div class="muted small" style="font-weight:400">${count(x.id)} thing${count(x.id) === 1 ? '' : 's'}${x.data.personId ? ' · from People' : x.data.contactId ? ' · from your contacts' : ''}</div></span><span class="chev">${icon('chevron')}</span></button>
       ${st.cTagOpen === x.id && canEdit() ? `<div class="stack" style="padding:0 0 0.8rem">
-        ${x.data.contactId && contacts().some((k) => k.id === x.data.contactId) ? '<span class="muted small">Its name is the contact’s name. Change it in Contacts.</span>' : `<div class="row" style="flex-wrap:nowrap"><input id="cTagRename" class="input" maxlength="30" value="${esc(x.data.name)}" aria-label="New name"><button class="btn" style="flex:0" data-act="cTagRename" data-id="${esc(x.id)}">Rename</button></div>`}
+        ${x.data.personId && isPersonId(x.data.personId) ? '<span class="muted small">Its name is their name. Change it on their page in People.</span>' : x.data.contactId && contacts().some((k) => k.id === x.data.contactId) ? '<span class="muted small">Its name is the contact’s name. Change it in Contacts.</span>' : `<div class="row" style="flex-wrap:nowrap"><input id="cTagRename" class="input" maxlength="30" value="${esc(x.data.name)}" aria-label="New name"><button class="btn" style="flex:0" data-act="cTagRename" data-id="${esc(x.id)}">Rename</button></div>`}
         <label class="stack"><span class="label">Merge into another tag</span><select class="input" id="cTagMerge" data-id="${esc(x.id)}"><option value="">Pick a tag</option>${live.filter((y) => y.id !== x.id).map((y) => `<option value="${esc(y.id)}">${esc(c.tagName(y, contacts()))}</option>`).join('')}</select></label>
         <button class="btn2" data-act="cTagDelete" data-id="${esc(x.id)}">Delete tag</button></div>` : ''}`).join('') || '<p class="muted" style="margin:0">No tags yet.</p>'}</section>
     ${newTagHtml('tags')}
@@ -383,15 +388,16 @@ async function fillPending() {
 }
 
 // ---------- gifts for a birthday (records.js draws the page) ----------
-// The Gifts card: what she has for them, then what she's given them. contactId: the birthday's contact.
-export function giftsHtml(contactId, back) {
-  if (!contactId) return `<section class="card stack"><p class="label" style="margin:0">Gifts</p><p class="muted" style="margin:0">Pick who this is from your contacts (Change), and the gifts you keep for them show here.</p></section>`;
-  const g = c.giftsFor(items(), tags(), contactId);
+// The Gifts card: what she has for them, then what she's given them. personId: who it's for in People
+// (People P2: a birthday's person, an anniversary's, or a person's page).
+export function giftsHtml(personId, back) {
+  if (!personId) return '';
+  const p = (st.people || []).find((x) => x.id === personId), g = c.giftsFor(items(), tags(), personId, p?.data.contactId);
   return `<section class="card stack"><p class="label" style="margin:0">Gifts</p>
     ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => row(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => row(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => row(r, back)).join('')}` : ''}
-    ${canEdit() ? `<button class="btn2" data-act="cGift" data-contact="${esc(contactId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>` : ''}</section>`;
+    ${canEdit() ? `<button class="btn2" data-act="cGift" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>` : ''}</section>`;
 }
 
 // ---------- photos ----------
@@ -419,10 +425,11 @@ const keepItem = () => {
 };
 const keepBucket = () => { if (typeof document === 'undefined') return; for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
 const keepAny = () => { if (st.screen === 'collItem' && st.cDraft) keepItem(); if (st.screen === 'collBucketEdit' && st.cbDraft) keepBucket(); };
-async function addTag(name, contactId) {
-  const r = contactId ? { name } : c.cleanTag(name, tags(), contacts());
+// ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
+async function addTag(name, ref) {
+  const r = ref ? { name } : c.cleanTag(name, tags(), contacts());
   if (r.error) { toast(r.error); return null; }
-  const data = { name: r.name, kind: contactId ? 'person' : 'plain', ...(contactId ? { contactId } : {}) };
+  const data = { name: r.name, kind: ref ? 'person' : 'plain', ...(ref ? (isPersonId(ref) ? { personId: ref } : { contactId: ref }) : {}) };
   const id = await store.put('collection_tags', data);
   st.cTags = [...tags(), { id, table: 'collection_tags', data }];
   st.cTagText = ''; st.cTagNew = null;
@@ -677,10 +684,10 @@ export async function collAction(act, b) {
       return true;
     }
     case 'cGift': {
-      // + Add a gift on a birthday: their name tag (made from the contact the first time), and For them.
+      // + Add a gift: their name tag (made for their person the first time), and For them.
       const k = contacts().find((x) => x.id === d.contact);
       if (!k) return true;
-      const t = c.personTag(tags(), k.id)?.id || await addTag(k.data.name, k.id);
+      const t = c.personTag(tags(), k.id, k.data.contactId)?.id || await addTag(k.data.name, k.id);
       if (!t) return true;
       const gift = c.liveTags(tags()).find((x) => x.id === 'ctag-gift');
       st.cDraft = { ...c.emptyItem(today(), [t, ...(gift ? [gift.id] : [])]), id: null, forWho: t, back: d.back || 'bday', added: [] };

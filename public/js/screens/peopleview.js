@@ -9,9 +9,12 @@
 //   io.bdays() (with contactId, people.linkBdays)  io.annivs()  io.families()  io.today()  io.canEdit()  io.viewOnly
 //   io.goAttr(screen) → a button's attributes to open a screen    io.contactAttr(contact) → to open a contact
 //   io.cardHtml(contact, opts) → the contact's card (Call, Text …; contactview.contactCardK's opts)      io.milestonesHtml(personId) → rows
+// People P2 (Jen, Dec 4), everything linked to a person on their page:
+//   io.giftsHtml(personId) → the Gifts card (My Collection)   io.feast(personId) → feast.personFeast for the coming Feast
 import * as pcore from '../core/people.js';
 import * as pfam from '../core/families.js';
 import { mdy } from '../core/dates.js';
+import { personCostText, personPaidText } from '../core/feast.js';
 import { icon } from '../icons.js';
 
 const escPv = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -86,9 +89,35 @@ export function personPagePv(io) {
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
+    ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
+    ${familyCardPv(io, p)}
+    ${g.is === 'passed' ? '' : feastCardPv(io, p)}
     ${io.canEdit() ? `<button class="btn2" data-act="personChange">Change</button><button class="btn2" data-act="personMerge">Same person as…</button>${c ? '' : '<button class="btn2" data-act="personDelete">Delete</button>'}` : ''}
     <button class="btn2" ${io.goAttr(io.st.personBack || 'allPeople')}>Back</button>
   </main>`;
+}
+
+// ---------- everything linked to them (People P2, Jen, Dec 4) ----------
+// The family they're in, a tap to it; or a chip for each family to put them in, and + Make a family.
+function familyCardPv(io, p) {
+  const f = pfam.familyOf(io.families(), p.id), fams = pfam.familiesAZ(io.families());
+  if (!f && !io.canEdit()) return '';
+  return `<section class="card stack"><p class="label" style="margin:0">Family</p>
+    ${f ? `<button class="icard" data-act="famOpen" data-id="${escPv(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escPv(f.data.name)}</div><div class="muted">${escPv(pfam.countsText(pfam.familyCounts(f, io.people(), io.bdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>`
+      : `${fams.length ? `<span class="muted small">Put them in a family:</span><div class="chips">${fams.map((x) => `<button class="chip" data-act="personFam" data-id="${escPv(x.id)}">${escPv(x.data.name)}</button>`).join('')}</div>` : ''}
+      <button class="btn2" data-act="personFamNew">${icon('plus', 22)} Make a family</button>`}</section>`;
+}
+// The coming Feast: Going (a tap to Friends going) or + Add them to Friends going, their shared
+// costs and what they paid for her (a tap to Shared costs).
+function feastCardPv(io, p) {
+  const x = io.feast(p.id);
+  if (!x) return '';
+  const row = (act, what, sub) => `<button class="evrow" data-act="${act}"><span class="what">${escPv(what)}<div class="muted small" style="font-weight:400">${escPv(sub)}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+  const going = x.friend ? row('personFeastFriends', 'Going', x.friend.data.site || 'Same site as you')
+    : io.canEdit() ? `<button class="btn2" data-act="personFeastAdd">${icon('plus', 22)} Add them to Friends going</button>` : '<p class="muted" style="margin:0">Not on Friends going.</p>';
+  return `<section class="card stack"><p class="label" style="margin:0">The Feast ${x.year}</p>
+    ${going}
+    ${x.costs.length || x.paid.length ? `<div>${x.costs.map((c) => row('personFeastShared', c.what, personCostText(c))).join('')}${x.paid.map((g) => row('personFeastShared', personPaidText(g), 'Paid for you')).join('')}</div>` : ''}</section>`;
 }
 
 // ---------- "Is this someone already here?" ----------
@@ -175,4 +204,6 @@ export function mergePv(io, plan) {
 }
 export const mergeDonePv = (io, plan) => `${personNamePv(io, plan.keep)} is one person now.`;
 export const personDeletedPv = (name) => `Deleted ${name}, with their birthday.`;
+export const personFamPv = (name, fam) => `${name} is in ${fam}.`;
+export const personFeastAddedPv = (name, year) => `Added ${name} to Friends going for the Feast ${year}.`;
 export const personSavedPv = (name, isNew) => (isNew ? `${name} is in People.` : 'Saved.');

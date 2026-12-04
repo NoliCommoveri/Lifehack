@@ -8,12 +8,13 @@
 // through `io`, which the app (screens/feast.js) and the prototype (prototype/proto.js) supply:
 //   io.st                 the screen state (feastYear, fStay, fPlace, fFriend, fSite, feastKind, fWent, fShowWent, fFilter, fFind, fWhoFor, fShared, fBack, fGift, fMsg)
 //   io.trips(), io.stays(), io.places(), io.friends()   records [{ id, data }]
-//   io.people()           her person contacts [{ id, name }]     io.contactName(id)
-//   io.save(table, id, data) → id     io.remove(table, id)     io.addPerson(name) → id (a new person contact)
+//   io.people()           everyone in People [{ id, name }] (People P2)     io.contactName(id) → a person's (or contact's) name
+//   io.save(table, id, data) → id     io.remove(table, id)     io.addPerson(name) → id (a new person in People, not a contact)
 //   io.go(screen)  io.render()  io.toast(text)  io.undo(text, fn)  io.today()  io.canEdit()
 //   io.openDay(iso)       the calendar on that day     Feast money (its own page since 0.59.0): see the end of this file
 // Families (F1):
-//   io.families()  [{ id, data: { name, members } }]     io.contactsAll()  [{ id, data }]     io.birthdays()  [{ data: { date, contactId } }]
+//   io.families()  [{ id, data: { name, members: [personId] } }]     io.peopleAll()  people [{ id, data }] with data.name
+//   io.birthdays()  [{ data: { date, personId, contactId } }]
 // Shared costs (H2): io.st also has fGiftPay (Paid them back).
 //   io.shared(), io.backs(), io.gifts()   records [{ id, data }]
 //   io.titheReady()       Tithes is started      io.feastCats(year) → [{ id, name }]   the Feast plan's categories
@@ -277,24 +278,25 @@ export function friendsHtml(io) {
     ${cx.canEdit ? `<button class="btn main" data-act="fFriendNew">${icon('plus', 24)} Add a friend</button>` : ''}
     ${cx.canEdit && (io.families?.() || []).length ? `<section class="card stack"><span class="label">Add a family</span><div class="chips">${famv.familiesAZ(io.families()).map((f) => chipF('fFriendFam', f.id, false, `+ ${f.data.name}`)).join('')}</div>
       <span class="muted small">Adds each of them at ${escF(site || 'your site')}. Open one to change their site.</span>${msgF(io.st.fFamMsg)}</section>` : ''}
-    ${cx.friends.count ? '' : '<section class="card"><p style="margin:0">Would you like to keep a list of friends going to the Feast, and where? Pick them from your contacts.</p></section>'}
+    ${cx.friends.count ? '' : '<section class="card"><p style="margin:0">Would you like to keep a list of friends going to the Feast, and where? Pick them from People.</p></section>'}
     ${cx.friends.mine.length ? `<section class="card"><p class="label">${escF(site ? `At ${site}` : 'At your site')}</p>${cx.friends.mine.map(row).join('')}</section>` : ''}
     ${cx.friends.others.map((g) => `<section class="card"><p class="label">${escF(`At ${g.site}`)}</p>${g.list.map(row).join('')}</section>`).join('')}
   </main>`;
 }
-// Who's going: her person contacts, narrowed as she types, or a new contact with that name.
+// Who's going: everyone in People, narrowed as she types (a name or an Also called name), or a new
+// person with that name (People P2, Jen, Dec 4).
 const WHO_ACTS = { friend: ['fWho', 'fWhoNew'], shared: ['fsWho', 'fsWhoNew'], gift: ['fgWho', 'fgWhoNew'] };
 export function whoListHtml(io) {
   const typed = String(io.st.fFind || '').trim(), low = typed.toLowerCase(), [pick, add] = WHO_ACTS[io.st.fWhoFor] || WHO_ACTS.friend;
-  const people = io.people().filter((p) => !low || p.name.toLowerCase().includes(low)).slice(0, 8);
-  return `${people.length ? `<div class="chips">${people.map((p) => `<button class="chip" data-act="${pick}" data-id="${escF(p.id)}">${escF(p.name)}</button>`).join('')}</div>` : `<p class="muted small" style="margin:0">${typed ? 'No contact has that name.' : 'No contacts yet.'}</p>`}
-    ${typed && !io.people().some((p) => p.name.toLowerCase() === low) ? `<button class="btn2" data-act="${add}">${icon('plus', 20)} New contact: ${escF(typed)}</button>` : ''}`;
+  const people = io.people().filter((p) => !low || [p.name, ...(p.also || [])].some((n) => n.toLowerCase().includes(low))).slice(0, 8);
+  return `${people.length ? `<div class="chips">${people.map((p) => `<button class="chip" data-act="${pick}" data-id="${escF(p.id)}">${escF(p.name)}</button>`).join('')}</div>` : `<p class="muted small" style="margin:0">${typed ? 'No one in People has that name.' : 'No one in People yet.'}</p>`}
+    ${typed && !io.people().some((p) => p.name.toLowerCase() === low) ? `<button class="btn2" data-act="${add}">${icon('plus', 20)} Add ${escF(typed)} to People</button>` : ''}`;
 }
 const finderF = (io) => `<input class="input" id="fFindText" data-ff="find" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escF(io.st.fFind || '')}"><div id="fWhoList" class="stack">${whoListHtml(io)}</div>`;
 export function friendEditHtml(io) {
   const s = io.st, d = s.fFriend;
   if (!d) return '<main class="screen"></main>';
-  const name = (d.contactId && io.contactName(d.contactId)) || d.name;
+  const name = (fc.friendRef(d) && io.contactName(fc.friendRef(d))) || d.name;
   return `<main class="screen">
     <section class="card stack"><span class="label">Who’s going?</span>
       ${name ? `<div class="kv" style="align-items:center"><strong style="font-size:var(--text-lg)">${escF(name)}</strong>${d.id ? '' : '<button class="btn2" data-act="fWhoClear">Change</button>'}</div>`
@@ -317,18 +319,20 @@ const nameOfF = (io, key, name) => (key && key.startsWith('n:') ? key.slice(2) :
 // A family's people on the Feast's first day: [{ id, name, is }].
 function membersF(io, key, year) {
   const f = famRecF(io, key), day = fc.feastDays(year)?.start || io.today();
-  return f ? famv.membersOf(f, io.contactsAll?.() || [], io.birthdays?.() || [], day).filter((m) => m.group.is !== 'passed').map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
+  return f ? famv.membersOf(f, io.peopleAll?.() || [], io.birthdays?.() || [], day).filter((m) => m.group.is !== 'passed').map((m) => ({ id: m.id, name: m.name, is: m.group.is })) : [];
 }
 // Heads on a line of a split by people, on the Feast's first day (Jen, Dec 2: under 18 is a kid).
 // Her: an adult. A family: its adults and kids (someone not set counts as an adult). A contact: a kid
 // or an adult by their birthday or choice. A name she typed: an adult.
+// A person: by their id, or (a cost saved before People P2) the contact they are.
+const personRecF = (io, key) => (io.peopleAll?.() || []).find((p) => p.id === key) || (io.peopleAll?.() || []).find((p) => key && p.data.contactId === key) || null;
 function headsF(io, key, year) {
-  const day = fc.feastDays(year)?.start || io.today(), all = io.contactsAll?.() || [], bdays = io.birthdays?.() || [];
+  const day = fc.feastDays(year)?.start || io.today(), all = io.peopleAll?.() || [], bdays = io.birthdays?.() || [];
   if (key === 'me' || key.startsWith('n:')) return { adults: 1, kids: 0 };
   const f = famRecF(io, key);
   if (key.startsWith('f:')) return f ? famv.headsOfCounts(famv.familyCounts(f, all, bdays, day)) : { adults: 0, kids: 0 };
-  const c = all.find((r) => r.id === key);
-  return famv.groupOf(c?.data, bdays, key, day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
+  const p = personRecF(io, key);
+  return famv.groupOfPerson(p?.data, bdays, p?.id, day).is === 'kid' ? { adults: 0, kids: 1 } : { adults: 1, kids: 0 };
 }
 // Her Feast people for the year, plus whoever is picked on the form, as { key, who, name }.
 function peopleChoices(io, year, picked = [], withFamilies = false) {
@@ -657,24 +661,24 @@ export async function feastAct(act, d, io) {
     case 'fFriendFam': {
       const y = year(), f = (io.families?.() || []).find((x) => x.id === d.v);
       if (!f) return true;
-      const have = new Set(io.friends().filter((r) => r.data.year === y).map((r) => r.data.contactId).filter(Boolean));
+      const have = new Set(io.friends().filter((r) => r.data.year === y).map((r) => fc.friendRef(r.data)).filter(Boolean));
       const add = membersF(io, 'f:' + f.id, y).filter((m) => !have.has(m.id)), ids = [];
       s.fFamMsg = add.length ? '' : `Everyone in ${f.data.name} is on the list already.`;
-      for (const m of add) ids.push(await io.save('feast_friends', null, { year: y, contactId: m.id, name: m.name, site: '', note: '' }));
+      for (const m of add) ids.push(await io.save('feast_friends', null, { year: y, personId: m.id, name: m.name, site: '', note: '' }));
       if (ids.length) io.undo(`Added ${ids.length} from ${f.data.name}.`, async () => { for (const id of ids) await io.remove('feast_friends', id); io.render(); });
       io.render(); return true;
     }
-    case 'fFriendNew': s.fFriend = { id: null, year: year(), contactId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true;
-    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, id: r.id, sameSite: !r.data.site }; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
-    case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { contactId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }
+    case 'fFriendNew': s.fFriend = { id: null, year: year(), personId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true;
+    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, personId: fc.friendRef(r.data), id: r.id, sameSite: !r.data.site }; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
+    case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { personId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }
     case 'fWhoNew': {
       const name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80);
       if (!name) return true;
       const id = await io.addPerson(name);
-      Object.assign(s.fFriend, { contactId: id, name }); s.fFind = ''; s.fMsg = '';
-      io.toast(`${name} is in your contacts now.`); io.render(); return true;
+      Object.assign(s.fFriend, { personId: id, name }); s.fFind = ''; s.fMsg = '';
+      io.toast(`${name} is in People.`); io.render(); return true;
     }
-    case 'fWhoClear': Object.assign(s.fFriend, { contactId: null, name: '' }); io.render(); return true;
+    case 'fWhoClear': Object.assign(s.fFriend, { personId: null, name: '' }); io.render(); return true;
     case 'fFriendSite': s.fFriend.sameSite = !!d.v; io.render(); return true;
     case 'fFriendSave': {
       const f = s.fFriend, r = fc.cleanFriend(f, f.year);
@@ -688,7 +692,7 @@ export async function feastAct(act, d, io) {
       if (!was) return true;
       await io.remove('feast_friends', was.id);
       s.fFriend = null; io.go('feastFriends');
-      io.undo(`Removed ${(was.data.contactId && io.contactName(was.data.contactId)) || was.data.name} from Friends going.`, async () => { await io.save('feast_friends', was.id, was.data); io.render(); });
+      io.undo(`Removed ${(fc.friendRef(was.data) && io.contactName(fc.friendRef(was.data))) || was.data.name} from Friends going.`, async () => { await io.save('feast_friends', was.id, was.data); io.render(); });
       return true;
     }
     // ---- shared costs (H2) ----
@@ -708,7 +712,7 @@ export async function feastAct(act, d, io) {
     case 'fgSomeone': s.fGift.finding = true; s.fFind = ''; s.fWhoFor = 'gift'; io.render(); globalThis.document?.getElementById('fFindText')?.focus(); return true;
     case 'fsWho': case 'fsWhoNew': case 'fgWho': case 'fgWhoNew': {
       let id = d.id, name;
-      if (act.endsWith('New')) { name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80); if (!name) return true; id = await io.addPerson(name); io.toast(`${name} is in your contacts now.`); }
+      if (act.endsWith('New')) { name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80); if (!name) return true; id = await io.addPerson(name); io.toast(`${name} is in People.`); }
       else name = io.people().find((x) => x.id === id)?.name;
       if (!id) return true;
       if (act.startsWith('fs')) { const f = s.fShared; if (!f.people.some((p) => fc.personKey(p) === id)) f.people.push({ key: id, who: id, name }); f.finding = false; }
@@ -1174,7 +1178,7 @@ const tripF = (io, year) => fc.tripDays(year, fc.tripOf(io.trips(), year), io.st
 const lookF = (io) => {
   const rec = (list, id) => list.find((r) => r.id === id);
   return { place: (id) => rec(io.places(), id)?.data.name || '', stay: (id) => rec(io.stays(), id)?.data.name || '',
-    friend: (id) => { const r = rec(io.friends(), id); return r ? (r.data.contactId && io.contactName(r.data.contactId)) || r.data.name : ''; },
+    friend: (id) => { const r = rec(io.friends(), id); return r ? (fc.friendRef(r.data) && io.contactName(fc.friendRef(r.data))) || r.data.name : ''; },
     recipe: (id) => (io.recipes?.() || []).find((x) => x.id === id)?.title || '' };
 };
 const dayShort = (iso) => shortDate(iso).slice(0, 9);
@@ -1191,7 +1195,7 @@ function whoChoicesF(io, year, picked = []) {
   const out = [{ key: 'me', name: 'Me' }, ...famv.familiesAZ(io.families?.() || []).map((f) => ({ key: 'f:' + f.id, name: f.data.name }))];
   const add = (k) => { if (k && !out.some((x) => x.key === k)) out.push({ key: k, name: nameOfF(io, k) }); };
   for (const k of fc.feastPeople(io.trips(), year)) add(k);
-  for (const r of io.friends().filter((x) => x.data.year === year && x.data.contactId)) add(r.data.contactId);
+  for (const r of io.friends().filter((x) => x.data.year === year && fc.friendRef(x.data))) add(fc.friendRef(r.data));
   for (const k of picked) add(k);
   return out;
 }

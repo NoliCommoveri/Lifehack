@@ -20,7 +20,7 @@ import { contactName } from './health.js';
 import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { giftsHtml } from './collection.js';
-import { bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
+import { annivDupB, bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import * as ppl from '../core/people.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
@@ -98,6 +98,13 @@ export async function saveContact(contact, { id = null, names = null, forPerson 
   }
   return putContact(contact, cid);
 }
+// Someone new in People, not a contact (People P2: a family's Add someone new, the Feast). person:
+// { first, last, also, relation, kidAdult } (people.cleanPerson). Returns their id.
+export async function addPersonOnly(person) {
+  const id = store.newRecordId();
+  await putPerson(id, { also: [], relation: '', kidAdult: '', ...person, contactId: null });
+  return id;
+}
 // A pick on a form, as a person id: a contact she picked gets its person now if it has none yet.
 async function personFor(id) {
   if (id === 'me') return id;
@@ -107,21 +114,25 @@ async function personFor(id) {
 }
 // A person's milestones on their page in People.
 export const milestonesForPerson = (pid) => msForPersonB(msCx(), pid);
-// Gives every Person contact, birthday and anniversary its person: on her phone after each sync
+// Gives every Person contact, birthday and anniversary its person (and, People P2, every family,
+// name tag, Feast friend and her Feast people): on her phone after each sync
 // (birthdays and anniversaries from before Dec 3, or saved by an older Lifehack), and after a
 // contact is saved. Nothing to write once it's done. Behind the scenes, so not in the helper's list.
 export async function tidyPeople() {
   if (!store.isUnlocked() || !st.bdays || !st.contacts) return;
   // As stored, not as shown: whether a name is still kept twice is only on the records themselves.
-  const [contacts, bdays, annivs, people] = await Promise.all(['contacts', 'birthdays', 'anniversaries', 'people'].map((t) => store.all(t)));
-  const plan = ppl.planPeople({ contacts, bdays, annivs, people });
-  if (!plan.people.length && !plan.bdays.length && !plan.annivs.length && !plan.contacts.length) return;
+  const [contacts, bdays, annivs, people, families, tags, friends, trips] = await Promise.all(['contacts', 'birthdays', 'anniversaries', 'people', 'families', 'collection_tags', 'feast_friends', 'feast_trips'].map((t) => store.all(t)));
+  const plan = ppl.planPeople({ contacts, bdays, annivs, people, families, tags, friends, trips });
+  if (!plan.people.length && !plan.bdays.length && !plan.annivs.length && !plan.contacts.length && !plan.other.length) return;
+  // People P2: a family's contacts, a name tag's, a Feast friend's and her Feast people move to their person.
+  const OTHER_KEY = { families: 'families', collection_tags: 'cTags', feast_friends: 'feastFriends', feast_trips: 'feastTrips' };
   const swap = (list, r, table) => upsertR(list, { id: r.id, table, data: r.data });
   await store.withoutLog(async () => {
     for (const p of plan.people) { await store.put('people', p.data, { id: p.id }); st.people = swap(st.people, p, 'people'); }
     for (const b of plan.bdays) { await store.put('birthdays', b.data, { id: b.id }); st.bdays = swap(st.bdays, b, 'birthdays'); }
     for (const a of plan.annivs) { await store.put('anniversaries', a.data, { id: a.id }); st.annivs = swap(st.annivs, a, 'anniversaries'); }
     for (const c of plan.contacts) { await store.put('contacts', c.data, { id: c.id }); st.contacts = swap(st.contacts, c, 'contacts'); }
+    for (const o of plan.other) { await store.put(o.table, o.data, { id: o.id }); st[OTHER_KEY[o.table]] = swap(st[OTHER_KEY[o.table]], o, o.table); }
   });
   relinkPeople();
 }
@@ -161,15 +172,18 @@ export function annivHtml() {
   // Who's in her contacts gets a button to their contact; gifts are the first one's (a couple shares them).
   const mx = msCx(), people = (r.data.people || []).filter((id) => id !== 'me').map((id) => contactOfR(id) || (st.contacts || []).find((c) => c.id === id)).filter(Boolean);
   const btns = people.map((k) => `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>`).join('');
+  // Gifts are for the first one, in her contacts or not (People P2).
+  const pids = (r.data.people || []).filter((id) => id !== 'me').map((id) => (personR(id) ? id : ppl.personOfContact(st.people, id)?.id)).filter(Boolean);
   return `<main class="screen">
     ${annivTopB(mx, r.data, btns)}
-    ${people.length && !anv.annivPassed(r.data, st.bdays || [], today()) ? giftsHtml(people[0].id, 'anniv') : ''}
+    ${pids.length && !anv.annivPassed(r.data, st.bdays || [], today()) ? giftsHtml(pids[0], 'anniv') : ''}
     ${canEdit() ? '<button class="btn2" data-act="annivChange">Change this anniversary</button>' : ''}
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
 const annivPeople = () => ppl.personChoices(st.people, st.contacts);
 export const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], newOpen: false, newName: '', date: '', remind: { ...anv.ANNIV_REMIND }, msg: '', back });
 export const annivEditHtml = () => annivFormB(st.anniv, msCx(), annivPeople());
+export const annivDupHtml = () => annivDupB(st.anniv, annivPeople());
 // A person's milestones on their contact page.
 export const milestonesFor = (contactId) => msForB(msCx(), contactId);
 // The search on Birthdays and milestones: only the list under the box is redrawn as she types.
@@ -182,7 +196,7 @@ export function bdayHtml() {
   return `<main class="screen">
     ${bdayTopB(r.data, today(), k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : '')}
     ${rememberCardB(r.data, today())}
-    ${r.data.died ? '' : giftsHtml(k ? k.id : null, 'bday')}
+    ${r.data.died ? '' : giftsHtml(r.data.personId, 'bday')}
     ${canEdit() ? `<button class="btn2" data-act="bdayChange">${esc(bdayChangeB(r.data))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
@@ -326,6 +340,8 @@ export async function recordsAction(act, b) {
     case 'annivWho': { const x = st.anniv; x.people = x.people.includes(d.id) ? x.people.filter((p) => p !== d.id) : [...x.people, d.id].slice(x.newOpen ? -1 : -2); render(); return true; }
     // + Someone new (Jen, Dec 3): a name for someone she has nowhere else yet; with one picked, that's two.
     case 'annivWhoNew': { const x = st.anniv; x.newOpen = !x.newOpen; if (x.newOpen) x.people = x.people.slice(-1); else x.newName = ''; render(); return true; }
+    // "Is this someone already here?" under + Someone new: picks them, and no one new is made.
+    case 'annivDup': { const x = st.anniv; Object.assign(x, { newOpen: false, newName: '', msg: '' }); if (!x.people.includes(d.id)) x.people = [...x.people, d.id].slice(-2); render(); return true; }
     case 'annivLead': st.anniv.remind[d.k] = !st.anniv.remind[d.k]; render(); return true;
     case 'annivCancel': { const back = st.anniv?.back || 'birthdays'; st.anniv = null; set({ screen: back }); return true; }
     case 'annivSave': case 'annivSaveMore': {

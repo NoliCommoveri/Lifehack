@@ -9,7 +9,7 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today } fro
 import { evRow } from './calendar.js';
 import { withMenu } from './ui.js';
 import * as cv from './contactview.js';
-import { bdaysLinked, milestonesFor, putContact, saveContact as savePersonOrContact } from './records.js';
+import { addPersonOnly, bdaysLinked, milestonesFor, putContact, saveContact as savePersonOrContact } from './records.js';
 import * as ppl from '../core/people.js';
 // ---------- contacts (Phase 1, Fix 11c) ----------
 // Doctors, pharmacy and people, with Call, Text, Email, Directions and portal buttons.
@@ -59,7 +59,8 @@ export const contactIo = {
     return id;
   },
   async removeFamily(id) { await store.remove(id); st.families = (st.families || []).filter((r) => r.id !== id); },
-  addPerson: (contact) => savePersonOrContact(contact), // a person too (one place for a name, Jen, Dec 4)
+  people: () => st.people || [], // with data.name (records.js relinkPeople)
+  addPersonOnly: (person) => addPersonOnly(person), // someone new in People, not a contact (People P2)
   go: (screen) => set({ screen, msg: '' }),
   render: () => render(),
   toast: (t) => toast(t),
@@ -99,7 +100,7 @@ export async function contactAction(act, b) {
       // added a phone number for, or theirs (People, Jen, Dec 4).
       const fp = contact.kind === 'person' ? forPerson : null;
       const newId = await savePersonOrContact(contact, { id, names, forPerson: fp });
-      if (contact.kind === 'person' || id) await cv.setFamilyK(contactIo, newId, family);
+      if (contact.kind === 'person') await cv.setFamilyK(contactIo, ppl.personOfContact(st.people, newId)?.id, family); // a family's people are people (People P2)
       const back = st.cReturn;
       st.cdraft = null;
       toast(id ? 'Saved.' : `${contact.name} is in your contacts.`);
@@ -115,13 +116,10 @@ export async function contactAction(act, b) {
       const r = contactById(st.contactId), before = r.data;
       await store.remove(r.id);
       st.contacts = st.contacts.filter((x) => x.id !== r.id);
-      const backIn = await cv.dropFromFamilyK(contactIo, r.id);
       set({ screen: listOf(r) });
-      // Her calendar items keep their titles; they just stop showing the card. Undo puts them back in their family too.
-      offerUndo(`Deleted ${before.name}.`, async () => {
-        await putContact(before, r.id);
-        if (backIn) await backIn();
-      });
+      // Her calendar items keep their titles; they just stop showing the card. Their person stays in
+      // People, with their birthday, anniversaries and family (People P2).
+      offerUndo(`Deleted ${before.name}.`, async () => { await putContact(before, r.id); });
       return true;
     }
   }

@@ -297,8 +297,12 @@ test('a birthday: Who is this? with the same-name contact first; + New contact m
   // Her page: Gifts, + Add a gift makes Beth's name tag and starts a gift For her.
   h = rec.bdayHtml();
   assert.match(h, /turns[\s\S]*Cousin Beth in your contacts[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);
-  await tap('cGift', { contact: beth.id, back: 'bday' });
-  const tag = c.personTag(st.cTags, beth.id);
+  // People P2: the gift is for Beth's person, so her name tag is too.
+  const bethP = st.people.find((p) => p.data.contactId === beth.id);
+  assert.match(h, new RegExp(`data-act="cGift" data-contact="${bethP.id}"`));
+  await tap('cGift', { contact: bethP.id, back: 'bday' });
+  const tag = c.personTag(st.cTags, bethP.id);
+  assert.equal(tag.data.personId, bethP.id);
   assert.ok(tag);
   assert.deepEqual([st.cDraft.forWho, st.cDraft.tags, st.cDraft.back], [tag.id, [tag.id, 'ctag-gift'], 'bday']);
   st.cDraft.name = 'Dino Dig Kit';
@@ -307,13 +311,14 @@ test('a birthday: Who is this? with the same-name contact first; + New contact m
   assert.match(rec.bdayHtml(), /Gifts[\s\S]*Dino Dig Kit[\s\S]*Add a gift/);
 });
 
-test('a birthday with no contact asks for one; on a helper phone the page opens too, with no Change', async () => {
-  reset({ helper: true, editing: false, bdays: [{ id: 'b1', table: 'birthdays', data: { name: 'Aunt Ruth', date: '1950-01-14', remind: {}, contactId: null } }] });
+test('a birthday for someone not in her contacts has Gifts too (People P2); on a helper phone the page opens, with no Change', async () => {
+  reset({ helper: true, editing: false, people: [{ id: 'pr', table: 'people', data: { first: 'Aunt Ruth', last: '', also: [], contactId: null, name: 'Aunt Ruth' } }],
+    bdays: [{ id: 'b1', table: 'birthdays', data: { name: 'Aunt Ruth', date: '1950-01-14', remind: {}, personId: 'pr' } }] });
   await rtap('bdayOpen', { id: 'b1' });
   assert.equal(st.screen, 'bday');
   const h = rec.bdayHtml();
-  assert.match(h, /Pick who this is from your contacts/);
-  assert.doesNotMatch(h, /Change this birthday|Add a gift/);
+  assert.match(h, /Gifts[\s\S]*No gifts for them yet/);
+  assert.doesNotMatch(h, /Pick who this is from your contacts|Change this birthday|Add a gift/);
   assert.ok(rec.section.edits.includes('bdayChange'));
 });
 

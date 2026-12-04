@@ -15,7 +15,8 @@ import * as bdv from '../core/birthdays.js';
 import * as anv from '../core/anniversaries.js';
 import { mdy, shortDate } from '../core/dates.js';
 import { icon } from '../icons.js';
-import { contactsNamed } from '../core/collection.js';
+import { likelyPeople } from '../core/people.js';
+import { dupPv } from './peopleview.js';
 
 const escBd = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const lowerBd = (t) => t.replace(/^\w/, (ch) => ch.toLowerCase());
@@ -88,7 +89,8 @@ export function bdaySavedB(b, today, made) {
 // d: { name, pick: person id or null, newContact, phone }; choices: [{ id, name, contact }] (people.personChoices).
 export function bdayWhoB(d, choices) {
   const recs = choices.map((x) => ({ ...x, data: { name: x.name } }));
-  const same = contactsNamed(recs, d.name), picked = recs.find((x) => x.id === d.pick);
+  // The same name, an Also called name, or close to one (Jen, Dec 4).
+  const close = likelyPeople(choices, d.name), same = recs.filter((x) => close.some((c) => c.id === x.id)), picked = recs.find((x) => x.id === d.pick);
   const top = [...same, ...recs.filter((x) => !same.includes(x))].slice(0, 6);
   if (picked && !top.includes(picked)) top.unshift(picked);
   const rest = recs.filter((x) => !top.includes(x));
@@ -173,7 +175,7 @@ export function annivFormB(d, mx, people) {
     <section class="card stack"><p class="label" style="margin:0">Who? One or two</p>
       <div class="chips">${chip('me', 'Me')}${top.map((p) => chip(p.id, p.name, p.contact ? 'phone' : '')).join('')}<button class="chip" data-act="annivWhoNew" aria-pressed="${!!d.newOpen}">${icon('plus', 18)} Someone new</button></div>
       ${rest.length ? `<select id="annivWhoMore" class="input" aria-label="Someone else"><option value="">Someone else…</option>${rest.map((p) => `<option value="${escBd(p.id)}">${escBd(p.name)}</option>`).join('')}</select>` : ''}
-      ${d.newOpen ? `<input class="input" data-nf="newName" value="${escBd(d.newName || '')}" maxlength="60" placeholder="Their name, for example Cousin Beth" aria-label="Their name" autocomplete="off">` : ''}
+      ${d.newOpen ? `<input class="input" data-nf="newName" value="${escBd(d.newName || '')}" maxlength="60" placeholder="Their name, for example Cousin Beth" aria-label="Their name" autocomplete="off"><div id="annivDup" class="stack">${annivDupB(d, people)}</div>` : ''}
       <span class="muted small">${who ? escBd(who) : 'For a wedding, pick both of them.'}</span></section>
     <label class="stack"><span class="label">The day, with the year</span><input class="input" type="date" data-nf="date" value="${escBd(d.date || '')}" max="${escBd(mx.today)}">
       <span class="muted small">Lifehack works out which one it is each year.</span></label>
@@ -186,6 +188,9 @@ export function annivFormB(d, mx, people) {
     ${d.id != null ? '<button class="btn2" data-act="annivDelete">Delete this anniversary</button>' : ''}
     <button class="btn2" data-act="annivCancel">Cancel</button></main>`;
 }
+// + Someone new's name as she types: "Is this someone already here?" (Jen, Dec 4). A tap picks them
+// (annivDup), and no one new is made.
+export const annivDupB = (d, people) => (d.newOpen ? dupPv(likelyPeople(people.filter((p) => !(d.people || []).includes(p.id)), d.newName), 'annivDup') : '');
 export function annivSavedB(mx, a) {
   const n = anv.nextAnniv(a, mx.today);
   return `${annivWhoB(mx, a)}: on your calendar every year. Next: ${shortDate(n.date)}, ${annivLineB(mx, a, n)}.`;

@@ -25,7 +25,8 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 function reset(patch = {}) {
   clearTimeout(st.undoT);
   for (const k of Object.keys(st)) delete st[k];
-  Object.assign(st, { screen: 'coll', helper: false, editing: false, firstRun: false, settings: {}, cItems: [], cTags: [], cBuckets: [], contacts: [{ id: 'p1', data: { name: 'Mia Jones', kind: 'person' } }, { id: 'd1', data: { name: 'Dr. Patel', kind: 'doctor' } }], ...patch });
+  Object.assign(st, { screen: 'coll', helper: false, editing: false, firstRun: false, settings: {}, cItems: [], cTags: [], cBuckets: [], contacts: [{ id: 'p1', data: { name: 'Mia Jones', kind: 'person' } }, { id: 'd1', data: { name: 'Dr. Patel', kind: 'doctor' } }],
+    people: [{ id: 'pp1', data: { first: 'Mia', last: 'Jones', name: 'Mia Jones', also: [], contactId: 'p1' } }, { id: 'pp2', data: { first: 'Grandma Jo', last: '', name: 'Grandma Jo', also: [], contactId: null } }], ...patch });
 }
 
 test('The first time: the starting tags and the Book Nooks Kit bucket (Jen, Nov 30)', async () => {
@@ -94,14 +95,23 @@ test('A Kit bucket: Not done yet, then Print this bucket says what it shows', as
   assert.doesNotMatch(p, /Price/, 'only what she filled in');
 });
 
-test('Tags: a name tag from her Contacts; merge keeps a pointer; delete asks for a bucket\'s tag', async () => {
+test('Tags: a name tag for someone in People; merge keeps a pointer; delete asks for a bucket\'s tag', async () => {
   st.cTagNew = 'tags'; st.cTagText = 'mi';
-  assert.match(coll.tagSugHtml(), /From your contacts:[\s\S]*Mia Jones/);
-  await tap('cTagContact', { id: 'p1', w: 'tags' });
-  const mia = st.cTags.find((t) => t.data.contactId === 'p1');
+  // People P2: everyone in People (her contacts or not), then doctors and businesses; Mia once.
+  assert.match(coll.tagSugHtml(), /From People and your contacts:[\s\S]*data-id="pp1"[^>]*>[\s\S]*Mia Jones/);
+  assert.equal((coll.tagSugHtml().match(/Mia Jones/g) || []).length, 1);
+  st.cTagText = 'gr';
+  assert.match(coll.tagSugHtml(), /Grandma Jo/);
+  st.cTagText = 'mi';
+  await tap('cTagContact', { id: 'pp1', w: 'tags' });
+  const mia = st.cTags.find((t) => t.data.personId === 'pp1');
   assert.equal(mia.data.kind, 'person');
-  st.contacts[0].data.name = 'Mia J. Jones'; // renamed in Contacts
-  assert.match(coll.tagsHtml(), /Mia J\. Jones[\s\S]*from your contacts/);
+  assert.equal(mia.data.contactId, undefined);
+  st.people[0].data.name = 'Mia J. Jones'; // renamed on her page in People
+  assert.match(coll.tagsHtml(), /Mia J\. Jones[\s\S]*from People/);
+  // A doctor's tag is still the contact's.
+  await tap('cTagContact', { id: 'd1', w: 'tags' });
+  assert.equal(st.cTags.find((t) => t.data.contactId === 'd1')?.data.kind, 'person');
   await coll.collMergePicked('ctag-plushy', 'ctag-toy');
   assert.equal(st.cTags.find((t) => t.id === 'ctag-plushy').data.mergedInto, 'ctag-toy');
   assert.doesNotMatch(coll.tagsHtml(), /Plushy/);

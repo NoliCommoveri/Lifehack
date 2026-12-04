@@ -7,7 +7,8 @@ import * as fc from '../public/js/core/feast.js';
 const C = (id, name, extra = {}) => ({ id, data: { kind: 'person', name, ...extra } });
 const contacts = [C('c1', 'Ashley', { relation: 'Daughter', kidAdult: 'adult' }), C('c2', 'David', { kidAdult: 'adult' }), C('c3', 'Caleb', { relation: 'Grandson', kidAdult: 'kid' }),
   C('c4', 'Lily', { kidAdult: 'kid' }), C('c5', 'Grace'), { id: 'd1', data: { kind: 'doctor', name: 'Dr. Patel' } }];
-const bdays = [{ data: { date: '2008-11-02', contactId: 'c3' } }];
+// A family's people are people (People P2): here the same ids, with their birthday by personId.
+const bdays = [{ data: { date: '2008-11-02', contactId: 'c3', personId: 'c3' } }];
 const ashley = { id: 'fa', data: { name: 'Ashley’s family', members: ['c1', 'c2', 'c3', 'c4', 'c5'], note: '' } };
 
 test('age on a day, with the birthday not yet come', () => {
@@ -36,15 +37,15 @@ test('a family counts its adults and kids on a day; adults first, kids oldest fi
   assert.deepEqual(fam.headsOfCounts({ adults: 3, kids: 1, unset: 1 }), { adults: 4, kids: 1 });
 });
 
-test('the family form: a name is needed, members must be contacts, a person is in one family at most', () => {
+test('the family form: a name is needed, members must be people, a person is in one family at most', () => {
   assert.match(fam.cleanFamily({ name: ' ' }, contacts).error, /name/);
   assert.deepEqual(fam.cleanFamily({ name: ' Ashley’s  family ', members: ['c1', 'c1', 'gone'], note: '' }, contacts).data, { name: 'Ashley’s family', members: ['c1'], note: '' });
   const jen = { id: 'fj', data: { name: 'Jen’s family', members: ['c9', 'c4'] } };
   assert.deepEqual(fam.takeOutOfOthers([ashley, jen], 'fa', ['c4']), [{ id: 'fj', data: { name: 'Jen’s family', members: ['c9'] } }]);
   assert.equal(fam.familyOf([ashley, jen], 'c9').id, 'fj');
-  const choices = fam.memberChoices(contacts, [ashley, jen], 'fj');
+  const choices = fam.memberChoices(contacts.filter((r) => r.data.kind === 'person').map((r) => ({ id: r.id, name: r.data.name })), [ashley, jen], 'fj');
   assert.equal(choices.find((p) => p.id === 'c1').inOther, 'Ashley’s family');
-  assert.ok(!choices.some((p) => p.id === 'd1'), 'only people, not doctors');
+  assert.deepEqual(choices.map((p) => p.name), ['Ashley', 'Caleb', 'David', 'Grace', 'Lily']);
 });
 
 test('split by people: kids full, half or free, to the cent, pennies to her', () => {
@@ -152,13 +153,16 @@ test('a birthday names the family its contact is in', () => {
 test('Family links: a family is folded to its name; tapping it shows its people and More about it; Personal contacts finds them by name', async () => {
   const cv = await import('../public/js/screens/contactview.js');
   const st = {};
-  const io = { st, contacts: () => contacts, families: () => [ashley], birthdays: () => bdays, today: () => '2026-12-04', canEdit: () => true, viewOnly: '', render: () => true, go: () => true };
+  // People P2: a family's people are people (here the same ids, Caleb with his contact).
+  const people = contacts.filter((r) => r.data.kind === 'person').map((r) => ({ id: r.id, data: { ...r.data, contactId: r.id === 'c3' ? 'c3' : null } }));
+  const io = { st, contacts: () => contacts, people: () => people, families: () => [ashley], birthdays: () => bdays, today: () => '2026-12-04', canEdit: () => true, viewOnly: '', render: () => true, go: () => true };
   let html = cv.contactListK(io, 'fam');
   assert.match(html, /data-act="famFold" data-id="fa" aria-expanded="false"[\s\S]*Ashley’s family/);
   assert.doesNotMatch(html, /data-act="contactFold" data-id="c3"|More about Ashley’s family/);
   await cv.contactViewAct('famFold', { id: 'fa' }, io);
   html = cv.contactListK(io, 'fam');
-  assert.match(html, /aria-expanded="true"[\s\S]*data-act="contactFold" data-id="c3"[\s\S]*data-act="famOpen" data-id="fa">More about Ashley’s family/);
+  // Each opens their page in People; a phone mark for those in her contacts.
+  assert.match(html, /aria-expanded="true"[\s\S]*data-act="personOpen" data-id="c3"><span class="what"><svg[\s\S]*Caleb[\s\S]*data-act="personOpen" data-id="c4"><span class="what">Lily[\s\S]*data-act="famOpen" data-id="fa">More about Ashley’s family/);
   // People (Jen, Dec 4): families are on Family links; Personal contacts lists people, with no families.
   st.contactSearch = 'cal';
   html = cv.contactListK(io, 'person');
@@ -168,7 +172,7 @@ test('Family links: a family is folded to its name; tapping it shows its people 
 
 test('someone who passed away: In loving memory, counted as neither, listed last (Jen, Dec 3)', () => {
   const people = [C('w', 'Walt', { relation: 'Uncle', kidAdult: 'adult' }), C('a', 'Ann', { kidAdult: 'adult' })];
-  const bdays = [{ data: { contactId: 'w', date: '1944-12-20', died: '2023-12-12' } }];
+  const bdays = [{ data: { contactId: 'w', personId: 'w', date: '1944-12-20', died: '2023-12-12' } }];
   const g = fam.groupOf(people[0].data, bdays, 'w', '2026-12-03');
   assert.deepEqual(g, { is: 'passed', age: 78, from: 'passed' });
   assert.equal(fam.personLine(people[0].data, g), 'Uncle · In loving memory');
@@ -177,4 +181,15 @@ test('someone who passed away: In loving memory, counted as neither, listed last
   const f = { id: 'f', data: { name: 'Fam', members: ['w', 'a'] } };
   assert.deepEqual(fam.membersOf(f, people, bdays, '2026-12-03').map((m) => m.name), ['Ann', 'Walt']);
   assert.deepEqual(fam.familyCounts(f, people, bdays, '2026-12-03'), { adults: 1, kids: 0, unset: 0 });
+});
+
+test('Make a family (People P2): the first one ticked ticks everyone with their last name who isn’t in another family', () => {
+  const P = (id, first, last) => ({ id, data: { first, last, name: [first, last].filter(Boolean).join(' ') } });
+  const people = [P('a', 'Jen', 'Smith'), P('b', 'Mike', 'Smith'), P('c', 'Emma', 'smith'), P('d', 'Ruth', 'Jones'), P('e', 'Noah', 'Smith'), P('f', 'Aunt Ruth', '')];
+  const other = { id: 'fo', data: { name: 'Other', members: ['e'] } };
+  assert.deepEqual(fam.tickSameLast([], 'a', people, [other], null), ['a', 'b', 'c']);
+  assert.deepEqual(fam.tickSameLast(['a'], 'd', people, [other], null), ['a', 'd'], 'only the first tick');
+  assert.deepEqual(fam.tickSameLast([], 'f', people, [], null), ['f'], 'no last name');
+  // A person's group comes from their birthday by personId.
+  assert.equal(fam.groupOfPerson({ kidAdult: 'adult' }, [{ data: { personId: 'x', date: '2016-05-01' } }], 'x', '2026-12-04').is, 'kid');
 });

@@ -65,3 +65,26 @@ Jen: "We should not have names stored in multiple places." A person's name, Rela
 - **Gifts:** a name tag in My Collection is for a person, so Gifts, For and Given to work for anyone, and show on their page and their birthday.
 - **The Feast:** Going, friends at the Feast and splitting costs by people list everyone in People.
 - Old records move by themselves, as in P1.
+
+## P2 in detail (Dec 4, version 0.62.5)
+
+Prototype and app in one pull request (CLAUDE.md rule 3). No Worker change, no migration: her records move on her phone after it syncs, as in P1.
+
+**A person's page**, under Their milestones, in this order:
+- **Gifts**: Ready to give, Wish list and Given, as on a birthday, with **+ Add a gift** (their name tag is made the first time).
+- **Family**: the family they're in ("Jen's family · 2 adults, 5 kids"), a tap opens it. Not in one: a chip for each family to put them in, and **+ Make a family** with them already in it.
+- **The Feast 2027**: "Going · Same site as you" (or the site), a tap opens Friends going; or **+ Add them to Friends going**. Then each shared cost with them ("Hotel · Their share $310 · Owes $310"), and what they paid for her ("Dinner $64 · Paid for you"); a tap opens Shared costs.
+
+**Family links**
+- A family's people are people (`families.members: [personId]`). Their line, kid or adult and age come from the person and their birthday.
+- **Make a family**: once she ticks the first person, everyone with the same last name who isn't in another family is ticked too, and she unticks anyone. (Someone already in another family isn't moved without her ticking them, which still says "Emma moves from Jen's family".)
+- **Add someone new** in a family asks First name and Last name (optional), Relationship to you and Kid or adult, and makes a person, not a contact: "Emma is in People."
+- Deleting a contact keeps the person, so they stay in their family.
+
+**Gifts**: a name tag is for a person (`collection_tags.personId`); doctors and businesses keep `contactId`. New tag's suggestions are "From People and your contacts". Gifts on a birthday and an anniversary are their person's, so every birthday has Gifts now (no more "Pick who this is from your contacts").
+
+**The Feast**: Friends going, Shared costs and What someone paid for you pick from everyone in People. A new name typed there makes a person, not a contact (**+ Add Emma to People**), as a family's Add someone new does. Friends going keep `personId`; her Feast people (`feast_trips.people`) are person ids. A shared cost, a payback and a gift keep the key they were saved with (a contact id from before still finds its person).
+
+**Same person as… and Delete** also move or take off: their family, their name tag (two tags become one), Friends going and her Feast people; Same person as… moves their shared costs and gifts at the Feast too. Delete keeps their name on a name tag and on Feast costs, so nothing she gave or paid loses its name. Undo puts it all back.
+
+**Her records from before** move by themselves: a family's contacts, a name tag's contact, a Feast friend's contact and her Feast people become their person.
