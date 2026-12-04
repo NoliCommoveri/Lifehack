@@ -48,8 +48,9 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
 // A contact's button names it by its record on her phone and by its name in the prototype: the same button.
 // More's Food tile loads her lists first on her phone and simply opens Food in the prototype: the same tile.
-// A name tag or place made just now has a random id on her phone and a clock id in the prototype: the same one.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="food">/g, 'data-act="go" data-to="food">').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|f\d{13}[a-z0-9]{4}|[A-Za-z0-9_-]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// Anything made just now (a name tag, a place, a person) has a random id on her phone and a clock id in the
+// prototype: the same one.
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="food">/g, 'data-act="go" data-to="food">').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/="(?:[a-z]{1,2}\d{13}[a-z0-9]{4}|ct\d{10,}|(?=[^"]*\d)(?=[^"]*[A-Z])[A-Za-z0-9_-]{16})"/g, '="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -865,11 +866,11 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.evaluate(async () => (await import('/js/screens/install.js')).forceUpdate());
   await (await pr.$('[data-act="seeUpdate"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
   { const pop = (p) => p.evaluate(() => document.querySelector('.popwrap')?.outerHTML || ''); const a = norm(await pop(app)), q = norm(await pop(pr)); const ok = a && a === q;
-    await verdict('Lifehack needs to update (popup)', ok ? [] : [`app:   ${a}\n   proto: ${q}`]);
+    await verdict('Lifehack needs to update (popup)', ok ? [] : [`app:   ${a}\n   proto: ${q}`], { scope: '.popwrap > section' });
     await app.screenshot({ path: `${SHOTS}/popup-app.png` }); await pr.screenshot({ path: `${SHOTS}/popup-proto.png` }); }
   { await both(async (p) => { await p.evaluate(() => document.querySelector('.menu [data-to="calendar"], .menu [data-go="calendar"]')?.click()); });
     const a = await snap(app), q = await snap(pr); const ok = a.title === 'Settings' && q.title === 'Settings';
-    await verdict('a tap behind the popup does nothing, on both', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
+    await verdict('a tap behind the popup does nothing, on both', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`], { scope: '.popwrap > section' }); }
   require('node:fs').writeFileSync(require('node:path').join(SHOTS, 'side-by-side.json'), JSON.stringify(summary, null, 1));
   console.log(`\n${checked} checks, ${diffs} with differences (each looked at in ${['light', 'dark'].join(' and ')}, at 360, 412 and 300 px)`);
   await b.close();
