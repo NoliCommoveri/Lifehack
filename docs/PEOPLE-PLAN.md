@@ -1,0 +1,48 @@
+# People (plan, Dec 4)
+
+Mom wants birthdays and anniversaries for basically everyone she has ever known, without clogging up her contacts (Jen, Dec 3). Version 0.62.3 (on the branch, not merged) added a people list behind the scenes. Jen, Dec 4: "I'm wondering if keeping it backend is the right move after all … I'm worried she'll duplicate people records by typing nicknames or something in one place and not the other." So people get their own screens, a duplicate check and a way to combine two into one.
+
+**Jen's answers (Dec 4):** both tiles (Personal contacts and All people); **Also called** for nicknames; First name and an optional Last name, split carefully from her old names; Families, Gifts and the Feast move to people too; two sessions. Families: "Make a family: when the first person is added, it shows all people with the same last name ticked, plus lets her untick or add someone with another last name (or no last name). I'm still Jen's family" (the family's name stays hers to choose).
+
+Jen's standing rules hold: nothing is required, everything can be changed or removed. Each session: prototype first, rebuilt and republished, then the app to match, in one pull request.
+
+## Session P1: the People tile
+
+### More
+**People** (the phone icon) takes the place of **Contacts** and **Birthdays and milestones**, so More has one tile fewer.
+
+### People
+A page of five tiles, each with a small count:
+- **Personal contacts** ("12 people"): her Person contacts, A to Z, those who passed away after the living (as now), with **Find someone** and **+ Add a person**.
+- **Business and medical contacts** ("9"): Doctors and offices, Pharmacies, Businesses (as now), with **+ Add a doctor or business** (the form's **Who is it?** without Person).
+- **Birthdays and milestones**: as now.
+- **Family links** ("2 families"): the families, folded as now, with **Make a family**. (They move off the Contacts list.)
+- **All people** ("143 people"): everyone, in her contacts or not.
+
+### All people
+**Find someone** (a name or an Also called name) at the top, then everyone A to Z by the name she sees, those who passed away after the living. Each line: their name, and under it what she has for them, like "In your contacts · Birthday Dec 9 · 1 anniversary" (a phone mark when they're in her contacts). **+ Add a person** at the bottom. A tap opens their page.
+
+### A person's page
+- The title is their name; under it **Also called Bobby, Bob** if she gave any.
+- In her contacts: Call, Text and the rest as on a contact's page, and **More about Bob in your contacts**. Not in her contacts: **+ Add a phone number**, which opens the contact form for them; Save makes them a Person contact, the same person.
+- **Their milestones**: birthday (or **+ Add their birthday**), the day to remember them, anniversaries, and **+ Add an anniversary** with them already picked.
+- **Change name**, **Same person as…** and **Delete** (only for someone not in her contacts; it deletes their birthday too and takes them off anniversaries, and an anniversary left with no one goes; Undo puts it all back). Someone in her contacts is deleted from Contacts, and their birthday and anniversaries keep them.
+
+### A person's name
+- **First name, or what you call them** ("Aunt Ruth"), **Last name (optional)**, **Also called (optional, with commas)**. Shown as "First Last".
+- The same three boxes take the place of **Name** on the contact form for a Person; doctors and businesses keep one Name.
+- **Her names from before** move by themselves: a plain name like "Jen Smith" or "Mary Ann Smith" splits at the last space (Jen / Smith; Mary Ann / Smith). A name that starts with Aunt, Uncle, Cousin, Grandma, Grandpa, Nana, Papa, Mom, Dad, Brother, Sister, Dr., Mr., Mrs., Ms., Miss, Pastor or Friend, that has a word in small letters ("Joan next door"), or that has more than three words stays whole in First name. She can fix any on their page.
+
+### No more doubles
+- **As she types a new name**, on a birthday, an anniversary's **+ Someone new**, a new person and a new Person contact: "Is this someone already here?" with a chip for each close match (by name or Also called, and close spellings). A tap picks them; nothing new is made.
+- **Same person as…** on a person's page: pick the other one, see what happens, and **Make them one person**. The one in her contacts stays (or the page she started on); the other's name goes into Also called; their anniversaries move over; if both had a birthday she picks which to keep, and the other goes. If both are in her contacts: "Both are in your contacts. Delete one of them in Contacts first." Undo puts them back.
+
+### Records
+- `people`: `{ first, last, also: [text], name (First Last, kept in step), contactId }`. Everything else as in 0.62.3. No Worker change, no migration.
+
+## Session P2: Families, Gifts and the Feast use people
+
+- **Family links:** a member is a person, in her contacts or not; **Add someone new** in a family makes a person, not a contact. **Make a family**: once the first person is in, everyone with the same last name shows ticked; she unticks anyone and adds others (another last name or none). The family's name is hers ("Jen's family"). Kid or adult from their birthday, or the Kid or adult choice, as now.
+- **Gifts:** a name tag in My Collection is for a person, so Gifts, For and Given to work for anyone, and show on their page and their birthday.
+- **The Feast:** Going, friends at the Feast and splitting costs by people list everyone in People.
+- Old records move by themselves, as in P1.
