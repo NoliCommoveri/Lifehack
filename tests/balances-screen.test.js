@@ -139,3 +139,15 @@ test('An envelope page: what is in it, its history newest first, a starting amou
   assert.match(cashHtml(), /Gifts[\s\S]*\$35\.00/);
   st.cash = []; st.cashMoves = [];
 });
+
+test("a card SimpleFIN couldn't read this time says so, with no Reconnect (Jen, Dec 4)", () => {
+  const snap = st.bankSnap;
+  st.bankSnap = { ...snap, errors: [{ code: 'act.failed', msg: 'Failed to get account information.', conn: '', acct: 'c1' }] };
+  st.bankTab = 'card';
+  const c = balancesHtml();
+  assert.match(c, /Couldn’t update this time\. Lifehack tries again at the next check\./);
+  assert.doesNotMatch(c, /Reconnect/);
+  st.bankSnap = { ...snap, errors: [{ code: 'con.auth', msg: 'Sign in to Visa again.', conn: 'C', acct: '' }] };
+  assert.match(balancesHtml(), /Sign in to Visa again\.[\s\S]*Reconnect/);
+  st.bankSnap = snap; st.bankTab = 'bank';
+});

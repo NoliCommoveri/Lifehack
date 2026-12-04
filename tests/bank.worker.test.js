@@ -212,3 +212,26 @@ test('/ops shows counts and times only, and a value to copy while BANK_KEY is mi
   assert.deepEqual([h.keySet, h.connected, h.checksToday, h.failsToday, h.attention], [true, 1, 1, 0, 0]);
   assert.match(bank.newBankKey(), /^[A-Za-z0-9_-]{43}$/);
 });
+
+// Jen, Dec 4: SimpleFIN sent an answer with no accounts while her banks were fine.
+test('an answer with no accounts, after one with some, is a failed check: her balances stay', async () => {
+  const { call, token, sf, open, env } = await setup();
+  await call('POST', '/api/bank/connect', { token, body: { token: SAMPLE_TOKEN, tz: 'America/New_York' } });
+  const row = () => env.DB.prepare('SELECT * FROM bank_connections').first();
+  assert.equal((await row()).kept_accounts, 3);
+  const t = Date.now() + 20 * 60000;
+  sf.state.accounts = [];
+  assert.equal(await bank.checkOne(env, await row(), { now: t, fetchFn: sf.fn }), 'failed');
+  assert.equal((await open((await call('GET', '/api/bank', { token })).data)).accounts.length, 3);
+  const r = await row();
+  assert.deepEqual([r.last_accounts, r.kept_accounts, r.status], [0, 3, 'failed']);
+  // A one-time miss on an account isn't a warning, and no helper alert; a sign-in problem is.
+  sf.state.accounts = null;
+  sf.state.errlist = [{ code: 'act.failed', msg: 'Try again later.', account_id: 'ACT-ch1' }, { code: 'act.failed', msg: 'x', account_id: 'ACT-dc1' }];
+  assert.equal(await bank.checkOne(env, await row(), { now: t + 1, fetchFn: sf.fn }), 'ok');
+  assert.equal((await row()).last_codes, 'act.failed ×2');
+  sf.state.errlist = [{ code: 'con.auth', msg: 'Sign in again.', conn_id: 'CON-ch' }];
+  assert.equal(await bank.checkOne(env, await row(), { now: t + 2, fetchFn: sf.fn }), 'warning');
+  const h = await bank.bankHealth(env, t);
+  assert.deepEqual([h.lastAccounts, h.keptAccounts, h.lastCodes], [3, 3, 'con.auth']);
+});

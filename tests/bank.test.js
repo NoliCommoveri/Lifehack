@@ -124,3 +124,45 @@ test('Tithes calculator: money in within 2 days of when each paycheck account ex
   assert.equal(bank.titheEvent(snap, links, '2026-12-04', { tz: TZ, today: '2026-12-08', used: [t.key] }), null);
   assert.equal(bank.titheEvent(snap, {}, '2026-12-04', { tz: TZ, today: '2026-12-08' }), null);
 });
+
+// Jen, Dec 4: one bank's hiccup at SimpleFIN showed as 5 accounts needing reconnecting, then an
+// answer with no accounts emptied Balances while her banks were fine.
+test("only a sign-in problem says reconnect; a one-time miss clears by itself", () => {
+  const now = at('2026-12-04', 8);
+  const a = { id: 'A1', conn: 'C1', balanceDate: now - 3600000 };
+  const p = (errors, acct = a) => bank.problemOf(acct, { errors }, now);
+  assert.equal(p([]), null);
+  assert.deepEqual(p([{ code: 'con.auth', msg: 'Sign in again.', conn: 'C1', acct: '' }]), { msg: 'Sign in again.', signIn: true });
+  assert.deepEqual(p([{ code: 'act.failed', msg: 'Try again later.', conn: '', acct: 'A1' }]), { retry: true });
+  assert.deepEqual(p([{ code: 'con.', msg: 'Something.', conn: 'C1', acct: '' }]), { retry: true });
+  assert.equal(p([{ code: 'act.failed', msg: 'x', conn: '', acct: 'A2' }]), null); // another account's problem
+  assert.deepEqual(p([{ code: 'act.missingdata', msg: 'x', conn: '', acct: 'A1' }], { ...a, balanceDate: now - 3 * 86400000 }), { since: now - 3 * 86400000, signIn: true });
+  // Only sign-in problems count toward "needs reconnecting".
+  const snap = { fetchedAt: now, errors: [{ code: 'act.failed', msg: '', conn: 'CON-wf', acct: '' }], accounts: SNAP.accounts.filter((x) => x.id !== 'A-ch') };
+  const v = bank.viewOf(snap, {}, { now });
+  assert.equal(v.banks.find((x) => x.a.id === 'A-wf').problem.retry, true);
+  assert.equal(v.problems, 0);
+});
+
+test('accounts left out of an answer keep what they showed, for 2 weeks', () => {
+  const t0 = at('2026-12-04', 7), t1 = at('2026-12-04', 16);
+  const prev = { v: 1, fetchedAt: t0, errors: [], accounts: SNAP.accounts };
+  const empty = { v: 1, fetchedAt: t1, errors: [], accounts: [] };
+  const m = bank.keepMissing(empty, prev, t1);
+  assert.equal(m.accounts.length, SNAP.accounts.length);
+  assert.ok(m.accounts.every((a) => a.keptSince === t0));
+  assert.equal(m.fetchedAt, t1);
+  // Shown with its old balance, and a note that clears by itself.
+  const v = bank.viewOf(m, {}, { now: t1 });
+  assert.equal(v.inBank, bank.viewOf(prev, {}, { now: t1 }).inBank);
+  assert.equal(v.banks.find((x) => x.a.id === 'A-sav').problem.retry, true);
+  // Kept again at the next answer, with the first time it went missing.
+  const t2 = at('2026-12-05', 6);
+  const m2 = bank.keepMissing({ ...empty, fetchedAt: t2, accounts: [{ ...SNAP.accounts[0], balance: 1 }] }, m, t2);
+  assert.equal(m2.accounts.find((a) => a.id === 'A-wf').balance, 1); // back: the new one
+  assert.equal(m2.accounts.find((a) => a.id === 'A-wf').keptSince, undefined);
+  assert.equal(m2.accounts.find((a) => a.id === 'A-sav').keptSince, t0);
+  // Missing 2 days: may need her to sign in again. Missing 2 weeks: gone.
+  assert.equal(bank.problemOf(m2.accounts.find((a) => a.id === 'A-sav'), m2, t0 + 3 * 86400000).signIn, true);
+  assert.equal(bank.keepMissing(empty, m2, t0 + 15 * 86400000).accounts.length, 0);
+});

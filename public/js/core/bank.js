@@ -156,12 +156,33 @@ export function txText(t, kind) {
   const plus = kind === 'card' ? t.amount > 0 : t.amount > 0;
   return { plus, amount: Math.abs(t.amount), desc: cleanDescription(t.desc), pending: !!t.pending };
 }
-// An account that hasn't updated in 2 days, or that SimpleFIN says has a problem.
+// An account that SimpleFIN says has a problem, or that hasn't updated in 2 days.
+// signIn: her bank wants her to sign in again (SimpleFIN's con.auth or gen.auth), or nothing new
+//   has come for 2 days. Only these say "may need you to sign in again" and count as "needs
+//   reconnecting" (Jen, Dec 4: one bank's hiccup showed as 5 accounts needing it).
+// retry: SimpleFIN couldn't read it this time (act.failed, act.missingdata, any other code), or it
+//   wasn't in the last answer at all and shows what came before (keptSince). It clears by itself.
 export function problemOf(acct, snap, now = Date.now()) {
-  const err = (snap.errors || []).find((e) => (e.acct && e.acct === acct.id) || (e.conn && e.conn === acct.conn));
-  if (err) return { msg: err.msg, signIn: /auth/.test(err.code) };
-  if (acct.balanceDate && now - acct.balanceDate > STALE_MS) return { since: acct.balanceDate, signIn: true };
+  const errs = snap.errors || [];
+  const err = errs.find((e) => e.acct && e.acct === acct.id) || errs.find((e) => !e.acct && e.conn && e.conn === acct.conn);
+  if (err && /auth/.test(err.code)) return { msg: err.msg, signIn: true };
+  const since = Math.min(acct.keptSince || Infinity, acct.balanceDate || Infinity);
+  if (since !== Infinity && now - since > STALE_MS) return { since, signIn: true };
+  if (err || acct.keptSince) return { retry: true };
   return null;
+}
+// How long an account missing from SimpleFIN's answers is still shown with what came before.
+export const KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+// An answer that left accounts out (Jen, Dec 4: SimpleFIN once sent none while her banks were
+// fine): each account the last one had is kept, with what it showed then, marked keptSince, for
+// up to 2 weeks. An account that comes back is the new one.
+export function keepMissing(fresh, prev, now = Date.now()) {
+  if (!fresh || !prev?.accounts?.length) return fresh;
+  const ids = new Set(fresh.accounts.map((a) => a.id));
+  const kept = prev.accounts.filter((a) => !ids.has(a.id))
+    .map((a) => ({ ...a, keptSince: a.keptSince || prev.fetchedAt }))
+    .filter((a) => now - a.keptSince < KEEP_MS);
+  return kept.length ? { ...fresh, accounts: [...fresh.accounts, ...kept] } : fresh;
 }
 
 // Labels she can put bank accounts behind on Balances (Jen, Nov 29): these two, plus any she types.
@@ -224,7 +245,7 @@ export function viewOf(snap, links = {}, { deposits = [], cards = [], now = Date
     // Accounts under Retirement aren't money she can spend: In the bank leaves them out, and
     // they're added up on their own (null when she has none; Jen, Dec 1).
     inBank: sum(banks.filter((x) => x.group !== 'Retirement')), retirement: banks.some((x) => x.group === 'Retirement') ? sum(banks.filter((x) => x.group === 'Retirement')) : null,
-    owed: sum(cardList), problems: shown.filter((x) => x.problem).length,
+    owed: sum(cardList), problems: shown.filter((x) => x.problem?.signIn).length,
     unmatched: all.filter((x) => !x.hidden && !x.link?.to), // asked once: "Which of your accounts is this?"
     tithe: banks.find((x) => x.role === 'tithe') || null,
     tithes: banks.filter((x) => x.role === 'tithe'), // every account she marked second tithe

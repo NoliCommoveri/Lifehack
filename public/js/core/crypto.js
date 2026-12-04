@@ -304,3 +304,15 @@ export async function openBankSnapshot(sealed, devicePrivateKey, householdId) {
   const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv), additionalData: enc.encode('bank:' + householdId) }, key, unb64(sealed.ct));
   return JSON.parse(dec.decode(pt));
 }
+// The last balances this phone was sent, kept on the phone with what each account showed, so an
+// answer from SimpleFIN that leaves accounts out doesn't empty Balances (Jen, Dec 4). Locked the
+// same way as the Worker's copy, to this phone's own public key; openBankSnapshot opens it.
+export async function sealBankSnapshot(devicePublicKey, householdId, obj) {
+  const eph = await subtle.generateKey(ECDH, true, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'ECDH', public: devicePublicKey }, eph.privateKey, 256);
+  const base = await subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+  const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('lifehack-bank-snapshot:' + householdId) }, base, AES, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('bank:' + householdId) }, key, enc.encode(JSON.stringify(obj)));
+  return { epk: b64(await subtle.exportKey('raw', eph.publicKey)), iv: b64(iv), ct: b64(ct) };
+}

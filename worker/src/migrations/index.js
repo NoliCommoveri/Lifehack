@@ -21,6 +21,7 @@ import books from './0009_books.js';
 import products from './0010_products.js';
 import helperAsks from './0011_helper_asks.js';
 import covers from './0012_covers.js';
+import bankAnswers from './0013_bank_answers.js';
 
 export const MIGRATIONS = [
   { id: '0001', name: 'schema', sql: schema },
@@ -35,4 +36,5 @@ export const MIGRATIONS = [
   { id: '0010', name: 'products', sql: products },
   { id: '0011', name: 'helper_asks', sql: helperAsks },
   { id: '0012', name: 'covers', sql: covers },
+  { id: '0013', name: 'bank_answers', sql: bankAnswers },
 ];

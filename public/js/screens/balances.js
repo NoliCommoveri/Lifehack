@@ -9,7 +9,7 @@ import * as bank from '../core/bank.js';
 import * as checks from '../core/checks.js';
 import * as store from '../core/store.js';
 import * as account from '../core/account.js';
-import { openBankSnapshot } from '../core/crypto.js';
+import { openBankSnapshot, sealBankSnapshot } from '../core/crypto.js';
 import { depositsOf } from '../core/pay.js';
 import { addDays } from '../core/dates.js';
 import * as money from '../core/money.js';
@@ -195,12 +195,19 @@ export const bankForBill = (depId) => (bankHere() && st.bankSnap ? bankForDeposi
 async function takeState(state) {
   st.bankState = state;
   st.bankAt = Date.now();
-  if (!state.connected) { st.bankSnap = null; return; }
+  if (!state.connected) { st.bankSnap = null; await store.setMeta('bankKept', null); return; }
   if (!state.snapshot) return; // a phone added since the last check: it gets its own copy at the next one
+  let keys, hh;
   try {
-    const keys = await store.getMeta('deviceKeys');
-    st.bankSnap = await openBankSnapshot(state.snapshot, keys.privateKey, (await store.getMeta('householdId')) || '');
+    keys = await store.getMeta('deviceKeys'); hh = (await store.getMeta('householdId')) || '';
+    st.bankSnap = await openBankSnapshot(state.snapshot, keys.privateKey, hh);
   } catch { st.bankSnap = null; st.bankBroken = true; return; }
+  // Accounts SimpleFIN left out this time keep what they showed before (Jen, Dec 4).
+  try {
+    const kept = await store.getMeta('bankKept'), prev = kept ? await openBankSnapshot(kept, keys.privateKey, hh) : null;
+    st.bankSnap = bank.keepMissing(st.bankSnap, prev);
+    if (!prev || prev.fetchedAt !== st.bankSnap.fetchedAt) await store.setMeta('bankKept', await sealBankSnapshot(keys.publicKey, hh, st.bankSnap));
+  } catch { /* the kept copy is only a help */ }
   // Each one may save; they wait until this phone has pulled what changed since it was last
   // opened, so a phone opened after a month never saves from what it had then (Jen, Dec 1).
   for (const f of afterSnapshot) store.afterFirstPull().then(f).catch(() => {});
@@ -392,6 +399,8 @@ function registerHtml(x) {
     ${canEdit() ? `<button class="btn2" data-act="ckAdd" data-acct="${esc(x.a.id)}" style="margin-top:0.4rem">${icon('plus', 20)} I wrote a check</button>` : ''}
     ${r.cleared.length ? `<p class="label" style="margin:0.6rem 0 0.3rem">Cleared</p>${r.cleared.map(checkRow).join('')}` : ''}`;
 }
+// SimpleFIN couldn't read an account this time, or left it out: it clears by itself (Jen, Dec 4).
+export const RETRY_NOTE = 'Couldn’t update this time. Lifehack tries again at the next check.';
 function rowHtml(x) {
   const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
   const extras = open ? chargeExtras.map((f) => f(x.a.id)) : [];
@@ -401,8 +410,8 @@ function rowHtml(x) {
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : `No charges in the last ${bank.LOOK_BACK} days`}</div>${limitBar(x)}
     ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
-    ${p ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || 'Connection problem')}
-      <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
+    ${p?.signIn ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || `${x.a.org || x.label} may need you to sign in again.`)}
+      <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : p?.retry ? `<div class="note" style="margin:0.3rem 0 0">${RETRY_NOTE}</div>` : ''}
     ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? (st.bankAllTx?.[x.a.id] ? x.a.tx : x.a.tx.slice(0, bank.RECENT_SHOWN)).map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}${extras.map((f) => f(t)).join('')}</div>`).join('') : `<div class="muted small">None in the last ${bank.LOOK_BACK} days.</div>`}
       ${x.a.tx.length > bank.RECENT_SHOWN && !st.bankAllTx?.[x.a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${esc(x.a.id)}">Show all ${x.a.tx.length}</button>` : ''}
       ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
@@ -723,6 +732,7 @@ export async function balancesAction(act, b) {
       try {
         const state = await busy(async () => account.api('/api/bank/connect', { method: 'POST', token: await token(), body: { token: t, tz: zone() } }));
         st.bankBroken = false;
+        await store.setMeta('bankKept', null); // a new connection starts fresh
         await takeState(state);
         st.bankToken = ''; st.bankReconnect = false;
         toast(st.bankSnap ? 'Connected. Your balances are in.' : 'Connected. Your balances come at the next check.');
@@ -764,7 +774,7 @@ export async function balancesAction(act, b) {
       if (!confirm('Stop checking your banks? Lifehack forgets the connection and your balances. Your SimpleFIN subscription stays until you cancel it on their site.')) return true;
       try {
         await busy(async () => account.api('/api/bank/disconnect', { method: 'POST', token: await token() }));
-        st.bankState = { connected: false, ready: true }; st.bankSnap = null;
+        st.bankState = { connected: false, ready: true }; st.bankSnap = null; await store.setMeta('bankKept', null);
         toast('Stopped. To stop paying SimpleFIN too, cancel it at bridge.simplefin.org, under your account.');
         set({ screen: 'money', msg: '' });
       } catch (e) { toast(bankError(e)); }
