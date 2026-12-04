@@ -47,8 +47,9 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
 // A contact's button names it by its record on her phone and by its name in the prototype: the same button.
+// More's Food tile loads her lists first on her phone and simply opens Food in the prototype: the same tile.
 // A name tag or place made just now has a random id on her phone and a clock id in the prototype: the same one.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|f\d{13}[a-z0-9]{4}|[A-Za-z0-9_-]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="food">/g, 'data-act="go" data-to="food">').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|f\d{13}[a-z0-9]{4}|[A-Za-z0-9_-]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
