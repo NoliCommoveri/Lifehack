@@ -46,7 +46,9 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // New records get random ids on each side; those are left out.
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// A contact's button names it by its record on her phone and by its name in the prototype: the same button.
+// A name tag made just now has a random id on her phone and a clock id in the prototype: the same tag.
+const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/data-act="openContact" data-who="[^"]*"/g, 'data-act="openContact" data-id="new"').replace(/data-v="(?:ct\d{10,}|[A-Za-z0-9]{16})"/g, 'data-v="new"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -99,7 +101,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await pr.evaluate(() => {}); // the prototype's name is already Mom
 
   const both = async (fn) => { await fn(app, 'app'); await fn(pr, 'proto'); await app.waitForTimeout(350); await pr.waitForTimeout(350); };
-  const tap = (sel) => both(async (p) => { const el = await p.$(sel); if (!el) throw new Error('missing ' + sel); await el.dispatchEvent('click'); });
+  const tap = (sel) => both(async (p, who) => { const el = await p.$(sel); if (!el) throw new Error(`${who} has no ${sel} here: ${await p.evaluate(() => document.querySelector('#app main')?.innerText.slice(0, 500))}`); await el.dispatchEvent('click'); });
+  // A chip or button tapped by the name she sees on it ("Jen", or "Emma $150"), not by its inner key: the key of a
+  // person changes once People holds them.
+  const tapNamed = (act, name) => both(async (p, who) => { const el = p.locator(`[data-act="${act}"]`, { hasText: new RegExp(`^\\s*${name}(\\s+\\$[\\d,.]+)?\\s*$`) }); if (!(await el.count())) throw new Error(`${who} has no ${act} "${name}": ${await p.evaluate(() => document.querySelector('#app main')?.innerText.slice(0, 500))}`); await el.first().dispatchEvent('click'); });
   const goHealth = () => both(async (p, who) => { await (await p.$(who === 'app' ? '.menu [data-to="health"]' : '.menu [data-go="health"]')).dispatchEvent('click'); });
   const fill = (sel, v) => both(async (p, who) => { if (!(await p.$(sel))) throw new Error(`${who} has no ${sel} here: ${(await p.evaluate(() => document.querySelector('#app main')?.innerText.slice(0, 600)))}`); await p.fill(sel, v); });
   let diffs = 0, checked = 0;
@@ -399,7 +404,6 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const i of sample.items) await store.put('collection', i.data, { id: i.id });
       // Lent to and Given to pick from People: the prototype's People come in now, not only with the Feast.
       for (const r of sample.feast?.people || []) await store.put('people', r.data, { id: r.id });
-      for (const r of sample.feast?.contacts || []) await store.put('contacts', r.data, { id: r.id });
       await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       await coll.loadCollection();
     }, sample);
@@ -562,7 +566,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fgNew"]'); await check('Someone paid for something: Jen picked', { shot: 'feast-gift' });
     await fill('[data-ff="what"]', 'Mini golf for the kids'); await fill('[data-ff="amount"]', '48'); await tap('[data-act="fgSave"]'); await check('Paid for you: 2 things', { toast: true });
     // Families (F1): a whole family as one line, split evenly or by people with kids at half
-    await tap('[data-act="fsNew"]'); await tap('[data-act="fsPerson"][data-v="c:Jen"]'); await tap('[data-act="fsPerson"][data-v="c:Ashley"]'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
+    await tap('[data-act="fsNew"]'); await tapNamed('fsPerson', 'Jen'); await tapNamed('fsPerson', 'Ashley'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
     await fill('[data-ff="what"]', 'Beach house, 8 nights'); await fill('[data-ff="amount"]', '2400'); await check('Split with the two families: $800 each', { shot: 'fam-split-even' });
     await tap('[data-act="fsSplit"][data-v="people"]'); await check('Split by people: kids full', { shot: 'fam-split-people' });
     await tap('[data-act="fsKids"][data-v="0.5"]'); await check('Split by people: kids at half', { shot: 'fam-split-half' });
@@ -575,7 +579,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fsFold"]'); await check('All paid back (1): the beach house, with You’re covering $900 for Jen’s family', { shot: 'fam-covered-fold' });
     await tap('[data-act="fbUndo"][data-cover="1"]'); await check('They’ll pay me back: Jen’s family owes again', { undo: true });
     // Cover just some of a family; the rest still pay theirs (Jen, Dec 2)
-    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tap('[data-act="fbSome"][data-v="c:Emma"]'); await tap('[data-act="fbSome"][data-v="c:Noah"]'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tapNamed('fbSome', 'Emma'); await tapNamed('fbSome', 'Noah'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
     await tap('[data-act="fbCoverSome"]'); await check('Covering Emma and Noah; Jen’s family still owes $600', { toast: true, undo: true, shot: 'fam-covered-some' });
     await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family $600, Emma and Noah already covered');
     await tap('[data-act="fShared"]');
@@ -732,15 +736,18 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await check('Ashley’s family, from Caleb’s page');
     await goWork('contacts'); await tap('[data-act="contactFold"][data-id="c:Caleb"]'); await tap('[data-act="openContact"][data-id="c:Caleb"]'); await check('Caleb: Grandson, an adult at 18 from his birthday, in Ashley’s family', { shot: 'contact-caleb' });
     await tap('[data-act="editContact"]'); await check('Change Caleb: relationship, kid or adult from the birthday, family', { shot: 'contact-form' });
-    await tap('[data-act="cancelContact"]'); await tap('[data-act="famOpen"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });
+    await tap('[data-act="cancelContact"]'); await check('Cancel goes back to Caleb');
+    // A contact no longer shows its family (that's on their page in People): Ashley's family opens from Family links.
+    await goWork('families'); if (!(await app.$('[data-act="famOpen"][data-id="fam-ashley"]'))) await tap('[data-act="famFold"][data-id="fam-ashley"]'); await tap('[data-act="famOpen"][data-id="fam-ashley"]'); await tap('[data-act="famChange"]'); await check('Change the family: who’s in it', { shot: 'family-form' });
     await tap('[data-act="famPick"][data-id="pc-c:Emma"]'); await check('Picking Emma: she moves from Jen’s family');
     await tap('[data-act="famPick"][data-id="pc-c:Emma"]'); await tap('[data-act="famNewOne"]'); await fill('[data-famf="newFirst"]', 'Ruby'); await both(async (p) => { await p.selectOption('[data-famf="newRelation"]', 'Granddaughter'); });
     await tap('[data-act="famNewKid"][data-v="kid"]'); await check('Add someone new: Ruby, Granddaughter, Kid', { shot: 'family-new' });
     await tap('[data-act="famAddNew"]'); await check('Ruby is in People (not a contact) and picked', { toast: true });
     await tap('[data-act="famSave"]'); await check('Saved: Ashley’s family with Ruby', { toast: true });
-    await tap('[data-act="openContact"][data-id="c:Grace"]'); await tap('[data-act="editContact"]'); await tap('[data-act="cKidAdult"][data-v="kid"]');
-    await both(async (p) => { await p.selectOption('[data-cf="relationPick"]', '+'); }); await fill('[data-cf="relation"]', 'Youngest grandbaby'); await check('Grace: her own words and Kid', { shot: 'contact-own' });
-    await tap('[data-act="saveContact"]'); await check('Grace saved: Youngest grandbaby · Kid', { toast: true });
+    // Her relationship and Kid or Adult are changed on her page in People (a contact shows only the contact).
+    await tap('[data-act="personOpen"][data-id="pc-c:Grace"]'); await tap('[data-act="personChange"]'); await tap('[data-act="pKidAdult"][data-v="kid"]');
+    await both(async (p) => { await p.selectOption('[data-pf="relationPick"]', '+'); }); await fill('[data-pf="relation"]', 'Youngest grandbaby'); await check('Grace: her own words and Kid', { shot: 'contact-own' });
+    await tap('[data-act="personSave"]'); await check('Grace saved: Youngest grandbaby · Kid', { toast: true });
     await goWork('families'); await tap('[data-act="famNew"]'); await check('Make a family: the empty form');
     await tap('[data-act="famSave"]'); await check('A family needs a name');
     await fill('[data-famf="name"]', 'Cousins'); await tap('[data-act="famPick"][data-id="pc-c:Cousin Beth"]'); await tap('[data-act="famSave"]'); await check('Saved: Cousins', { toast: true });
@@ -766,7 +773,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fFriendNew"]'); await fill('#fFindText', 'ru'); await check('P2: Add a friend finds everyone in People: Aunt Ruth');
     await fill('#fFindText', 'Aunt May'); await check('P2: a new name: Add Aunt May to People');
     await goWork('allPeople'); await openNamed('Friend Carol'); await tap('[data-act="personFamNew"]'); await check('P2: Make a family from Friend Carol’s page, Carol ticked', { shot: 'person-famnew' });
-    await tap('[data-act="famCancel"]'); await tap('[data-act="cGift"]'); await check('P2: Add a gift for Friend Carol, her name tag made', { shot: 'person-gift' });
+    await tap('[data-act="famCancel"]'); await tap('[data-act="cGiftFrom"]'); await check('P2: Add a gift for Friend Carol: from My Collection, or something new?');
+    await tap('[data-act="cGift"]'); await check('P2: Add a gift for Friend Carol, her name tag made', { shot: 'person-gift' });
     await goWork('allPeople'); await openNamed('Aunt Ruth');
     await tap('[data-act="personMerge"]'); await check('Same person as…: pick the other one', { shot: 'person-merge' });
     await both(async (p) => { const v = await p.evaluate(() => [...document.querySelectorAll('#mergeOther option')].find((o) => o.textContent === 'Friend Carol')?.value); await p.selectOption('#mergeOther', v); });

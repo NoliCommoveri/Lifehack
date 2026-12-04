@@ -90,7 +90,7 @@ function measure({ spec, masks, icons }) {
 }
 
 // ---- in the diff page: pixels ----
-async function pixels({ a, q, image, skip, radius = 0 }) {
+async function pixels({ a, q, image, skip, radius = 0, rim = false }) {
   const load = async (b64) => createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
   const A = await load(a), Q = await load(q);
   const W = Math.max(A.width, Q.width), H = Math.max(A.height, Q.height);
@@ -102,6 +102,7 @@ async function pixels({ a, q, image, skip, radius = 0 }) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const p = y * W + x, i = p * 4;
     if (near(da, i, dq, i)) continue;
+    if (rim && (x === 0 || y === 0 || x >= W - 1 || y >= H - 1)) continue;
     if (radius > 1) { // a corner pixel outside the rounding (with a pixel to spare for its antialiased edge)
       const cx = x < radius ? radius : x >= W - radius ? W - radius : null, cy = y < radius ? radius : y >= H - radius ? H - radius : null;
       if (cx !== null && cy !== null && Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius - 1.5) continue;
@@ -211,10 +212,11 @@ function makeLooker(browser, { shots, save }) {
   }
   async function shot(p, spec, masks) {
     const clip = spec ? await p.evaluate(({ spec }) => { const el = (() => { if (typeof spec === 'string') return document.querySelector(spec); return new Function('arg', `return (${spec.js})(arg)`)(spec.arg); })(); if (!el) return null; const r = el.getBoundingClientRect();
-      // Whole pixels inside the part only: a row cut through by its edge shows half of whatever lies
-      // below or behind it, which is not this step's business.
-      const x0 = Math.ceil(Math.max(0, r.left + scrollX)), y0 = Math.ceil(Math.max(0, r.top + scrollY));
-      const x1 = Math.floor(r.right + scrollX), y1 = Math.floor(r.bottom + scrollY);
+      // Rounded to whole pixels. The outer rim of one pixel can show half of whatever lies below or
+      // behind the part, which is not this step's business: the pixel comparison leaves it out (its
+      // border is still compared as a style).
+      const x0 = Math.round(Math.max(0, r.left + scrollX)), y0 = Math.round(Math.max(0, r.top + scrollY));
+      const x1 = Math.round(r.right + scrollX), y1 = Math.round(r.bottom + scrollY);
       // What floats over the page and isn't part of it (the bottom menu, a toast, the top bar) stays
       // where the screen is, so in a picture of one part it lands somewhere different on each:
       // hidden for the picture. Pictures of the whole page keep them.
@@ -252,8 +254,8 @@ function makeLooker(browser, { shots, save }) {
         const [sa, sq] = [await shot(A, spec, masks), await shot(Q, spec, masks)];
         const want = saveLook && saveLook === lookName(l);
         // Outside a rounded part's corners is the page behind it (under the Undo bar, say): not compared.
-        const px = await dp.evaluate(pixels, { a: sa.png, q: sq.png, image: want, skip: pictured && !want, radius: Math.min(sa.radius, sq.radius) });
-        if (px.sizeA.join() !== px.sizeQ.join()) problems.push(`picture size ${px.sizeA.join('×')} / ${px.sizeQ.join('×')}`);
+        const px = await dp.evaluate(pixels, { a: sa.png, q: sq.png, image: want, skip: pictured && !want, radius: Math.min(sa.radius, sq.radius), rim: !!spec });
+        if (Math.abs(px.sizeA[0] - px.sizeQ[0]) > 1 || Math.abs(px.sizeA[1] - px.sizeQ[1]) > 1) // a part a fraction of a pixel off rounds one pixel bigger or smaller: its box is compared above problems.push(`picture size ${px.sizeA.join('×')} / ${px.sizeQ.join('×')}`);
         // A few stray pixels (STRAY or fewer) where every box, color, font and word is the same are the
         // edges of letters and icons drawn a fraction of a pixel apart: antialiasing, not a difference.
         if (px.real > (problems.length ? 0 : STRAY)) problems.unshift(`${px.real} pixels differ (from y ${px.top} to ${px.bottom})`);
