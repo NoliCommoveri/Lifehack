@@ -23,6 +23,8 @@ const inline = (f) => {
 };
 const core = ['js/config.js', 'js/core/dates.js', 'js/core/backspot.js', 'js/core/bible.js', 'js/core/cogwa.js', 'js/core/study.js', 'js/core/fi.js', 'js/core/moves.js', 'js/core/keep.js', 'js/core/sunset.js', 'js/core/work.js', 'js/core/recurrence.js', 'js/core/pay.js', 'js/core/holydays.js', 'js/core/pto.js', 'js/core/tithes.js', 'js/core/events.js', 'js/core/contacts.js', 'js/core/families.js', 'js/core/birthdays.js', 'js/core/anniversaries.js', 'js/core/people.js', 'js/core/money.js', 'js/core/whichcard.js', 'js/core/cash.js', 'js/core/checks.js', 'js/core/grocery.js', 'js/core/recipes.js', 'js/core/collection.js', 'js/core/car.js', 'js/core/purchases.js', 'js/core/feast.js', 'js/core/weight.js', 'js/core/feel.js', 'js/core/leaving.js', 'js/icons.js', 'js/screens/studyview.js', 'js/screens/healthview.js', 'js/screens/workview.js', 'js/screens/carview.js', 'js/screens/buyview.js', 'js/screens/cardview.js', 'js/screens/collview.js', 'js/screens/feastview.js', 'js/screens/contactview.js', 'js/screens/bdayview.js', 'js/screens/peopleview.js']
   .map((f) => `// ---- ${f} ----\n${inline(f)}`).join('\n');
+// The QR code drawing only (the rest of qr.js is the camera, which the prototype doesn't have).
+const qrPart = `// ---- js/qr.js (qrSvg) ----\n${read('js/qr.js').match(/^export function qrSvg[\s\S]*?\n\}\n/m)[0].replace('export ', '')}`;
 // Core files whose names clash with others: each in its own box, used as box.name (bank.cleanDescription).
 const boxed = [['js/core/bank.js', 'bankCore']].map(([f, as]) => {
   const src = inline(f).replace(/\uFFFD/g, '\\uFFFD'); // a lost-character mark in a comment, kept as text
@@ -32,7 +34,7 @@ const boxed = [['js/core/bank.js', 'bankCore']].map(([f, as]) => {
 // (two functions) or fail to load (two consts), so stop here instead.
 {
   const seen = new Map();
-  for (const [, name] of (core + '\n' + boxed + '\n' + read('prototype/proto.js')).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) seen.set(name, (seen.get(name) || 0) + 1);
+  for (const [, name] of (core + '\n' + qrPart + '\n' + boxed + '\n' + read('prototype/proto.js')).matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)) seen.set(name, (seen.get(name) || 0) + 1);
   const twice = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
   if (twice.length) throw new Error('Declared twice in the prototype: ' + twice.join(', '));
 }
@@ -50,8 +52,12 @@ ${css}
 </style>
 <div id="app" class="app"></div>
 <script>
+${read('vendor/qrcode.js')}
+</script>
+<script>
 (() => {
 ${core}
+${qrPart}
 ${boxed}
 ${app}
 })();

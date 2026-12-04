@@ -23,7 +23,7 @@ const { prepare, makeLooker } = require('./look.cjs');
 // The real app on the dev server: a new household, PIN 111111, set up on the prototype's day
 // (Fri 12/04/2026, 8:30 am in New York).
 async function openApp(b) {
-  const p = await b.newPage({ viewport: { width: 360, height: 860 } });
+  const p = await b.newPage({ viewport: { width: 360, height: 860 }, timezoneId: 'America/New_York' });
   await prepare(p, 'app');
   await p.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
   p.on('pageerror', (e) => console.log('APP ERR', e.message));
@@ -90,7 +90,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   }, { WEIGHT, FEEL });
   // ---- the prototype ----
   // The same width, day and clock as her phone (it was 400 px wide here, so no picture could be compared).
-  const pr = await b.newPage({ viewport: { width: 360, height: 860 } });
+  const pr = await b.newPage({ viewport: { width: 360, height: 860 }, timezoneId: 'America/New_York' });
   await prepare(pr, 'proto');
   await pr.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
   pr.on('pageerror', (e) => console.log('PROTO ERR', e.message));
@@ -101,7 +101,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const both = async (fn) => { await fn(app, 'app'); await fn(pr, 'proto'); await app.waitForTimeout(350); await pr.waitForTimeout(350); };
   const tap = (sel) => both(async (p) => { const el = await p.$(sel); if (!el) throw new Error('missing ' + sel); await el.dispatchEvent('click'); });
   const goHealth = () => both(async (p, who) => { await (await p.$(who === 'app' ? '.menu [data-to="health"]' : '.menu [data-go="health"]')).dispatchEvent('click'); });
-  const fill = (sel, v) => both(async (p) => { await p.fill(sel, v); });
+  const fill = (sel, v) => both(async (p, who) => { if (!(await p.$(sel))) throw new Error(`${who} has no ${sel} here: ${(await p.evaluate(() => document.querySelector('#app main')?.innerText.slice(0, 600)))}`); await p.fill(sel, v); });
   let diffs = 0, checked = 0;
   const ONLY = (process.env.ONLY || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   const want = (name) => !ONLY.length || ONLY.some((x) => name.toLowerCase().includes(x));
@@ -128,10 +128,11 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     if (lines.length) console.log(`  what she sees${all === looks.length ? '' : `, ${looks.filter((l) => !l.ok).map((l) => l.look).join(', ')}`}:\n    ${lines.slice(0, 20).join('\n    ')}${lines.length > 20 ? `\n    … and ${lines.length - 20} more` : ''}`);
     if (!ok) diffs++;
     summary.push({ group, name, ok, behind, looks });
+    require('node:fs').writeFileSync(require('node:path').join(SHOTS, 'side-by-side.json'), JSON.stringify(summary, null, 1));
   };
   // The part a step is about, found the same way on both.
   const inSection = (act) => ({ js: `(act) => document.querySelector('#app main [data-act="' + act + '"]')?.closest('section')`, arg: act });
-  const withText = (sel, text) => ({ js: '([s, t]) => [...document.querySelectorAll(s)].find((x) => x.innerText.includes(t))', arg: [sel, text] });
+  const withText = (sel, text) => ({ js: '([s, t]) => [...document.querySelectorAll(s)].find((x) => x.textContent.includes(t))', arg: [sel, text] });
   const check = async (name, opts = {}) => {
     if (!want(name)) return;
     const a = await snap(app), q = await snap(pr);
@@ -257,10 +258,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   for (const label of ['In the bank', 'Regular spending accounts', 'Outstanding checks', 'Retirement']) { const a = await glanceLine(app, label), q = await glanceLine(pr, label); const ok = a && a === q; await verdict(`Money at a glance: ${label}`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: withText('#app main .kv', label) }); }
   const glanceCard = { js: "() => [...document.querySelectorAll('#app main .kv')].find((x) => x.innerText.startsWith('In the bank'))?.closest('section')" };
   { const order = (p) => p.evaluate(() => [...document.querySelectorAll('#app main .kv > span:first-child')].map((x) => x.innerText).filter((t) => /^(In the bank|Regular spending accounts|Outstanding checks)$/.test(t)).join(' > '));
-    const a = await order(app), q = await order(pr); const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; await verdict(`Order: ${a}`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: glanceCard }); }
-  { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); await verdict('No "After outstanding checks" line', afterGone ? [] : ['"After outstanding checks" still shows'], { scope: glanceCard }); }
+    const a = await order(app), q = await order(pr); const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; await verdict(`Order: ${a}`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: withText('#app main .kv', 'Outstanding checks') }); }
+  { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); await verdict('No "After outstanding checks" line', afterGone ? [] : ['"After outstanding checks" still shows'], { scope: withText('#app main .kv', 'Outstanding checks') }); }
   const placesTile = (p) => p.evaluate(() => { const t = document.querySelector('#app main .tile[data-to="places"], #app main .tile[data-go="places"]'); const prev = t?.previousElementSibling; return t ? `${t.className} | ${t.innerText.replace(/\n/g, ' ').replace(/ · \d+ envelopes?$/, '')} | top ${Math.round(t.getBoundingClientRect().top - prev.getBoundingClientRect().top)} | after ${prev.innerText.split('\n')[0]}` : ''; });
-  { const a = await placesTile(app), q = await placesTile(pr); const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); await verdict('My money places tile, purple, beside Tithes', ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '#app main .tile[data-to="places"], #app main .tile[data-go="places"]' }); }
+  { const a = await placesTile(app), q = await placesTile(pr); const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); await verdict('My money places tile, purple, beside Tithes', ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '#app main .tile[data-to="places"], #app main .tile[data-go="places"]', mask: ['#app main .tile[data-to="places"] .small', '#app main .tile[data-go="places"] .small'] }); }
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
@@ -318,7 +319,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   { const sideBy = await app.evaluate(() => { const b = [...document.querySelectorAll('#app main .pair button')]; return b.length === 2 && b[0].getBoundingClientRect().top === b[1].getBoundingClientRect().top; }); await verdict('Done and Not now on one line at phone width', sideBy ? [] : ['Done and Not now are not on one line'], { scope: inSection('carRemDone') }); }
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
-  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); const ok = a.undo === q.undo && goneA && goneQ; await verdict(`OK on the warranty: "${a.undo}", card gone`, ok ? [] : [`app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`]); }
+  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); const ok = a.undo === q.undo && goneA && goneQ; await verdict(`OK on the warranty: "${a.undo}", card gone`, ok ? [] : [`app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`], { scope: '.undo' }); }
   group = 'Big purchases and the car';
   // ---- Car C3: a big purchase or car service straight from a card charge, and the $300 offer ----
   // The app gets the prototype's other big purchases (the fridge keeps its Lowe's charge), the day
@@ -339,7 +340,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await sameSection("Today: $849.00 at Lowe’s, keep it as a big purchase?", 'buyOfferNo', 'offer');
   await tap('[data-act="buyOfferNo"]');
   { const a = await snap(app), q = await snap(pr); const ok = a.undo && a.undo === q.undo; await verdict(`No thanks: "${a.undo}"`, ok ? [] : [`app "${a.undo}" / prototype "${q.undo}"`], { scope: '.undo' }); }
-  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('No thanks: the offer is gone', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`]); }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('No thanks: the offer is gone', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`], { scope: '.undo' }); }
   await both(async (p) => { await p.evaluate(() => document.querySelector('.undo button')?.click()); }); await app.waitForTimeout(400); await pr.waitForTimeout(400);
   await sameSection('Undo brings the offer back', 'buyOfferNo');
   // Envelopes are the prototype's sample only (the app has none here): that part of Paid with is left out.
@@ -355,7 +356,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await fill('[data-buyf="what"]', 'Washer'); await both(async (p) => { await p.dispatchEvent('[data-buyf="what"]', 'input'); });
   await tap('[data-act="buySave"]'); await check('The new washer’s page, with its charge', { shot: 'buyitem' });
   await goWork('today');
-  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('Kept: the offer is gone from Today', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`]); }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('Kept: the offer is gone from Today', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`], { scope: inSection('carRemDone') }); }
   await goWork('balances'); await tap('[data-act="bankTab"][data-k="card"]'); await tap('[data-act="bankOpen"][data-id="dc"]');
   const discover = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act="bankOpen"][data-id="dc"]')); const recent = r ? [...r.querySelectorAll('.muted.small')].filter((x) => x.style.padding) : []; return recent.map((x) => x.innerText + ' | ' + [...x.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.dataset.k || (b.dataset.id ? 'id' : '')}:${b.className}:${b.getAttribute('style')}`).join(',')).join('\n'); });
   { const a = await discover(app), q = await discover(pr); const ok = a && a === q && /Kept: Washer/.test(a) && /svcFromTx/.test(a); await verdict("Balances, Discover's charges: Kept: Washer, and Log as car service", ok ? [] : [`app:   ${a}\n   proto: ${q}`], { scope: { js: "() => [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act=\"bankOpen\"][data-id=\"dc\"]'))" } }); await app.screenshot({ path: `${SHOTS}/balances-dc-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/balances-dc-proto.png`, fullPage: true }); }
@@ -384,7 +385,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     // Her own groups, QR code and printed date are hers; the prototype's are samples: hidden on both.
     await verdict('Print this sheet: the same sheet, with Done', ok ? [] : [`app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`], { mask: ['#app main svg.qr', '#app main .recovery', '#app main .printed'] });
     await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
-  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); const ok = a.title === 'Settings' && q.title === 'Settings'; await verdict('Done goes back to Settings', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
+  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); const ok = a.title === 'Settings' && q.title === 'Settings'; await verdict('Done goes back to Settings', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`], { scope: 'header.bar' }); }
   group = 'My Collection';
   // ---- My Collection: Books, Movies and Games, Lent to, Add many at once, Scan's "Is it one you already have?" (Jen, Dec 2) ----
   { const sample = await pr.evaluate(() => protoSample());
@@ -396,6 +397,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const t of sample.tags) await store.put('collection_tags', t.data, { id: t.id });
       for (const b of sample.buckets) await store.put('collection_buckets', b.data, { id: b.id });
       for (const i of sample.items) await store.put('collection', i.data, { id: i.id });
+      // Lent to and Given to pick from People: the prototype's People come in now, not only with the Feast.
+      for (const r of sample.feast?.people || []) await store.put('people', r.data, { id: r.id });
+      for (const r of sample.feast?.contacts || []) await store.put('contacts', r.data, { id: r.id });
+      await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       await coll.loadCollection();
     }, sample);
     const part = async (name, sel, shot) => { const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = norm(await get(app)), q = norm(await get(pr)); const ok = a && a === q;
@@ -789,7 +794,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const back = () => both(async (p) => { await p.evaluate(() => history.back()); });
     const titles = async () => [(await snap(app)).title, (await snap(pr)).title];
     await goWork('today'); const [todayTitle] = await titles(); await goWork('settings');
-    const backTo = async (name, want) => { await back(); const [a, q] = await titles(); const ok = a === want && q === want; await verdict(name, ok ? [] : [`app "${a}" / prototype "${q}", wanted "${want}"`]); };
+    const backTo = async (name, want) => { await back(); const [a, q] = await titles(); const ok = a === want && q === want; await verdict(name, ok ? [] : [`app "${a}" / prototype "${q}", wanted "${want}"`], { scope: 'header.bar' }); };
     await backTo('Back from Settings: More', 'More');
     await backTo('Back from More: Today', todayTitle);
     await backTo('Back on Today: stays on Today, Lifehack still open', todayTitle);
@@ -803,7 +808,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   // phone with its own storage) makes the link, her phone opens it and taps Accept. ----
   await goWork('addDevice'); await check('Add a phone or tablet', { shot: 'adddevice' });
   {
-    const ctx = await b.newContext({ viewport: { width: 360, height: 860 } });
+    const ctx = await b.newContext({ viewport: { width: 360, height: 860 }, timezoneId: 'America/New_York' });
     const jen = await ctx.newPage(); await prepare(jen, 'app'); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
     jen.on('pageerror', (e) => console.log('JEN ERR', e.message));
     await jen.goto('http://localhost:8787/'); await jen.waitForTimeout(800);

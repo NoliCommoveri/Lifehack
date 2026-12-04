@@ -7,10 +7,10 @@ import { depositsOf, arrivals, depositFor, depositsToMark, nextPayday, depositDa
 import { everydayWeekly, wcDay } from '../core/whichcard.js';
 import { titheOf } from '../core/tithes.js';
 import { wcAct, wcDetailLines, wcFormHtml, wcInput, wcLinkHtml, wcPageHtml, wcTapNames, wcEditTaps, wcTileHtml } from './cardview.js';
-import { addDays, daysBetween } from '../core/dates.js';
+import { addDays, daysBetween, todayIn } from '../core/dates.js';
 import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when, zone } from './ui.js';
-import { txText, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows } from '../core/bank.js';
+import { txText, txDay, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
@@ -20,6 +20,9 @@ import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
 import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
 import * as checks from '../core/checks.js';
+// When the bank was last checked, as the prototype says it on a card's page: "today 7:02 am", or
+// the day and time when it wasn't today.
+const checkedWhen = (ms) => { const w = when(ms); return todayIn(zone(), new Date(ms)) === today() ? `today ${w.split(', ').pop()}` : w; };
 // ---------- Phase 4: Money (Fix 8) ----------
 // Bills and card payments, marked Paid by hand (no autopay, no bill reminders), what's due
 // before her money comes, "I got paid" with both tithes and what's left, the payoff calculator
@@ -202,11 +205,11 @@ export function cardPageHtml() {
   const pick = canEdit() ? `<div class="chips">${free.map((a) => `<button class="chip" data-act="cardLink" data-v="${esc(a.id)}">${esc(a.label)}</button>`).join('')}${x ? '<button class="chip" data-act="cardLink" data-v="">Not connected</button>' : ''}</div>` : '';
   const owed = x ? Math.max(0, x.balance) : 0;
   return `<main class="screen">
-    ${x ? `<section class="card stack"><p class="label" style="margin:0">From your bank · checked ${esc(when(st.bankSnap.fetchedAt))}</p>
+    ${x ? `<section class="card stack"><p class="label" style="margin:0">From your bank · checked ${esc(checkedWhen(st.bankSnap.fetchedAt))}</p>
       <div class="kv total" style="border:0;padding:0"><span>${x.balance < 0 ? 'Credit' : 'Owed'}</span><span class="money">${esc(usd2(Math.abs(x.balance)))}</span></div>
       ${x.balance < 0.01 && !x.problem ? '<div class="small">No payment due.</div>' : ''}
-      ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
-      <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}`)(txText(x.last, 'card')) : `No charges in the last ${LOOK_BACK} days`}</div>
+      ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd(x.posted))} posted · ${esc(usd(x.pendingAmt))} pending</div>` : ''}
+      <div class="muted small">${x.last ? (({ plus, amount, desc, pending }) => `Last: ${plus ? '+' : ''}${esc(usd2(amount))} ${esc(desc)}${pending ? ' (pending)' : ''}, ${esc(dayInText(txDay(x.last, zone())))}`)(txText(x.last, 'card')) : `No charges in the last ${LOOK_BACK} days`}</div>
       ${lim ? `<div class="progress" role="img" aria-label="${Math.min(100, Math.round((owed / lim) * 100))}% of the limit used"><span style="width:${Math.min(100, Math.round((owed / lim) * 100))}%"></span></div><div class="muted small">${esc(usd(owed))} of ${esc(usd(lim))} · ${lim - owed >= 0 ? `${esc(usd(lim - owed))} left` : `${esc(usd(owed - lim))} over`}</div>` : ''}
       <span class="muted small">${esc(x.label)}${x.link?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : bankHere() && st.bankSnap ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? (free.length ? pick : '<span class="small">None of your bank\'s cards are free to pick.</span>') : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}

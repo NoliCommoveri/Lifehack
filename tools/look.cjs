@@ -67,7 +67,7 @@ function measure({ spec, masks, icons }) {
       const value = /^(INPUT|TEXTAREA)$/.test(el.tagName) ? (el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? 'ticked' : 'not ticked') : el.value || el.placeholder || '') : el.tagName === 'SELECT' ? el.selectedOptions[0]?.textContent || '' : '';
       const item = {
         i: out.length, parent, tag, cls: (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 3).join('.'),
-        label: norm(el.getAttribute('aria-label') || (el.textContent || '').slice(0, 200) || el.getAttribute('placeholder') || '').slice(0, 40),
+        label: el === document.documentElement ? 'the whole page' : el === document.body ? 'the page body' : norm(el.getAttribute('aria-label') || (el.textContent || '').slice(0, 200) || el.getAttribute('placeholder') || '').slice(0, 40),
         text: masked(el) ? '[masked]' : norm(own + (value ? ' ' + value : '')),
         icon: tag === 'svg' && el.classList.contains('ic') ? iconOf(el) : '',
         x: Math.round(r.left - base.left), y: Math.round(r.top - base.top), w: Math.round(r.width), h: Math.round(r.height),
