@@ -3,7 +3,7 @@
 // that only show information redraw when the sync brought changes. Never while she's typing in
 // a box, which a redraw would wipe (her first name in Settings), and never mid-move.
 export const LIVE_SCREENS = ['today', 'calendar', 'event', 'work', 'timeoff', 'contacts', 'contact', 'health', 'activity',
-  'birthdays', 'bible', 'desserts', 'spending', 'money', 'tithes', 'titheHistory', 'food', 'more', 'cash', 'envPage', 'balances'];
+  'birthdays', 'bible', 'desserts', 'spending', 'money', 'tithes', 'titheHistory', 'food', 'more', 'own', 'cash', 'envPage', 'balances'];
 
 export function shouldRedraw({ screen, pulled = 0, typing = false, moving = false }) {
   if (typing || moving) return false;

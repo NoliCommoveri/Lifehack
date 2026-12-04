@@ -808,7 +808,7 @@ export async function collMergePicked(from, into) {
 export const section = {
   load: loadCollection,
   screens: {
-    coll: { tab: 'more', draw: () => withMenu('My Collection', 'box', collHtml(), 'more') },
+    coll: { tab: 'more', draw: () => withMenu('My Collection', 'box', collHtml(), 'own') },
     collBucket: { tab: 'more', draw: () => withMenu(bucket()?.data.name || 'Bucket', 'box', bucketHtml(), 'coll') },
     collItem: { tab: 'more', draw: () => withMenu(st.cDraft?.id ? 'Change' : 'Add something', 'box', itemHtml(), st.cDraft?.back || 'coll') },
     collPhotos: { tab: 'more', draw: () => withMenu(items().find((x) => x.id === st.cPhotoId)?.data.name || 'Photos', 'camera', photosHtml(), st.cPhotoBack || 'coll') },

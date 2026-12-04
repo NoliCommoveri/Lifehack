@@ -154,7 +154,7 @@ const carName = () => currentCar(carIo, carCx(carIo))?.data.name || 'Car';
 export const section = {
   load: loadCars,
   screens: {
-    car: { tab: 'more', draw: () => draw(carName(), carPageHtml(carIo, carCx(carIo)), 'more') },
+    car: { tab: 'more', draw: () => draw(carName(), carPageHtml(carIo, carCx(carIo)), 'own') },
     carAbout: { tab: 'more', draw: () => draw('About this car', carAboutHtml(carIo, carCx(carIo)), 'car') },
     carEdit: { tab: 'more', draw: () => draw(st.carForm?.id ? 'Change the car' : 'Add your car', carEditHtml(carIo), st.carForm?.back === 'add' ? 'add' : st.carForm?.back || 'car') },
     carHistory: { tab: 'more', draw: () => draw('Service history', carHistoryHtml(carIo, carCx(carIo)), 'car') },

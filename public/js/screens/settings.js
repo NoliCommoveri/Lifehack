@@ -227,7 +227,7 @@ export function remindersHtml() {
 // phone can show it under Her phones.
 const MAX_PROBLEMS = 30;
 // The screen, in words the helper knows.
-const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', removeSheet: 'Removing a phone', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card', cash: 'Cash envelopes', places: 'My money places', coll: 'My Collection', collBucket: 'A bucket in My Collection', collItem: 'Adding or changing something in My Collection', collPhotos: 'Photos in My Collection', collBucketEdit: 'Changing a bucket in My Collection', collTags: 'Tags in My Collection', collPrint: 'Printing a bucket in My Collection', car: 'Car', carAbout: 'About this car', carEdit: 'Adding or changing the car', carHistory: 'Service history', carSpent: 'What the car cost', carSvc: 'Logging car service', carRem: 'A car reminder', carRemEdit: 'Adding or changing a car reminder', carBills: 'Bills for the car', placeBank: 'A bank account in My money places', placeDep: 'A paycheck account in My money places', envEdit: 'Adding or changing a cash envelope', tithes: 'Tithes', titheStart: 'Starting her tithes', titheExp: 'Adding a second tithe expense', titheHistory: 'Second tithe', tithePlan: 'Holy day plan', feastPlan: 'Feast plan', titheAmt: 'Holy day plan', catEdit: 'A Feast category', food: 'Food', gItem: 'A grocery item', gStore: 'A grocery store', gAddStore: 'Adding a store', recipe: 'A recipe', recipeList: 'Adding a recipe to the list', recipeEdit: 'Adding or changing a recipe', dessertLink: 'Linking a dessert recipe', feastShared: 'Shared Feast costs', feastSharedEdit: 'Adding or changing a shared Feast cost', feastBack: 'Marking a Feast cost paid back', feastGift: 'Something paid for her at the Feast', feastDay: 'A day of the Feast planner', feastSvcs: 'The Feast’s services', feastSvc: 'A Feast service', feastSvcTimes: 'The Feast’s service times', feastSvcPaste: 'Pasting the Feast’s speaker list', feastJournal: 'The Feast journal', feastJournalEdit: 'Writing in the Feast journal', feastPrint: 'Printing the Feast', feastGiftPay: 'Paying back something paid for her at the Feast', family: 'A family', familyEdit: 'Making or changing a family' };
+const SCREEN_WORDS = { today: 'Today', calendar: 'Calendar', add: 'Add', edit: 'Adding or changing an item', event: 'An item on the calendar', more: 'More', own: 'Things I Own', settings: 'Settings', work: 'Work', timeoff: 'Time off', ptoSetup: 'Setting up time off', ptoAdd: 'Adding time off', preset: 'A work schedule', pay: 'Pay schedule', devices: 'Phones and tablets', reminders: 'Reminders', tz: 'Time zone', contacts: 'Contacts', contact: 'A contact', contactEdit: 'Adding or changing a contact', lock: 'Lock screen', testSheet: 'Test my recovery sheet', removeSheet: 'Removing a phone', health: 'Health', reading: 'Adding a blood sugar reading', healthSetup: 'Blood sugar numbers', medEdit: 'A medicine', medPrint: 'Printing her medicine list', activity: 'Activity', herPhones: 'Her phones', money: 'Money', paycheck: 'I got paid', billPay: 'Marking a bill paid', billEdit: 'Adding or changing a bill', cardEdit: 'Adding or changing a card', cash: 'Cash envelopes', places: 'My money places', coll: 'My Collection', collBucket: 'A bucket in My Collection', collItem: 'Adding or changing something in My Collection', collPhotos: 'Photos in My Collection', collBucketEdit: 'Changing a bucket in My Collection', collTags: 'Tags in My Collection', collPrint: 'Printing a bucket in My Collection', car: 'Car', carAbout: 'About this car', carEdit: 'Adding or changing the car', carHistory: 'Service history', carSpent: 'What the car cost', carSvc: 'Logging car service', carRem: 'A car reminder', carRemEdit: 'Adding or changing a car reminder', carBills: 'Bills for the car', placeBank: 'A bank account in My money places', placeDep: 'A paycheck account in My money places', envEdit: 'Adding or changing a cash envelope', tithes: 'Tithes', titheStart: 'Starting her tithes', titheExp: 'Adding a second tithe expense', titheHistory: 'Second tithe', tithePlan: 'Holy day plan', feastPlan: 'Feast plan', titheAmt: 'Holy day plan', catEdit: 'A Feast category', food: 'Food', gItem: 'A grocery item', gStore: 'A grocery store', gAddStore: 'Adding a store', recipe: 'A recipe', recipeList: 'Adding a recipe to the list', recipeEdit: 'Adding or changing a recipe', dessertLink: 'Linking a dessert recipe', feastShared: 'Shared Feast costs', feastSharedEdit: 'Adding or changing a shared Feast cost', feastBack: 'Marking a Feast cost paid back', feastGift: 'Something paid for her at the Feast', feastDay: 'A day of the Feast planner', feastSvcs: 'The Feast’s services', feastSvc: 'A Feast service', feastSvcTimes: 'The Feast’s service times', feastSvcPaste: 'Pasting the Feast’s speaker list', feastJournal: 'The Feast journal', feastJournalEdit: 'Writing in the Feast journal', feastPrint: 'Printing the Feast', feastGiftPay: 'Paying back something paid for her at the Feast', family: 'A family', familyEdit: 'Making or changing a family' };
 export async function logProblem(message) {
   try {
     const text = String(message || 'Unknown error').replace(/\s+/g, ' ').slice(0, 140);
@@ -403,6 +403,15 @@ const carTileHtml = () => `<button class="tile t-teal" data-act="go" data-to="ca
 const buyTileHtml = () => `<button class="tile t-yellow" data-act="go" data-to="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTileLine())}</span></button>`;
 // Holy Days (H1, its own tile): the coming Feast.
 const holyTileHtml = () => `<button class="tile t-purple" data-act="go" data-to="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTile())}</span></button>`;
+// Things I Own (Jen, Dec 4): My Collection, Car and Big purchases under one tile on More.
+export function ownHtml() {
+  return `<main class="screen">
+    <div class="tiles">
+      <button class="tile t-green" data-act="go" data-to="coll">${icon('box', 34)}My Collection</button>
+      ${carTileHtml()}${buyTileHtml()}
+    </div>
+  </main>`;
+}
 export function moreHtml() {
   const tile = (to, ic, t, tint, soon) => `<button class="tile ${tint}" ${soon ? `data-act="soon" data-what="${esc(soon)}"` : `data-act="go" data-to="${to}"`}>${icon(ic, 34)}${t}</button>`;
   return `<main class="screen">
@@ -410,9 +419,8 @@ export function moreHtml() {
       ${tile('work', 'briefcase', 'Work', 't-teal')}${tile('money', 'money', 'Money', 't-green')}
       <button class="tile t-yellow" data-act="food">${icon('cart', 34)}Food</button>${tile('people', 'phone', 'People', 't-teal')}
       ${tile('tithes', 'tithe', 'Tithes', 't-green')}${tile('bible', 'book', 'Bible study', 't-purple')}
-      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}
-      ${tile('coll', 'box', 'My Collection', 't-green')}${carTileHtml()}
-      ${buyTileHtml()}${holyTileHtml()}
+      ${tile('desserts', 'cake', 'Desserts for next door', 't-purple')}${tile('own', 'home', 'Things I Own', 't-green')}
+      ${holyTileHtml()}
     </div>
     <button class="tile settingstile" data-act="go" data-to="settings">${icon('gear', 30)}Settings</button>
   </main>`;
@@ -510,6 +518,7 @@ export const section = {
   load: loadSettings,
   screens: {
     more: { tab: 'more', draw: () => withMenu('More', 'grid', moreHtml()) },
+    own: { tab: 'more', draw: () => withMenu('Things I Own', 'home', ownHtml(), 'more') },
     settings: { tab: 'more', draw: () => withMenu('Settings', 'gear', settingsHtml(), 'more') },
     pay: { tab: 'more', draw: () => withMenu('Pay schedule', 'money', payHtml(), st.firstRun ? null : 'settings') },
     reminders: { tab: 'more', draw: () => withMenu(st.helper ? 'Alerts' : 'Reminders', 'bell', remindersHtml(), st.remindBack || 'settings') },
