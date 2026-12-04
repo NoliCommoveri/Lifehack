@@ -48,6 +48,7 @@ Jen went through every screen of the prototype next to the app and picked which 
 - **Contacts:** each one folded to its name; a tap shows Call, Text, Email, Directions and her links right in the list, with **More about …** for the rest.
 - **Checks:** a check is only taken off as cleared by a bank line that looks like a check (it says check, or has no words). A $120 online transfer no longer clears her $120 check, and one cleared that way before goes back to not taken out.
 - **Card deals:** a card's special rate asks **What kind of deal is it?** (the rate until then, or **No interest if paid in full by then**) and **What does it cover?** (new purchases, a balance moved over, or both). Payoff counts the interest that comes back if a no-interest deal isn't paid in full, and Which card should I use? skips a deal that only covers moved balances.
+- **A card's page, From your bank** (version 0.63.1, Dec 4): it says when it was checked as "checked today 9:14 AM" (a day before today shows its date), and **Last:** ends with the charge's day ("Last: $12.49 Spotify, Sun 11/29/2026"), as the prototype shows. The whole prototype was checked against the app on Dec 4, light and dark, at three phone widths: every screen matches.
 - **Smaller wording:** the Health line says "the ranges printed on your reports"; Time off says "every 2 weeks on Friday".
 
 ### Phase 0 (foundations)
