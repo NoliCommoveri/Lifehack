@@ -15,6 +15,10 @@ Jen (the owner, who runs Lifehack and is Mom's only helper) has no terminal, CLI
 - **Cloudflare settings Jen must make** (creating the database, adding a secret) are written as dashboard click paths, with the exact names of menus and buttons, in the README. If Jen needs to send Claude a value (like a database ID), say exactly where on the page to find it. Claude then puts it in `wrangler.jsonc` and pushes.
 - **Before writing any instructions for Jen, check them for commands.** If a step seems to need one, find the dashboard or GitHub way, or have the Worker or a GitHub Action do it.
 
+## 1b. Never gate Jen on a helper phone (Jen, Dec 4).
+
+Jen signs in on a helper phone. Unless Jen explicitly says so, nothing may work only on Mom's phone or skip a helper's phone: no feature, record move, check, screen or button. If you think something should be limited to her phone, propose it to Jen with the reason and wait for her OK; don't build it first.
+
 ## 2. End every session with a recap for Jen.
 
 The last message of each session has two short parts, in plain words, no code or file names:
