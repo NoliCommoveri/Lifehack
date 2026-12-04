@@ -13,14 +13,16 @@
 //                           (a game's series is "Expansion of"), category (comma separated), summary,
 //                           format, rating (movies), gameKind, players, ages (games),
 //                           lent: { to: tagId | '', on: date } | null (Lent to, all three),
-//                           animated: true | false | null (movies: Animated or Live action; null when not set) }
+//                           animated: true | false | null (movies: Animated or Live action; null when not set),
+//                           Toys (Jen, Dec 4): type 'toy', toyKind, publisher (its Brand), ages, batteries
+//                           (Needs batteries, like "AA ×3") }
 //                           format is the version she has: DVD or Blu-ray for a movie, Hardcover or Paperback
 //                           for a book, the console for a video game (Jen, Dec 2: copies).
 //   'collection_tags'     { name, kind: 'person' | 'plain', personId?, contactId?, mergedInto? }
 //                         personId: a name tag for someone in People (People P2, Jen, Dec 4); contactId: a
 //                         doctor's or business's, or (from before) a Person contact's, moved to personId on her phone
-//   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game', tags: [tagId], notDoneOnly, hideGiven, color, order }
-//                         A Books, Movies or Games bucket shows every item of that type, and anything with its tags.
+//   'collection_buckets'  { name, kind: 'plain' | 'kit' | 'book' | 'movie' | 'game' | 'toy', tags: [tagId], notDoneOnly, hideGiven, color, order }
+//                         A Books, Movies, Games or Toys bucket shows every item of that type, and anything with its tags.
 // Items point at tags; a bucket is a saved search of tags (any of them), so one item shows in every
 // bucket it fits and changing it once changes it everywhere. A merged tag is kept as a pointer, so
 // an item another phone saved with the old tag still counts under the new one.
@@ -40,12 +42,15 @@ export const TYPE_BUCKETS = [
   { id: 'cbucket-books', data: { name: 'Books', kind: 'book', tags: ['ctag-book'], notDoneOnly: false, hideGiven: false, color: 't-yellow' } },
   { id: 'cbucket-movies', data: { name: 'Movies', kind: 'movie', tags: [], notDoneOnly: false, hideGiven: false, color: 't-teal' } },
   { id: 'cbucket-games', data: { name: 'Games', kind: 'game', tags: [], notDoneOnly: false, hideGiven: false, color: 't-green' } },
+  // Toys (Jen, Dec 4): added once too, a Toys bucket she made becomes the Toys kind.
+  { id: 'cbucket-toys', data: { name: 'Toys', kind: 'toy', tags: ['ctag-toy'], notDoneOnly: false, hideGiven: false, color: 't-purple' } },
 ];
 // What adding them changes: [{ id, data }] to save (new buckets, or her Books bucket turned into the Books kind).
-export function typeBucketChanges(buckets, liveTagIds) {
+// kinds: only these (Toys came later, so a bucket she deleted isn't added back).
+export function typeBucketChanges(buckets, liveTagIds, kinds = ITEM_KINDS) {
   const out = [];
   let order = buckets.length;
-  for (const t of TYPE_BUCKETS) {
+  for (const t of TYPE_BUCKETS.filter((x) => kinds.includes(x.data.kind))) {
     if (buckets.some((b) => b.id === t.id || b.data.kind === t.data.kind)) continue;
     const same = buckets.find((b) => b.data.kind === 'plain' && plain(b.data.name) === plain(t.data.name));
     if (same) { out.push({ id: same.id, data: { ...same.data, kind: t.data.kind } }); continue; }
@@ -62,8 +67,11 @@ export const STARTING_BUCKETS = [
 // details, which Claude's import or the book lookup fill in (Jen: "she probably won't know").
 // The same kind of detail is on the same line for all three: Publisher / Studio / Publisher,
 // Pages / Running time / Play time.
-export const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'], ['', 'Something else']];
-export const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games']];
+export const ITEM_KINDS = ['book', 'movie', 'game', 'toy'];
+export const ITEM_TYPES = [['book', 'Book'], ['movie', 'Movie'], ['game', 'Game'], ['toy', 'Toy'], ['', 'Something else']];
+export const BUCKET_KINDS = [['plain', 'Plain'], ['kit', 'Kit'], ['book', 'Books'], ['movie', 'Movies'], ['game', 'Games'], ['toy', 'Toys']];
+// Toys (Jen, Dec 4): what kind of toy.
+export const TOY_KINDS = ['Plush', 'Building set', 'Doll', 'Action figure', 'Vehicle', 'Puzzle', 'Arts & crafts', 'Outdoor', 'Electronic', 'Baby/toddler', 'Other'];
 export const FORMATS = ['DVD', 'Blu-ray', '4K', 'VHS'];
 export const RATINGS = ['G', 'PG', 'PG-13', 'R', 'Not rated'];
 export const BOOK_FORMATS = ['Hardcover', 'Paperback', 'Board book', 'Audiobook'];
@@ -83,15 +91,17 @@ export const TYPE_WORDS = {
   book: { name: 'Title', maker: 'Author', photo: 'Cover', category: 'Category', company: 'Publisher', length: 'Pages', series: 'Series', volume: 'Volume', code: 'ISBN', example: 'For example Wonder' },
   movie: { name: 'Title', maker: 'Director', photo: 'Cover', category: 'Genre', company: 'Studio', length: 'Running time (minutes)', series: 'Series', volume: 'Number', code: 'Barcode', example: 'For example The Princess Bride' },
   game: { name: 'Title', maker: 'Designer', photo: 'Box photo', category: 'Category', company: 'Publisher', length: 'Play time (minutes)', series: 'Expansion of', volume: '', code: 'Barcode', example: 'For example Ticket to Ride' },
+  toy: { name: 'Name', maker: '', photo: 'Photo', category: '', company: 'Brand', length: '', series: '', volume: '', code: 'Barcode', example: 'For example Raptor Roar' },
 };
 // An item's type: its own, or Book for one saved by its ISBN before types existed.
-export const itemType = (d) => (['book', 'movie', 'game'].includes(d?.type) ? d.type : d?.isbn ? 'book' : '');
+export const itemType = (d) => (ITEM_KINDS.includes(d?.type) ? d.type : d?.isbn ? 'book' : '');
 // The short line under a typed item's name: "R. J. Palacio · 2012", "DVD · 1987", "Board · 2–5 players".
 export function detailLine(d) {
   const t = itemType(d);
   if (t === 'book') return [d.author, d.year].filter(Boolean).join(' · ');
   if (t === 'movie') return [d.animated === true ? 'Animated' : '', d.format, d.year].filter(Boolean).join(' · ');
   // A video game says its console ("Video game · Wii") (Jen, Dec 2).
+  if (t === 'toy') return [d.toyKind, d.ages ? `Ages ${d.ages}` : ''].filter(Boolean).join(' · ');
   if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
@@ -193,16 +203,69 @@ export function gameFilter(list, { kind = '', console = '' } = {}) {
 }
 // A bucket's list after the filters she picked: f = { anim, gameKind, console }. The print page
 // uses it too, so it prints what she's looking at.
-export function bucketFilter(list, bucketKind, f = {}) {
+export function bucketFilter(list, bucketKind, f = {}, tags = []) {
   if (bucketKind === 'movie') return animatedFilter(list, f.anim || '');
   if (bucketKind === 'game') return gameFilter(list, { kind: f.gameKind || '', console: f.console || '' });
+  if (bucketKind === 'toy') return toyFilter(list, tags, f.toy || {});
   return list;
 }
-// Those filters in words, for the print page's heading: "Animated", "Video game · PS2".
-export function filterWords(bucketKind, f = {}) {
+// Those filters in words, for the print page's heading: "Animated", "Video game · PS2",
+// "For Emma · Building set · Christmas 2026 · Not given yet". nameOf: a tag's name.
+export function filterWords(bucketKind, f = {}, nameOf = (x) => x) {
   if (bucketKind === 'movie') return f.anim === 'yes' ? ['Animated'] : f.anim === 'no' ? ['Live action'] : [];
   if (bucketKind === 'game' && f.gameKind) return [f.gameKind, f.gameKind === 'Video game' && f.console ? shortConsole(f.console) : ''].filter(Boolean);
+  if (bucketKind === 'toy') { const t = f.toy || {}; return [t.who ? `For ${nameOf(t.who)}` : '', t.kind || '', t.tag ? nameOf(t.tag) : '', t.notGiven ? 'Not given yet' : ''].filter(Boolean); }
   return [];
+}
+
+// Toys (Jen, Dec 4): For who, What kind, a tag (her occasions, like Christmas 2026, are tags) and
+// Not given yet; sorted Newest bought, A to Z, For who or Price. toy: { who, kind, tag, notGiven, sort }.
+export const TOY_SORTS = [['new', 'Newest bought'], ['az', 'A to Z'], ['who', 'For who'], ['price', 'Price']];
+const isToy = (i) => itemType(i.data) === 'toy';
+// What the toys in a list offer to filter by. Who: the people they're for. Tags: the tags on them,
+// leaving out name tags (For who has those) and the bucket's own (every toy would have it).
+// { who: [tagId], kinds: [kind], tags: [tagId] }, each A to Z. nameOf: a tag's name.
+export function toyChoices(list, tags = [], { skip = [], nameOf = (x) => x } = {}) {
+  const toys = list.filter(isToy), byName = (a, b) => String(nameOf(a)).localeCompare(String(nameOf(b)));
+  const live = new Map(tags.map((t) => [t.id, t])), skipped = new Set(skip.map((x) => tagRoot(tags, x)));
+  const who = [...new Set(toys.map((i) => (i.data.forWho ? tagRoot(tags, i.data.forWho) : '')).filter((x) => x && live.has(x)))].sort(byName);
+  const kinds = TOY_KINDS.filter((k) => toys.some((i) => i.data.toyKind === k)).sort((a, b) => a.localeCompare(b));
+  const tg = [...new Set(toys.flatMap((i) => itemTagIds(i, tags)))].filter((x) => live.get(x)?.data.kind !== 'person' && !skipped.has(x)).sort(byName);
+  return { who, kinds, tags: tg };
+}
+export function toyFilter(list, tags = [], { who = '', kind = '', tag = '', notGiven = false } = {}) {
+  if (!who && !kind && !tag && !notGiven) return list;
+  return list.filter((i) => isToy(i) && (!who || (i.data.forWho && tagRoot(tags, i.data.forWho) === who)) && (!kind || i.data.toyKind === kind)
+    && (!tag || itemTagIds(i, tags).includes(tag)) && !(notGiven && i.data.given));
+}
+// A list in the order she picked: Newest bought (the start), A to Z, For who (then A to Z) or
+// Price (highest first, no price last).
+export function toySort(list, sort = 'new', nameOf = (x) => x) {
+  const az = (a, b) => a.data.name.localeCompare(b.data.name);
+  if (sort === 'az') return byName(list);
+  if (sort === 'who') return [...list].sort((a, b) => (a.data.forWho ? 0 : 1) - (b.data.forWho ? 0 : 1) || String(a.data.forWho ? nameOf(a.data.forWho) : '').localeCompare(String(b.data.forWho ? nameOf(b.data.forWho) : '')) || az(a, b));
+  if (sort === 'price') return [...list].sort((a, b) => (b.data.price ?? -1) - (a.data.price ?? -1) || az(a, b));
+  return newestFirst(list);
+}
+// The toys she has from before Toys (Jen, Dec 4: "yes convert existing toys"): everything tagged
+// Toy that isn't a book, movie or game yet becomes a toy. [{ id, data }] to save.
+export function toyChanges(items, tags) {
+  const toyTags = new Set(tags.filter((t) => !t.data.mergedInto && (t.id === 'ctag-toy' || ['toy', 'toys'].includes(plain(t.data.name)))).map((t) => t.id));
+  if (!toyTags.size) return [];
+  return items.filter((i) => !itemType(i.data) && (i.data.tags || []).some((x) => toyTags.has(tagRoot(tags, x)))).map((i) => ({ id: i.id, data: { ...i.data, type: 'toy' } }));
+}
+
+// Show in (Jen, Dec 4): her buckets as chips on the item form. A tap puts it in that bucket (a
+// Books, Movies, Games or Toys bucket makes it that type; any other gives it the bucket's first
+// tag), or takes it out (the type and the bucket's tags come off). The new { type, tags }.
+export function showIn(d, bucket, tags, on) {
+  const typed = ITEM_KINDS.includes(bucket.data.kind), own = new Set(bucket.data.tags.map((x) => tagRoot(tags, x)));
+  if (on) {
+    if (typed) return { type: bucket.data.kind, tags: [...d.tags] };
+    const has = d.tags.some((x) => own.has(tagRoot(tags, x)));
+    return { type: d.type || '', tags: has || !bucket.data.tags.length ? [...d.tags] : [...d.tags, bucket.data.tags[0]] };
+  }
+  return { type: typed && itemType(d) === bucket.data.kind ? '' : d.type || '', tags: d.tags.filter((x) => !own.has(tagRoot(tags, x))) };
 }
 
 // ---- tags ----
@@ -276,7 +339,7 @@ export function dropTag(items, buckets, tags, id) {
 // ---- buckets ----
 export const sortBuckets = (list) => [...list].sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0) || a.data.name.localeCompare(b.data.name));
 export function inBucket(item, bucket, tags) {
-  if (['book', 'movie', 'game'].includes(bucket.data.kind) && itemType(item.data) === bucket.data.kind) return true;
+  if (ITEM_KINDS.includes(bucket.data.kind) && itemType(item.data) === bucket.data.kind) return true;
   const mine = new Set(itemTagIds(item, tags));
   return bucket.data.tags.some((id) => mine.has(tagRoot(tags, id)));
 }
@@ -296,7 +359,7 @@ export function cleanBucket(d, others = []) {
   if (!name) return { error: 'Type a name for the bucket first, like Book Nooks.' };
   if (others.some((o) => o.data.name.toLowerCase() === name.toLowerCase())) return { error: `You already have ${name}.` };
   const tags = [...new Set(d.tags || [])];
-  const kind = BUCKET_KINDS.some(([k]) => k === d.kind) ? d.kind : 'plain', typed = ['book', 'movie', 'game'].includes(kind);
+  const kind = BUCKET_KINDS.some(([k]) => k === d.kind) ? d.kind : 'plain', typed = ITEM_KINDS.includes(kind);
   if (!tags.length && !typed) return { error: 'Pick at least one tag. The bucket shows everything with any of its tags.' };
   return { data: { name, kind, tags, notDoneOnly: d.kind === 'kit' && !!d.notDoneOnly, hideGiven: !!d.hideGiven, color: COLORS.includes(d.color) ? d.color : COLORS[0], order: Number.isFinite(Number(d.order)) ? Number(d.order) : 0 } };
 }
@@ -340,7 +403,7 @@ export function alreadyHave(items, cand, exceptId = null) {
 // ---- an item ----
 export function emptyItem(today, tags = []) {
   return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
-    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null, animated: null };
+    type: '', publisher: '', minutes: '', series: '', volume: '', category: '', summary: '', format: '', rating: '', gameKind: '', players: '', ages: '', lent: null, animated: null, toyKind: '', batteries: '' };
 }
 const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 const fileOf = (f) => (f?.id ? { id: String(f.id), kind: f.kind === 'pdf' ? 'pdf' : 'photo' } : null);
@@ -368,7 +431,7 @@ export function cleanCollItem(d, today) {
     if (on > today) return { error: 'The day she lent it can’t be after today.' };
     lent = { to: String(d.lent.to || ''), on };
   }
-  const type = ['book', 'movie', 'game'].includes(d.type) ? d.type : '';
+  const type = ITEM_KINDS.includes(d.type) ? d.type : '';
   const txt = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
   const pick = (v, list) => (list.includes(v) ? v : '');
   const vg = type === 'game' ? videoGame(d) : null;
@@ -386,8 +449,9 @@ export function cleanCollItem(d, today) {
       type, publisher: txt(d.publisher, 80), minutes: num(d.minutes, 6000), series: txt(d.series, 80), volume: txt(d.volume, 10),
       category: txt(d.category, 120), summary: String(d.summary || '').trim().slice(0, 1500), format,
       rating: type === 'movie' ? pick(d.rating, RATINGS) : '', gameKind: type === 'game' ? pick(d.gameKind, GAME_KINDS) : '',
-      players: type === 'game' ? txt(d.players, 12) : '', ages: type === 'game' ? txt(d.ages, 8) : '', lent,
+      players: type === 'game' ? txt(d.players, 12) : '', ages: ['game', 'toy'].includes(type) ? txt(d.ages, 8) : '', lent,
       animated: type === 'movie' && typeof d.animated === 'boolean' ? d.animated : null,
+      toyKind: type === 'toy' ? pick(d.toyKind, TOY_KINDS) : '', batteries: type === 'toy' ? txt(d.batteries, 20) : '',
     },
   };
 }
@@ -556,7 +620,7 @@ export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today
 // A remake (the same title, another year) is never hers already. One on her Wish list is marked
 // and stays ticked; Add moves it into her collection, bought today (importFound).
 // { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
-const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated'];
+const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated', 'toyKind', 'batteries'];
 // alreadyHave for many candidates at once (Add many at once, a shelf of 800, Jen, Dec 2): the same
 // answers in the same order, with each name worked out once and looked up by its length, so a
 // whole list is checked in a moment instead of freezing her phone.
@@ -637,7 +701,7 @@ export function importChanges(have, list, mode = 'fill') {
   return { data: out, fields };
 }
 // The words for those details on the checked list: "Rating, Running time and 2 more".
-const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
+const FIELD_WORDS = { year: 'Year', rating: 'Rating', pages: 'Pages', series: 'Series', volume: 'Number', summary: 'Summary', format: 'Format', players: 'Players', ages: 'Ages', gameKind: 'Kind', toyKind: 'Kind', batteries: 'Needs batteries', isbn: 'ISBN', barcode: 'Barcode', animated: 'Animated', note: 'Note' };
 export function changeWords(d, fields) {
   const t = itemType(d), w = TYPE_WORDS[t] || {};
   const word = (k) => ({ author: w.maker || 'Author', publisher: w.company || 'Publisher', category: w.category || 'Category', minutes: t === 'game' ? 'Play time' : 'Running time', format: t === 'game' ? 'Console' : 'Format' })[k] || FIELD_WORDS[k] || k;

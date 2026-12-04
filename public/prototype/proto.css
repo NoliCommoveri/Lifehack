@@ -12,7 +12,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .progress { height: 0.8rem; border-radius: 0.4rem; background: var(--tint-green); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--accent); border-radius: 0.4rem; }
 .progress.over span { background: var(--amber); }
-.typetiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 .typetiles .tile { min-height: 5.6rem; border: 2px solid transparent; }
 .step { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
 .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }

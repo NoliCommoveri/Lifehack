@@ -46,7 +46,7 @@ test('Books, Movies and Games buckets show every item of their type, plus their 
   // Added once: her own "Books" bucket becomes the Books kind; Movies and Games are new.
   const mine = [{ id: 'old', data: { name: 'Books', kind: 'plain', tags: ['ctag-book'], order: 0 } }];
   const ch = c.typeBucketChanges(mine, ['ctag-book']);
-  assert.deepEqual(ch.map((x) => [x.id, x.data.kind]), [['old', 'book'], ['cbucket-movies', 'movie'], ['cbucket-games', 'game']]);
+  assert.deepEqual(ch.map((x) => [x.id, x.data.kind]), [['old', 'book'], ['cbucket-movies', 'movie'], ['cbucket-games', 'game'], ['cbucket-toys', 'toy']]);
   assert.deepEqual(c.typeBucketChanges([...mine.map((b) => ({ ...b, data: { ...b.data, kind: 'book' } })), ...ch.slice(1)], ['ctag-book']), []);
 });
 

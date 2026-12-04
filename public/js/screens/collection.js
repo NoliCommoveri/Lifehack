@@ -18,7 +18,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvShowInHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -67,6 +67,7 @@ async function start() {
     render();
   }
   await addTypeBuckets();
+  await addToys();
 }
 
 // Books, Movies and Games (Jen, Dec 2): their buckets, once, on a phone that can make changes.
@@ -78,6 +79,18 @@ async function addTypeBuckets() {
   for (const x of c.typeBucketChanges(buckets(), c.liveTags(tags()).map((t) => t.id))) st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, x.data);
   st.settings.collectionTypes = true; await store.saveSettings(st.settings);
   if (st.screen === 'coll') render();
+}
+// Toys (Jen, Dec 4): the Toys bucket once, and everything she'd tagged Toy becomes a toy.
+let toysRunning = false;
+async function addToys() {
+  if (toysRunning || !canEdit() || !st.settings || st.settings.collectionToys) return;
+  toysRunning = true;
+  try {
+    for (const x of c.typeBucketChanges(buckets(), c.liveTags(tags()).map((t) => t.id), ['toy'])) st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, x.data);
+    for (const x of c.toyChanges(items(), tags())) st.cItems = await saveRec('collection', items(), x.id, x.data);
+    st.settings.collectionToys = true; await store.saveSettings(st.settings);
+  } finally { toysRunning = false; }
+  if (['coll', 'collBucket'].includes(st.screen)) render();
 }
 
 // ---------- the screens ----------
@@ -145,7 +158,9 @@ const snapPool = () => { const s = st.cSnap, bk = buckets().find((x) => x.id ===
 const snapBack = () => (st.cSnap?.from === 'covers' ? ['collCovers', 'Back to Find covers'] : ['collBucket', `Back to ${buckets().find((x) => x.id === st.cSnap?.from)?.data.name || 'the bucket'}`]);
 export const snapHtml = () => { const [back, backWords] = snapBack(); return cvSnapHtml(snapPool(), st.cSnap, { back, backWords, canEdit: canEdit() }); };
 // A to Z with letters and Jump to, copies on one row, and Animated or Live action on Movies (Jen, Dec 2).
-const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: v.b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
+const bucketListHtml = (v) => (v.list.length ? cvListHtml(v.list, (r, cp) => row(r, 'collBucket', cp), { search: !!v.q, empty: 'Nothing here is marked that way.', anim: v.b.data.kind === 'movie' ? { now: st.cAnim || '' } : null, game: v.b.data.kind === 'game' ? { kind: st.cGameKind || '', console: st.cConsole || '' } : null, toy: v.b.data.kind === 'toy' ? toyNow(v.b) : null }) : `<p class="muted" style="margin:0">${v.q ? 'Nothing in this bucket matches.' : v.notDone && v.all.length ? 'Every one is done.' : 'Nothing here yet.'}</p>`);
+// A Toys bucket's filters and order now (Jen, Dec 4).
+const toyNow = (b) => ({ ...(st.cToy || {}), tags: tags(), skip: b.data.tags, nameOf: tagLabel });
 export const bucketListNow = () => { const b = bucket(); return b ? bucketListHtml(bucketView(b)) : ''; };
 
 // Add or change an item.
@@ -162,6 +177,7 @@ export function itemHtml() {
     <div class="chips"><button class="chip" data-act="cWishSet" data-v="" aria-pressed="${!wish}">I bought it</button><button class="chip" data-act="cWishSet" data-v="1" aria-pressed="${wish}">On my Wish list</button></div>
     ${cvTypeHtml(d)}
     <label class="stack"><span class="label">${cvNameLabel(d)}</span><input class="input" data-itf="name" value="${esc(d.name)}" placeholder="${cvNameExample(d)}" autocomplete="off" maxlength="${c.MAX_NAME}"></label>
+    ${cvShowInHtml(d, buckets(), tags())}
     ${d.lookup === 'pending' ? `<section class="card note stack"><span>Saved by its number (${esc(d.isbn)}). The title fills in by itself when there's a signal.</span><button class="btn2" data-act="cLookNow">Look it up now</button></section>` : ''}
     ${!c.itemType(d) && (d.author || d.year || d.pages) ? `<p class="muted" style="margin:0">${esc([d.author, d.year, d.pages ? `${d.pages} pages` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     ${cvBasicsHtml(d, c.pastCategories(items(), c.itemType(d)))}
@@ -235,7 +251,7 @@ export function bucketEditHtml() {
       ${d.kind === 'kit' ? `<label class="row check"><input type="checkbox" data-act="cbNotDone" ${d.notDoneOnly ? 'checked' : ''}> <span>Show only the ones not done yet</span></label>` : ''}
       <label class="row check"><input type="checkbox" data-act="cbHideGiven" ${d.hideGiven ? 'checked' : ''}> <span>Hide the ones given away</span></label>
       <span class="muted small">Searching everything still finds them.</span></section>
-    <section class="card stack"><p class="label" style="margin:0">${['book', 'movie', 'game'].includes(d.kind) ? 'Also shows everything tagged (optional)' : 'Shows everything tagged'}</p><div class="chips">${live.map((t) => `<button class="chip" data-act="cbTag" data-id="${esc(t.id)}" aria-pressed="${d.tags.includes(t.id)}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>${newTagHtml('bucket')}</section>
+    <section class="card stack"><p class="label" style="margin:0">${c.ITEM_KINDS.includes(d.kind) ? 'Also shows everything tagged (optional)' : 'Shows everything tagged'}</p><div class="chips">${live.map((t) => `<button class="chip" data-act="cbTag" data-id="${esc(t.id)}" aria-pressed="${d.tags.includes(t.id)}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>${newTagHtml('bucket')}</section>
     <section class="card stack"><p class="label" style="margin:0">Color</p><div class="chips">${c.COLORS.map((k) => `<button class="chip ${k}" style="min-width:3.2rem" data-act="cbColor" data-v="${k}" aria-pressed="${d.color === k}" aria-label="${k.slice(2)}">${d.color === k ? icon('check', 20) : ''}</button>`).join('')}</div></section>
     ${d.id ? '<div class="row"><button class="btn2" data-act="cbMove" data-v="-1">Move earlier</button><button class="btn2" data-act="cbMove" data-v="1">Move later</button></div>' : ''}
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
@@ -262,13 +278,13 @@ export function printHtml() {
   const b = bucket();
   if (!b) return '<main class="screen"><button class="btn2" data-act="go" data-to="coll">Back</button></main>';
   // What she's looking at: Not done yet, her search, and the Movies or Games filters (Jen, Dec 2).
-  const v = bucketView(b), f = { anim: st.cAnim, gameKind: st.cGameKind, console: st.cConsole };
-  v.list = c.bucketFilter(v.list, b.data.kind, f);
-  const head = [b.data.name, v.notDone ? 'Not done yet' : '', ...c.filterWords(b.data.kind, f), v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
+  const v = bucketView(b), f = { anim: st.cAnim, gameKind: st.cGameKind, console: st.cConsole, toy: st.cToy || {} };
+  v.list = c.bucketFilter(v.list, b.data.kind, f, tags());
+  const head = [b.data.name, v.notDone ? 'Not done yet' : '', ...c.filterWords(b.data.kind, f, tagLabel), v.q ? `“${v.q}”` : '', v.list.length === v.all.length ? `${v.all.length} thing${v.all.length === 1 ? '' : 's'}` : `${v.list.length} of ${v.all.length}`].filter(Boolean).join(' · ');
   return `<main class="screen">
     <div class="noprint stack"><button class="btn main" data-act="print">Print or save as PDF</button><p class="small muted">Your phone's print screen can also save it as a PDF to keep or send.</p></div>
     <section class="card stack cprint"><h2 style="margin:0">${esc(head)}</h2><div class="muted">Printed ${esc(longDate(today()))}</div>
-      ${c.groupCopies(v.q ? v.list : c.byName(v.list)).map((g) => printRow(g.item, g.copies)).join('') || '<p class="muted">Nothing to print.</p>'}
+      ${c.groupCopies(v.q ? v.list : b.data.kind === 'toy' ? c.toySort(v.list, st.cToy?.sort, tagLabel) : c.byName(v.list)).map((g) => printRow(g.item, g.copies)).join('') || '<p class="muted">Nothing to print.</p>'}
       <p class="small muted" style="margin:0">From Lifehack.</p></section>
     <button class="btn2 noprint" data-act="go" data-to="collBucket">Back</button></main>`;
 }
@@ -473,11 +489,13 @@ async function dropUnsaved(d) {
 export async function collAction(act, b) {
   const d = b.dataset;
   switch (act) {
-    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; set({ screen: 'collBucket', msg: '' }); return true;
+    case 'cBucket': st.cBucketId = d.id; st.cbSearch = ''; st.cNotDone = false; st.cAnim = ''; st.cToy = {}; set({ screen: 'collBucket', msg: '' }); return true;
     case 'cAnimShow': st.cAnim = d.v || ''; render(); return true;
     // Games: What kind?, then Which console? for video games (Jen, Dec 2).
     case 'cGameShow': st.cGameKind = d.v || ''; st.cConsole = ''; render(); return true;
     case 'cConsoleShow': st.cConsole = d.v || ''; render(); return true;
+    // Toys: Sort by, For who, What kind, Tag, Not given yet (Jen, Dec 4).
+    case 'cToyShow': st.cToy = { ...(st.cToy || {}), [d.k]: d.k === 'notGiven' ? !!d.v : d.v || '' }; render(); return true;
     case 'cJump': cvJump(d.v); return true;
     case 'cCopy': {
       keepItem();
@@ -491,15 +509,15 @@ export async function collAction(act, b) {
     case 'cGoTags': st.cTagOpen = null; st.cTagNew = null; set({ screen: 'collTags', msg: '' }); return true;
     case 'cNew': {
       const bk = d.bucket ? buckets().find((x) => x.id === d.bucket) : null;
-      st.cDraft = { ...c.emptyItem(today(), bk ? bk.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : bk ? 'collBucket' : 'coll', added: [], wish: !!d.wish, type: ['book', 'movie', 'game'].includes(bk?.data.kind) ? bk.data.kind : '' };
-      st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
+      st.cDraft = { ...c.emptyItem(today(), bk ? bk.data.tags : []), id: null, name: d.name || '', back: d.wish ? 'collWish' : bk ? 'collBucket' : 'coll', added: [], wish: !!d.wish, type: c.ITEM_KINDS.includes(bk?.data.kind) ? bk.data.kind : '' };
+      st.cDup = null; st.cMore = bk?.data.kind === 'toy'; st.cDetails = false; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
     }
     case 'cOpen': {
       const r = items().find((x) => x.id === d.id);
       if (!r) return true;
       st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll', added: [] };
       if (c.itemType(r.data) === 'game') Object.assign(st.cDraft, c.videoGame(r.data) || {});
-      st.cDup = null; st.cMore = !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null;
+      st.cDup = null; st.cMore = c.itemType(r.data) === 'toy' || !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null;
       set({ screen: 'collItem', msg: '' });
       loadPics([r.data.photos?.finished, r.data.photos?.box]).catch(() => {});
       return true;
@@ -527,7 +545,18 @@ export async function collAction(act, b) {
     case 'cDone': keepItem(); st.cDraft.done = d.v ? (st.cDraft.done || today()) : ''; render(); return true;
     case 'cMore': keepItem(); st.cMore = !st.cMore; render(); return true;
     // Books, Movies and Games (Jen, Dec 2)
-    case 'cType': keepItem(); st.cDraft.type = d.v; render(); return true;
+    case 'cType': keepItem(); st.cDraft.type = d.v; if (d.v === 'toy') st.cMore = true; render(); return true;
+    // Show in (Jen, Dec 4): put it in a bucket, or take it out. A toy opens For, Price, Note.
+    case 'cShowIn': {
+      keepItem();
+      const bk = buckets().find((x) => x.id === d.id), x = st.cDraft;
+      if (!bk) return true;
+      const on = !c.inBucket({ data: { ...x, wish: false } }, bk, tags());
+      Object.assign(x, c.showIn(x, bk, tags(), on));
+      if (on && x.type === 'toy') st.cMore = true;
+      render(); return true;
+    }
+    case 'cToyKind': keepItem(); st.cDraft.toyKind = st.cDraft.toyKind === d.v ? '' : d.v; render(); return true;
     case 'cCat': keepItem(); st.cDraft.category = c.toggleCategory(st.cDraft.category, d.v); render(); return true;
     case 'cFormat': keepItem(); st.cDraft.format = st.cDraft.format === d.v ? '' : d.v; render(); return true;
     case 'cGameKind': keepItem(); st.cDraft.gameKind = st.cDraft.gameKind === d.v ? '' : d.v; render(); return true;
