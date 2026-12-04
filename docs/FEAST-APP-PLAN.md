@@ -1,0 +1,272 @@
+# Feast Planner: a standalone app for families (plan, Dec 4)
+
+Jen's ask (Dec 4): "A whole standalone feast planner app that families could use to function like a shared calendar app but preloaded with feast info. The feast page we built is like a starting point. But this would be multi user. It would allow individuals to track their second tithe wallets, join a family for shared scheduling, and invite friends in other families to join them for activities. We would preload it with speaking schedules, housing, restaurant, and activities from various sites. No cost, encrypted data, easy magic link or 'input this code' for signups and family joins. Write me up a plan document to take to another repo. And plan to let us easily integrate into mom's app for relevant info so she doesn't have to type twice."
+
+**Status: plan only. Nothing is built. It lives in Lifehack's docs for now; copy this file into the new repo as its first commit (GitHub's website: the new repo → Add file → Create new file → paste).** "Feast Planner" is a working name (question 1 in part 11).
+
+How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's built; part 8 is how it joins up with Mom's app; parts 9 and 10 are the order of sessions; part 11 is the questions Jen answers before session 1.
+
+---
+
+## 1. What people can do
+
+**Sign up and get in (no passwords).**
+- Type your email, get a link, tap it, you're in. Or, if the email is slow or you'd rather not wait, type the 6-digit code from the same email.
+- Then your fingerprint (a passkey) unlocks the app on that phone from then on.
+- A second phone or a tablet: on the first phone tap **Add a phone**, and type the 8-character code it shows on the new one (or scan the QR).
+- A printable **recovery sheet**, as in Lifehack, for when every phone is lost.
+
+**Families.**
+- **Start a family** ("The Carsons") or **Join a family** with a code the family's organizer reads out or texts (or a link that opens the app with the code filled in).
+- A family holds its members: people with their own accounts, and people without one (kids, a grandparent who won't use a phone), each just a name and kid or adult, as Lifehack's Families do.
+- Everyone in the family sees and changes the family's plans. Each person's own things (wallet, journal, private plans) stay theirs.
+- Leave a family, or (for its organizer) remove someone; the family's key changes so they can't read what comes after.
+
+**The Feast, preloaded.**
+- Pick your **Feast site** for the year from the list. The site's dates, hall, service times and (once posted) the **speaker schedule** are already there.
+- **Where to stay**: the site's hotel list (with any group rate and the booking link), plus other lodging nearby. Tap one to make it your stay; add your check-in, check-out and confirmation.
+- **Places to eat** and **Things to do** near the hall, with what others thought, kid and adult prices where known, and clean-food notes ("has turkey bacon", "shellfish on most of the menu"). Save the ones you like to your list; add your own.
+
+**The shared calendar (the planner).**
+- Each day of the trip, travel days too: **Breakfast, Lunch, Dinner, Services, Church activity, Other**, as Lifehack's planner has them. Pick from the site's places and activities instead of typing.
+- Each item is **Just me**, **My family**, or **Invited** (with friends from other families).
+- Services show the speaker from the site's schedule; a change to the schedule shows up for everyone.
+- Print a day or the whole trip.
+
+**Invite friends in other families.**
+- On any plan, **Invite**: pick friends you've connected with, or send a link or code.
+- They answer **Going**, **Maybe** or **Can't**, with how many adults and kids, so the plan shows "About $140 for 3 families (6 adults, 7 kids)".
+- Chat-free on purpose: one short note per plan, no message threads (it's a planner, not a group chat).
+- **Friends going** to your site (and other sites) show on the Feast page, once both sides agree to be friends.
+
+**Second tithe wallet (each person's own).**
+- Your balance, what you put in from each paycheck, and what you've spent, by Feast category (Lodging, Food, Travel, Entertainment, Gifts, Other, plus your own).
+- **Log Feast expense** from any plan or place, with a receipt photo.
+- **Shared costs**: "I paid dinner for all three families": split even, by people (kids at half), or by amounts; who still owes, paybacks, I'll cover it, and what someone paid for you. The same rules Lifehack has.
+- Nobody else sees your wallet, not even your family, unless you choose **Share my Feast budget with my family** (totals only).
+- It never polices anyone: going over says so and saves anyway (Lifehack's rule).
+
+**Works with no signal.** The whole app is kept on the phone, as Lifehack is. Changes sync when signal comes back.
+
+---
+
+## 2. Who sees what
+
+| Thing | Who can read it | Encrypted so the server can't? |
+|---|---|---|
+| Feast sites, dates, halls, service times, speaker schedules, hotel lists, places, activities, reviews | Anyone (it's public info) | No: it's the shared catalog |
+| Your wallet, expenses, receipts, journal, Just-me plans | You (all your phones) | Yes, your own key |
+| Family plans, members, stays, saved places, shared costs within the family | Your family's members | Yes, the family key |
+| An invited plan | Everyone invited | Yes, that plan's own key |
+| Your email | The server, to send sign-in links | Kept for sign-in only; never shown to anyone |
+| Your display name and family name | Families and friends you've joined | Yes (inside the family or friend record) |
+
+What the server can always see: that an account exists, its email, which accounts are in which family and invited to which plans (it has to, to pass keys along), sizes and times. Not names, places, plans, money or notes.
+
+---
+
+## 3. What it never does
+
+- No ads, no selling data, no tracking, no fees for users.
+- Never asks anyone to type a password.
+- No accounts for kids. A kid is a name in a family, entered by an adult.
+- Never decides what anyone owes in tithes.
+- Never shows one family's plans to another unless they were invited.
+
+---
+
+## 4. How it's built (same as Lifehack, on purpose)
+
+Everything Jen already knows how to run, so there's nothing new to learn:
+
+- **One Cloudflare Worker** serves the app and the API from one address (like `feast.immotus.app`). Deploys happen when Jen merges a pull request on GitHub.
+- **D1** database for accounts, families, encrypted records and the catalog. **R2** for receipt photos (encrypted) and catalog pictures.
+- **No build step** app: plain HTML, CSS and JavaScript modules, a service worker for offline, installable to the home screen.
+- **Migrations apply themselves** (Lifehack's `worker/src/gate.js` pattern, copied over), and **`/ops`** with the `OPS_TOKEN` secret shows migrations, health and counts.
+- **A clickable prototype first**, in the new repo's `public/prototype/`, published on claude.ai, as Lifehack does it.
+- **Jen never runs a command** (part 10 carries the new repo's CLAUDE.md).
+
+### Copied from Lifehack, not rewritten
+
+These are plain rules with no screens, already tested, and the same in both apps so Mom's app and Feast Planner agree on every date and dollar:
+
+- `core/holydays.js` (holy-day dates, the Feast's days), `core/dates.js`
+- `core/feast.js`'s rules: stays, places (items, menus by weekday, stars, costs for a group), the planner's slots, services, shared costs and paybacks, gifts
+- `core/families.js`: kid or adult on a day, heads for a cost
+- `core/tithes.js`'s second tithe parts: Feast categories, going over, the tithe year
+- Lifehack's sync engine (field-by-field merge, one record per thing, newer edit wins safely) and its encryption helpers (AES-GCM, passkey PRF unlock, recovery sheet)
+
+Copied once, then kept in step: a change to one of these in either repo goes into the other in the same week (a line in each repo's CLAUDE.md says so). A shared package would need a build step or npm, which Jen can't run, so copying is the honest choice.
+
+---
+
+## 5. Sign-in and keys (the hard part, in plain words)
+
+Lifehack has one household and one key. Feast Planner has many people, many families and plans shared across families, so it needs a key for each:
+
+- **Each person** has their own key pair, made on their first phone, never sent anywhere readable. Their phones unlock it with the fingerprint (passkey) or a 6-digit PIN; the recovery sheet holds it too.
+- **Each family** has a family key. When someone joins, a family member's phone locks the family key for the new person's public key. The server only ever passes it along, locked.
+- **Each invited plan** has its own key, locked for each person invited.
+- Leaving or being removed makes a new key for what comes next (Lifehack's "Removing a phone locks it out", per family).
+
+**Email sign-in and the keys are two different things.** The link or code proves who you are and lets the server hand you your locked data. Your fingerprint, PIN, another of your phones, or your recovery sheet then unlocks it. So:
+
+- **New phone, old phone still around**: sign in by email, then type the code your old phone shows. Done.
+- **Every phone lost, recovery sheet kept**: sign in by email, scan the sheet.
+- **Every phone lost, no sheet**: your own wallet and journal are gone (that's what "the server can't read it" means), but your family can let you back in: any family member's phone sees "Sam's new phone wants back in", checks the 6 digits match, and taps **Let them in**. Family plans and shared costs come back. The app says this plainly at sign-up, next to **Print my recovery sheet**.
+- Synced passkeys (Google Password Manager on Android, iCloud Keychain on iPhone) carry the unlock to a new phone of the same kind by themselves, where the phone supports it; the code and sheet cover the rest.
+
+**Sending the email.** Cloudflare can't send email to just anyone for free by itself. Plan: **Resend's free tier** (3,000 emails a month, 100 a day) with its key as a secret Jen adds in the Cloudflare dashboard. If that's ever used up, sign-in falls back to **Join with a code** from a phone already signed in, and `/ops` says so in red. Question 4 in part 11.
+
+**Join codes.** 8 characters, no look-alike letters (no 0/O, 1/I), case doesn't matter. A family code works for 7 days and for as many people as the organizer allows (default 10); **New code** turns the old one off. A sign-in code works once, for 15 minutes. Five wrong tries locks that code for an hour. Rate limits per address, as Lifehack has.
+
+---
+
+## 6. Records (one per thing, so two phones never clash)
+
+Same names and fields as Lifehack wherever the thing is the same, so moving data between the apps is a copy, not a translation.
+
+**Server tables (plain):** `accounts` (id, email, created, last seen), `devices` (per account, public key), `families` (id, created), `family_members` (family, account, role: organizer or member, locked family key), `shares` (plan id, account, locked plan key), `friends` (two accounts, agreed both ways), `codes` (sign-in, family join, add a phone; hashed, with expiry and tries), `records` (owner: account, family or share; id; kind; version; encrypted blob), `files` (R2 keys, sizes), and the catalog tables below.
+
+**Inside the encrypted records**, the kinds and their fields, matching Lifehack:
+
+| Kind | Fields | Lifehack's matching record |
+|---|---|---|
+| `feast_trips` | year, site (a catalog site id or her words), leave, home, going, svc | `feast_trips` |
+| `feast_stays` | year, name, address, phone, checkIn, checkOut, confirm, cost, booked, note, **catalogId** | `feast_stays` |
+| `feast_places` | year, kind (eat or do), name, cat, costAdult, costKid, items, starsThem, starsUs, ate, did, again, where, link, note, went, **catalogId** | `feast_places` |
+| `feast_plans` | year, date, slot, at, place, stay, friend, words, time, until, who, cost, note, **visibility** (me, family, invited) | `feast_plans` |
+| `services` | date, slot, kind, time, speaker, speakerText, status, note | `services` |
+| `feast_friends` | year, name, site, note, **accountId** (when they're a Feast Planner friend) | `feast_friends` |
+| `feast_shared`, `feast_backs`, `feast_gifts` | as Lifehack | the same |
+| `wallet_moves` | date, amount, note (money put into second tithe) | Lifehack's paychecks' 10% and `tithe_moves` |
+| `wallet_expenses` | date, catId, amount, over, note, place, stay, plan, photos | `tithe_expenses` |
+| `wallet_plan` | year, mode, total, cats | `holy_plan`'s `feast` part |
+| `feast_journal` | year, date, at, text, photos | `feast_journal` |
+| `members` | name, kidAdult, born (optional), accountId (if they have one) | Lifehack's people in a family |
+
+The new field **catalogId** ties a saved stay or place to the catalog's entry, so when the catalog's hours, phone or menu change, everyone's saved copy can offer the update ("The Crab Shack changed its hours. Update?"), never overwriting their own notes.
+
+---
+
+## 7. The preloaded catalog
+
+Public, plain, read by everyone, cached on phones for offline. One set per Feast site per year.
+
+| What | Where it comes from | How it gets in |
+|---|---|---|
+| Holy-day dates and Feast days | The holy-day table in `core/holydays.js` (already in Lifehack) | Copied in |
+| Feast sites: city, hall, address, service times | COGWA's Feast pages, each year | **Admin page**: Jen pastes the page or list; Claude Haiku reads it into rows; Jen checks each one and taps **Publish**. A scheduled Haiku web search (Lifehack's H3 idea) can find new posts by itself and put them in Jen's queue, never live without her OK. |
+| Speaker schedules | Each site's posted schedule | The same admin page, plus a **site helper** role: a trusted person at each site Jen names, who can paste or fix that site's schedule from their phone. Speaker names matched to COGWA's minister list (the same list Lifehack's Bible study uses). |
+| Hotels | Each site's housing list (group rates, booking links, cut-off dates) | Admin page, as above |
+| Restaurants and activities | **OpenStreetMap** (free; no key) within a set distance of the hall, refreshed weekly | The Worker pulls them by itself; Haiku adds a short clean-food note and a category only when the menu is public |
+| Reviews and tips | People using the app | **Suggest a place** and a 1 to 5 star "what we thought" from anyone signed in; shown as "4.6★ from 23 Feast families" once 3 or more rate it. Jen (or the site helper) can hide one. |
+
+**Not copied:** anything behind a members-only sign-in (COGWA's member pages), Google or Yelp reviews (their terms forbid it, and Google's place data costs money). Every catalog entry links back to where it came from.
+
+**Other church groups' sites** (UCG, LCG and others keep the Feast too): the catalog has an `org` field from day one so they can be added later without changes. Start with COGWA only (question 3).
+
+---
+
+## 8. Joining up with Mom's app (so nobody types twice)
+
+The rule: **each kind of thing has one home**, and the other app shows it.
+
+| Thing | Its home | The other app |
+|---|---|---|
+| Her second tithe money (balance, paychecks, bank, tithe moves) | **Lifehack** (her bank is there) | Feast Planner's wallet for her says "Kept in Lifehack" and shows the total left, if she allows it |
+| Her Feast expenses | **Lifehack** (Log Feast expense) | A shared cost she logs can also go to the family in Feast Planner, so others see what they owe |
+| Feast site, dates, services, speakers, hotel list, places to eat, things to do | **Feast Planner's catalog** | Lifehack reads it: no typing |
+| The family's plans, invitations, who's going | **Feast Planner** | Lifehack's planner and Friends going show them, tagged "From Feast Planner" |
+| Her own stays, places, plans, journal | Either; once linked they're the same records | Kept the same both ways |
+
+### Step 1: Lifehack reads the catalog (no account needed)
+
+The catalog is public, so Lifehack can read it straight from Feast Planner's address:
+- **Feast site** (Lifehack's planned H3): pick from Feast Planner's site list instead of building a separate Haiku search in Lifehack.
+- **Services**: the speaker schedule fills in each Feast service's planned speaker by itself.
+- **Places to eat / Things to do**: **Add from the Feast list** shows the catalog's places near her site; one tap copies one in with `catalogId` set.
+- **Where I'm staying**: the site's hotel list, one tap to add.
+
+This could replace most of Lifehack's planned "Find places with AI" (0.63.0 in the README) and H3 (question 6).
+
+### Step 2: Link her Feast Planner account (two-way)
+
+- Jen (or Mom) makes Mom's Feast Planner account and joins the family.
+- In Lifehack: **Feast → Link Feast Planner**. Lifehack shows the same "add a phone" code screen Feast Planner uses; Feast Planner on any of Mom's family's phones (or Jen's) shows **Let Lifehack in?** with the 6 matching digits. Yes gives Lifehack a device key for Mom's Feast Planner account.
+- That link is kept as one encrypted Lifehack record, so **her phones and helper phones both have it** (CLAUDE.md rule 1b: nothing works only on her phone). A helper phone can link, unlink and see what's linked.
+- From then on, at each Lifehack sync, Lifehack's phone code also syncs her Feast Planner records, decrypting on the phone (the servers never see them in the clear; neither server talks to the other).
+- Each record that came from Feast Planner keeps `fpId` (its Feast Planner id), so a change on either side updates the same one and nothing is ever doubled.
+- Changes merge field by field, the way Lifehack's sync already does; a change and a delete at once keep the change.
+- **Unlink** stops it; what's already in Lifehack stays.
+
+### What Lifehack needs (later, its own sessions, prototype first)
+
+- A **Feast Planner** line on the Feast page and in Settings (linked or not, last synced).
+- **Add from the Feast list** on Places to eat, Things to do and Where I'm staying.
+- Speakers filled in on Feast services from the catalog.
+- "From Feast Planner" tags on plans, and invited plans with who's going.
+- A small `fpclient.js` in Lifehack's phone code (sync and keys for Feast Planner), and `fpId` on the Feast records.
+- Feast Planner's API allows Lifehack's address (lifehack.immotus.app) to call it.
+- Nothing needs a Lifehack migration: the link and `fpId` are inside her encrypted records.
+
+These go into Lifehack's prototype and the README's roadmap only when Jen says to start them (CLAUDE.md rule 3).
+
+---
+
+## 9. Free, and what "free" can carry
+
+| Part | Free allowance | About how many people |
+|---|---|---|
+| Cloudflare Workers | 100,000 requests a day | About 2,000 people using it daily if each phone syncs on open, on change and every 5 minutes while open (not every minute as Lifehack does) |
+| D1 | 5 GB, 5 million reads a day | Tens of thousands of families |
+| R2 | 10 GB | About 20,000 receipt photos at Lifehack's size |
+| OpenStreetMap | Free, with fair use | Weekly pull per site is well within it |
+| Resend email | 3,000 a month, 100 a day | 100 sign-ins a day; the rest use codes |
+| Claude Haiku (catalog reading only) | Not free: about a few dollars a year | Uses the Lifehack key or its own |
+
+If it grows past this during the Feast, Cloudflare's paid Workers plan is $5 a month and lifts every limit here far beyond need. `/ops` shows each count against its limit, amber at 70%. Users never pay.
+
+---
+
+## 10. Sessions (each is prototype first, then the app, one pull request)
+
+| Session | What people can do after it | Behind the scenes |
+|---|---|---|
+| **0. Foundations** | Open the app's address and see the prototype | Repo, Worker, D1, R2, migrations that apply themselves, `/ops`, copied Lifehack rules and tests, CLAUDE.md, README click paths |
+| **1. Sign up** | Sign up with an email link or code, set a fingerprint and PIN, print a recovery sheet, add a second phone | Accounts, devices, codes, Resend, rate limits, personal key |
+| **2. Families** | Start a family, join with a code or link, add kids and others without accounts, leave or remove | Family keys, key change on leaving, family-recovery (Let them in) |
+| **3. Catalog: sites and services** | Pick a Feast site; see its days, hall, service times and speakers | Catalog tables, admin page with Haiku reading, site helper role |
+| **4. The family planner** | Plan each day with the family: meals, services, activities; print a day or the trip | Planner records, visibility, family sync |
+| **5. Catalog: stays, places, activities** | Browse hotels, places to eat and things to do near the hall; save them; suggest and rate | OSM weekly pull, clean-food notes, catalogId updates |
+| **6. Second tithe wallet** | Set your Feast budget, log money in and expenses with photos, see what's left | Personal records, photos in R2 |
+| **7. Friends and invitations** | Connect with friends, invite them to a plan, see Going / Maybe / Can't and the group cost | Friend links, plan keys, shares |
+| **8. Shared costs** | Split a cost across families, track paybacks, I'll cover it, gifts | Copied Lifehack rules, cross-family shares |
+| **9. Lifehack reads the catalog** (Lifehack repo) | In Mom's app: pick her site, add places and hotels from the Feast list, speakers filled in | CORS, catalog API, Lifehack prototype first |
+| **10. Lifehack link** (both repos) | In Mom's app: her family's plans and invitations show up; what she adds shows in Feast Planner | fpclient, fpId, two-way merge |
+| **11. Polish** | Offline everywhere, print the whole trip, the journal | Service worker, print pages |
+
+Sessions 9 and 10 change Lifehack, so they follow Lifehack's CLAUDE.md (prototype and app together, side-by-side check when Jen asks).
+
+### The new repo's CLAUDE.md (to paste in at session 0)
+
+Start from Lifehack's sections 1 (no command line), 1b (adapted: "never gate anything on one person's phone"), 2 (recap for Jen) and 3 (the prototype is the plan, match exactly), with these changes:
+- Users are **families**, not Mom. Words in the app say "you", not "her".
+- Add: "Copied rules (`core/holydays.js`, `core/dates.js`, `core/feast.js`, `core/families.js`, the second tithe parts of `core/tithes.js`, sync and crypto) stay the same as Lifehack's. A change to one goes into Lifehack too, the same week."
+- Add: "Nothing is published to the catalog without Jen's or a site helper's OK."
+- Add: "Never copy anything from behind a sign-in, and link every catalog entry to its source."
+
+---
+
+## 11. Questions for Jen before session 0
+
+1. **Name and address.** "Feast Planner" for now. Something else? An address like `feast.immotus.app`?
+2. **Who can sign up.** Anyone with the link, or only by invite (a family code) at first? Invite-only keeps it small and free while it's new.
+3. **Which church groups.** COGWA's sites only to start (recommended), or others from the beginning?
+4. **Email.** OK to use Resend's free tier for the sign-in emails (Jen makes a free account and adds its key in the Cloudflare dashboard)? Or codes only, no email at all, to start?
+5. **Site helpers.** Is there someone at each site who'd keep the speaker schedule up to date, or does Jen do it all from the admin page?
+6. **Lifehack's own Feast lookups.** Once Feast Planner's catalog is up, should Lifehack's planned "Find places with AI" and H3 (Feast site from COGWA's list) read from it instead of being built separately? Building them in Lifehack first and moving later is also fine.
+7. **Mom's account.** Will Mom use Feast Planner herself, or only through Lifehack (Jen sets up her account and links it)?
+8. **The wallet for people who also use Lifehack.** Mom's second tithe stays in Lifehack (her bank is there) and Feast Planner only shows the total. OK?
+9. **Reviews.** Should ratings from other families be shown, or only your own family's?
+10. **Kids' birthdays.** Store a kid's birth date (so kid or adult works out by itself, as in Lifehack), or only "kid" or "adult"? Less stored is safer.
