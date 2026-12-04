@@ -488,9 +488,9 @@ export function giftsFor(items, tags, personId, also = null) {
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
 }
-// Gifts given and Lent out (Jen, Dec 4): on My Collection, the newest first. Gifts given are grouped
-// by who she gave them to (A to Z, then Someone else); Lent out by bucket, each thing once (under the
-// first of her buckets it's in, else Not in a bucket). nameOf(tagId): the name a group shows.
+// Gifts given and Lent out (Jen, Dec 4): on My Collection, groups A to Z and the newest first in
+// each. Gifts given are grouped by who she gave them to (then Someone else); Lent out by bucket (then
+// Not in a bucket), each thing once, under the first of its buckets A to Z. nameOf(tagId): a group's name.
 export const givenOnes = (items) => items.filter((i) => i.data.given);
 export const lentOnes = (items) => items.filter((i) => i.data.lent && !i.data.given);
 export function givenLentGroups(items, buckets, tags, kind, nameOf = () => '') {
@@ -502,7 +502,7 @@ export function givenLentGroups(items, buckets, tags, kind, nameOf = () => '') {
     return [...by.keys()].sort((a, b) => (!a) - (!b) || a.localeCompare(b)).map((n) => ({ name: n || 'Someone else', items: by.get(n) }));
   }
   const placed = new Set(), groups = [];
-  for (const b of sortBuckets(buckets)) {
+  for (const b of [...buckets].sort((x, y) => x.data.name.localeCompare(y.data.name))) {
     const here = list.filter((i) => !placed.has(i.id) && inBucket(i, b, tags));
     here.forEach((i) => placed.add(i.id));
     if (here.length) groups.push({ name: b.data.name, items: here });
@@ -518,6 +518,16 @@ export function giftChoices(items, tags, personId, also = null, typed = '', opts
   const theirs = (i) => t && (itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id);
   return searchItems(items.filter((i) => !i.data.wish && !i.data.given && !theirs(i)), typed, opts);
 }
+// Lent to them (Jen, Dec 4): what she has lent them and not got back, the newest first.
+export function lentTo(items, tags, personId, also = null) {
+  const t = personTag(tags, personId, also);
+  if (!t) return [];
+  return items.filter((i) => i.data.lent && !i.data.given && i.data.lent.to && tagRoot(tags, i.data.lent.to) === t.id).sort((a, b) => (b.data.lent.on || '').localeCompare(a.data.lent.on || '') || a.data.name.localeCompare(b.data.name));
+}
+// Lend something → From My Collection: what she has that isn't given, lent or on the Wish list.
+export const lendChoices = (items, typed = '', opts = {}) => searchItems(items.filter((i) => !i.data.wish && !i.data.given && !i.data.lent), typed, opts);
+// The item as lent to them, today.
+export const asLent = (d, tagId, today) => ({ ...d, lent: { to: tagId, on: today } });
 // The item as a gift: their name tag, the Gift tag (when she has it) and For them.
 export const asGift = (d, tagId, giftTagId = '') => ({ ...d, tags: [...new Set([...(d.tags || []), tagId, ...(giftTagId ? [giftTagId] : [])])], forWho: tagId });
 // Contacts whose name matches the name she typed for a birthday: the same, or close enough.

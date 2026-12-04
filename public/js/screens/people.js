@@ -9,7 +9,7 @@ import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today, with
 import { bdaysLinked, milestonesForPerson, newAnniv, newBday, personR, putBday, putContact, putPerson, relinkPeople } from './records.js';
 import { contactIo } from './contacts.js';
 import { remindersChanged } from './settings.js';
-import { giftsHtml } from './collection.js';
+import { giftsHtml, lentHtml } from './collection.js';
 import { setFamilyK } from './contactview.js';
 import * as fam from '../core/families.js';
 import * as fc from '../core/feast.js';
@@ -48,6 +48,7 @@ export const peopleIo = {
   cardHtml: (c, opts) => cv.contactCardK(contactIo, c, opts),
   milestonesHtml: (pid) => milestonesForPerson(pid),
   giftsHtml: (pid) => giftsHtml(pid, 'person'),
+  lentHtml: (pid) => lentHtml(pid, 'person'),
   feast: (pid) => feastOf(pid),
 };
 

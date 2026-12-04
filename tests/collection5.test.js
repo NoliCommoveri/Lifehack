@@ -467,3 +467,31 @@ test('a name tag reads as Also called, else their first name; search finds every
   for (const q of ['bobby', 'robert', 'smith']) assert.deepEqual(c.searchItems(items, q, { tags, contacts: people }).map((r) => r.id), ['i1'], q);
   assert.deepEqual(c.searchItems(items, 'keown', { tags, contacts: people }).map((r) => r.id), ['i2']);
 });
+
+test('Lent to them: Lend something asks From My Collection or Something new; both end up under Lent to them (Jen, Dec 4)', async () => {
+  reset({ people: [{ id: 'pA', table: 'people', data: { first: 'Ashley', last: 'Keown', also: [], contactId: null, name: 'Ashley Keown' } }] });
+  st.cItems = [item('i1', { name: 'Wonder' }), item('i2', { name: 'Uno', lent: { to: '', on: '2026-11-01' } })];
+  st.screen = 'person';
+  assert.match(coll.lentHtml('pA'), /Lent to them[\s\S]*Nothing lent to them\.[\s\S]*data-act="cLendFrom" data-contact="pA" data-back="person">[\s\S]*Lend something/);
+  await tap('cLendFrom', { contact: 'pA', back: 'person' });
+  assert.match(coll.section.screens.collGift.draw(), /Lend something[\s\S]*Something from My Collection, or something new\?[\s\S]*data-act="cLendNew"/);
+  await tap('cGiftList');
+  const h = coll.section.screens.collGift.draw();
+  assert.match(h, /to lend Ashley Keown[\s\S]*data-id="i1"/);
+  assert.doesNotMatch(h, /Uno/); // already lent
+  await tap('cGiftPick', { id: 'i1' });
+  assert.equal(st.screen, 'person');
+  const tag = c.personTag(st.cTags, 'pA');
+  assert.deepEqual(st.cItems.find((x) => x.id === 'i1').data.lent, { to: tag.id, on: st.cItems.find((x) => x.id === 'i1').data.lent.on });
+  assert.match(st.undo.text, /Wonder is lent to Ashley Keown now/);
+  assert.match(coll.lentHtml('pA'), /Lent to them[\s\S]*Wonder/);
+  // Something new: Add something, already lent to them.
+  await tap('cLendFrom', { contact: 'pA', back: 'person' });
+  await tap('cLendNew', { contact: 'pA', back: 'person' });
+  assert.equal(st.screen, 'collItem');
+  assert.equal(st.cDraft.lent.to, tag.id);
+  st.cDraft.name = 'Ticket to Ride';
+  await tap('cSave');
+  assert.equal(st.screen, 'person');
+  assert.match(coll.lentHtml('pA'), /Ticket to Ride[\s\S]*Wonder/);
+});

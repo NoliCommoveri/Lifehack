@@ -351,11 +351,12 @@ export const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOp
 
 // ---------- Add a gift (Jen, Dec 4) ----------
 // One Add a gift button on the Gifts card asks first: something she has, or something new.
-export function cvGiftAskHtml(personId, back) {
+// lend: Lend something on Lent to them asks the same (Jen, Dec 4).
+export function cvGiftAskHtml(personId, back, lend = false) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Something from My Collection, or something new?</strong></p>
       <button class="btn main" data-act="cGiftList">${icon('box', 24)} From My Collection</button>
-      <button class="btn2" data-act="cGift" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
+      <button class="btn2" data-act="${lend ? 'cLendNew' : 'cGift'}" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
     <button class="btn2" data-act="cGiftCancel">Cancel</button>
   </main>`;
 }
@@ -368,9 +369,9 @@ export function cvGiftRows(list, typed) {
     <span class="what"><span class="name">${escV(r.data.name)}</span>${cvRowLine(r.data)}</span></button></div>`).join('');
   return rows + (list.length > GIFT_PICK_SHOWN ? `<p class="muted small" style="margin:0">${list.length - GIFT_PICK_SHOWN} more. Type a name to find one.</p>` : '');
 }
-export function cvGiftPickHtml(name, typed, rowsHtml) {
+export function cvGiftPickHtml(name, typed, rowsHtml, lend = false) {
   return `<main class="screen">
-    <p class="muted" style="margin:0">Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.</p>
+    <p class="muted" style="margin:0">${lend ? `Something you have, to lend ${escV(name)}. Tap it, and it’s under Lent to them on their page.` : `Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.`}</p>
     <input id="cGiftFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed)}">
     <div id="cGiftList" class="stack">${rowsHtml}</div>
     <button class="btn2" data-act="cGiftCancel">Cancel</button>
@@ -409,3 +410,12 @@ export function cvGivenLentPage(kind, groups, rowHtml) {
   return `<main class="screen">${groups.length ? groups.map((g) => `<section class="card stack"><p class="label" style="margin:0">${escV(g.name)}</p>${g.items.map(rowHtml).join('')}</section>`).join('')
     : `<section class="card"><p class="muted" style="margin:0">${kind === 'lent' ? 'Nothing lent out now.' : 'Nothing given yet.'}</p></section>`}</main>`;
 }
+
+// ---------- Lent to them, on a person's page (Jen, Dec 4) ----------
+// list: ccol.lentTo(); rowHtml(item): the row that opens it. Lend something asks like Add a gift.
+export function cvLentCardHtml(list, rowHtml, personId, back, canEdit) {
+  return `<section class="card stack"><p class="label" style="margin:0">Lent to them</p>
+    ${list.length ? list.map(rowHtml).join('') : '<p class="muted" style="margin:0">Nothing lent to them.</p>'}
+    ${canEdit ? `<button class="btn2" data-act="cLendFrom" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 20)} Lend something</button>` : ''}</section>`;
+}
+export const askTitle = (f) => (f?.list ? 'From My Collection' : f?.lend ? 'Lend something' : 'Add a gift');

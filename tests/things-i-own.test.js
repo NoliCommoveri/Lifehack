@@ -35,3 +35,15 @@ test('Pick from My Collection: not the Wish list, not given, not already theirs;
   const g = asGift({ tags: ['x'] }, 'tJ', 'ctag-gift');
   assert.deepEqual([g.tags, g.forWho], [['x', 'tJ', 'ctag-gift'], 'tJ']);
 });
+
+test('Gifts given and Lent out: groups A to Z (Someone else and Not in a bucket last), the newest first in each (Jen, Dec 4)', async () => {
+  const { givenLentGroups } = await import('../public/js/core/collection.js');
+  const tags = [{ id: 'tZ', data: { name: 'Zed', kind: 'plain' } }, { id: 'tA', data: { name: 'Art', kind: 'plain' } }, { id: 'pB', data: { name: 'Beth', kind: 'person' } }, { id: 'pA', data: { name: 'Al', kind: 'person' } }];
+  const buckets = [{ id: 'b1', data: { name: 'Zoo', kind: 'plain', tags: ['tZ'], order: 0 } }, { id: 'b2', data: { name: 'Art box', kind: 'plain', tags: ['tA'], order: 1 } }];
+  const it = (id, tag, extra) => ({ id, data: { name: id, tags: tag ? [tag] : [], ...extra } });
+  const lent = [it('l1', 'tZ', { lent: { on: '2026-01-01' } }), it('l2', 'tA', { lent: { on: '2026-02-01' } }), it('l3', 'tA', { lent: { on: '2026-05-01' } }), it('l4', '', { lent: { on: '2026-03-01' } })];
+  assert.deepEqual(givenLentGroups(lent, buckets, tags, 'lent').map((g) => [g.name, g.items.map((i) => i.id)]), [['Art box', ['l3', 'l2']], ['Zoo', ['l1']], ['Not in a bucket', ['l4']]]);
+  const given = [it('g1', '', { given: { to: 'pB', on: '2026-01-01' } }), it('g2', '', { given: { to: '', on: '2026-06-01' } }), it('g3', '', { given: { to: 'pA', on: '2026-02-01' } }), it('g4', '', { given: { to: 'pB', on: '2026-04-01' } })];
+  const names = { pA: 'Al', pB: 'Beth' };
+  assert.deepEqual(givenLentGroups(given, buckets, tags, 'given', (id) => names[id]).map((g) => [g.name, g.items.map((i) => i.id)]), [['Al', ['g3']], ['Beth', ['g4', 'g1']], ['Someone else', ['g2']]]);
+});

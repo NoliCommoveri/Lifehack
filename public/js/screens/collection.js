@@ -18,7 +18,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -415,12 +415,19 @@ export function giftsHtml(personId, back) {
 const giftPerson = () => contacts().find((x) => x.id === st.cGiftFor?.id);
 export function giftRowsNow() {
   const k = giftPerson();
-  return k ? cvGiftRows(c.giftChoices(items(), tags(), k.id, k.data.contactId, st.cGiftQ, { tags: tags(), contacts: contacts() }), st.cGiftQ) : '';
+  if (!k) return '';
+  const opts = { tags: tags(), contacts: contacts() };
+  return cvGiftRows(st.cGiftFor.lend ? c.lendChoices(items(), st.cGiftQ, opts) : c.giftChoices(items(), tags(), k.id, k.data.contactId, st.cGiftQ, opts), st.cGiftQ);
+}
+// Lent to them on a person's page (Jen, Dec 4), with Lend something.
+export function lentHtml(personId, back = 'person') {
+  const k = contacts().find((x) => x.id === personId);
+  return k ? cvLentCardHtml(c.lentTo(items(), tags(), k.id, k.data.contactId), (r) => row(r, back), k.id, back, canEdit()) : '';
 }
 function giftPickHtml() {
   const k = giftPerson();
   if (!k) return '<main class="screen"></main>';
-  return st.cGiftFor.list ? cvGiftPickHtml(k.data.name, st.cGiftQ || '', giftRowsNow()) : cvGiftAskHtml(k.id, st.cGiftFor.back);
+  return st.cGiftFor.list ? cvGiftPickHtml(k.data.name, st.cGiftQ || '', giftRowsNow(), st.cGiftFor.lend) : cvGiftAskHtml(k.id, st.cGiftFor.back, st.cGiftFor.lend);
 }
 
 // ---------- photos ----------
@@ -734,7 +741,14 @@ export async function collAction(act, b) {
       st.cDraft = { ...c.emptyItem(today(), [t, ...(gift ? [gift.id] : [])]), id: null, forWho: t, back: d.back || 'bday', added: [] };
       st.cDup = null; st.cMore = true; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
     }
-    case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; set({ screen: 'collGift', msg: '' }); return true;
+    case 'cGiftFrom': case 'cLendFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday', lend: act === 'cLendFrom' }; st.cGiftQ = ''; set({ screen: 'collGift', msg: '' }); return true;
+    // Lend something → Something new: Add something, already lent to them today.
+    case 'cLendNew': {
+      const k = contacts().find((x) => x.id === d.contact); if (!k) return true;
+      const t = c.personTag(tags(), k.id, k.data.contactId)?.id || await addTag(k.data.name, k.id); if (!t) return true;
+      st.cDraft = { ...c.emptyItem(today(), []), id: null, lent: { to: t, on: today() }, back: d.back || 'person', added: [] };
+      st.cGiftFor = null; st.cDup = null; st.cMore = false; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
+    }
     case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; set({ screen: back, msg: '' }); return true; }
     case 'cGiftPick': {
@@ -742,10 +756,11 @@ export async function collAction(act, b) {
       if (!k || !r) return true;
       const t = c.personTag(tags(), k.id, k.data.contactId)?.id || await addTag(k.data.name, k.id);
       if (!t) return true;
-      const gift = c.liveTags(tags()).find((x) => x.id === 'ctag-gift'), was = structuredClone(r.data), data = c.asGift(r.data, t, gift?.id);
+      const gift = c.liveTags(tags()).find((x) => x.id === 'ctag-gift'), was = structuredClone(r.data), lend = st.cGiftFor.lend;
+      const data = lend ? c.asLent(r.data, t, today()) : c.asGift(r.data, t, gift?.id);
       st.cItems = await saveRec('collection', items(), r.id, data);
       const back = st.cGiftFor.back; st.cGiftFor = null; st.cGiftQ = '';
-      offerUndo(`${data.name} is a gift for ${k.data.name} now.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); });
+      offerUndo(lend ? `${data.name} is lent to ${k.data.name} now.` : `${data.name} is a gift for ${k.data.name} now.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); });
       set({ screen: back, msg: '' });
       return true;
     }
@@ -878,9 +893,9 @@ export const section = {
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
     collSnap: { tab: 'more', draw: () => withMenu('Add photos', 'camera', snapHtml(), snapBack()[0]) },
     collGL: { tab: 'more', draw: () => withMenu(GL_TITLE[st.cGL] || 'Gifts given', st.cGL === 'lent' ? 'list' : 'gift', cvGivenLentPage(st.cGL, c.givenLentGroups(items(), buckets(), tags(), st.cGL, glName), (r) => row(r, 'collGL')), 'coll') },
-    collGift: { tab: 'more', draw: () => withMenu(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', giftPickHtml(), st.cGiftFor?.back || 'more') },
+    collGift: { tab: 'more', draw: () => withMenu(askTitle(st.cGiftFor), 'gift', giftPickHtml(), st.cGiftFor?.back || 'more') },
     collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover)), 'coll') },
   },
   act: collAction,
-  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cSnapOpen', 'cSnap', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cGiftPick', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
+  edits: ['cImport', 'cImportAdd', 'cCovers', 'cCoversGo', 'cSnapOpen', 'cSnap', 'cCopy', 'cBought', 'cScanAdd', 'cScanKeep', 'cGift', 'cGiftPick', 'cLendNew', 'cLookNow', 'cNew', 'cPhoto', 'cSave', 'cDelete', 'cBucketNew', 'cBucketEdit', 'cbSave', 'cbDelete', 'cbMove', 'cTagNew', 'cTagAdd', 'cTagContact', 'cTagRename', 'cTagDelete'],
 };

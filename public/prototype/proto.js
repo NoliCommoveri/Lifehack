@@ -3607,8 +3607,10 @@ function cGiftsHtml(personId, back = 'bday') {
 }
 // Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
 // for them, searched as she types.
-const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); return p ? cvGiftRows(giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, { tags: st.cTags, contacts: cContacts() }), st.cGiftQ) : ''; };
-S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', !p ? '<main class="screen"></main>' : st.cGiftFor.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : cvGiftAskHtml(p.id, st.cGiftFor.back), st.cGiftFor?.back || 'more'); };
+const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); if (!p) return ''; const opts = { tags: st.cTags, contacts: cContacts() }; return cvGiftRows(st.cGiftFor.lend ? lendChoices(st.cItems, st.cGiftQ, opts) : giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, opts), st.cGiftQ); };
+S.collGift = () => { const p = personP(st.cGiftFor?.id), f = st.cGiftFor; return shell(askTitle(f), 'gift', !p ? '<main class="screen"></main>' : f.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP(), f.lend) : cvGiftAskHtml(p.id, f.back, f.lend), f?.back || 'more'); };
+// Lent to them on a person's page (Jen, Dec 4), with Lend something.
+const cLentHtmlP = (pid, back = 'person') => { const p = personP(pid); return p ? cvLentCardHtml(lentTo(st.cItems, st.cTags, p.id, p.data.contactId), (r) => cRow(r, back), p.id, back, true) : ''; };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 function cAddTag(name, ref) {
   const { name: n, error } = ref ? { name } : cleanTag(name, st.cTags, cContacts());
@@ -3740,15 +3742,20 @@ function collAct(act, d) {
       const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: d.back || 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
     }
-    case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cGiftFrom': case 'cLendFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday', lend: act === 'cLendFrom' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cLendNew': {
+      const p = personP(d.contact); if (!p) return true;
+      const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
+      st.cDraft = { ...emptyItem(TODAY, []), id: null, lent: { to: t, on: TODAY }, back: d.back || 'person' }; st.cGiftFor = null; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; go('collItem'); return true;
+    }
     case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; go(back); return true; }
     case 'cGiftPick': {
       const p = personP(st.cGiftFor?.id), r = st.cItems.find((y) => y.id === d.id); if (!p || !r) return true;
       const name = personName(st.people, cRecsP(), p.id), t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(name, p.id);
-      const was = structuredClone(r.data); r.data = asGift(r.data, t, 'ctag-gift');
+      const was = structuredClone(r.data), lend = st.cGiftFor.lend; r.data = lend ? asLent(r.data, t, TODAY) : asGift(r.data, t, 'ctag-gift');
       const back = st.cGiftFor.back; st.cGiftFor = null; st.cGiftQ = '';
-      undoBar(`${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
+      undoBar(lend ? `${r.data.name} is lent to ${name} now.` : `${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
     }
     case 'cShowGL': st.cGL = d.v === 'lent' ? 'lent' : 'given'; go('collGL'); return true;
     case 'cFor': keep(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
@@ -3875,7 +3882,7 @@ const peopleIoP = {
   st, people: () => linkPeople(st.people || []), contacts: cLinkedP, bdays: () => bdayRecsP(), annivs: anRecs, families: () => st.families, today: () => TODAY, canEdit: () => true, viewOnly: '',
   goAttr: (to) => `data-go="${esc(to)}"`, contactAttr: (c) => `data-act="openContact" data-who="${esc(c?.data.name || '')}"`,
   cardHtml: (c, opts) => contactCardK(contactIoP, c, opts), milestonesHtml: (pid) => msForPersonB(mxP(), pid),
-  giftsHtml: (pid) => cGiftsHtml(pid, 'person'), feast: (pid) => feastOfP(pid),
+  giftsHtml: (pid) => cGiftsHtml(pid, 'person'), lentHtml: (pid) => cLentHtmlP(pid, 'person'), feast: (pid) => feastOfP(pid),
 };
 // The coming Feast, for a person's page.
 const feastOfP = (pid) => personFeast({ friends: st.feastFriends || [], shared: st.feastShared || [], backs: st.feastBacks || [], gifts: st.feastGifts || [] }, [pid, personP(pid)?.data.contactId].filter(Boolean), feastYearNow(TODAY));
