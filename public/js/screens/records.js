@@ -20,7 +20,7 @@ import { contactName } from './health.js';
 import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { giftsHtml } from './collection.js';
-import { bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
+import { annivDupB, bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import * as ppl from '../core/people.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
@@ -170,6 +170,7 @@ export function annivHtml() {
 const annivPeople = () => ppl.personChoices(st.people, st.contacts);
 export const newAnniv = (back) => ({ id: null, what: '', own: false, people: [], newOpen: false, newName: '', date: '', remind: { ...anv.ANNIV_REMIND }, msg: '', back });
 export const annivEditHtml = () => annivFormB(st.anniv, msCx(), annivPeople());
+export const annivDupHtml = () => annivDupB(st.anniv, annivPeople());
 // A person's milestones on their contact page.
 export const milestonesFor = (contactId) => msForB(msCx(), contactId);
 // The search on Birthdays and milestones: only the list under the box is redrawn as she types.
@@ -326,6 +327,8 @@ export async function recordsAction(act, b) {
     case 'annivWho': { const x = st.anniv; x.people = x.people.includes(d.id) ? x.people.filter((p) => p !== d.id) : [...x.people, d.id].slice(x.newOpen ? -1 : -2); render(); return true; }
     // + Someone new (Jen, Dec 3): a name for someone she has nowhere else yet; with one picked, that's two.
     case 'annivWhoNew': { const x = st.anniv; x.newOpen = !x.newOpen; if (x.newOpen) x.people = x.people.slice(-1); else x.newName = ''; render(); return true; }
+    // "Is this someone already here?" under + Someone new: picks them, and no one new is made.
+    case 'annivDup': { const x = st.anniv; Object.assign(x, { newOpen: false, newName: '', msg: '' }); if (!x.people.includes(d.id)) x.people = [...x.people, d.id].slice(-2); render(); return true; }
     case 'annivLead': st.anniv.remind[d.k] = !st.anniv.remind[d.k]; render(); return true;
     case 'annivCancel': { const back = st.anniv?.back || 'birthdays'; st.anniv = null; set({ screen: back }); return true; }
     case 'annivSave': case 'annivSaveMore': {

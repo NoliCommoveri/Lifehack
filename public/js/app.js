@@ -35,7 +35,7 @@ import * as ppl from './core/people.js';
 import { peopleTyped, peoplePicked } from './screens/people.js';
 import { section as study } from './screens/study.js';
 import { studyTyped } from './screens/study.js';
-import { bdayWhoHtml, dessertForPicked, msSearchTyped } from './screens/records.js';
+import { annivDupHtml, bdayWhoHtml, dessertForPicked, msSearchTyped } from './screens/records.js';
 import { atmRestHtml } from './screens/money.js';
 import { section as food } from './screens/food.js';
 import { section as files } from './screens/files.js';
@@ -202,7 +202,7 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'tcCkOn' && st.tcCheck) st.tcCheck.on = e.target.value;
   const ds = e.target.dataset;
   if (e.target.id === 'msSearch') return msSearchTyped(e.target.value); // Birthdays and milestones: filter as she types
-  if (ds.nf && st.anniv && e.target.type !== 'date') st.anniv[ds.nf] = e.target.value; // an anniversary's own words
+  if (ds.nf && st.anniv && e.target.type !== 'date') { st.anniv[ds.nf] = e.target.value; if (ds.nf === 'newName') { const box = document.getElementById('annivDup'); if (box) box.innerHTML = annivDupHtml(); } } // an anniversary's own words
   if (ds.yf && st.bday && e.target.type !== 'date') st.bday[ds.yf] = e.target.value;
   // A birthday's name: contacts with the same name come first under Who is this?
   if (ds.yf === 'name' && st.bday) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoHtml(); }
