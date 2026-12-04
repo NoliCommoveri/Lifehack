@@ -2,9 +2,15 @@
 
 Jen's ask (Dec 4): "A whole standalone feast planner app that families could use to function like a shared calendar app but preloaded with feast info. The feast page we built is like a starting point. But this would be multi user. It would allow individuals to track their second tithe wallets, join a family for shared scheduling, and invite friends in other families to join them for activities. We would preload it with speaking schedules, housing, restaurant, and activities from various sites. No cost, encrypted data, easy magic link or 'input this code' for signups and family joins. Write me up a plan document to take to another repo. And plan to let us easily integrate into mom's app for relevant info so she doesn't have to type twice."
 
-**Status: plan only. Nothing is built. Jen answered all 13 questions on Dec 4 (part 11). It lives in Lifehack's docs for now; copy this file into the new repo as its first commit (GitHub's website: the new repo → Add file → Create new file → paste).** The app is **Feast Planner** at **feast.immotus.app**. It's **invite-only at first**: Jen starts the first families, then anyone with a family code or an invitation joins; one switch on `/ops` opens sign-up to everyone later.
+**Status: plan only. Nothing is built. Jen answered all 17 questions on Dec 4 (part 11). It lives in Lifehack's docs for now; copy this file into the new repo as its first commit (GitHub's website: the new repo → Add file → Create new file → paste).** The app is **Feast Planner** at **feast.immotus.app**. It's **invite-only at first**: Jen starts the first families, then anyone with a family code or an invitation joins; one switch on `/ops` opens sign-up to everyone later.
 
-How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's built; part 8 is how it joins up with Mom's app; parts 9 and 10 are the order of sessions; part 11 is the questions Jen answers before session 1.
+How to read it: parts 1 to 3 say what people can do; parts 4 to 7 say how it's built; part 8 is how it joins up with Mom's app; parts 9 and 10 are the order of sessions; part 11 is Jen's answers.
+
+**For Claude, starting the new repo's first session:**
+1. This file is the plan. Save it as `docs/PLAN.md` in the new repo if it isn't there yet.
+2. Add the **NoliCommoveri/Lifehack** repo to the session (read only). Copy the rules part 4 names from it (`public/js/core/holydays.js`, `dates.js`, the needed parts of `feast.js`, `families.js` and `tithes.js`, the sync and crypto code, `worker/src/gate.js`, `migrate.js`, `ops.js`) and their tests, and its CLAUDE.md as the start of this repo's (part 10 says what changes). Never change Lifehack from that session.
+3. Do session 0 (part 10): the prototype first, then the foundations. Jen has no command line: everything she does is a tap on GitHub or in the Cloudflare dashboard, written as click paths in the README.
+4. End with the recap for Jen (Lifehack CLAUDE.md section 2), about Feast Planner.
 
 ---
 
