@@ -658,7 +658,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.62.8';
+const APP_VERSION = '0.62.9';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5532,11 +5532,20 @@ const liveTags = (tags) => tags.filter((t) => !t.data.mergedInto).sort((a, b) =>
 const tagRef = (t) => t?.data.personId || t?.data.contactId || null;
 // A tag's name: a name tag tied to a person or a contact shows their name now. named: people (with
 // data.name, people.linkPeople) and contacts, [{ id, data: { name } }].
+// A person's name tag reads as what she calls them (Jen, Dec 4): their first Also called name, else
+// their first name ("Bobby", "Ashley"), not their whole name. A doctor or business keeps its name.
+const shortName = (d) => String((Array.isArray(d.also) ? d.also[0] : '') || d.first || (d.kind === 'person' ? String(d.name || '').split(' ')[0] : d.name) || d.name || '').trim();
 function tagName(t, contacts = []) {
   if (!t) return '';
   const ref = tagRef(t);
-  if (ref) { const c = contacts.find((x) => x.id === ref); if (c?.data.name) return c.data.name; }
+  if (ref) { const c = contacts.find((x) => x.id === ref); if (c?.data.name) return shortName(c.data) || c.data.name; }
   return t.data.name;
+}
+// Every name a tag goes by, for search: what it reads as, the whole name and each Also called.
+function tagWords(t, contacts = []) {
+  if (!t) return [];
+  const c = tagRef(t) ? contacts.find((x) => x.id === tagRef(t)) : null;
+  return [tagName(t, contacts), t.data.name, c?.data.name, ...(Array.isArray(c?.data.also) ? c.data.also : [])].filter(Boolean);
 }
 // An item's tags, merges followed, each once, and only tags that still exist.
 function itemTagIds(item, tags) {
@@ -5610,7 +5619,7 @@ function cleanBucket(d, others = []) {
 // Everything she can search an item by: name, author, its tags' names, Purchased from, note.
 function hay(item, tags, contacts) {
   const d = item.data;
-  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
+  return plain([d.name, d.author, ...itemTagIds(item, tags).flatMap((id) => tagWords(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
 }
 // Items that have every word she typed somewhere (accents and case ignored). Ones whose name has
 // a word starting with what she typed come first, then the rest; each group by name.
@@ -5793,6 +5802,29 @@ function giftsFor(items, tags, personId, also = null) {
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
 }
+// Gifts given and Lent out (Jen, Dec 4): on My Collection, groups A to Z and the newest first in
+// each. Gifts given are grouped by who she gave them to (then Someone else); Lent out by bucket (then
+// Not in a bucket), each thing once, under the first of its buckets A to Z. nameOf(tagId): a group's name.
+const givenOnes = (items) => items.filter((i) => i.data.given);
+const lentOnes = (items) => items.filter((i) => i.data.lent && !i.data.given);
+function givenLentGroups(items, buckets, tags, kind, nameOf = () => '') {
+  const key = kind === 'lent' ? 'lent' : 'given';
+  const list = (kind === 'lent' ? lentOnes(items) : givenOnes(items)).sort((a, b) => (b.data[key]?.on || '').localeCompare(a.data[key]?.on || '') || a.data.name.localeCompare(b.data.name));
+  if (key === 'given') {
+    const by = new Map();
+    for (const i of list) { const to = i.data.given.to ? tagRoot(tags, i.data.given.to) : ''; const n = (to && nameOf(to)) || ''; if (!by.has(n)) by.set(n, []); by.get(n).push(i); }
+    return [...by.keys()].sort((a, b) => (!a) - (!b) || a.localeCompare(b)).map((n) => ({ name: n || 'Someone else', items: by.get(n) }));
+  }
+  const placed = new Set(), groups = [];
+  for (const b of [...buckets].sort((x, y) => x.data.name.localeCompare(y.data.name))) {
+    const here = list.filter((i) => !placed.has(i.id) && inBucket(i, b, tags));
+    here.forEach((i) => placed.add(i.id));
+    if (here.length) groups.push({ name: b.data.name, items: here });
+  }
+  const rest = list.filter((i) => !placed.has(i.id));
+  if (rest.length) groups.push({ name: 'Not in a bucket', items: rest });
+  return groups;
+}
 // Pick from My Collection (Jen, Dec 4): what she already has that could be a gift for someone:
 // in her collection (not the Wish list), not given yet, and not already for them. Search as she types.
 function giftChoices(items, tags, personId, also = null, typed = '', opts = {}) {
@@ -5800,6 +5832,16 @@ function giftChoices(items, tags, personId, also = null, typed = '', opts = {}) 
   const theirs = (i) => t && (itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id);
   return searchItems(items.filter((i) => !i.data.wish && !i.data.given && !theirs(i)), typed, opts);
 }
+// Lent to them (Jen, Dec 4): what she has lent them and not got back, the newest first.
+function lentTo(items, tags, personId, also = null) {
+  const t = personTag(tags, personId, also);
+  if (!t) return [];
+  return items.filter((i) => i.data.lent && !i.data.given && i.data.lent.to && tagRoot(tags, i.data.lent.to) === t.id).sort((a, b) => (b.data.lent.on || '').localeCompare(a.data.lent.on || '') || a.data.name.localeCompare(b.data.name));
+}
+// Lend something → From My Collection: what she has that isn't given, lent or on the Wish list.
+const lendChoices = (items, typed = '', opts = {}) => searchItems(items.filter((i) => !i.data.wish && !i.data.given && !i.data.lent), typed, opts);
+// The item as lent to them, today.
+const asLent = (d, tagId, today) => ({ ...d, lent: { to: tagId, on: today } });
 // The item as a gift: their name tag, the Gift tag (when she has it) and For them.
 const asGift = (d, tagId, giftTagId = '') => ({ ...d, tags: [...new Set([...(d.tags || []), tagId, ...(giftTagId ? [giftTagId] : [])])], forWho: tagId });
 // Contacts whose name matches the name she typed for a birthday: the same, or close enough.
@@ -10268,7 +10310,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, giftChoices, asGift, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, givenOnes, lentOnes, givenLentGroups, giftChoices, lentTo, lendChoices, asLent, asGift, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -10333,11 +10375,12 @@ function cvMoreHtml(d, open) {
 
 // Lent to (all three types, and anything else): who has it and since when. `people`: her person
 // tags [{ id, name }]. Not on a Wish list item or one she gave away.
-function cvLentHtml(d, people, todayIso) {
+// whoHtml: cvWhoHtml('lent', …), Lent to with everyone in People.
+function cvLentHtml(d, whoHtml, todayIso) {
   if (d.wish || d.given) return '';
   const l = d.lent;
   return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
-    ${l ? `<span class="label">Lent to</span><div class="chips">${people.map((p) => `<button class="chip" data-act="cLentTo" data-v="${escV(p.id)}" aria-pressed="${l.to === p.id}">${escV(p.name)}</button>`).join('')}<button class="chip" data-act="cLentTo" data-v="" aria-pressed="${!l.to}">Someone else</button></div>
+    ${l ? `${whoHtml}
     <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
     <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
 }
@@ -10619,11 +10662,12 @@ const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" dat
 
 // ---------- Add a gift (Jen, Dec 4) ----------
 // One Add a gift button on the Gifts card asks first: something she has, or something new.
-function cvGiftAskHtml(personId, back) {
+// lend: Lend something on Lent to them asks the same (Jen, Dec 4).
+function cvGiftAskHtml(personId, back, lend = false) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Something from My Collection, or something new?</strong></p>
       <button class="btn main" data-act="cGiftList">${icon('box', 24)} From My Collection</button>
-      <button class="btn2" data-act="cGift" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
+      <button class="btn2" data-act="${lend ? 'cLendNew' : 'cGift'}" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
     <button class="btn2" data-act="cGiftCancel">Cancel</button>
   </main>`;
 }
@@ -10636,14 +10680,56 @@ function cvGiftRows(list, typed) {
     <span class="what"><span class="name">${escV(r.data.name)}</span>${cvRowLine(r.data)}</span></button></div>`).join('');
   return rows + (list.length > GIFT_PICK_SHOWN ? `<p class="muted small" style="margin:0">${list.length - GIFT_PICK_SHOWN} more. Type a name to find one.</p>` : '');
 }
-function cvGiftPickHtml(name, typed, rowsHtml) {
+function cvGiftPickHtml(name, typed, rowsHtml, lend = false) {
   return `<main class="screen">
-    <p class="muted" style="margin:0">Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.</p>
+    <p class="muted" style="margin:0">${lend ? `Something you have, to lend ${escV(name)}. Tap it, and it’s under Lent to them on their page.` : `Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.`}</p>
     <input id="cGiftFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed)}">
     <div id="cGiftList" class="stack">${rowsHtml}</div>
     <button class="btn2" data-act="cGiftCancel">Cancel</button>
   </main>`;
 }
+
+// ---------- Given to and Lent to: everyone in People (Jen, Dec 4) ----------
+// w: 'given' or 'lent'. curTag: the name tag picked ('' for Someone else); curName: its name.
+// Under it a search box; with nothing typed, the people who already have a name tag.
+const WHO_ACT = { given: 'cGivenTo', lent: 'cLentTo' };
+const WHO_BOX = { given: 'cWhoGiven', lent: 'cWhoLent' };
+function cvWhoList(w, choices, tags, typed, curTag) {
+  const q = String(typed || '').trim().toLowerCase();
+  const list = (q ? choices.filter((x) => [x.name, ...(x.also || [])].some((n) => n.toLowerCase().includes(q))) : choices.filter((x) => ccol.personTag(tags, x.id)))
+    .filter((x) => !curTag || ccol.personTag(tags, x.id)?.id !== curTag).slice(0, 8);
+  if (!list.length) return q ? '<span class="muted small">No one by that name in People.</span>' : '';
+  return list.map((x) => `<button class="chip" data-act="${WHO_ACT[w]}" data-p="${escV(x.id)}">${escV(x.name)}</button>`).join('');
+}
+function cvWhoHtml(w, curTag, curName, typed, listHtml) {
+  return `<span class="label">${w === 'lent' ? 'Lent to' : 'Given to'}</span>
+    <div class="chips">${curTag ? `<button class="chip" data-act="${WHO_ACT[w]}" data-v="${escV(curTag)}" aria-pressed="true">${escV(curName)}</button>` : ''}<button class="chip" data-act="${WHO_ACT[w]}" data-v="" aria-pressed="${!curTag}">Someone else</button></div>
+    <input id="${WHO_BOX[w]}" class="input" type="search" placeholder="Find someone in People" aria-label="Find someone in People" autocomplete="off" value="${escV(typed)}">
+    <div id="${WHO_BOX[w]}List" class="chips">${listHtml}</div>`;
+}
+
+// ---------- Gifts given and Lent out (Jen, Dec 4) ----------
+// Above the search box on My Collection, only when something is given or lent.
+function cvGivenLentCard(nGiven, nLent) {
+  if (!nGiven && !nLent) return '';
+  const row = (v, what, n) => (n ? `<button class="evrow" data-act="cShowGL" data-v="${v}"><span class="what">${what}</span><span class="muted">${n}</span><span class="chev">${icon('chevron')}</span></button>` : '');
+  return `<section class="card">${row('given', 'Gifts given', nGiven)}${row('lent', 'Lent out', nLent)}</section>`;
+}
+const GL_TITLE = { given: 'Gifts given', lent: 'Lent out' };
+// groups: ccol.givenLentGroups(); rowHtml(item): the row that opens its page.
+function cvGivenLentPage(kind, groups, rowHtml) {
+  return `<main class="screen">${groups.length ? groups.map((g) => `<section class="card stack"><p class="label" style="margin:0">${escV(g.name)}</p>${g.items.map(rowHtml).join('')}</section>`).join('')
+    : `<section class="card"><p class="muted" style="margin:0">${kind === 'lent' ? 'Nothing lent out now.' : 'Nothing given yet.'}</p></section>`}</main>`;
+}
+
+// ---------- Lent to them, on a person's page (Jen, Dec 4) ----------
+// list: ccol.lentTo(); rowHtml(item): the row that opens it. Lend something asks like Add a gift.
+function cvLentCardHtml(list, rowHtml, personId, back, canEdit) {
+  return `<section class="card stack"><p class="label" style="margin:0">Lent to them</p>
+    ${list.length ? list.map(rowHtml).join('') : '<p class="muted" style="margin:0">Nothing lent to them.</p>'}
+    ${canEdit ? `<button class="btn2" data-act="cLendFrom" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 20)} Lend something</button>` : ''}</section>`;
+}
+const askTitle = (f) => (f?.list ? 'From My Collection' : f?.lend ? 'Lend something' : 'Add a gift');
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendRef, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, personFeast, personCostText, personPaidText, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind, svcId, SVC_STATUS, SVC_WHY, svcWhyWord, isFeastHoly, svcTimesOf, cleanSvcTimes, svcTimesText, servicesOn, svcOffOn, cleanFeastSvc, svcSpeaker, svcStatusText, svcStarted, svcSermons, sermonText, svcCounts, svcCountsText, parseSpeakerList, matchSpeakers, svcForLine, planPushes, planDayOfTag, JOURNAL_PHOTOS, cleanJournal, journalOf, journalOn, journalLine, journalDays, journalStart, journalKnown, printKindFor };
@@ -13275,7 +13361,7 @@ const pfam = { KID_AGE, RELATIONS, cleanRelation, cleanKidAdult, ageOn, bornOf, 
 //   io.goAttr(screen) → a button's attributes to open a screen    io.contactAttr(contact) → to open a contact
 //   io.cardHtml(contact, opts) → the contact's card (Call, Text …; contactview.contactCardK's opts)      io.milestonesHtml(personId) → rows
 // People P2 (Jen, Dec 4), everything linked to a person on their page:
-//   io.giftsHtml(personId) → the Gifts card (My Collection)   io.feast(personId) → feast.personFeast for the coming Feast
+//   io.giftsHtml(personId) → the Gifts card (My Collection)   io.lentHtml(personId) → the Lent to them card   io.feast(personId) → feast.personFeast for the coming Feast
 
 const escPv = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -13293,12 +13379,13 @@ const groupPv = (io, p) => { const b = bdayOfPv(io, p); return pfam.ageGroup(p.d
 function peopleHubPv(io) {
   const cs = io.contacts(), mine = cs.filter((c) => c.data.kind === 'person').length, biz = cs.length - mine;
   const nb = io.bdays().length, na = io.annivs().length, nf = io.families().length, np = choicesPv(io).length;
-  const tile = (to, ic, title, tint, small) => `<button class="tile ${tint}" ${io.goAttr(to)}>${icon(ic, 34)}${escPv(title)}<span class="small" style="font-weight:400">${escPv(small)}</span></button>`;
+  const tile = (to, ic, title, tint, small, wide = false) => `<button class="tile ${tint}" ${io.goAttr(to)}${wide ? ' style="grid-column:1/-1"' : ''}>${icon(ic, 34)}${escPv(title)}<span class="small" style="font-weight:400">${escPv(small)}</span></button>`;
+  // All people first, across the whole width (Jen, Dec 4).
   return `<main class="screen">
     <div class="tiles">
+      ${tile('allPeople', 'list', 'All people', 't-teal', plural(np, 'person', 'people'), true)}
       ${tile('contacts', 'phone', 'Personal contacts', 't-teal', plural(mine, 'person', 'people'))}${tile('bizContacts', 'heart', 'Business and medical contacts', 't-green', plural(biz, 'contact', 'contacts'))}
       ${tile('birthdays', 'gift', 'Birthdays and milestones', 't-yellow', [plural(nb, 'birthday', 'birthdays'), na ? plural(na, 'anniversary', 'anniversaries') : ''].filter(Boolean).join(' · '))}${tile('families', 'home', 'Family links', 't-purple', plural(nf, 'family', 'families'))}
-      ${tile('allPeople', 'list', 'All people', 't-teal', plural(np, 'person', 'people'))}
     </div>
   </main>`;
 }
@@ -13348,7 +13435,7 @@ function personPagePv(io) {
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
-    ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
+    ${g.is === 'passed' ? '' : io.giftsHtml(p.id) + io.lentHtml(p.id)}
     ${familyCardPv(io, p)}
     ${g.is === 'passed' ? '' : feastCardPv(io, p)}
     ${io.canEdit() ? `<div class="row"><button class="btn2" data-act="personChange">Update</button><button class="btn2" data-act="personDelete">Delete</button></div>
@@ -17325,10 +17412,19 @@ const cFound = () => {
   return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'coll', cp), { search: true }) : ''}
     ${list.length ? '' : `<p style="margin:0 0 0.6rem"><strong>Not in your collection yet.</strong></p>`}<button class="btn2" data-act="cNew" data-name="${esc(q)}" style="width:100%">${icon('plus', 20)} Add ${list.length ? 'another' : 'it'}</button></section>`;
 };
+// Given to and Lent to pick from everyone in People (Jen, Dec 4); a pick gets their name tag.
+const cWhoChoicesP = () => personChoices(st.people, cLinkedP());
+const cWhoRootP = (w) => { const to = w === 'lent' ? st.cDraft?.lent?.to : st.cDraft?.given?.to; return to ? tagRoot(st.cTags, to) : ''; };
+const cWhoListP = (w) => cvWhoList(w, cWhoChoicesP(), st.cTags, st.cWhoQ?.[w] || '', cWhoRootP(w));
+const cWhoHtmlP = (w) => { const root = cWhoRootP(w), t = st.cTags.find((x) => x.id === root); return cvWhoHtml(w, root, t ? tagName(t, cContacts()) : '', st.cWhoQ?.[w] || '', cWhoListP(w)); };
+// Gifts given (by who) and Lent out (by bucket) (Jen, Dec 4); a tap opens the thing.
+const cGlNameP = (id) => { const t = st.cTags.find((x) => x.id === id), k = t && cContacts().find((x) => x.id === tagRef(t)); return k?.data.name || tagName(t, cContacts()); };
+S.collGL = () => shell(GL_TITLE[st.cGL] || 'Gifts given', st.cGL === 'lent' ? 'list' : 'gift', cvGivenLentPage(st.cGL, givenLentGroups(st.cItems, st.cBuckets, st.cTags, st.cGL, cGlNameP), (r) => cRow(r, 'collGL')), 'coll');
 S.coll = () => {
   const tiles = sortBuckets(st.cBuckets).map((b) => { const n = bucketItems(st.cItems, b, st.cTags, { notDone: false }).length, todo = b.data.kind === 'kit' ? bucketItems(st.cItems, b, st.cTags, { notDone: true }).length : 0;
     return `<button class="tile ${b.data.color}" data-act="cBucket" data-id="${b.id}">${icon(cvBucketIcon(b.data.kind), 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`; }).join('');
   return shell('My Collection', 'box', `<main class="screen">
+    ${cvGivenLentCard(givenOnes(st.cItems).length, lentOnes(st.cItems).length)}
     <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch)}"><button class="btn2 scanbtn" data-act="cScan">${icon('camera', 22)} Scan</button></div>
     <div id="cFound">${cFound()}</div>
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
@@ -17364,7 +17460,6 @@ S.collItem = () => {
   const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
-  const people = tags.filter((t) => t.data.kind === 'person').map((t) => ({ id: t.id, name: tagName(t, cContacts()) }));
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
     <div class="chips"><button class="chip" data-act="cWishSet" data-v="" aria-pressed="${!wish}">I bought it</button><button class="chip" data-act="cWishSet" data-v="1" aria-pressed="${wish}">On my Wish list</button></div>
     ${cvTypeHtml(d)}
@@ -17382,10 +17477,10 @@ S.collItem = () => {
     ${kit ? `<section class="card stack"><p class="label" style="margin:0">Done?</p><div class="chips"><button class="chip" data-act="cDone" data-v="" aria-pressed="${!d.done}">Not done yet</button><button class="chip" data-act="cDone" data-v="1" aria-pressed="${!!d.done}">Done</button></div>
       ${d.done ? `<label class="stack"><span class="label">Completed (optional)</span><input class="input" type="date" data-itf="doneOn" value="${esc(/^\d{4}-/.test(d.done) ? d.done : '')}" max="${TODAY}"></label>` : ''}</section>` : ''}
     ${wish ? '' : `<section class="card stack"><p class="label" style="margin:0">Given away?</p><div class="chips"><button class="chip" data-act="cGiven" data-v="" aria-pressed="${!d.given}">Not given</button><button class="chip" data-act="cGiven" data-v="1" aria-pressed="${!!d.given}">Given</button></div>
-      ${d.given ? `<span class="label">Given to</span><div class="chips">${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cGivenTo" data-v="${t.id}" aria-pressed="${tagRoot(st.cTags, d.given.to) === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}<button class="chip" data-act="cGivenTo" data-v="" aria-pressed="${!d.given.to}">Someone else</button></div>
+      ${d.given ? `${cWhoHtmlP('given')}
       <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${TODAY}"></label>
       <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
-    ${cvLentHtml(d, people, TODAY)}
+    ${cvLentHtml(d, d.lent ? cWhoHtmlP('lent') : '', TODAY)}
     ${cvMoreHtml(d, st.cDetails)}
     <button class="foldrow" data-act="cMore" aria-expanded="${!!st.cMore}"><span><strong>More</strong> <span class="muted small">For, Price, Note</span></span><span class="chev ${st.cMore ? 'up' : ''}">${icon('chevron')}</span></button>
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${t.id}" aria-pressed="${d.forWho === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
@@ -17562,8 +17657,10 @@ function cGiftsHtml(personId, back = 'bday') {
 }
 // Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
 // for them, searched as she types.
-const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); return p ? cvGiftRows(giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, { tags: st.cTags, contacts: cContacts() }), st.cGiftQ) : ''; };
-S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', !p ? '<main class="screen"></main>' : st.cGiftFor.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : cvGiftAskHtml(p.id, st.cGiftFor.back), st.cGiftFor?.back || 'more'); };
+const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); if (!p) return ''; const opts = { tags: st.cTags, contacts: cContacts() }; return cvGiftRows(st.cGiftFor.lend ? lendChoices(st.cItems, st.cGiftQ, opts) : giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, opts), st.cGiftQ); };
+S.collGift = () => { const p = personP(st.cGiftFor?.id), f = st.cGiftFor; return shell(askTitle(f), 'gift', !p ? '<main class="screen"></main>' : f.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP(), f.lend) : cvGiftAskHtml(p.id, f.back, f.lend), f?.back || 'more'); };
+// Lent to them on a person's page (Jen, Dec 4), with Lend something.
+const cLentHtmlP = (pid, back = 'person') => { const p = personP(pid); return p ? cvLentCardHtml(lentTo(st.cItems, st.cTags, p.id, p.data.contactId), (r) => cRow(r, back), p.id, back, true) : ''; };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 function cAddTag(name, ref) {
   const { name: n, error } = ref ? { name } : cleanTag(name, st.cTags, cContacts());
@@ -17608,7 +17705,15 @@ function collAct(act, d) {
     case 'cRating': keep(); st.cDraft.rating = st.cDraft.rating === d.v ? '' : d.v; render(); return true;
     case 'cDetails': keep(); st.cDetails = !st.cDetails; render(); return true;
     case 'cLent': keep(); st.cDraft.lent = d.v ? (st.cDraft.lent || { to: '', on: TODAY }) : null; render(); return true;
-    case 'cLentTo': keep(); if (st.cDraft.lent) st.cDraft.lent.to = d.v; render(); return true;
+    case 'cLentTo':
+      keep();
+      { const key = act === 'cLentTo' ? 'lent' : 'given'; if (!st.cDraft[key]) return true;
+        let v = d.v || '';
+        if (d.p) {
+          const x = cWhoChoicesP().find((y) => y.id === d.p); if (!x) return true;
+          v = personTag(st.cTags, x.id, personP(x.id)?.data.contactId)?.id || cAddTag(x.name, x.id); if (!v) return true;
+        }
+        st.cDraft[key].to = v; st.cWhoQ = { ...(st.cWhoQ || {}), [key]: '' }; render(); return true; }
     // Add many at once (Jen, Dec 2)
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
     case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
@@ -17662,7 +17767,15 @@ function collAct(act, d) {
       if (d.done) { st.cDraft = null; st.cDup = null; go('coll'); } else render(); return true;
     }
     case 'cGiven': keep(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: TODAY }) : null; render(); return true;
-    case 'cGivenTo': keep(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
+    case 'cGivenTo':
+      keep();
+      { const key = act === 'cLentTo' ? 'lent' : 'given'; if (!st.cDraft[key]) return true;
+        let v = d.v || '';
+        if (d.p) {
+          const x = cWhoChoicesP().find((y) => y.id === d.p); if (!x) return true;
+          v = personTag(st.cTags, x.id, personP(x.id)?.data.contactId)?.id || cAddTag(x.name, x.id); if (!v) return true;
+        }
+        st.cDraft[key].to = v; st.cWhoQ = { ...(st.cWhoQ || {}), [key]: '' }; render(); return true; }
     case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
@@ -17679,16 +17792,22 @@ function collAct(act, d) {
       const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: d.back || 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
     }
-    case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cGiftFrom': case 'cLendFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday', lend: act === 'cLendFrom' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cLendNew': {
+      const p = personP(d.contact); if (!p) return true;
+      const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
+      st.cDraft = { ...emptyItem(TODAY, []), id: null, lent: { to: t, on: TODAY }, back: d.back || 'person' }; st.cGiftFor = null; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cTagNew = null; go('collItem'); return true;
+    }
     case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; go(back); return true; }
     case 'cGiftPick': {
       const p = personP(st.cGiftFor?.id), r = st.cItems.find((y) => y.id === d.id); if (!p || !r) return true;
       const name = personName(st.people, cRecsP(), p.id), t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(name, p.id);
-      const was = structuredClone(r.data); r.data = asGift(r.data, t, 'ctag-gift');
+      const was = structuredClone(r.data), lend = st.cGiftFor.lend; r.data = lend ? asLent(r.data, t, TODAY) : asGift(r.data, t, 'ctag-gift');
       const back = st.cGiftFor.back; st.cGiftFor = null; st.cGiftQ = '';
-      undoBar(`${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
+      undoBar(lend ? `${r.data.name} is lent to ${name} now.` : `${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
     }
+    case 'cShowGL': st.cGL = d.v === 'lent' ? 'lent' : 'given'; go('collGL'); return true;
     case 'cFor': keep(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
     case 'cTagNew': if (st.screen === 'collItem') keep(); if (st.screen === 'collBucketEdit') keepB(); st.cTagNew = d.w; st.cTagText = ''; render(); document.getElementById('cTagText')?.focus(); return true;
     case 'cTagAdd': case 'cTagContact': {
@@ -17813,7 +17932,7 @@ const peopleIoP = {
   st, people: () => linkPeople(st.people || []), contacts: cLinkedP, bdays: () => bdayRecsP(), annivs: anRecs, families: () => st.families, today: () => TODAY, canEdit: () => true, viewOnly: '',
   goAttr: (to) => `data-go="${esc(to)}"`, contactAttr: (c) => `data-act="openContact" data-who="${esc(c?.data.name || '')}"`,
   cardHtml: (c, opts) => contactCardK(contactIoP, c, opts), milestonesHtml: (pid) => msForPersonB(mxP(), pid),
-  giftsHtml: (pid) => cGiftsHtml(pid, 'person'), feast: (pid) => feastOfP(pid),
+  giftsHtml: (pid) => cGiftsHtml(pid, 'person'), lentHtml: (pid) => cLentHtmlP(pid, 'person'), feast: (pid) => feastOfP(pid),
 };
 // The coming Feast, for a person's page.
 const feastOfP = (pid) => personFeast({ friends: st.feastFriends || [], shared: st.feastShared || [], backs: st.feastBacks || [], gifts: st.feastGifts || [] }, [pid, personP(pid)?.data.contactId].filter(Boolean), feastYearNow(TODAY));
@@ -18088,7 +18207,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { own: 'more', collGift: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -18129,6 +18248,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (['first', 'middle', 'last'].includes(e.target.dataset.yf)) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
   if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = cvScanFoundHtml(st.cScanFind, cScanFound(), true); return; }
+  if (e.target.id === 'cWhoGiven' || e.target.id === 'cWhoLent') { const w = e.target.id === 'cWhoLent' ? 'lent' : 'given'; st.cWhoQ = { ...(st.cWhoQ || {}), [w]: e.target.value }; const box = document.getElementById(e.target.id + 'List'); if (box) box.innerHTML = cWhoListP(w); return; }
   if (e.target.id === 'cGiftFind') { st.cGiftQ = e.target.value; const box = document.getElementById('cGiftList'); if (box) box.innerHTML = cGiftRowsP(); return; }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }

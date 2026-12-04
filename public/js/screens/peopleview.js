@@ -10,7 +10,7 @@
 //   io.goAttr(screen) → a button's attributes to open a screen    io.contactAttr(contact) → to open a contact
 //   io.cardHtml(contact, opts) → the contact's card (Call, Text …; contactview.contactCardK's opts)      io.milestonesHtml(personId) → rows
 // People P2 (Jen, Dec 4), everything linked to a person on their page:
-//   io.giftsHtml(personId) → the Gifts card (My Collection)   io.feast(personId) → feast.personFeast for the coming Feast
+//   io.giftsHtml(personId) → the Gifts card (My Collection)   io.lentHtml(personId) → the Lent to them card   io.feast(personId) → feast.personFeast for the coming Feast
 import * as pcore from '../core/people.js';
 import * as pfam from '../core/families.js';
 import { mdy } from '../core/dates.js';
@@ -34,12 +34,13 @@ const groupPv = (io, p) => { const b = bdayOfPv(io, p); return pfam.ageGroup(p.d
 export function peopleHubPv(io) {
   const cs = io.contacts(), mine = cs.filter((c) => c.data.kind === 'person').length, biz = cs.length - mine;
   const nb = io.bdays().length, na = io.annivs().length, nf = io.families().length, np = choicesPv(io).length;
-  const tile = (to, ic, title, tint, small) => `<button class="tile ${tint}" ${io.goAttr(to)}>${icon(ic, 34)}${escPv(title)}<span class="small" style="font-weight:400">${escPv(small)}</span></button>`;
+  const tile = (to, ic, title, tint, small, wide = false) => `<button class="tile ${tint}" ${io.goAttr(to)}${wide ? ' style="grid-column:1/-1"' : ''}>${icon(ic, 34)}${escPv(title)}<span class="small" style="font-weight:400">${escPv(small)}</span></button>`;
+  // All people first, across the whole width (Jen, Dec 4).
   return `<main class="screen">
     <div class="tiles">
+      ${tile('allPeople', 'list', 'All people', 't-teal', plural(np, 'person', 'people'), true)}
       ${tile('contacts', 'phone', 'Personal contacts', 't-teal', plural(mine, 'person', 'people'))}${tile('bizContacts', 'heart', 'Business and medical contacts', 't-green', plural(biz, 'contact', 'contacts'))}
       ${tile('birthdays', 'gift', 'Birthdays and milestones', 't-yellow', [plural(nb, 'birthday', 'birthdays'), na ? plural(na, 'anniversary', 'anniversaries') : ''].filter(Boolean).join(' · '))}${tile('families', 'home', 'Family links', 't-purple', plural(nf, 'family', 'families'))}
-      ${tile('allPeople', 'list', 'All people', 't-teal', plural(np, 'person', 'people'))}
     </div>
   </main>`;
 }
@@ -89,7 +90,7 @@ export function personPagePv(io) {
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
-    ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
+    ${g.is === 'passed' ? '' : io.giftsHtml(p.id) + io.lentHtml(p.id)}
     ${familyCardPv(io, p)}
     ${g.is === 'passed' ? '' : feastCardPv(io, p)}
     ${io.canEdit() ? `<div class="row"><button class="btn2" data-act="personChange">Update</button><button class="btn2" data-act="personDelete">Delete</button></div>

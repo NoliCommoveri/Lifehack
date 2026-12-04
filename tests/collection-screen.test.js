@@ -108,7 +108,7 @@ test('Tags: a name tag for someone in People; merge keeps a pointer; delete asks
   assert.equal(mia.data.kind, 'person');
   assert.equal(mia.data.contactId, undefined);
   st.people[0].data.name = 'Mia J. Jones'; // renamed on her page in People
-  assert.match(coll.tagsHtml(), /Mia J\. Jones[\s\S]*from People/);
+  assert.match(coll.tagsHtml(), />Mia<[\s\S]*from People/); // a name tag reads as their first name (Jen, Dec 4)
   // A doctor's tag is still the contact's.
   await tap('cTagContact', { id: 'd1', w: 'tags' });
   assert.equal(st.cTags.find((t) => t.data.contactId === 'd1')?.data.kind, 'person');

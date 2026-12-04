@@ -246,11 +246,11 @@ test('Given: on the form, marked on the row and the print page, and Hide given o
   await tap('cGiven', { v: '1' });
   assert.deepEqual(st.cDraft.given, { to: '', on: T });
   await tap('cGivenTo', { v: 'ctag-mia' });
-  assert.match(coll.itemHtml(), /Given to[\s\S]*Mia Jones[\s\S]*Someone else[\s\S]*The day she gave it[\s\S]*never buy it again/);
+  assert.match(coll.itemHtml(), /Given to[\s\S]*>Mia<[\s\S]*Someone else[\s\S]*The day she gave it[\s\S]*never buy it again/);
   await tap('cSave');
   assert.deepEqual(st.cItems[0].data.given, { to: 'ctag-mia', on: T });
   st.cSearch = 'raptor';
-  assert.match(coll.foundHtml(), new RegExp(`Given to Mia Jones ${T.slice(5, 7)}/${T.slice(8)}<`));
+  assert.match(coll.foundHtml(), new RegExp(`Given to Mia ${T.slice(5, 7)}/${T.slice(8)}<`));
   await tap('cBucketNew');
   assert.match(coll.bucketEditHtml(), /Hide the ones given away/);
   await tap('cbHideGiven');
@@ -413,4 +413,85 @@ test('a birthday\'s Gifts include what she\'s looking for for them, under Wish l
   const tags = [{ id: 'mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }];
   const g = c.giftsFor([item('a', { name: 'Lego set', tags: ['mia'], wish: true, bought: '' }), item('b', { name: 'Plushy', tags: ['mia'] })], tags, 'p1');
   assert.deepEqual([g.toGive.map((i) => i.id), g.wish.map((i) => i.id)], [['b'], ['a']]);
+});
+
+test('Given to and Lent to pick from everyone in People; a pick gets their name tag (Jen, Dec 4)', async () => {
+  reset({ people: [{ id: 'pA', table: 'people', data: { first: 'Ashley', last: 'Keown', also: [], contactId: null, name: 'Ashley Keown' } }] });
+  st.cItems = [item('i1', { name: 'Wonder' })];
+  await tap('cOpen', { id: 'i1', back: 'coll' });
+  await tap('cGiven', { v: '1' });
+  let h = coll.section.screens.collItem.draw();
+  assert.match(h, /Given to[\s\S]*Someone else[\s\S]*id="cWhoGiven"[^>]*placeholder="Find someone in People"/);
+  st.cWhoQ = { given: 'ash' };
+  assert.match(coll.whoListNow('given'), /data-act="cGivenTo" data-p="pA">Ashley Keown</);
+  st.cWhoQ = { given: 'zzz' };
+  assert.match(coll.whoListNow('given'), /No one by that name in People/);
+  await tap('cGivenTo', { p: 'pA' });
+  const tag = c.personTag(st.cTags, 'pA');
+  assert.equal(tag.data.personId, 'pA');
+  assert.equal(st.cDraft.given.to, tag.id);
+  assert.equal(st.cWhoQ.given, '');
+  assert.match(coll.section.screens.collItem.draw(), new RegExp(`data-act="cGivenTo" data-v="${tag.id}" aria-pressed="true">Ashley<`));
+  // Lent to, the same way; their tag is used again, not made twice.
+  await tap('cGiven', { v: '' }); await tap('cLent', { v: '1' });
+  await tap('cLentTo', { p: 'pA' });
+  assert.equal(st.cDraft.lent.to, tag.id);
+  assert.equal(st.cTags.filter((t) => t.data.personId === 'pA').length, 1);
+});
+
+test('Gifts given and Lent out on My Collection, only when there is one; grouped by bucket, each opens its page (Jen, Dec 4)', async () => {
+  reset();
+  st.cItems = [item('i1', { name: 'Wonder' })];
+  assert.doesNotMatch(coll.section.screens.coll.draw(), /Gifts given|Lent out/);
+  st.cItems = [item('i1', { name: 'Wonder', type: 'book', given: { to: '', on: '2026-07-04' } }), item('i2', { name: 'Uno', lent: { to: '', on: '2026-11-15' } }), item('i3', { name: 'Clue', given: { to: 'ctag-mia', on: '2026-08-01' } })];
+  st.cTags = [...st.cTags, { id: 'ctag-mia', data: { name: 'Mia', kind: 'person', contactId: 'p1' } }];
+  st.cBuckets = [...st.cBuckets, { id: 'bk', table: 'collection_buckets', data: { name: 'Books', kind: 'book', tags: [], color: 't-yellow', order: 9 } }];
+  const h = coll.section.screens.coll.draw();
+  assert.match(h, /data-act="cShowGL" data-v="given"><span class="what">Gifts given<\/span><span class="muted">2<\/span>[\s\S]*data-act="cShowGL" data-v="lent"><span class="what">Lent out<\/span><span class="muted">1<\/span>[\s\S]*id="cSearch"/);
+  await tap('cShowGL', { v: 'given' });
+  assert.equal(st.screen, 'collGL');
+  const g = coll.section.screens.collGL.draw();
+  // Gifts given: by who she gave them to (Jen, Dec 4); no one picked is Someone else, last.
+  assert.match(g, /Gifts given[\s\S]*Mia Jones[\s\S]*data-act="cOpen" data-id="i3" data-back="collGL"[\s\S]*Someone else[\s\S]*data-id="i1"/);
+  assert.doesNotMatch(g, /Uno/);
+  await tap('cShowGL', { v: 'lent' });
+  // Lent out stays by bucket.
+  assert.match(coll.section.screens.collGL.draw(), /Lent out[\s\S]*Not in a bucket[\s\S]*Uno/);
+});
+
+test('a name tag reads as Also called, else their first name; search finds every name (Jen, Dec 4)', () => {
+  const people = [{ id: 'pR', data: { first: 'Robert', last: 'Smith', name: 'Robert Smith', also: ['Bobby'], kind: 'person' } }, { id: 'pA', data: { first: 'Ashley', last: 'Keown', name: 'Ashley Keown', also: [], kind: 'person' } }, { id: 'd1', data: { name: 'Dr. Patel', kind: 'doctor' } }];
+  const tags = [{ id: 'tR', data: { name: 'Robert Smith', kind: 'person', personId: 'pR' } }, { id: 'tA', data: { name: 'Ashley Keown', kind: 'person', personId: 'pA' } }, { id: 'tD', data: { name: 'Dr. Patel', kind: 'person', contactId: 'd1' } }];
+  assert.deepEqual(tags.map((t) => c.tagName(t, people)), ['Bobby', 'Ashley', 'Dr. Patel']);
+  const items = [{ id: 'i1', data: { name: 'Lego', tags: ['tR'] } }, { id: 'i2', data: { name: 'Uno', tags: ['tA'] } }];
+  for (const q of ['bobby', 'robert', 'smith']) assert.deepEqual(c.searchItems(items, q, { tags, contacts: people }).map((r) => r.id), ['i1'], q);
+  assert.deepEqual(c.searchItems(items, 'keown', { tags, contacts: people }).map((r) => r.id), ['i2']);
+});
+
+test('Lent to them: Lend something asks From My Collection or Something new; both end up under Lent to them (Jen, Dec 4)', async () => {
+  reset({ people: [{ id: 'pA', table: 'people', data: { first: 'Ashley', last: 'Keown', also: [], contactId: null, name: 'Ashley Keown' } }] });
+  st.cItems = [item('i1', { name: 'Wonder' }), item('i2', { name: 'Uno', lent: { to: '', on: '2026-11-01' } })];
+  st.screen = 'person';
+  assert.match(coll.lentHtml('pA'), /Lent to them[\s\S]*Nothing lent to them\.[\s\S]*data-act="cLendFrom" data-contact="pA" data-back="person">[\s\S]*Lend something/);
+  await tap('cLendFrom', { contact: 'pA', back: 'person' });
+  assert.match(coll.section.screens.collGift.draw(), /Lend something[\s\S]*Something from My Collection, or something new\?[\s\S]*data-act="cLendNew"/);
+  await tap('cGiftList');
+  const h = coll.section.screens.collGift.draw();
+  assert.match(h, /to lend Ashley Keown[\s\S]*data-id="i1"/);
+  assert.doesNotMatch(h, /Uno/); // already lent
+  await tap('cGiftPick', { id: 'i1' });
+  assert.equal(st.screen, 'person');
+  const tag = c.personTag(st.cTags, 'pA');
+  assert.deepEqual(st.cItems.find((x) => x.id === 'i1').data.lent, { to: tag.id, on: st.cItems.find((x) => x.id === 'i1').data.lent.on });
+  assert.match(st.undo.text, /Wonder is lent to Ashley Keown now/);
+  assert.match(coll.lentHtml('pA'), /Lent to them[\s\S]*Wonder/);
+  // Something new: Add something, already lent to them.
+  await tap('cLendFrom', { contact: 'pA', back: 'person' });
+  await tap('cLendNew', { contact: 'pA', back: 'person' });
+  assert.equal(st.screen, 'collItem');
+  assert.equal(st.cDraft.lent.to, tag.id);
+  st.cDraft.name = 'Ticket to Ride';
+  await tap('cSave');
+  assert.equal(st.screen, 'person');
+  assert.match(coll.lentHtml('pA'), /Ticket to Ride[\s\S]*Wonder/);
 });

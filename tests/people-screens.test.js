@@ -138,7 +138,7 @@ test('the People tile: five lists with counts; All people finds someone by an Al
   reset({ people: [{ id: 'pR', table: 'people', data: { first: 'Robert', last: 'Smith', name: 'Robert Smith', also: ['Bobby'], relation: 'Son', kidAdult: 'adult', contactId: null } }],
     bdays: [{ id: 'b1', table: 'birthdays', data: { name: 'Robert Smith', date: '1960-12-09', personId: 'pR' } }] });
   const hub = pv.peopleHubPv(pp.peopleIo);
-  assert.match(hub, /Personal contacts[\s\S]*1 person[\s\S]*Business and medical contacts[\s\S]*1 contact[\s\S]*Birthdays and milestones[\s\S]*1 birthday[\s\S]*Family links[\s\S]*0 families[\s\S]*All people[\s\S]*2 people/);
+  assert.match(hub, /data-act="go" data-to="allPeople" style="grid-column:1\/-1">[\s\S]*All people[\s\S]*2 people[\s\S]*Personal contacts[\s\S]*1 person[\s\S]*Business and medical contacts[\s\S]*1 contact[\s\S]*Birthdays and milestones[\s\S]*1 birthday[\s\S]*Family links[\s\S]*0 families/);
   assert.match(pv.allRowsPv(pp.peopleIo, ''), /Jen[\s\S]*In your contacts[\s\S]*Robert Smith[\s\S]*Son · Birthday 12\/09/);
   assert.doesNotMatch(pv.allRowsPv(pp.peopleIo, 'bobby'), /Jen/);
   assert.match(pv.allRowsPv(pp.peopleIo, 'bobby'), /Robert Smith/);
