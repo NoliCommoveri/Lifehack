@@ -77,3 +77,12 @@ test('photos and reports are locked with the household key and bound to their id
   await assert.rejects(decryptBytes(key, locked, 'receipt0002')); // moved onto another id
   await assert.rejects(decryptBytes(await newHouseholdKey(), locked, 'receipt0001')); // another household
 });
+
+test("the phone's kept copy of her balances opens only with its own key", async () => {
+  const { newDeviceKeyPair, sealBankSnapshot, openBankSnapshot } = await import('../public/js/core/crypto.js');
+  const mine = await newDeviceKeyPair(), other = await newDeviceKeyPair();
+  const sealed = await sealBankSnapshot(mine.publicKey, 'hh1', { v: 1, fetchedAt: 5, accounts: [{ id: 'A', balance: 10 }] });
+  assert.equal((await openBankSnapshot(sealed, mine.privateKey, 'hh1')).accounts[0].balance, 10);
+  await assert.rejects(openBankSnapshot(sealed, other.privateKey, 'hh1'));
+  await assert.rejects(openBankSnapshot(sealed, mine.privateKey, 'hh2'));
+});

@@ -289,7 +289,10 @@ ${bk.nokey ? '<p class="bad">A bank connection can\'t be opened with this BANK_K
   <tr><td>Last successful check</td><td>${esc(ago(bk.lastOk))}</td></tr>
   <tr><td>Checks today (UTC) / failed</td><td>${esc(bk.checksToday)} / ${bk.failsToday ? `<span class="bad">${esc(bk.failsToday)}</span>` : '<span class="ok">0</span>'}</td></tr>
   <tr><td>Connections that need attention</td><td>${bk.attention ? `<span class="bad">${esc(bk.attention)}</span>` : '<span class="ok">0</span>'}</td></tr>
+  <tr><td>Accounts in SimpleFIN's last answer</td><td>${bk.lastAccounts == null ? '<span class="muted">not checked since this was added</span>' : bk.lastAccounts === 0 && bk.keptAccounts > 0 ? `<span class="bad">0 (her last ${esc(bk.keptAccounts)} kept)</span>` : esc(bk.lastAccounts)}</td></tr>
+  <tr><td>SimpleFIN's messages in the last answer</td><td>${bk.lastCodes ? esc(bk.lastCodes) : '<span class="ok">none</span>'}</td></tr>
 </table>
+<p class="muted">Message codes: <code>con.auth</code> or <code>gen.auth</code>, a bank wants her to sign in again; <code>act.failed</code> or <code>act.missingdata</code>, one account couldn't be read this time and is tried again at the next check.</p>
 <p class="muted">Counts and times only. Balances are locked on the server for her own phones; this page can't read them.</p>` : '';
   const usageRows = h.usage.map((u) => `<tr><td>${esc(u.month)}</td><td>${esc(u.syncs)}</td><td>${esc(size(u.bytes_in))}</td><td>${esc(size(u.bytes_out))}</td></tr>`).join('');
   const countRows = Object.entries(h.counts).map(([t, n]) => `<tr><td><code>${esc(t)}</code></td><td>${n === null ? '<span class="muted">no table</span>' : esc(n)}</td></tr>`).join('');

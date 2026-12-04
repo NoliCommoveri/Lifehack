@@ -113,8 +113,18 @@ export async function fetchAccounts(access, { now = Date.now(), fetchFn = fetch 
   let data;
   try { data = await res.json(); } catch { return { status: 'failed' }; }
   const snap = shapeSnapshot(data, now);
-  return { status: snap.errors.length ? 'warning' : 'ok', snap };
+  // Only a sign-in problem needs her (con.auth, gen.auth). "Couldn't get this account, try again
+  // later" (act.failed, act.missingdata) clears up by itself, so it's no warning (Jen, Dec 4).
+  return { status: snap.errors.some(isSignIn) ? 'warning' : 'ok', snap };
 }
+
+export const isSignIn = (e) => /auth/.test(e?.code || '');
+// SimpleFIN's error codes in one answer, for /ops: "act.failed ×2, con.auth". Codes only.
+export const codesOf = (errors) => {
+  const n = new Map();
+  for (const e of errors || []) n.set(e.code, (n.get(e.code) || 0) + 1);
+  return [...n].map(([c, k]) => (k > 1 ? `${c} ×${k}` : c)).join(', ').slice(0, 300);
+};
 
 // ---------- locking a snapshot for one of her phones ----------
 // A fresh key pair each time (ECIES style): ECDH with the phone's public key, HKDF, AES-GCM.
@@ -162,6 +172,10 @@ export async function checkOne(env, row, { now = Date.now(), fetchFn = env.bankF
   let status, snap;
   if (!access) status = 'nokey';
   else ({ status, snap } = await fetchAccounts(access, { now, fetchFn }));
+  const got = snap ? snap.accounts.length : null;
+  // An answer with no accounts at all, after one that had some, is a failed check: her last
+  // balances stay as they were (Jen, Dec 4: SimpleFIN once sent none while her banks were fine).
+  if (got === 0 && row.kept_accounts > 0) status = 'failed';
   const ok = status === 'ok' || status === 'warning';
   if (ok) {
     const phones = (await db.prepare(OWNER_PHONES).bind(hh).all()).results;
@@ -175,8 +189,9 @@ export async function checkOne(env, row, { now = Date.now(), fetchFn = env.bankF
     ]);
   }
   await db.prepare(`UPDATE bank_connections SET status = ?2, last_check_at = ?3, last_ok_at = ?4, next_check_at = ?5, check_day = ?6,
-      checks_today = ?7, fails_today = ?8 WHERE household_id = ?1`)
-    .bind(hh, status, now, ok ? now : row.last_ok_at ?? null, next, utcDay(now), checks + (access ? 1 : 0), fails + (ok ? 0 : 1)).run();
+      checks_today = ?7, fails_today = ?8, last_accounts = ?9, kept_accounts = ?10, last_codes = ?11 WHERE household_id = ?1`)
+    .bind(hh, status, now, ok ? now : row.last_ok_at ?? null, next, utcDay(now), checks + (access ? 1 : 0), fails + (ok ? 0 : 1),
+      snap ? got : row.last_accounts ?? null, ok ? got : row.kept_accounts ?? null, snap ? codesOf(snap.errors) : row.last_codes ?? null).run();
   await maybeAlert(env, { ...row, status, last_ok_at: ok ? now : row.last_ok_at }, { now, fetchFn: pushFetch });
   return status;
 }
@@ -262,5 +277,11 @@ export async function bankHealth(env, now = Date.now()) {
       COALESCE(SUM(CASE WHEN status IN ('warning', 'renew', 'disabled', 'nokey', 'failed') THEN 1 ELSE 0 END), 0) AS attention,
       COALESCE(SUM(CASE WHEN status = 'nokey' THEN 1 ELSE 0 END), 0) AS nokey
     FROM bank_connections`).bind(day).first();
-  return { keySet: bankKeySet(env), ...r };
+  // What SimpleFIN's last answer held: counts and codes only. Left out while 0013 is pending.
+  let last = {};
+  try {
+    last = await env.DB.prepare(`SELECT SUM(last_accounts) AS lastAccounts, SUM(kept_accounts) AS keptAccounts,
+        GROUP_CONCAT(NULLIF(last_codes, ''), '; ') AS lastCodes FROM bank_connections`).first() || {};
+  } catch { /* not migrated yet */ }
+  return { keySet: bankKeySet(env), ...r, ...last };
 }

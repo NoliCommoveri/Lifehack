@@ -1785,7 +1785,8 @@ const BANKS = [
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
   { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
-  { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
+  // retry: SimpleFIN couldn't read it this time; it clears by itself, so no Reconnect (Jen, Dec 4).
+  { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, retry: true, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
   { id: 'ko', name: "Kohl's ••2210", kind: 'card', bal: 0, tx: [] },
@@ -1979,7 +1980,7 @@ S.balances = () => {
       ${a.posted ? `<div class="muted small">${usd2(a.posted)} posted · ${usd2(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
-      ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : ''}
+      ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : a.retry ? '<div class="note" style="margin:0.3rem 0 0">Couldn’t update this time. Lifehack tries again at the next check.</div>' : ''}
       ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`

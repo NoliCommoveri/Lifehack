@@ -193,7 +193,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const accounts = BANKS.map((a) => ({ id: a.id, name: a.name, org: a.name.split(' ')[0], conn: 'C' + a.id, balanceDate: Date.now() - (a.stale || 0) * 86400000,
       balance: a.kind === 'card' ? -(a.posted ?? a.bal) : (a.posted ?? a.bal),
       tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], posted: at(t[0]), ...(t[3] ? { pending: true } : {}) })) }));
-    ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: [], accounts }; // 7:02 am, the prototype's last check
+    ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: BANKS.filter((a) => a.retry).map((a) => ({ code: 'act.failed', msg: 'Failed to get account information. Try again later.', conn: '', acct: a.id })), accounts }; // 7:02 am, the prototype's last check
     ui.st.bankState = { connected: true, ready: true, status: 'ok' }; ui.st.bankAt = Date.now(); ui.st.synced = true;
     await ms.loadMoney(); await bal.loadLinks();
     // The prototype's sample second tithe move (titheMoves in proto.js): $120 into Truist on 11/14,
@@ -231,6 +231,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="ckPage"][data-id="k1"]'); await check('A check opened from Outstanding checks');
   await tap('[data-act="ckClear"]'); await check('Back on Outstanding checks after Mark cleared', { shot: 'checks2' });
   await goWork('balances'); await checkShown('Balances, Accounts', 'balances');
+  // Capital One couldn't be read this time: a note that clears by itself, no Reconnect (Jen, Dec 4).
+  await tap('[data-act="bankTab"][data-k="card"]'); await checkShown('Balances, Cards (Capital One couldn’t update this time)', 'balances-cards');
+  await tap('[data-act="bankTab"][data-k="bank"]');
   await goWork('places'); await tap('[data-act="placeBank"][data-id="wf"]'); await checkShown('Wells Fargo checking in My money places', 'placebank');
   await goWork('places'); await tap('[data-act="placeBank"][data-id="tr"]'); await check('Truist savings in My money places (no checks)');
   await goWork('money');
