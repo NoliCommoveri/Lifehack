@@ -159,8 +159,9 @@ async function syncOnce() {
   // the server and her reminder list is built from what's current.
   if (pulled) await loadAll();
   if (!store.isUnlocked()) return;
-  // Her phone gives old birthdays and anniversaries their people once it has what's new (core/people.js).
-  if (!st.helper && store.hasPulled()) await tidyPeople().catch((e) => logProblem('People: ' + e.message));
+  // Her phone, or a helper's (Jen, Dec 4), gives old birthdays and anniversaries their people once it
+  // has what's new (core/people.js). Two phones moving the same records write the same people.
+  if (store.hasPulled()) await tidyPeople().catch((e) => logProblem('People: ' + e.message));
   if (!store.isUnlocked()) return;
   uploadReminders().catch(() => {}); // sends only when the list changed
   await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
