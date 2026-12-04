@@ -118,7 +118,10 @@ export async function fetchAccounts(access, { now = Date.now(), fetchFn = fetch 
   return { status: snap.errors.some(isSignIn) ? 'warning' : 'ok', snap };
 }
 
-export const isSignIn = (e) => /auth/.test(e?.code || '');
+// Also SimpleFIN's words when the code doesn't say (Sam's Club: "Your attention is needed at this
+// institution's website"); public/js/core/bank.js isSignInError reads them the same way.
+const NEEDS_HER = /sign ?in|log ?in|password|credential|answers? (?:provided )?(?:was|were) incorrect|security question|attention is needed|verify|re-?authori|reconnect/i;
+export const isSignIn = (e) => /auth/.test(e?.code || '') || NEEDS_HER.test(e?.msg || '');
 // SimpleFIN's error codes in one answer, for /ops: "act.failed ×2, con.auth". Codes only.
 export const codesOf = (errors) => {
   const n = new Map();

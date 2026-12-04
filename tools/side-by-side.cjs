@@ -193,7 +193,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const accounts = BANKS.map((a) => ({ id: a.id, name: a.name, org: a.name.split(' ')[0], conn: 'C' + a.id, balanceDate: Date.now() - (a.stale || 0) * 86400000,
       balance: a.kind === 'card' ? -(a.posted ?? a.bal) : (a.posted ?? a.bal),
       tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], posted: at(t[0]), ...(t[3] ? { pending: true } : {}) })) }));
-    ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: BANKS.filter((a) => a.retry).map((a) => ({ code: 'act.failed', msg: 'Failed to get account information. Try again later.', conn: '', acct: a.id })), accounts }; // 7:02 am, the prototype's last check
+    ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: [...BANKS.filter((a) => a.retry).map((a) => ({ code: 'act.failed', msg: 'Failed to get account information. Try again later.', conn: '', acct: a.id })), ...BANKS.filter((a) => a.signIn).map((a) => ({ code: 'con.auth', msg: a.signIn, conn: 'C' + a.id, acct: '' }))], accounts }; // 7:02 am, the prototype's last check
     ui.st.bankState = { connected: true, ready: true, status: 'ok' }; ui.st.bankAt = Date.now(); ui.st.synced = true;
     await ms.loadMoney(); await bal.loadLinks();
     // The prototype's sample second tithe move (titheMoves in proto.js): $120 into Truist on 11/14,

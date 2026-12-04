@@ -136,7 +136,12 @@ test("only a sign-in problem says reconnect; a one-time miss clears by itself", 
   assert.deepEqual(p([{ code: 'act.failed', msg: 'Try again later.', conn: '', acct: 'A1' }]), { retry: true });
   assert.deepEqual(p([{ code: 'con.', msg: 'Something.', conn: 'C1', acct: '' }]), { retry: true });
   assert.equal(p([{ code: 'act.failed', msg: 'x', conn: '', acct: 'A2' }]), null); // another account's problem
-  assert.deepEqual(p([{ code: 'act.missingdata', msg: 'x', conn: '', acct: 'A1' }], { ...a, balanceDate: now - 3 * 86400000 }), { since: now - 3 * 86400000, signIn: true });
+  // Nothing new for 3 days, no sign-in problem: old, not blamed on a sign-in (Jen, Dec 4: Wells Fargo).
+  assert.deepEqual(p([{ code: 'act.missingdata', msg: 'x', conn: '', acct: 'A1' }], { ...a, balanceDate: now - 3 * 86400000 }), { since: now - 3 * 86400000, old: true });
+  assert.deepEqual(p([], { ...a, balanceDate: now - 3 * 86400000 }), { since: now - 3 * 86400000, old: true });
+  // SimpleFIN's words say she's needed, whatever the code (Sam's Club, Michaels).
+  assert.equal(p([{ code: 'con.', msg: "Your attention is needed at this institution's website. Please log in and follow the steps to resolve the issue.", conn: 'C1', acct: '' }]).signIn, true);
+  assert.equal(p([{ code: 'gen.', msg: 'The answer or answers provided were incorrect.', conn: 'C1', acct: '' }]).signIn, true);
   // Only sign-in problems count toward "needs reconnecting".
   const snap = { fetchedAt: now, errors: [{ code: 'act.failed', msg: '', conn: 'CON-wf', acct: '' }], accounts: SNAP.accounts.filter((x) => x.id !== 'A-ch') };
   const v = bank.viewOf(snap, {}, { now });
@@ -163,6 +168,6 @@ test('accounts left out of an answer keep what they showed, for 2 weeks', () => 
   assert.equal(m2.accounts.find((a) => a.id === 'A-wf').keptSince, undefined);
   assert.equal(m2.accounts.find((a) => a.id === 'A-sav').keptSince, t0);
   // Missing 2 days: may need her to sign in again. Missing 2 weeks: gone.
-  assert.equal(bank.problemOf(m2.accounts.find((a) => a.id === 'A-sav'), m2, t0 + 3 * 86400000).signIn, true);
+  assert.equal(bank.problemOf(m2.accounts.find((a) => a.id === 'A-sav'), m2, t0 + 3 * 86400000).old, true);
   assert.equal(bank.keepMissing(empty, m2, t0 + 15 * 86400000).accounts.length, 0);
 });

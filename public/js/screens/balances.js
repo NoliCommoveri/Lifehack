@@ -401,6 +401,8 @@ function registerHtml(x) {
 }
 // SimpleFIN couldn't read an account this time, or left it out: it clears by itself (Jen, Dec 4).
 export const RETRY_NOTE = 'Couldn’t update this time. Lifehack tries again at the next check.';
+// No new balance for 2 days, with no sign-in problem: SimpleFIN is slow with that bank (Jen, Dec 4).
+export const OLD_NOTE = 'Your bank hasn’t sent new numbers yet.';
 function rowHtml(x) {
   const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
   const extras = open ? chargeExtras.map((f) => f(x.a.id)) : [];
@@ -410,8 +412,8 @@ function rowHtml(x) {
     ${x.pendingAmt >= 0.01 ? `<div class="muted small">${esc(usd2(x.posted))} posted · ${esc(usd2(x.pendingAmt))} pending</div>` : ''}
     <div class="muted small">${x.last ? `Last: ${txHtml(x.last, x.kind)}` : `No charges in the last ${bank.LOOK_BACK} days`}</div>${limitBar(x)}
     ${x.kind === 'card' && !x.card ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
-    ${p?.signIn ? `<div class="note" style="margin:0.3rem 0 0">${p.since ? `Not updated since ${esc(when(p.since).slice(0, 3))}. ${esc(x.a.org || x.label)} may need you to sign in again.` : esc(p.msg || `${x.a.org || x.label} may need you to sign in again.`)}
-      <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : p?.retry ? `<div class="note" style="margin:0.3rem 0 0">${RETRY_NOTE}</div>` : ''}
+    ${p?.signIn ? `<div class="note" style="margin:0.3rem 0 0">${esc(p.msg || `${x.a.org || x.label} may need you to sign in again.`)}
+      <button class="btn2" data-act="bankSite" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : p?.old ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(when(p.since).slice(0, 3))}. ${OLD_NOTE}</div>` : p?.retry ? `<div class="note" style="margin:0.3rem 0 0">${RETRY_NOTE}</div>` : ''}
     ${open ? `<div style="padding-top:0.3rem">${x.kind === 'bank' ? registerHtml(x) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${x.a.tx.length ? (st.bankAllTx?.[x.a.id] ? x.a.tx : x.a.tx.slice(0, bank.RECENT_SHOWN)).map((t) => `<div class="muted small" style="padding:0.25rem 0">${txHtml(t, x.kind)}${moveNoteHtml(x.a.id, t)}${extras.map((f) => f(t)).join('')}</div>`).join('') : `<div class="muted small">None in the last ${bank.LOOK_BACK} days.</div>`}
       ${x.a.tx.length > bank.RECENT_SHOWN && !st.bankAllTx?.[x.a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${esc(x.a.id)}">Show all ${x.a.tx.length}</button>` : ''}
       ${x.kind === 'card' && x.card ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${esc(x.card.id)}">Open ${esc(x.card.data.name)}</button>${canEdit() ? `<button class="btn2" data-act="bankHide" data-id="${esc(x.a.id)}">Hide it</button>` : ''}</div>`
