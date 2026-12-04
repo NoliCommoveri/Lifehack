@@ -17,7 +17,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftPickHtml, cvGiftRows, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -397,10 +397,10 @@ export function giftsHtml(personId, back) {
     ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => row(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => row(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => row(r, back)).join('')}` : ''}
-    ${canEdit() ? `<button class="btn2" data-act="cGift" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>
-    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('box', 20)} Pick from My Collection</button>` : ''}</section>`;
+    ${canEdit() ? `<button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>` : ''}</section>`;
 }
-// Pick from My Collection (Jen, Dec 4): her things that could be a gift for them, searched as she types.
+// Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
+// for them, searched as she types.
 const giftPerson = () => contacts().find((x) => x.id === st.cGiftFor?.id);
 export function giftRowsNow() {
   const k = giftPerson();
@@ -408,7 +408,8 @@ export function giftRowsNow() {
 }
 function giftPickHtml() {
   const k = giftPerson();
-  return k ? cvGiftPickHtml(k.data.name, st.cGiftQ || '', giftRowsNow()) : '<main class="screen"></main>';
+  if (!k) return '<main class="screen"></main>';
+  return st.cGiftFor.list ? cvGiftPickHtml(k.data.name, st.cGiftQ || '', giftRowsNow()) : cvGiftAskHtml(k.id, st.cGiftFor.back);
 }
 
 // ---------- photos ----------
@@ -705,6 +706,7 @@ export async function collAction(act, b) {
       st.cDup = null; st.cMore = true; st.cTagNew = null; set({ screen: 'collItem', msg: '' }); return true;
     }
     case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; set({ screen: 'collGift', msg: '' }); return true;
+    case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; set({ screen: back, msg: '' }); return true; }
     case 'cGiftPick': {
       const k = giftPerson(), r = items().find((x) => x.id === d.id);
@@ -844,7 +846,7 @@ export const section = {
     collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
     collSnap: { tab: 'more', draw: () => withMenu('Add photos', 'camera', snapHtml(), snapBack()[0]) },
-    collGift: { tab: 'more', draw: () => withMenu('Pick a gift', 'gift', giftPickHtml(), st.cGiftFor?.back || 'more') },
+    collGift: { tab: 'more', draw: () => withMenu(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', giftPickHtml(), st.cGiftFor?.back || 'more') },
     collCovers: { tab: 'more', draw: () => withMenu('Find covers', 'camera', cvCoversHtml(st.cCov, items().filter(cvNeedsCover)), 'coll') },
   },
   act: collAction,

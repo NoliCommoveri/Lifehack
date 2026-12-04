@@ -300,7 +300,11 @@ test('a birthday: Who is this? lists People, the same name first; no one picked 
   // Her page: Gifts, + Add a gift makes Beth's name tag and starts a gift For her.
   h = rec.bdayHtml();
   assert.match(h, /turns[\s\S]*Cousin Beth in People[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);
-  assert.match(h, new RegExp(`data-act="cGift" data-contact="${bethP.id}"`));
+  // One Add a gift asks first (Jen, Dec 4): From My Collection or Something new.
+  assert.match(h, new RegExp(`data-act="cGiftFrom" data-contact="${bethP.id}" data-back="bday">[\\s\\S]*Add a gift`));
+  await tap('cGiftFrom', { contact: bethP.id, back: 'bday' });
+  assert.equal(st.screen, 'collGift');
+  assert.match(coll.section.screens.collGift.draw(), /Add a gift[\s\S]*Something from My Collection, or something new\?[\s\S]*From My Collection[\s\S]*data-act="cGift" data-contact="[^"]+" data-back="bday">[\s\S]*Something new/);
   await tap('cGift', { contact: bethP.id, back: 'bday' });
   const tag = c.personTag(st.cTags, bethP.id);
   assert.equal(tag.data.personId, bethP.id);
@@ -309,6 +313,25 @@ test('a birthday: Who is this? lists People, the same name first; no one picked 
   await tap('cSave');
   assert.equal(st.screen, 'bday');
   assert.match(rec.bdayHtml(), /Gifts[\s\S]*Dino Dig Kit[\s\S]*Add a gift/);
+});
+
+test('Add a gift → From My Collection: her things not given yet, searched; a tap makes it For them, with Undo (Jen, Dec 4)', async () => {
+  reset({ people: [{ id: 'pr', table: 'people', data: { first: 'Aunt Ruth', last: '', also: [], contactId: null, name: 'Aunt Ruth' } }] });
+  st.cItems = [{ id: 'i1', table: 'collection', data: { ...c.emptyItem('2026-12-01'), name: 'Wonder' } }, { id: 'i2', table: 'collection', data: { ...c.emptyItem('2026-12-01'), name: 'Uno', wish: true } }];
+  st.screen = 'bday';
+  await tap('cGiftFrom', { contact: 'pr', back: 'bday' });
+  await tap('cGiftList');
+  let h = coll.section.screens.collGift.draw();
+  assert.match(h, /From My Collection[\s\S]*Something you already have, to give Aunt Ruth[\s\S]*data-act="cGiftPick" data-id="i1"/);
+  assert.doesNotMatch(h, /Uno/);
+  st.cGiftQ = 'zzz'; assert.match(coll.giftRowsNow(), /Nothing by that name/); st.cGiftQ = '';
+  await tap('cGiftPick', { id: 'i1' });
+  assert.equal(st.screen, 'bday');
+  const tag = c.personTag(st.cTags, 'pr'), w = st.cItems.find((x) => x.id === 'i1');
+  assert.equal(w.data.forWho, tag.id);
+  assert.match(st.undo.text, /Wonder is a gift for Aunt Ruth now/);
+  await st.undo.fn();
+  assert.equal(st.cItems.find((x) => x.id === 'i1').data.forWho, '');
 });
 
 test('a birthday for someone not in her contacts has Gifts too (People P2); on a helper phone the page opens, with no Change', async () => {

@@ -6,7 +6,7 @@ import * as ppl from '../core/people.js';
 import * as pv from './peopleview.js';
 import * as cv from './contactview.js';
 import { VIEW_ONLY, canEdit, esc, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bdaysLinked, milestonesForPerson, newAnniv, newBday, personR, putBday, putPerson, relinkPeople } from './records.js';
+import { bdaysLinked, milestonesForPerson, newAnniv, newBday, personR, putBday, putContact, putPerson, relinkPeople } from './records.js';
 import { contactIo } from './contacts.js';
 import { remindersChanged } from './settings.js';
 import { giftsHtml } from './collection.js';
@@ -103,7 +103,10 @@ async function peopleAction(act, b) {
     case 'personBday': { const p = personR(st.personId); st.bday = { ...newBday('person'), first: p.data.first ?? p.data.name ?? '', middle: p.data.middle || '', last: p.data.last || '', pick: p.id }; set({ screen: 'bdayEdit', msg: '' }); return true; }
     case 'personAnniv': st.anniv = { ...newAnniv('person'), people: [st.personId] }; set({ screen: 'annivEdit' }); return true;
     case 'personDelete': {
-      const p = personR(st.personId); if (!p || p.data.contactId && (st.contacts || []).some((c) => c.id === p.data.contactId)) return true;
+      const p = personR(st.personId); if (!p) return true;
+      // Delete is there for everyone (Jen, Dec 4): someone in her contacts leaves her contacts too.
+      const contact = p.data.contactId ? (st.contacts || []).find((c) => c.id === p.data.contactId) : null;
+      if (contact) { await store.remove(contact.id); st.contacts = st.contacts.filter((x) => x.id !== contact.id); }
       const name = ppl.personName(st.people, st.contacts, p.id), plan = ppl.planDeletePerson({ bdays: st.bdays, annivs: st.annivs, ...linked() }, p.id, name);
       const gone = { bdays: st.bdays.filter((r) => plan.removeBdays.includes(r.id)), annivs: st.annivs.filter((r) => plan.removeAnnivs.includes(r.id) || plan.putAnnivs.some((x) => x.id === r.id)) };
       for (const id of [...plan.removeBdays, ...plan.removeAnnivs, p.id]) await store.remove(id);
@@ -115,6 +118,7 @@ async function peopleAction(act, b) {
       remindersChanged(); set({ screen: 'allPeople' });
       offerUndo(pv.personDeletedPv(name), async () => {
         await putPerson(p.id, p.data);
+        if (contact) await putContact(contact.data, contact.id);
         await otherBack();
         for (const r of gone.bdays) await putBday(r.data, r.id);
         for (const r of gone.annivs) { await store.put('anniversaries', r.data, { id: r.id }); st.annivs = [...st.annivs.filter((y) => y.id !== r.id), r]; }

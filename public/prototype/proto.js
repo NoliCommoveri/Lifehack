@@ -3595,12 +3595,12 @@ function cGiftsHtml(personId, back = 'bday') {
     ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => cRow(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => cRow(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => cRow(r, back)).join('')}` : ''}
-    <button class="btn2" data-act="cGift" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>
-    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('box', 20)} Pick from My Collection</button></section>`;
+    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button></section>`;
 }
-// Pick from My Collection (Jen, Dec 4): her things that could be a gift for them, searched as she types.
+// Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
+// for them, searched as she types.
 const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); return p ? cvGiftRows(giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, { tags: st.cTags, contacts: cContacts() }), st.cGiftQ) : ''; };
-S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell('Pick a gift', 'gift', p ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : '<main class="screen"></main>', st.cGiftFor?.back || 'more'); };
+S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', !p ? '<main class="screen"></main>' : st.cGiftFor.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : cvGiftAskHtml(p.id, st.cGiftFor.back), st.cGiftFor?.back || 'more'); };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 function cAddTag(name, ref) {
   const { name: n, error } = ref ? { name } : cleanTag(name, st.cTags, cContacts());
@@ -3717,6 +3717,7 @@ function collAct(act, d) {
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: d.back || 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
     }
     case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; go(back); return true; }
     case 'cGiftPick': {
       const p = personP(st.cGiftFor?.id), r = st.cItems.find((y) => y.id === d.id); if (!p || !r) return true;
@@ -3898,14 +3899,17 @@ function peopleTapP(act, d) {
     case 'personBday': { st.bday = { ...newBdayP('person'), ...bdayNamesP(personP(st.personId).data), pick: st.personId }; st.cMsg = ''; go('bdayEdit'); return true; }
     case 'personAnniv': st.anniv = { ...newAnnivP('person'), people: [st.personId] }; go('annivEdit'); return true;
     case 'personDelete': {
-      const p = personP(st.personId); if (!p || personContact(p, cRecsP())) return true;
+      const p = personP(st.personId); if (!p) return true;
+      // Delete is there for everyone (Jen, Dec 4): someone in her contacts leaves her contacts too.
+      const ck = personContact(p, cRecsP())?.data.name, cWas = ck ? CONTACTS[ck] : null;
+      if (ck) delete CONTACTS[ck];
       const name = personName(st.people, cLinkedP(), p.id), plan = planDeletePerson({ bdays: bdRecs(), annivs: anRecs(), ...linkedP() }, p.id, name);
       const before = { people: [...st.people], birthdays: [...st.birthdays], anniversaries: st.anniversaries.map((a) => ({ ...a })) }, otherBack = applyOtherP(plan.puts);
       for (const a of plan.putAnnivs) st.anniversaries[Number(a.id)] = a.data;
       st.birthdays = st.birthdays.filter((b, i) => !plan.removeBdays.includes(String(i)));
       st.anniversaries = st.anniversaries.filter((a, i) => !plan.removeAnnivs.includes(String(i)));
       st.people = st.people.filter((r) => r.id !== p.id);
-      undoBar(personDeletedPv(name), () => { Object.assign(st, before); otherBack(); });
+      undoBar(personDeletedPv(name), () => { Object.assign(st, before); if (ck) CONTACTS[ck] = cWas; otherBack(); });
       go('allPeople'); return true;
     }
     // Everything linked to them (People P2, Jen, Dec 4): a family, the Feast.

@@ -155,7 +155,8 @@ test('a person: Add a person, Is this someone already here?, their page, Change 
   await ptap('personDup', { id: 'pR' });
   assert.deepEqual([st.screen, st.personId, st.people.length], ['person', 'pR', 1], 'their page, and nothing new');
   let h = pv.personPagePv(pp.peopleIo);
-  assert.match(h, /Also called Bobby[\s\S]*Add a phone number[\s\S]*Their milestones[\s\S]*Birthday<div[^>]*>Fri 12\/09\/1960[\s\S]*Add an anniversary[\s\S]*Change[\s\S]*Same person as…[\s\S]*Delete/);
+  assert.match(h, /Also called Bobby[\s\S]*Add a phone number[\s\S]*Their milestones[\s\S]*Birthday<div[^>]*>Fri 12\/09\/1960[\s\S]*Add an anniversary[\s\S]*<div class="row"><button class="btn2" data-act="personChange">Update<\/button><button class="btn2" data-act="personDelete">Delete<\/button><\/div>\s*<button class="btn2" data-act="personMerge">Same person as…/);
+  assert.doesNotMatch(h, />Back</); // the header has Back (Jen, Dec 4)
   assert.doesNotMatch(h, /Add their birthday/);
   await ptap('personChange');
   Object.assign(st.pdraft, { first: 'Rob', also: 'Bobby, Bob', relation: 'Son', kidAdult: 'adult' });
@@ -173,14 +174,16 @@ test('a person: Add a person, Is this someone already here?, their page, Change 
   assert.equal(st.contacts.length, 2, 'not a contact');
 });
 
-test('+ Add a phone number makes them a Person contact, the same person; the contact form has their names and relationship', async () => {
+test('+ Add a phone number makes them a Person contact, the same person; the contact form is only the contact details', async () => {
   reset({ people: [{ id: 'pR', table: 'people', data: { first: 'Robert', last: 'Smith', name: 'Robert Smith', also: ['Bobby'], relation: 'Son', kidAdult: 'adult', contactId: null } }] });
   st.personId = 'pR'; st.screen = 'person';
   await ptap('personPhone');
   assert.equal(st.screen, 'contactEdit');
   const h = cvw.contactFormK(cs.contactIo);
   assert.doesNotMatch(h, /Who is it\?/);
-  assert.match(h, /value="Robert"[\s\S]*value="Smith"[\s\S]*value="Bobby"[\s\S]*Relationship to you/);
+  // Only the contact details (Jen, Dec 4): their names and relationship are changed on their page.
+  assert.doesNotMatch(h, /First name|Also called|Relationship to you|Kid or adult/);
+  assert.match(h, /Phone[\s\S]*Email[\s\S]*Address, for Directions[\s\S]*Notes/);
   st.cdraft.phone = '423-555-0100';
   await ctap('saveContact');
   assert.equal(st.screen, 'person');
@@ -188,8 +191,15 @@ test('+ Add a phone number makes them a Person contact, the same person; the con
   assert.ok(c);
   assert.equal(st.people.length, 1, 'the same person');
   assert.equal(st.people[0].data.contactId, c.id);
-  assert.match(pv.personPagePv(pp.peopleIo), /\(423\) 555-0100[\s\S]*More about Robert Smith in your contacts/);
-  assert.doesNotMatch(pv.personPagePv(pp.peopleIo), /data-act="personDelete"/);
+  // Their contact is one card, a tap to it (Jen, Dec 4).
+  assert.match(pv.personPagePv(pp.peopleIo), new RegExp(`Contact</p>\\s*<button class="icard" data-act="openContact" data-id="${c.id}">[\\s\\S]*\\(423\\) 555-0100`));
+  assert.doesNotMatch(pv.personPagePv(pp.peopleIo), /More about|data-act="(call|text)"/);
+  // Changing the contact: still only its details, and the name stays theirs.
+  st.cdraft = cvw.newDraftK(cs.contactIo, 'person', c);
+  assert.doesNotMatch(cvw.contactFormK(cs.contactIo), /First name|Relationship to you/);
+  st.cdraft = null;
+  // Its page has no milestones or family now: those are on their page in People.
+  st.contactId = c.id; st.events ||= []; assert.doesNotMatch(cvw.contactK(cs.contactIo), /Their milestones|famOpen/);
   // Their relationship now comes from the person, on Personal contacts too.
   await ptap('personChange'); st.pdraft.relation = 'Grandson'; await ptap('personSave');
   assert.match(cvw.contactListK(cs.contactIo, 'person'), /Robert Smith[\s\S]*Grandson/);
@@ -291,7 +301,7 @@ test('a person\'s page (P2): Gifts, their family or a chip to put them in one, a
   st.personId = 'pE';
   const tapP = (act, data = {}) => pp.section.act(act, { dataset: data });
   let h = pv.personPagePv(pp.peopleIo);
-  assert.match(h, /Their milestones[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*data-act="cGift" data-contact="pE"[\s\S]*Family[\s\S]*Put them in a family:[\s\S]*data-act="personFam" data-id="fJ">Jen’s family[\s\S]*Make a family/);
+  assert.match(h, /Their milestones[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*data-act="cGiftFrom" data-contact="pE"[\s\S]*Family[\s\S]*Put them in a family:[\s\S]*data-act="personFam" data-id="fJ">Jen’s family[\s\S]*Make a family/);
   assert.match(h, new RegExp(`The Feast ${y}[\\s\\S]*Add them to Friends going[\\s\\S]*Hotel[\\s\\S]*Their share \\$310 · Owes \\$310[\\s\\S]*Dinner \\$64[\\s\\S]*Paid for you`));
   // Put them in a family: the card shows it, with a tap to it.
   await tapP('personFam', { id: 'fJ' });
@@ -332,4 +342,18 @@ test('deleting someone (P2) takes them out of their family and keeps their name 
   await st.undo.fn();
   assert.deepEqual(st.families[0].data.members, ['pA', 'pB']);
   assert.equal(st.feastFriends[0].data.personId, 'pA');
+});
+
+test('Delete on a person in her contacts: the contact goes too, and Undo brings both back (Jen, Dec 4)', async () => {
+  reset({ people: [{ id: 'pR', table: 'people', data: { first: 'Robert', last: 'Smith', name: 'Robert Smith', relation: 'Son', kidAdult: 'adult', contactId: null } }] });
+  st.personId = 'pR'; st.screen = 'person';
+  await ptap('personPhone'); st.cdraft.phone = '423-555-0100'; await ctap('saveContact');
+  const cid = st.people[0].data.contactId;
+  assert.ok(st.contacts.some((x) => x.id === cid));
+  await ptap('personDelete');
+  assert.equal(st.people.length, 0);
+  assert.ok(!st.contacts.some((x) => x.id === cid));
+  await st.undo.fn();
+  assert.equal(st.people.length, 1);
+  assert.ok(st.contacts.some((x) => x.id === cid));
 });

@@ -10617,7 +10617,17 @@ function cvSnapHtml(list, s, { back, backWords, canEdit }) {
 // The button that opens it: on Find covers (the movies it didn't find) and on each bucket.
 const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
 
-// ---------- Pick from My Collection, for a gift (Jen, Dec 4) ----------
+// ---------- Add a gift (Jen, Dec 4) ----------
+// One Add a gift button on the Gifts card asks first: something she has, or something new.
+function cvGiftAskHtml(personId, back) {
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Something from My Collection, or something new?</strong></p>
+      <button class="btn main" data-act="cGiftList">${icon('box', 24)} From My Collection</button>
+      <button class="btn2" data-act="cGift" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
+    <button class="btn2" data-act="cGiftCancel">Cancel</button>
+  </main>`;
+}
+// Pick from My Collection, for a gift:
 // The list under the search box, redrawn on its own as she types (#cGiftList). list: giftChoices().
 const GIFT_PICK_SHOWN = 30;
 function cvGiftRows(list, typed) {
@@ -12779,12 +12789,11 @@ const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === id) : nu
 function contactK(io) {
   const r = contactByK(io, io.st.contactId);
   if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
-  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), io.personOf?.(r.id)?.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
+  // Only the contact's own details (Jen, Dec 4): their birthday, milestones and family are on their page in People.
+  const c = r.data, coming = io.comingHtml(r.id);
   return `<main class="screen">
     ${contactCardK(io, r)}
-    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.people(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
-    ${milestones ? `<section class="card"><p class="label">Their milestones</p>${milestones}</section>` : ''}
     ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
     ${!io.canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
   </main>`;
@@ -12839,20 +12848,23 @@ function contactFormK(io) {
   const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${escK(x)}</option>`).join('');
   const field = (f, label, v, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-cf="${f}" value="${escK(v)}" autocomplete="off" ${attrs}></label>`;
   const portals = c.portals || [];
+  // A Person's contact being changed, or added from their page: only the contact details (Jen, Dec 4).
+  // Their name, relationship, kid or adult and family are changed on their page in People.
+  const detailsOnly = c.kind === 'person' && !!(c.id || c.forPerson);
   const portalRows = portals.map((p, i) => `<div class="stack portalrow">
       <select class="input" data-cf="portals.${i}.label" aria-label="What the link is for">${[...new Set([...contacts.PORTAL_LABELS, p.label].filter(Boolean))].map((l) => `<option ${l === p.label ? 'selected' : ''}>${escK(l)}</option>`).join('')}</select>
       <input class="input" data-cf="portals.${i}.url" value="${escK(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
       <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
   return `<main class="screen">
     ${c.id || c.only === 'person' ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
-    ${c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
+    ${detailsOnly ? '' : c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
     ${field('middle', 'Middle name (optional)', c.middle ?? '', 'maxlength="60"')}
     ${field('last', 'Last name (optional)', c.last ?? '', 'maxlength="60" placeholder="For example Carter"')}
     <div id="cDup" class="stack">${contactDupK(io)}</div>
     <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-cf="also" value="${escK(c.also ?? '')}" autocomplete="off" placeholder="For example Annie">
       <span class="muted small">Other names you call them, with commas. Find someone finds them by these too.</span></label>`
       : field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
-    ${c.kind === 'person' ? personFieldsK(io, c) : ''}
+    ${c.kind === 'person' && !detailsOnly ? personFieldsK(io, c) : ''}
     ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
       ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
     ${c.kind !== 'person' ? field('office', 'Office or business name', c.office) : ''}
@@ -13332,17 +13344,23 @@ function personPagePv(io) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escPv(line)}</strong></p>
       ${also.length ? `<p class="muted" style="margin:0">Also called ${escPv(also.join(', '))}</p>` : ''}</section>
-    ${c ? `${io.cardHtml(c, { noLine: true })}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
-      : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
+    ${c ? contactCardPv(io, c) : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
     ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
     ${familyCardPv(io, p)}
     ${g.is === 'passed' ? '' : feastCardPv(io, p)}
-    ${io.canEdit() ? `<button class="btn2" data-act="personChange">Change</button><button class="btn2" data-act="personMerge">Same person as…</button>${c ? '' : '<button class="btn2" data-act="personDelete">Delete</button>'}` : ''}
-    <button class="btn2" ${io.goAttr(io.st.personBack || 'allPeople')}>Back</button>
+    ${io.canEdit() ? `<div class="row"><button class="btn2" data-act="personChange">Update</button><button class="btn2" data-act="personDelete">Delete</button></div>
+    <button class="btn2" data-act="personMerge">Same person as…</button>` : ''}
   </main>`;
+}
+// Their contact, as a card like the others (Jen, Dec 4): a tap opens it, to call, text or update it.
+function contactCardPv(io, c) {
+  const d = c.data, addr = addressText(d.address);
+  const title = d.phone || d.email || addr || 'In your contacts', more = [d.phone ? d.email : '', d.phone || d.email ? addr : ''].filter(Boolean);
+  return `<section class="card stack"><p class="label" style="margin:0">Contact</p>
+    <button class="icard" ${io.contactAttr(c)}>${icon('phone', 28)}<div class="body"><div class="title">${escPv(title)}</div>${more.map((x) => `<div class="muted">${escPv(x)}</div>`).join('')}</div><span class="chev">${icon('chevron')}</span></button></section>`;
 }
 
 // ---------- everything linked to them (People P2, Jen, Dec 4) ----------
@@ -17540,12 +17558,12 @@ function cGiftsHtml(personId, back = 'bday') {
     ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => cRow(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => cRow(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => cRow(r, back)).join('')}` : ''}
-    <button class="btn2" data-act="cGift" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button>
-    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('box', 20)} Pick from My Collection</button></section>`;
+    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button></section>`;
 }
-// Pick from My Collection (Jen, Dec 4): her things that could be a gift for them, searched as she types.
+// Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
+// for them, searched as she types.
 const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); return p ? cvGiftRows(giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, { tags: st.cTags, contacts: cContacts() }), st.cGiftQ) : ''; };
-S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell('Pick a gift', 'gift', p ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : '<main class="screen"></main>', st.cGiftFor?.back || 'more'); };
+S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', !p ? '<main class="screen"></main>' : st.cGiftFor.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : cvGiftAskHtml(p.id, st.cGiftFor.back), st.cGiftFor?.back || 'more'); };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 function cAddTag(name, ref) {
   const { name: n, error } = ref ? { name } : cleanTag(name, st.cTags, cContacts());
@@ -17662,6 +17680,7 @@ function collAct(act, d) {
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: d.back || 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
     }
     case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
     case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; go(back); return true; }
     case 'cGiftPick': {
       const p = personP(st.cGiftFor?.id), r = st.cItems.find((y) => y.id === d.id); if (!p || !r) return true;
@@ -17843,14 +17862,17 @@ function peopleTapP(act, d) {
     case 'personBday': { st.bday = { ...newBdayP('person'), ...bdayNamesP(personP(st.personId).data), pick: st.personId }; st.cMsg = ''; go('bdayEdit'); return true; }
     case 'personAnniv': st.anniv = { ...newAnnivP('person'), people: [st.personId] }; go('annivEdit'); return true;
     case 'personDelete': {
-      const p = personP(st.personId); if (!p || personContact(p, cRecsP())) return true;
+      const p = personP(st.personId); if (!p) return true;
+      // Delete is there for everyone (Jen, Dec 4): someone in her contacts leaves her contacts too.
+      const ck = personContact(p, cRecsP())?.data.name, cWas = ck ? CONTACTS[ck] : null;
+      if (ck) delete CONTACTS[ck];
       const name = personName(st.people, cLinkedP(), p.id), plan = planDeletePerson({ bdays: bdRecs(), annivs: anRecs(), ...linkedP() }, p.id, name);
       const before = { people: [...st.people], birthdays: [...st.birthdays], anniversaries: st.anniversaries.map((a) => ({ ...a })) }, otherBack = applyOtherP(plan.puts);
       for (const a of plan.putAnnivs) st.anniversaries[Number(a.id)] = a.data;
       st.birthdays = st.birthdays.filter((b, i) => !plan.removeBdays.includes(String(i)));
       st.anniversaries = st.anniversaries.filter((a, i) => !plan.removeAnnivs.includes(String(i)));
       st.people = st.people.filter((r) => r.id !== p.id);
-      undoBar(personDeletedPv(name), () => { Object.assign(st, before); otherBack(); });
+      undoBar(personDeletedPv(name), () => { Object.assign(st, before); if (ck) CONTACTS[ck] = cWas; otherBack(); });
       go('allPeople'); return true;
     }
     // Everything linked to them (People P2, Jen, Dec 4): a family, the Feast.
