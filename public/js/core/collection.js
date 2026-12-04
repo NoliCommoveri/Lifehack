@@ -218,11 +218,20 @@ export const liveTags = (tags) => tags.filter((t) => !t.data.mergedInto).sort((a
 export const tagRef = (t) => t?.data.personId || t?.data.contactId || null;
 // A tag's name: a name tag tied to a person or a contact shows their name now. named: people (with
 // data.name, people.linkPeople) and contacts, [{ id, data: { name } }].
+// A person's name tag reads as what she calls them (Jen, Dec 4): their first Also called name, else
+// their first name ("Bobby", "Ashley"), not their whole name. A doctor or business keeps its name.
+const shortName = (d) => String((Array.isArray(d.also) ? d.also[0] : '') || d.first || (d.kind === 'person' ? String(d.name || '').split(' ')[0] : d.name) || d.name || '').trim();
 export function tagName(t, contacts = []) {
   if (!t) return '';
   const ref = tagRef(t);
-  if (ref) { const c = contacts.find((x) => x.id === ref); if (c?.data.name) return c.data.name; }
+  if (ref) { const c = contacts.find((x) => x.id === ref); if (c?.data.name) return shortName(c.data) || c.data.name; }
   return t.data.name;
+}
+// Every name a tag goes by, for search: what it reads as, the whole name and each Also called.
+function tagWords(t, contacts = []) {
+  if (!t) return [];
+  const c = tagRef(t) ? contacts.find((x) => x.id === tagRef(t)) : null;
+  return [tagName(t, contacts), t.data.name, c?.data.name, ...(Array.isArray(c?.data.also) ? c.data.also : [])].filter(Boolean);
 }
 // An item's tags, merges followed, each once, and only tags that still exist.
 export function itemTagIds(item, tags) {
@@ -296,7 +305,7 @@ export function cleanBucket(d, others = []) {
 // Everything she can search an item by: name, author, its tags' names, Purchased from, note.
 function hay(item, tags, contacts) {
   const d = item.data;
-  return plain([d.name, d.author, ...itemTagIds(item, tags).map((id) => tagName(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
+  return plain([d.name, d.author, ...itemTagIds(item, tags).flatMap((id) => tagWords(tags.find((t) => t.id === id), contacts)), d.from, d.note, d.series, d.category, d.publisher].filter(Boolean).join(' '));
 }
 // Items that have every word she typed somewhere (accents and case ignored). Ones whose name has
 // a word starting with what she typed come first, then the rest; each group by name.
@@ -478,6 +487,29 @@ export function giftsFor(items, tags, personId, also = null) {
     wish: theirs.filter((i) => i.data.wish && !i.data.given).sort((a, b) => a.data.name.localeCompare(b.data.name)),
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
+}
+// Gifts given and Lent out (Jen, Dec 4): on My Collection, the newest first. Gifts given are grouped
+// by who she gave them to (A to Z, then Someone else); Lent out by bucket, each thing once (under the
+// first of her buckets it's in, else Not in a bucket). nameOf(tagId): the name a group shows.
+export const givenOnes = (items) => items.filter((i) => i.data.given);
+export const lentOnes = (items) => items.filter((i) => i.data.lent && !i.data.given);
+export function givenLentGroups(items, buckets, tags, kind, nameOf = () => '') {
+  const key = kind === 'lent' ? 'lent' : 'given';
+  const list = (kind === 'lent' ? lentOnes(items) : givenOnes(items)).sort((a, b) => (b.data[key]?.on || '').localeCompare(a.data[key]?.on || '') || a.data.name.localeCompare(b.data.name));
+  if (key === 'given') {
+    const by = new Map();
+    for (const i of list) { const to = i.data.given.to ? tagRoot(tags, i.data.given.to) : ''; const n = (to && nameOf(to)) || ''; if (!by.has(n)) by.set(n, []); by.get(n).push(i); }
+    return [...by.keys()].sort((a, b) => (!a) - (!b) || a.localeCompare(b)).map((n) => ({ name: n || 'Someone else', items: by.get(n) }));
+  }
+  const placed = new Set(), groups = [];
+  for (const b of sortBuckets(buckets)) {
+    const here = list.filter((i) => !placed.has(i.id) && inBucket(i, b, tags));
+    here.forEach((i) => placed.add(i.id));
+    if (here.length) groups.push({ name: b.data.name, items: here });
+  }
+  const rest = list.filter((i) => !placed.has(i.id));
+  if (rest.length) groups.push({ name: 'Not in a bucket', items: rest });
+  return groups;
 }
 // Pick from My Collection (Jen, Dec 4): what she already has that could be a gift for someone:
 // in her collection (not the Wish list), not given yet, and not already for them. Search as she types.

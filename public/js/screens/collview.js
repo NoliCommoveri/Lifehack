@@ -64,11 +64,12 @@ export function cvMoreHtml(d, open) {
 
 // Lent to (all three types, and anything else): who has it and since when. `people`: her person
 // tags [{ id, name }]. Not on a Wish list item or one she gave away.
-export function cvLentHtml(d, people, todayIso) {
+// whoHtml: cvWhoHtml('lent', …), Lent to with everyone in People.
+export function cvLentHtml(d, whoHtml, todayIso) {
   if (d.wish || d.given) return '';
   const l = d.lent;
   return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
-    ${l ? `<span class="label">Lent to</span><div class="chips">${people.map((p) => `<button class="chip" data-act="cLentTo" data-v="${escV(p.id)}" aria-pressed="${l.to === p.id}">${escV(p.name)}</button>`).join('')}<button class="chip" data-act="cLentTo" data-v="" aria-pressed="${!l.to}">Someone else</button></div>
+    ${l ? `${whoHtml}
     <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
     <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
 }
@@ -374,4 +375,37 @@ export function cvGiftPickHtml(name, typed, rowsHtml) {
     <div id="cGiftList" class="stack">${rowsHtml}</div>
     <button class="btn2" data-act="cGiftCancel">Cancel</button>
   </main>`;
+}
+
+// ---------- Given to and Lent to: everyone in People (Jen, Dec 4) ----------
+// w: 'given' or 'lent'. curTag: the name tag picked ('' for Someone else); curName: its name.
+// Under it a search box; with nothing typed, the people who already have a name tag.
+const WHO_ACT = { given: 'cGivenTo', lent: 'cLentTo' };
+export const WHO_BOX = { given: 'cWhoGiven', lent: 'cWhoLent' };
+export function cvWhoList(w, choices, tags, typed, curTag) {
+  const q = String(typed || '').trim().toLowerCase();
+  const list = (q ? choices.filter((x) => [x.name, ...(x.also || [])].some((n) => n.toLowerCase().includes(q))) : choices.filter((x) => ccol.personTag(tags, x.id)))
+    .filter((x) => !curTag || ccol.personTag(tags, x.id)?.id !== curTag).slice(0, 8);
+  if (!list.length) return q ? '<span class="muted small">No one by that name in People.</span>' : '';
+  return list.map((x) => `<button class="chip" data-act="${WHO_ACT[w]}" data-p="${escV(x.id)}">${escV(x.name)}</button>`).join('');
+}
+export function cvWhoHtml(w, curTag, curName, typed, listHtml) {
+  return `<span class="label">${w === 'lent' ? 'Lent to' : 'Given to'}</span>
+    <div class="chips">${curTag ? `<button class="chip" data-act="${WHO_ACT[w]}" data-v="${escV(curTag)}" aria-pressed="true">${escV(curName)}</button>` : ''}<button class="chip" data-act="${WHO_ACT[w]}" data-v="" aria-pressed="${!curTag}">Someone else</button></div>
+    <input id="${WHO_BOX[w]}" class="input" type="search" placeholder="Find someone in People" aria-label="Find someone in People" autocomplete="off" value="${escV(typed)}">
+    <div id="${WHO_BOX[w]}List" class="chips">${listHtml}</div>`;
+}
+
+// ---------- Gifts given and Lent out (Jen, Dec 4) ----------
+// Above the search box on My Collection, only when something is given or lent.
+export function cvGivenLentCard(nGiven, nLent) {
+  if (!nGiven && !nLent) return '';
+  const row = (v, what, n) => (n ? `<button class="evrow" data-act="cShowGL" data-v="${v}"><span class="what">${what}</span><span class="muted">${n}</span><span class="chev">${icon('chevron')}</span></button>` : '');
+  return `<section class="card">${row('given', 'Gifts given', nGiven)}${row('lent', 'Lent out', nLent)}</section>`;
+}
+export const GL_TITLE = { given: 'Gifts given', lent: 'Lent out' };
+// groups: ccol.givenLentGroups(); rowHtml(item): the row that opens its page.
+export function cvGivenLentPage(kind, groups, rowHtml) {
+  return `<main class="screen">${groups.length ? groups.map((g) => `<section class="card stack"><p class="label" style="margin:0">${escV(g.name)}</p>${g.items.map(rowHtml).join('')}</section>`).join('')
+    : `<section class="card"><p class="muted" style="margin:0">${kind === 'lent' ? 'Nothing lent out now.' : 'Nothing given yet.'}</p></section>`}</main>`;
 }

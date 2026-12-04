@@ -3362,10 +3362,19 @@ const cFound = () => {
   return `<section class="card"><p class="label">${list.length ? `${list.length} in your collection` : 'Search'}</p>${list.length ? cvListHtml(list, (r, cp) => cRow(r, 'coll', cp), { search: true }) : ''}
     ${list.length ? '' : `<p style="margin:0 0 0.6rem"><strong>Not in your collection yet.</strong></p>`}<button class="btn2" data-act="cNew" data-name="${esc(q)}" style="width:100%">${icon('plus', 20)} Add ${list.length ? 'another' : 'it'}</button></section>`;
 };
+// Given to and Lent to pick from everyone in People (Jen, Dec 4); a pick gets their name tag.
+const cWhoChoicesP = () => personChoices(st.people, cLinkedP());
+const cWhoRootP = (w) => { const to = w === 'lent' ? st.cDraft?.lent?.to : st.cDraft?.given?.to; return to ? tagRoot(st.cTags, to) : ''; };
+const cWhoListP = (w) => cvWhoList(w, cWhoChoicesP(), st.cTags, st.cWhoQ?.[w] || '', cWhoRootP(w));
+const cWhoHtmlP = (w) => { const root = cWhoRootP(w), t = st.cTags.find((x) => x.id === root); return cvWhoHtml(w, root, t ? tagName(t, cContacts()) : '', st.cWhoQ?.[w] || '', cWhoListP(w)); };
+// Gifts given (by who) and Lent out (by bucket) (Jen, Dec 4); a tap opens the thing.
+const cGlNameP = (id) => { const t = st.cTags.find((x) => x.id === id), k = t && cContacts().find((x) => x.id === tagRef(t)); return k?.data.name || tagName(t, cContacts()); };
+S.collGL = () => shell(GL_TITLE[st.cGL] || 'Gifts given', st.cGL === 'lent' ? 'list' : 'gift', cvGivenLentPage(st.cGL, givenLentGroups(st.cItems, st.cBuckets, st.cTags, st.cGL, cGlNameP), (r) => cRow(r, 'collGL')), 'coll');
 S.coll = () => {
   const tiles = sortBuckets(st.cBuckets).map((b) => { const n = bucketItems(st.cItems, b, st.cTags, { notDone: false }).length, todo = b.data.kind === 'kit' ? bucketItems(st.cItems, b, st.cTags, { notDone: true }).length : 0;
     return `<button class="tile ${b.data.color}" data-act="cBucket" data-id="${b.id}">${icon(cvBucketIcon(b.data.kind), 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`; }).join('');
   return shell('My Collection', 'box', `<main class="screen">
+    ${cvGivenLentCard(givenOnes(st.cItems).length, lentOnes(st.cItems).length)}
     <div class="searchrow"><input id="cSearch" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${esc(st.cSearch)}"><button class="btn2 scanbtn" data-act="cScan">${icon('camera', 22)} Scan</button></div>
     <div id="cFound">${cFound()}</div>
     <div class="tiles ctiles"><button class="tile t-yellow" data-act="cWish">${icon('list', 28)}<span class="tt">Wish list</span><span class="small">${wishList(st.cItems).length}</span></button>${tiles}<button class="tile" style="background:var(--surface);border:2px dashed var(--line-strong)" data-act="cBucketNew">${icon('plus', 28)}<span class="tt">New bucket</span></button></div>
@@ -3401,7 +3410,6 @@ S.collItem = () => {
   const photo = (k, label) => { const f = d.photos[k]; return `<div class="cphotobox"><button class="cphoto" data-act="cPhoto" data-k="${k}" data-src="camera">${f ? `<img src="${esc(f.pic || d.preview)}" alt="">${esc(label)} · Take a new one` : `${icon('camera', 30)}${esc(label)}<span class="muted small" style="font-weight:400">Opens the camera</span>`}</button><button class="link small cgallery" data-act="cPhoto" data-k="${k}" data-src="gallery">Or pick one from the gallery</button></div>`; };
   const dup = st.cDup;
   const wish = !!d.wish;
-  const people = tags.filter((t) => t.data.kind === 'person').map((t) => ({ id: t.id, name: tagName(t, cContacts()) }));
   return shell(d.id ? 'Change' : 'Add something', 'box', `<main class="screen">
     <div class="chips"><button class="chip" data-act="cWishSet" data-v="" aria-pressed="${!wish}">I bought it</button><button class="chip" data-act="cWishSet" data-v="1" aria-pressed="${wish}">On my Wish list</button></div>
     ${cvTypeHtml(d)}
@@ -3419,10 +3427,10 @@ S.collItem = () => {
     ${kit ? `<section class="card stack"><p class="label" style="margin:0">Done?</p><div class="chips"><button class="chip" data-act="cDone" data-v="" aria-pressed="${!d.done}">Not done yet</button><button class="chip" data-act="cDone" data-v="1" aria-pressed="${!!d.done}">Done</button></div>
       ${d.done ? `<label class="stack"><span class="label">Completed (optional)</span><input class="input" type="date" data-itf="doneOn" value="${esc(/^\d{4}-/.test(d.done) ? d.done : '')}" max="${TODAY}"></label>` : ''}</section>` : ''}
     ${wish ? '' : `<section class="card stack"><p class="label" style="margin:0">Given away?</p><div class="chips"><button class="chip" data-act="cGiven" data-v="" aria-pressed="${!d.given}">Not given</button><button class="chip" data-act="cGiven" data-v="1" aria-pressed="${!!d.given}">Given</button></div>
-      ${d.given ? `<span class="label">Given to</span><div class="chips">${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cGivenTo" data-v="${t.id}" aria-pressed="${tagRoot(st.cTags, d.given.to) === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}<button class="chip" data-act="cGivenTo" data-v="" aria-pressed="${!d.given.to}">Someone else</button></div>
+      ${d.given ? `${cWhoHtmlP('given')}
       <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${TODAY}"></label>
       <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
-    ${cvLentHtml(d, people, TODAY)}
+    ${cvLentHtml(d, d.lent ? cWhoHtmlP('lent') : '', TODAY)}
     ${cvMoreHtml(d, st.cDetails)}
     <button class="foldrow" data-act="cMore" aria-expanded="${!!st.cMore}"><span><strong>More</strong> <span class="muted small">For, Price, Note</span></span><span class="chev ${st.cMore ? 'up' : ''}">${icon('chevron')}</span></button>
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${t.id}" aria-pressed="${d.forWho === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
@@ -3645,7 +3653,15 @@ function collAct(act, d) {
     case 'cRating': keep(); st.cDraft.rating = st.cDraft.rating === d.v ? '' : d.v; render(); return true;
     case 'cDetails': keep(); st.cDetails = !st.cDetails; render(); return true;
     case 'cLent': keep(); st.cDraft.lent = d.v ? (st.cDraft.lent || { to: '', on: TODAY }) : null; render(); return true;
-    case 'cLentTo': keep(); if (st.cDraft.lent) st.cDraft.lent.to = d.v; render(); return true;
+    case 'cLentTo':
+      keep();
+      { const key = act === 'cLentTo' ? 'lent' : 'given'; if (!st.cDraft[key]) return true;
+        let v = d.v || '';
+        if (d.p) {
+          const x = cWhoChoicesP().find((y) => y.id === d.p); if (!x) return true;
+          v = personTag(st.cTags, x.id, personP(x.id)?.data.contactId)?.id || cAddTag(x.name, x.id); if (!v) return true;
+        }
+        st.cDraft[key].to = v; st.cWhoQ = { ...(st.cWhoQ || {}), [key]: '' }; render(); return true; }
     // Add many at once (Jen, Dec 2)
     case 'cImport': st.cImp = { text: SAMPLE_IMPORT }; toast('Prototype: a sample of the list Claude sends is pasted in for you.'); go('collImport'); return true;
     case 'cImportCheck': cImportText(d.text ?? document.getElementById('cImportText')?.value ?? st.cImp.text); return true;
@@ -3699,7 +3715,15 @@ function collAct(act, d) {
       if (d.done) { st.cDraft = null; st.cDup = null; go('coll'); } else render(); return true;
     }
     case 'cGiven': keep(); st.cDraft.given = d.v ? (st.cDraft.given || { to: st.cDraft.forWho || '', on: TODAY }) : null; render(); return true;
-    case 'cGivenTo': keep(); if (st.cDraft.given) st.cDraft.given.to = d.v; render(); return true;
+    case 'cGivenTo':
+      keep();
+      { const key = act === 'cLentTo' ? 'lent' : 'given'; if (!st.cDraft[key]) return true;
+        let v = d.v || '';
+        if (d.p) {
+          const x = cWhoChoicesP().find((y) => y.id === d.p); if (!x) return true;
+          v = personTag(st.cTags, x.id, personP(x.id)?.data.contactId)?.id || cAddTag(x.name, x.id); if (!v) return true;
+        }
+        st.cDraft[key].to = v; st.cWhoQ = { ...(st.cWhoQ || {}), [key]: '' }; render(); return true; }
     case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
@@ -3726,6 +3750,7 @@ function collAct(act, d) {
       const back = st.cGiftFor.back; st.cGiftFor = null; st.cGiftQ = '';
       undoBar(`${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
     }
+    case 'cShowGL': st.cGL = d.v === 'lent' ? 'lent' : 'given'; go('collGL'); return true;
     case 'cFor': keep(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
     case 'cTagNew': if (st.screen === 'collItem') keep(); if (st.screen === 'collBucketEdit') keepB(); st.cTagNew = d.w; st.cTagText = ''; render(); document.getElementById('cTagText')?.focus(); return true;
     case 'cTagAdd': case 'cTagContact': {
@@ -4125,7 +4150,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { own: 'more', collGift: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -4166,6 +4191,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (['first', 'middle', 'last'].includes(e.target.dataset.yf)) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
   if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = cvScanFoundHtml(st.cScanFind, cScanFound(), true); return; }
+  if (e.target.id === 'cWhoGiven' || e.target.id === 'cWhoLent') { const w = e.target.id === 'cWhoLent' ? 'lent' : 'given'; st.cWhoQ = { ...(st.cWhoQ || {}), [w]: e.target.value }; const box = document.getElementById(e.target.id + 'List'); if (box) box.innerHTML = cWhoListP(w); return; }
   if (e.target.id === 'cGiftFind') { st.cGiftQ = e.target.value; const box = document.getElementById('cGiftList'); if (box) box.innerHTML = cGiftRowsP(); return; }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
