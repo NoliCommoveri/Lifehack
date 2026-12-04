@@ -232,6 +232,9 @@ test('an answer with no accounts, after one with some, is a failed check: her ba
   assert.equal((await row()).last_codes, 'act.failed ×2');
   sf.state.errlist = [{ code: 'con.auth', msg: 'Sign in again.', conn_id: 'CON-ch' }];
   assert.equal(await bank.checkOne(env, await row(), { now: t + 2, fetchFn: sf.fn }), 'warning');
+  // SimpleFIN's words say she's needed even when the code doesn't (Sam's Club, Jen, Dec 4).
+  assert.equal(bank.isSignIn({ code: 'con.', msg: "Your attention is needed at this institution's website." }), true);
+  assert.equal(bank.isSignIn({ code: 'act.failed', msg: 'Failed to get account information. Try again later.' }), false);
   const h = await bank.bankHealth(env, t);
   assert.deepEqual([h.lastAccounts, h.keptAccounts, h.lastCodes], [3, 3, 'con.auth']);
 });

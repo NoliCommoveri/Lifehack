@@ -669,7 +669,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.63.0';
+const APP_VERSION = '0.63.2';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -13836,17 +13836,22 @@ const bankCore = (() => {
     return { plus, amount: Math.abs(t.amount), desc: cleanDescription(t.desc), pending: !!t.pending };
   }
   // An account that SimpleFIN says has a problem, or that hasn't updated in 2 days.
-  // signIn: her bank wants her to sign in again (SimpleFIN's con.auth or gen.auth), or nothing new
-  //   has come for 2 days. Only these say "may need you to sign in again" and count as "needs
+  // signIn: SimpleFIN says her bank wants her to sign in again or do something on its website
+  //   (con.auth or gen.auth, or words like that in its message: Sam's Club's "Your attention is
+  //   needed at this institution's website"). Only these say Reconnect and count as "needs
   //   reconnecting" (Jen, Dec 4: one bank's hiccup showed as 5 accounts needing it).
+  // old: nothing new for 2 days, with no sign-in problem. SimpleFIN often takes a few days to
+  //   refresh a bank, so it isn't blamed on a sign-in (Jen, Dec 4: Wells Fargo was OK on SimpleFIN).
   // retry: SimpleFIN couldn't read it this time (act.failed, act.missingdata, any other code), or it
   //   wasn't in the last answer at all and shows what came before (keptSince). It clears by itself.
+  const NEEDS_HER = /sign ?in|log ?in|password|credential|answers? (?:provided )?(?:was|were) incorrect|security question|attention is needed|verify|re-?authori|reconnect/i;
+  const isSignInError = (e) => /auth/.test(e?.code || '') || NEEDS_HER.test(e?.msg || '');
   function problemOf(acct, snap, now = Date.now()) {
     const errs = snap.errors || [];
     const err = errs.find((e) => e.acct && e.acct === acct.id) || errs.find((e) => !e.acct && e.conn && e.conn === acct.conn);
-    if (err && /auth/.test(err.code)) return { msg: err.msg, signIn: true };
+    if (err && isSignInError(err)) return { msg: err.msg, signIn: true };
     const since = Math.min(acct.keptSince || Infinity, acct.balanceDate || Infinity);
-    if (since !== Infinity && now - since > STALE_MS) return { since, signIn: true };
+    if (since !== Infinity && now - since > STALE_MS) return { since, old: true };
     if (err || acct.keptSince) return { retry: true };
     return null;
   }
@@ -14181,7 +14186,7 @@ const bankCore = (() => {
     return 'banklink-' + Array.from(h.subarray(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
   }
   
-  return { STALE_MS, LOOK_BACK, RECENT_SHOWN, isPaycheckIn, cleanDescription, nameMatches, isCardPayment, cardPaymentRows, statementGuess, chargesOut, kindOf, last4Of, bankLabel, labelOf, accountForDeposit, balanceParts, shownBalance, chargesOf, txDay, txText, problemOf, KEEP_MS, keepMissing, GROUPS, isZero, groupsOf, cleanGroup, cleanLimit, viewOf, cardMatches, bankCardOf, moveLimits, cardDraftOf, billHints, depositHints, paydayEvents, titheEvent, PAID_BACK, paymentsSeen, MOVE_DAYS, moveOutFor, moveCharges, onItsWay, titheMoveHints, linkId };
+  return { STALE_MS, LOOK_BACK, RECENT_SHOWN, isPaycheckIn, cleanDescription, nameMatches, isCardPayment, cardPaymentRows, statementGuess, chargesOut, kindOf, last4Of, bankLabel, labelOf, accountForDeposit, balanceParts, shownBalance, chargesOf, txDay, txText, isSignInError, problemOf, KEEP_MS, keepMissing, GROUPS, isZero, groupsOf, cleanGroup, cleanLimit, viewOf, cardMatches, bankCardOf, moveLimits, cardDraftOf, billHints, depositHints, paydayEvents, titheEvent, PAID_BACK, paymentsSeen, MOVE_DAYS, moveOutFor, moveCharges, onItsWay, titheMoveHints, linkId };
 })();
 // Lifehack clickable prototype. Sample data only; nothing is saved.
 // Uses the app's real core logic (sunset, schedules, repeats, calendar items, contacts, bill math) via build.mjs.
@@ -15961,6 +15966,7 @@ S.cardEdit = () => {
 const BANK_TIME = '7:02 am';
 const BANKS = [
   { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
+  // stale: SimpleFIN hasn't sent new numbers for 4 days; Chime is OK there, so no Reconnect (Jen, Dec 4).
   { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
@@ -15972,7 +15978,8 @@ const BANKS = [
   { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   // retry: SimpleFIN couldn't read it this time; it clears by itself, so no Reconnect (Jen, Dec 4).
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, retry: true, tx: [[1, 18.22, 'Walgreens']] },
-  { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
+  // signIn: SimpleFIN's own words when a bank wants her to sign in again; only these say Reconnect.
+  { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, signIn: 'The answer or answers provided were incorrect.', tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
   { id: 'ko', name: "Kohl's ••2210", kind: 'card', bal: 0, tx: [] },
   { id: 'tg', name: 'Target ••5531', kind: 'card', bal: 0, tx: [] },
@@ -16006,7 +16013,7 @@ const retireP = (a) => a.kind === 'bank' && st.bankLink[a.id]?.group === 'Retire
 function bankTotals() {
   const sum = (k) => bankShown().filter((a) => a.kind === k && !retireP(a)).reduce((t, a) => t + a.bal, 0);
   const rt = bankShown().filter(retireP);
-  return { bank: sum('bank'), owed: sum('card'), retire: rt.length ? rt.reduce((t, a) => t + a.bal, 0) : null, stale: bankShown().filter((a) => a.stale).length };
+  return { bank: sum('bank'), owed: sum('card'), retire: rt.length ? rt.reduce((t, a) => t + a.bal, 0) : null, stale: bankShown().filter((a) => a.signIn).length };
 }
 // "Which of your accounts is this?": her paycheck accounts and her cards, or neither.
 const BANK_GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen, Nov 30
@@ -16165,7 +16172,8 @@ S.balances = () => {
       ${a.posted ? `<div class="muted small">${usd2(a.posted)} posted · ${usd2(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], a.kind)}` : 'No charges in the last 30 days'}</div>${bar(a)}
       ${a.kind === 'card' && !mineC ? '<div class="small" style="color:var(--amber)">Needs credit limit and due date</div>' : ''}</button>
-      ${a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. ${esc(a.name)} may need you to sign in again. <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : a.retry ? '<div class="note" style="margin:0.3rem 0 0">Couldn’t update this time. Lifehack tries again at the next check.</div>' : ''}
+      ${a.signIn ? `<div class="note" style="margin:0.3rem 0 0">${esc(a.signIn)}
+      <button class="btn2" data-act="bankFix" style="margin-top:0.4rem;display:block;width:100%">Reconnect</button></div>` : a.stale ? `<div class="note" style="margin:0.3rem 0 0">Not updated since ${esc(shortDate(addDays(TODAY, -a.stale)).slice(0, 3))}. Your bank hasn’t sent new numbers yet.</div>` : a.retry ? '<div class="note" style="margin:0.3rem 0 0">Couldn’t update this time. Lifehack tries again at the next check.</div>' : ''}
       ${open ? `<div style="padding-top:0.3rem">${a.kind === 'bank' ? ckRegister(a) : ''}<p class="label" style="margin:0.6rem 0 0.3rem">Recent</p>${a.tx.length ? ((labels, kx) => (st.bankAllTx?.[a.id] ? a.tx : a.tx.slice(0, 15)).map((t, i) => `<div class="muted small" style="padding:0.25rem 0">${txLine(t, a.kind)}${moveNoteP(labels, a, i)}${chargeKeepHtml(buyIo, kx, a.id, { id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2] })}</div>`).join(''))(moveLabelsP(), keepCx(buyIo)) : '<div class="muted small">None in the last 30 days.</div>'}
       ${a.tx.length > 15 && !st.bankAllTx?.[a.id] ? `<button class="link small" data-act="bankAllTx" data-id="${a.id}">Show all ${a.tx.length}</button>` : ''}
         ${a.kind === 'card' && mineC ? `<div class="row" style="margin-top:0.5rem"><button class="btn2" data-act="cardPage" data-id="${mineC.id}">Open ${esc(mineC.name)}</button><button class="btn2" data-act="bankHide" data-id="${a.id}">Hide it</button></div>`

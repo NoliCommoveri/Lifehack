@@ -157,17 +157,22 @@ export function txText(t, kind) {
   return { plus, amount: Math.abs(t.amount), desc: cleanDescription(t.desc), pending: !!t.pending };
 }
 // An account that SimpleFIN says has a problem, or that hasn't updated in 2 days.
-// signIn: her bank wants her to sign in again (SimpleFIN's con.auth or gen.auth), or nothing new
-//   has come for 2 days. Only these say "may need you to sign in again" and count as "needs
+// signIn: SimpleFIN says her bank wants her to sign in again or do something on its website
+//   (con.auth or gen.auth, or words like that in its message: Sam's Club's "Your attention is
+//   needed at this institution's website"). Only these say Reconnect and count as "needs
 //   reconnecting" (Jen, Dec 4: one bank's hiccup showed as 5 accounts needing it).
+// old: nothing new for 2 days, with no sign-in problem. SimpleFIN often takes a few days to
+//   refresh a bank, so it isn't blamed on a sign-in (Jen, Dec 4: Wells Fargo was OK on SimpleFIN).
 // retry: SimpleFIN couldn't read it this time (act.failed, act.missingdata, any other code), or it
 //   wasn't in the last answer at all and shows what came before (keptSince). It clears by itself.
+const NEEDS_HER = /sign ?in|log ?in|password|credential|answers? (?:provided )?(?:was|were) incorrect|security question|attention is needed|verify|re-?authori|reconnect/i;
+export const isSignInError = (e) => /auth/.test(e?.code || '') || NEEDS_HER.test(e?.msg || '');
 export function problemOf(acct, snap, now = Date.now()) {
   const errs = snap.errors || [];
   const err = errs.find((e) => e.acct && e.acct === acct.id) || errs.find((e) => !e.acct && e.conn && e.conn === acct.conn);
-  if (err && /auth/.test(err.code)) return { msg: err.msg, signIn: true };
+  if (err && isSignInError(err)) return { msg: err.msg, signIn: true };
   const since = Math.min(acct.keptSince || Infinity, acct.balanceDate || Infinity);
-  if (since !== Infinity && now - since > STALE_MS) return { since, signIn: true };
+  if (since !== Infinity && now - since > STALE_MS) return { since, old: true };
   if (err || acct.keptSince) return { retry: true };
   return null;
 }

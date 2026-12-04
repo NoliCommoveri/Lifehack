@@ -151,3 +151,12 @@ test("a card SimpleFIN couldn't read this time says so, with no Reconnect (Jen, 
   assert.match(balancesHtml(), /Sign in to Visa again\.[\s\S]*Reconnect/);
   st.bankSnap = snap; st.bankTab = 'bank';
 });
+
+test('an old balance with no sign-in problem says so, with no Reconnect (Jen, Dec 4: Wells Fargo)', () => {
+  const snap = st.bankSnap;
+  st.bankSnap = { ...snap, accounts: snap.accounts.map((a) => (a.id === 'chk' ? { ...a, balanceDate: now - 3 * 86400000 } : a)) };
+  const h = balancesHtml();
+  assert.match(h, /Not updated since \w{3}\. Your bank hasn’t sent new numbers yet\./);
+  assert.doesNotMatch(h, /Reconnect|sign in again/);
+  st.bankSnap = snap;
+});
