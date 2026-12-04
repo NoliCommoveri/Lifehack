@@ -57,7 +57,7 @@ export function peopleTyped(e) {
   if (t.id === 'ppSearch') { st.ppSearch = t.value; const el = document.getElementById('pplist'); if (el) el.innerHTML = pv.allRowsPv(peopleIo, t.value); return true; }
   if (t.dataset.pf && st.pdraft && t.tagName !== 'SELECT') {
     pv.personFieldPv(peopleIo, t.dataset.pf, t.value);
-    if (t.dataset.pf === 'first' || t.dataset.pf === 'last') { const el = document.getElementById('ppDup'); if (el) el.innerHTML = pv.personDupPv(peopleIo); }
+    if (t.dataset.pf === 'first' || t.dataset.pf === 'middle' || t.dataset.pf === 'last') { const el = document.getElementById('ppDup'); if (el) el.innerHTML = pv.personDupPv(peopleIo); }
     return true;
   }
   return false;
@@ -97,10 +97,10 @@ async function peopleAction(act, b) {
     // + Add a phone number: the contact form for them; Save makes them a Person contact, the same person.
     case 'personPhone': {
       const p = personR(st.personId); if (!p) return true;
-      st.cdraft = { ...cv.newDraftK(contactIo, 'person'), first: p.data.first || '', last: p.data.last || '', also: ppl.alsoText(p.data.also), relation: p.data.relation || '', kidAdult: p.data.kidAdult || '', forPerson: p.id };
+      st.cdraft = { ...cv.newDraftK(contactIo, 'person'), first: p.data.first || '', middle: p.data.middle || '', last: p.data.last || '', also: ppl.alsoText(p.data.also), relation: p.data.relation || '', kidAdult: p.data.kidAdult || '', forPerson: p.id };
       st.cReturn = 'person'; set({ screen: 'contactEdit', msg: '' }); return true;
     }
-    case 'personBday': { const p = personR(st.personId); st.bday = { ...newBday('person'), name: ppl.personName(st.people, st.contacts, p.id), pick: p.id }; set({ screen: 'bdayEdit', msg: '' }); return true; }
+    case 'personBday': { const p = personR(st.personId); st.bday = { ...newBday('person'), first: p.data.first ?? p.data.name ?? '', middle: p.data.middle || '', last: p.data.last || '', pick: p.id }; set({ screen: 'bdayEdit', msg: '' }); return true; }
     case 'personAnniv': st.anniv = { ...newAnniv('person'), people: [st.personId] }; set({ screen: 'annivEdit' }); return true;
     case 'personDelete': {
       const p = personR(st.personId); if (!p || p.data.contactId && (st.contacts || []).some((c) => c.id === p.data.contactId)) return true;

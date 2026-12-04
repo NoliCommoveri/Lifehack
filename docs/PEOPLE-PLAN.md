@@ -88,3 +88,12 @@ Prototype and app in one pull request (CLAUDE.md rule 3). No Worker change, no m
 **Same person as… and Delete** also move or take off: their family, their name tag (two tags become one), Friends going and her Feast people; Same person as… moves their shared costs and gifts at the Feast too. Delete keeps their name on a name tag and on Feast costs, so nothing she gave or paid loses its name. Undo puts it all back.
 
 **Her records from before** move by themselves: a family's contacts, a name tag's contact, a Feast friend's contact and her Feast people become their person.
+
+## Birthday names and Middle name (Dec 4, version 0.62.6)
+
+Jen, after merging P2: "Who is this should be referencing people table not contacts and no add to contacts from birthday screen … we don't WANT contacts for everyone who has a bday", and "she'd like a middle name field … just give me the field and the door".
+
+- **Middle name (optional)**, between First and Last, on a person's form, the contact form for a Person, and the birthday form. Shown as "First Middle Last". Names from before aren't split again: Jen fixes them by hand.
+- **The birthday form** asks First, Middle and Last name (their person's, kept in one place). **Who is this?** lists people in People only (no phone marks, no contacts without a person), the same or a close name first; picking someone fills in their name; **No one** un-picks. No one picked: Save adds them to People. **+ New contact** and Their phone are gone: a birthday never adds a contact.
+- **The door**: a birthday's page has "{name} in People", a tap to their page, where Change, + Add a phone number, + Add an anniversary, Gifts, Family and the Feast are.
+- **Old birthdays** move on her phone (not a helper's: a helper's phone is looking only), the first time it syncs after the update. Each birthday's name goes to its person (a contact's person, or one of its own); a name that differs from its contact's is kept in Also called.

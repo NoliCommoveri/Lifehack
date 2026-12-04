@@ -3,9 +3,9 @@
 // and a person's name is kept in one place (Jen, Dec 4: "we should not have names stored in
 // multiple places"). No page code here: the People screens are screens/peopleview.js.
 //
-// people: { first, last, also: [text], relation, kidAdult, contactId: string | null }
-//   first: their first name, or what she calls them ("Aunt Ruth"); last: optional. "First Last"
-//   is worked out when it's shown (pName), never stored. also: other names she calls them.
+// people: { first, middle, last, also: [text], relation, kidAdult, contactId: string | null }
+//   first: their first name, or what she calls them ("Aunt Ruth"); middle and last: optional
+//   (Middle name, Jen, Dec 4). "First Middle Last" is worked out when it's shown (pName), never stored. also: other names she calls them.
 //   relation, kidAdult: Relationship to you and Kid or adult (core/families.js), moved here from a
 //   Person contact, so someone with no contact has them too.
 //   contactId: the Person contact this person is, if she has one.
@@ -39,12 +39,13 @@ export function splitPersonName(name) {
   if (!w.every((x) => /^[A-Z\u00C0-\u00DE]/.test(x))) return { first: n, last: '' };
   return { first: w.slice(0, -1).join(' '), last: w[w.length - 1] };
 }
-export const joinName = (first, last) => [tidyPp(first), tidyPp(last)].filter(Boolean).join(' ');
+// A name from its boxes: joinName(first, last) or joinName(first, middle, last).
+export const joinName = (...parts) => parts.map(tidyPp).filter(Boolean).join(' ');
 // Also called, typed with commas, as a list (and back).
 export const alsoList = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(tidyPp).filter(Boolean))].slice(0, 6);
 export const alsoText = (list) => (list || []).join(', ');
-// A person's name as she sees it: "First Last". (A record from before Dec 4 had it in name.)
-export const pName = (d) => joinName(d?.first, d?.last) || tidyPp(d?.name);
+// A person's name as she sees it: "First Middle Last". (A record from before Dec 4 had it in name.)
+export const pName = (d) => joinName(d?.first, d?.middle, d?.last) || tidyPp(d?.name);
 // A person record from a name in one box (and a contact's relationship, kid or adult).
 export function personRecord(name, contactId = null, c = {}) {
   const { first, last } = splitPersonName(name);
@@ -53,7 +54,12 @@ export function personRecord(name, contactId = null, c = {}) {
 // A person with a new name typed in one box (a birthday's Name): split carefully, as above.
 export function withName(data, name) {
   const { name: was, ...rest } = data, sp = splitPersonName(name);
-  return { ...rest, first: sp.first, last: sp.last, also: data.also || [] };
+  return { ...rest, first: sp.first, middle: '', last: sp.last, also: data.also || [] };
+}
+// A person with new names from the boxes (a birthday's First, Middle and Last name, Jen, Dec 4).
+export function withNames(data, { first, middle, last }) {
+  const { name: was, ...rest } = data, f = tidyPp(first).slice(0, 60), m = tidyPp(middle).slice(0, 60), l = tidyPp(last).slice(0, 60);
+  return { ...rest, first: f || m || l, middle: f ? m : '', last: f || m ? l : '', also: data.also || [] };
 }
 
 // ---- one place for a name (Jen, Dec 4) ----
@@ -78,12 +84,12 @@ export function bdayStored(b, p) {
 // relationship and kid or adult, and birthdays with their person's name and contact. Safe to run
 // again on records that already have them.
 export const linkPeople = (people) => (people || []).map((p) => (p.data?.name === pName(p.data) ? p : { ...p, data: { ...p.data, name: pName(p.data) } }));
-// The person form: { first, last, also, relation, kidAdult } → { person } (without contactId) or { error }.
+// The person form: { first, middle, last, also, relation, kidAdult } → { person } (without contactId) or { error }.
 export function cleanPerson(d) {
-  const first = tidyPp(d.first).slice(0, 60), last = tidyPp(d.last).slice(0, 60);
+  const first = tidyPp(d.first).slice(0, 60), middle = tidyPp(d.middle).slice(0, 60), last = tidyPp(d.last).slice(0, 60);
   if (!first && !last) return { error: 'Type their name: a first name, or what you call them.' };
-  const name = joinName(first, last);
-  return { person: { first: first || last, last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
+  const name = joinName(first, middle, last);
+  return { person: { first: first || last, middle: first ? middle : '', last: first ? last : '', also: alsoList(d.also).filter((a) => a.toLowerCase() !== name.toLowerCase()), relation: cleanRelation(d.relation), kidAdult: cleanKidAdult(d.kidAdult) } };
 }
 
 export const personForContactId = (cid) => `pc-${cid}`.slice(0, 64);

@@ -257,53 +257,53 @@ test('Given: on the form, marked on the row and the print page, and Hide given o
   assert.equal(st.cbDraft.hideGiven, true);
 });
 
-test('a birthday: Who is this? with the same-name contact first; + New contact makes both; its page shows Gifts', async () => {
-  reset({ screen: 'add' });
+test('a birthday: Who is this? lists People, the same name first; no one picked adds them to People, not contacts; its page shows Gifts', async () => {
+  reset({ screen: 'add', people: [{ id: 'pc-p1', table: 'people', data: { first: 'Mia', last: 'Jones', also: [], relation: '', kidAdult: '', contactId: 'p1' } }] });
   await rtap('addBirthday');
   assert.equal(st.screen, 'bdayEdit');
   assert.equal(st.bday.back, 'add', 'Cancel goes back to the Add screen she came from');
-  Object.assign(st.bday, { name: 'mia jones', date: '2015-04-02' });
+  Object.assign(st.bday, { first: 'mia', last: 'jones', date: '2015-04-02' });
   let h = rec.bdayEditHtml();
-  assert.match(h, /Who is this\?[\s\S]*Same name in your contacts: Mia Jones[\s\S]*data-act="bdayWho" data-id="p1"[\s\S]*New contact/);
-  await rtap('bdayWho', { id: 'p1' });
+  assert.match(h, /First name, or what you call them[\s\S]*Middle name \(optional\)[\s\S]*Last name \(optional\)[\s\S]*Who is this\?[\s\S]*Already in People: Mia Jones[\s\S]*data-act="bdayWho" data-id="pc-p1"/);
+  assert.doesNotMatch(h, /New contact|your contacts/);
+  await rtap('bdayWho', { id: 'pc-p1' });
+  assert.deepEqual([st.bday.first, st.bday.last], ['Mia', 'Jones'], 'picking her fills in her name');
   await rtap('bdaySave');
   assert.equal(st.screen, 'bday');
-  // It points at Mia's person (made now), and through it at her contact (core/people.js, Dec 3).
   assert.equal(st.bdays[0].data.personId, 'pc-p1');
   // As stored: no contact and no name of its own; both are worked out from its person (one place, Jen, Dec 4).
   const saved = (await storeM.get(st.bdays[0].id)).data;
   assert.deepEqual(['contactId' in saved, 'name' in saved], [false, false]);
   assert.equal(st.bdays[0].data.name, 'Mia Jones');
-  assert.deepEqual(['name', 'first', 'last', 'contactId'].map((k) => st.people.find((x) => x.id === 'pc-p1').data[k]), ['Mia Jones', 'Mia', 'Jones', 'p1']);
   assert.equal(rec.bdaysLinked()[0].data.contactId, 'p1');
-  // Change keeps who it is (it used to be lost on every save).
+  // Her page opens her page in People (Jen, Dec 4).
+  assert.match(rec.bdayHtml(), /data-act="personOpen" data-id="pc-p1"[^>]*>[\s\S]*Mia Jones in People/);
+  // Change keeps who it is, and a middle name reaches her person and her contact.
   await rtap('bdayChange');
   assert.equal(st.bday.pick, 'pc-p1');
+  st.bday.middle = 'Rose';
   await rtap('bdaySave');
   assert.equal(rec.bdaysLinked()[0].data.contactId, 'p1');
-  assert.equal(st.people.length, 1, 'no second person for Mia');
-  // + New contact: one Save adds the contact and the birthday, tied together.
+  assert.equal(st.contacts.find((x) => x.id === 'p1').data.name, 'Mia Rose Jones');
+  const nPeople = st.people.length;
+  // No one picked: someone new in People, not in her contacts.
   st.screen = 'birthdays';
   await rtap('bdayNew');
-  Object.assign(st.bday, { name: 'Cousin Beth', date: '1988-12-09' });
-  await rtap('bdayWho', { id: 'new' });
-  st.bday.phone = '423-555-0100';
-  assert.match(rec.bdayEditHtml(), /Their phone \(optional\)[\s\S]*Save adds Cousin Beth to your contacts too/);
+  const nContacts = st.contacts.length;
+  Object.assign(st.bday, { first: 'Cousin Beth', date: '1988-12-09' });
+  assert.match(rec.bdayEditHtml(), /Not here yet\? Save adds them to People/);
   await rtap('bdaySave');
-  const beth = st.contacts.find((x) => x.data.name === 'Cousin Beth');
-  assert.ok(beth, 'the contact was added');
-  assert.equal(beth.data.kind, 'person');
-  assert.equal(rec.bdaysLinked().find((b) => b.data.name === 'Cousin Beth').data.contactId, beth.id);
+  assert.equal(st.contacts.length, nContacts, 'not added to her contacts');
+  assert.equal(st.people.length, nPeople + 1);
+  const bethP = st.people.find((p) => p.data.name === 'Cousin Beth');
+  assert.equal(bethP.data.contactId, null);
   // Her page: Gifts, + Add a gift makes Beth's name tag and starts a gift For her.
   h = rec.bdayHtml();
-  assert.match(h, /turns[\s\S]*Cousin Beth in your contacts[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);
-  // People P2: the gift is for Beth's person, so her name tag is too.
-  const bethP = st.people.find((p) => p.data.contactId === beth.id);
+  assert.match(h, /turns[\s\S]*Cousin Beth in People[\s\S]*Gifts[\s\S]*No gifts for them yet[\s\S]*Add a gift[\s\S]*Change this birthday/);
   assert.match(h, new RegExp(`data-act="cGift" data-contact="${bethP.id}"`));
   await tap('cGift', { contact: bethP.id, back: 'bday' });
   const tag = c.personTag(st.cTags, bethP.id);
   assert.equal(tag.data.personId, bethP.id);
-  assert.ok(tag);
   assert.deepEqual([st.cDraft.forWho, st.cDraft.tags, st.cDraft.back], [tag.id, [tag.id, 'ctag-gift'], 'bday']);
   st.cDraft.name = 'Dino Dig Kit';
   await tap('cSave');

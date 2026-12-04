@@ -128,9 +128,9 @@ export function dupPv(matches, act) {
 }
 
 // ---------- a person's form ----------
-// st.pdraft: { id (null for new), first, last, also (text), relation, ownRelation, kidAdult }
+// st.pdraft: { id (null for new), first, middle, last, also (text), relation, ownRelation, kidAdult }
 export const personFormTitlePv = (io) => (io.st.pdraft?.id ? 'Change' : 'Add a person');
-export const personDupPv = (io) => (io.st.pdraft?.id ? '' : dupPv(pcore.likelyPeople(choicesPv(io), pcore.joinName(io.st.pdraft?.first, io.st.pdraft?.last)), 'personDup'));
+export const personDupPv = (io) => (io.st.pdraft?.id ? '' : dupPv(pcore.likelyPeople(choicesPv(io), pcore.joinName(io.st.pdraft?.first, io.st.pdraft?.middle, io.st.pdraft?.last)), 'personDup'));
 // Relationship to you and Kid or adult (Jen, Dec 4; as on the contact form).
 export function relationPv(io, d, p) {
   const inList = pfam.RELATIONS.includes(d.relation), own = d.ownRelation || (d.relation && !inList);
@@ -152,6 +152,7 @@ export function personFormPv(io) {
   const field = (f, label, v, attrs) => `<label class="stack"><span class="label">${label}</span><input class="input" data-pf="${f}" value="${escPv(v)}" autocomplete="off" ${attrs}></label>`;
   return `<main class="screen">
     ${field('first', 'First name, or what you call them', d.first, 'maxlength="60" placeholder="For example Robert, or Aunt Ruth"')}
+    ${field('middle', 'Middle name (optional)', d.middle || '', 'maxlength="60"')}
     ${field('last', 'Last name (optional)', d.last, 'maxlength="60" placeholder="For example Smith"')}
     <div id="ppDup" class="stack">${personDupPv(io)}</div>
     <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-pf="also" value="${escPv(d.also)}" autocomplete="off" placeholder="For example Bobby, Bob">
@@ -165,7 +166,7 @@ export function personFormPv(io) {
 // The form's fields for someone (or blank).
 export function personDraftPv(p, back) {
   const d = p?.data || {}, rel = pfam.cleanRelation(d.relation);
-  return { id: p?.id || null, first: d.first ?? d.name ?? '', last: d.last || '', also: pcore.alsoText(d.also), relation: rel, ownRelation: !!rel && !pfam.RELATIONS.includes(rel), kidAdult: d.kidAdult || '', back };
+  return { id: p?.id || null, first: d.first ?? d.name ?? '', middle: d.middle || '', last: d.last || '', also: pcore.alsoText(d.also), relation: rel, ownRelation: !!rel && !pfam.RELATIONS.includes(rel), kidAdult: d.kidAdult || '', back };
 }
 // Typing or picking on the form. True when it was one.
 export function personFieldPv(io, f, v) {

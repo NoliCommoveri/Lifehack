@@ -15,7 +15,7 @@ import * as bdv from '../core/birthdays.js';
 import * as anv from '../core/anniversaries.js';
 import { mdy, shortDate } from '../core/dates.js';
 import { icon } from '../icons.js';
-import { likelyPeople } from '../core/people.js';
+import { joinName, likelyPeople } from '../core/people.js';
 import { dupPv } from './peopleview.js';
 
 const escBd = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -77,29 +77,36 @@ export const bdayDeleteB = (d) => (d.diedOpen ? 'Delete these days' : 'Delete th
 export const bdayDeletedB = (b) => (b.died ? `Deleted ${b.name}’s days.` : `Deleted ${b.name}’s birthday.`);
 
 // The toast after Save.
-export function bdaySavedB(b, today, made) {
+export function bdaySavedB(b, today) {
   const n = bdv.nextBirthday(b, today);
   const first = b.died ? `${b.name}’s birthday and the day they passed away are on your calendar every year.` : `${b.name}’s birthday is on your calendar every year.`;
-  return `${first} Next: ${shortDate(n.date)}, ${ageLineB(b, n.date, n.turns)}.${made ? ` ${b.name} is in your contacts too.` : ''}`;
+  return `${first} Next: ${shortDate(n.date)}, ${ageLineB(b, n.date, n.turns)}.`;
 }
 
-// "Who is this?" on the birthday form (Jen, Nov 30; people, Dec 3): the people she has in Birthdays
-// and milestones and her Person contacts, who don't have a birthday yet, the same name first; or
-// + New contact, which adds the contact too. Picking no one keeps them out of her contacts.
-// d: { name, pick: person id or null, newContact, phone }; choices: [{ id, name, contact }] (people.personChoices).
+// Their name on the birthday form (Jen, Dec 4): First, Middle and Last name, kept on their person,
+// so a change here changes it everywhere.
+export function bdayNameB(d) {
+  const field = (f, label, ph) => `<label class="stack"><span class="label">${label}</span><input class="input" data-yf="${f}" value="${escBd(d[f] || '')}" maxlength="60" autocomplete="off"${ph ? ` placeholder="${ph}"` : ''}></label>`;
+  return `${field('first', 'First name, or what you call them', 'For example Robert, or Cousin Beth')}
+    ${field('middle', 'Middle name (optional)', '')}
+    ${field('last', 'Last name (optional)', 'For example Smith')}`;
+}
+// On a birthday's page: a tap to their page in People, where their name, phone and the rest are (Jen, Dec 4).
+export const bdayPersonB = (pid, name) => (pid && name ? `<button class="btn2" data-act="personOpen" data-id="${escBd(pid)}">${icon('phone', 20)} ${escBd(name)} in People</button>` : '');
+// "Who is this?" on the birthday form (Jen, Dec 4): everyone in People who doesn't have a birthday
+// yet, the same or a close name first. Picking someone fills in their name; picking no one adds
+// them to People when she saves. Never her contacts: a phone number is added on their page in People.
+// d: { first, middle, last, pick: person id or null }; choices: [{ id, name }] (people only).
 export function bdayWhoB(d, choices) {
-  const recs = choices.map((x) => ({ ...x, data: { name: x.name } }));
-  // The same name, an Also called name, or close to one (Jen, Dec 4).
-  const close = likelyPeople(choices, d.name), same = recs.filter((x) => close.some((c) => c.id === x.id)), picked = recs.find((x) => x.id === d.pick);
-  const top = [...same, ...recs.filter((x) => !same.includes(x))].slice(0, 6);
+  const close = likelyPeople(choices, joinName(d.first, d.middle, d.last)), same = choices.filter((x) => close.some((c) => c.id === x.id)), picked = choices.find((x) => x.id === d.pick);
+  const top = [...same, ...choices.filter((x) => !same.includes(x))].slice(0, 6);
   if (picked && !top.includes(picked)) top.unshift(picked);
-  const rest = recs.filter((x) => !top.includes(x));
-  const chip = (x) => `<button class="chip" data-act="bdayWho" data-id="${escBd(x.id)}" aria-pressed="${d.pick === x.id}">${x.contact ? icon('phone', 18) + ' ' : ''}${escBd(x.name)}</button>`;
-  return `${same.length && !d.pick && !d.newContact ? `<span class="muted small">Same name ${same.every((x) => x.contact) ? 'in your contacts' : 'already here'}: ${escBd(same.map((x) => x.name).join(', '))}. Tap to pick.</span>` : ''}
-    <div class="chips">${top.map(chip).join('')}<button class="chip" data-act="bdayWho" data-id="new" aria-pressed="${!!d.newContact}">${icon('plus', 18)} New contact</button>${d.pick || d.newContact ? '<button class="chip" data-act="bdayWho" data-id="">No one</button>' : ''}</div>
+  const rest = choices.filter((x) => !top.includes(x));
+  const chip = (x) => `<button class="chip" data-act="bdayWho" data-id="${escBd(x.id)}" aria-pressed="${d.pick === x.id}">${escBd(x.name)}</button>`;
+  return `${same.length && !d.pick ? `<span class="muted small">Already in People: ${escBd(same.map((x) => x.name).join(', '))}. Tap to pick.</span>` : ''}
+    ${top.length || d.pick ? `<div class="chips">${top.map(chip).join('')}${d.pick ? '<button class="chip" data-act="bdayWho" data-id="">No one</button>' : ''}</div>` : ''}
     ${rest.length ? `<select id="bdayWhoMore" class="input" aria-label="Someone else"><option value="">Someone else…</option>${rest.map((x) => `<option value="${escBd(x.id)}">${escBd(x.name)}</option>`).join('')}</select>` : ''}
-    ${d.newContact ? `<label class="stack"><span class="label">Their phone (optional)</span><input class="input" data-yf="phone" type="tel" inputmode="tel" autocomplete="off" value="${escBd(d.phone || '')}"></label>
-      <span class="muted small">Save adds ${escBd(d.name.trim() || 'them')} to your contacts too.</span>` : ''}`;
+    <span class="muted small">${d.pick ? 'Their name is kept in People: a change here changes it everywhere.' : 'Not here yet? Save adds them to People.'}</span>`;
 }
 // "Save and add another", under Save on a new birthday or anniversary (Jen, Dec 3): she's adding
 // everyone she has ever known, so the next blank form opens straight away.

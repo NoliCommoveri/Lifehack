@@ -40,10 +40,10 @@ test('a birthday with no one picked is a person of its own, not a contact; Save 
   reset();
   await rtap('bdayNew');
   assert.match(rec.bdayEditHtml(), /Save birthday[\s\S]*Save and add another/);
-  Object.assign(st.bday, { name: 'Aunt Ruth', date: '1950-01-14' });
+  Object.assign(st.bday, { first: 'Aunt Ruth', date: '1950-01-14' });
   await rtap('bdaySaveMore');
   assert.equal(st.screen, 'bdayEdit');
-  assert.equal(st.bday.name, '', 'a blank form for the next one');
+  assert.equal(st.bday.first, '', 'a blank form for the next one');
   assert.equal(st.bday.back, 'birthdays');
   assert.equal(st.contacts.length, 2, 'not added to her contacts');
   const ruth = st.bdays[0];
@@ -53,7 +53,8 @@ test('a birthday with no one picked is a person of its own, not a contact; Save 
   st.bdayId = ruth.id;
   await rtap('bdayChange');
   assert.doesNotMatch(rec.bdayEditHtml(), /Save and add another/);
-  st.bday.name = 'Aunt Ruthie';
+  assert.equal(st.bday.first, 'Aunt Ruth');
+  st.bday.first = 'Aunt Ruthie';
   await rtap('bdaySave');
   assert.equal(st.screen, 'bday');
   assert.deepEqual(st.people.map((p) => p.data.name), ['Aunt Ruthie']);
@@ -87,9 +88,9 @@ test('an anniversary: + Someone new, then their birthday picks the same person',
   // Bob's birthday: he's under Who is this? (same name first), and picking him links the two.
   await rtap('annivCancel');
   await rtap('bdayNew');
-  st.bday.name = 'Bob Smith';
+  Object.assign(st.bday, { first: 'Bob', last: 'Smith' });
   h = rec.bdayEditHtml();
-  assert.match(h, /Same name already here: Bob Smith[\s\S]*data-act="bdayWho" data-id="[^"]+"[^>]*>Bob Smith/);
+  assert.match(h, /Already in People: Bob Smith[\s\S]*data-act="bdayWho" data-id="[^"]+"[^>]*>Bob Smith/);
   await rtap('bdayWho', { id: bob.id });
   Object.assign(st.bday, { date: '1960-03-03', died: '2020-01-01', diedOpen: true });
   await rtap('bdaySave');
@@ -261,16 +262,17 @@ test('one place for a name (Jen, Dec 4): every way of adding a Person keeps the 
   st.personId = pj.id; await ptap('personChange'); st.pdraft.first = 'Jenny'; await ptap('personSave');
   assert.equal(st.contacts.find((c) => c.id === jen.id).data.name, 'Jenny Smith');
   assert.equal('name' in (await stored(jen.id)), false);
-  // + New contact on a birthday.
+  // A new birthday with no one picked: someone new in People, not a contact (Jen, Dec 4).
+  const nContacts = st.contacts.length;
   await rtap('bdayNew');
-  Object.assign(st.bday, { name: 'Cousin Beth', date: '1988-12-09' });
-  await rtap('bdayWho', { id: 'new' });
+  Object.assign(st.bday, { first: 'Muffy', middle: 'Doretta Mae', last: 'Chrouser', date: '1988-12-09' });
   await rtap('bdaySave');
-  const beth = st.contacts.find((c) => c.data.name === 'Cousin Beth'), b = st.bdays.find((x) => x.data.name === 'Cousin Beth');
-  assert.deepEqual(['name' in (await stored(beth.id)), 'name' in (await stored(b.id))], [false, false]);
+  const b = st.bdays.find((x) => x.data.name === 'Muffy Doretta Mae Chrouser'), muffy = st.people.find((p) => p.id === b.data.personId);
+  assert.equal(st.contacts.length, nContacts);
+  assert.deepEqual([muffy.data.first, muffy.data.middle, muffy.data.last, 'name' in (await stored(b.id))], ['Muffy', 'Doretta Mae', 'Chrouser', false]);
   // Picking someone on a birthday fills in their name.
-  await rtap('bdayNew'); st.bday.name = 'Jen'; await rtap('bdayWho', { id: pj.id });
-  assert.equal(st.bday.name, 'Jenny Smith');
+  await rtap('bdayNew'); st.bday.first = 'Jen'; await rtap('bdayWho', { id: pj.id });
+  assert.deepEqual([st.bday.first, st.bday.last], ['Jenny', 'Smith']);
 });
 
 // ---------- People P2 (Jen, Dec 4): everything linked to a person on their page ----------

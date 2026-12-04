@@ -139,21 +139,21 @@ export function contactDupK(io) {
   const c = io.st.cdraft;
   // Not when it's for someone already here (+ Add a phone number on their page in People).
   if (!c || c.id || c.forPerson || c.kind !== 'person' || !io.choices) return '';
-  const matches = kpeople.likelyPeople(io.choices(), kpeople.joinName(c.first, c.last));
+  const matches = kpeople.likelyPeople(io.choices(), kpeople.joinName(c.first, c.middle, c.last));
   if (!matches.length) return '';
   return `<span class="muted small">Is this someone already here?</span><div class="chips">${matches.slice(0, 4).map((x) => `<button class="chip" data-act="cDup" data-id="${escK(x.id)}">${x.contact ? icon('phone', 18) + ' ' : ''}${escK(x.name)}</button>`).join('')}</div>`;
 }
 // st.cdraft: the contact's fields, plus id, ownSpecialty, ownRelation, family (a family id or '').
 export const contactFormTitleK = (io) => (io.st.cdraft?.id ? 'Change contact' : 'Add a contact');
-// kind 'biz': a doctor first, with no Person to pick. A Person's name is First, Last and Also called,
+// kind 'biz': a doctor first, with no Person to pick. A Person's name is First, Middle, Last and Also called,
 // from their person (or split from the contact's name).
 export function newDraftK(io, kind, r = null) {
   const only = kind === 'person' ? 'person' : kind === 'biz' ? 'biz' : '';
   if (kind === 'biz') kind = 'doctor';
   const base = contacts.emptyContact(kind);
-  if (!r) return { ...base, relation: '', kidAdult: '', first: '', last: '', also: '', id: null, family: '', only };
+  if (!r) return { ...base, relation: '', kidAdult: '', first: '', middle: '', last: '', also: '', id: null, family: '', only };
   const p = io.personOf?.(r.id), f = fam.familyOf(io.families(), p?.id), sp = kpeople.splitPersonName(r.data.name);
-  const names = p && 'first' in p.data ? { first: p.data.first, last: p.data.last, also: kpeople.alsoText(p.data.also) } : { first: sp.first, last: sp.last, also: '' };
+  const names = p && 'first' in p.data ? { first: p.data.first, middle: p.data.middle || '', last: p.data.last, also: kpeople.alsoText(p.data.also) } : { first: sp.first, middle: '', last: sp.last, also: '' };
   return { ...base, relation: '', kidAdult: '', ...structuredClone(r.data), ...names, id: r.id, family: f ? f.id : '', only: '' };
 }
 function personFieldsK(io, c) {
@@ -189,6 +189,7 @@ export function contactFormK(io) {
   return `<main class="screen">
     ${c.id || c.only === 'person' ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
     ${c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
+    ${field('middle', 'Middle name (optional)', c.middle ?? '', 'maxlength="60"')}
     ${field('last', 'Last name (optional)', c.last ?? '', 'maxlength="60" placeholder="For example Carter"')}
     <div id="cDup" class="stack">${contactDupK(io)}</div>
     <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-cf="also" value="${escK(c.also ?? '')}" autocomplete="off" placeholder="For example Annie">
@@ -216,15 +217,15 @@ export function contactFormK(io) {
   </main>`;
 }
 // The draft, ready for contacts.tidy: { draft, family }. A person keeps relation and kidAdult.
-// names: a Person's { first, last, also } for their person (People, Jen, Dec 4), or null.
+// names: a Person's { first, middle, last, also } for their person (People, Jen, Dec 4), or null.
 export function draftForSaveK(d) {
-  const { id, ownSpecialty, ownRelation, family, only, first, last, also, ...draft } = d;
+  const { id, ownSpecialty, ownRelation, family, only, first, middle, last, also, ...draft } = d;
   if (ownSpecialty && !String(draft.specialty || '').trim()) draft.specialty = 'Other';
   let names = null;
   if (draft.kind === 'person') {
     draft.relation = fam.cleanRelation(draft.relation); draft.kidAdult = fam.cleanKidAdult(draft.kidAdult);
-    const f = String(first ?? '').trim(), l = String(last ?? '').trim();
-    if (first !== undefined) { draft.name = kpeople.joinName(f || l, f ? l : ''); names = { first: f || l, last: f ? l : '', also: kpeople.alsoList(also) }; }
+    const f = String(first ?? '').trim(), m = String(middle ?? '').trim(), l = String(last ?? '').trim();
+    if (first !== undefined) { draft.name = kpeople.joinName(f || l, f ? m : '', f ? l : ''); names = { first: f || l, middle: f ? m : '', last: f ? l : '', also: kpeople.alsoList(also) }; }
   } else { delete draft.relation; delete draft.kidAdult; }
   return { id, draft, family: draft.kind === 'person' ? family || '' : '', names };
 }
@@ -240,8 +241,8 @@ export async function setFamilyK(io, personId, famId) {
 }
 // Who is it? changed on a new contact: a Person's name moves into First and Last, and back (People, Jen, Dec 4).
 export function kindChangeK(d, k) {
-  if (k === 'person' && d.kind !== 'person' && !d.first && !d.last && d.name) Object.assign(d, kpeople.splitPersonName(d.name));
-  if (k !== 'person' && d.kind === 'person' && (d.first || d.last)) d.name = kpeople.joinName(d.first, d.last);
+  if (k === 'person' && d.kind !== 'person' && !d.first && !d.last && d.name) Object.assign(d, kpeople.splitPersonName(d.name), { middle: '' });
+  if (k !== 'person' && d.kind === 'person' && (d.first || d.last)) d.name = kpeople.joinName(d.first, d.middle, d.last);
   d.kind = k;
   if (k !== 'doctor') { d.specialty = ''; d.ownSpecialty = false; }
 }
@@ -352,7 +353,7 @@ export function contactViewInput(e, io) {
   if (ds.cf && s.cdraft && t.tagName !== 'SELECT' && t.type !== 'checkbox') {
     setDraftFieldK(io, ds.cf, t.value);
     // A new Person's name: "Is this someone already here?" under it, redrawn on its own.
-    if (ds.cf === 'first' || ds.cf === 'last') { const box = globalThis.document?.getElementById('cDup'); if (box) box.innerHTML = contactDupK(io); }
+    if (ds.cf === 'first' || ds.cf === 'middle' || ds.cf === 'last') { const box = globalThis.document?.getElementById('cDup'); if (box) box.innerHTML = contactDupK(io); }
     return true;
   }
   return false;

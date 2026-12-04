@@ -20,7 +20,7 @@ import { contactName } from './health.js';
 import { withMenu } from './ui.js';
 import * as contactsCore from '../core/contacts.js';
 import { giftsHtml } from './collection.js';
-import { annivDupB, bdayChangeB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
+import { annivDupB, bdayChangeB, bdayNameB, bdayPersonB, bdayWhoB, saveMoreB, bdayDeleteB, bdayDeletedB, bdayFormTitleB, bdaySaveB, bdayTitleB, msHintB, msRowsB, annivFormB, annivLineB, annivSavedB, annivTopB, annivWhoB, bdayDiedB, bdayPreviewB, bdaySavedB, bdayTopB, msForB, msForPersonB, msListB, rememberCardB } from './bdayview.js';
 import * as anv from '../core/anniversaries.js';
 import * as ppl from '../core/people.js';
 import { addMove, removeMove, restoreMove, allEnvelopes, paidWithHtml, envAmount } from './cash.js';
@@ -42,7 +42,7 @@ export async function loadRecords() {
   st.deliveries = await store.all('dessert_deliveries');
 }
 const DESSERTS_ID = 'desserts-list';
-export const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, pick: null, ownPid: null, newContact: false, phone: '', died: '', diedOpen: false, rememberRemind: { ...birthdays.REMEMBER_REMIND }, back });
+export const newBday = (back) => ({ id: null, name: '', date: '', remind: { ...birthdays.DEFAULT_REMIND }, first: '', middle: '', last: '', pick: null, ownPid: null, died: '', diedOpen: false, rememberRemind: { ...birthdays.REMEMBER_REMIND }, back });
 export const dessertNames = () => st.dessertList || desserts.DEFAULT_DESSERTS;
 // A dessert delivery, saved (Log a dessert, or Add → Dessert delivered).
 export async function saveDelivery(delivery) {
@@ -84,7 +84,7 @@ export async function putBday(data, id) {
   relinkPeople();
 }
 // A contact saved anywhere (the contact form, a family's Add someone new, the Feast): a Person is a
-// person too, made first, with the name (names: { first, last, also } from the form, or the
+// person too, made first, with the name (names: { first, middle, last, also } from the form, or the
 // name split carefully), Relationship to you and Kid or adult. forPerson: the person she added a
 // phone number for (People). Returns the contact's id.
 export async function saveContact(contact, { id = null, names = null, forPerson = null } = {}) {
@@ -93,7 +93,7 @@ export async function saveContact(contact, { id = null, names = null, forPerson 
     const p = (forPerson && personR(forPerson)) || ppl.personOfContact(st.people, cid);
     const base = p?.data || ppl.personRecord(contact.name, cid);
     const typed = String(contact.name || '').trim().replace(/\s+/g, ' ');
-    const n = names || (ppl.pName(base) === typed ? {} : ppl.splitPersonName(typed));
+    const n = names || (ppl.pName(base) === typed ? {} : { ...ppl.splitPersonName(typed), middle: '' });
     await putPerson(p?.id || ppl.personForContactId(cid), { ...base, ...n, relation: famc.cleanRelation(contact.relation ?? base.relation), kidAdult: famc.cleanKidAdult(contact.kidAdult ?? base.kidAdult), contactId: cid });
   }
   return putContact(contact, cid);
@@ -192,26 +192,26 @@ export function msSearchTyped(v) { st.msSearch = v; const el = document.getEleme
 export function bdayHtml() {
   const r = bdaysLinked().find((x) => x.id === st.bdayId);
   if (!r) return '<main class="screen"><p>That birthday was deleted.</p><button class="btn2" data-act="go" data-to="birthdays">Back</button></main>';
-  const k = (st.contacts || []).find((x) => x.id === r.data.contactId);
   return `<main class="screen">
-    ${bdayTopB(r.data, today(), k ? `<button class="btn2" data-act="openContact" data-id="${esc(k.id)}">${icon('phone', 20)} ${esc(k.data.name)} in your contacts</button>` : '')}
+    ${bdayTopB(r.data, today(), bdayPersonB(personR(r.data.personId) ? r.data.personId : '', r.data.name))}
     ${rememberCardB(r.data, today())}
     ${r.data.died ? '' : giftsHtml(r.data.personId, 'bday')}
     ${canEdit() ? `<button class="btn2" data-act="bdayChange">${esc(bdayChangeB(r.data))}</button>` : ''}
     <button class="btn2" data-act="go" data-to="birthdays">Back</button></main>`;
 }
-// "Who is this?" on the birthday form (screens/bdayview.js): everyone she has who doesn't have a
-// birthday yet, and the one she picked.
+// "Who is this?" on the birthday form (screens/bdayview.js): everyone in People who doesn't have a
+// birthday yet, and the one she picked. People only, not her contacts (Jen, Dec 4).
 export function bdayWhoHtml() {
   const d = st.bday, taken = (st.bdays || []).filter((r) => r.id !== d.id).map((r) => r.data.personId || r.data.contactId).filter(Boolean);
-  return bdayWhoB(d, ppl.personChoices(st.people, st.contacts, taken));
+  return bdayWhoB(d, ppl.personChoices(st.people, st.contacts, taken).filter((x) => personR(x.id)));
 }
+// A person's names for the birthday form's boxes.
+const bdayNames = (p) => ({ first: p.first ?? p.name ?? '', middle: p.middle || '', last: p.last || '' });
 export function bdayEditHtml() {
   const d = st.bday;
   return `<main class="screen">
-    <label class="stack"><span class="label">Name</span><input class="input" data-yf="name" value="${esc(d.name)}" autocomplete="off" placeholder="For example Cousin Beth"></label>
-    <section class="card stack"><p class="label" style="margin:0">Who is this?</p><div id="bdayWho" class="stack">${bdayWhoHtml()}</div>
-      <span class="muted small">Gifts you keep for them in My Collection show on their birthday.</span></section>
+    ${bdayNameB(d)}
+    <section class="card stack"><p class="label" style="margin:0">Who is this?</p><div id="bdayWho" class="stack">${bdayWhoHtml()}</div></section>
     <label class="stack"><span class="label">Birthday, with the year they were born</span><input class="input" type="date" data-yf="date" value="${esc(d.date)}" max="${today()}">
       <span class="muted small">Lifehack works out how old they turn each year.</span></label>
     ${bdayPreviewB(d, today())}
@@ -376,16 +376,16 @@ export async function recordsAction(act, b) {
     case 'bdayChange': {
       const r = bdaysLinked().find((x) => x.id === st.bdayId);
       if (!r) return true;
-      // Who is this? shows their contact picked; someone not in her contacts stays this birthday's own person.
-      const ownPid = r.data.personId || ppl.personOfContact(st.people, r.data.contactId)?.id || null;
-      st.bday = { id: r.id, name: r.data.name, date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, pick: r.data.contactId ? ownPid : null, ownPid, newContact: false, phone: '',
+      // Who is this? shows their person picked, and the boxes are their name (Jen, Dec 4).
+      const ownPid = r.data.personId || ppl.personOfContact(st.people, r.data.contactId)?.id || null, p = personR(ownPid)?.data || ppl.personRecord(r.data.name);
+      st.bday = { id: r.id, ...bdayNames(p), date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, pick: personR(ownPid) ? ownPid : r.data.contactId || null, ownPid,
         died: r.data.died || '', diedOpen: !!r.data.died, rememberRemind: { ...birthdays.REMEMBER_REMIND, ...r.data.rememberRemind }, back: 'bday' };
       set({ screen: 'bdayEdit', msg: '' }); return true;
     }
     case 'bdayWho': {
       const x = st.bday;
-      if (d.id === 'new') { x.newContact = true; x.pick = null; }
-      else { x.newContact = false; x.pick = d.id || null; if (d.id) x.name = personNameR(d.id); } // picking someone is their name (one place, Jen, Dec 4)
+      x.pick = d.id || null;
+      if (d.id && personR(d.id)) Object.assign(x, bdayNames(personR(d.id).data)); // picking someone is their name (one place, Jen, Dec 4)
       render(); return true;
     }
     case 'bdayLead': st.bday.remind[d.k] = !st.bday.remind[d.k]; render(); return true;
@@ -394,34 +394,20 @@ export async function recordsAction(act, b) {
     case 'bdayDiedOff': Object.assign(st.bday, { diedOpen: false, died: '' }); render(); return true;
     case 'bdayRLead': st.bday.rememberRemind[d.k] = !st.bday.rememberRemind[d.k]; render(); return true;
     case 'bdaySave': case 'bdaySaveMore': {
-      const x = st.bday, { birthday, error } = birthdays.cleanBirthday({ ...x, died: x.diedOpen ? x.died : '' }, today());
+      const x = st.bday, names = { first: x.first, middle: x.middle, last: x.last };
+      const { birthday, error } = birthdays.cleanBirthday({ ...x, name: ppl.joinName(x.first, x.middle, x.last), died: x.diedOpen ? x.died : '' }, today());
       if (error) { set({ msg: error }); return true; }
       delete birthday.contactId; // who it is goes through its person (core/people.js, Jen, Dec 3)
-      const id = x.id || store.newRecordId(), own = personR(x.ownPid), ownFree = own && !own.data.contactId ? own : null;
-      let made = false, pid;
-      if (x.newContact) {
-        // + New contact: a Person, with their phone if she typed one, and its person: the one this
-        // birthday already had if they weren't in her contacts, or a new one.
-        const { contact, problems } = contactsCore.tidy({ ...contactsCore.emptyContact('person'), name: birthday.name, phone: x.phone || '' });
-        if (problems.length) { set({ msg: problems[0] }); return true; }
-        const cid = await saveContact(contact, { forPerson: ownFree?.id });
-        pid = ppl.personOfContact(st.people, cid).id; made = true;
-      } else if (x.pick) {
-        pid = await personFor(x.pick); // someone she has already: in her contacts, or on an anniversary
-        const p = personR(pid);
-        // The Name box is their name, kept on the person (Jen, Dec 4).
-        if (p && ppl.pName(p.data) !== birthday.name) await putPerson(pid, ppl.withName(p.data, birthday.name));
-      } else {
-        // No one picked: their own person, not in her contacts.
-        pid = ownFree ? ownFree.id : ppl.personForBdayId(id);
-        const was = personR(pid);
-        if (!was || was.data.contactId) await putPerson(pid, ppl.personRecord(birthday.name));
-        else if (ppl.pName(was.data) !== birthday.name) await putPerson(pid, ppl.withName(was.data, birthday.name));
-      }
+      const id = x.id || store.newRecordId();
+      // Someone picked in People, or no one: they're added to People (never to her contacts, Jen, Dec 4).
+      const own = personR(x.ownPid), pid = x.pick ? await personFor(x.pick) : own && !own.data.contactId && x.id ? own.id : ppl.personForBdayId(id), was = personR(pid);
+      // The boxes are their name, kept on the person (one place, Jen, Dec 4).
+      const next = ppl.withNames(was?.data || ppl.personRecord(''), names);
+      if (!was || ['first', 'middle', 'last'].some((k) => (was.data[k] || '') !== next[k])) await putPerson(pid, next);
       birthday.personId = pid;
       await putBday(birthday, id);
       remindersChanged();
-      toast(bdaySavedB(birthday, today(), made));
+      toast(bdaySavedB({ ...birthday, name: ppl.pName(next) }, today()));
       if (act === 'bdaySaveMore') { st.bday = newBday(x.back); set({ screen: 'bdayEdit', msg: '' }); return true; }
       st.bday = null; st.bdayId = id;
       set({ screen: 'bday', msg: '' }); // her birthday's page, with Gifts and Change
