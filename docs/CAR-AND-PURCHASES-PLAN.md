@@ -6,7 +6,7 @@ Jen's words: "1) car maintenance records and reminders. 2) major purchase/applia
 
 **Jen's answers (Nov 30)**, each written into the part it belongs to below:
 
-1. **Grouping:** Car and Big purchases are **their own tiles** on More. No My things group; My Collection stays where it is.
+1. **Grouping:** Car and Big purchases are **their own tiles** on More. No My things group; My Collection stays where it is. **Changed Dec 4 (Jen, version 0.62.8): My Collection, Car and Big purchases now sit under one tile on More, Things I Own.**
 2. **Miles:** reminders go **by date only**. She can still type the miles when she logs a service.
 3. **Her car:** **one car**. **+ Add a car** stays for later, but every page is built around one.
 4. **The big-charge offer:** yes, once, for charges of **$300 or more**.

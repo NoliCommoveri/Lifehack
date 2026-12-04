@@ -14,6 +14,7 @@
 import * as pcore from '../core/people.js';
 import * as pfam from '../core/families.js';
 import { mdy } from '../core/dates.js';
+import { addressText } from '../core/contacts.js';
 import { personCostText, personPaidText } from '../core/feast.js';
 import { icon } from '../icons.js';
 
@@ -84,17 +85,23 @@ export function personPagePv(io) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escPv(line)}</strong></p>
       ${also.length ? `<p class="muted" style="margin:0">Also called ${escPv(also.join(', '))}</p>` : ''}</section>
-    ${c ? `${io.cardHtml(c, { noLine: true })}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
-      : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
+    ${c ? contactCardPv(io, c) : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
     ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
     ${familyCardPv(io, p)}
     ${g.is === 'passed' ? '' : feastCardPv(io, p)}
-    ${io.canEdit() ? `<button class="btn2" data-act="personChange">Change</button><button class="btn2" data-act="personMerge">Same person as…</button>${c ? '' : '<button class="btn2" data-act="personDelete">Delete</button>'}` : ''}
-    <button class="btn2" ${io.goAttr(io.st.personBack || 'allPeople')}>Back</button>
+    ${io.canEdit() ? `<div class="row"><button class="btn2" data-act="personChange">Update</button><button class="btn2" data-act="personDelete">Delete</button></div>
+    <button class="btn2" data-act="personMerge">Same person as…</button>` : ''}
   </main>`;
+}
+// Their contact, as a card like the others (Jen, Dec 4): a tap opens it, to call, text or update it.
+function contactCardPv(io, c) {
+  const d = c.data, addr = addressText(d.address);
+  const title = d.phone || d.email || addr || 'In your contacts', more = [d.phone ? d.email : '', d.phone || d.email ? addr : ''].filter(Boolean);
+  return `<section class="card stack"><p class="label" style="margin:0">Contact</p>
+    <button class="icard" ${io.contactAttr(c)}><div class="body"><div class="title">${escPv(title)}</div>${more.map((x) => `<div class="muted">${escPv(x)}</div>`).join('')}</div><span class="chev">${icon('chevron')}</span></button></section>`;
 }
 
 // ---------- everything linked to them (People P2, Jen, Dec 4) ----------

@@ -658,7 +658,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.62.7';
+const APP_VERSION = '0.62.8';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5793,6 +5793,15 @@ function giftsFor(items, tags, personId, also = null) {
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
 }
+// Pick from My Collection (Jen, Dec 4): what she already has that could be a gift for someone:
+// in her collection (not the Wish list), not given yet, and not already for them. Search as she types.
+function giftChoices(items, tags, personId, also = null, typed = '', opts = {}) {
+  const t = personTag(tags, personId, also);
+  const theirs = (i) => t && (itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id);
+  return searchItems(items.filter((i) => !i.data.wish && !i.data.given && !theirs(i)), typed, opts);
+}
+// The item as a gift: their name tag, the Gift tag (when she has it) and For them.
+const asGift = (d, tagId, giftTagId = '') => ({ ...d, tags: [...new Set([...(d.tags || []), tagId, ...(giftTagId ? [giftTagId] : [])])], forWho: tagId });
 // Contacts whose name matches the name she typed for a birthday: the same, or close enough.
 function contactsNamed(contacts, name) {
   const n = core(name);
@@ -5925,6 +5934,7 @@ function importFound(wishData, listData, today) {
 // Records (encrypted and synced like everything else, one record per thing so two phones never clash):
 //   'cars'          { name, year, make, model, color, plate, vin, tires, oil, wipers, battery,
 //                     bought, from, price, paidWith, insurer: { company, policy, phone },
+//                     paidOff: bool, paidOffOn: '' | date (optional; Things I Own's overview, Jen, Dec 4),
 //                     billIds: [bill id], gone: '' | date (Sold or gone) }
 //   'car_service'   { car, what: [text], on: date, miles: number | null,
 //                     where: { contactId } | { text } | null, cost: number | null, env: envelope id | '',
@@ -5955,7 +5965,7 @@ const carExpenseId = (serviceId) => 'carx-' + serviceId;
 
 // ---- the car ----
 function emptyCar() {
-  return { name: '', year: '', make: '', model: '', color: '', plate: '', vin: '', tires: '', oil: '', wipers: '', battery: '', bought: '', from: '', price: '', paidWith: '', insurer: { company: '', policy: '', phone: '' }, billIds: [], gone: '' };
+  return { name: '', year: '', make: '', model: '', color: '', plate: '', vin: '', tires: '', oil: '', wipers: '', battery: '', bought: '', from: '', price: '', paidWith: '', paidOff: false, paidOffOn: '', insurer: { company: '', policy: '', phone: '' }, billIds: [], gone: '' };
 }
 // What she typed: { car } or { error }. Only a name is needed.
 function cleanCar(c, today) {
@@ -5966,16 +5976,20 @@ function cleanCar(c, today) {
   if (c.bought && (!carIsDate(c.bought) || c.bought > today)) return { error: 'Pick the day you bought it, or leave it empty.' };
   const p = String(c.price ?? '').trim() === '' ? null : readAmount(c.price);
   if (p != null && !(p >= 0 && p < 1000000)) return { error: 'Type the price in dollars, like 18500, or leave it empty.' };
+  if (c.paidOff && c.paidOffOn && (!carIsDate(c.paidOffOn) || c.paidOffOn > today)) return { error: 'Pick the day you paid it off, or leave it empty.' };
   const ins = c.insurer || {};
   return { car: {
     name, year, make: carText(c.make, 30), model: carText(c.model, 30), color: carText(c.color, 20),
     plate: carText(c.plate, 12).toUpperCase(), vin: String(c.vin ?? '').replace(/\s/g, '').toUpperCase().slice(0, 17),
     tires: carText(c.tires, 40), oil: carText(c.oil, 60), wipers: carText(c.wipers, 60), battery: carText(c.battery, 60),
     bought: c.bought || '', from: carText(c.from, 60), price: p == null ? '' : carR2(p), paidWith: carText(c.paidWith, 40),
+    paidOff: !!c.paidOff, paidOffOn: c.paidOff && carIsDate(c.paidOffOn) ? c.paidOffOn : '',
     insurer: { company: carText(ins.company, 40), policy: carText(ins.policy, 30), phone: carText(ins.phone, 20) },
     billIds: [...new Set((c.billIds || []).filter((x) => typeof x === 'string' && x))], gone: carIsDate(c.gone) ? c.gone : '',
   } };
 }
+// Paid off (Jen, Dec 4): "Paid off 03/15/2024", "Paid off", or "Not paid off yet".
+const paidOffText = (c) => (c.paidOff ? `Paid off${c.paidOffOn ? ' ' + mdy(c.paidOffOn) : ''}` : 'Not paid off yet');
 // "2019 Toyota Corolla · Silver"
 const carLine = (c) => [[c.year, c.make, c.model].filter(Boolean).join(' '), c.color].filter(Boolean).join(' · ');
 // Cars she still has, then Past cars.
@@ -6329,6 +6343,12 @@ function rowText(p, today) {
   return [p.from, p.bought ? buyMonthYear(p.bought) : p.boughtYear, c ? (c.ended ? 'warranty ended' : `covered until ${buyMonthYear(c.until)}`) : ''].filter(Boolean).join(' · ');
 }
 // More's tile line: a warranty ending, or how many she keeps.
+// What she's spent on big purchases, gone ones too (Things I Own's overview, Jen, Dec 4):
+// every price and every protection plan's cost.
+function totalSpent(purchases) {
+  const n = (v) => (typeof v === 'number' && v > 0 ? v : 0);
+  return bR2(purchases.reduce((t, r) => t + n(r.data.price) + (r.data.plans || []).reduce((u, x) => u + n(x.cost), 0), 0));
+}
 function buyTileText(purchases, today) {
   const e = endingSoon(purchases, today)[0];
   if (e) return `${e.p.what} warranty ends ${e.days === 0 ? 'today' : e.days === 1 ? 'tomorrow' : `in ${e.days} days`}`;
@@ -8985,7 +9005,7 @@ function wkPills(sh, offText) {
 const wkDays = (wk) => [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i));
 
 // ---- js/screens/carview.js ----
-const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, carLine, liveCars, pastCars, cleanService, whatText, looksLikeCar, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
+const cc = { CAR_WHATS, CAR_NOTICE, CAR_MONTHS, carNotDone, carExpenseId, emptyCar, cleanCar, paidOffText, carLine, liveCars, pastCars, cleanService, whatText, looksLikeCar, serviceCharges, myWhats, servicesOf, mileage, milesText, shopsUsed, serviceExpense, spentIn, emptyReminder, cleanReminder, lastDone, dueOn, showFrom, bookedFor, bookedText, apptDay, remindersOf, needsHer, dueOnDay, dueText, carEveryText, carReminderPushes, billsForPicking, billState };
 // Car screens (Phase 12, session C1, docs/CAR-AND-PURCHASES-PLAN.md), shared word for word by the
 // app and the prototype so the two can't drift: the Car page, her car's details, Log service,
 // Service history, reminders, and which bills go with the car, plus the Today card and the
@@ -9122,6 +9142,18 @@ function carHistoryHtml(io, cx) {
     <p class="muted small">Tap one to change it, see the receipt or remove it.</p></main>`;
 }
 
+// ---------- Things I Own's overview (Jen, Dec 4) ----------
+// Above its tiles: how many things in My Collection, each car paid off or not, and what she's
+// spent on big purchases. things: a count; cars: her car records still with her; spent: dollars.
+function ownOverviewHtml({ things, cars, spent }) {
+  const row = (k, v) => `<div class="kv"><span>${escC(k)}</span><span style="text-align:right">${v}</span></div>`;
+  const carRows = cars.length ? cars.map((r) => row(r.data.name, `${r.data.paidOff ? icon('check', 18) + ' ' : ''}${escC(cc.paidOffText(r.data))}`)).join('') : row('Car', 'Not added yet');
+  return `<section class="card"><p class="label">Overview</p>
+    ${row('My Collection', `${escC(String(things).replace(/\B(?=(\d{3})+(?!\d))/g, ','))} thing${things === 1 ? '' : 's'}`)}
+    ${carRows}
+    ${row('Big purchases', `${escC(usdC(spent))} spent`)}</section>`;
+}
+
 // ---------- About this car ----------
 function carAboutHtml(io, cx) {
   const r = currentCar(io, cx);
@@ -9129,7 +9161,7 @@ function carAboutHtml(io, cx) {
   const c = r.data, ins = c.insurer || {};
   const kv = (k, v, copy = false) => (v ? `<div class="kv"><span>${escC(k)}</span><span style="text-align:right">${escC(v)}${copy ? `<br><button class="link" style="min-height:0;padding:0" data-act="carCopy" data-v="${escC(v)}">Copy</button>` : ''}</span></div>` : '');
   const car = [kv('Year, make, model', [c.year, c.make, c.model].filter(Boolean).join(' ')), kv('Color', c.color), kv('License plate', c.plate, true), kv('VIN', c.vin, true), kv('Tire size', c.tires), kv('Oil', c.oil), kv('Wipers', c.wipers), kv('Battery', c.battery)].join('');
-  const buy = [kv('Bought on', c.bought && mdy(c.bought)), kv('From', c.from), kv('Price', c.price !== '' && c.price != null ? usdC(c.price) : ''), kv('Paid with', c.paidWith)].join('');
+  const buy = [kv('Bought on', c.bought && mdy(c.bought)), kv('From', c.from), kv('Price', c.price !== '' && c.price != null ? usdC(c.price) : ''), kv('Paid with', c.paidWith), kv('Paid off', c.paidOff ? (c.paidOffOn ? mdy(c.paidOffOn) : 'Yes') : '')].join('');
   const insHtml = [kv('Company', ins.company), kv('Policy number', ins.policy, true)].join('');
   return `<main class="screen">
     <section class="card"><p class="label">The car</p>${car || '<p class="muted" style="margin:0">Nothing yet. Change these details to add the plate, VIN, tire size and oil.</p>'}</section>
@@ -9170,7 +9202,9 @@ function carEditHtml(io) {
       <label class="stack"><span class="label">Bought on</span><input class="input" type="date" data-carf="bought" value="${escC(f.bought)}" max="${escC(io.today())}"></label>
       ${box('from', 'From', 'For example Mountain View Toyota')}
       ${box('price', 'Price', 'For example 18500', 'inputmode="decimal"')}
-      <p class="label" style="margin:0">Paid with</p><div class="chips">${pays.map((p) => `<button class="chip" data-act="carPaid" data-v="${escC(p)}" aria-pressed="${f.paidWith === p}">${escC(p)}</button>`).join('')}</div></section>
+      <p class="label" style="margin:0">Paid with</p><div class="chips">${pays.map((p) => `<button class="chip" data-act="carPaid" data-v="${escC(p)}" aria-pressed="${f.paidWith === p}">${escC(p)}</button>`).join('')}</div>
+      <div class="chips"><button class="chip" data-act="carPaidOff" aria-pressed="${!!f.paidOff}">${icon('check', 18)} It’s paid off</button></div>
+      ${f.paidOff ? `<label class="stack"><span class="label">Paid off on (optional)</span><input class="input" type="date" data-carf="paidOffOn" value="${escC(f.paidOffOn)}" max="${escC(io.today())}"></label>` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">Insurance (optional)</p>
       ${ins('company', 'Company', 'For example Geico')}${ins('policy', 'Policy number', '')}${ins('phone', 'Agent’s phone', '(423) 555-0100', 'type="tel" inputmode="tel"')}
       <span class="muted small">The insurance bill stays in Money with your other bills.</span></section>`
@@ -9380,7 +9414,7 @@ function carInput(e, io) {
 }
 
 // ---------- taps ----------
-const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
+const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carPaidOff', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
   'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcTxOff', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
@@ -9405,6 +9439,7 @@ async function carAct(act, d, io) {
     case 'carAbout': io.go('carAbout'); return true;
     case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); s.carMsg = ''; io.go('carEdit'); return true; }
     case 'carMore': s.carForm.more = true; io.render(); return true;
+    case 'carPaidOff': s.carForm.paidOff = !s.carForm.paidOff; io.render(); return true;
     case 'carPaid': s.carForm.paidWith = s.carForm.paidWith === d.v ? '' : d.v; io.render(); return true;
     case 'carCancel': { const back = s.carForm?.back || 'car'; s.carForm = null; s.carMsg = ''; io.go(back === 'add' ? 'add' : back); return true; }
     case 'carSave': {
@@ -9653,7 +9688,7 @@ function carLinkAskHtml(io) {
 }
 
 // ---- js/screens/buyview.js ----
-const pc = { BUY_KINDS, BUY_PHOTO, BUY_GONE, BUY_YEARS, BUY_NEW_DAYS, BUY_WARN_DAYS, buyExpenseId, newPlanId, emptyPurchase, cleanPurchase, boughtText, makerEnds, endsOf, coverage, coverText, endingSoon, endingText, warrantyPushes, purchaseExpense, storesUsed, searchPurchases, byKind, goneOnes, rowText, buyTileText };
+const pc = { BUY_KINDS, BUY_PHOTO, BUY_GONE, BUY_YEARS, BUY_NEW_DAYS, BUY_WARN_DAYS, buyExpenseId, newPlanId, emptyPurchase, cleanPurchase, boughtText, makerEnds, endsOf, coverage, coverText, endingSoon, endingText, warrantyPushes, purchaseExpense, storesUsed, searchPurchases, byKind, goneOnes, rowText, totalSpent, buyTileText };
 // Big purchases screens (Phase 12, session C2, docs/CAR-AND-PURCHASES-PLAN.md), shared word for
 // word by the app and the prototype so the two can't drift: the Big purchases page with its own
 // search, one thing's page, the form (small first, More details for the rest), and the Today card
@@ -10233,7 +10268,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_TYPES, BUCKET_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, giftChoices, asGift, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -10581,6 +10616,34 @@ function cvSnapHtml(list, s, { back, backWords, canEdit }) {
 }
 // The button that opens it: on Find covers (the movies it didn't find) and on each bucket.
 const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
+
+// ---------- Add a gift (Jen, Dec 4) ----------
+// One Add a gift button on the Gifts card asks first: something she has, or something new.
+function cvGiftAskHtml(personId, back) {
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Something from My Collection, or something new?</strong></p>
+      <button class="btn main" data-act="cGiftList">${icon('box', 24)} From My Collection</button>
+      <button class="btn2" data-act="cGift" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
+    <button class="btn2" data-act="cGiftCancel">Cancel</button>
+  </main>`;
+}
+// Pick from My Collection, for a gift:
+// The list under the search box, redrawn on its own as she types (#cGiftList). list: giftChoices().
+const GIFT_PICK_SHOWN = 30;
+function cvGiftRows(list, typed) {
+  if (!list.length) return `<section class="card"><p class="muted" style="margin:0">${String(typed || '').trim() ? 'Nothing by that name.' : 'Nothing in your collection to give yet.'}</p></section>`;
+  const rows = list.slice(0, GIFT_PICK_SHOWN).map((r) => `<div class="citem"><button class="open" data-act="cGiftPick" data-id="${escV(r.id)}">${r.data.preview ? `<img class="cpic" src="${escV(r.data.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(r.data), 28)}</span>`}
+    <span class="what"><span class="name">${escV(r.data.name)}</span>${cvRowLine(r.data)}</span></button></div>`).join('');
+  return rows + (list.length > GIFT_PICK_SHOWN ? `<p class="muted small" style="margin:0">${list.length - GIFT_PICK_SHOWN} more. Type a name to find one.</p>` : '');
+}
+function cvGiftPickHtml(name, typed, rowsHtml) {
+  return `<main class="screen">
+    <p class="muted" style="margin:0">Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.</p>
+    <input id="cGiftFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed)}">
+    <div id="cGiftList" class="stack">${rowsHtml}</div>
+    <button class="btn2" data-act="cGiftCancel">Cancel</button>
+  </main>`;
+}
 
 // ---- js/screens/feastview.js ----
 const fc = { feastTripId, feastDays, feastYearNow, feastDatesText, feastWhenText, comingHolyDays, daysAwayText, FEAST_WEEKDAYS, MAX_ITEMS, cleanItems, cleanStay, starsText, starsLine, cleanAte, ateLine, cleanPlace, cleanFriend, cleanSite, tripOf, staysOf, placesOf, servedOn, itemDaysText, itemsLine, costText, CAT_EXAMPLES, catChoices, itemChoices, placeFilters, matchingItems, filterPlaces, sortPlaces, goingOf, toggleGoing, goingGroup, groupCost, goingLine, friendRef, friendsOf, pastYears, pastLine, addableYears, leftFrom, stayDatesText, placeLine, tileLines, stayRowsOn, feastMapsLink, feastTelLink, personKey, splitEven, sharesLeftText, splitOf, keyWho, cleanShared, splitLine, sharedOwed, myShare, allBack, sharedOf, giftsOf, personFeast, personCostText, personPaidText, owedTotals, owedWho, cleanBack, coverBack, memberParts, coveredMembers, namesText, coverSome, giftOwed, youOwe, cleanGiftPaid, BACK_WORDS, cleanGift, feastPeople, titheBacks, netExpense, sharedTileLine, feastHolyId, feastSeason, canLogFeast, PICK_CAT, catForPick, paidChoices, paidFields, paidText, feastBars, DAY_CATS, dayBudget, feastExpenses, placeSpent, spentLine, stayPaid, stayPaidLine, stayLeft, backsTotal, PLAN_SLOTS, MEALS, slotOf, tripDays, cleanTripDays, leaveText, dayKind, isFeastDay, cleanPlan, plansOn, plansInOrder, timeText, planLabel, plannedText, firstPlanned, plannedOn, placesFor, waitingOn, churchNames, planSummary, summaryText, cardDay, planPaid, daySpent, planKind, svcId, SVC_STATUS, SVC_WHY, svcWhyWord, isFeastHoly, svcTimesOf, cleanSvcTimes, svcTimesText, servicesOn, svcOffOn, cleanFeastSvc, svcSpeaker, svcStatusText, svcStarted, svcSermons, sermonText, svcCounts, svcCountsText, parseSpeakerList, matchSpeakers, svcForLine, planPushes, planDayOfTag, JOURNAL_PHOTOS, cleanJournal, journalOf, journalOn, journalLine, journalDays, journalStart, journalKnown, printKindFor };
@@ -12726,12 +12789,11 @@ const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === id) : nu
 function contactK(io) {
   const r = contactByK(io, io.st.contactId);
   if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
-  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), io.personOf?.(r.id)?.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
+  // Only the contact's own details (Jen, Dec 4): their birthday, milestones and family are on their page in People.
+  const c = r.data, coming = io.comingHtml(r.id);
   return `<main class="screen">
     ${contactCardK(io, r)}
-    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.people(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
-    ${milestones ? `<section class="card"><p class="label">Their milestones</p>${milestones}</section>` : ''}
     ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
     ${!io.canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
   </main>`;
@@ -12786,20 +12848,23 @@ function contactFormK(io) {
   const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${escK(x)}</option>`).join('');
   const field = (f, label, v, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-cf="${f}" value="${escK(v)}" autocomplete="off" ${attrs}></label>`;
   const portals = c.portals || [];
+  // A Person's contact being changed, or added from their page: only the contact details (Jen, Dec 4).
+  // Their name, relationship, kid or adult and family are changed on their page in People.
+  const detailsOnly = c.kind === 'person' && !!(c.id || c.forPerson);
   const portalRows = portals.map((p, i) => `<div class="stack portalrow">
       <select class="input" data-cf="portals.${i}.label" aria-label="What the link is for">${[...new Set([...contacts.PORTAL_LABELS, p.label].filter(Boolean))].map((l) => `<option ${l === p.label ? 'selected' : ''}>${escK(l)}</option>`).join('')}</select>
       <input class="input" data-cf="portals.${i}.url" value="${escK(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
       <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
   return `<main class="screen">
     ${c.id || c.only === 'person' ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
-    ${c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
+    ${detailsOnly ? '' : c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
     ${field('middle', 'Middle name (optional)', c.middle ?? '', 'maxlength="60"')}
     ${field('last', 'Last name (optional)', c.last ?? '', 'maxlength="60" placeholder="For example Carter"')}
     <div id="cDup" class="stack">${contactDupK(io)}</div>
     <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-cf="also" value="${escK(c.also ?? '')}" autocomplete="off" placeholder="For example Annie">
       <span class="muted small">Other names you call them, with commas. Find someone finds them by these too.</span></label>`
       : field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
-    ${c.kind === 'person' ? personFieldsK(io, c) : ''}
+    ${c.kind === 'person' && !detailsOnly ? personFieldsK(io, c) : ''}
     ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
       ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
     ${c.kind !== 'person' ? field('office', 'Office or business name', c.office) : ''}
@@ -13171,16 +13236,27 @@ function annivSavedB(mx, a) {
   return `${annivWhoB(mx, a)}: on your calendar every year. Next: ${shortDate(n.date)}, ${annivLineB(mx, a, n)}.`;
 }
 
-// A person's milestones on their contact page: their birthday, the day to remember them, their anniversaries.
+// A person's milestones, on their contact page and their page in People (Jen, Dec 4): no name
+// again, since it's their page. The kind in bold (Birthday, Wedding, Baptism, Passed away), "with"
+// anyone else in it, and the day it happened, oldest first. ids: who this page is for.
+function msOwnRowsB(mx, rows, ids) {
+  const at = (r) => (r.kind === 'anniv' ? r.data.date : r.kind === 'remember' ? r.data.died : r.data.date) || '';
+  return [...rows].sort((a, b) => at(a).localeCompare(at(b))).map((r) => {
+    const anniv = r.kind === 'anniv';
+    const kind = anniv ? r.data.what || 'Anniversary' : r.kind === 'remember' ? 'Passed away' : 'Birthday';
+    const others = anniv ? (r.data.people || []).filter((id) => !ids.includes(id)).map((id) => (id === 'me' ? 'you' : mx.nameOf(id))).filter(Boolean) : [];
+    const lines = [others.length ? `with ${others.join(' and ')}` : '', at(r) ? shortDate(at(r)) : ''].filter(Boolean);
+    return `<button class="evrow" data-act="${anniv ? 'annivOpen' : 'bdayOpen'}" ${anniv ? mx.openA(r.id) : mx.openB(r.id)}><span class="what">${escBd(kind)}${lines.map((l) => `<div class="muted small" style="font-weight:400">${escBd(l)}</div>`).join('')}</span><span class="muted" style="white-space:nowrap">${escBd(bdv.inDaysText(r.next.days))}</span><span class="chev">${icon('chevron')}</span></button>`;
+  }).join('');
+}
 function msForB(mx, contactId) {
   const pid = mx.personOf?.(contactId) || contactId;
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).some((id) => id === pid || id === contactId) : r.data.contactId === contactId));
-  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+  return msOwnRowsB(mx, rows, [pid, contactId]);
 }
-// A person's milestones on their page in People (Jen, Dec 4): their birthday, the day to remember them, their anniversaries.
 function msForPersonB(mx, personId) {
   const rows = msUpcomingB(mx).filter((r) => (r.kind === 'anniv' ? (r.data.people || []).includes(personId) : r.data.personId === personId));
-  return rows.map((r) => (r.kind === 'anniv' ? annivRowB(mx, r) : bdayRowB(r, '', mx.openB(r.id)))).join('');
+  return msOwnRowsB(mx, rows, [personId]);
 }
 
 
@@ -13268,17 +13344,23 @@ function personPagePv(io) {
   return `<main class="screen">
     <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>${escPv(line)}</strong></p>
       ${also.length ? `<p class="muted" style="margin:0">Also called ${escPv(also.join(', '))}</p>` : ''}</section>
-    ${c ? `${io.cardHtml(c, { noLine: true })}<button class="btn2" ${io.contactAttr(c)}>${icon('phone', 20)} More about ${escPv(name)} in your contacts</button>`
-      : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
+    ${c ? contactCardPv(io, c) : io.canEdit() ? `<button class="btn2" data-act="personPhone">${icon('plus', 22)} Add a phone number</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Their milestones</p>
       ${rows ? `<div>${rows}</div>` : '<p class="muted" style="margin:0">No birthday or anniversary yet.</p>'}
       ${io.canEdit() ? `${b ? '' : `<button class="btn2" data-act="personBday">${icon('plus', 22)} Add their birthday</button>`}<button class="btn2" data-act="personAnniv">${icon('plus', 22)} Add an anniversary</button>` : ''}</section>
     ${g.is === 'passed' ? '' : io.giftsHtml(p.id)}
     ${familyCardPv(io, p)}
     ${g.is === 'passed' ? '' : feastCardPv(io, p)}
-    ${io.canEdit() ? `<button class="btn2" data-act="personChange">Change</button><button class="btn2" data-act="personMerge">Same person as…</button>${c ? '' : '<button class="btn2" data-act="personDelete">Delete</button>'}` : ''}
-    <button class="btn2" ${io.goAttr(io.st.personBack || 'allPeople')}>Back</button>
+    ${io.canEdit() ? `<div class="row"><button class="btn2" data-act="personChange">Update</button><button class="btn2" data-act="personDelete">Delete</button></div>
+    <button class="btn2" data-act="personMerge">Same person as…</button>` : ''}
   </main>`;
+}
+// Their contact, as a card like the others (Jen, Dec 4): a tap opens it, to call, text or update it.
+function contactCardPv(io, c) {
+  const d = c.data, addr = addressText(d.address);
+  const title = d.phone || d.email || addr || 'In your contacts', more = [d.phone ? d.email : '', d.phone || d.email ? addr : ''].filter(Boolean);
+  return `<section class="card stack"><p class="label" style="margin:0">Contact</p>
+    <button class="icard" ${io.contactAttr(c)}><div class="body"><div class="title">${escPv(title)}</div>${more.map((x) => `<div class="muted">${escPv(x)}</div>`).join('')}</div><span class="chev">${icon('chevron')}</span></button></section>`;
 }
 
 // ---------- everything linked to them (People P2, Jen, Dec 4) ----------
@@ -14445,7 +14527,7 @@ for (const [name, [title, ic, draw]] of Object.entries(HV_PAGES)) S[name] = () =
 // prototype keeps what she saves, in memory. Sample: a 2019 Corolla whose oil change is due in
 // 4 days, so Today shows the reminder.
 Object.assign(st, {
-  cars: [{ id: 'car1', data: { ...emptyCar(), name: 'My Corolla', year: '2019', make: 'Toyota', model: 'Corolla', color: 'Silver', plate: 'TNX4821', vin: '2T1BURHE5KC123456', tires: '205/55R16', oil: '0W-20 synthetic, 4.4 quarts', wipers: '26 and 14 inch', battery: 'Interstate, put in 03/2025', bought: '2021-05-14', from: 'Mountain View Toyota', price: 18500, paidWith: '', insurer: { company: 'Geico', policy: '4410-22-118', phone: '(423) 555-0155' }, billIds: ['b8'] } }],
+  cars: [{ id: 'car1', data: { ...emptyCar(), name: 'My Corolla', year: '2019', make: 'Toyota', model: 'Corolla', color: 'Silver', plate: 'TNX4821', vin: '2T1BURHE5KC123456', tires: '205/55R16', oil: '0W-20 synthetic, 4.4 quarts', wipers: '26 and 14 inch', battery: 'Interstate, put in 03/2025', bought: '2021-05-14', from: 'Mountain View Toyota', price: 18500, paidWith: '', paidOff: true, paidOffOn: '2024-08-15', insurer: { company: 'Geico', policy: '4410-22-118', phone: '(423) 555-0155' }, billIds: ['b8'] } }],
   carService: [
     { id: 'svc1', data: { car: 'car1', what: ['Oil change', 'Tire rotation'], on: '2026-06-08', miles: 78900, where: { contactId: 'Jiffy Lube' }, cost: 64.98, env: '', file: { id: 'r1', kind: 'photo' }, note: 'They said the back brakes have about 6 months.' } },
     { id: 'svc2', data: { car: 'car1', what: ['Inspection'], on: '2026-03-02', miles: 77310, where: { text: 'Lee Hwy Auto' }, cost: 25, env: '', file: null, note: '' } },
@@ -14506,7 +14588,7 @@ const carIo = {
   confirm: (t) => confirm(t), today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso)), canEdit: () => true, changed: () => {},
 };
 const carNameP = () => currentCar(carIo, carCx(carIo))?.data.name || 'Car';
-S.car = () => shell(carNameP(), 'car', carPageHtml(carIo, carCx(carIo)), 'more');
+S.car = () => shell(carNameP(), 'car', carPageHtml(carIo, carCx(carIo)), 'own');
 S.carAbout = () => shell('About this car', 'car', carAboutHtml(carIo, carCx(carIo)), 'car');
 S.carEdit = () => shell(st.carForm?.id ? 'Change the car' : 'Add your car', 'car', carEditHtml(carIo), st.carForm?.back || 'car');
 S.carHistory = () => shell('Service history', 'car', carHistoryHtml(carIo, carCx(carIo)), 'car');
@@ -14719,7 +14801,7 @@ const buyIo = {
 };
 // Today's $300 offer (C3) starts the day C3 first opened on her phone; here, before the sample's Lowe's charge.
 st.offerSince = '2026-11-20'; st.offerSeen = [];
-S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'more');
+S.buy = () => shell('Big purchases', 'washer', buyListHtml(buyIo), 'own');
 S.buyItem = () => shell(st.purchases.find((r) => r.id === st.buyId)?.data.what || 'Big purchase', 'washer', buyItemHtml(buyIo), 'buy');
 S.buyEdit = () => shell(st.buyForm?.id ? 'Change' : 'Add a big purchase', 'washer', buyEditHtml(buyIo), st.buyForm?.back || 'buy');
 
@@ -17083,14 +17165,23 @@ S.reading = () => {
 S.more = () => shell('More', 'grid', `<main class="screen">
   <div class="tiles">
     ${[['work', 'briefcase', 'Work', 't-teal'], ['money', 'money', 'Money', 't-green'], ['food', 'cart', 'Food', 't-yellow'], ['people', 'phone', 'People', 't-teal'],
-      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['coll', 'box', 'My Collection', 't-green']]
+      ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['own', 'home', 'Things I Own', 't-green']]
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
-    <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
-    <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
     <button class="tile t-purple" data-go="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTileText(feastIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
+
+// Things I Own (Jen, Dec 4): My Collection, Car and Big purchases under one tile on More, with an
+// overview above them: how many things, the car paid off or not, and what big purchases cost.
+S.own = () => shell('Things I Own', 'home', `<main class="screen">
+  ${ownOverviewHtml({ things: st.cItems.filter((i) => !i.data.wish).length, cars: liveCars(st.cars), spent: totalSpent(st.purchases) })}
+  <div class="tiles">
+    <button class="tile t-green" data-go="coll">${icon('box', 34)}My Collection</button>
+    <button class="tile t-teal" data-go="car">${icon('car', 34)}Car<span class="small" style="font-weight:400">${esc(carTileText(carCx(carIo)))}</span></button>
+    <button class="tile t-yellow" data-go="buy">${icon('washer', 34)}Big purchases<span class="small" style="font-weight:400">${esc(buyTile(buyIo))}</span></button>
+  </div>
+</main>`, 'more');
 
 // Birthdays and milestones (M2, Jen, Dec 3): birthdays, days to remember and anniversaries, soonest first.
 S.birthdays = () => shell('Birthdays and milestones', 'gift', msListB(mxP(), st.msFilter, msHintB(st.remindersOn), st.msSearch), 'people');
@@ -17246,7 +17337,7 @@ S.coll = () => {
     ${cvCoversButton(st.cItems)}
     <button class="btn2" data-act="cGoTags">${icon('tag', 20)} Tags</button>
     <p class="muted small" style="margin:0">${st.cItems.filter((i) => !i.data.wish).length} thing${st.cItems.filter((i) => !i.data.wish).length === 1 ? '' : 's'} in your collection. It's saved on your phone, so searching works in the store with no signal.</p>
-  </main>`, 'more');
+  </main>`, 'own');
 };
 S.collBucket = () => {
   const b = cBucket(); if (!b) return S.coll();
@@ -17467,8 +17558,12 @@ function cGiftsHtml(personId, back = 'bday') {
     ${g.toGive.length ? `<p class="label" style="margin:0.4rem 0 0">Ready to give</p>${g.toGive.map((r) => cRow(r, back)).join('')}` : g.given.length || g.wish.length ? '' : '<p class="muted" style="margin:0">No gifts for them yet.</p>'}
     ${g.wish.length ? `<p class="label" style="margin:0.4rem 0 0">Wish list</p>${g.wish.map((r) => cRow(r, back)).join('')}` : ''}
     ${g.given.length ? `<p class="label" style="margin:0.4rem 0 0">Given</p>${g.given.map((r) => cRow(r, back)).join('')}` : ''}
-    <button class="btn2" data-act="cGift" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button></section>`;
+    <button class="btn2" data-act="cGiftFrom" data-contact="${esc(personId)}" data-back="${esc(back)}">${icon('plus', 20)} Add a gift</button></section>`;
 }
+// Add a gift (Jen, Dec 4): From My Collection or Something new; then her things that could be a gift
+// for them, searched as she types.
+const cGiftRowsP = () => { const p = personP(st.cGiftFor?.id); return p ? cvGiftRows(giftChoices(st.cItems, st.cTags, p.id, p.data.contactId, st.cGiftQ, { tags: st.cTags, contacts: cContacts() }), st.cGiftQ) : ''; };
+S.collGift = () => { const p = personP(st.cGiftFor?.id); return shell(st.cGiftFor?.list ? 'From My Collection' : 'Add a gift', 'gift', !p ? '<main class="screen"></main>' : st.cGiftFor.list ? cvGiftPickHtml(personName(st.people, cRecsP(), p.id), st.cGiftQ || '', cGiftRowsP()) : cvGiftAskHtml(p.id, st.cGiftFor.back), st.cGiftFor?.back || 'more'); };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 function cAddTag(name, ref) {
   const { name: n, error } = ref ? { name } : cleanTag(name, st.cTags, cContacts());
@@ -17583,6 +17678,16 @@ function collAct(act, d) {
       const p = personP(d.contact); if (!p) return true;
       const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
       st.cDraft = { ...emptyItem(TODAY, [t, 'ctag-gift']), id: null, forWho: t, back: d.back || 'bday' }; st.cMsg = ''; st.cDup = null; st.cMore = true; st.cTagNew = null; go('collItem'); return true;
+    }
+    case 'cGiftFrom': st.cGiftFor = { id: d.contact, back: d.back || 'bday' }; st.cGiftQ = ''; go('collGift'); return true;
+    case 'cGiftList': if (st.cGiftFor) st.cGiftFor.list = true; st.cGiftQ = ''; render(); return true;
+    case 'cGiftCancel': { const back = st.cGiftFor?.back || 'bday'; st.cGiftFor = null; st.cGiftQ = ''; go(back); return true; }
+    case 'cGiftPick': {
+      const p = personP(st.cGiftFor?.id), r = st.cItems.find((y) => y.id === d.id); if (!p || !r) return true;
+      const name = personName(st.people, cRecsP(), p.id), t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(name, p.id);
+      const was = structuredClone(r.data); r.data = asGift(r.data, t, 'ctag-gift');
+      const back = st.cGiftFor.back; st.cGiftFor = null; st.cGiftQ = '';
+      undoBar(`${r.data.name} is a gift for ${name} now.`, () => { r.data = was; }); go(back); return true;
     }
     case 'cFor': keep(); st.cDraft.forWho = d.v; if (d.v && !st.cDraft.tags.includes(d.v)) st.cDraft.tags.push(d.v); render(); return true;
     case 'cTagNew': if (st.screen === 'collItem') keep(); if (st.screen === 'collBucketEdit') keepB(); st.cTagNew = d.w; st.cTagText = ''; render(); document.getElementById('cTagText')?.focus(); return true;
@@ -17757,14 +17862,17 @@ function peopleTapP(act, d) {
     case 'personBday': { st.bday = { ...newBdayP('person'), ...bdayNamesP(personP(st.personId).data), pick: st.personId }; st.cMsg = ''; go('bdayEdit'); return true; }
     case 'personAnniv': st.anniv = { ...newAnnivP('person'), people: [st.personId] }; go('annivEdit'); return true;
     case 'personDelete': {
-      const p = personP(st.personId); if (!p || personContact(p, cRecsP())) return true;
+      const p = personP(st.personId); if (!p) return true;
+      // Delete is there for everyone (Jen, Dec 4): someone in her contacts leaves her contacts too.
+      const ck = personContact(p, cRecsP())?.data.name, cWas = ck ? CONTACTS[ck] : null;
+      if (ck) delete CONTACTS[ck];
       const name = personName(st.people, cLinkedP(), p.id), plan = planDeletePerson({ bdays: bdRecs(), annivs: anRecs(), ...linkedP() }, p.id, name);
       const before = { people: [...st.people], birthdays: [...st.birthdays], anniversaries: st.anniversaries.map((a) => ({ ...a })) }, otherBack = applyOtherP(plan.puts);
       for (const a of plan.putAnnivs) st.anniversaries[Number(a.id)] = a.data;
       st.birthdays = st.birthdays.filter((b, i) => !plan.removeBdays.includes(String(i)));
       st.anniversaries = st.anniversaries.filter((a, i) => !plan.removeAnnivs.includes(String(i)));
       st.people = st.people.filter((r) => r.id !== p.id);
-      undoBar(personDeletedPv(name), () => { Object.assign(st, before); otherBack(); });
+      undoBar(personDeletedPv(name), () => { Object.assign(st, before); if (ck) CONTACTS[ck] = cWas; otherBack(); });
       go('allPeople'); return true;
     }
     // Everything linked to them (People P2, Jen, Dec 4): a family, the Feast.
@@ -17980,7 +18088,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { own: 'more', collGift: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -18021,6 +18129,7 @@ root.addEventListener('input', (e) => {
   if (e.target.dataset.yf && st.bday && e.target.type !== 'date') { st.bday[e.target.dataset.yf] = e.target.value; if (['first', 'middle', 'last'].includes(e.target.dataset.yf)) { const box = document.getElementById('bdayWho'); if (box) box.innerHTML = bdayWhoP(); } return; }
   if (e.target.id === 'cImportText' && st.cImp) { st.cImp.text = e.target.value; return; }
   if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = cvScanFoundHtml(st.cScanFind, cScanFound(), true); return; }
+  if (e.target.id === 'cGiftFind') { st.cGiftQ = e.target.value; const box = document.getElementById('cGiftList'); if (box) box.innerHTML = cGiftRowsP(); return; }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = cFound(); return; }
   if (e.target.id === 'cbSearch') { st.cbSearch = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('cbSearch'); el.focus(); el.setSelectionRange(pos, pos); return; }
   if (e.target.id === 'cTagText') { st.cTagText = e.target.value; const box = document.getElementById('cTagSug'); if (box) box.innerHTML = cTagSug(st.cTagNew); return; }

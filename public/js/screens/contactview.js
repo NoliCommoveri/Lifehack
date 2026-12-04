@@ -122,12 +122,11 @@ export const contactByK = (io, id) => (id ? io.contacts().find((r) => r.id === i
 export function contactK(io) {
   const r = contactByK(io, io.st.contactId);
   if (!r) return `<main class="screen"><section class="card"><p>This contact isn't here any more.</p></section><button class="btn2" data-act="go" data-to="contacts">Back to contacts</button></main>`;
-  const c = r.data, f = c.kind === 'person' ? fam.familyOf(io.families(), io.personOf?.(r.id)?.id) : null, coming = io.comingHtml(r.id), milestones = io.milestonesHtml?.(r.id) || '';
+  // Only the contact's own details (Jen, Dec 4): their birthday, milestones and family are on their page in People.
+  const c = r.data, coming = io.comingHtml(r.id);
   return `<main class="screen">
     ${contactCardK(io, r)}
-    ${f ? `<button class="icard" data-act="famOpen" data-id="${escK(f.id)}">${icon('home', 28)}<div class="body"><div class="title">${escK(f.data.name)}</div><div class="muted">${escK(fam.countsText(fam.familyCounts(f, io.people(), io.birthdays(), io.today())))}</div></div><span class="chev">${icon('chevron')}</span></button>` : ''}
     ${c.notes ? `<section class="card"><p class="label">Notes</p><div style="white-space:pre-wrap">${escK(c.notes)}</div></section>` : ''}
-    ${milestones ? `<section class="card"><p class="label">Their milestones</p>${milestones}</section>` : ''}
     ${coming ? `<section class="card"><p class="label">Coming up</p>${coming}</section>` : ''}
     ${!io.canEdit() ? '' : `<button class="btn2" data-act="editContact">Change</button><button class="btn2" data-act="deleteContact">Delete</button>`}
   </main>`;
@@ -182,20 +181,23 @@ export function contactFormK(io) {
   const specOpts = '<option value="">Choose one</option>' + contacts.SPECIALTIES.map((x) => `<option ${(own ? x === 'Other' : x === c.specialty) ? 'selected' : ''}>${escK(x)}</option>`).join('');
   const field = (f, label, v, attrs = '') => `<label class="stack"><span class="label">${label}</span><input class="input" data-cf="${f}" value="${escK(v)}" autocomplete="off" ${attrs}></label>`;
   const portals = c.portals || [];
+  // A Person's contact being changed, or added from their page: only the contact details (Jen, Dec 4).
+  // Their name, relationship, kid or adult and family are changed on their page in People.
+  const detailsOnly = c.kind === 'person' && !!(c.id || c.forPerson);
   const portalRows = portals.map((p, i) => `<div class="stack portalrow">
       <select class="input" data-cf="portals.${i}.label" aria-label="What the link is for">${[...new Set([...contacts.PORTAL_LABELS, p.label].filter(Boolean))].map((l) => `<option ${l === p.label ? 'selected' : ''}>${escK(l)}</option>`).join('')}</select>
       <input class="input" data-cf="portals.${i}.url" value="${escK(p.url)}" placeholder="For example mychart.example.org" inputmode="url" autocapitalize="off" spellcheck="false" aria-label="Web address">
       <button class="link" data-act="cPortalRemove" data-i="${i}">Remove this link</button></div>`).join('');
   return `<main class="screen">
     ${c.id || c.only === 'person' ? '' : `<section class="card stack"><p class="label">Who is it?</p><div class="grid2">${kinds}</div></section>`}
-    ${c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
+    ${detailsOnly ? '' : c.kind === 'person' ? `${field('first', 'First name, or what you call them', c.first ?? '', 'maxlength="60" placeholder="For example Ann, or Aunt Ruth"')}
     ${field('middle', 'Middle name (optional)', c.middle ?? '', 'maxlength="60"')}
     ${field('last', 'Last name (optional)', c.last ?? '', 'maxlength="60" placeholder="For example Carter"')}
     <div id="cDup" class="stack">${contactDupK(io)}</div>
     <label class="stack"><span class="label">Also called (optional)</span><input class="input" data-cf="also" value="${escK(c.also ?? '')}" autocomplete="off" placeholder="For example Annie">
       <span class="muted small">Other names you call them, with commas. Find someone finds them by these too.</span></label>`
       : field('name', 'Name', c.name, `placeholder="${c.kind === 'doctor' ? 'For example Dr. Patel' : c.kind === 'pharmacy' ? 'For example Walgreens' : 'For example Ann Carter'}"`)}
-    ${c.kind === 'person' ? personFieldsK(io, c) : ''}
+    ${c.kind === 'person' && !detailsOnly ? personFieldsK(io, c) : ''}
     ${c.kind === 'doctor' ? `<label class="stack"><span class="label">Kind of doctor</span><select class="input" data-cf="specialtyPick">${specOpts}</select></label>
       ${own ? field('specialty', 'In your own words', c.specialty, 'placeholder="For example Ears, nose and throat"') : ''}` : ''}
     ${c.kind !== 'person' ? field('office', 'Office or business name', c.office) : ''}

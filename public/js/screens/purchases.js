@@ -105,7 +105,7 @@ const itemName = () => (st.purchases || []).find((r) => r.id === st.buyId)?.data
 export const section = {
   load: loadPurchases,
   screens: {
-    buy: { tab: 'more', draw: () => draw('Big purchases', buyListHtml(buyIo), 'more') },
+    buy: { tab: 'more', draw: () => draw('Big purchases', buyListHtml(buyIo), 'own') },
     buyItem: { tab: 'more', draw: () => draw(itemName(), buyItemHtml(buyIo), 'buy') },
     buyEdit: { tab: 'more', draw: () => draw(st.buyForm?.id ? 'Change' : 'Add a big purchase', buyEditHtml(buyIo), st.buyForm?.back || 'buy') },
   },

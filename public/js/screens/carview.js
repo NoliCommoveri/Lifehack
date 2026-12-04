@@ -138,6 +138,18 @@ export function carHistoryHtml(io, cx) {
     <p class="muted small">Tap one to change it, see the receipt or remove it.</p></main>`;
 }
 
+// ---------- Things I Own's overview (Jen, Dec 4) ----------
+// Above its tiles: how many things in My Collection, each car paid off or not, and what she's
+// spent on big purchases. things: a count; cars: her car records still with her; spent: dollars.
+export function ownOverviewHtml({ things, cars, spent }) {
+  const row = (k, v) => `<div class="kv"><span>${escC(k)}</span><span style="text-align:right">${v}</span></div>`;
+  const carRows = cars.length ? cars.map((r) => row(r.data.name, `${r.data.paidOff ? icon('check', 18) + ' ' : ''}${escC(cc.paidOffText(r.data))}`)).join('') : row('Car', 'Not added yet');
+  return `<section class="card"><p class="label">Overview</p>
+    ${row('My Collection', `${escC(String(things).replace(/\B(?=(\d{3})+(?!\d))/g, ','))} thing${things === 1 ? '' : 's'}`)}
+    ${carRows}
+    ${row('Big purchases', `${escC(usdC(spent))} spent`)}</section>`;
+}
+
 // ---------- About this car ----------
 export function carAboutHtml(io, cx) {
   const r = currentCar(io, cx);
@@ -145,7 +157,7 @@ export function carAboutHtml(io, cx) {
   const c = r.data, ins = c.insurer || {};
   const kv = (k, v, copy = false) => (v ? `<div class="kv"><span>${escC(k)}</span><span style="text-align:right">${escC(v)}${copy ? `<br><button class="link" style="min-height:0;padding:0" data-act="carCopy" data-v="${escC(v)}">Copy</button>` : ''}</span></div>` : '');
   const car = [kv('Year, make, model', [c.year, c.make, c.model].filter(Boolean).join(' ')), kv('Color', c.color), kv('License plate', c.plate, true), kv('VIN', c.vin, true), kv('Tire size', c.tires), kv('Oil', c.oil), kv('Wipers', c.wipers), kv('Battery', c.battery)].join('');
-  const buy = [kv('Bought on', c.bought && mdy(c.bought)), kv('From', c.from), kv('Price', c.price !== '' && c.price != null ? usdC(c.price) : ''), kv('Paid with', c.paidWith)].join('');
+  const buy = [kv('Bought on', c.bought && mdy(c.bought)), kv('From', c.from), kv('Price', c.price !== '' && c.price != null ? usdC(c.price) : ''), kv('Paid with', c.paidWith), kv('Paid off', c.paidOff ? (c.paidOffOn ? mdy(c.paidOffOn) : 'Yes') : '')].join('');
   const insHtml = [kv('Company', ins.company), kv('Policy number', ins.policy, true)].join('');
   return `<main class="screen">
     <section class="card"><p class="label">The car</p>${car || '<p class="muted" style="margin:0">Nothing yet. Change these details to add the plate, VIN, tire size and oil.</p>'}</section>
@@ -186,7 +198,9 @@ export function carEditHtml(io) {
       <label class="stack"><span class="label">Bought on</span><input class="input" type="date" data-carf="bought" value="${escC(f.bought)}" max="${escC(io.today())}"></label>
       ${box('from', 'From', 'For example Mountain View Toyota')}
       ${box('price', 'Price', 'For example 18500', 'inputmode="decimal"')}
-      <p class="label" style="margin:0">Paid with</p><div class="chips">${pays.map((p) => `<button class="chip" data-act="carPaid" data-v="${escC(p)}" aria-pressed="${f.paidWith === p}">${escC(p)}</button>`).join('')}</div></section>
+      <p class="label" style="margin:0">Paid with</p><div class="chips">${pays.map((p) => `<button class="chip" data-act="carPaid" data-v="${escC(p)}" aria-pressed="${f.paidWith === p}">${escC(p)}</button>`).join('')}</div>
+      <div class="chips"><button class="chip" data-act="carPaidOff" aria-pressed="${!!f.paidOff}">${icon('check', 18)} It’s paid off</button></div>
+      ${f.paidOff ? `<label class="stack"><span class="label">Paid off on (optional)</span><input class="input" type="date" data-carf="paidOffOn" value="${escC(f.paidOffOn)}" max="${escC(io.today())}"></label>` : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">Insurance (optional)</p>
       ${ins('company', 'Company', 'For example Geico')}${ins('policy', 'Policy number', '')}${ins('phone', 'Agent’s phone', '(423) 555-0100', 'type="tel" inputmode="tel"')}
       <span class="muted small">The insurance bill stays in Money with your other bills.</span></section>`
@@ -396,7 +410,7 @@ export function carInput(e, io) {
 }
 
 // ---------- taps ----------
-export const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
+export const carTapNames = ['carNew', 'carOpen', 'carAbout', 'carChange', 'carMore', 'carPaid', 'carPaidOff', 'carSave', 'carCancel', 'carGone', 'carBackOn', 'carRemove', 'carCopy', 'carHistory', 'carHistMore', 'carSpent', 'carSpentMore', 'carSpentAll',
   'svcNew', 'svcOpen', 'svcWhat', 'svcWhatAdd', 'svcShop', 'svcKeepShop', 'svcEnv', 'svcTx', 'svcTxOff', 'svcPhoto', 'svcPhotoOff', 'svcSave', 'svcRemove', 'svcCancel',
   'carAskYes', 'carAskOther', 'carAskNo', 'remNew', 'carRemOpen', 'carRemDone', 'carSnooze', 'remChange', 'remStop', 'remWhat', 'remWhatAdd', 'remMonths', 'remNotice', 'remPush', 'remSave', 'remCancel',
   'carBills', 'carBillTick', 'carBillNew', 'carBillOpen', 'carAddService', 'carAppt', 'carApptNew', 'carApptOpen', 'carLinkPick', 'carLinkNo'];
@@ -421,6 +435,7 @@ export async function carAct(act, d, io) {
     case 'carAbout': io.go('carAbout'); return true;
     case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); s.carMsg = ''; io.go('carEdit'); return true; }
     case 'carMore': s.carForm.more = true; io.render(); return true;
+    case 'carPaidOff': s.carForm.paidOff = !s.carForm.paidOff; io.render(); return true;
     case 'carPaid': s.carForm.paidWith = s.carForm.paidWith === d.v ? '' : d.v; io.render(); return true;
     case 'carCancel': { const back = s.carForm?.back || 'car'; s.carForm = null; s.carMsg = ''; io.go(back === 'add' ? 'add' : back); return true; }
     case 'carSave': {

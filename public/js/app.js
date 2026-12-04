@@ -27,7 +27,7 @@ import { feastTyped } from './screens/feast.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
-import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText } from './screens/collection.js';
+import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText, giftRowsNow as collGiftRows } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as people } from './screens/people.js';
@@ -221,6 +221,7 @@ root.addEventListener('input', (e) => {
   if (e.target.id === 'rUrl' && st.rDraft) st.rDraft.url = e.target.value;
   if (ds.rf && st.rDraft) st.rDraft[ds.rf] = e.target.value;
   // My Collection: the search boxes and + New tag's contact suggestions update as she types.
+  if (e.target.id === 'cGiftFind') { st.cGiftQ = e.target.value; const box = document.getElementById('cGiftList'); if (box) box.innerHTML = collGiftRows(); }
   if (e.target.id === 'cSearch') { st.cSearch = e.target.value; const box = document.getElementById('cFound'); if (box) box.innerHTML = collFoundHtml(); }
   if (e.target.id === 'cScanFind') { st.cScanFind = e.target.value; const box = document.getElementById('cScanFound'); if (box) box.innerHTML = collScanFound(); }
   if (e.target.id === 'cImportText' && st.cImp) st.cImp.text = e.target.value;

@@ -293,3 +293,18 @@ test('More → Big purchases, Add → Big purchase, Today, the phone reminders, 
   for (const name of ['buyListHtml', 'buyItemHtml', 'buyEditHtml', 'buyTodayHtml', 'buyAct', 'buyInput', 'buyTile', 'carLinkAskHtml', 'carApptLog', 'carLinkWanted']) assert.match(proto, new RegExp(`\\b${name}\\(`), `the prototype uses ${name}`);
   assert.match(readFileSync(new URL('../public/prototype/build.mjs', import.meta.url), 'utf8'), /'js\/screens\/buyview\.js'/);
 });
+
+test('Things I Own (Jen, Dec 4): one tile on More opens My Collection, Car and Big purchases, in the app and the prototype', () => {
+  const src = (f) => readFileSync(new URL('../public/js/' + f, import.meta.url), 'utf8');
+  const set = src('screens/settings.js');
+  const more = set.slice(set.indexOf('export function moreHtml'), set.indexOf('export async function loadSettings'));
+  assert.match(more, /tile\('own', 'home', 'Things I Own', 't-green'\)/);
+  assert.doesNotMatch(more, /carTileHtml|buyTileHtml|'coll'/);
+  assert.match(set, /export function ownHtml[\s\S]*data-to="coll"[\s\S]*carTileHtml\(\)\}\$\{buyTileHtml\(\)\}/);
+  assert.match(src('screens/car.js'), /carPageHtml\(carIo, carCx\(carIo\)\), 'own'\)/);
+  assert.match(src('screens/purchases.js'), /buyListHtml\(buyIo\), 'own'\)/);
+  assert.match(src('screens/collection.js'), /'My Collection', 'box', collHtml\(\), 'own'\)/);
+  const proto = readFileSync(new URL('../public/prototype/proto.js', import.meta.url), 'utf8');
+  assert.match(proto, /\['own', 'home', 'Things I Own', 't-green'\]/);
+  assert.match(proto, /S\.own = \(\) => shell\('Things I Own', 'home'[\s\S]*data-go="coll"[\s\S]*data-go="car"[\s\S]*data-go="buy"/);
+});

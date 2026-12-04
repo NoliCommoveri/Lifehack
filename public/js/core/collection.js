@@ -479,6 +479,15 @@ export function giftsFor(items, tags, personId, also = null) {
     given: theirs.filter((i) => i.data.given).sort((a, b) => (b.data.given.on || '').localeCompare(a.data.given.on || '')),
   };
 }
+// Pick from My Collection (Jen, Dec 4): what she already has that could be a gift for someone:
+// in her collection (not the Wish list), not given yet, and not already for them. Search as she types.
+export function giftChoices(items, tags, personId, also = null, typed = '', opts = {}) {
+  const t = personTag(tags, personId, also);
+  const theirs = (i) => t && (itemTagIds(i, tags).includes(t.id) || tagRoot(tags, i.data.forWho) === t.id);
+  return searchItems(items.filter((i) => !i.data.wish && !i.data.given && !theirs(i)), typed, opts);
+}
+// The item as a gift: their name tag, the Gift tag (when she has it) and For them.
+export const asGift = (d, tagId, giftTagId = '') => ({ ...d, tags: [...new Set([...(d.tags || []), tagId, ...(giftTagId ? [giftTagId] : [])])], forWho: tagId });
 // Contacts whose name matches the name she typed for a birthday: the same, or close enough.
 export function contactsNamed(contacts, name) {
   const n = core(name);

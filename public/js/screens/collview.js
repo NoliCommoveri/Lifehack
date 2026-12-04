@@ -347,3 +347,31 @@ export function cvSnapHtml(list, s, { back, backWords, canEdit }) {
 }
 // The button that opens it: on Find covers (the movies it didn't find) and on each bucket.
 export const cvSnapButton = (from, n) => `<button class="btn2" data-act="cSnapOpen" data-from="${escV(from)}">${icon('camera', 20)} ${from === 'covers' ? `See the ${n} and take their photos` : 'Add photos'}</button>`;
+
+// ---------- Add a gift (Jen, Dec 4) ----------
+// One Add a gift button on the Gifts card asks first: something she has, or something new.
+export function cvGiftAskHtml(personId, back) {
+  return `<main class="screen">
+    <section class="card stack"><p style="margin:0;font-size:var(--text-lg)"><strong>Something from My Collection, or something new?</strong></p>
+      <button class="btn main" data-act="cGiftList">${icon('box', 24)} From My Collection</button>
+      <button class="btn2" data-act="cGift" data-contact="${escV(personId)}" data-back="${escV(back)}">${icon('plus', 22)} Something new</button></section>
+    <button class="btn2" data-act="cGiftCancel">Cancel</button>
+  </main>`;
+}
+// Pick from My Collection, for a gift:
+// The list under the search box, redrawn on its own as she types (#cGiftList). list: giftChoices().
+export const GIFT_PICK_SHOWN = 30;
+export function cvGiftRows(list, typed) {
+  if (!list.length) return `<section class="card"><p class="muted" style="margin:0">${String(typed || '').trim() ? 'Nothing by that name.' : 'Nothing in your collection to give yet.'}</p></section>`;
+  const rows = list.slice(0, GIFT_PICK_SHOWN).map((r) => `<div class="citem"><button class="open" data-act="cGiftPick" data-id="${escV(r.id)}">${r.data.preview ? `<img class="cpic" src="${escV(r.data.preview)}" alt="">` : `<span class="cpic">${icon(cvIconName(r.data), 28)}</span>`}
+    <span class="what"><span class="name">${escV(r.data.name)}</span>${cvRowLine(r.data)}</span></button></div>`).join('');
+  return rows + (list.length > GIFT_PICK_SHOWN ? `<p class="muted small" style="margin:0">${list.length - GIFT_PICK_SHOWN} more. Type a name to find one.</p>` : '');
+}
+export function cvGiftPickHtml(name, typed, rowsHtml) {
+  return `<main class="screen">
+    <p class="muted" style="margin:0">Something you already have, to give ${escV(name)}. Tap it, and it’s under Ready to give on their page.</p>
+    <input id="cGiftFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed)}">
+    <div id="cGiftList" class="stack">${rowsHtml}</div>
+    <button class="btn2" data-act="cGiftCancel">Cancel</button>
+  </main>`;
+}
