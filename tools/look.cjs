@@ -90,7 +90,7 @@ function measure({ spec, masks, icons }) {
 }
 
 // ---- in the diff page: pixels ----
-async function pixels({ a, q, image, skip }) {
+async function pixels({ a, q, image, skip, radius = 0 }) {
   const load = async (b64) => createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
   const A = await load(a), Q = await load(q);
   const W = Math.max(A.width, Q.width), H = Math.max(A.height, Q.height);
@@ -102,6 +102,10 @@ async function pixels({ a, q, image, skip }) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const p = y * W + x, i = p * 4;
     if (near(da, i, dq, i)) continue;
+    if (radius > 1) { // a corner pixel outside the rounding (with a pixel to spare for its antialiased edge)
+      const cx = x < radius ? radius : x >= W - radius ? W - radius : null, cy = y < radius ? radius : y >= H - radius ? H - radius : null;
+      if (cx !== null && cy !== null && Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius - 1.5) continue;
+    }
     // Font antialiasing: the same color is within one pixel on the other side, both ways.
     let fa = false, fq = false;
     for (let dy = -1; dy <= 1 && !(fa && fq); dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -206,9 +210,16 @@ function makeLooker(browser, { shots, save }) {
     await p.waitForTimeout(30);
   }
   async function shot(p, spec, masks) {
-    const clip = spec ? await p.evaluate(({ spec }) => { const el = (() => { if (typeof spec === 'string') return document.querySelector(spec); return new Function('arg', `return (${spec.js})(arg)`)(spec.arg); })(); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX), y: Math.max(0, r.top + scrollY), width: Math.max(1, r.width), height: Math.max(1, r.height) }; }, { spec }) : undefined;
+    const clip = spec ? await p.evaluate(({ spec }) => { const el = (() => { if (typeof spec === 'string') return document.querySelector(spec); return new Function('arg', `return (${spec.js})(arg)`)(spec.arg); })(); if (!el) return null; const r = el.getBoundingClientRect();
+      // Whole pixels inside the part only: a row cut through by its edge shows half of whatever lies
+      // below or behind it, which is not this step's business.
+      const x0 = Math.ceil(Math.max(0, r.left + scrollX)), y0 = Math.ceil(Math.max(0, r.top + scrollY));
+      const x1 = Math.floor(r.right + scrollX), y1 = Math.floor(r.bottom + scrollY);
+      return { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0), radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }; }, { spec }) : undefined;
     if (spec && !clip) return null;
-    return (await p.screenshot({ fullPage: true, clip, animations: 'disabled', caret: 'hide', mask: masks.map((m) => p.locator(m)), maskColor: '#888888' })).toString('base64');
+    const { radius = 0, ...box } = clip || {};
+    const png = (await p.screenshot({ fullPage: true, clip: clip ? box : undefined, animations: 'disabled', caret: 'hide', mask: masks.map((m) => p.locator(m)), maskColor: '#888888' })).toString('base64');
+    return { png, radius };
   }
   // A and Q: her phone (the app) and the prototype, on the same step. Returns one result per look.
   async function look(A, Q, name, opts = {}) {
@@ -231,7 +242,8 @@ function makeLooker(browser, { shots, save }) {
         problems.push(...compareLayout(ma, mq));
         const [sa, sq] = [await shot(A, spec, masks), await shot(Q, spec, masks)];
         const want = saveLook && saveLook === lookName(l);
-        const px = await dp.evaluate(pixels, { a: sa, q: sq, image: want, skip: pictured && !want });
+        // Outside a rounded part's corners is the page behind it (under the Undo bar, say): not compared.
+        const px = await dp.evaluate(pixels, { a: sa.png, q: sq.png, image: want, skip: pictured && !want, radius: Math.min(sa.radius, sq.radius) });
         if (px.sizeA.join() !== px.sizeQ.join()) problems.push(`picture size ${px.sizeA.join('×')} / ${px.sizeQ.join('×')}`);
         // A few stray pixels (STRAY or fewer) where every box, color, font and word is the same are the
         // edges of letters and icons drawn a fraction of a pixel apart: antialiasing, not a difference.
