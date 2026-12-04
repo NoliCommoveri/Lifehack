@@ -601,3 +601,23 @@ button.flrow { cursor: pointer; }
   .fprint .fpday { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; }
   .fprint .jpics img { break-inside: avoid; }
 }
+
+/* Moved from prototype/proto.css (Dec 4). These styled things the app draws too, but only the
+   prototype loaded them, so the prototype and her phone looked different (Add's "What kind of
+   thing?" tiles were two across in one and one long column in the other). Styles for anything
+   the app shows live here, never in proto.css; tests/proto-css.test.js keeps it that way. */
+/* Notched phones and the claude.ai viewer: the strip above the bar is the bar's color, the bar
+   sits below it, and nothing goes under the rounded corners at the sides. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
+.bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
+.screen { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
+.menu { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+/* On a wide screen (a tablet across), the app is a phone-wide column on a gray page. */
+.app { background: var(--bg); }
+@media (min-width: 46rem) { body { background: var(--line); } .app { box-shadow: 0 0 0 1px var(--line-strong); } }
+/* Add, "What kind of thing?": tall tiles with room for the picked one's outline. */
+.typetiles .tile { min-height: 5.6rem; border: 2px solid transparent; }
+/* "Step 2 of 3" over a form. */
+.step { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
+/* A message sits above the menu and above the Undo bar. */
+.toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }

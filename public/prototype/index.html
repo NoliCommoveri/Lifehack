@@ -612,37 +612,35 @@ button.flrow { cursor: pointer; }
   .fprint .jpics img { break-inside: avoid; }
 }
 
-/* Prototype-only additions on top of the app's theme.css. */
+/* Moved from prototype/proto.css (Dec 4). These styled things the app draws too, but only the
+   prototype loaded them, so the prototype and her phone looked different (Add's "What kind of
+   thing?" tiles were two across in one and one long column in the other). Styles for anything
+   the app shows live here, never in proto.css; tests/proto-css.test.js keeps it that way. */
+/* Notched phones and the claude.ai viewer: the strip above the bar is the bar's color, the bar
+   sits below it, and nothing goes under the rounded corners at the sides. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
 .screen { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
 .menu { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+/* On a wide screen (a tablet across), the app is a phone-wide column on a gray page. */
 .app { background: var(--bg); }
 @media (min-width: 46rem) { body { background: var(--line); } .app { box-shadow: 0 0 0 1px var(--line-strong); } }
-
-.demo { background: var(--tint-yellow); color: var(--ink); font-size: var(--text-sm); text-align: center; padding: 0.45rem 1rem; }
-.demo strong { font-weight: 700; }
-.money { font-variant-numeric: tabular-nums; }
-.progress { height: 0.8rem; border-radius: 0.4rem; background: var(--tint-green); overflow: hidden; }
-.progress span { display: block; height: 100%; background: var(--accent); border-radius: 0.4rem; }
-.progress.over span { background: var(--amber); }
+/* Add, "What kind of thing?": tall tiles with room for the picked one's outline. */
 .typetiles .tile { min-height: 5.6rem; border: 2px solid transparent; }
+/* "Step 2 of 3" over a form. */
 .step { color: var(--muted); font-weight: 700; font-size: var(--text-sm); }
-.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-.numpad button { min-height: 3.6rem; font-size: var(--text-xl); font-weight: 700; border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
-.amount { font-size: var(--text-xxl); font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
-.chart { width: 100%; height: auto; display: block; }
-.chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+/* A message sits above the menu and above the Undo bar. */
 .toast { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); z-index: 6; }
-.htabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
-.htabs .chip { display: flex; align-items: center; justify-content: center; gap: 0.4rem; font-weight: 700; padding: 0 0.5rem; }
-.htabs .chip .ic { flex: none; }
-.weekday { padding: 0.8rem var(--pad); }
-button.icard.biblebar { background: var(--tint-purple); border-color: transparent; }
-button.icard.biblebar > .ic { color: var(--accent-deep); }
-.chgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.2rem, 1fr)); gap: 0.45rem; }
-.chgrid .chip { padding: 0; }
-button.tile.settingstile { width: 100%; min-height: 4.2rem; flex-direction: row; background: var(--surface); border: 1px solid var(--line); }
+
+/* The prototype's own frame, on top of the app's theme.css. Nothing here may style anything the
+   app draws: those styles live in theme.css, which both load (CLAUDE.md rule 3).
+   tests/proto-css.test.js fails if a rule here names a class or element the app's screens use. */
+
+/* The yellow "Prototype with sample data. Nothing you tap is saved." line under the bar, with
+   See Saturday and See it at the Feast. The app never shows it: it's how Jen tries the plan. */
+.demo { background: var(--tint-yellow); color: var(--ink); font-size: var(--text-sm); text-align: center; padding: 0.45rem 1rem; }
+/* "Prototype" in bold at the start of that line (only inside .demo, which the app never draws). */
+.demo strong { font-weight: 700; }
 
 </style>
 <div id="app" class="app"></div>

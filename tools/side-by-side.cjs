@@ -1,23 +1,30 @@
-// The prototype and the app, side by side (CLAUDE.md rule 3, "Match exactly", Jen, Dec 1).
+// The prototype and the app, side by side (CLAUDE.md rule 3, "Match exactly", Jen, Dec 1 and Dec 4).
 // Claude runs this in its own session (Jen never does):
 //   node tools/dev-server.mjs &            (the real app, on http://localhost:8787)
 //   node public/prototype/build.mjs
-//   NODE_PATH=$(npm root -g) node tools/side-by-side.cjs [folder for screenshots]
+//   NODE_PATH=$(npm root -g) node tools/side-by-side.cjs [folder for pictures]
 //   ONLY="Feast,Birthdays" ...   compares only the steps whose names have one of those words (the
 //   screens the session touched, CLAUDE.md rule 3); the rest are still tapped through, not compared.
-// It opens the prototype and the real app at phone width on the same day with the same sample
-// data, taps the same things on both, and compares each screen: its title, the page's HTML (only
-// the spacing between tags ignored), the Undo bar and messages, and that nothing is wider than the
-// phone. Add steps for each screen a session touches; every line must end ✓.
+//   SAVE="dark 360" ...   also keeps the side-by-side picture of every step at that look (for Jen).
+// It opens the prototype and the real app at her phone's width on the same day and clock with the
+// same sample data, taps the same things on both, and checks each step two ways. A step passes only
+// if both match:
+//   a. What's behind the screen: the title, the back target, the page's HTML (only the spacing
+//      between tags ignored), the Undo bar, messages, and that nothing is wider than the phone.
+//   b. What she sees (tools/look.cjs): the two screenshots pixel by pixel, and the place, size,
+//      colors and fonts of every element shown, in light and dark, at 360 px (her phone), 412 px
+//      and 300 px, printed too for the pages she prints. A picture of each difference, the two side
+//      by side with it in red, goes in [folder]/look/.
+// Never say a screen matches from its HTML alone. Add steps for each screen a session touches;
+// every line must end ✓. A summary for the pictures page is written to [folder]/side-by-side.json.
 // The dev server lets a few new households set up, then refuses: restart it between runs.
-// Side by side: the prototype and the real app on the same day with the same sample data. Each step
-// taps the same thing on both, then compares what the screen shows (title, the page's HTML with only
-// the spacing between tags ignored, the Undo bar and any message).
 const { chromium } = require('playwright');
+const { prepare, makeLooker } = require('./look.cjs');
 // The real app on the dev server: a new household, PIN 111111, set up on the prototype's day
 // (Fri 12/04/2026, 8:30 am in New York).
 async function openApp(b) {
   const p = await b.newPage({ viewport: { width: 360, height: 860 } });
+  await prepare(p, 'app');
   await p.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
   p.on('pageerror', (e) => console.log('APP ERR', e.message));
   await p.goto('http://localhost:8787/#invite=dev'); await p.waitForTimeout(800);
@@ -63,6 +70,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     for (let i = 13; i >= 1; i--) await store.put('sugar', { date: day(i), time: '07:05', value: Math.round(116 + 11 * Math.sin(i / 2.1) + ((i * 7) % 9) - 4 - (13 - i) * 0.4), tag: 'Fasting', note: '' }, { date: day(i) });
     for (const [n, time, value] of [[1, '13:10', 162], [3, '18:40', 124]]) await store.put('sugar', { date: day(n), time, value, tag: 'After a meal', note: '' }, { date: day(n) });
     await store.put('health', { range: { lo: 80, hi: 130 }, alert: { lo: 70, hi: 250 }, allergies: '' }, { id: 'health-setup' });
+    // The prototype's sample medicines (st.meds in proto.js): the allergy tablet runs out 12/08, so Today's Health card says Refill soon.
+    const meds = await import('/js/core/meds.js');
+    for (const [name, how, last, qty, perDay, x] of [['Vitamin D 2000 IU', '1 a day', '2026-10-16', 60, 1], ['Allergy tablet 10 mg', '1 at bedtime', '2026-11-04', 34, 1, { genericFor: 'Claritin', forWhat: 'Allergies' }], ['Fish oil 1000 mg', '2 a day', '2026-11-07', 140, 2]]) await store.put('meds', meds.cleanMed({ name, how, perDay, supply: qty, fills: [{ date: last, qty }], ...x }).med);
     await (await import('/js/screens/health.js')).loadHealth();
     ui.st.settings.name = 'Mom';
     await wl.hvIo.saveSetup({ goalLb: 170, feelRemind: '' });
@@ -79,7 +89,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     ui.render();
   }, { WEIGHT, FEEL });
   // ---- the prototype ----
-  const pr = await b.newPage({ viewport: { width: 400, height: 860 } });
+  // The same width, day and clock as her phone (it was 400 px wide here, so no picture could be compared).
+  const pr = await b.newPage({ viewport: { width: 360, height: 860 } });
+  await prepare(pr, 'proto');
+  await pr.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
   pr.on('pageerror', (e) => console.log('PROTO ERR', e.message));
   await pr.goto(require('node:url').pathToFileURL(require('node:path').join(__dirname, '../public/prototype/index.html')).href); await pr.waitForTimeout(500);
   await pr.click('[data-act="unlock"]'); await pr.waitForTimeout(300);
@@ -92,11 +105,39 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   let diffs = 0, checked = 0;
   const ONLY = (process.env.ONLY || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   const want = (name) => !ONLY.length || ONLY.some((x) => name.toLowerCase().includes(x));
+  const { look } = makeLooker(b, { shots: SHOTS, save: process.env.SAVE });
+  const summary = []; let group = '';
+  // Every step ends here: what's behind it (behind: the differences found, [] if none) and what she
+  // sees (looked at now, on the whole page or opts.scope, with opts.mask hidden on both). opts.pages
+  // is [her phone, the prototype] when it isn't the usual two. Printed pages are looked at printed too.
+  const verdict = async (name, behind, opts = {}) => {
+    if (!want(name)) return;
+    checked++;
+    const [A, Q] = opts.pages || [app, pr];
+    const looks = await look(A, Q, name, { ...opts, print: opts.print ?? /\bprint/i.test(name) });
+    const ok = !behind.length && looks.every((l) => l.ok);
+    const marks = ['light', 'dark'].map((t) => `${t} ${looks.filter((l) => l.look.startsWith(t)).map((l) => `${l.look.slice(t.length + 1)} ${l.ok ? '✓' : '✗'}`).join(' ')}`).join(' · ');
+    console.log(`${ok ? '✓' : '✗'} ${name}  [behind ${behind.length ? '✗' : '✓'} · ${marks}] ${ok ? '✓' : '✗'}`);
+    if (behind.length) console.log('  behind the screen:\n  ' + behind.join('\n  '));
+    // A difference is told once, at the first look it's at, with the other looks it's at too (its
+    // numbers can change with the width; the picture of each is in the look folder).
+    const told = new Map(), shape = (x) => x.replace(/-?\d+(\.\d+)?/g, '#');
+    for (const l of looks) if (!l.ok) for (const x of l.problems) { const k = shape(x); if (!told.has(k)) told.set(k, { x, at: [] }); told.get(k).at.push(l.look); }
+    const all = looks.filter((l) => !l.ok).length;
+    const lines = [...told.values()].map(({ x, at }) => `${x}${at.length === all ? '' : `  (${at.join(', ')})`}`);
+    if (lines.length) console.log(`  what she sees${all === looks.length ? '' : `, ${looks.filter((l) => !l.ok).map((l) => l.look).join(', ')}`}:\n    ${lines.slice(0, 20).join('\n    ')}${lines.length > 20 ? `\n    … and ${lines.length - 20} more` : ''}`);
+    if (!ok) diffs++;
+    summary.push({ group, name, ok, behind, looks });
+  };
+  // The part a step is about, found the same way on both.
+  const inSection = (act) => ({ js: `(act) => document.querySelector('#app main [data-act="' + act + '"]')?.closest('section')`, arg: act });
+  const withText = (sel, text) => ({ js: '([s, t]) => [...document.querySelectorAll(s)].find((x) => x.innerText.includes(t))', arg: [sel, text] });
   const check = async (name, opts = {}) => {
     if (!want(name)) return;
-    const a = await snap(app), q = await snap(pr); checked++;
+    const a = await snap(app), q = await snap(pr);
     const out = [];
     if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
+    if (a.back !== q.back) out.push(`back: app "${a.back}" / prototype "${q.back}"`);
     if (norm(a.main) !== norm(q.main)) {
       const x = norm(a.main), y = norm(q.main); let i = 0; while (i < x.length && x[i] === y[i]) i++;
       out.push(`page differs at ${i}:\n   app:   …${x.slice(Math.max(0, i - 120), i + 200)}\n   proto: …${y.slice(Math.max(0, i - 120), i + 200)}`);
@@ -104,18 +145,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     if (a.undo !== q.undo) out.push(`undo: app "${a.undo}" / prototype "${q.undo}"`);
     const wide = await app.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     if (wide) out.push('the app page is wider than the phone');
-    if (opts.toast && a.toast !== q.toast) out.push(`toast: app "${a.toast}" / prototype "${q.toast}"`);
+    if (a.toast !== q.toast && (opts.toast || (a.toast && !/^(In the app|Prototype)/.test(q.toast)))) out.push(`toast: app "${a.toast}" / prototype "${q.toast}"`);
     if (opts.shot) { await app.screenshot({ path: `${SHOTS}/${opts.shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${opts.shot}-proto.png`, fullPage: true }); }
-    console.log(out.length ? `✗ ${name}\n  ${out.join('\n  ')}` : `✓ ${name}`); diffs += out.length ? 1 : 0;
+    await verdict(name, out, opts);
   };
+  group = 'Health';
   // Today's Health card: the weight line.
   const card = async (p, who) => p.evaluate((who) => document.querySelector(who === 'app' ? '[data-to="health"].icard' : '.icard[data-go="health"]')?.innerText, who);
-  { const a = await card(app, 'app'), q = await card(pr, 'proto'); const wa = (a || '').split('\n').find((l) => l.startsWith('Weight')), wq = (q || '').split('\n').find((l) => l.startsWith('Weight')); checked++; console.log(wa && wa === wq ? `✓ Today's Health card: "${wa}"` : `✗ Today's Health card: app "${wa}" / prototype "${wq}"`); if (!(wa && wa === wq)) diffs++; }
+  { const a = await card(app, 'app'), q = await card(pr, 'proto'); const wa = (a || '').split('\n').find((l) => l.startsWith('Weight')), wq = (q || '').split('\n').find((l) => l.startsWith('Weight')); await verdict(`Today's Health card: "${wa}"`, wa && wa === wq ? [] : [`app "${wa}" / prototype "${wq}"`], { scope: '.icard[data-go="health"], [data-to="health"].icard' }); }
   await goHealth();
-  { const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? '✓ tabs on sugar' : '✗ tabs on sugar'); await app.screenshot({ path: `${SHOTS}/sugar-app.png` }); await pr.screenshot({ path: `${SHOTS}/sugar-proto.png` }); }
+  { const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; await verdict('tabs on sugar', tabs(a) && tabs(a) === tabs(q) ? [] : ['the tabs differ'], { scope: '#app main .htabs.six' }); await app.screenshot({ path: `${SHOTS}/sugar-app.png` }); await pr.screenshot({ path: `${SHOTS}/sugar-proto.png` }); }
   // Blood sugar's chart: every reading, fasting on the line, the others hollow; tap a dot for its hint (Jen, Dec 1).
   const chartOf = (p) => p.evaluate(() => { const c = document.querySelector('#app main svg.chart'); return c ? c.outerHTML + c.nextElementSibling.outerHTML : ''; });
-  const sameChart = async (name, shot) => { const a = norm(await chartOf(app)), q = norm(await chartOf(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 400)}\n   proto: ${q.slice(0, 400)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png` }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png` }); };
+  const sameChart = async (name, shot) => { const a = norm(await chartOf(app)), q = norm(await chartOf(pr)); const ok = a && a === q; await verdict(name, ok ? [] : [`app:   ${a.slice(0, 400)}\n   proto: ${q.slice(0, 400)}`], { scope: { js: "() => document.querySelector('#app main svg.chart')?.parentElement" } }); await app.screenshot({ path: `${SHOTS}/${shot}-app.png` }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png` }); };
   await sameChart('sugar chart', 'sugar-chart');
   await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, 162 after a meal tapped', 'sugar-tip');
   await tap('[data-act="sgTip"][data-k="2026-12-03 13:10"]'); await sameChart('sugar chart, hint closed', 'sugar-tip-closed');
@@ -146,7 +188,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goHealth(); await tap('[data-act="flRemOpen"]'); await check('Daily reminder, off');
   await tap('[data-act="flRemOn"][data-v="1"]'); await check('Daily reminder, on');
   await tap('[data-act="flRemSave"]'); await check('Feel tab with the reminder on', { toast: true });
-  for (const t of ['meds', 'labs', 'history']) { await tap(`[data-act="htab"][data-t="${t}"]`); const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? `✓ tabs on ${t}` : `✗ tabs on ${t}`); }
+  for (const t of ['meds', 'labs', 'history']) { await tap(`[data-act="htab"][data-t="${t}"]`); const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; await verdict(`tabs on ${t}`, tabs(a) && tabs(a) === tabs(q) ? [] : ['the tabs differ'], { scope: '#app main .htabs.six' }); }
+  group = 'Work';
   // ---- Work: future weeks ----
   const goWork = (to) => both(async (p, who) => { await p.evaluate(({ who, to }) => { const el = document.createElement('button'); if (who === 'app') { el.dataset.act = 'go'; el.dataset.to = to; } else el.dataset.go = to; document.querySelector('#app').append(el); el.click(); }, { who, to }); });
   await goWork('workWeek'); await check("This week's times", { shot: 'week' });
@@ -165,6 +208,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="wkMove"][data-n="1"]'); await check('Next week with Winter Fridays');
   await goWork('workBreaks'); await check('Breaks and lunch, next week', { shot: 'breaks2' });
   await tap('[data-act="wkMove"][data-n="-1"]'); await check('Breaks and lunch, this week');
+  group = 'Money';
   // ---- Money: Which card should I use? (Phase 15) ----
   // The app gets the prototype's sample: its bank (BANKS, read from proto.js), its cards, bills,
   // pay schedule with two accounts, last paycheck and checks.
@@ -210,17 +254,18 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   // ---- Money: Outstanding checks, the purple My money places tile, an account's big number (Jen, Dec 1) ----
   await goWork('money');
   const glanceLine = (p, label) => p.evaluate((label) => [...document.querySelectorAll('#app main .kv')].find((b) => b.querySelector('span')?.innerText === label)?.innerText || '', label);
-  for (const label of ['In the bank', 'Regular spending accounts', 'Outstanding checks', 'Retirement']) { const a = await glanceLine(app, label), q = await glanceLine(pr, label); checked++; const ok = a && a === q; console.log(ok ? `✓ Money at a glance: "${a.replace('\n', ' ')}"` : `✗ Money at a glance ${label}: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  for (const label of ['In the bank', 'Regular spending accounts', 'Outstanding checks', 'Retirement']) { const a = await glanceLine(app, label), q = await glanceLine(pr, label); const ok = a && a === q; await verdict(`Money at a glance: ${label}`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: withText('#app main .kv', label) }); }
+  const glanceCard = { js: "() => [...document.querySelectorAll('#app main .kv')].find((x) => x.innerText.startsWith('In the bank'))?.closest('section')" };
   { const order = (p) => p.evaluate(() => [...document.querySelectorAll('#app main .kv > span:first-child')].map((x) => x.innerText).filter((t) => /^(In the bank|Regular spending accounts|Outstanding checks)$/.test(t)).join(' > '));
-    const a = await order(app), q = await order(pr); checked++; const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; console.log(ok ? `✓ Order: ${a}` : `✗ Order: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
-  { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); checked++; console.log(afterGone ? '✓ No "After outstanding checks" line' : '✗ "After outstanding checks" still shows'); if (!afterGone) diffs++; }
+    const a = await order(app), q = await order(pr); const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; await verdict(`Order: ${a}`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: glanceCard }); }
+  { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); await verdict('No "After outstanding checks" line', afterGone ? [] : ['"After outstanding checks" still shows'], { scope: glanceCard }); }
   const placesTile = (p) => p.evaluate(() => { const t = document.querySelector('#app main .tile[data-to="places"], #app main .tile[data-go="places"]'); const prev = t?.previousElementSibling; return t ? `${t.className} | ${t.innerText.replace(/\n/g, ' ').replace(/ · \d+ envelopes?$/, '')} | top ${Math.round(t.getBoundingClientRect().top - prev.getBoundingClientRect().top)} | after ${prev.innerText.split('\n')[0]}` : ''; });
-  { const a = await placesTile(app), q = await placesTile(pr); checked++; const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); console.log(ok ? `✓ My money places tile: ${a}` : `✗ My money places tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  { const a = await placesTile(app), q = await placesTile(pr); const ok = a && a === q && / top 0 \| after Tithes$/.test(a) && /t-purple/.test(a); await verdict('My money places tile, purple, beside Tithes', ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '#app main .tile[data-to="places"], #app main .tile[data-go="places"]' }); }
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
   const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
-  const checkShown = async (name, shot) => { if (!want(name)) return; const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
+  const checkShown = async (name, shot) => { if (!want(name)) return; const a = await shown(app), q = await shown(pr); const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; await verdict(name, ok ? [] : [`app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`]); await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
   await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
   await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
   for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
@@ -250,9 +295,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const sect = async (p, re) => p.evaluate((src) => { const m = document.querySelector('#app main')?.innerText || ''; return m; }, '');
   await goWork('bills');
   await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="cardPage"][data-id="b4"]' : '[data-act="cardPage"][data-id="b4"]'); if (!el) throw new Error(who + ': no Discover row'); await el.dispatchEvent('click'); });
-  { const a = await sect(app), q = await sect(pr); const pick = (t) => t.split('\n').filter((l) => /Cash back|Store discount|Statement closes|^1%|On the 7th/.test(l)).join(' | '); checked++; console.log(pick(a) && pick(a) === pick(q) ? `✓ Discover's page: ${pick(a)}` : `✗ Discover's page: app "${pick(a)}" / prototype "${pick(q)}"`); if (pick(a) !== pick(q)) diffs++; }
+  { const a = await sect(app), q = await sect(pr); const pick = (t) => t.split('\n').filter((l) => /Cash back|Store discount|Statement closes|^1%|On the 7th/.test(l)).join(' | '); await verdict("Discover's page: cash back, statement closes", pick(a) && pick(a) === pick(q) ? [] : [`app "${pick(a)}" / prototype "${pick(q)}"`]); }
   await tap('[data-act="cardEdit"]');
-  { const box = (h) => norm(h).match(/<section class="card stack"><p class="label">Rewards \(optional\)<\/p>.*?Buying just after it closes gives you the most time to pay\.<\/p><\/section>/)?.[0]; const a = await snap(app), q = await snap(pr); checked++; console.log(box(a.main) && box(a.main) === box(q.main) ? "✓ Discover's form: Rewards and Statement closes" : `✗ Discover's form:\n   app:   ${box(a.main)}\n   proto: ${box(q.main)}`); if (!(box(a.main) && box(a.main) === box(q.main))) diffs++; await app.screenshot({ path: `${SHOTS}/cardform-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/cardform-proto.png`, fullPage: true }); }
+  { const box = (h) => norm(h).match(/<section class="card stack"><p class="label">Rewards \(optional\)<\/p>.*?Buying just after it closes gives you the most time to pay\.<\/p><\/section>/)?.[0]; const a = await snap(app), q = await snap(pr); await verdict("Discover's form: Rewards and Statement closes", box(a.main) && box(a.main) === box(q.main) ? [] : [`app:   ${box(a.main)}\n   proto: ${box(q.main)}`], { scope: withText('#app main section.card', 'Rewards (optional)') }); await app.screenshot({ path: `${SHOTS}/cardform-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/cardform-proto.png`, fullPage: true }); }
+  group = 'Today';
   // ---- Today: the car reminder (Done and Not now side by side) and a warranty ending (one OK) (Jen, Dec 1) ----
   await app.evaluate(async () => {
     const store = await import('/js/core/store.js'); const ui = await import('/js/screens/ui.js'); const car = await import('/js/screens/car.js');
@@ -266,13 +312,14 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goWork('today');
   const todayCard = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
   for (const [name, act] of [['Today: Oil change, Done and Not now side by side', 'carRemDone'], ['Today: dishwasher warranty, one OK', 'buyTold']]) {
-    const a = norm(await todayCard(app, act)), q = norm(await todayCard(pr, act)); checked++;
-    const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 600)}\n   proto: ${q.slice(0, 600)}`); if (!ok) diffs++;
+    const a = norm(await todayCard(app, act)), q = norm(await todayCard(pr, act));
+    const ok = a && a === q; await verdict(name, ok ? [] : [`app:   ${a.slice(0, 600)}\n   proto: ${q.slice(0, 600)}`], { scope: inSection(act) });
   }
-  { const sideBy = await app.evaluate(() => { const b = [...document.querySelectorAll('#app main .pair button')]; return b.length === 2 && b[0].getBoundingClientRect().top === b[1].getBoundingClientRect().top; }); checked++; console.log(sideBy ? '✓ Done and Not now on one line at phone width' : '✗ Done and Not now are not on one line'); if (!sideBy) diffs++; }
+  { const sideBy = await app.evaluate(() => { const b = [...document.querySelectorAll('#app main .pair button')]; return b.length === 2 && b[0].getBoundingClientRect().top === b[1].getBoundingClientRect().top; }); await verdict('Done and Not now on one line at phone width', sideBy ? [] : ['Done and Not now are not on one line'], { scope: inSection('carRemDone') }); }
   await app.screenshot({ path: `${SHOTS}/today-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/today-proto.png`, fullPage: true });
   await tap('[data-act="buyTold"]');
-  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); checked++; const ok = a.undo === q.undo && goneA && goneQ; console.log(ok ? `✓ OK on the warranty: "${a.undo}", card gone` : `✗ OK on the warranty: app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`); if (!ok) diffs++; }
+  { const a = await snap(app), q = await snap(pr), goneA = !(await todayCard(app, 'buyTold')), goneQ = !(await todayCard(pr, 'buyTold')); const ok = a.undo === q.undo && goneA && goneQ; await verdict(`OK on the warranty: "${a.undo}", card gone`, ok ? [] : [`app "${a.undo}" ${goneA} / prototype "${q.undo}" ${goneQ}`]); }
+  group = 'Big purchases and the car';
   // ---- Car C3: a big purchase or car service straight from a card charge, and the $300 offer ----
   // The app gets the prototype's other big purchases (the fridge keeps its Lowe's charge), the day
   // the offer started, and Jiffy Lube as a contact, as the prototype has.
@@ -287,20 +334,20 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await pur.loadPurchases(); ui.render();
   });
   const section = (p, act) => p.evaluate((act) => document.querySelector(`#app main [data-act="${act}"]`)?.closest('section')?.outerHTML || '', act);
-  const sameSection = async (name, act, shot, strip = (h) => h) => { const a = strip(norm(await section(app, act))), q = strip(norm(await section(pr, act))); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 900)}\n   proto: ${q.slice(0, 900)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  const sameSection = async (name, act, shot, strip = (h) => h) => { const a = strip(norm(await section(app, act))), q = strip(norm(await section(pr, act))); const ok = a && a === q; await verdict(name, ok ? [] : [`app:   ${a.slice(0, 900)}\n   proto: ${q.slice(0, 900)}`], { scope: inSection(act) }); if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
   await goWork('today');
   await sameSection("Today: $849.00 at Lowe’s, keep it as a big purchase?", 'buyOfferNo', 'offer');
   await tap('[data-act="buyOfferNo"]');
-  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo && a.undo === q.undo; console.log(ok ? `✓ No thanks: "${a.undo}"` : `✗ No thanks: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
-  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ No thanks: the offer is gone' : `✗ No thanks: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  { const a = await snap(app), q = await snap(pr); const ok = a.undo && a.undo === q.undo; await verdict(`No thanks: "${a.undo}"`, ok ? [] : [`app "${a.undo}" / prototype "${q.undo}"`], { scope: '.undo' }); }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('No thanks: the offer is gone', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`]); }
   await both(async (p) => { await p.evaluate(() => document.querySelector('.undo button')?.click()); }); await app.waitForTimeout(400); await pr.waitForTimeout(400);
   await sameSection('Undo brings the offer back', 'buyOfferNo');
   // Envelopes are the prototype's sample only (the app has none here): that part of Paid with is left out.
   const noEnv = (h) => h.replace(/<optgroup label="Cash envelope">.*?<\/optgroup>/, '');
   const buying = (h) => noEnv(norm(h)).match(/<section class="card stack"><p class="label" style="margin:0">Buying it \(optional\)<\/p>.*?<\/section>/)?.[0] || '';
-  const sameBuying = async (name, shot) => { const a = buying(await app.evaluate(() => document.querySelector('#app main').outerHTML)), q = buying(await pr.evaluate(() => document.querySelector('#app main').outerHTML)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a.slice(0, 1200)}\n   proto: ${q.slice(0, 1200)}`); if (!ok) diffs++; if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
+  const sameBuying = async (name, shot) => { const a = buying(await app.evaluate(() => document.querySelector('#app main').outerHTML)), q = buying(await pr.evaluate(() => document.querySelector('#app main').outerHTML)); const ok = a && a === q; await verdict(name, ok ? [] : [`app:   ${a.slice(0, 1200)}\n   proto: ${q.slice(0, 1200)}`], { scope: withText('#app main section.card', 'Buying it (optional)') }); if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
   await tap('[data-act="buyFromTx"][data-b="today"]');
-  { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Add a big purchase' && a.title === q.title; console.log(ok ? '✓ Yes opens Add a big purchase' : `✗ Yes: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  { const a = await snap(app), q = await snap(pr); const ok = a.title === 'Add a big purchase' && a.title === q.title; await verdict('Yes opens Add a big purchase', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
   await sameBuying('Filled in from the charge: Bought on, From (her spelling), Price, Paid with, the charge', 'buyfromtx');
   await tap('[data-act="buyTxOff"]'); await sameBuying('Unlink on the form: Find it in my card charges');
   await tap('[data-act="buyFind"]'); await sameBuying('Find it: Which of these was it?', 'buyfind');
@@ -308,19 +355,20 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await fill('[data-buyf="what"]', 'Washer'); await both(async (p) => { await p.dispatchEvent('[data-buyf="what"]', 'input'); });
   await tap('[data-act="buySave"]'); await check('The new washer’s page, with its charge', { shot: 'buyitem' });
   await goWork('today');
-  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); checked++; console.log(goneA && goneQ ? '✓ Kept: the offer is gone from Today' : `✗ Kept: app gone ${goneA} / prototype gone ${goneQ}`); if (!(goneA && goneQ)) diffs++; }
+  { const goneA = !(await section(app, 'buyOfferNo')), goneQ = !(await section(pr, 'buyOfferNo')); await verdict('Kept: the offer is gone from Today', goneA && goneQ ? [] : [`app gone ${goneA} / prototype gone ${goneQ}`]); }
   await goWork('balances'); await tap('[data-act="bankTab"][data-k="card"]'); await tap('[data-act="bankOpen"][data-id="dc"]');
   const discover = (p) => p.evaluate(() => { const r = [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act="bankOpen"][data-id="dc"]')); const recent = r ? [...r.querySelectorAll('.muted.small')].filter((x) => x.style.padding) : []; return recent.map((x) => x.innerText + ' | ' + [...x.querySelectorAll('button')].map((b) => `${b.dataset.act}:${b.dataset.k || (b.dataset.id ? 'id' : '')}:${b.className}:${b.getAttribute('style')}`).join(',')).join('\n'); });
-  { const a = await discover(app), q = await discover(pr); checked++; const ok = a && a === q && /Kept: Washer/.test(a) && /svcFromTx/.test(a); console.log(ok ? `✓ Balances, Discover's charges:\n${a}` : `✗ Balances, Discover's charges\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/balances-dc-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/balances-dc-proto.png`, fullPage: true }); }
+  { const a = await discover(app), q = await discover(pr); const ok = a && a === q && /Kept: Washer/.test(a) && /svcFromTx/.test(a); await verdict("Balances, Discover's charges: Kept: Washer, and Log as car service", ok ? [] : [`app:   ${a}\n   proto: ${q}`], { scope: { js: "() => [...document.querySelectorAll('#app main .billrow')].find((x) => x.querySelector('[data-act=\"bankOpen\"][data-id=\"dc\"]'))" } }); await app.screenshot({ path: `${SHOTS}/balances-dc-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/balances-dc-proto.png`, fullPage: true }); }
   await tap('[data-act="svcFromTx"][data-k="dc|3"]');
   const paid = (p) => p.evaluate(() => [...document.querySelectorAll('#app main section')].find((x) => x.querySelector('[data-svcsel="pay"]'))?.outerHTML || '');
-  { const a = noEnv(norm(await paid(app))), q = noEnv(norm(await paid(pr))), t = await snap(app), u = await snap(pr); checked++; const ok = a && a === q && t.title === 'Log service' && u.title === t.title; console.log(ok ? '✓ Car service: Log service with the Jiffy Lube charge' : `✗ Car service\n   app:   ${t.title} ${a.slice(0, 900)}\n   proto: ${u.title} ${q.slice(0, 900)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/svcfromtx-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/svcfromtx-proto.png`, fullPage: true }); }
-  await tap('[data-act="svcCancel"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Balances' && q.title === 'Balances'; console.log(ok ? '✓ Cancel goes back to Balances' : `✗ Cancel: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  { const a = noEnv(norm(await paid(app))), q = noEnv(norm(await paid(pr))), t = await snap(app), u = await snap(pr); const ok = a && a === q && t.title === 'Log service' && u.title === t.title; await verdict('Car service: Log service with the Jiffy Lube charge', ok ? [] : [`app:   ${t.title} ${a.slice(0, 900)}\n   proto: ${u.title} ${q.slice(0, 900)}`], { scope: { js: "() => [...document.querySelectorAll('#app main section')].find((x) => x.querySelector('[data-svcsel=\"pay\"]'))" } }); await app.screenshot({ path: `${SHOTS}/svcfromtx-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/svcfromtx-proto.png`, fullPage: true }); }
+  await tap('[data-act="svcCancel"]'); { const a = await snap(app), q = await snap(pr); const ok = a.title === 'Balances' && q.title === 'Balances'; await verdict('Cancel goes back to Balances', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
+  group = 'Recovery sheet';
   // ---- Check your recovery sheet once (Jen, Dec 1): Today's card, the test with her sheet saved
   // on the phone, the printed copy of the same sheet, and Remove asking for it ----
   await app.evaluate(async () => { globalThis.BarcodeDetector ||= class {}; const ui = await import('/js/screens/ui.js'); ui.st.sheetCheck = true; ui.render(); });
   await goWork('today');
-  { const a = norm(await todayCard(app, 'sheetTestOpen')), q = norm(await todayCard(pr, 'sheetTestOpen')); checked++; const ok = a && a === q; console.log(ok ? '✓ Today: Check your recovery sheet once' : `✗ Today: sheet card\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; }
+  { const a = norm(await todayCard(app, 'sheetTestOpen')), q = norm(await todayCard(pr, 'sheetTestOpen')); const ok = a && a === q; await verdict('Today: Check your recovery sheet once', ok ? [] : [`app:   ${a}\n   proto: ${q}`], { scope: inSection('sheetTestOpen') }); }
   await app.screenshot({ path: `${SHOTS}/sheetcard-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcard-proto.png`, fullPage: true });
   await app.evaluate(async () => { const ui = await import('/js/screens/ui.js'); ui.set({ screen: 'removeSheet', removing: { id: 'd2', name: 'Samsung Galaxy Tab' }, rkText: '', msg: '' }); });
   await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'devRemove'; el.dataset.id = 'd2'; document.querySelector('#app').append(el); });
@@ -329,13 +377,15 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goWork('today');
   await tap('[data-act="sheetTestOpen"]'); await check('Test my recovery sheet', { shot: 'sheettest' });
   await fill('#rk', app.sheet); await tap('[data-act="testSheet"]'); await check('Test my recovery sheet: it works', { shot: 'sheetworks' });
-  { const gone = await app.evaluate(async () => !(await import('/js/screens/ui.js')).st.sheetCheck); checked++; console.log(gone ? "✓ Today's card goes once it works" : "✗ Today's card is still on"); if (!gone) diffs++; }
+  { const gone = await app.evaluate(async () => !(await import('/js/screens/ui.js')).st.sheetCheck); await verdict("Today's card goes once it works", gone ? [] : ["Today's card is still on"]); }
   await tap('[data-act="sheetCopy"]');
   { const strip = (h) => norm(h).replace(/<svg class="qr".*?<\/svg>|<div class="center muted small"[^>]*>QR code for a new phone to scan<\/div>/, '[QR]').replace(/Printed [^.]*\./, 'Printed [date].').replace(/<div class="recovery">.*?<\/div>/, '[the 13 groups]');
-    const a = await snap(app), q = await snap(pr); checked++; const ok = strip(a.main) === strip(q.main) && a.main.includes(app.sheet.split(' ')[0]);
-    console.log(ok ? '✓ Print this sheet: the same sheet, with Done' : `✗ Print this sheet\n   app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`); if (!ok) diffs++;
+    const a = await snap(app), q = await snap(pr); const ok = strip(a.main) === strip(q.main) && a.main.includes(app.sheet.split(' ')[0]);
+    // Her own groups, QR code and printed date are hers; the prototype's are samples: hidden on both.
+    await verdict('Print this sheet: the same sheet, with Done', ok ? [] : [`app:   ${strip(a.main)}\n   proto: ${strip(q.main)}`], { mask: ['#app main svg.qr', '#app main .recovery', '#app main .printed'] });
     await app.screenshot({ path: `${SHOTS}/sheetcopy-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/sheetcopy-proto.png`, fullPage: true }); }
-  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings'; console.log(ok ? '✓ Done goes back to Settings' : `✗ Done: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  await tap('[data-act="sheetCopyDone"]'); { const a = await snap(app), q = await snap(pr); const ok = a.title === 'Settings' && q.title === 'Settings'; await verdict('Done goes back to Settings', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
+  group = 'My Collection';
   // ---- My Collection: Books, Movies and Games, Lent to, Add many at once, Scan's "Is it one you already have?" (Jen, Dec 2) ----
   { const sample = await pr.evaluate(() => protoSample());
     await app.evaluate(async (sample) => {
@@ -348,9 +398,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const i of sample.items) await store.put('collection', i.data, { id: i.id });
       await coll.loadCollection();
     }, sample);
-    const part = async (name, sel, shot) => { const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = norm(await get(app)), q = norm(await get(pr)); checked++; const ok = a && a === q;
+    const part = async (name, sel, shot) => { const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = norm(await get(app)), q = norm(await get(pr)); const ok = a && a === q;
       let i = 0; while (i < a.length && a[i] === q[i]) i++;
-      console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`); if (!ok) diffs++;
+      await verdict(name, ok ? [] : [`app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`], { scope: sel });
       if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
     await goWork('coll'); await check('My Collection: Books, Movies and Games tiles, Add many at once', { shot: 'coll-types' });
     await tap('[data-act="cBucket"][data-id="cbucket-movies"]'); await check('Movies: a DVD lent to Cousin Beth', { shot: 'coll-movies' });
@@ -376,7 +426,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="cWish"]'); await check('Wish list: the Creeper plushy is off it now', { shot: 'coll-wish-after' });
     await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', '088671010603'); await tap('[data-act="cScanType"]');
     await fill('#cScanFind', 'ticket'); await part('Scan, not found: Is it one you already have? Ticket to Ride', 'main section.card:has(#cScanFind)', 'coll-scanfind');
-    await tap('[data-act="cScanKeep"][data-id="ci10"]'); { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo === q.undo && a.undo.includes('Ticket to Ride'); console.log(ok ? `✓ This one: "${a.undo}"` : `✗ This one: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
+    await tap('[data-act="cScanKeep"][data-id="ci10"]'); { const a = await snap(app), q = await snap(pr); const ok = a.undo === q.undo && a.undo.includes('Ticket to Ride'); await verdict(`This one: "${a.undo}"`, ok ? [] : [`app "${a.undo}" / prototype "${q.undo}"`], { scope: '.undo' }); }
     await fill('#cScanText', '088671010603'); await tap('[data-act="cScanType"]'); await part('Scanned again: You already bought it, Ticket to Ride', 'main section.chave');
     // Scan looks up books, movies and games like her library app (Jen, Dec 2). The app's Worker is
     // answered here with the prototype's own samples, so both show the same thing; pictures differ
@@ -389,9 +439,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       await app.route('**/api/book/lookup', async (r) => { const { isbn } = JSON.parse(r.request().postData()); const b = samples.books[isbn]; const { cover, ...book } = b || {}; void cover;
         await r.fulfill({ contentType: 'application/json', body: JSON.stringify(b ? { found: true, isbn, book, cover: jpeg } : { found: false, isbn }) }); });
       const pics = (h) => norm(h).replace(/src="[^"]*"/g, 'src="[pic]"');
-      const picPart = async (name, sel, shot) => { await app.waitForTimeout(400); const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = pics(await get(app)), q = pics(await get(pr)); checked++; const ok = a && a === q;
+      const picPart = async (name, sel, shot) => { await app.waitForTimeout(400); const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = pics(await get(app)), q = pics(await get(pr)); const ok = a && a === q;
         let i = 0; while (i < a.length && a[i] === q[i]) i++;
-        console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`); if (!ok) diffs++;
+        // The pictures come from different places (the app's from the Worker, the prototype's samples): hidden on both.
+        await verdict(name, ok ? [] : [`app:   …${a.slice(Math.max(0, i - 100), i + 200)}\n   proto: …${q.slice(Math.max(0, i - 100), i + 200)}`], { scope: sel, mask: ['#app main img'] });
         if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
       for (const [code, what, shot] of [['786936735390', 'a new movie: DVD · 2010 · G · 103 min, Movie details from TMDB', 'coll-scanmovie'], ['045496900434', 'a new video game: Video game · Wii · Nintendo', 'coll-scangame'], ['9780141036144', 'a new book', 'coll-scanbook']]) {
         await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', code); await tap('[data-act="cScanType"]');
@@ -409,7 +460,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       await app.waitForFunction(() => /Found \d+ cover/.test(document.querySelector('main')?.innerText || ''), null, { timeout: 120000 });
       await (await pr.$('[data-act="cCoversGo"]')).dispatchEvent('click'); await pr.waitForTimeout(350);
       await picPart('Find covers done: Found them all, every one has a picture', 'main', 'coll-covers-done');
-      { const a = await snap(app), q = await snap(pr); checked++; const ok = a.undo && a.undo === q.undo; console.log(ok ? `✓ Find covers: "${a.undo}"` : `✗ Find covers Undo: app "${a.undo}" / prototype "${q.undo}"`); if (!ok) diffs++; }
+      { const a = await snap(app), q = await snap(pr); const ok = a.undo && a.undo === q.undo; await verdict(`Find covers: "${a.undo}"`, ok ? [] : [`app "${a.undo}" / prototype "${q.undo}"`], { scope: '.undo' }); }
       await tap('[data-act="undo"]'); await picPart('Find covers, Undo: every cover taken off again', 'main', 'coll-covers-undone');
     }
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-books"]'); await goWork('collPrint'); await check('Print Books', { shot: 'coll-print' });
@@ -430,6 +481,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Bubble Wand is in Toys', { shot: 'toys-after' });
     await goWork('coll'); await tap('[data-act="cBucketNew"]'); await check('Toys: New bucket, Toys is a kind', { shot: 'toys-bucketkind' });
     await goWork('settings'); }
+  group = 'Holy Days and the Feast';
   // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);
     await app.evaluate(async (sample) => {
@@ -450,7 +502,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       await (await import('/js/screens/cash.js')).loadCash(); await (await import('/js/screens/tithes.js')).loadTithes();
       await feast.loadFeast();
     }, sample);
-    await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ More: the Holy Days tile, "${a}"` : `✗ More's Holy Days tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); const ok = a && a === q; await verdict(`More: the Holy Days tile, "${a}"`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '#app main [data-go="holy"], #app main [data-to="holy"]' }); }
     await goWork('holy'); await check('Holy Days: the coming Feast and holy days', { shot: 'holy' });
     await tap('[data-act="feastOpen"]'); await check('Feast 2027: no site yet, four tiles', { shot: 'feast' });
     await tap('[data-act="fSite"]'); await check('Feast site form');
@@ -470,7 +522,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fWho"]'); await tap('[data-act="fFriendSite"][data-v=""]'); await fill('[data-ff="site"]', 'Panama City Beach, Florida'); await tap('[data-act="fFriendSave"]'); await check('Friends going: Cousin Beth at Panama City Beach', { shot: 'feast-friends' });
     await goWork('feast'); await check('Feast 2027 with its tiles filled in');
     await goWork('holy'); await tap('[data-act="holyDay"][data-d="2027-10-16"]');
-    { const t = (p) => p.evaluate(() => document.querySelector('.evrow[data-act="fStays"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q && a.includes('Check in: Chateau on the Lake'); console.log(ok ? `✓ Calendar 10/16/2027: "${a}"` : `✗ Calendar's check in row: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    { const t = (p) => p.evaluate(() => document.querySelector('.evrow[data-act="fStays"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); const ok = a && a === q && a.includes('Check in: Chateau on the Lake'); await verdict(`Calendar 10/16/2027: "${a}"`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: '.evrow[data-act="fStays"]' }); }
     await goWork('holy'); await tap('[data-act="feastPast"]'); await check('Past Feasts: 2026, and Add an earlier Feast', { shot: 'feast-past' });
     await tap('[data-act="feastOpen"][data-y="2026"]'); await tap('[data-act="fStays"]'); await check('Feast 2026: Hampton Inn with Directions and Call', { shot: 'feast-2026stay' });
     // Cuisine or category, cost for an adult and a kid, and menu items with their days (Jen, Dec 2)
@@ -547,6 +599,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     // The prototype's sample has reminders on; so does the app for these steps (the list's last line says so).
     await app.evaluate(async () => { (await import('/js/screens/ui.js')).st.remindersOn = true; });
     await goWork('birthdays'); await checkShown('Birthdays: Emma and Caleb name their families', 'f2-bdays');
+    group = 'Birthdays and milestones';
     // ---- Birthdays and milestones M1 (Jen, Dec 3): Uncle Walt passed away; his page, his form, the calendar, Contacts ----
     await goWork('birthdays'); await checkShown('Birthdays: Remembering Uncle Walt · 3 years, and his birthday would have been 82', 'm1-list');
     await both(async (p, who) => { const el = await p.$(who === 'app' ? '[data-act="bdayOpen"][data-id="bday-6"]' : '[data-act="bdayOpen"][data-id="6"]'); await el.dispatchEvent('click'); });
@@ -573,6 +626,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await checkShown('Jen: Their milestones, Jen and Mike · 25th wedding anniversary ★', 'm2-jen');
     await app.evaluate(async () => { (await import('/js/screens/ui.js')).st.remindersOn = false; });
     await goWork('feast');
+    group = 'Holy Days and the Feast';
     // ---- Feast money and Log Feast expense (0.59.0, Jen, Dec 3) ----
     await goWork('holy'); await tap('[data-act="feastOpen"]'); await check('Feast money: the sixth tile on Feast 2027', { shot: 'fm-feast' });
     await tap('[data-act="fMoney"]'); await check('Feast money 2027: second tithe by account and envelope, the plan’s bars, the deposit', { shot: 'fm-page' });
@@ -636,7 +690,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="svSermon"]'); await check('Services: Add the sermon to Bible study, the day filled in', { shot: 'sv-sermon' });
     await fill('[data-sf="title"]', 'Living in booths'); await tap('[data-act="sSave"]'); await check('Services: Sermon in Bible study, back on the day', { undo: true, shot: 'sv-sermon-done' });
     { const card = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.textContent.includes('night before a Feast day'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || '');
-      await goWork('reminders'); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services: Settings → Reminders, the night before a Feast day' : `✗ Reminders card: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
+      await goWork('reminders'); const a = await card(app), q = await card(pr); const ok = a && a === q; await verdict('Services: Settings → Reminders, the night before a Feast day', ok ? [] : [`app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`], { scope: withText('section.card', 'night before a Feast day') }); }
     await goWork('feast');
     // ---- The journal and the print (0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----
     // Photos are left out: the app's come from her phone's camera, the prototype's are samples.
@@ -655,8 +709,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await app.clock.setSystemTime(new Date(appNow)); await app.clock.resume();
     await goWork('feast');
     await goWork('titheHistory');
-    { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe history: "${a}"` : `✗ Second tithe history's condo deposit: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    { const row = (p) => p.evaluate(() => [...document.querySelectorAll('.kv')].find((x) => x.textContent.includes('Condo deposit'))?.innerText.replace(/\s+/g, ' ')); const a = await row(app), q = await row(pr); const ok = a && a === q; await verdict(`Second tithe history: "${a}"`, ok ? [] : [`app "${a}" / prototype "${q}"`], { scope: withText('.kv', 'Condo deposit') }); }
     await goWork('settings'); }
+  group = 'People, contacts and families';
   // ---- Contacts and families (F1, Jen, Dec 2): the shared screens, with the same contacts, families and birthdays ----
   // People (P1, Jen, Dec 4): the contact lists are three tiles on People.
   { await goWork('contacts'); await check('Personal contacts: her Person contacts, A to Z, Uncle Walt last', { shot: 'contacts' });
@@ -723,9 +778,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="bdayWho"]'); await check('Picked Bobby: his name in the boxes, No one, kept in People');
     await goWork('allPeople'); await openNamed('Friend Carol'); await tap('[data-act="bdayOpen"]'); await check('Friend Carol’s birthday: Friend Carol in People', { shot: 'bday-door' });
     await goWork('settings'); }
+  group = 'Settings, Back and Add';
   // ---- Leaving (Jen, Dec 2): Lock Lifehack after in Settings, and her phone's Back button ----
   { const lockCard = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')?.outerHTML || '');
-    const cardSame = async (name, shot) => { const a = norm(await lockCard(app)), q = norm(await lockCard(pr)); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+    const cardSame = async (name, shot) => { const a = norm(await lockCard(app)), q = norm(await lockCard(pr)); const ok = a && a === q; await verdict(name, ok ? [] : [`app:   ${a}\n   proto: ${q}`], { scope: { js: "() => [...document.querySelectorAll('section.card')].find((x) => x.querySelector('.label')?.textContent === 'Lock Lifehack after')" } });
       if (shot) { await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); } };
     await cardSame('Settings: Lock Lifehack after, 1 hour to start');
     await tap('[data-act="lockAfter"][data-v="day"]'); await cardSame('Settings: Lock Lifehack after, End of the day', 'lockafter');
@@ -733,31 +789,35 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const back = () => both(async (p) => { await p.evaluate(() => history.back()); });
     const titles = async () => [(await snap(app)).title, (await snap(pr)).title];
     await goWork('today'); const [todayTitle] = await titles(); await goWork('settings');
-    const backTo = async (name, want) => { await back(); const [a, q] = await titles(); checked++; const ok = a === want && q === want; console.log(ok ? `✓ ${name}` : `✗ ${name}: app "${a}" / prototype "${q}", wanted "${want}"`); if (!ok) diffs++; };
+    const backTo = async (name, want) => { await back(); const [a, q] = await titles(); const ok = a === want && q === want; await verdict(name, ok ? [] : [`app "${a}" / prototype "${q}", wanted "${want}"`]); };
     await backTo('Back from Settings: More', 'More');
     await backTo('Back from More: Today', todayTitle);
     await backTo('Back on Today: stays on Today, Lifehack still open', todayTitle);
+    // Add, "What kind of thing?": two tiles across on every phone (it was one long column on hers for weeks, Dec 4).
+    await goWork('add'); await check('Add: What kind of thing? two tiles across', { shot: 'add' });
     await goWork('add'); await tap('[data-act="addType"]'); await back(); await check('Back partway through Add: the step before', { shot: 'addback' });
     await backTo('Back on Add\'s first step: Today', todayTitle);
     await goWork('settings'); }
+  group = 'Phones and helpers';
   // ---- A helper asks from their own phone (Jen, Dec 2): Add a phone, then Jen's phone (a fresh
   // phone with its own storage) makes the link, her phone opens it and taps Accept. ----
   await goWork('addDevice'); await check('Add a phone or tablet', { shot: 'adddevice' });
   {
     const ctx = await b.newContext({ viewport: { width: 360, height: 860 } });
-    const jen = await ctx.newPage(); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
+    const jen = await ctx.newPage(); await prepare(jen, 'app'); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
     jen.on('pageerror', (e) => console.log('JEN ERR', e.message));
     await jen.goto('http://localhost:8787/'); await jen.waitForTimeout(800);
     await goWork('settings'); await (await pr.$('[data-act="setupStart"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
     const LINK = /https?:\/\/[^<\s"]*#help=[A-Za-z0-9._-]+/g;
     const pair = async (name, shot) => {
-      const a = await snap(jen), q = await snap(pr); checked++;
+      const a = await snap(jen), q = await snap(pr);
       const x = norm(a.main).replace(LINK, 'LINK'), y = norm(q.main).replace(LINK, 'LINK'); const out = [];
       if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
       if (x !== y) { let i = 0; while (i < x.length && x[i] === y[i]) i++; out.push(`page differs at ${i}:\n   app:   …${x.slice(Math.max(0, i - 120), i + 200)}\n   proto: …${y.slice(Math.max(0, i - 120), i + 200)}`); }
       if (await jen.evaluate(() => document.documentElement.scrollWidth > innerWidth)) out.push('the app page is wider than the phone');
       if (shot) { await jen.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); }
-      console.log(out.length ? `✗ ${name}\n  ${out.join('\n  ')}` : `✓ ${name}`); diffs += out.length ? 1 : 0;
+      // The link in the request is made new each time: hidden on both.
+      await verdict(name, out, { pages: [jen, pr], mask: ['#app main .note'] });
     };
     const jenTap = async (aSel, qSel) => { await (await jen.$(aSel)).dispatchEvent('click'); await (await pr.$(qSel)).dispatchEvent('click'); await jen.waitForTimeout(600); await pr.waitForTimeout(300); };
     await jenTap('[data-act="go"][data-to="join"]', '[data-act="setupJoin"]'); await pair("Jen's phone: Bring Lifehack to this phone", 'join');
@@ -770,22 +830,26 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await check("Her phone: Jen's phone wants to be your helper", { shot: 'helpaccept' });
     await tap('[data-act="helpAccept"]'); await app.waitForTimeout(1500); await check('Her phone: Added', { shot: 'helpadded' });
     await jen.waitForTimeout(6000);
-    { const t = await jen.evaluate(() => document.querySelector('h1')?.innerText || ''); checked++; const ok = t === 'Choose a 6-digit PIN';
-      console.log(ok ? "✓ Jen's phone moved on by itself to Choose a 6-digit PIN" : `✗ Jen's phone after Accept shows "${t}"`); if (!ok) diffs++; }
+    // The prototype has one phone: it's shown the same step (Choose a 6-digit PIN) to look at beside Jen's.
+    await pr.evaluate(() => { const el = document.createElement('button'); el.dataset.go = 'pinNew'; document.querySelector('#app').append(el); el.click(); }); await pr.waitForTimeout(300);
+    { const t = await jen.evaluate(() => document.querySelector('h1')?.innerText || ''); const ok = t === 'Choose a 6-digit PIN';
+      await verdict("Jen's phone moved on by itself to Choose a 6-digit PIN", ok ? [] : [`Jen's phone after Accept shows "${t}"`], { pages: [jen, pr] }); }
     await ctx.close();
     await goWork('settings');
   }
+  group = 'Updating';
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');
   await app.evaluate(async () => (await import('/js/screens/install.js')).forceUpdate());
   await (await pr.$('[data-act="seeUpdate"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
-  { const pop = (p) => p.evaluate(() => document.querySelector('.popwrap')?.outerHTML || ''); const a = norm(await pop(app)), q = norm(await pop(pr)); checked++; const ok = a && a === q;
-    console.log(ok ? '✓ Lifehack needs to update (popup)' : `✗ popup\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+  { const pop = (p) => p.evaluate(() => document.querySelector('.popwrap')?.outerHTML || ''); const a = norm(await pop(app)), q = norm(await pop(pr)); const ok = a && a === q;
+    await verdict('Lifehack needs to update (popup)', ok ? [] : [`app:   ${a}\n   proto: ${q}`]);
     await app.screenshot({ path: `${SHOTS}/popup-app.png` }); await pr.screenshot({ path: `${SHOTS}/popup-proto.png` }); }
   { await both(async (p) => { await p.evaluate(() => document.querySelector('.menu [data-to="calendar"], .menu [data-go="calendar"]')?.click()); });
-    const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Settings' && q.title === 'Settings';
-    console.log(ok ? '✓ a tap behind the popup does nothing, on both' : `✗ behind the popup: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
-  console.log(`\n${checked} checks, ${diffs} with differences`);
+    const a = await snap(app), q = await snap(pr); const ok = a.title === 'Settings' && q.title === 'Settings';
+    await verdict('a tap behind the popup does nothing, on both', ok ? [] : [`app "${a.title}" / prototype "${q.title}"`]); }
+  require('node:fs').writeFileSync(require('node:path').join(SHOTS, 'side-by-side.json'), JSON.stringify(summary, null, 1));
+  console.log(`\n${checked} checks, ${diffs} with differences (each looked at in ${['light', 'dark'].join(' and ')}, at 360, 412 and 300 px)`);
   await b.close();
 })();
