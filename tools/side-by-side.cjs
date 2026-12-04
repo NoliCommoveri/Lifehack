@@ -553,7 +553,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await fill('[data-ff="amount"]', '200'); await tap('[data-act="fbTo"][data-v="cash:c1"]'); await tap('[data-act="fbSave"]'); await check('Ashley paid back $200 into Feast cash, still owes the rest', { toast: true, shot: 'feast-shared-part' });
     await tap('[data-act="fsNew"]'); await check('I paid for something shared: Me, Jen and Ashley picked', { shot: 'feast-sharedform' });
     await fill('[data-ff="what"]', 'Condo deposit'); await fill('[data-ff="amount"]', '300'); await check('Split evenly: $100 each');
-    await tap('[data-act="fsSplit"][data-v="amounts"]'); await fill('[data-ff="share"][data-k="c:Jen"]', '150'); await check('Different amounts: $50 too much');
+    await tap('[data-act="fsSplit"][data-v="amounts"]'); await both(async (p) => p.locator('label.kv', { has: p.locator('span', { hasText: /^Jen$/ }) }).locator('[data-ff="share"]').fill('150')); await check('Different amounts: $50 too much');
     await tap('[data-act="fsSplit"][data-v="even"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
     await tap('[data-act="fsSave"]'); await check('Saved Condo deposit, added to second tithe', { toast: true });
     await tap('[data-act="fsOpen"]'); await check('Change a shared cost: saved as a second tithe expense');

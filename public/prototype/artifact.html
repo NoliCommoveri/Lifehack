@@ -2960,7 +2960,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.63.0';
+const APP_VERSION = '0.63.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -18189,7 +18189,7 @@ S.cardPage = () => {
       ${a.posted ? `<div class="muted small">${usd(a.posted)} posted · ${usd(Math.abs(a.posted - a.bal))} pending</div>` : ''}
       <div class="muted small">${a.tx.length ? `Last: ${txLine(a.tx[0], 'card')}` : 'No charges in the last 30 days'}</div>
       ${lim ? `<div class="progress"><span style="width:${Math.min(100, Math.round((a.bal / lim) * 100))}%"></span></div><div class="muted small">${usd(a.bal)} of ${usd0(lim)} · ${usd(lim - a.bal)} left</div>` : ''}
-      <span class="muted small">${esc(a.name)}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
+      <span class="muted small">${esc(bankLabel(a))}${st.bankLink[a.id]?.auto ? ', matched by its last 4 numbers' : ''}.</span></section>`
     : st.bankOn ? `<section class="card note stack"><strong>No live balance linked</strong>${st.cardRelink ? pick : '<button class="btn2" data-act="cardRelink" aria-expanded="false">Link live balance</button>'}</section>` : ''}
     <section class="card"><p class="label">Your details</p>
       ${kv('Interest rate', esc(cardRate(b)))}${kv('Payment due', `on the ${ordP(Number(b.due.slice(8)))}`)}${kv('Minimum', usd0(b.amt))}${kv('Credit limit', lim ? usd0(lim) : '<span class="muted">Not typed in</span>')}${wcDetailLines(b)}${kv('Paid from', esc(st.deposits.find((d) => d.id === b.acct).name))}</section>
@@ -18293,7 +18293,12 @@ const BANK_GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen,
 const bankGroups = () => [...BANK_GROUPS, ...[...new Set(Object.values(st.bankLink).map((l) => l.group).filter((g) => g && !BANK_GROUPS.includes(g)))].sort()];
 const linkTo = (a) => st.bankLink[a.id]?.to || '';
 // The bank's own name. A paycheck account takes it too, so it never shows "Account 1" (Jen, Nov 29).
-const bankLabel = (a) => { const l = linkTo(a); return !l || ['bank', 'card', 'tithe'].includes(l) || st.deposits.some((d) => d.name === l) ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`; };
+// One matched to her card is that card and its last 4 numbers, "Discover card ••4417", as on her phone (Jen, Dec 4).
+const bankLabel = (a) => {
+  const l = linkTo(a), card = st.bills.find((b) => b.card && b.name === l), l4 = card?.last4 || (a.name.match(/••(\d+)$/) || [])[1];
+  if (card) return `${card.name}${l4 ? ` ••${l4}` : ''}`;
+  return !l || ['bank', 'card', 'tithe'].includes(l) || st.deposits.some((d) => d.name === l) ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`;
+};
 const bankRole = (a) => (st.deposits.some((d) => d.name === linkTo(a)) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : '');
 const titheAcct = () => BANKS.find((a) => linkTo(a) === 'tithe' && !st.bankHidden[a.id]);
 // Session 3a: her card for a bank card, and the bank card for one of hers (matched by their last 4
