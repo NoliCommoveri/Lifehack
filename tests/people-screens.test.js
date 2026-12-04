@@ -192,7 +192,7 @@ test('+ Add a phone number makes them a Person contact, the same person; the con
   assert.equal(st.people.length, 1, 'the same person');
   assert.equal(st.people[0].data.contactId, c.id);
   // Their contact is one card, a tap to it (Jen, Dec 4).
-  assert.match(pv.personPagePv(pp.peopleIo), new RegExp(`Contact</p>\\s*<button class="icard" data-act="openContact" data-id="${c.id}">[\\s\\S]*\\(423\\) 555-0100`));
+  assert.match(pv.personPagePv(pp.peopleIo), new RegExp(`Contact</p>\\s*<button class="icard" data-act="openContact" data-id="${c.id}"><div class="body">[\\s\\S]*\\(423\\) 555-0100`));
   assert.doesNotMatch(pv.personPagePv(pp.peopleIo), /More about|data-act="(call|text)"/);
   // Changing the contact: still only its details, and the name stays theirs.
   st.cdraft = cvw.newDraftK(cs.contactIo, 'person', c);

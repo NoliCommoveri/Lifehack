@@ -101,7 +101,7 @@ function contactCardPv(io, c) {
   const d = c.data, addr = addressText(d.address);
   const title = d.phone || d.email || addr || 'In your contacts', more = [d.phone ? d.email : '', d.phone || d.email ? addr : ''].filter(Boolean);
   return `<section class="card stack"><p class="label" style="margin:0">Contact</p>
-    <button class="icard" ${io.contactAttr(c)}>${icon('phone', 28)}<div class="body"><div class="title">${escPv(title)}</div>${more.map((x) => `<div class="muted">${escPv(x)}</div>`).join('')}</div><span class="chev">${icon('chevron')}</span></button></section>`;
+    <button class="icard" ${io.contactAttr(c)}><div class="body"><div class="title">${escPv(title)}</div>${more.map((x) => `<div class="muted">${escPv(x)}</div>`).join('')}</div><span class="chev">${icon('chevron')}</span></button></section>`;
 }
 
 // ---------- everything linked to them (People P2, Jen, Dec 4) ----------
