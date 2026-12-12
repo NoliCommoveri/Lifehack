@@ -623,3 +623,67 @@ button.flrow { cursor: pointer; }
 .qbig { font-size: var(--text-xxl); font-weight: 700; line-height: 1.05; margin: 0; }
 .qmiss { margin: 0; padding-left: 1.2rem; }
 .qmiss li { margin-bottom: 0.5rem; }
+
+/* Bible study Q3: printed quizzes (Print my quizzes, a quiz on paper and its answer key). On the
+   screen a card like the booklet; printed black on white with the one accent colour, a question
+   never split across pages, each whole quiz on a new page, and "Page 1 of 3". Plain blocks, not a
+   grid: Chrome leaves a blank page between quizzes when the page is a grid. */
+.qprint { display: block; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+.qprint > * + * { margin-top: 0.5rem; }
+.qprint .small { font-size: 0.85em; color: var(--muted); }
+.qpcover { display: grid; gap: 0.35rem; padding-bottom: 0.7rem; border-bottom: 3px solid var(--accent); }
+.qpcover h2 { margin: 0; font-size: 1.6rem; }
+.qpcover.key h2 { color: var(--accent-deep); }
+.qprint .bkstats { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin: 0.3rem 0; }
+.qpsec h3, .qpquiz h3 { margin: 0; font-size: 1.2rem; }
+.qpsec > h3 { padding: 0.3rem 0.6rem; background: var(--accent-soft); border-left: 6px solid var(--accent); border-radius: var(--radius-sm); margin-bottom: 0.5rem; }
+.qpsec h4 { margin: 1rem 0 0.4rem; font-size: 1.05rem; }
+.qptab { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.qptab th { text-align: left; font-size: 0.8em; color: var(--muted); border-bottom: 2px solid var(--accent); padding: 0.3rem 0.3rem; vertical-align: bottom; line-height: 1.15; }
+.qptab td { border-bottom: 1px solid var(--line-strong); padding: 0.35rem 0.3rem; vertical-align: top; line-height: 1.25; }
+.qptab tr { break-inside: avoid; page-break-inside: avoid; }
+.qptab .n { text-align: center; white-space: nowrap; }
+.qpnote { margin: 0.6rem 0 0; }
+.qpquiz { display: block; }
+.qpquiz > * + * { margin-top: 0.4rem; }
+.qpquiz + .qpquiz { margin-top: 1.4rem; }
+.qphead { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding-bottom: 0.5rem; border-bottom: 3px solid var(--accent); }
+.qpscore { font-size: 1.6rem; font-weight: 700; color: var(--accent-deep); white-space: nowrap; }
+.qpstages { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; font-size: 0.9em; }
+.qpq { break-inside: avoid; page-break-inside: avoid; display: grid; gap: 0.2rem; padding: 0.45rem 0 0.5rem; border-bottom: 1px solid var(--line-strong); }
+.qpqh { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.qprint .qstage { font-size: 0.8em; padding: 0.1rem 0.55rem; }
+.qpmark { margin-left: auto; font-weight: 700; font-size: 0.9em; }
+.qpmark.ok { color: var(--accent-deep); } .qpmark.half { color: var(--amber); } .qpmark.no { color: var(--warn-ink); }
+.qpqq { margin: 0; font-weight: 700; font-size: 1.05em; line-height: 1.3; }
+.qpref { font-style: italic; }
+.qpopts { list-style: none; margin: 0.1rem 0 0; padding: 0; display: grid; gap: 0.1rem; }
+.qpopts li { display: flex; gap: 0.55rem; align-items: baseline; padding: 0.05rem 0.4rem; border-radius: 0.35rem; line-height: 1.3; }
+.qpopts li.ok { background: var(--tint-green); font-weight: 700; }
+.qpopts li.on:not(.ok) { background: var(--warn-bg); color: var(--warn-ink); }
+.qpl { font-weight: 700; width: 1.1rem; flex: none; }
+.qpt { flex: 1; }
+.qptag { white-space: nowrap; font-size: 0.85em; font-weight: 700; }
+.qpwhy { font-size: 0.92em; line-height: 1.3; }
+.qpopts.blank { gap: 0.25rem; } .qpopts.blank li { align-items: center; padding: 0.15rem 0; }
+.qpbox { display: inline-block; width: 0.95rem; height: 0.95rem; border: 1.6px solid var(--ink); flex: none; vertical-align: -0.15rem; }
+.qpbox.ci { border-radius: 50%; } .qpbox.sq { border-radius: 2px; }
+.qpline { display: flex; align-items: flex-end; gap: 0.5rem; margin: 0.4rem 0 0.2rem; }
+.qpline i { flex: 1; border-bottom: 1.5px solid var(--ink); height: 1.1rem; } .qpline i.short { flex: 0 0 3rem; }
+.qphow { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; font-size: 0.92em; padding: 0.35rem 0.6rem; background: var(--accent-soft); border-radius: 0.4rem; }
+.qpk { display: grid; grid-template-columns: 2rem 1fr; gap: 0.2rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line-strong); break-inside: avoid; page-break-inside: avoid; }
+.qpkn, .qpka { font-weight: 700; font-size: 1.05em; } .qpka strong { color: var(--accent-deep); }
+/* Enter my answers: a row per question, its letters to tap. */
+.qerow { display: grid; gap: 0.4rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+.qelets { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.qelets .chip { min-width: var(--tap); justify-content: center; font-weight: 700; }
+@page qprint { size: letter; margin: 0.6in 0.6in 0.7in; @bottom-center { content: "Page " counter(page) " of " counter(pages); font-family: "Atkinson Hyperlegible", system-ui, sans-serif; font-size: 9pt; color: #555; } }
+@media print {
+  .qprint { page: qprint; border: 0; padding: 0; background: #fff; color: #000; font-size: 12pt; --muted: #444; --ink: #000; --line: #999; --line-strong: #bbb; --accent: #1F6F6B; --accent-soft: #EEF5F4; --accent-deep: #174F4C;
+    --tint-green: #E3F0E1; --tint-purple: #EFE6F5; --tint-yellow: #FBF1D9; --tint-teal: #E1F0EF; --tint-sun: #FDF1E4; --warn-bg: #FDF1E4; --warn-ink: #7A3E0C; --amber: #8A5A0C; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .qpquiz + .qpquiz { margin-top: 0; break-before: page; page-break-before: always; }
+  .qpsec h3, .qpsec h4 { break-after: avoid; page-break-after: avoid; }
+  body:has(.qprint) .screen { padding: 0; }
+  body:has(.qprint) .demo { display: none; }
+  body:has(.qprint), body:has(.qprint) .app { background: #fff; box-shadow: none; }
+}

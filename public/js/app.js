@@ -91,7 +91,13 @@ root.addEventListener('click', async (e) => {
       if (['reading', 'healthSetup', 'medEdit'].includes(st.screen)) { st.mdraft = null; st.gdraft = null; st.pad = ''; }
       return set({ screen: b.dataset.to, pin: '', msg: '', msgOk: false });
     }
-    if (act === 'print') return window.print();
+    if (act === 'print') {
+      // A printout can name the PDF it saves as ("Esther, class 2 quiz", "… answer key", Q3): the
+      // page's title while printing, then back.
+      const name = document.querySelector('[data-pdf]')?.dataset.pdf, was = document.title;
+      if (name) { document.title = name; window.addEventListener('afterprint', () => { document.title = was; }, { once: true }); }
+      return window.print();
+    }
     if (act === 'noop') return;
     if (act === 'soon') return toast(`${b.dataset.what} comes in a later update.`);
     if (edits.has(act) && !canEdit()) return toast(VIEW_ONLY);

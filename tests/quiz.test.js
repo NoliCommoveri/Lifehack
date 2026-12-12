@@ -443,3 +443,177 @@ test('a phone that\'s only looking can\'t start a refresher review', () => {
   assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /qzReview/);
   assert.ok(qv.quizEditTaps.includes('qzrStart') && qv.quizEditTaps.includes('qzCourse'));
 });
+
+// ---------- Q3: printing and quizzes on paper ----------
+// A finished quiz record, answered as the plan says ('r' right, 'w' wrong, 'h' half on a choose-all).
+function taken(data, day, plan, started) {
+  const items = data.items.map((it, i) => {
+    const p = plan[i % plan.length], w = it.o.findIndex((_, k) => !it.a.includes(k));
+    const picked = p === 'r' ? [...it.a] : p === 'h' && it.a.length > 1 ? [it.a[0]] : [w];
+    return { ...it, picked, score: qz.scoreOf(it, picked) };
+  });
+  return { ...data, items, started, finished: day, score: qz.total(items), of: items.length };
+}
+
+test('the print list: chosen courses and days, newest first; a refresher is in when any of its courses is', () => {
+  const rand = seeded();
+  const a = { id: 'a', data: taken(qz.newCheck(QUIZ_ESTHER, 1, [], 1, rand), '2026-11-24', ['r'], 1) };
+  const b = { id: 'b', data: taken(qz.newCheck(QUIZ_ESTHER, 1, [], 2, rand), '2026-12-03', ['r', 'w'], 2) };
+  const ruth = { id: 'c', data: { kind: 'class', course: 'ruth', title: 'Ruth', classes: [1], items: [], started: 3, finished: '2026-12-05', score: 5, of: 10 } };
+  const mix = { id: 'd', data: { kind: 'review', covers: [{ course: 'ruth', title: 'Ruth', classes: [1] }, { course: 'esther', title: 'Esther', classes: [1] }], items: [], started: 4, finished: '2026-12-06', score: 8, of: 10 } };
+  const open = { id: 'e', data: { kind: 'class', course: 'esther', title: 'Esther', classes: [2], items: [{}], started: 5, finished: null } };
+  const all = [a, b, ruth, mix, open];
+  assert.deepEqual(qz.printList(all).map((r) => r.id), ['d', 'c', 'b', 'a']);
+  assert.deepEqual(qz.printList(all, { courses: ['esther'] }).map((r) => r.id), ['d', 'b', 'a']);
+  assert.deepEqual(qz.printList(all, { courses: ['ruth'], from: '2026-12-06' }).map((r) => r.id), ['d']);
+  assert.deepEqual(qz.printList(all, { to: '2026-12-03' }).map((r) => r.id), ['b', 'a']);
+  assert.deepEqual(qz.printCourses(all), [{ id: 'esther', title: 'Esther' }, { id: 'ruth', title: 'Ruth' }]);
+  // Each quiz over time: Esther class 1 twice (first 11/24, latest 12/03), the others once.
+  const ot = qz.overTime(qz.printList(all));
+  assert.equal(ot[0].name, 'Esther, class 1'); assert.equal(ot[0].times, 2);
+  assert.equal(ot[0].first.finished, '2026-11-24'); assert.equal(ot[0].latest.finished, '2026-12-03');
+  assert.equal(ot.length, 3); assert.equal(ot[1].latest, null);
+});
+
+test('a paper quiz: its questions count as seen once printed; entering answers scores it (½, unanswered 0) on the day she did it', () => {
+  const p = { id: 'p', data: qz.newPaper(qz.newCheck(QUIZ_ESTHER, 1, [], 100, seeded()), T) };
+  assert.deepEqual(p.data.paper, { printed: T });
+  assert.equal(p.data.finished, null);
+  // The next check asks others first, even with no answers entered.
+  const next = qz.newCheck(QUIZ_ESTHER, 1, [p], 200, seeded(3));
+  assert.equal(next.items.filter((it) => p.data.items.some((x) => x.id === it.id)).length, 0);
+  let d = p.data;
+  const multi = d.items.findIndex((it) => it.a.length > 1), one = d.items.findIndex((it) => it.a.length === 1);
+  d = qz.enterPick(d, one, [...d.items[one].a]);
+  d = qz.enterPick(d, multi, [d.items[multi].a[0]]);
+  assert.equal(d.items[one].score, 1); assert.equal(d.items[multi].score, 0.5);
+  d = qz.enterPick(d, one, []);
+  assert.equal(d.items[one].picked, null);
+  d = qz.enterDone(qz.enterPick(d, one, [...d.items[one].a]), '2026-12-11');
+  assert.equal(d.finished, '2026-12-11'); assert.equal(d.score, 1.5); assert.equal(d.of, 10);
+  assert.ok(qz.isPaper(d));
+  assert.equal(qz.quizLetters([0, 2]), 'A, C');
+});
+
+test('Do it on paper: the offer, the class row and Pick classes; Print the quiz and the key; Enter my answers; Throw it away', async () => {
+  const io = makeIo({ study: [esther1] });
+  io.st.screen = 'studyFiCourse';
+  assert.match(qv.quizOfferHtml({ qOffer: { course: 'esther', title: 'Esther', n: 1, screen: 'x', at: Date.now() }, screen: 'x' }, true), /Start it<\/button><button class="btn2" data-act="qzPaper" data-c="esther" data-n="1">Do it on paper/);
+  assert.match(qv.classCheckHtml([], { course: 'esther', n: 1 }, true), /data-act="qzPaper" data-c="esther" data-n="1">[\s\S]*Do it on paper/);
+  await tap(io, 'qzPaper', { c: 'esther', n: '1' });
+  assert.equal(io.st.screen, 'studyQuizPaper');
+  const r = io.quiz[0];
+  assert.deepEqual(r.data.paper, { printed: T });
+  let html = qv.quizPaperHtml(qv.quizCx(io), io.st);
+  assert.match(html, /Esther, class 1 · Knowledge check/);
+  assert.match(html, /10 questions · printed 12\/12\/2026/);
+  assert.match(html, /Print the quiz/); assert.match(html, /Print the answer key/);
+  // The blank quiz: no answers anywhere; circles and boxes; named for its PDF.
+  await tap(io, 'qzPaperShow', { w: 'quiz' });
+  assert.equal(io.st.screen, 'studyQuizPaperOut'); assert.equal(qv.quizPaperOutTitle(io.st), 'The quiz');
+  html = qv.quizPaperOutHtml(qv.quizCx(io), io.st);
+  assert.match(html, /data-pdf="Esther, class 1 quiz"/);
+  assert.match(html, /Day I did it:/); assert.match(html, /of 10<\/span>/);
+  assert.doesNotMatch(html, /Why:|Your answer|Right answer|qpopts"/);
+  for (const it of r.data.items) assert.ok(html.includes(it.ref.replace(/&/g, '&amp;')));
+  assert.equal((html.match(/qpbox sq/g) || []).length - 1, r.data.items.filter((it) => it.a.length > 1).reduce((a, it) => a + it.o.length, 0));
+  assert.match(html, /The answers are on a separate printout/);
+  // The key: each number's letters match the shuffled choices she printed.
+  await tap(io, 'qzPaperShow', { w: 'key' });
+  html = qv.quizPaperOutHtml(qv.quizCx(io), io.st);
+  assert.match(html, /data-pdf="Esther, class 1 answer key"/);
+  assert.match(html, /For the quiz printed 12\/12\/2026 · 10 questions/);
+  r.data.items.forEach((it, i) => assert.ok(html.includes(`<div class="qpkn">${i + 1}.</div><div><div class="qpka"><strong>${qz.quizLetters(it.a)}</strong>`), `question ${i + 1}`));
+  // Waiting under Pick up, with Print again and Enter my answers; the class row too.
+  io.st.screen = 'studyQuizzes';
+  html = qv.quizzesHtml(qv.quizCx(io), {});
+  assert.match(html, /On paper: Esther, class 1 · Knowledge check/);
+  assert.match(html, /Printed 12\/12\/2026 · 10 questions/);
+  assert.match(html, /Print again[\s\S]*Enter my answers[\s\S]*Throw it away/);
+  assert.doesNotMatch(html, /Keep going/);
+  assert.match(qv.classCheckHtml(io.quiz, { course: 'esther', n: 1 }, true), /On paper · printed 12\/12\/2026[\s\S]*Enter my answers/);
+  // Enter my answers: the letters, saved as she taps; See my score opens the results.
+  await tap(io, 'qzEnter', { id: r.id });
+  assert.equal(io.st.screen, 'studyQuizEnter');
+  html = qv.quizEnterHtml(qv.quizCx(io), io.st);
+  assert.match(html, /When did you do it\?/); assert.match(html, /data-act="qzeDone" disabled/);
+  assert.match(html, /0 of 10 entered/);
+  const it0 = r.data.items[0];
+  await tap(io, 'qzeLetter', { i: '0', k: String(it0.a[0]) });
+  assert.deepEqual(io.quiz[0].data.items[0].picked, [it0.a[0]]);
+  if (it0.a.length === 1) { await tap(io, 'qzeLetter', { i: '0', k: String(it0.a[0]) }); assert.equal(io.quiz[0].data.items[0].picked, null); await tap(io, 'qzeLetter', { i: '0', k: String(it0.a[0]) }); }
+  assert.match(qv.quizEnterHtml(qv.quizCx(io), io.st), /1 of 10 entered/);
+  io.st.qze.day = '2026-12-11';
+  await tap(io, 'qzeDone');
+  assert.equal(io.st.screen, 'studyQuiz');
+  assert.equal(io.quiz[0].data.finished, '2026-12-11');
+  assert.match(qv.quizHtml(qv.quizCx(io), io.st), /of 10/);
+  assert.match(qv.quizRowsHtml(qz.finishedQuizzes(io.quiz)), /Knowledge check · 12\/11\/2026 · On paper/);
+  // Pick classes has it too, and a paper refresher opens its page.
+  io.st.qzr = { on: ['esther-1'], open: [], q: '', size: 10 };
+  assert.match(qv.quizPickHtml(qv.quizCx(io), io.st.qzr), /data-act="qzrPaper">[\s\S]*Do it on paper/);
+  await tap(io, 'qzrPaper');
+  assert.equal(io.st.screen, 'studyQuizPaper');
+  assert.equal(io.quiz.at(-1).data.kind, 'review'); assert.ok(qz.isPaper(io.quiz.at(-1).data));
+  await tap(io, 'qzDrop', { id: io.quiz.at(-1).id });
+  assert.equal(io.quiz.length, 1); assert.match(io.undos.at(-1)[0], /Threw away/);
+  assert.ok(['qzPaper', 'qzrPaper', 'qzEnter', 'qzeLetter', 'qzeDone'].every((t) => qv.quizEditTaps.includes(t)));
+  assert.ok(!qv.quizEditTaps.includes('qzPrint') && !qv.quizEditTaps.includes('qzPaperOpen'), 'printing works on a phone that is only looking');
+});
+
+test('Print my quizzes: scores only and whole quizzes, by course and day; Print this quiz', async () => {
+  const rand = seeded();
+  const a = taken(qz.newCheck(QUIZ_ESTHER, 1, [], 1, rand), '2026-11-24', ['r', 'w'], 1);
+  const b = { ...taken(qz.newCheck(QUIZ_ESTHER, 1, [], 2, rand), '2026-12-03', ['r', 'h'], 2), paper: { printed: '2026-12-02' } };
+  const io = makeIo({ quizzes: [{ id: 'a', data: a }, { id: 'b', data: b }] });
+  io.st.screen = 'studyQuizzes';
+  assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /data-act="qzPrint">[\s\S]*Print<\/button>/);
+  assert.doesNotMatch(qv.quizzesHtml({ ...qv.quizCx(io), quizzes: [] }, {}), /qzPrint/);
+  await tap(io, 'qzPrint');
+  assert.equal(io.st.screen, 'studyQuizPrint');
+  let html = qv.quizPrintHtml(qv.quizCx(io), io.st.qpr);
+  assert.match(html, /What would you like to print\?/);
+  assert.match(html, /data-w="scores" aria-pressed="true"/);
+  assert.match(html, /2 quizzes/);
+  assert.doesNotMatch(html, /Which courses\?/, 'one course: nothing to choose');
+  qv.quizInput({ target: { id: 'qpFrom', value: '2026-12-01' } }, io);
+  assert.equal(qv.quizPrintHtml(qv.quizCx(io), io.st.qpr).match(/id="qpCount">([^<]*)/)[1], '1 quiz');
+  io.st.qpr.from = '';
+  await tap(io, 'qpShow');
+  assert.equal(io.st.screen, 'studyQuizPrintout');
+  html = qv.quizPrintoutHtml(qv.quizCx(io), io.st.qpr);
+  assert.match(html, /data-act="print"/); assert.match(html, /Change what’s printed/);
+  assert.match(html, /Scores only · All courses · 11\/24\/2026 to 12\/03\/2026/);
+  assert.match(html, /Printed 12\/12\/2026 · From Lifehack/);
+  assert.match(html, /<h3>Esther<\/h3>/);
+  assert.match(html, /Knowledge check · On paper/);
+  assert.match(html, /Each quiz over time/);
+  assert.match(html, /count half when some/);
+  // Whole quizzes: each with its score, every question, her answers and the why.
+  await tap(io, 'qpWhat', { w: 'whole' });
+  html = qv.quizPrintoutHtml(qv.quizCx(io), io.st.qpr);
+  assert.equal((html.match(/class="qpquiz"/g) || []).length, 2);
+  assert.equal((html.match(/class="qpq"/g) || []).length, 20);
+  assert.match(html, /✓ Your answer/); assert.match(html, /✗ Your answer|✓ Right answer/);
+  assert.match(html, /½ Half/);
+  assert.match(html, /Why:/);
+  // Print this quiz, from one quiz's page.
+  io.st.qzp = { id: 'a', back: 'studyQuizzes' }; io.st.screen = 'studyQuizPast';
+  assert.match(qv.quizPastHtml(qv.quizCx(io), io.st), /data-act="qzPrintOne" data-id="a"/);
+  await tap(io, 'qzPrintOne', { id: 'a' });
+  html = qv.quizPrintoutHtml(qv.quizCx(io), io.st.qpr);
+  assert.equal((html.match(/class="qpquiz"/g) || []).length, 1);
+  assert.match(html, /Whole quizzes · Esther, class 1 · 11\/24\/2026/);
+  assert.doesNotMatch(html, /Change what’s printed/);
+  // Print again starts from the chooser, not the one quiz.
+  await tap(io, 'qzPrint');
+  assert.equal(io.st.qpr.one, undefined);
+});
+
+test('a paper quiz entered on two phones keeps both answers', () => {
+  const base = qz.newPaper(qz.newCheck(QUIZ_ESTHER, 1, [], 1, seeded()), T);
+  const one = qz.enterPick(base, 0, [...base.items[0].a]), two = qz.enterPick(base, 1, [...base.items[1].a]);
+  const m = merge3(base, one, two);
+  assert.ok(m.items[0].picked && m.items[1].picked);
+  assert.deepEqual(m.paper, { printed: T });
+});
