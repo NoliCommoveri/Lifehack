@@ -778,12 +778,14 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await ctx.close();
     await goWork('settings');
   }
-  // ---- Quizzes (Q2): the Quizzes page with Refresher review, Pick classes, and a refresher's
-  // title. The app gets the prototype's Esther class 1 (st7). The questions themselves are shuffled
+  // ---- Quizzes (Q2): the Quizzes page with Esther's course quiz and Refresher review, Pick classes,
+  // the Esther course page with its Course quizzes card, and a refresher's title. The app gets the
+  // prototype's four Esther classes (st7 to st10). The questions themselves are shuffled
   // differently on each side, so a quiz under way is compared by its title only. ----
   await app.evaluate(async () => {
     const store = await import('/js/core/store.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
-    await store.put('study', { kind: 'fi', status: 'done', course: 'Esther', session: 1, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [1, 2] }], note: '', fi: { course: 'esther', n: 1 } }, { id: 'st7' });
+    for (const [n, chapters, v] of [[1, [1, 2], 'Esther 1–2'], [2, [3, 4, 5], 'Esther 3–5'], [3, [6, 7, 8], 'Esther 6–8'], [4, [9, 10], 'Esther 9–10']])
+      await store.put('study', { kind: 'fi', status: 'done', course: 'Esther', session: n, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters }], note: '', fi: { course: 'esther', n, v }, at: 4 + n }, { id: 'st' + (6 + n) });
     await s.loadStudy(); ui.render();
   });
   await goWork('studyQuizzes'); await check('Quizzes: Ready for you and Refresher review', { shot: 'qz-quizzes' });
@@ -794,6 +796,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   if (want('Quizzes')) { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Refresher review' && q.title === 'Refresher review';
     console.log(ok ? '✓ Quizzes: a refresher review under way (title)' : `✗ refresher title: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   await goWork('studyQuizzes'); await check('Quizzes: Pick up where you left off, the refresher');
+  await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await tap('[data-act="fiCourse"][data-id="esther"]'); await check('Quizzes: Esther\'s course page with Course quizzes', { shot: 'qz-course' });
   await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });

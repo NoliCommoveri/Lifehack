@@ -211,11 +211,15 @@ const st = {
     { id: 'st6', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 5, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-26', passages: [{ book: 'Exodus', chapters: [10, 11], parts: [{ ch: 9, from: 19, to: 35 }, { ch: 12, from: 1, to: 5 }] }], note: '', fi: { course: 'exodus', n: 5, v: 'Exodus 9:19–12:5' }, at: 4 } },
     // Q1: an Esther class picked from FI's list, with knowledge-check questions.
     { id: 'st7', data: { kind: 'fi', status: 'done', course: 'Esther', session: 1, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [1, 2] }], note: '', fi: { course: 'esther', n: 1, v: 'Esther 1–2' }, at: 5 } },
+    // Q2: the rest of Esther, watched the same day, so Esther's course quiz is open (Jen's transcripts, Dec 12).
+    { id: 'st8', data: { kind: 'fi', status: 'done', course: 'Esther', session: 2, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [3, 4, 5] }], note: '', fi: { course: 'esther', n: 2, v: 'Esther 3–5' }, at: 6 } },
+    { id: 'st9', data: { kind: 'fi', status: 'done', course: 'Esther', session: 3, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [6, 7, 8] }], note: '', fi: { course: 'esther', n: 3, v: 'Esther 6–8' }, at: 7 } },
+    { id: 'st10', data: { kind: 'fi', status: 'done', course: 'Esther', session: 4, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [9, 10] }], note: '', fi: { course: 'esther', n: 4, v: 'Esther 9–10' }, at: 8 } },
     // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
     { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
     { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
-  // Q1: her knowledge checks. Esther class 1 is watched and has questions, so it's Ready for you.
+  // Q1 and Q2: her quizzes. Esther's four classes are watched and have questions, so their knowledge checks and the course quiz are Ready for you.
   quizzes: [], qz: null, qzp: null, qzv: {}, qOffer: null, qzr: null,
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},

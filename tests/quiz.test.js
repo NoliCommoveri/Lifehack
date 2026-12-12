@@ -46,7 +46,7 @@ test('Esther class 1: about 27 questions over the four stages, 4 representative,
   assert.equal(qs.filter((q) => q.rep).length, 4);
   assert.equal(qs.filter((q) => q.a.length > 1).length, 9);
   assert.equal(new Set(qs.map((q) => q.id)).size, qs.length);
-  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1] }]);
+  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4] }]);
   // Jen, Dec 12: it's Dr. Levy.
   assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
 });
@@ -95,7 +95,7 @@ test('scoring: exact = 1; a choose-all with some right and none wrong = ½; anyt
 test('which class an entry is: picked from FI\'s list, or typed with the course title and session', () => {
   assert.deepEqual(qz.quizClassOf(esther1.data, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
   assert.deepEqual(qz.quizClassOf({ kind: 'fi', course: ' esther ', session: '1' }, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
-  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, QUIZ_INDEX), null); // no questions yet
+  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, [{ ...QUIZ_INDEX[0], classes: [1] }]), null); // no questions yet
   assert.equal(qz.quizClassOf({ kind: 'sermon', title: 'Esther', session: 1 }, QUIZ_INDEX), null);
 });
 
@@ -379,10 +379,27 @@ test('a course part whose classes lack questions says which', () => withEsther(a
   assert.doesNotMatch(qv.courseQuizzesHtml({ ...qv.quizCx(io), canEdit: false }, 'esther'), /data-act/);
 }));
 
-test('with only Esther class 1 questioned, no course quiz shows anywhere', () => {
+test('with only Esther class 1 questioned, no course quiz shows anywhere', () => withEsther(async () => {
+  QUIZ_INDEX[0].classes = [1];
   const io = makeIo({ study: estherAll(4) });
   assert.equal(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), '');
   assert.doesNotMatch(qv.quizzesHtml(qv.quizCx(io), {}), /Course quiz/);
+}));
+
+test('Esther classes 2 to 4 (Jen\'s transcripts, Dec 12): about 27 questions each over the four stages, 4 representative', () => {
+  for (const n of [2, 3, 4]) {
+    const qs = QUIZ_ESTHER.classes[n].qs;
+    assert.ok(qs.length >= 25 && qs.length <= 30, `class ${n}`);
+    assert.ok([1, 2, 3, 4].every((s) => qs.filter((q) => q.s === s).length >= 6), `class ${n}`);
+    assert.equal(qs.filter((q) => q.rep).length, 4);
+    assert.ok(qs.filter((q) => q.a.length > 1).length >= 6, `class ${n} has choose-all questions`);
+    assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
+  }
+  // Watching all four now opens Esther's course quiz: 10 questions, 2 or 3 from each class.
+  const d = qz.newCourseQuiz(QUIZ_ESTHER, 4, 0, [], 1, seeded());
+  assert.equal(d.items.length, 10);
+  for (const n of [1, 2, 3, 4]) assert.ok(d.items.filter((it) => it.id.startsWith(`esther-${n}-`)).length >= 2);
+  assert.equal(qz.courseParts(estherAll(4), QUIZ_INDEX)[0].open, true);
 });
 
 test('Refresher review: Pick classes, Whole course, how many, Start; Take it again keeps the classes', () => withEsther(async (bank) => {
