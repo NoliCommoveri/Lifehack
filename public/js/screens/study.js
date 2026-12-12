@@ -10,7 +10,7 @@ import * as bible from '../core/bible.js';
 import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
 import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
-import { quizzesHtml, quizHtml, quizPastHtml, quizPickHtml, quizTitle, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps } from './quizview.js';
+import { quizzesHtml, quizHtml, quizPastHtml, quizPickHtml, quizTitle, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps, quizPrintHtml, quizPrintoutHtml, quizPaperHtml, quizPaperOutHtml, quizPaperOutTitle, quizEnterHtml } from './quizview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
@@ -90,6 +90,12 @@ export const section = {
     studyQuizPast: { tab: 'more', draw: () => draw(quizTitle(st.quizzes || [], st.qzp?.id), quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes') },
     // Pick classes for a refresher review (Q2).
     studyQuizPick: { tab: 'more', draw: () => (st.qzr ? draw('Pick classes', quizPickHtml(quizCx(studyIo), st.qzr), 'studyQuizzes') : draw('Quizzes', quizzesHtml(quizCx(studyIo), st.qzv ||= {}), 'bible')) },
+    // Print my quizzes, a quiz on paper and its answer key, and Enter my answers (Q3).
+    studyQuizPrint: { tab: 'more', draw: () => draw('Print my quizzes', quizPrintHtml(quizCx(studyIo), st.qpr ||= { what: 'scores', courses: [], from: '', to: '' }), 'studyQuizzes') },
+    studyQuizPrintout: { tab: 'more', draw: () => draw('My Quizzes', quizPrintoutHtml(quizCx(studyIo), st.qpr ||= { what: 'scores', courses: [], from: '', to: '' }), st.qpr.one ? 'studyQuizPast' : 'studyQuizPrint') },
+    studyQuizPaper: { tab: 'more', draw: () => draw('On paper', quizPaperHtml(quizCx(studyIo), st), st.qpp?.back || 'studyQuizzes') },
+    studyQuizPaperOut: { tab: 'more', draw: () => draw(quizPaperOutTitle(st), quizPaperOutHtml(quizCx(studyIo), st), 'studyQuizPaper') },
+    studyQuizEnter: { tab: 'more', draw: () => draw('Enter my answers', quizEnterHtml(quizCx(studyIo), st), st.qze?.back || 'studyQuizzes') },
   },
   // Every tap goes to the shared handler.
   taps: { ...Object.fromEntries(studyTapNames.map((name) => [name, (b) => studyAct(name, b.dataset, studyIo)])), ...Object.fromEntries(quizTapNames.map((name) => [name, (b) => quizAct(name, b.dataset, studyIo)])) },

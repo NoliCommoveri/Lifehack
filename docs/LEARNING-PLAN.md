@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0) and Q2 (version 0.65.0)**; see "Q1 as built" and "Q2 as built" after the sessions table. Q3 is next, with doing a quiz on paper (Jen, Dec 12) added to it; its build plan, with pictures of the printed pages, is "Q3 build plan" after "Doing a quiz on paper".
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0), Q2 (version 0.65.0) and Q3 (version 0.66.0)**; see "Q1 as built", "Q2 as built" and "Q3 as built" after the sessions table. L1 is next.
 
 ## What she'll be able to do
 
@@ -303,7 +303,7 @@ Jen asked for an offline choice: print a blank quiz and its answer key as **sepa
 1. ~~Kept or print only.~~ The paper quiz is kept in the app, so she can **Enter my answers** for a score later (optional).
 2. ~~What the key gives.~~ The answer key gives the right letters, **the answer in words and the why**.
 
-### Q3 build plan (Dec 12, waiting on Jen's go-ahead)
+### Q3 build plan (Dec 12; Jen: "Use your recs and build")
 
 **What Mom gets:** **Print** on the Quizzes page (scores only, or whole quizzes, by course and dates), and **Do it on paper**: a blank quiz and its answer key printed separately, then her answers entered later for a score if she likes. Version 0.66.0. Section 3's Print and "Doing a quiz on paper" above are the spec; this is how it's built, and what Jen is asked first (at the end).
 
@@ -329,7 +329,7 @@ Every page: black on white with the app's teal, Atkinson Hyperlegible at 12 pt, 
 **Order of work (prototype first, rule 3):**
 
 1. **The rules, in `core/quiz.js`** (plain, shared, tested first):
-   - `printList(quizzes, { courses, from, to })`: her finished quizzes in the chosen courses and dates, oldest first for the printout. A refresher that mixes courses is in when any of its courses is picked.
+   - `printList(quizzes, { courses, from, to })`: her finished quizzes in the chosen courses and dates, newest first. A refresher that mixes courses is in when any of its courses is picked.
    - `overTime(list)`: a line per quiz (each class's knowledge check, each course part, each refresher by its classes): times taken, the first score and date, the latest score and date.
    - `newPaper(quiz)`: the same questions a quiz would ask (knowledge check, course quiz or refresher), kept with `paper: { printed: 'YYYY-MM-DD' }` and no answers yet. `lastSeen` counts a paper quiz's questions as seen from the day it was printed (question 4), so the next quiz asks others.
    - `enterAnswers(quiz, picks, day)`: scores each question with `scoreOf` (½ as always), sets `finished` to the day she did it, and keeps `paper`, so My quizzes says "On paper".
@@ -357,14 +357,27 @@ Every page: black on white with the app's teal, Atkinson Hyperlegible at 12 pt, 
 
 **Not in Q3:** printing a sermon's or class's history (L3), and review time on the printouts (L2).
 
-**Questions for Jen (Claude's recommendation first):**
+**Jen's answers (Dec 12: "Use your recs and build"):** all six recommendations, struck through below.
 
-1. **Scores only's summary:** a line for **each quiz** (Esther class 1's check, Esther's course quiz), with times, first and latest, as in the picture. *(Recommended: a 10-question check and a 30-question course quiz don't compare.)* Or: one line per course, as section 3 first said.
-2. **"Your answer"** on the printouts, since she prints them for herself. *(Recommended.)* Or: "Her answer", as the plan first said.
-3. **The verse on the paper quiz:** keep it under each question, so she can look it up in her Bible as she goes. *(Recommended: it's study, not a test.)* Or: leave the verses off the quiz and only on the answer key.
-4. **A printed quiz counts as seen**, so her next quiz asks different questions even if she never enters her answers. *(Recommended.)* Or: only once she enters them.
-5. **Ready for you** rows stay one tap, straight into the quiz; **Do it on paper** is on the offer, the class's row, the Course quizzes card and Pick classes. *(Recommended: no extra button on every row.)* Or: a **Do it on paper** button on each Ready for you row too.
-6. **Print this quiz** on one quiz from My quizzes, as well as Print on the Quizzes page. *(Recommended: one tap for a single quiz.)* Or: only through Print my quizzes.
+1. ~~Scores only's summary:~~ a line for **each quiz** (Esther class 1's check, Esther's course quiz), with times, first and latest, as in the picture. *(Recommended: a 10-question check and a 30-question course quiz don't compare.)* Or: one line per course, as section 3 first said.
+2. ~~"Your answer"~~ on the printouts, since she prints them for herself. *(Recommended.)* Or: "Her answer", as the plan first said.
+3. ~~The verse on the paper quiz:~~ keep it under each question, so she can look it up in her Bible as she goes. *(Recommended: it's study, not a test.)* Or: leave the verses off the quiz and only on the answer key.
+4. ~~A printed quiz counts as seen~~, so her next quiz asks different questions even if she never enters her answers. *(Recommended.)* Or: only once she enters them.
+5. ~~Ready for you~~ rows stay one tap, straight into the quiz; **Do it on paper** is on the offer, the class's row, the Course quizzes card and Pick classes. *(Recommended: no extra button on every row.)* Or: a **Do it on paper** button on each Ready for you row too.
+6. ~~Print this quiz~~ on one quiz from My quizzes, as well as Print on the Quizzes page. *(Recommended: one tap for a single quiz.)* Or: only through Print my quizzes.
+
+### Q3 as built (Dec 12, version 0.66.0)
+
+As the build plan above, with Jen's six answers, and these choices made while building (tell Claude to change any):
+
+- **Print my quizzes** lists her finished quizzes newest first, as My quizzes and the pictures (the plan's "oldest first" is dropped). **Which courses?** shows only once she has quizzes in more than one course. A line under the days says how many quizzes it will print ("6 quizzes").
+- **Scores only** has a section per course, then **Refresher reviews** (a refresher can mix courses), each with its table and **Each quiz over time**. The cover counts quizzes and courses.
+- **Do it on paper** is beside Start it in the note after saving a class (Start it · Do it on paper · Not now), under a class's **Knowledge check**, under each part's button on the **Course quizzes** card (one above the other, so the words fit a phone), and on **Pick classes** under **Start**. The note after the last class of a part (knowledge check and course quiz) doesn't get it, so it isn't five buttons; the course's card has it.
+- **On paper** (the page after it) has **Print the quiz**, **Print the answer key**, a note that entering answers is optional, and **Done** back to where she started. Each printout is its own page with **Print or save as PDF**; the PDF is named after the quiz ("Esther, class 2 quiz", "Esther, class 2 answer key").
+- A paper quiz waiting shows under **Pick up where you left off** and on its class's row or course card: "On paper · printed 12/12/2026" with **Print again** and **Enter my answers** (Pick up also has **Throw it away**, with Undo).
+- **Enter my answers:** **When did you do it?** (today to start), then each question's number, its first words and its letters (one for Choose one, tapping it again clears it; any number for Choose all), saved as she taps, "3 of 10 entered. Any you leave count 0." **See my score** (once one is entered) finishes it on that day and opens the usual results, then My quizzes says "On paper".
+- **Print**, **Print again** and **Print this quiz** work on a phone that's only looking; making a paper quiz and entering answers need a phone that can change things, as taking a quiz does.
+- The prototype starts with no quizzes, as before: take one there and Print shows it. The click-through compared all 19 Q3 screens between the prototype and the app with the same questions on both, and they matched.
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 

@@ -811,6 +811,26 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="qzDone"]'); await check('Quizzes: back on Esther\'s page, Last: score', { shot: 'qz-course-after' });
   await goWork('studyQuizzes'); await check('Quizzes: My quizzes with the course quiz');
   await tap('[data-act="qzOpen"]'); await check('Quizzes: the course quiz as she took it', { shot: 'qz-past' });
+  // ---- Print my quizzes and quizzes on paper (Q3): Print this quiz, the chooser, both printouts,
+  // Do it on paper from the course page, the blank quiz and its key, Pick up, Enter my answers. ----
+  await tap('[data-act="qzPrintOne"]'); await check('Quizzes: Print this quiz', { shot: 'qp-one' });
+  await goWork('studyQuizzes'); await tap('[data-act="qzPrint"]'); await check('Quizzes: Print my quizzes', { shot: 'qp-choose' });
+  await tap('[data-act="qpShow"]'); await check('Quizzes: the printout, scores only', { shot: 'qp-scores' });
+  await tap('[data-act="qpChange"]'); await tap('[data-act="qpWhat"][data-w="whole"]'); await check('Quizzes: Print my quizzes, whole quizzes');
+  await tap('[data-act="qpShow"]'); await check('Quizzes: the printout, whole quizzes', { shot: 'qp-whole' });
+  await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await tap('[data-act="fiCourse"][data-id="esther"]');
+  await both(async (p) => { await p.evaluate(() => { let n = 11; Math.random = () => ((n = (n * 16807) % 2147483647) / 2147483647); }); });
+  await tap('[data-act="qzPaper"][data-c="esther"][data-n="2"]'); await check('Quizzes: On paper', { shot: 'qp-paper' });
+  await tap('[data-act="qzPaperShow"][data-w="quiz"]'); await check('Quizzes: the paper quiz', { shot: 'qp-blank' });
+  await goWork('studyQuizPaper'); await tap('[data-act="qzPaperShow"][data-w="key"]'); await check('Quizzes: the answer key', { shot: 'qp-key' });
+  await goWork('studyQuizPaper'); await tap('[data-act="qzPaperDone"]'); await check('Quizzes: Esther\'s page with a paper quiz waiting');
+  await goWork('studyQuizzes'); await check('Quizzes: Pick up, on paper', { shot: 'qp-pickup' });
+  await tap('.card [data-act="qzEnter"]'); await check('Quizzes: Enter my answers', { shot: 'qp-enter' });
+  for (let i = 0; i < 10; i++) await tap(`[data-act="qzeLetter"][data-i="${i}"][data-k="${i % 3}"]`);
+  await check('Quizzes: Enter my answers, filled in');
+  await tap('[data-act="qzeDone"]'); await check('Quizzes: a paper quiz\'s score', { shot: 'qp-score' });
+  await tap('[data-act="qzDone"]'); await goWork('studyQuizzes'); await check('Quizzes: My quizzes with one on paper');
+  await tap('[data-act="qzReview"]'); await tap('[data-act="qzrAll"][data-c="esther"]'); await check('Quizzes: Pick classes with Do it on paper');
   await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });

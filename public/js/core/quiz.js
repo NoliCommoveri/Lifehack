@@ -11,6 +11,7 @@
 // A course quiz (Q2) is kind 'course' with the classes it asked about and part: { from, to, i, of }
 // (part i of a course split into 'of' parts). A refresher review is kind 'review' with
 // covers: [{ course, title, classes: [..] }] (it can mix courses) and size (10, 20 or 30).
+// A quiz done on paper (Q3) has paper: { printed: 'YYYY-MM-DD' }; its answers are entered later, if at all.
 // Each item is her own copy of the question, shuffled as she saw it, so an old quiz reads and
 // prints exactly as she took it even if the question is fixed later.
 
@@ -61,10 +62,11 @@ export const finishedQuizzes = (quizzes) => quizzes.filter(quizIsDone).sort((a, 
 export const readyChecks = (entries, quizzes, index) => finishedClasses(entries, index)
   .filter((k) => !classQuizzes(quizzes, k.course, k.n).length);
 
-// When she last saw each question (ms), from her quizzes.
+// When she last saw each question (ms), from her quizzes. A paper quiz's questions count as seen
+// once it's printed, whether or not she enters her answers (Jen, Dec 12, Q3).
 export function lastSeen(quizzes) {
   const m = {};
-  for (const r of quizzes) for (const it of r.data.items || []) if (it.picked && (m[it.id] || 0) < (r.data.started || 0)) m[it.id] = r.data.started || 0;
+  for (const r of quizzes) for (const it of r.data.items || []) if ((it.picked || r.data.paper) && (m[it.id] || 0) < (r.data.started || 0)) m[it.id] = r.data.started || 0;
   return m;
 }
 const shuffled = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -245,3 +247,45 @@ export function newReview(banks, picked, size, quizzes, now = Date.now(), rand =
   return { kind: 'review', covers, size, started: now, finished: null, score: null, of: null,
     items: pickReview(banks, covers.flatMap((c) => c.classes.map((n) => ({ course: c.course, n }))), size, lastSeen(quizzes), rand) };
 }
+
+// ---------- Printing and paper quizzes (Q3) ----------
+// Which courses a quiz is about (a refresher can be about several).
+export const quizCourses = (d) => (d.kind === 'review' ? (d.covers || []).map((c) => c.course) : [d.course]);
+export const isPaper = (d) => !!d?.paper;
+// Her finished quizzes in the chosen courses (none chosen: all) and days (either may be empty),
+// newest first, as My quizzes.
+export function printList(quizzes, { courses = [], from = '', to = '' } = {}) {
+  return finishedQuizzes(quizzes).filter((r) => (!courses.length || quizCourses(r.data).some((c) => courses.includes(c)))
+    && (!from || r.data.finished >= from) && (!to || r.data.finished <= to));
+}
+// The courses she has finished quizzes in: [{ id, title }] by title.
+export function printCourses(quizzes) {
+  const m = new Map();
+  for (const r of finishedQuizzes(quizzes)) {
+    if (r.data.kind === 'review') for (const c of r.data.covers || []) m.set(c.course, c.title);
+    else m.set(r.data.course, r.data.title);
+  }
+  return [...m].map(([id, title]) => ({ id, title })).sort((a, b) => a.title.localeCompare(b.title));
+}
+// Each quiz over time: a line per quiz (a class's check, a course part, a refresher of the same
+// classes), with times taken, the first and the latest, in the order she first took them (Jen, Dec 12).
+const quizSameKey = (d) => `${d.kind}|${d.kind === 'review' ? (d.covers || []).map((c) => `${c.course}:${c.classes.join(',')}`).join(';') : `${d.course}:${d.kind === 'course' ? d.part?.i || 0 : d.classes?.[0]}`}`;
+export function overTime(list) {
+  const m = new Map();
+  for (const r of [...list].sort((a, b) => a.data.finished.localeCompare(b.data.finished) || (a.data.started || 0) - (b.data.started || 0))) {
+    const k = quizSameKey(r.data);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return [...m.values()].map((g) => ({ name: quizName(g[0].data), kind: quizKind(g[0].data), times: g.length, first: g[0].data, latest: g.length > 1 ? g[g.length - 1].data : null }));
+}
+// A quiz to do on paper: the same questions it would ask, kept with the day it was printed.
+export const newPaper = (data, day) => ({ ...data, paper: { printed: day } });
+// Entering one answer from paper: picked is [] to clear it.
+export function enterPick(d, i, picked) {
+  return { ...d, items: d.items.map((it, k) => (k === i ? { ...it, picked: picked.length ? picked : null, score: picked.length ? scoreOf(it, picked) : null } : it)) };
+}
+// See my score: an unanswered one counts 0; finished on the day she did it.
+export const enterDone = (d, day) => ({ ...d, finished: day, score: total(d.items), of: d.items.length });
+// "A", "B, D".
+export const quizLetters = (ks) => ks.map((k) => 'ABCDEFGH'[k]).join(', ');
