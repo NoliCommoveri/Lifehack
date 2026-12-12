@@ -7,6 +7,7 @@
 // 'quiz' (one per knowledge check she starts; Bible study part 2, session Q1).
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
+import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
 import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 import { quizzesHtml, quizHtml, quizPastHtml, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps } from './quizview.js';
@@ -14,7 +15,7 @@ import { quizzesHtml, quizHtml, quizPastHtml, quizAct, quizCx, quizInput, quizTa
 export async function loadStudy() {
   st.bibleMarks = {};
   for (const r of await store.all('bible')) st.bibleMarks[r.data.book] = r.data;
-  st.study = await store.all('study');
+  st.study = await sd.fixTitles(await store.all('study'), 'study', store.put, canEdit());
   st.mySpeakers = Object.fromEntries((await store.all('speakers')).map((r) => [r.id, r.data]));
   st.myCongs = Object.fromEntries((await store.all('congs')).map((r) => [r.id, r.data]));
   st.quizzes = await store.all('quiz');

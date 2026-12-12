@@ -208,13 +208,13 @@ test('FI’s list: every class read with its verses; a class fills in the form',
   assert.equal(FI_COURSES.reduce((a, c) => a + c.classes.length, 0), 375);
   const ex = FI_COURSES.find((c) => c.id === 'exodus');
   assert.equal(sd.passagesText(ex.classes[4].passages), 'Exodus 9:19–12:6');
-  assert.equal(sd.speakerName(ex.instructor), 'Mr. Ralph Levy');
+  assert.equal(sd.speakerName(ex.instructor), 'Dr. Ralph Levy');
   const io = makeIo();
   await tap(io, 'sNew', { k: 'fi' });
   assert.match(sv.studyFormHtml(io.st.sForm, cx(io)), /Pick from FI’s list/);
   await tap(io, 'fiOpen', { from: 'form' });
   assert.equal(io.st.screen, 'studyFi');
-  assert.match(sv.fiListHtml(io.st.fiv, cx(io)), /Exodus<div class="muted small"[^>]*>Mr\. Ralph Levy · 0 of 19 watched/);
+  assert.match(sv.fiListHtml(io.st.fiv, cx(io)), /Exodus<div class="muted small"[^>]*>Dr\. Ralph Levy · 0 of 19 watched/);
   await tap(io, 'fiCourse', { id: 'exodus' });
   await tap(io, 'fiPick', { n: '5' });
   const f = io.st.sForm;
@@ -234,7 +234,7 @@ test('Plan the whole course: every class she hasn’t watched goes into My plan,
   assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course[\s\S]*Puts the 2 classes you haven’t watched or planned into My plan, in order/);
   await tap(io, 'fiPlanAll', { id: 'ruth' });
   assert.equal(io.st.screen, 'studyPlan');
-  assert.deepEqual(sd.plannedEntries(io.study).map((e) => [e.data.course, e.data.session, sd.speakerName(e.data.speaker)]), [['Ruth', 1, 'Mr. Ralph Levy'], ['Ruth', 3, 'Mr. Ralph Levy']]);
+  assert.deepEqual(sd.plannedEntries(io.study).map((e) => [e.data.course, e.data.session, sd.speakerName(e.data.speaker)]), [['Ruth', 1, 'Dr. Ralph Levy'], ['Ruth', 3, 'Dr. Ralph Levy']]);
   assert.match(sv.bibleBarHtml(cx(io)), /Next up: <strong>Ruth, session 1 of 3<\/strong> \(FI class\)/);
   // Planning it again adds nothing twice.
   assert.doesNotMatch(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course/);
@@ -257,7 +257,7 @@ test('a whole course on My plan folds into one strip that opens to its sessions'
   await tap(io, 'fiCourse', { id: 'exodus' });
   await tap(io, 'fiPlanAll', { id: 'exodus' });
   let h = sv.planHtml(io.st.sv, cx(io));
-  assert.match(h, /Next up: session 1[\s\S]*Exodus[\s\S]*19 classes planned · sessions 1 to 19 · Mr\. Ralph Levy/);
+  assert.match(h, /Next up: session 1[\s\S]*Exodus[\s\S]*19 classes planned · sessions 1 to 19 · Dr\. Ralph Levy/);
   assert.doesNotMatch(h, /data-act="sUp"/);
   await tap(io, 'planGroup', { id: sd.plannedEntries(io.study)[0].id });
   h = sv.planHtml(io.st.sv, cx(io));

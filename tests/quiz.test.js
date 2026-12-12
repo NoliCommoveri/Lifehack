@@ -199,3 +199,23 @@ test('the course page and the class\'s form show its knowledge check', () => {
   assert.match(form, /data-act="qzStart" data-c="esther" data-n="1"/);
   assert.match(sv.bibleHtml({}, cx), /Quizzes/);
 });
+
+test('Dr. Ralph Levy (Jen, Dec 12): the lists say Dr., and what she saved with Mr. is corrected', async () => {
+  const sd = await import('../public/js/core/study.js');
+  const { SPEAKERS } = await import('../public/js/core/cogwa.js');
+  const { FI_COURSES } = await import('../public/js/core/fi.js');
+  assert.equal(sd.speakerName(SPEAKERS.find((s) => s.id === 'cogwa-21768')), 'Dr. Ralph Levy');
+  assert.ok(FI_COURSES.filter((c) => c.instructor.id === 'cogwa-21768').every((c) => c.instructor.title === 'Dr.'));
+  const old = { id: 'e1', date: '', data: { kind: 'fi', speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' } } };
+  const mine = { id: 'e2', data: { kind: 'fi', speaker: { id: 'cogwa-21768', title: 'Rev.', first: 'Ralph', last: 'Levy' } } };
+  const other = { id: 'e3', data: { kind: 'sermon', speaker: { id: 'cogwa-1', title: 'Mr.', first: 'A', last: 'B' } } };
+  const saved = [];
+  await sd.fixTitles([old, mine, other], 'study', async (t, d, o) => saved.push([t, o.id, d.speaker.title]), true);
+  assert.deepEqual(saved, [['study', 'e1', 'Dr.']]);
+  assert.equal(old.data.speaker.title, 'Dr.');
+  assert.equal(mine.data.speaker.title, 'Rev.', 'a title she typed herself is left alone');
+  // A phone that's only looking shows it but doesn't save it.
+  const look = { id: 'e4', data: { speaker: { id: 'cogwa-21768', title: 'Mr.' } } }, none = [];
+  await sd.fixTitles([look], 'services', async () => none.push(1), false);
+  assert.equal(look.data.speaker.title, 'Dr.'); assert.equal(none.length, 0);
+});

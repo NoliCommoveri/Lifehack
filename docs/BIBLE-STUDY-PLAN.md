@@ -253,7 +253,7 @@ FI_COURSES = [{ id: 'exodus', title: 'Exodus', instructor: 'cogwa-…' | 'fi-dav
 ```
 
 - `sure: false` for the ranges marked "~" in the doc (worked out from the description, not given by FI). Background and topic classes have no passages.
-- The instructors are on the speaker list: Mr. David Johnson, Mr. Jim Franks and Mr. Richard Thompson were added Nov 30 (version 0.31.1, no congregation, role Minister) beside Mr. Ralph Levy, Mr. Ken Giese, Mr. Joel Meeker and Mr. Doug Johnson, who come from the directory.
+- The instructors are on the speaker list: Mr. David Johnson, Mr. Jim Franks and Mr. Richard Thompson were added Nov 30 (version 0.31.1, no congregation, role Minister) beside Dr. Ralph Levy (Dr., Jen, Dec 12), Mr. Ken Giese, Mr. Joel Meeker and Mr. Doug Johnson, who come from the directory.
 - About 60 KB, loaded only when she opens an FI class (the rest of the app doesn't wait for it), and kept offline like the rest of the app.
 - Still to add when Jen sends them: Pastoral Epistles, Fundamental Beliefs, Modern Church History, and the few checks listed at the end of the doc. Claude adds them by rebuilding `core/fi.js`; nothing for Jen to do but merge.
 

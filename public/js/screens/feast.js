@@ -12,6 +12,7 @@ import { canEdit, offerUndo, render, set, st, toast, today, withMenu, dayLabel, 
 import * as fcore from '../core/feast.js';
 import { hvIo } from './wellness.js';
 import { studyIo } from './study.js';
+import { fixTitles } from '../core/study.js';
 import { remindersChanged } from './settings.js';
 import { contactName } from './health.js';
 import { addTitheExpense, feastCatsOf, feastMoneyOf, removeTitheExpense, titheExpenseInfo } from './tithes.js';
@@ -28,6 +29,7 @@ import { feastAct, feastCountOn, feastEditTaps, feastHtml, feastInput, feastRows
 const TABLE_KEY = { feast_trips: 'feastTrips', feast_stays: 'feastStays', feast_places: 'feastPlaces', feast_friends: 'feastFriends', feast_shared: 'feastShared', feast_backs: 'feastBacks', feast_gifts: 'feastGifts', feast_plans: 'feastPlans', services: 'feastSvcs', feast_journal: 'feastJournal' };
 export async function loadFeast() {
   for (const [table, key] of Object.entries(TABLE_KEY)) st[key] = await store.all(table);
+  await fixTitles(st.feastSvcs || [], 'services', store.put, canEdit()); // Dr. Ralph Levy (Jen, Dec 12)
 }
 
 export const feastIo = {
