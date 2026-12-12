@@ -8809,7 +8809,9 @@ function watchSheetH(s, cx) {
   return `<section class="card note stack" role="dialog" aria-label="Where did I stop?"><strong>${title}</strong>${d.sittings?.length ? `<span class="muted small">${escH(sd.progressText(d))}</span>` : ''}
     <label class="stack"><span class="label">Where did you stop?</span><input class="input" data-wv="at" value="${escH(w.at)}" inputmode="text" autocomplete="off" placeholder="27, or 1:05"><span class="muted small">Minutes, like 27, or 1:05 for an hour and 5 minutes${p.len ? `. It’s ${escH(sd.minsText(p.len))} long` : ''}.</span></label>
     ${dayBox('When?')}
-    ${w.msg ? `<p class="bad" style="margin:0">${escH(w.msg)}</p>` : ''}<button class="btn main" data-act="wSave">Save</button><button class="btn2" data-act="wClose">Cancel</button></section>`;
+    ${w.msg ? `<p class="bad" style="margin:0">${escH(w.msg)}</p>` : ''}<button class="btn main" data-act="wSave">Save</button>
+    <button class="btn2" data-act="wFinHere">${icon('check', 20)} I finished</button><span class="muted small">I finished marks it watched on the day above.</span>
+    <button class="btn2" data-act="wClose">Cancel</button></section>`;
 }
 
 // My plan (B2): her planned sermons and classes in her order, each with ↑ ↓.
@@ -9546,9 +9548,9 @@ function finished(io, id, was, data) {
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
+const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 async function studyAct(act, d, io) {
@@ -9658,6 +9660,20 @@ async function studyAct(act, d, io) {
       const pct = sd.progress(data).pct;
       io.undo(`Saved: stopped at ${sd.minsText(to)}${pct != null ? `, ${pct}%` : ''}.`, async () => { await io.save('study', e.id, was); io.render(); });
       return true;
+    }
+    // I finished, inside Where did I stop? (Jen, Dec 12): watched on the popup's day; a minute she
+    // typed is kept too.
+    case 'wFinHere': {
+      const w = s.wv, e = w && io.entries().find((x) => x.id === w.id); if (!e) return true;
+      const day = w.day || io.today(), to = sd.minutesOf(w.at);
+      if (day > io.today()) { w.msg = 'The day can’t be later than today.'; io.render(); return true; }
+      const was = e.data;
+      let data = to == null ? was : w.sit ? sd.changeSitting(was, w.sit, day, to) : sd.addSitting(was, day, to);
+      data = { ...sd.finishEntry(data, day), at: Date.now() };
+      if (!data.len && fiLenOf(data.fi)) data.len = fiLenOf(data.fi);
+      await io.save('study', e.id, data);
+      s.wv = null;
+      return finished(io, e.id, was, data);
     }
     case 'wFinSave': {
       const w = s.wv, e = w && io.entries().find((x) => x.id === w.id); if (!e) return true;

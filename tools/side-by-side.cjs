@@ -865,6 +865,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goWork('bible'); await tap('[data-act="sNew"][data-k="sermon"]'); await app.waitForTimeout(1200); await check('Watching: a new one, Start sermon and Save to my plan', { shot: 'l1-form' });
   await tap('[data-act="sCancel"]');
   await goWork('studyPrint'); await goWork('studyBooklet'); await check('Watching: the booklet with a started class', { shot: 'l1-booklet' });
+  await goWork('bible'); await tap('[data-act="wStop"][data-id="st11"]'); await check('Watching: Where did I stop? with I finished');
+  await tap('[data-act="wClose"]');
   await goWork('bible'); await tap('[data-act="wFinish"][data-id="st11"]'); await check('Watching: I finished it, When?', { shot: 'l1-finish' });
   await tap('[data-act="wFinSave"]'); await check('Watching: finished, Next up again', { undo: true, shot: 'l1-finished' });
   await tap('[data-act="sStartIt"]'); await check('Watching: Start sermon on Next up, now Keep watching', { undo: true, shot: 'l1-started' });

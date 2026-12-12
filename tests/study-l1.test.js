@@ -265,3 +265,20 @@ test('My study and FI classes list a started one first, with how far along she i
   const fi = sv.studyListHtml({ kind: 'fi', courseOpen: 'Esther' }, cx(io));
   assert.match(fi, /last 2026-12-01 · 1 started/);
 });
+
+test('I finished inside Where did I stop?: watched on the popup\'s day, a typed minute kept, the check offered', async () => {
+  const io = makeIo({ study: [going()] });
+  await tap(io, 'wStop', { id: 'e2' });
+  assert.match(sv.bibleHtml(io.st.sv, cx(io)), /data-act="wSave">Save<\/button>[\s\S]*data-act="wFinHere"[^>]*>[\s\S]*I finished/);
+  type(io, 'at', '58', 'wv');
+  type(io, 'day', '2026-12-11', 'wv');
+  await tap(io, 'wFinHere');
+  const d = io.study[0].data;
+  assert.deepEqual([d.status, d.done, d.sittings.length, d.sittings.at(-1).to], ['done', '2026-12-11', 3, 58]);
+  assert.ok(io.st.qOffer);
+  // With nothing typed, just watched on the day.
+  const io2 = makeIo({ study: [going()] });
+  await tap(io2, 'wStop', { id: 'e2' });
+  await tap(io2, 'wFinHere');
+  assert.deepEqual([io2.study[0].data.status, io2.study[0].data.done, io2.study[0].data.sittings.length], ['done', T, 2]);
+});
