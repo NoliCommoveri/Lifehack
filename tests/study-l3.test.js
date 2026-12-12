@@ -144,7 +144,7 @@ test('a book\'s History and a chapter\'s dates', async () => {
   ch = sv.booksHtml(io.st.sv, cx(io));
   assert.match(ch, /reviewed 12\/11\/2026/);
   // Earlier study first, as marked before.
-  assert.match(sv.booksHtml({ book: 'Exodus', openCh: 1 }, cx(io)), /Studied marked before/);
+  assert.match(sv.booksHtml({ book: 'Exodus', openCh: 1 }, cx(io)), /Studied earlier, no date/);
 });
 
 test('the booklet: a second watch is listed as watched again, counted once on the cover', () => {

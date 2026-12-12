@@ -39,7 +39,7 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // New records get random ids on each side; those are left out.
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
-const norm = (h) => h.replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+const norm = (h) => h.replace(/data-sit="w[a-z0-9]{8,}"/g, 'data-sit="new"').replace(/data-r="(?!rv\d)[^"]*"/g, 'data-r="new"').replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -95,6 +95,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const check = async (name, opts = {}) => {
     if (!want(name)) return;
     const a = await snap(app), q = await snap(pr); checked++;
+    // opts.part: only that part of the page (Today's Bible study bar, when the cards around it come from skipped steps).
+    if (opts.part) { const pick = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '(none)', opts.part); a.main = await pick(app); q.main = await pick(pr); }
     const out = [];
     if (a.title !== q.title) out.push(`title: app "${a.title}" / prototype "${q.title}"`);
     if (norm(a.main) !== norm(q.main)) {
@@ -149,6 +151,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   for (const t of ['meds', 'labs', 'history']) { await tap(`[data-act="htab"][data-t="${t}"]`); const a = await snap(app), q = await snap(pr); const tabs = (s) => norm(s.main).match(/<div class="htabs six".*?<\/div>/)?.[0]; checked++; console.log(tabs(a) && tabs(a) === tabs(q) ? `✓ tabs on ${t}` : `✗ tabs on ${t}`); }
   // ---- Work: future weeks ----
   const goWork = (to) => both(async (p, who) => { await p.evaluate(({ who, to }) => { const el = document.createElement('button'); if (who === 'app') { el.dataset.act = 'go'; el.dataset.to = to; } else el.dataset.go = to; document.querySelector('#app').append(el); el.click(); }, { who, to }); });
+  // STUDY=1: only the Bible study screens (Quizzes to Every date, then the rest of Bible study):
+  // the steps before them are skipped, not tapped through.
+  if (!process.env.STUDY) {
   await goWork('workWeek'); await check("This week's times", { shot: 'week' });
   await tap('[data-act="wkMove"][data-n="1"]'); await check("Next week's times (not set: usual)", { shot: 'week2' });
   await tap('[data-act="pickWeek"][data-id="B"]'); await check('Next week set to B');
@@ -778,6 +783,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await ctx.close();
     await goWork('settings');
   }
+  }
   // ---- Quizzes (Q2): the Quizzes page with Esther's course quiz and Refresher review, Pick classes,
   // the Esther course page with its Course quizzes card, and a refresher's title. The app gets the
   // prototype's four Esther classes (st7 to st10). The questions themselves are shuffled
@@ -840,16 +846,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1); // eslint-disable-line no-unused-vars
     const recs = [...src.matchAll(/^\s*(\{ id: 'st\d+', data: .*\} \}),\s*$/gm)].map((m) => eval('(' + m[1] + ')'));
     const marks = eval('(' + /^\s*bibleMarks: (.*),\s*$/m.exec(src)[1] + ')');
-    await app.evaluate(async ({ recs, marks }) => {
+    // The sample's review times (L2) too, so every page with Exodus class 4 matches from the start.
+    const revs = [...src.matchAll(/^\s*(\{ id: 'rv\d+', data: .*\} \}),\s*$/gm)].map((m) => eval('(' + m[1] + ')'));
+    await app.evaluate(async ({ recs, marks, revs }) => {
       const store = await import('/js/core/store.js'); const bible = await import('/js/core/bible.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
       for (const r of await store.all('study')) await store.remove(r.id);
       for (const r of recs) await store.put('study', r.data, { id: r.id });
       for (const [book, m] of Object.entries(marks)) await store.put('bible', m, { id: bible.bookId(book) });
+      for (const r of revs) await store.put('studyReview', r.data, { id: r.id });
       await s.loadStudy(); ui.render();
-    }, { recs, marks });
+    }, { recs, marks, revs });
   }
   await goWork('bible'); await check('Watching: Bible study, Keep watching', { shot: 'l1-bible' });
-  await goWork('today'); await check('Watching: Today, Keep watching on the Bible study bar', { shot: 'l1-today' });
+  await goWork('today'); await check('Watching: Today, Keep watching on the Bible study bar', { shot: 'l1-today', part: '.biblebar' });
   await goWork('bible'); await tap('[data-act="wStop"][data-id="st11"]'); await check('Watching: Where did I stop?', { shot: 'l1-stop' });
   await fill('[data-wv="at"]', '1:05'); await tap('[data-act="wSave"]'); await check('Watching: past the end, Did you finish it?', { shot: 'l1-end' });
   await tap('[data-act="wEndNo"]'); await check('Watching: Not yet, still started', { undo: true });
@@ -894,7 +903,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goWork('bibleProgress'); await check('Review time: Progress, Time reviewing', { shot: 'l2-progress' });
   await goWork('studyClasses'); await check('Review time: FI classes, Reviewed 3 times');
   await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await fill('#fiSearch', 'exodus'); await tap('[data-act="fiCourse"][data-id="exodus"]'); await check('Review time: Exodus\'s page', { shot: 'l2-course' });
-  await goWork('studyList'); await tap('[data-act="sOpen"][data-id="st5"]'); await app.waitForTimeout(1200); await check('Review time: the class\'s page', { shot: 'l2-entry' });
+  await tap('[data-act="fiPick"][data-n="4"]'); await tap('.card [data-act="sOpen"][data-id="st5"]'); await app.waitForTimeout(1200); await check('Review time: the class\'s page', { shot: 'l2-entry' });
   await tap('[data-act="rvOpen"][data-r="rv1"]'); await check('Review time: Change', { shot: 'l2-change' });
   await tap('[data-act="rvClose"]'); await tap('[data-act="sRemove"]'); await check('Review time: Remove asks first', { shot: 'l2-remove' });
   await tap('[data-act="sRmNo"]'); await tap('[data-act="sCancel"]');
@@ -912,6 +921,46 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="bibleCh"][data-c="8"]'); await check('Every date: Exodus, chapter 8\'s dates and History', { shot: 'l3-book' });
   await tap('[data-act="bibleChDates"][data-c="8"]'); await check('Every date: All dates');
   await goWork('studyPrint'); await goWork('studyBooklet'); await check('Every date: the booklet, watched again', { shot: 'l3-booklet' });
+  await goWork('settings');
+  // ---- Bible study, the rest of its screens (Jen, Dec 12: "all Bible study screens"): Books, a book,
+  // My study, Sermons, Speakers, a speaker and a congregation, Progress, Print my study, the forms,
+  // Books and chapters, and Add several. The app gets the prototype's own speakers too. ----
+  {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/prototype/proto.js'), 'utf8');
+    const mySpeakers = eval('(' + /^\s*mySpeakers: (\{.*\}),\s*$/m.exec(src)[1] + ')');
+    await app.evaluate(async ({ mySpeakers }) => {
+      const store = await import('/js/core/store.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
+      for (const [id, d] of Object.entries(mySpeakers)) await store.put('speakers', d, { id });
+      await s.loadStudy(); ui.render();
+    }, { mySpeakers });
+  }
+  await goWork('bible'); await check('Bible study: the page', { shot: 'bs-bible' });
+  await goWork('bibleBooks'); await check('Bible study: Books, Old Testament', { shot: 'bs-books' });
+  await tap('[data-act="bibleSection"][data-s="law"]'); await check('Bible study: Books, The Law open');
+  await tap('[data-act="bibleTestament"][data-t="nt"]'); await check('Bible study: Books, New Testament', { shot: 'bs-books-nt' });
+  await tap('[data-act="bibleTestament"][data-t="ot"]'); await tap('[data-act="bibleSection"][data-s="law"]'); await tap('[data-act="bibleBook"][data-b="Genesis"]'); await check('Bible study: a book, Genesis', { shot: 'bs-book' });
+  await tap('[data-act="bibleCh"][data-c="1"]'); await check('Bible study: a chapter\'s verses and dates', { shot: 'bs-chapter' });
+  await goWork('studyList'); await check('Bible study: My study', { shot: 'bs-mystudy' });
+  await fill('#sSearch', 'exodus'); await check('Bible study: My study, search');
+  await fill('#sSearch', '');
+  await goWork('studySermons'); await check('Bible study: Sermons', { shot: 'bs-sermons' });
+  await goWork('studyClasses'); await check('Bible study: FI classes', { shot: 'bs-classes' });
+  await goWork('studyPlan'); await check('Bible study: My plan', { shot: 'bs-plan' });
+  await goWork('studySpeakers'); await check('Bible study: Speakers', { shot: 'bs-speakers' });
+  await tap('[data-act="spOpen"]'); await check('Bible study: a speaker', { shot: 'bs-speaker' });
+  await tap('[data-act="spCancel"]'); await tap('[data-act="spTab"][data-t="congs"]'); await check('Bible study: Congregations', { shot: 'bs-congs' });
+  await tap('[data-act="cgOpen"]'); await check('Bible study: a congregation', { shot: 'bs-cong' });
+  await tap('[data-act="cgCancel"]');
+  await goWork('bibleProgress'); await check('Bible study: Progress', { shot: 'bs-progress' });
+  await tap('[data-act="progPart"][data-s="law"]'); await check('Bible study: Progress, The Law', { shot: 'bs-progress-part' });
+  await goWork('studyPrint'); await check('Bible study: Print my study', { shot: 'bs-print' });
+  await tap('[data-act="prWhat"][data-w="both"]'); await check('Bible study: Print my study, Both');
+  await goWork('studyBooklet'); await check('Bible study: the booklet, Both', { shot: 'bs-booklet-both' });
+  await goWork('studyPlan'); await tap('[data-act="sPlanNew"]'); await app.waitForTimeout(800); await check('Bible study: Plan a sermon or class', { shot: 'bs-planform' });
+  await tap('[data-act="sCancel"]');
+  await goWork('bible'); await tap('[data-act="sNew"][data-k="own"]'); await check('Bible study: Independent study', { shot: 'bs-own' });
+  await tap('[data-act="sPickOpen"]'); await check('Bible study: Books and chapters', { shot: 'bs-pick' });
+  await goWork('bible'); await goWork('studyList'); await tap('[data-act="bStart"]'); await check('Bible study: Add several', { shot: 'bs-batch' });
   await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });

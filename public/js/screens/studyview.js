@@ -244,7 +244,7 @@ const rvRowH = (e) => `<button class="evrow" data-act="rvOpen" data-id="${escH(e
 export function rvFoundHtml(q, cx) {
   q = (q || '').trim();
   if (!q) return '';
-  const list = cx.entries.filter((e) => sd.reviewable(e) && sd.matchEntry(e, q)).slice(0, 10);
+  const list = sd.recentToReview(cx.entries.filter((e) => sd.matchEntry(e, q)), 10); // newest first, like the 5 above
   return list.length ? list.map(rvRowH).join('') : '<p class="muted" style="margin:0">None found.</p>';
 }
 // What did you review? (io.st.rvp { screen, q }) and the sheet itself (io.st.rv { id, rid, screen,
@@ -411,7 +411,7 @@ function chGridH(o) {
 function chDatesH(o, c) {
   const list = o.hist ? o.hist(c) : [];
   if (!list.length) return '';
-  const one = (x) => (x.earlier ? 'marked before' : x.r ? `reviewed ${mdy(x.day)}` : `${x.day ? mdy(x.day) : 'no date'} (${shortWhat(x.e.data)}${o.entries && sd.isRewatch(x.e, o.entries) ? ', again' : ''})`);
+  const one = (x) => (x.earlier ? 'earlier, no date' : x.r ? `reviewed ${mdy(x.day)}` : `${x.day ? mdy(x.day) : 'no date'} (${shortWhat(x.e.data)}${o.entries && sd.isRewatch(x.e, o.entries) ? ', again' : ''})`);
   const all = o.allDates === c || list.length <= 3, shown = all ? list : list.slice(0, 3);
   return `<p class="small" style="margin:0.2rem 0 0.6rem;grid-column:1/-1">${escH(`Studied ${shown.map(one).join(' · ')}`)}${all ? '' : ` <button class="link" data-act="bibleChDates" data-c="${c}">All dates (${list.length})</button>`}</p>`;
 }
@@ -854,7 +854,8 @@ export function spCongListHtml(a, cx) {
     + `<button class="evrow" data-act="sCongNew" data-for="speaker"><span class="what">${icon('plus', 20)} Add “${escH(q)}”</span></button>`;
 }
 export function speakerFormHtml(a, cx, msg = '') {
-  const heard = a.id ? cx.entries.filter((e) => e.data.speaker?.id === a.id) : [];
+  // Newest first (started ones by the last time she watched part), one row for a class watched twice (L3).
+  const heard = a.id ? sd.oneEach(cx.entries.filter((e) => e.data.speaker?.id === a.id).sort((x, y) => sd.watchDay(y.data).localeCompare(sd.watchDay(x.data)) || (y.data.at || 0) - (x.data.at || 0))) : [];
   return `<main class="screen">
     <div class="row" style="flex-wrap:nowrap"><label class="stack" style="flex:0 0 5.5rem"><span class="label">Title</span><input class="input" data-spf="title" value="${escH(a.title)}" autocomplete="off"></label>
       <label class="stack" style="flex:1"><span class="label">First name</span><input class="input" data-spf="first" value="${escH(a.first)}" autocomplete="off"></label></div>
