@@ -18,6 +18,7 @@ import * as sd from '../core/study.js';
 import * as bible from '../core/bible.js';
 import { mdy } from '../core/dates.js';
 import { icon } from '../icons.js';
+import { quizOfferHtml, offerAfterSave, classCheckHtml, quizClass } from './quizview.js';
 
 const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const commasH = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -49,7 +50,8 @@ export function studyCx(io) {
   loadLists(io);
   const entries = io.entries(), marks = io.marks();
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
-  return { entries, marks, speakers, congs, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
+  const quizzes = io.quizzes ? io.quizzes() : [];
+  return { entries, marks, speakers, congs, quizzes, offerH: quizOfferHtml(io.st, io.canEdit()), used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
 }
 const congById = (cx, id) => cx.congs.find((c) => c.id === id);
 const speakerById = (cx, id) => cx.speakers.find((s) => s.id === id);
@@ -79,6 +81,7 @@ function nextUpH(e, cx) {
 export function planHtml(v, cx) {
   const plan = sd.plannedEntries(cx.entries);
   return `<main class="screen">
+    ${cx.offerH}
     ${cx.canEdit ? `<button class="btn2" data-act="sPlanNew">${icon('plus', 22)} Plan a sermon or class</button>
     <button class="btn2" data-act="fiOpen" data-from="plan">${icon('cap', 22)} Plan a whole FI course</button>
     <button class="btn2" data-act="bStart" data-k="sermon" data-s="planned">${icon('plus', 22)} Add several</button>` : ''}
@@ -134,12 +137,13 @@ export function fiCourseHtml(v, cx) {
   if (!c) return '<main class="screen"><p class="muted">Not found.</p></main>';
   const left = fiLeft(cx, c), next = c.classes.find((k) => !fiStatus(cx, c, k.n).done);
   return `<main class="screen">
+    ${cx.offerH}
     <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div></div>
       ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
-      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
+      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${s.done ? classCheckHtml(cx.quizzes, quizClass(s.done.data), cx.canEdit) : ''}${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
 }
 // Log whole course completed (Jen, Nov 30): asks once whether she wants to put in the day she
 // finished each class; No logs them all as today. Classes she already logged stay as they are.
@@ -193,7 +197,9 @@ export function bibleHtml(v, cx) {
   const mine = sd.shownEntries(cx.entries, {}).length, plan = sd.plannedEntries(cx.entries);
   const count = (k) => cx.entries.filter((e) => e.data.status !== 'planned' && e.data.kind === k).length;
   const heard = new Set(cx.entries.map((e) => e.data.speaker?.id).filter(Boolean)).size;
+  const quizzes = cx.quizzes.filter((r) => r.data.finished).length;
   return `<main class="screen">
+    ${cx.offerH}
     <section class="card stack"><p class="label">Log today’s study</p>
       ${plan.length ? nextUpH(plan[0], cx) : last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
       ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
@@ -208,6 +214,7 @@ export function bibleHtml(v, cx) {
       ${tileH('studySermons', 'mic', 'Sermons', count('sermon') ? `${count('sermon')} watched` : 'None yet', 't-purple')}
       ${tileH('studyClasses', 'cap', 'FI classes', count('fi') ? `${count('fi')} watched` : 'None yet', 't-teal')}
       ${tileH('studyPrint', 'print', 'Print', 'A booklet of your study', 't-green')}
+      ${tileH('studyQuizzes', 'help', 'Quizzes', quizzes ? `${quizzes} taken` : 'Check what you’ve learned', 't-yellow')}
     </div></main>`;
 }
 
@@ -283,6 +290,7 @@ export function studyListHtml(v, cx) {
   const list = listOf(v, cx), earlier = v.kind ? [] : shownEarlier(cx);
   const add = v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : 'Log FI class or sermon';
   return `<main class="screen">
+    ${cx.offerH}
     ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} ${add}</button>` : ''}
     ${v.kind === 'fi' ? `<button class="btn2" data-act="fiOpen" data-from="list">${icon('cap', 22)} FI’s class list</button>` : ''}
     ${cx.canEdit ? `<button class="btn2" data-act="bStart" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} Add several</button>` : ''}
@@ -582,6 +590,7 @@ export function studyFormHtml(f, cx, msg = '') {
     ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
     ${planned && f.id && cx.canEdit ? `<button class="btn main" data-act="sCheck">${icon('check', 22)} I watched it</button><button class="btn2" data-act="sSave">Save to my plan</button>`
       : `<button class="btn main" data-act="sSave">${f.ui.check ? 'Save as watched' : planned ? 'Save to my plan' : 'Save'}</button>`}
+    ${f.id && !planned && !f.ui.check && f.kind === 'fi' ? classCheckHtml(cx.quizzes, quizClass(cx.entries.find((e) => e.id === f.id)?.data), cx.canEdit) : ''}
     ${f.id && !planned && !f.ui.check && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
     ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
     <button class="btn2" data-act="sCancel">Cancel</button></main>`;
@@ -883,6 +892,7 @@ export async function studyAct(act, d, io) {
       if (inBatch) { const a = s.batch.added.find((x) => x.id === id); if (a) a.at = data.at; else s.batch.added.push({ id, was: was || null, at: data.at }); }
       s.sForm = null; s.sMsg = ''; io.go(back);
       if (inBatch) { io.toast(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`); return true; }
+      offerAfterSave(s, before, data, back);
       const what = before?.status === 'planned' && data.status === 'done' ? `Watched: ${sd.entryTitle(data)}.` : before ? 'Saved your changes.' : data.status === 'planned' ? `Added to your plan: ${sd.entryTitle(data)}.` : `Saved: ${sd.entryTitle(data)}.`;
       io.undo(what, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
       return true;

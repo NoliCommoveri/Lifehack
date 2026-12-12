@@ -3,18 +3,22 @@
 // (screens/studyview.js); this file keeps her records on the phone.
 //
 // Tables: 'bible' (Phase 6, one per book: shown as Earlier study, never copied), 'study' (one per
-// entry), 'speakers' and 'congs' (hers, and her changes to COGWA's list by the same id).
+// entry), 'speakers' and 'congs' (hers, and her changes to COGWA's list by the same id), and
+// 'quiz' (one per knowledge check she starts; Bible study part 2, session Q1).
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
+import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
 import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { quizzesHtml, quizHtml, quizPastHtml, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps } from './quizview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
   for (const r of await store.all('bible')) st.bibleMarks[r.data.book] = r.data;
-  st.study = await store.all('study');
+  st.study = await sd.fixTitles(await store.all('study'), 'study', store.put, canEdit());
   st.mySpeakers = Object.fromEntries((await store.all('speakers')).map((r) => [r.id, r.data]));
   st.myCongs = Object.fromEntries((await store.all('congs')).map((r) => [r.id, r.data]));
+  st.quizzes = await store.all('quiz');
 }
 
 // What the shared screens read and change.
@@ -24,11 +28,13 @@ export const studyIo = {
   marks: () => st.bibleMarks || {},
   mySpeakers: () => st.mySpeakers || {},
   myCongs: () => st.myCongs || {},
+  quizzes: () => st.quizzes || [],
   async save(table, id, data) {
     id = await store.put(table, data, id ? { id } : {});
     if (table === 'study') { const list = (st.study ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
     if (table === 'speakers') (st.mySpeakers ||= {})[id] = data;
     if (table === 'congs') (st.myCongs ||= {})[id] = data;
+    if (table === 'quiz') { const list = (st.quizzes ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
     return id;
   },
   async remove(table, id) {
@@ -36,6 +42,7 @@ export const studyIo = {
     if (table === 'study') st.study = (st.study || []).filter((x) => x.id !== id);
     if (table === 'speakers') delete st.mySpeakers?.[id];
     if (table === 'congs') delete st.myCongs?.[id];
+    if (table === 'quiz') st.quizzes = (st.quizzes || []).filter((x) => x.id !== id);
   },
   async saveMark(book, data) { await store.put('bible', data, { id: bible.bookId(book) }); st.bibleMarks[book] = data; },
   go: (screen) => set({ screen, msg: '' }),
@@ -46,13 +53,14 @@ export const studyIo = {
   dayLabel: (iso) => dayLabel(iso),
   canEdit: () => canEdit(),
   // COGWA's ministers and FI's classes: fetched the first time a page needs them.
-  load: (name) => (name === 'fi' ? import('../core/fi.js') : import('../core/cogwa.js')),
+  // A course's knowledge-check questions: fetched the first time a quiz on it opens.
+  load: (name, id) => (name === 'quiz' ? import(`../quiz/${id}.js`).then((m) => Object.values(m)[0]) : name === 'fi' ? import('../core/fi.js') : import('../core/cogwa.js')),
 };
 
 // Today's bar.
 export const bibleBarHtml = () => barHtml(studyCx(studyIo));
 // Typing in a Bible study box (app.js's input listener). True if it was one.
-export const studyTyped = (e) => studyInput(e, studyIo);
+export const studyTyped = (e) => studyInput(e, studyIo) || quizInput(e, studyIo);
 
 const draw = (title, inner, back) => withMenu(title, 'book', inner, back);
 export const section = {
@@ -76,8 +84,12 @@ export const section = {
     studySpeaker: { tab: 'more', draw: () => (st.sSpk ? draw(st.sSpk.id ? 'Speaker' : 'Add a speaker', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },
     studyCong: { tab: 'more', draw: () => (st.sCong ? draw(st.sCong.id ? 'Congregation' : 'Add a congregation', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },
     studySpeakers: { tab: 'more', draw: () => draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible') },
+    // Knowledge checks (Q1).
+    studyQuizzes: { tab: 'more', draw: () => draw('Quizzes', quizzesHtml(quizCx(studyIo), st.qzv ||= {}), 'bible') },
+    studyQuiz: { tab: 'more', draw: () => draw('Knowledge check', quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes') },
+    studyQuizPast: { tab: 'more', draw: () => draw('Knowledge check', quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes') },
   },
   // Every tap goes to the shared handler.
-  taps: Object.fromEntries(studyTapNames.map((name) => [name, (b) => studyAct(name, b.dataset, studyIo)])),
-  edits: studyEditTaps,
+  taps: { ...Object.fromEntries(studyTapNames.map((name) => [name, (b) => studyAct(name, b.dataset, studyIo)])), ...Object.fromEntries(quizTapNames.map((name) => [name, (b) => quizAct(name, b.dataset, studyIo)])) },
+  edits: [...studyEditTaps, ...quizEditTaps],
 };

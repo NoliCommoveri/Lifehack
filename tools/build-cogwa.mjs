@@ -66,7 +66,7 @@ export function parse(page) {
     if (!name) continue;
     const pid = 'cogwa-' + (d.person_id || slug(name));
     const parts = name.split(/\s+/), last = parts.pop(), first = parts.join(' ');
-    if (!people.has(pid)) people.set(pid, { id: pid, title: 'Mr.', first, last, congs: [] });
+    if (!people.has(pid)) people.set(pid, { id: pid, title: TITLES[pid] || 'Mr.', first, last, congs: [] });
     people.get(pid).congs.push({ id, role: d.person_label === 'Pastor' ? 'Minister' : '' });
   }
   congs.sort((a, b) => (a.country === 'US' ? 0 : 1) - (b.country === 'US' ? 0 : 1) || (a.city || a.country).localeCompare(b.city || b.country));
@@ -81,6 +81,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 // public congregation directory (cogwa.org/congregations). The same for everyone; her own
 // speakers and congregations, and her changes to these, are her records and win over this list.
 // Do not edit by hand: run the tool again. Built ${new Date().toISOString().slice(0, 10)}.
+// Titles other than Mr. (Jen, Dec 12: it's Dr. Ralph Levy).
+const TITLES = { 'cogwa-21768': 'Dr.' };
 // Congregation: { id, city, state, country }. Speaker: { id, title, first, last, congs: [{ id, role }] }.
 export const BUILT = '${new Date().toISOString().slice(0, 10)}';
 export const CONGS = [

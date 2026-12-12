@@ -111,6 +111,24 @@ export const newSpeakerId = (first, last, taken) => { let id = 's-' + idSlug(`${
 export const newCongId = (city, state, country, taken) => { let id = 'c-' + idSlug([city, state, country === 'US' ? '' : country].join(' ')), n = 2; while (taken.has(id)) id = 'c-' + idSlug([city, state, country === 'US' ? '' : country].join(' ')) + '-' + n++; return id; };
 
 // What an entry keeps of a speaker or congregation: enough to read right if it's removed later.
+// Titles corrected after she saved things with the old one (Jen, Dec 12: Dr. Ralph Levy, not
+// Mr.). A saved sermon, class or service still saying the old title gets the new one when
+// Bible study or the Feast loads; a title she typed herself is left alone.
+export const TITLE_FIXES = { 'cogwa-21768': { from: 'Mr.', to: 'Dr.' } };
+export function titleFixed(data) {
+  const sp = data?.speaker, fix = sp && TITLE_FIXES[sp.id];
+  return fix && sp.title === fix.from ? { ...data, speaker: { ...sp, title: fix.to } } : null;
+}
+// Applies titleFixed to loaded records: in memory always, saved when this phone may edit.
+export async function fixTitles(rows, table, put, mayEdit) {
+  for (const r of rows) {
+    const d = titleFixed(r.data);
+    if (!d) continue;
+    r.data = d;
+    if (mayEdit) await put(table, d, { id: r.id, date: r.date || '' });
+  }
+  return rows;
+}
 export const speakerRef = (s) => (s ? { id: s.id, title: s.title || '', first: s.first || '', last: s.last || '' } : null);
 export const congRef = (c) => (c ? { id: c.id, city: c.city || '', state: c.state || '', country: c.country || '' } : null);
 
