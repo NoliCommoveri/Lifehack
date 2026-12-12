@@ -11,7 +11,8 @@
 // at once, so chapters are merged book by book: one phone's added chapter and the other's
 // taken-off chapter are both kept.
 // A big purchase (C2): its photos and plans (each with an id) from both phones are kept.
-export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers', 'purchases']);
+// A knowledge check (Q1): answers given on either phone are kept, question by question.
+export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers', 'purchases', 'quiz']);
 export const isMerged = (table) => MERGED.has(table);
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

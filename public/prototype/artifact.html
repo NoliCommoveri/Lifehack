@@ -605,6 +605,28 @@ button.flrow { cursor: pointer; }
   .fprint .jpics img { break-inside: avoid; }
 }
 
+/* Knowledge checks (Bible study part 2, Q1): the four-stage bar, the stage chip, the choices. */
+.qtrack { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+.qtrack div { border: 2px solid var(--line); border-radius: 0.6rem; padding: 0.35rem 0.15rem; font-size: 0.72rem; line-height: 1.2; overflow-wrap: normal; word-break: keep-all; hyphens: manual; text-align: center; color: var(--muted); background: var(--surface); }
+.qtrack div.on { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.qtrack div.done { background: var(--accent-soft); color: var(--ink); }
+.qstage { display: inline-block; border-radius: 999px; padding: 0.2rem 0.7rem; font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
+.qq { font-size: var(--text-lg); font-weight: 700; line-height: 1.3; margin: 0; }
+.qopt { display: block; width: 100%; text-align: left; min-height: var(--tap); padding: 0.7rem 0.9rem; border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.qopt:disabled { cursor: default; opacity: 1; }
+.qopt.sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.qopt.right { border-color: var(--accent-deep); background: var(--tint-green); font-weight: 700; }
+.qopt.wrong { border-color: var(--warn-ink); background: var(--warn-bg); color: var(--warn-ink); }
+.qopt.missed { border-color: var(--accent-deep); border-style: dashed; }
+.qbox { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--muted); border-radius: 0.35rem; margin-right: 0.7rem; vertical-align: -0.35rem; font-weight: 700; color: var(--accent-deep); }
+.qopt.sel .qbox { border-color: var(--accent); }
+.qfb { border-radius: var(--radius-sm); padding: 0.7rem 0.9rem; }
+.qfb.ok { background: var(--tint-green); color: var(--ink); }
+.qfb.no { background: var(--warn-bg); color: var(--warn-ink); }
+.qbig { font-size: var(--text-xxl); font-weight: 700; line-height: 1.05; margin: 0; }
+.qmiss { margin: 0; padding-left: 1.2rem; }
+.qmiss li { margin-bottom: 0.5rem; }
+
 /* Prototype-only additions on top of the app's theme.css. */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bar); }
 .bar { top: env(safe-area-inset-top, 0px); padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px)); }
@@ -662,7 +684,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.63.2';
+const APP_VERSION = '0.64.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -7650,6 +7672,347 @@ function icon(name, size = 24) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name] || ''}</svg>`;
 }
 
+// ---- js/quiz/index.js ----
+// Which FI classes have knowledge-check questions, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.
+const QUIZ_INDEX = [{"id":"esther","title":"Esther","classes":[1]}];
+
+// ---- js/quiz/esther.js ----
+// Esther: the knowledge-check questions, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.
+const QUIZ_ESTHER = {"id":"esther","title":"Esther","classes":{"1":{"title":"Background, Esther 1–2","qs":[{"id":"esther-1-01","s":1,"q":"Which part of the Hebrew Bible is the book of Esther in?","ref":"Law, Prophets and Writings","o":["The Law (Torah)","The Prophets (Neviim)","The Writings (Ketuvim)","The Gospels"],"a":[2],"why":"Esther is in the Writings, the third section, along with Psalms, Ruth, Lamentations, Daniel and others."},{"id":"esther-1-02","s":1,"q":"King Ahasuerus is better known by his Greek name. What is it?","ref":"He reigned 486 to 465 B.C.","o":["Cyrus","Xerxes","Darius","Nebuchadnezzar"],"a":[1],"why":"Ahasuerus (Achashverosh in Hebrew) is Xerxes I, the son of Darius."},{"id":"esther-1-03","s":1,"q":"Which of these are true about Purim?","ref":"Esther 9:20–27","o":["It is named after \"Pur,\" which means \"lot\"","It is kept on the 14th and 15th of Adar","It comes about a month before Passover","It is a commanded holy day for the Church"],"a":[0,1,2],"why":"Purim is a Jewish national festival, like Thanksgiving or the Fourth of July: not a commanded assembly, but it still carries an inspiring message.","rep":true},{"id":"esther-1-04","s":1,"q":"How many chapters are in the book of Esther?","ref":"The last chapter is one of the shortest in the Old Testament","o":["8","10","12","22"],"a":[1],"why":"Esther has ten chapters, and its last one is very short, perhaps the shortest chapter in the Old Testament."},{"id":"esther-1-05","s":1,"q":"What does Esther's Hebrew name, Hadassah, mean?","ref":"Esther 2:7","o":["Star","Myrtle","Lily","Queen"],"a":[1],"why":"Hadassah means \"myrtle.\" The name Esther is Babylonian, from the goddess Ishtar."},{"id":"esther-1-06","s":1,"q":"How many provinces did King Ahasuerus reign over?","ref":"Esther 1:1","o":["12","70","127","120"],"a":[2],"why":"127 provinces, from India in the east to Ethiopia, south of Egypt, in the west: a very big empire."},{"id":"esther-1-07","s":1,"q":"Which of these are true about Mordecai?","ref":"Esther 2:5–7","o":["He was of the tribe of Benjamin","He was Esther's cousin","He was carried away from Jerusalem with Jeconiah's captives, likely as an infant","He was Esther's uncle"],"a":[0,1,2],"why":"Josephus calls Mordecai Esther's uncle, but the Bible says she was his uncle's daughter. He was much older and raised her like a daughter."},{"id":"esther-1-08","s":1,"q":"The king's feast in Esther 1 is a mishteh. What is a mishteh?","ref":"Esther 1:3","o":["A wine feast","A royal law","A palace fortress","A Persian holiday"],"a":[0],"why":"Mishteh is the Hebrew word for a wine feast. There was food, but the wine flowed."},{"id":"esther-1-09","s":2,"q":"At the king's seven-day wine feast, the drinking \"was not compulsory.\" What did Dr. Levy say this shows?","ref":"Esther 1:8","o":["The king did not like wine","Wine was scarce in Persia","The writer knew Persian customs well","Only the women drank"],"a":[2],"why":"At a Persian mishteh nobody was forced to drink. Details like this show the writer was a Jew living in Persia who knew its customs."},{"id":"esther-1-10","s":2,"q":"Vashti's banishment was written into \"the laws of the Persians and the Medes.\" Why did that matter?","ref":"Esther 1:19","o":["Only the queen could change it","Once the king issued it, it could not be changed or taken back","It had to be read in every synagogue","It would end after one year"],"a":[1],"why":"The law of the Medes and Persians \"changeth not.\" Once the king decreed it, even he could not withdraw it."},{"id":"esther-1-11","s":2,"q":"God's name never appears in Esther. Which of these show His hand at work, as Dr. Levy taught?","ref":"Esther 4:14; 2:21–23","o":["Mordecai says relief \"will arise … from another place\"","\"Who knows whether you have come to the kingdom for such a time as this?\"","An angel appears to warn Esther","Mordecai learns of the plot against the king"],"a":[0,1,3],"why":"There is no miracle or angel in Esther. God works through providence, behind the scenes, much as He works in our lives today.","rep":true},{"id":"esther-1-12","s":2,"q":"Why did Esther keep her family and her people a secret?","ref":"Esther 2:10, 20","o":["She was ashamed of them","Mordecai told her to, out of concern for what might happen","The king asked her not to say","She did not know she was Jewish"],"a":[1],"why":"Mordecai charged her not to reveal it, worried about the repercussions. Esther obeyed him as she had when he brought her up."},{"id":"esther-1-13","s":2,"q":"Why did the Persians let the peoples they ruled keep their own language, culture and religion?","ref":"Esther 1:22","o":["They were not strong enough to stop them","Content peoples would be better citizens and less likely to rebel","The Greeks made them promise to","Their own religion forbade changing other peoples"],"a":[1],"why":"Unlike the Assyrians and Babylonians before them, the Persians reasoned that people kept happy would be loyal subjects."},{"id":"esther-1-14","s":2,"q":"Which of these does Dr. Levy give as signs that the writer was a Jew living in Persia?","ref":"Esther 1","o":["He knew that the law of the Medes and Persians could not change","He knew the drinking and social customs at Persian feasts","He knew the palace at Shushan and details of the king's household","The book is full of Greek words"],"a":[0,1,2],"why":"There are no Greek words in Esther, only Persian ones like Pur. The writer knew Persia from the inside."},{"id":"esther-1-15","s":2,"q":"Why did Memucan want Vashti put away?","ref":"Esther 1:16–20","o":["She had plotted against the king","She was secretly Jewish","Her refusal would become known, and wives everywhere would despise their husbands","She refused to give a feast for the women"],"a":[2],"why":"The princes saw a bad example that would spread through the empire, so the king's decree said every wife should honor her husband."},{"id":"esther-1-16","s":3,"q":"Esther \"obtained favor\" in the sight of all who saw her. Dr. Levy pointed to the same word used of which other person?","ref":"Esther 2:15","o":["Ruth in Bethlehem","Joseph in Egypt (Genesis 39)","Daniel in Babylon","Moses in Pharaoh's house"],"a":[1],"why":"Joseph also obtained favor. Both were people of unusual character, and God added favor in a critical situation.","rep":true},{"id":"esther-1-17","s":3,"q":"Covenant loyalty (hesed) is a main theme of Esther. Which of these help explain why the Jews could not be wiped out?","ref":"Genesis 12:2–3","o":["God promised to make Abraham a great nation","When God makes a covenant, He is loyal to it and follows through","The line of Judah leading to Christ had to survive","The Persians had no power over the Jews"],"a":[0,1,2],"why":"Nearly all the Jews then lived in the Persian Empire. God's covenant with Abraham meant His people would not die out."},{"id":"esther-1-18","s":3,"q":"Vashti was put away in the king's 3rd year. Esther became queen in his 7th year. What does history say the king was doing in between?","ref":"Esther 1:3; 2:16","o":["A failed war against Greece","Conquering Babylon","Rebuilding the temple in Jerusalem","Moving his capital to Shushan"],"a":[0],"why":"Xerxes campaigned against Greece from about 482 to 479 B.C. and was defeated. Esther went to the king in January 478 B.C."},{"id":"esther-1-19","s":3,"q":"Which other books of the Bible mention Shushan (Susa), as Dr. Levy pointed out?","ref":"Esther 1:2","o":["Daniel (8:2)","Nehemiah (1:1)","Ruth","Lamentations"],"a":[0,1],"why":"Daniel saw a vision in Shushan the citadel, in the province of Elam, and Nehemiah was there when he heard about Jerusalem."},{"id":"esther-1-20","s":3,"q":"The women the king never called for again lived shut away, like widows. Dr. Levy compared them with whom?","ref":"2 Samuel 20:3","o":["David's ten concubines, kept in seclusion until they died","Naomi after her husband died","Hagar sent away by Abraham","Michal, Saul's daughter"],"a":[0],"why":"David provided for those women but never went in to them, so they lived in widowhood. The same would happen to women who didn't please the Persian king."},{"id":"esther-1-21","s":3,"q":"On the Day of Atonement, lots were cast for the two goats (Leviticus 16). Esther uses a different word for \"lot.\" What does that show?","ref":"Esther 9:24; Leviticus 16:8","o":["Pur is a Persian word, woven into the Hebrew of Esther","Esther was written in Greek","The Day of Atonement came from Persia","Haman was a priest"],"a":[0],"why":"Leviticus uses the usual Hebrew word for a lot. Esther's pur is Persian, one of many signs of the book's Persian setting."},{"id":"esther-1-22","s":4,"q":"Mordecai saves the king, and it is \"written in the book of the chronicles.\" Why does Dr. Levy say this matters?","ref":"Esther 2:21–23","o":["It is a seed that comes back in chapter 6","It was God's hand, not coincidence","A foiled plot was a major affair of state that had to be recorded","It is the same book as 1 and 2 Chronicles in our Bibles"],"a":[0,1,2],"why":"This was the chronicle of the kings of Persia, a book long lost, not our 1 and 2 Chronicles.","rep":true},{"id":"esther-1-23","s":4,"q":"A Jewish tradition says the king ordered Vashti to appear unclothed. Why does Dr. Levy doubt it?","ref":"Esther 1:11, 17","o":["The Talmud says she was clothed","Vashti was not at the palace that day","Persian feasts had no male guests","The princes feared every wife would despise her husband, which would not fit that order"],"a":[3],"why":"The text says she was to come wearing her royal crown. The princes' worry about all the empire's wives (verse 17) only makes sense if she refused an ordinary command."},{"id":"esther-1-24","s":4,"q":"Many beautiful young women were brought to the king. What does Dr. Levy say set Esther apart?","ref":"Esther 2:9, 15, 17","o":["She won Hegai's favor by her character, not her looks alone","She asked for nothing beyond what Hegai advised","She told the king she was Jewish","She had the poise to conduct herself on occasions of state"],"a":[0,1,3],"why":"She kept her people secret, as Mordecai told her. It was her charm, grounded in real character, that won favor."},{"id":"esther-1-25","s":4,"q":"Purim isn't a commanded holy day. How does Dr. Levy say we should think of it?","ref":"Esther 9:26–27","o":["It should be avoided","It must be kept like Passover","It's like Thanksgiving: not commanded, not a sin to skip, but there's much to learn from it about how God works","It was only for the Jews living in Persia"],"a":[2],"why":"Jewish national festivals are spiritually neutral. Marking Purim as history can still teach how God works among His people."},{"id":"esther-1-26","s":4,"q":"Some have objected to the book of Esther. Which of these objections does Dr. Levy answer in this class?","ref":"Esther 1:9; 2:22; 4:14","o":["Vashti and Esther aren't named anywhere outside the Bible","A great Persian king wouldn't marry a Jewish woman","God's name never appears in the book","The book is full of Greek words, so it was written late"],"a":[0,1,2],"why":"We don't need outside support to believe scripture; the king didn't know Esther was Jewish; and God's hand is plain even unnamed. The book has no Greek words at all."},{"id":"esther-1-27","s":4,"q":"What does Dr. Levy say the way God works in Esther teaches us today?","ref":"Esther 4:14","o":["God stopped working after the prophets","God works only through miracles","He works through providence, behind the scenes, as He does in our lives now","God works only through kings"],"a":[2],"why":"The more Dr. Levy reads Esther, the more clearly he sees God's fingerprints on it, much as God works in New Testament times."}]}}};
+
+// ---- js/core/quiz.js ----
+// Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md). The questions are
+// written from FI's class transcripts into docs/quizzes/ and built into js/quiz/ (tools/build-quiz.mjs).
+// This file is plain: which questions a quiz asks, how an answer scores, and what her quizzes add
+// up to. Shared by the app and the prototype.
+//
+// A quiz is one 'quiz' record, saved as she answers (no data loss), merged item by item across
+// two phones (core/merge.js):
+//   { kind: 'class', course: 'esther', title: 'Esther', classes: [1],
+//     started: ms, finished: 'YYYY-MM-DD' | null, score, of,
+//     items: [{ id, s, q, ref, o, a, why, picked: [..] | null, score: 1 | 0.5 | 0 | null }] }
+// Each item is her own copy of the question, shuffled as she saw it, so an old quiz reads and
+// prints exactly as she took it even if the question is fixed later.
+
+const QUIZ_STAGES = [
+  { n: 'Remember', tint: 't-teal' },
+  { n: 'Understand', tint: 't-yellow' },
+  { n: 'Connect', tint: 't-purple' },
+  { n: 'Think deeper', tint: 't-sun' },
+];
+// A knowledge check: 3 Remember, 3 Understand, 2 Connect, 2 Think deeper (Jen, Dec 12).
+const CHECK_MIX = [3, 3, 2, 2];
+
+// Which FI class a study entry is, as { course, n } of a course with questions, or null.
+// Picked from FI's list (fi.course and fi.n), or typed with the course's title and a session.
+function quizClassOf(d, index) {
+  if (!d || d.kind !== 'fi') return null;
+  const c = index.find((x) => x.id === d.fi?.course) || index.find((x) => x.title.toLowerCase() === String(d.course || '').trim().toLowerCase());
+  const n = Number(d.fi?.course === c?.id && d.fi?.n ? d.fi.n : d.session);
+  return c && c.classes.includes(n) ? { course: c.id, title: c.title, n } : null;
+}
+// Her finished FI classes that have questions: [{ course, title, n, done }] newest first, each once.
+function finishedClasses(entries, index) {
+  const out = new Map();
+  for (const e of entries) {
+    if (e.data.status !== 'done') continue;
+    const k = quizClassOf(e.data, index);
+    if (!k) continue;
+    const key = `${k.course}-${k.n}`, was = out.get(key);
+    if (!was || (e.data.done || '') > was.done) out.set(key, { ...k, done: e.data.done || '' });
+  }
+  return [...out.values()].sort((a, b) => b.done.localeCompare(a.done) || a.course.localeCompare(b.course) || a.n - b.n);
+}
+
+const quizIsDone = (r) => !!r.data.finished;
+// Her quizzes for one class, newest first.
+const classQuizzes = (quizzes, course, n) => quizzes.filter((r) => r.data.kind === 'class' && r.data.course === course && r.data.classes?.[0] === n)
+  .sort((a, b) => (b.data.started || 0) - (a.data.started || 0));
+// The latest finished one, how many she has finished, and her best.
+function classRecord(quizzes, course, n) {
+  const done = classQuizzes(quizzes, course, n).filter(quizIsDone);
+  if (!done.length) return null;
+  const best = done.reduce((a, r) => (r.data.score > a.data.score ? r : a), done[0]);
+  return { last: done[0], count: done.length, best };
+}
+const unfinished = (quizzes) => quizzes.filter((r) => !quizIsDone(r) && r.data.items?.length).sort((a, b) => (b.data.started || 0) - (a.data.started || 0));
+const finishedQuizzes = (quizzes) => quizzes.filter(quizIsDone).sort((a, b) => b.data.finished.localeCompare(a.data.finished) || (b.data.started || 0) - (a.data.started || 0));
+// Ready for you: finished classes with no finished knowledge check and none under way.
+const readyChecks = (entries, quizzes, index) => finishedClasses(entries, index)
+  .filter((k) => !classQuizzes(quizzes, k.course, k.n).length);
+
+// When she last saw each question (ms), from her quizzes.
+function lastSeen(quizzes) {
+  const m = {};
+  for (const r of quizzes) for (const it of r.data.items || []) if (it.picked && (m[it.id] || 0) < (r.data.started || 0)) m[it.id] = r.data.started || 0;
+  return m;
+}
+const shuffled = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// A question as she'll see it: choices shuffled, the right ones moved with them.
+function itemOf(q, rand = Math.random) {
+  const order = shuffled(q.o.map((_, i) => i), rand);
+  return { id: q.id, s: q.s, q: q.q, ref: q.ref, o: order.map((i) => q.o[i]), a: order.map((i, k) => (q.a.includes(i) ? k : -1)).filter((k) => k >= 0), why: q.why, picked: null, score: null };
+}
+// A knowledge check's questions: CHECK_MIX from each stage, the ones she has seen least
+// recently first (never seen first of all), so a retake mostly asks new ones until she has seen
+// the whole bank. A stage with too few is made up from the others. In stage order.
+function pickCheck(qs, seen = {}, rand = Math.random, mix = CHECK_MIX) {
+  const by = (s) => shuffled(qs.filter((q) => q.s === s), rand).sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0));
+  const out = [], left = [];
+  mix.forEach((n, i) => { const all = by(i + 1); out.push(...all.slice(0, n)); left.push(...all.slice(n)); });
+  const want = mix.reduce((a, b) => a + b, 0);
+  out.push(...left.sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0)).slice(0, Math.max(0, want - out.length)));
+  return out.sort((a, b) => a.s - b.s).map((q) => itemOf(q, rand));
+}
+// A new knowledge check for one class of a course's bank.
+function newCheck(bank, n, quizzes, now = Date.now(), rand = Math.random) {
+  const qs = bank.classes[n]?.qs || [];
+  return { kind: 'class', course: bank.id, title: bank.title, classes: [n], started: now, finished: null, score: null, of: null, items: pickCheck(qs, lastSeen(quizzes), rand) };
+}
+
+const multi = (it) => it.a.length > 1;
+const isMulti = multi;
+// An answer: 1 when exactly right; ½ on a choose-all with some right and none wrong (Jen, Dec 12); else 0.
+function scoreOf(it, picked) {
+  const right = picked.filter((k) => it.a.includes(k)).length, wrong = picked.length - right;
+  if (right === it.a.length && !wrong) return 1;
+  return multi(it) && right && !wrong ? 0.5 : 0;
+}
+const total = (items) => items.reduce((a, it) => a + (it.score || 0), 0);
+// Each stage's score: [{ s, got, of }] for the stages the quiz has.
+const byStage = (items) => [1, 2, 3, 4].map((s) => ({ s, got: total(items.filter((it) => it.s === s)), of: items.filter((it) => it.s === s).length })).filter((x) => x.of);
+// The first question she hasn't answered (the length when she has answered them all).
+const nextIndex = (items) => { const i = items.findIndex((it) => !it.picked); return i < 0 ? items.length : i; };
+// 8.5 → "8½".
+const half = (x) => `${Math.floor(x) || (x % 1 ? '' : 0)}${x % 1 ? '½' : ''}`;
+// "Esther, class 1".
+const quizName = (d) => `${d.title}, class ${d.classes?.[0]}`;
+
+// ---- js/screens/quizview.js ----
+const qz = { QUIZ_STAGES, CHECK_MIX, quizClassOf, finishedClasses, classQuizzes, classRecord, unfinished, finishedQuizzes, readyChecks, lastSeen, itemOf, pickCheck, newCheck, isMulti, scoreOf, total, byStage, nextIndex, half, quizName };
+// Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md sections 2 and 3),
+// shared word for word by the app and the prototype, like studyview.js: the Quizzes page,
+// taking a quiz and its results, and a quiz from her history.
+//
+// io is Bible study's (studyview.js) plus:
+//   io.quizzes()            her 'quiz' records [{ id, data }]
+//   io.load('quiz', id)     that course's questions (the app fetches js/quiz/<id>.js the first time)
+// State: io.st.qz { id, back, at, pick } while taking one; io.st.qzp { id, back } a past one;
+// io.st.qzv the Quizzes page; io.st.qOffer the offer after saving a class as watched.
+// The prototype builds this file in, so names here must not clash with the other files.
+
+const escQ = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const banks = {};
+async function bankOf(io, id) {
+  if (!banks[id]) banks[id] = await io.load('quiz', id);
+  return banks[id];
+}
+const quizIndex = () => QUIZ_INDEX;
+const quizClass = (d) => qz.quizClassOf(d, QUIZ_INDEX);
+
+// The offer after saving a class as watched shows once, on the page she went back to, for 10
+// minutes at most. Going to any other page drops it, so it never comes back as a reminder.
+function liveOffer(st) {
+  const o = st.qOffer;
+  if (o && (o.screen !== st.screen || Date.now() - o.at > 600000)) st.qOffer = null;
+  return st.qOffer;
+}
+function quizOfferHtml(st, canEdit) {
+  const o = canEdit && liveOffer(st);
+  if (!o) return '';
+  return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. Would you like a knowledge check?</strong><span>10 questions.</span>
+    <div class="row"><button class="btn2" data-act="qzStart" data-c="${escQ(o.course)}" data-n="${o.n}">Start it</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
+}
+// After a save: offered when a class with questions has just become watched.
+function offerAfterSave(st, before, data, back) {
+  const k = quizClass(data);
+  if (k && data.status === 'done' && before?.status !== 'done') st.qOffer = { ...k, screen: back, at: Date.now() };
+}
+
+// A class's knowledge check line and button (its row on the course page, and its form).
+function classCheckHtml(quizzes, k, canEdit) {
+  if (!k) return '';
+  const rec = qz.classRecord(quizzes, k.course, k.n), going = qz.classQuizzes(quizzes, k.course, k.n).find((r) => !r.data.finished);
+  const line = rec ? `Knowledge check: ${qz.half(rec.last.data.score)} of ${rec.last.data.of} on ${mdy(rec.last.data.finished)}${rec.count > 1 ? ` · ${rec.count} times` : ''}` : '';
+  const btn = !canEdit ? '' : going ? `<button class="btn2" data-act="qzGo" data-id="${escQ(going.id)}">${icon('help', 20)} Keep going (${qz.nextIndex(going.data.items)} of ${going.data.items.length} answered)</button>`
+    : `<button class="btn2" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}">${icon('help', 20)} Knowledge check</button>`;
+  return line || btn ? `<div class="stack" style="margin:0 0 0.6rem">${line ? `<span class="muted small">${escQ(line)}</span>` : ''}${btn}</div>` : '';
+}
+
+const tagH = (s) => `<span class="qstage ${qz.QUIZ_STAGES[s - 1].tint}">Stage ${s}: ${qz.QUIZ_STAGES[s - 1].n}</span>`;
+const trackH = (cur) => `<div class="qtrack">${qz.QUIZ_STAGES.map((x, i) => `<div class="${i + 1 === cur ? 'on' : i + 1 < cur ? 'done' : ''}">${i + 1}. ${x.n}</div>`).join('')}</div>`;
+const barsH = (items) => `<div class="stack">${qz.byStage(items).map((x) => `<div><div class="kv"><span>${x.s}. ${qz.QUIZ_STAGES[x.s - 1].n}</span><span>${qz.half(x.got)} of ${x.of}</span></div><div class="progress"><span style="width:${(x.got / x.of * 100).toFixed(1)}%"></span></div></div>`).join('')}</div>`;
+// A question's choices after she answered: ✓ on the right ones, ✗ on her wrong ones, "(missed)".
+const choicesDoneH = (it) => it.o.map((o, k) => {
+  const on = it.picked?.includes(k), ok = it.a.includes(k);
+  const c = ok ? (on ? 'right' : 'missed') : on ? 'wrong' : '';
+  return `<button class="qopt ${c}" disabled>${ok || on ? `<b>${ok ? '✓' : '✗'}</b> ` : ''}${escQ(o)}${ok && !on ? ' <span class="muted small">(missed)</span>' : ''}</button>`;
+}).join('');
+const headH = (it) => {
+  const m = qz.isMulti(it), n = it.a.length, right = (it.picked || []).filter((k) => it.a.includes(k)).length;
+  if (it.score === 1) return 'That’s right.';
+  if (m) return `You got ${right} of ${n}${it.picked.length > right ? `, with ${it.picked.length - right} that doesn’t belong` : ''}.`;
+  return `Not quite. The answer is: ${it.o[it.a[0]]}`;
+};
+
+// ---------- Taking a quiz ----------
+function quizHtml(cx, s) {
+  const r = cx.quizzes.find((x) => x.id === s.qz?.id);
+  if (!r) return '<main class="screen"><p class="muted">This quiz is gone.</p><button class="btn2" data-act="qzDone">Back</button></main>';
+  const d = r.data, items = d.items, at = Math.min(s.qz.at, items.length);
+  if (at >= items.length) return resultsHtml(r, cx);
+  const it = items[at], m = qz.isMulti(it), shown = !!it.picked, pick = s.qz.pick || [];
+  const opts = shown ? choicesDoneH(it) : it.o.map((o, k) => {
+    const on = pick.includes(k);
+    return `<button class="qopt${on ? ' sel' : ''}" data-act="qzPick" data-k="${k}" aria-pressed="${on}">${m ? `<span class="qbox">${on ? '✓' : ''}</span>` : ''}${escQ(o)}</button>`;
+  }).join('');
+  return `<main class="screen">
+    <p class="muted small" style="margin:0">${escQ(qz.quizName(d))} · Knowledge check · ${at + 1} of ${items.length}</p>
+    ${trackH(it.s)}
+    <section class="card stack">
+      <div>${tagH(it.s)} <span class="muted small">${m ? 'Choose all that apply' : 'Choose one'}</span></div>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p>
+      <div class="stack">${opts}</div>
+      ${!shown && m ? `<button class="btn main" data-act="qzCheck"${pick.length ? '' : ' disabled'}>Check my answer</button>` : ''}
+      ${shown ? `<div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div>
+      <button class="btn main" data-act="qzNext">${at === items.length - 1 ? 'See how I did' : 'Next question'}</button>` : ''}
+    </section>
+    <p class="muted small">Each answer is saved as you go. You can stop and pick up where you left off.</p></main>`;
+}
+function resultsHtml(r, cx) {
+  const d = r.data, miss = d.items.filter((it) => it.score < 1), sc = d.score;
+  const say = sc >= d.of * 0.8 ? 'Well done. You know this class well.' : sc >= d.of * 0.5 ? 'Good work. A few to look at again.' : 'Worth watching this class again.';
+  return `<main class="screen">
+    <section class="card stack"><span class="muted">${escQ(qz.quizName(d))} · Knowledge check · ${escQ(mdy(d.finished))}</span>
+      <p class="qbig">${qz.half(sc)} of ${d.of}</p><span>${say}</span>
+      ${barsH(d.items)}</section>
+    ${miss.length ? `<section class="card"><p class="label">To look at again</p><ul class="qmiss">${miss.map((it) => `<li>${escQ(it.q)} <span class="muted small">(${escQ(it.ref)})</span></li>`).join('')}</ul></section>` : ''}
+    ${d.items.some((it) => qz.isMulti(it)) ? '<p class="muted small" style="margin:0">“Choose all” questions count half when some, but not all, of the right answers are picked.</p>' : ''}
+    ${cx.canEdit ? `<button class="btn main" data-act="qzAgain" data-id="${escQ(r.id)}">Try it again</button>` : ''}
+    <button class="btn2" data-act="qzDone">Done</button></main>`;
+}
+
+// ---------- The Quizzes page ----------
+function quizzesHtml(cx, v = {}) {
+  const going = qz.unfinished(cx.quizzes), ready = qz.readyChecks(cx.entries, cx.quizzes, QUIZ_INDEX), done = qz.finishedQuizzes(cx.quizzes);
+  const q = (v.q || '').trim().toLowerCase(), found = q ? done.filter((r) => qz.quizName(r.data).toLowerCase().includes(q)) : done;
+  const readyShown = v.readyAll ? ready : ready.slice(0, 3);
+  const empty = !going.length && !ready.length && !done.length;
+  return `<main class="screen">
+    ${going.length ? `<section class="card"><p class="label">Pick up where you left off</p>${going.map((r) => `<div class="stack" style="padding:0.5rem 0"><strong>${escQ(qz.quizName(r.data))} · Knowledge check</strong><span class="muted small">${qz.nextIndex(r.data.items)} of ${r.data.items.length} answered</span>
+      ${cx.canEdit ? `<div class="row"><button class="btn2" data-act="qzGo" data-id="${escQ(r.id)}">Keep going</button><button class="btn2" data-act="qzDrop" data-id="${escQ(r.id)}">Throw it away</button></div>` : ''}</div>`).join('')}</section>` : ''}
+    ${ready.length ? `<section class="card"><p class="label">Ready for you</p>${readyShown.map((k) => `<button class="evrow" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(k.title)}, class ${k.n}<div class="muted small" style="font-weight:400">Knowledge check · 10 questions · watched ${escQ(cx.dayLabel(k.done))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      ${ready.length > readyShown.length ? `<button class="btn2" data-act="qzReadyAll">${ready.length - readyShown.length} more</button>` : ''}</section>` : ''}
+    ${done.length ? `<section class="card"><p class="label">My quizzes</p>
+      ${done.length > 5 ? `<label class="stack"><span class="label">Search</span><input class="input" id="qzSearch" type="search" value="${escQ(v.q || '')}" autocomplete="off" placeholder="A course, like Esther"></label>` : ''}
+      <div id="qzFound">${quizRowsHtml(found)}</div></section>` : ''}
+    ${empty ? '<section class="card"><p class="muted" style="margin:0">No quizzes yet. When you finish an FI class that has questions, its knowledge check shows here.</p></section>' : ''}
+    <p class="muted small">Each FI class can have a 10-question knowledge check. Take it again any time for different questions.</p></main>`;
+}
+const quizRowsHtml = (list) => (list.length ? list.map((r) => `<button class="evrow" data-act="qzOpen" data-id="${escQ(r.id)}"><span class="what">${escQ(qz.quizName(r.data))}<div class="muted small" style="font-weight:400">Knowledge check · ${escQ(mdy(r.data.finished))}</div></span><strong>${qz.half(r.data.score)} of ${r.data.of}</strong><span class="chev">${icon('chevron')}</span></button>`).join('')
+  : '<p class="muted" style="margin:0">None found.</p>');
+
+// ---------- One quiz from her history ----------
+function quizPastHtml(cx, s) {
+  const r = cx.quizzes.find((x) => x.id === s.qzp?.id);
+  if (!r) return '<main class="screen"><p class="muted">This quiz is gone.</p></main>';
+  const d = r.data;
+  return `<main class="screen">
+    <section class="card stack"><strong>${escQ(qz.quizName(d))} · Knowledge check</strong><span class="muted">${escQ(mdy(d.finished))}</span>
+      <p class="qbig">${qz.half(d.score)} of ${d.of}</p>${barsH(d.items)}</section>
+    ${d.items.map((it, i) => `<section class="card stack"><div>${tagH(it.s)} <span class="muted small">${i + 1} of ${d.items.length}</span></div>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p><div class="stack">${choicesDoneH(it)}</div>
+      <div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div></section>`).join('')}
+    ${cx.canEdit ? `<button class="btn main" data-act="qzAgain" data-id="${escQ(r.id)}">Take it again</button><button class="btn2" data-act="qzRemove" data-id="${escQ(r.id)}">Remove this</button>` : ''}</main>`;
+}
+
+// ---------- Taps ----------
+const quizTapNames = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzNext', 'qzAgain', 'qzDone', 'qzOpen', 'qzRemove', 'qzReadyAll', 'qzOfferNo'];
+const quizEditTaps = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzAgain', 'qzRemove'];
+const quizPages = ['studyQuiz', 'studyQuizPast'];
+const backOf = (s) => (quizPages.includes(s.screen) ? s.qz?.back || s.qzp?.back || 'studyQuizzes' : s.screen);
+const recOf = (io, id) => io.quizzes().find((x) => x.id === id);
+
+async function start(io, course, n, back) {
+  const s = io.st;
+  let bank;
+  try { bank = await bankOf(io, course); } catch { io.toast('The questions need a signal the first time. Try again when you have one.'); return; }
+  if (!bank?.classes?.[n]) return;
+  const data = qz.newCheck(bank, n, io.quizzes());
+  const id = await io.save('quiz', null, data);
+  s.qOffer = null; s.qz = { id, back, at: 0, pick: [] };
+  io.go('studyQuiz'); globalThis.window?.scrollTo?.(0, 0);
+}
+// Every question answered: the quiz is finished, with its score and day.
+async function finish(io, r) {
+  if (r.data.finished) return;
+  const items = r.data.items;
+  await io.save('quiz', r.id, { ...r.data, finished: io.today(), score: qz.total(items), of: items.length });
+}
+async function answer(io, picked) {
+  const s = io.st, r = recOf(io, s.qz?.id); if (!r) return;
+  const it = r.data.items[s.qz.at]; if (!it || it.picked) return;
+  const items = r.data.items.map((x, i) => (i === s.qz.at ? { ...x, picked, score: qz.scoreOf(x, picked) } : x));
+  await io.save('quiz', r.id, { ...r.data, items });
+  s.qz.pick = []; io.render();
+}
+
+// One tap. Returns true when it was one of these.
+async function quizAct(act, d, io) {
+  const s = io.st;
+  switch (act) {
+    case 'qzStart': await start(io, d.c, Number(d.n), backOf(s)); return true;
+    case 'qzOfferNo': s.qOffer = null; io.render(); return true;
+    case 'qzGo': {
+      const r = recOf(io, d.id); if (!r) return true;
+      const at = qz.nextIndex(r.data.items);
+      if (at >= r.data.items.length) await finish(io, r); // she answered them all but stopped before her score
+      s.qz = { id: r.id, back: backOf(s), at, pick: [] }; io.go('studyQuiz'); return true;
+    }
+    case 'qzDrop': {
+      const r = recOf(io, d.id); if (!r) return true;
+      await io.remove('quiz', r.id); io.render();
+      io.undo(`Threw away ${qz.quizName(r.data)}.`, async () => { await io.save('quiz', r.id, r.data); io.render(); });
+      return true;
+    }
+    case 'qzPick': {
+      const r = recOf(io, s.qz?.id), it = r?.data.items[s.qz.at]; if (!it || it.picked) return true;
+      const k = Number(d.k);
+      if (!qz.isMulti(it)) { await answer(io, [k]); return true; }
+      const p = s.qz.pick || [];
+      s.qz.pick = p.includes(k) ? p.filter((x) => x !== k) : [...p, k]; io.render(); return true;
+    }
+    case 'qzCheck': if (s.qz?.pick?.length) await answer(io, [...s.qz.pick].sort((a, b) => a - b)); return true;
+    case 'qzNext': {
+      const r = recOf(io, s.qz?.id); if (!r) return true;
+      s.qz.at += 1; s.qz.pick = [];
+      if (s.qz.at >= r.data.items.length) await finish(io, r);
+      io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
+    }
+    case 'qzAgain': { const r = recOf(io, d.id); if (!r) return true; await start(io, r.data.course, r.data.classes[0], s.screen === 'studyQuiz' ? s.qz?.back || 'studyQuizzes' : s.screen === 'studyQuizPast' ? s.qzp?.back || 'studyQuizzes' : s.screen); return true; }
+    case 'qzDone': { const back = s.qz?.back || 'studyQuizzes'; s.qz = null; io.go(back); return true; }
+    case 'qzOpen': s.qzp = { id: d.id, back: s.screen === 'studyQuizPast' ? s.qzp?.back : s.screen }; io.go('studyQuizPast'); globalThis.window?.scrollTo?.(0, 0); return true;
+    case 'qzRemove': {
+      const r = recOf(io, d.id); if (!r) return true;
+      await io.remove('quiz', r.id); const back = s.qzp?.back || 'studyQuizzes'; s.qzp = null; io.go(back);
+      io.undo(`Removed ${qz.quizName(r.data)}, ${mdy(r.data.finished)}.`, async () => { await io.save('quiz', r.id, r.data); io.render(); });
+      return true;
+    }
+    case 'qzReadyAll': (s.qzv ||= {}).readyAll = true; io.render(); return true;
+  }
+  return false;
+}
+// Typing in My quizzes' search: redraws the rows only, so the box keeps its place.
+function quizInput(e, io) {
+  if (e.target.id !== 'qzSearch') return false;
+  const v = (io.st.qzv ||= {}); v.q = e.target.value;
+  const q = v.q.trim().toLowerCase(), list = qz.finishedQuizzes(io.quizzes()).filter((r) => !q || qz.quizName(r.data).toLowerCase().includes(q));
+  const box = globalThis.document?.getElementById('qzFound'); if (box) box.innerHTML = quizRowsHtml(list);
+  return true;
+}
+// What the quiz pages read.
+const quizCx = (io) => ({ entries: io.entries(), quizzes: io.quizzes(), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel });
+
 // ---- js/screens/studyview.js ----
 const sd = { STUDY_KINDS, ROLES, STATES, useCogwa, cogwaLoaded, allCongs, allSpeakers, congName, speakerName, usage, findSpeakers, findCongs, speakersAt, ministerOf, roleAt, tidyName, splitName, newSpeakerId, newCongId, speakerRef, congRef, versesIn, setVerses, addChapters, removeChapters, sortPassages, covers, chaptersText, passagesText, earlierEntries, doneEntries, studied, lastEntryStudied, quickTap, quickVerses, joinDay, isKept, holders, entryTitle, cleanEntry, plannedEntries, nextOrder, moveInPlan, firstOrder, shownEntries, matchEntry, fiChanged, booklet, bookletSquare };
 const bible = { OT, NT, BOOKS, SECTIONS, TOTAL_CHAPTERS, bookId, chapterName, chaptersOf, doneIn, isDone, lastStudied, nextChapter, setChapters, totals, VERSES, versesOf };
@@ -7700,7 +8063,8 @@ function studyCx(io) {
   loadLists(io);
   const entries = io.entries(), marks = io.marks();
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
-  return { entries, marks, speakers, congs, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
+  const quizzes = io.quizzes ? io.quizzes() : [];
+  return { entries, marks, speakers, congs, quizzes, offerH: quizOfferHtml(io.st, io.canEdit()), used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
 }
 const congById = (cx, id) => cx.congs.find((c) => c.id === id);
 const speakerById = (cx, id) => cx.speakers.find((s) => s.id === id);
@@ -7730,6 +8094,7 @@ function nextUpH(e, cx) {
 function planHtml(v, cx) {
   const plan = sd.plannedEntries(cx.entries);
   return `<main class="screen">
+    ${cx.offerH}
     ${cx.canEdit ? `<button class="btn2" data-act="sPlanNew">${icon('plus', 22)} Plan a sermon or class</button>
     <button class="btn2" data-act="fiOpen" data-from="plan">${icon('cap', 22)} Plan a whole FI course</button>
     <button class="btn2" data-act="bStart" data-k="sermon" data-s="planned">${icon('plus', 22)} Add several</button>` : ''}
@@ -7785,12 +8150,13 @@ function fiCourseHtml(v, cx) {
   if (!c) return '<main class="screen"><p class="muted">Not found.</p></main>';
   const left = fiLeft(cx, c), next = c.classes.find((k) => !fiStatus(cx, c, k.n).done);
   return `<main class="screen">
+    ${cx.offerH}
     <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div></div>
       ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
-      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
+      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${s.done ? classCheckHtml(cx.quizzes, quizClass(s.done.data), cx.canEdit) : ''}${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
 }
 // Log whole course completed (Jen, Nov 30): asks once whether she wants to put in the day she
 // finished each class; No logs them all as today. Classes she already logged stay as they are.
@@ -7844,7 +8210,9 @@ function bibleHtml(v, cx) {
   const mine = sd.shownEntries(cx.entries, {}).length, plan = sd.plannedEntries(cx.entries);
   const count = (k) => cx.entries.filter((e) => e.data.status !== 'planned' && e.data.kind === k).length;
   const heard = new Set(cx.entries.map((e) => e.data.speaker?.id).filter(Boolean)).size;
+  const quizzes = cx.quizzes.filter((r) => r.data.finished).length;
   return `<main class="screen">
+    ${cx.offerH}
     <section class="card stack"><p class="label">Log today’s study</p>
       ${plan.length ? nextUpH(plan[0], cx) : last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
       ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
@@ -7859,6 +8227,7 @@ function bibleHtml(v, cx) {
       ${tileH('studySermons', 'mic', 'Sermons', count('sermon') ? `${count('sermon')} watched` : 'None yet', 't-purple')}
       ${tileH('studyClasses', 'cap', 'FI classes', count('fi') ? `${count('fi')} watched` : 'None yet', 't-teal')}
       ${tileH('studyPrint', 'print', 'Print', 'A booklet of your study', 't-green')}
+      ${tileH('studyQuizzes', 'help', 'Quizzes', quizzes ? `${quizzes} taken` : 'Check what you’ve learned', 't-yellow')}
     </div></main>`;
 }
 
@@ -7934,6 +8303,7 @@ function studyListHtml(v, cx) {
   const list = listOf(v, cx), earlier = v.kind ? [] : shownEarlier(cx);
   const add = v.kind === 'fi' ? 'Log an FI class' : v.kind === 'sermon' ? 'Log a sermon' : 'Log FI class or sermon';
   return `<main class="screen">
+    ${cx.offerH}
     ${cx.canEdit ? `<button class="btn2" data-act="sNew" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} ${add}</button>` : ''}
     ${v.kind === 'fi' ? `<button class="btn2" data-act="fiOpen" data-from="list">${icon('cap', 22)} FI’s class list</button>` : ''}
     ${cx.canEdit ? `<button class="btn2" data-act="bStart" data-k="${v.kind === 'fi' ? 'fi' : 'sermon'}">${icon('plus', 22)} Add several</button>` : ''}
@@ -8233,6 +8603,7 @@ function studyFormHtml(f, cx, msg = '') {
     ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
     ${planned && f.id && cx.canEdit ? `<button class="btn main" data-act="sCheck">${icon('check', 22)} I watched it</button><button class="btn2" data-act="sSave">Save to my plan</button>`
       : `<button class="btn main" data-act="sSave">${f.ui.check ? 'Save as watched' : planned ? 'Save to my plan' : 'Save'}</button>`}
+    ${f.id && !planned && !f.ui.check && f.kind === 'fi' ? classCheckHtml(cx.quizzes, quizClass(cx.entries.find((e) => e.id === f.id)?.data), cx.canEdit) : ''}
     ${f.id && !planned && !f.ui.check && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
     ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
     <button class="btn2" data-act="sCancel">Cancel</button></main>`;
@@ -8534,6 +8905,7 @@ async function studyAct(act, d, io) {
       if (inBatch) { const a = s.batch.added.find((x) => x.id === id); if (a) a.at = data.at; else s.batch.added.push({ id, was: was || null, at: data.at }); }
       s.sForm = null; s.sMsg = ''; io.go(back);
       if (inBatch) { io.toast(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`); return true; }
+      offerAfterSave(s, before, data, back);
       const what = before?.status === 'planned' && data.status === 'done' ? `Watched: ${sd.entryTitle(data)}.` : before ? 'Saved your changes.' : data.status === 'planned' ? `Added to your plan: ${sd.entryTitle(data)}.` : `Saved: ${sd.entryTitle(data)}.`;
       io.undo(what, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
       return true;
@@ -13669,6 +14041,7 @@ const personFamPv = (name, fam) => `${name} is in ${fam}.`;
 const personFeastAddedPv = (name, year) => `Added ${name} to Friends going for the Feast ${year}.`;
 const personSavedPv = (name, isNew) => (isNew ? `${name} is in People.` : 'Saved.');
 
+const QUIZ_BANKS = { 'esther': QUIZ_ESTHER };
 // ---- js/core/bank.js (as bankCore) ----
 const bankCore = (() => {
   // Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): what her phone does with a
@@ -14392,10 +14765,14 @@ const st = {
     // B3: two Exodus classes picked from FI's list. Class 5 was picked when the list said 9:19–12:5; it now says 12:6, so its row on the course page offers Use these verses or Keep mine.
     { id: 'st5', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 4, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-24', passages: [{ book: 'Exodus', chapters: [7, 8], parts: [{ ch: 9, from: 1, to: 18 }] }], note: '', fi: { course: 'exodus', n: 4, v: 'Exodus 7:1–9:18' }, at: 3 } },
     { id: 'st6', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 5, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-26', passages: [{ book: 'Exodus', chapters: [10, 11], parts: [{ ch: 9, from: 19, to: 35 }, { ch: 12, from: 1, to: 5 }] }], note: '', fi: { course: 'exodus', n: 5, v: 'Exodus 9:19–12:5' }, at: 4 } },
+    // Q1: an Esther class picked from FI's list, with knowledge-check questions.
+    { id: 'st7', data: { kind: 'fi', status: 'done', course: 'Esther', session: 1, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Mr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [1, 2] }], note: '', fi: { course: 'esther', n: 1, v: 'Esther 1–2' }, at: 5 } },
     // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
     { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
     { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
+  // Q1: her knowledge checks. Esther class 1 is watched and has questions, so it's Ready for you.
+  quizzes: [], qz: null, qzp: null, qzv: {}, qOffer: null,
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},
   sv: { testament: 'ot', book: null, ask: null }, sForm: null, sSpk: null, sCong: null, sMsg: '', spv: { tab: 'speakers', q: '' },
@@ -14673,22 +15050,24 @@ function winterAsk() {
 // The pages and taps are the app's own (js/screens/studyview.js, built in); this is where
 // the prototype keeps what she saves, in memory.
 const studyIo = {
-  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs,
+  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs, quizzes: () => st.quizzes,
   async save(table, id, data) {
     id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6);
     if (table === 'study') { const e = st.study.find((x) => x.id === id); if (e) e.data = data; else st.study.push({ id, data }); }
     if (table === 'speakers') st.mySpeakers[id] = data;
     if (table === 'congs') st.myCongs[id] = data;
+    if (table === 'quiz') { const e = st.quizzes.find((x) => x.id === id); if (e) e.data = data; else st.quizzes.push({ id, data }); }
     return id;
   },
   async remove(table, id) {
     if (table === 'study') st.study = st.study.filter((x) => x.id !== id);
     if (table === 'speakers') delete st.mySpeakers[id];
     if (table === 'congs') delete st.myCongs[id];
+    if (table === 'quiz') st.quizzes = st.quizzes.filter((x) => x.id !== id);
   },
   async saveMark(book, data) { st.bibleMarks[book] = data; },
   // The prototype has both lists built in; the app fetches them the first time they're needed.
-  load: async (name) => (name === 'fi' ? { FI_COURSES } : { CONGS, SPEAKERS }),
+  load: async (name, id) => (name === 'quiz' ? QUIZ_BANKS[id] : name === 'fi' ? { FI_COURSES } : { CONGS, SPEAKERS }),
   go: (screen) => go(screen), render: () => render(), toast: (t) => toast(t), undo: (t, fn) => { undoBar(t, fn); render(); },
   today: () => TODAY, dayLabel: (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, -1) ? 'Yesterday' : dayName(iso)), canEdit: () => true,
 };
@@ -14710,6 +15089,9 @@ S.studyEdit = () => shell(st.sForm?.id ? 'Change' : st.sForm?.status === 'planne
 S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'studyEdit');
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
+S.studyQuizzes = () => shell('Quizzes', 'help', quizzesHtml(quizCx(studyIo), st.qzv), 'bible');
+S.studyQuiz = () => shell('Knowledge check', 'help', quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes');
+S.studyQuizPast = () => shell('Knowledge check', 'help', quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes');
 S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
 
 // ---------- Weight and How I feel (Phase 14) ----------
@@ -18366,7 +18748,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', studyQuizzes: 'more', studyQuiz: 'more', studyQuizPast: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -18386,6 +18768,7 @@ window.addEventListener('popstate', () => {
 
 root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
+  if (quizInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
   if (feastInput(e, feastIo)) return;
   if (contactViewInput(e, contactIoP)) return;
@@ -18453,6 +18836,7 @@ root.addEventListener('click', (e) => {
   const a = st.add, d = b.dataset;
   if (titheAct(d.act, d)) return;
   if (studyTapNames.includes(d.act)) { studyAct(d.act, d, studyIo); return; }
+  if (quizTapNames.includes(d.act)) { quizAct(d.act, d, studyIo); return; }
   if (carTapNames.includes(d.act)) { carAct(d.act, d, carIo); return; }
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }

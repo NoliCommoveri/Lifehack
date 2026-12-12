@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-**Planned, not built yet.** Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). Q1 is next.
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0)**; see "Q1 as built" after the sessions table. Q2 is next.
 
 ## What she'll be able to do
 
@@ -261,6 +261,15 @@ This is all worked out from the entries, reviews and quizzes she already has. No
 | **L1** | Mark a sermon or class **started**, record where she stopped, see the percentage, and keep watching from Next up. | Prototype first. `status: 'started'`, sittings; the "not planned means done" checks fixed. |
 | **L2** | Log **review time** with what she did, and see it on the entry, Progress and the booklet. | Prototype first. `studyReview` table. |
 | **L3** | See **every date** on a chapter, book, class and sermon, and **watch a class again**. | Prototype first. Worked out when drawn, never written. |
+
+**Q1 as built (Dec 12, version 0.64.0).** As sections 1 to 3, with these choices made while building (tell Claude to change any):
+- Esther class 1 has 27 questions (8, 7, 6 and 6 by stage; 9 of them Choose all that apply), the 12 Mom tried in the sample among them. Classes 2 to 4 follow when Jen sends their transcripts.
+- The pages are shared by the app and the prototype (`screens/quizview.js`, `core/quiz.js`), like Bible study's. A course's questions (`js/quiz/<course>.js`) download the first time a quiz on it opens and are then kept for offline; the short list of which classes have questions comes with the app.
+- **Quizzes** is the last tile on Bible study ("Check what you've learned", then "3 taken").
+- The offer shows on the page she goes back to after saving (Bible study, My plan, My study, FI classes or the course's page), not when adding several at once or with Log whole course completed. Any other page drops it.
+- **Removing a class keeps its quizzes** (no data loss): they're about the class, not that one entry, and stay in My quizzes. (Section 5's "removing an entry takes its quizzes with it" is dropped for quizzes.)
+- **Refresher review** and **Print** aren't on the Quizzes page yet; they come with Q2 and Q3. The video lengths from the transcripts go into FI's list with L1, where they're first used.
+- The activity list names one as "knowledge check Esther, class 1", and a few answers in a row are one line.
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 

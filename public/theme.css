@@ -601,3 +601,25 @@ button.flrow { cursor: pointer; }
   .fprint .fpday { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; }
   .fprint .jpics img { break-inside: avoid; }
 }
+
+/* Knowledge checks (Bible study part 2, Q1): the four-stage bar, the stage chip, the choices. */
+.qtrack { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; }
+.qtrack div { border: 2px solid var(--line); border-radius: 0.6rem; padding: 0.35rem 0.15rem; font-size: 0.72rem; line-height: 1.2; overflow-wrap: normal; word-break: keep-all; hyphens: manual; text-align: center; color: var(--muted); background: var(--surface); }
+.qtrack div.on { border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.qtrack div.done { background: var(--accent-soft); color: var(--ink); }
+.qstage { display: inline-block; border-radius: 999px; padding: 0.2rem 0.7rem; font-size: var(--text-sm); font-weight: 700; color: var(--ink); }
+.qq { font-size: var(--text-lg); font-weight: 700; line-height: 1.3; margin: 0; }
+.qopt { display: block; width: 100%; text-align: left; min-height: var(--tap); padding: 0.7rem 0.9rem; border-radius: var(--radius-sm); border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.qopt:disabled { cursor: default; opacity: 1; }
+.qopt.sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.qopt.right { border-color: var(--accent-deep); background: var(--tint-green); font-weight: 700; }
+.qopt.wrong { border-color: var(--warn-ink); background: var(--warn-bg); color: var(--warn-ink); }
+.qopt.missed { border-color: var(--accent-deep); border-style: dashed; }
+.qbox { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--muted); border-radius: 0.35rem; margin-right: 0.7rem; vertical-align: -0.35rem; font-weight: 700; color: var(--accent-deep); }
+.qopt.sel .qbox { border-color: var(--accent); }
+.qfb { border-radius: var(--radius-sm); padding: 0.7rem 0.9rem; }
+.qfb.ok { background: var(--tint-green); color: var(--ink); }
+.qfb.no { background: var(--warn-bg); color: var(--warn-ink); }
+.qbig { font-size: var(--text-xxl); font-weight: 700; line-height: 1.05; margin: 0; }
+.qmiss { margin: 0; padding-left: 1.2rem; }
+.qmiss li { margin-bottom: 0.5rem; }
