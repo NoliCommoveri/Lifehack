@@ -44,6 +44,7 @@ const css = read('prototype/proto.css');
 const app = read('prototype/proto.js');
 
 const page = `<title>Lifehack Prototype</title>
+<meta name="claude:search" content="A clickable phone app prototype with sample data: a daily planner for work hours, bills and money, health, Bible study and quizzes. Tap through its screens, tiles and forms as on a phone. Also called a mockup or demo of a personal organizer app.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
