@@ -684,7 +684,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.64.0';
+const APP_VERSION = '0.65.0';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -7692,11 +7692,11 @@ function icon(name, size = 24) {
 
 // ---- js/quiz/index.js ----
 // Which FI classes have knowledge-check questions, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.
-const QUIZ_INDEX = [{"id":"esther","title":"Esther","classes":[1]}];
+const QUIZ_INDEX = [{"id":"esther","title":"Esther","total":4,"classes":[1,2,3,4]}];
 
 // ---- js/quiz/esther.js ----
 // Esther: the knowledge-check questions, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.
-const QUIZ_ESTHER = {"id":"esther","title":"Esther","classes":{"1":{"title":"Background, Esther 1–2","qs":[{"id":"esther-1-01","s":1,"q":"Which part of the Hebrew Bible is the book of Esther in?","ref":"Law, Prophets and Writings","o":["The Law (Torah)","The Prophets (Neviim)","The Writings (Ketuvim)","The Gospels"],"a":[2],"why":"Esther is in the Writings, the third section, along with Psalms, Ruth, Lamentations, Daniel and others."},{"id":"esther-1-02","s":1,"q":"King Ahasuerus is better known by his Greek name. What is it?","ref":"He reigned 486 to 465 B.C.","o":["Cyrus","Xerxes","Darius","Nebuchadnezzar"],"a":[1],"why":"Ahasuerus (Achashverosh in Hebrew) is Xerxes I, the son of Darius."},{"id":"esther-1-03","s":1,"q":"Which of these are true about Purim?","ref":"Esther 9:20–27","o":["It is named after \"Pur,\" which means \"lot\"","It is kept on the 14th and 15th of Adar","It comes about a month before Passover","It is a commanded holy day for the Church"],"a":[0,1,2],"why":"Purim is a Jewish national festival, like Thanksgiving or the Fourth of July: not a commanded assembly, but it still carries an inspiring message.","rep":true},{"id":"esther-1-04","s":1,"q":"How many chapters are in the book of Esther?","ref":"The last chapter is one of the shortest in the Old Testament","o":["8","10","12","22"],"a":[1],"why":"Esther has ten chapters, and its last one is very short, perhaps the shortest chapter in the Old Testament."},{"id":"esther-1-05","s":1,"q":"What does Esther's Hebrew name, Hadassah, mean?","ref":"Esther 2:7","o":["Star","Myrtle","Lily","Queen"],"a":[1],"why":"Hadassah means \"myrtle.\" The name Esther is Babylonian, from the goddess Ishtar."},{"id":"esther-1-06","s":1,"q":"How many provinces did King Ahasuerus reign over?","ref":"Esther 1:1","o":["12","70","127","120"],"a":[2],"why":"127 provinces, from India in the east to Ethiopia, south of Egypt, in the west: a very big empire."},{"id":"esther-1-07","s":1,"q":"Which of these are true about Mordecai?","ref":"Esther 2:5–7","o":["He was of the tribe of Benjamin","He was Esther's cousin","He was carried away from Jerusalem with Jeconiah's captives, likely as an infant","He was Esther's uncle"],"a":[0,1,2],"why":"Josephus calls Mordecai Esther's uncle, but the Bible says she was his uncle's daughter. He was much older and raised her like a daughter."},{"id":"esther-1-08","s":1,"q":"The king's feast in Esther 1 is a mishteh. What is a mishteh?","ref":"Esther 1:3","o":["A wine feast","A royal law","A palace fortress","A Persian holiday"],"a":[0],"why":"Mishteh is the Hebrew word for a wine feast. There was food, but the wine flowed."},{"id":"esther-1-09","s":2,"q":"At the king's seven-day wine feast, the drinking \"was not compulsory.\" What did Dr. Levy say this shows?","ref":"Esther 1:8","o":["The king did not like wine","Wine was scarce in Persia","The writer knew Persian customs well","Only the women drank"],"a":[2],"why":"At a Persian mishteh nobody was forced to drink. Details like this show the writer was a Jew living in Persia who knew its customs."},{"id":"esther-1-10","s":2,"q":"Vashti's banishment was written into \"the laws of the Persians and the Medes.\" Why did that matter?","ref":"Esther 1:19","o":["Only the queen could change it","Once the king issued it, it could not be changed or taken back","It had to be read in every synagogue","It would end after one year"],"a":[1],"why":"The law of the Medes and Persians \"changeth not.\" Once the king decreed it, even he could not withdraw it."},{"id":"esther-1-11","s":2,"q":"God's name never appears in Esther. Which of these show His hand at work, as Dr. Levy taught?","ref":"Esther 4:14; 2:21–23","o":["Mordecai says relief \"will arise … from another place\"","\"Who knows whether you have come to the kingdom for such a time as this?\"","An angel appears to warn Esther","Mordecai learns of the plot against the king"],"a":[0,1,3],"why":"There is no miracle or angel in Esther. God works through providence, behind the scenes, much as He works in our lives today.","rep":true},{"id":"esther-1-12","s":2,"q":"Why did Esther keep her family and her people a secret?","ref":"Esther 2:10, 20","o":["She was ashamed of them","Mordecai told her to, out of concern for what might happen","The king asked her not to say","She did not know she was Jewish"],"a":[1],"why":"Mordecai charged her not to reveal it, worried about the repercussions. Esther obeyed him as she had when he brought her up."},{"id":"esther-1-13","s":2,"q":"Why did the Persians let the peoples they ruled keep their own language, culture and religion?","ref":"Esther 1:22","o":["They were not strong enough to stop them","Content peoples would be better citizens and less likely to rebel","The Greeks made them promise to","Their own religion forbade changing other peoples"],"a":[1],"why":"Unlike the Assyrians and Babylonians before them, the Persians reasoned that people kept happy would be loyal subjects."},{"id":"esther-1-14","s":2,"q":"Which of these does Dr. Levy give as signs that the writer was a Jew living in Persia?","ref":"Esther 1","o":["He knew that the law of the Medes and Persians could not change","He knew the drinking and social customs at Persian feasts","He knew the palace at Shushan and details of the king's household","The book is full of Greek words"],"a":[0,1,2],"why":"There are no Greek words in Esther, only Persian ones like Pur. The writer knew Persia from the inside."},{"id":"esther-1-15","s":2,"q":"Why did Memucan want Vashti put away?","ref":"Esther 1:16–20","o":["She had plotted against the king","She was secretly Jewish","Her refusal would become known, and wives everywhere would despise their husbands","She refused to give a feast for the women"],"a":[2],"why":"The princes saw a bad example that would spread through the empire, so the king's decree said every wife should honor her husband."},{"id":"esther-1-16","s":3,"q":"Esther \"obtained favor\" in the sight of all who saw her. Dr. Levy pointed to the same word used of which other person?","ref":"Esther 2:15","o":["Ruth in Bethlehem","Joseph in Egypt (Genesis 39)","Daniel in Babylon","Moses in Pharaoh's house"],"a":[1],"why":"Joseph also obtained favor. Both were people of unusual character, and God added favor in a critical situation.","rep":true},{"id":"esther-1-17","s":3,"q":"Covenant loyalty (hesed) is a main theme of Esther. Which of these help explain why the Jews could not be wiped out?","ref":"Genesis 12:2–3","o":["God promised to make Abraham a great nation","When God makes a covenant, He is loyal to it and follows through","The line of Judah leading to Christ had to survive","The Persians had no power over the Jews"],"a":[0,1,2],"why":"Nearly all the Jews then lived in the Persian Empire. God's covenant with Abraham meant His people would not die out."},{"id":"esther-1-18","s":3,"q":"Vashti was put away in the king's 3rd year. Esther became queen in his 7th year. What does history say the king was doing in between?","ref":"Esther 1:3; 2:16","o":["A failed war against Greece","Conquering Babylon","Rebuilding the temple in Jerusalem","Moving his capital to Shushan"],"a":[0],"why":"Xerxes campaigned against Greece from about 482 to 479 B.C. and was defeated. Esther went to the king in January 478 B.C."},{"id":"esther-1-19","s":3,"q":"Which other books of the Bible mention Shushan (Susa), as Dr. Levy pointed out?","ref":"Esther 1:2","o":["Daniel (8:2)","Nehemiah (1:1)","Ruth","Lamentations"],"a":[0,1],"why":"Daniel saw a vision in Shushan the citadel, in the province of Elam, and Nehemiah was there when he heard about Jerusalem."},{"id":"esther-1-20","s":3,"q":"The women the king never called for again lived shut away, like widows. Dr. Levy compared them with whom?","ref":"2 Samuel 20:3","o":["David's ten concubines, kept in seclusion until they died","Naomi after her husband died","Hagar sent away by Abraham","Michal, Saul's daughter"],"a":[0],"why":"David provided for those women but never went in to them, so they lived in widowhood. The same would happen to women who didn't please the Persian king."},{"id":"esther-1-21","s":3,"q":"On the Day of Atonement, lots were cast for the two goats (Leviticus 16). Esther uses a different word for \"lot.\" What does that show?","ref":"Esther 9:24; Leviticus 16:8","o":["Pur is a Persian word, woven into the Hebrew of Esther","Esther was written in Greek","The Day of Atonement came from Persia","Haman was a priest"],"a":[0],"why":"Leviticus uses the usual Hebrew word for a lot. Esther's pur is Persian, one of many signs of the book's Persian setting."},{"id":"esther-1-22","s":4,"q":"Mordecai saves the king, and it is \"written in the book of the chronicles.\" Why does Dr. Levy say this matters?","ref":"Esther 2:21–23","o":["It is a seed that comes back in chapter 6","It was God's hand, not coincidence","A foiled plot was a major affair of state that had to be recorded","It is the same book as 1 and 2 Chronicles in our Bibles"],"a":[0,1,2],"why":"This was the chronicle of the kings of Persia, a book long lost, not our 1 and 2 Chronicles.","rep":true},{"id":"esther-1-23","s":4,"q":"A Jewish tradition says the king ordered Vashti to appear unclothed. Why does Dr. Levy doubt it?","ref":"Esther 1:11, 17","o":["The Talmud says she was clothed","Vashti was not at the palace that day","Persian feasts had no male guests","The princes feared every wife would despise her husband, which would not fit that order"],"a":[3],"why":"The text says she was to come wearing her royal crown. The princes' worry about all the empire's wives (verse 17) only makes sense if she refused an ordinary command."},{"id":"esther-1-24","s":4,"q":"Many beautiful young women were brought to the king. What does Dr. Levy say set Esther apart?","ref":"Esther 2:9, 15, 17","o":["She won Hegai's favor by her character, not her looks alone","She asked for nothing beyond what Hegai advised","She told the king she was Jewish","She had the poise to conduct herself on occasions of state"],"a":[0,1,3],"why":"She kept her people secret, as Mordecai told her. It was her charm, grounded in real character, that won favor."},{"id":"esther-1-25","s":4,"q":"Purim isn't a commanded holy day. How does Dr. Levy say we should think of it?","ref":"Esther 9:26–27","o":["It should be avoided","It must be kept like Passover","It's like Thanksgiving: not commanded, not a sin to skip, but there's much to learn from it about how God works","It was only for the Jews living in Persia"],"a":[2],"why":"Jewish national festivals are spiritually neutral. Marking Purim as history can still teach how God works among His people."},{"id":"esther-1-26","s":4,"q":"Some have objected to the book of Esther. Which of these objections does Dr. Levy answer in this class?","ref":"Esther 1:9; 2:22; 4:14","o":["Vashti and Esther aren't named anywhere outside the Bible","A great Persian king wouldn't marry a Jewish woman","God's name never appears in the book","The book is full of Greek words, so it was written late"],"a":[0,1,2],"why":"We don't need outside support to believe scripture; the king didn't know Esther was Jewish; and God's hand is plain even unnamed. The book has no Greek words at all."},{"id":"esther-1-27","s":4,"q":"What does Dr. Levy say the way God works in Esther teaches us today?","ref":"Esther 4:14","o":["God stopped working after the prophets","God works only through miracles","He works through providence, behind the scenes, as He does in our lives now","God works only through kings"],"a":[2],"why":"The more Dr. Levy reads Esther, the more clearly he sees God's fingerprints on it, much as God works in New Testament times."}]}}};
+const QUIZ_ESTHER = {"id":"esther","title":"Esther","classes":{"1":{"title":"Background, Esther 1–2","qs":[{"id":"esther-1-01","s":1,"q":"Which part of the Hebrew Bible is the book of Esther in?","ref":"Law, Prophets and Writings","o":["The Law (Torah)","The Prophets (Neviim)","The Writings (Ketuvim)","The Gospels"],"a":[2],"why":"Esther is in the Writings, the third section, along with Psalms, Ruth, Lamentations, Daniel and others."},{"id":"esther-1-02","s":1,"q":"King Ahasuerus is better known by his Greek name. What is it?","ref":"He reigned 486 to 465 B.C.","o":["Cyrus","Xerxes","Darius","Nebuchadnezzar"],"a":[1],"why":"Ahasuerus (Achashverosh in Hebrew) is Xerxes I, the son of Darius."},{"id":"esther-1-03","s":1,"q":"Which of these are true about Purim?","ref":"Esther 9:20–27","o":["It is named after \"Pur,\" which means \"lot\"","It is kept on the 14th and 15th of Adar","It comes about a month before Passover","It is a commanded holy day for the Church"],"a":[0,1,2],"why":"Purim is a Jewish national festival, like Thanksgiving or the Fourth of July: not a commanded assembly, but it still carries an inspiring message.","rep":true},{"id":"esther-1-04","s":1,"q":"How many chapters are in the book of Esther?","ref":"The last chapter is one of the shortest in the Old Testament","o":["8","10","12","22"],"a":[1],"why":"Esther has ten chapters, and its last one is very short, perhaps the shortest chapter in the Old Testament."},{"id":"esther-1-05","s":1,"q":"What does Esther's Hebrew name, Hadassah, mean?","ref":"Esther 2:7","o":["Star","Myrtle","Lily","Queen"],"a":[1],"why":"Hadassah means \"myrtle.\" The name Esther is Babylonian, from the goddess Ishtar."},{"id":"esther-1-06","s":1,"q":"How many provinces did King Ahasuerus reign over?","ref":"Esther 1:1","o":["12","70","127","120"],"a":[2],"why":"127 provinces, from India in the east to Ethiopia, south of Egypt, in the west: a very big empire."},{"id":"esther-1-07","s":1,"q":"Which of these are true about Mordecai?","ref":"Esther 2:5–7","o":["He was of the tribe of Benjamin","He was Esther's cousin","He was carried away from Jerusalem with Jeconiah's captives, likely as an infant","He was Esther's uncle"],"a":[0,1,2],"why":"Josephus calls Mordecai Esther's uncle, but the Bible says she was his uncle's daughter. He was much older and raised her like a daughter."},{"id":"esther-1-08","s":1,"q":"The king's feast in Esther 1 is a mishteh. What is a mishteh?","ref":"Esther 1:3","o":["A wine feast","A royal law","A palace fortress","A Persian holiday"],"a":[0],"why":"Mishteh is the Hebrew word for a wine feast. There was food, but the wine flowed."},{"id":"esther-1-09","s":2,"q":"At the king's seven-day wine feast, the drinking \"was not compulsory.\" What did Dr. Levy say this shows?","ref":"Esther 1:8","o":["The king did not like wine","Wine was scarce in Persia","The writer knew Persian customs well","Only the women drank"],"a":[2],"why":"At a Persian mishteh nobody was forced to drink. Details like this show the writer was a Jew living in Persia who knew its customs."},{"id":"esther-1-10","s":2,"q":"Vashti's banishment was written into \"the laws of the Persians and the Medes.\" Why did that matter?","ref":"Esther 1:19","o":["Only the queen could change it","Once the king issued it, it could not be changed or taken back","It had to be read in every synagogue","It would end after one year"],"a":[1],"why":"The law of the Medes and Persians \"changeth not.\" Once the king decreed it, even he could not withdraw it."},{"id":"esther-1-11","s":2,"q":"God's name never appears in Esther. Which of these show His hand at work, as Dr. Levy taught?","ref":"Esther 4:14; 2:21–23","o":["Mordecai says relief \"will arise … from another place\"","\"Who knows whether you have come to the kingdom for such a time as this?\"","An angel appears to warn Esther","Mordecai learns of the plot against the king"],"a":[0,1,3],"why":"There is no miracle or angel in Esther. God works through providence, behind the scenes, much as He works in our lives today.","rep":true},{"id":"esther-1-12","s":2,"q":"Why did Esther keep her family and her people a secret?","ref":"Esther 2:10, 20","o":["She was ashamed of them","Mordecai told her to, out of concern for what might happen","The king asked her not to say","She did not know she was Jewish"],"a":[1],"why":"Mordecai charged her not to reveal it, worried about the repercussions. Esther obeyed him as she had when he brought her up."},{"id":"esther-1-13","s":2,"q":"Why did the Persians let the peoples they ruled keep their own language, culture and religion?","ref":"Esther 1:22","o":["They were not strong enough to stop them","Content peoples would be better citizens and less likely to rebel","The Greeks made them promise to","Their own religion forbade changing other peoples"],"a":[1],"why":"Unlike the Assyrians and Babylonians before them, the Persians reasoned that people kept happy would be loyal subjects."},{"id":"esther-1-14","s":2,"q":"Which of these does Dr. Levy give as signs that the writer was a Jew living in Persia?","ref":"Esther 1","o":["He knew that the law of the Medes and Persians could not change","He knew the drinking and social customs at Persian feasts","He knew the palace at Shushan and details of the king's household","The book is full of Greek words"],"a":[0,1,2],"why":"There are no Greek words in Esther, only Persian ones like Pur. The writer knew Persia from the inside."},{"id":"esther-1-15","s":2,"q":"Why did Memucan want Vashti put away?","ref":"Esther 1:16–20","o":["She had plotted against the king","She was secretly Jewish","Her refusal would become known, and wives everywhere would despise their husbands","She refused to give a feast for the women"],"a":[2],"why":"The princes saw a bad example that would spread through the empire, so the king's decree said every wife should honor her husband."},{"id":"esther-1-16","s":3,"q":"Esther \"obtained favor\" in the sight of all who saw her. Dr. Levy pointed to the same word used of which other person?","ref":"Esther 2:15","o":["Ruth in Bethlehem","Joseph in Egypt (Genesis 39)","Daniel in Babylon","Moses in Pharaoh's house"],"a":[1],"why":"Joseph also obtained favor. Both were people of unusual character, and God added favor in a critical situation.","rep":true},{"id":"esther-1-17","s":3,"q":"Covenant loyalty (hesed) is a main theme of Esther. Which of these help explain why the Jews could not be wiped out?","ref":"Genesis 12:2–3","o":["God promised to make Abraham a great nation","When God makes a covenant, He is loyal to it and follows through","The line of Judah leading to Christ had to survive","The Persians had no power over the Jews"],"a":[0,1,2],"why":"Nearly all the Jews then lived in the Persian Empire. God's covenant with Abraham meant His people would not die out."},{"id":"esther-1-18","s":3,"q":"Vashti was put away in the king's 3rd year. Esther became queen in his 7th year. What does history say the king was doing in between?","ref":"Esther 1:3; 2:16","o":["A failed war against Greece","Conquering Babylon","Rebuilding the temple in Jerusalem","Moving his capital to Shushan"],"a":[0],"why":"Xerxes campaigned against Greece from about 482 to 479 B.C. and was defeated. Esther went to the king in January 478 B.C."},{"id":"esther-1-19","s":3,"q":"Which other books of the Bible mention Shushan (Susa), as Dr. Levy pointed out?","ref":"Esther 1:2","o":["Daniel (8:2)","Nehemiah (1:1)","Ruth","Lamentations"],"a":[0,1],"why":"Daniel saw a vision in Shushan the citadel, in the province of Elam, and Nehemiah was there when he heard about Jerusalem."},{"id":"esther-1-20","s":3,"q":"The women the king never called for again lived shut away, like widows. Dr. Levy compared them with whom?","ref":"2 Samuel 20:3","o":["David's ten concubines, kept in seclusion until they died","Naomi after her husband died","Hagar sent away by Abraham","Michal, Saul's daughter"],"a":[0],"why":"David provided for those women but never went in to them, so they lived in widowhood. The same would happen to women who didn't please the Persian king."},{"id":"esther-1-21","s":3,"q":"On the Day of Atonement, lots were cast for the two goats (Leviticus 16). Esther uses a different word for \"lot.\" What does that show?","ref":"Esther 9:24; Leviticus 16:8","o":["Pur is a Persian word, woven into the Hebrew of Esther","Esther was written in Greek","The Day of Atonement came from Persia","Haman was a priest"],"a":[0],"why":"Leviticus uses the usual Hebrew word for a lot. Esther's pur is Persian, one of many signs of the book's Persian setting."},{"id":"esther-1-22","s":4,"q":"Mordecai saves the king, and it is \"written in the book of the chronicles.\" Why does Dr. Levy say this matters?","ref":"Esther 2:21–23","o":["It is a seed that comes back in chapter 6","It was God's hand, not coincidence","A foiled plot was a major affair of state that had to be recorded","It is the same book as 1 and 2 Chronicles in our Bibles"],"a":[0,1,2],"why":"This was the chronicle of the kings of Persia, a book long lost, not our 1 and 2 Chronicles.","rep":true},{"id":"esther-1-23","s":4,"q":"A Jewish tradition says the king ordered Vashti to appear unclothed. Why does Dr. Levy doubt it?","ref":"Esther 1:11, 17","o":["The Talmud says she was clothed","Vashti was not at the palace that day","Persian feasts had no male guests","The princes feared every wife would despise her husband, which would not fit that order"],"a":[3],"why":"The text says she was to come wearing her royal crown. The princes' worry about all the empire's wives (verse 17) only makes sense if she refused an ordinary command."},{"id":"esther-1-24","s":4,"q":"Many beautiful young women were brought to the king. What does Dr. Levy say set Esther apart?","ref":"Esther 2:9, 15, 17","o":["She won Hegai's favor by her character, not her looks alone","She asked for nothing beyond what Hegai advised","She told the king she was Jewish","She had the poise to conduct herself on occasions of state"],"a":[0,1,3],"why":"She kept her people secret, as Mordecai told her. It was her charm, grounded in real character, that won favor."},{"id":"esther-1-25","s":4,"q":"Purim isn't a commanded holy day. How does Dr. Levy say we should think of it?","ref":"Esther 9:26–27","o":["It should be avoided","It must be kept like Passover","It's like Thanksgiving: not commanded, not a sin to skip, but there's much to learn from it about how God works","It was only for the Jews living in Persia"],"a":[2],"why":"Jewish national festivals are spiritually neutral. Marking Purim as history can still teach how God works among His people."},{"id":"esther-1-26","s":4,"q":"Some have objected to the book of Esther. Which of these objections does Dr. Levy answer in this class?","ref":"Esther 1:9; 2:22; 4:14","o":["Vashti and Esther aren't named anywhere outside the Bible","A great Persian king wouldn't marry a Jewish woman","God's name never appears in the book","The book is full of Greek words, so it was written late"],"a":[0,1,2],"why":"We don't need outside support to believe scripture; the king didn't know Esther was Jewish; and God's hand is plain even unnamed. The book has no Greek words at all."},{"id":"esther-1-27","s":4,"q":"What does Dr. Levy say the way God works in Esther teaches us today?","ref":"Esther 4:14","o":["God stopped working after the prophets","God works only through miracles","He works through providence, behind the scenes, as He does in our lives now","God works only through kings"],"a":[2],"why":"The more Dr. Levy reads Esther, the more clearly he sees God's fingerprints on it, much as God works in New Testament times."}]},"2":{"title":"Esther 3–5","qs":[{"id":"esther-2-01","s":1,"q":"Which of these are true of Haman's family line?","ref":"Esther 3:1; Genesis 36:12","o":["He was an Agagite, from Agag, king of the Amalekites","Amalek came from Esau, through Esau's son Eliphaz","He was of the tribe of Benjamin","He was a Persian prince of the royal house"],"a":[0,1],"why":"The Agagites were Amalekites, and Amalek was Esau's grandson. Edom was set against Israel, and Haman is no exception. It was Mordecai and Esther who were Benjamites."},{"id":"esther-2-02","s":1,"q":"In which month did they cast Pur before Haman?","ref":"Esther 3:7","o":["Nisan, the first month","Adar, the twelfth month","Sivan, the third month","Tishri, the seventh month"],"a":[0],"why":"It was Nisan in the king's twelfth year, March or April of 474 or 473 B.C. The lot fell on Adar, 11 months later."},{"id":"esther-2-03","s":1,"q":"How much did Haman offer to pay into the king's treasuries to have the Jews destroyed?","ref":"Esther 3:9","o":["Ten thousand talents of silver","One thousand talents of gold","Thirty pieces of silver","Half of his estate"],"a":[0],"why":"It came out of his own wealth. Dr. Levy calls it, in effect, a bribe to the king."},{"id":"esther-2-04","s":1,"q":"What did the king hand to Haman so he could act in the king's name?","ref":"Esther 3:10","o":["His signet ring","His golden scepter","A royal robe he had worn","His crown"],"a":[0],"why":"Whoever held a king's signet had all authority to act in his name. Haman's decree went out sealed with it."},{"id":"esther-2-05","s":1,"q":"Which eunuch did Esther send out to find out why Mordecai was mourning?","ref":"Esther 4:5","o":["Hathach","Harbonah","Hegai","Bigthana"],"a":[0],"why":"Hathach, appointed to attend her, went to Mordecai in the city square and came back with a copy of the decree."},{"id":"esther-2-06","s":1,"q":"How long did Esther ask the Jews in Shushan to fast for her?","ref":"Esther 4:16","o":["Three days, night and day, with no food or drink","One day, from evening to evening","Seven days","Forty days"],"a":[0],"why":"A 72-hour fast. She and her maids fasted too, and she was still fasting when she went in to the king on the third day.","rep":true},{"id":"esther-2-07","s":1,"q":"Which of these are true of the gallows Haman had made?","ref":"Esther 5:14","o":["It was fifty cubits high, about 75 feet","His wife Zeresh and his friends suggested it","He meant to ask the king the next morning to hang Mordecai on it","The king ordered it built"],"a":[0,1,2],"why":"A cubit is about a foot and a half. Zeresh told him to build it, then \"go merrily with the king to the banquet.\" The thing pleased Haman."},{"id":"esther-2-08","s":1,"q":"When Esther came in, what did the king say she could have?","ref":"Esther 5:3","o":["Up to half the kingdom","Anything but the throne","Any province she chose","Her freedom from the palace"],"a":[0],"why":"Dr. Levy thinks he meant it. He knew she was risking her life to come in uncalled, so something big was going on."},{"id":"esther-2-09","s":2,"q":"Why wouldn't Mordecai bow to Haman?","ref":"Esther 3:2; Exodus 20:4–5","o":["It went beyond respect to a kind of worship, and he wouldn't break the second commandment","He was being stubborn and rude","The king had not ordered anyone to bow","He didn't know who Haman was"],"a":[0],"why":"The king had commanded it, but Mordecai acted on principle. It wasn't spite; he would not commit idolatry.","rep":true},{"id":"esther-2-10","s":2,"q":"Why did Haman plan to kill all the Jews, not just Mordecai?","ref":"Esther 3:6","o":["Killing one man was too small for him once he learned Mordecai's people were Jews","Mordecai had already left Shushan","The king told him to punish the whole nation","The Jews had refused to pay their taxes"],"a":[0],"why":"He \"disdained to lay hands on Mordecai alone.\" His hatred was against the whole Jewish people."},{"id":"esther-2-11","s":2,"q":"Which of these did Haman say about the Jews to the king?","ref":"Esther 3:8","o":["They are scattered through all the provinces","Their laws are different from everyone else's","They don't keep the king's laws","They were plotting to kill the king"],"a":[0,1,2],"why":"He never named them. Dr. Levy notes the same complaint has been made against the Church of God: different laws, not loyal to the king."},{"id":"esther-2-12","s":2,"q":"What was Esther afraid of when Mordecai first asked her to go to the king?","ref":"Esther 4:11","o":["Anyone who went in to the king uncalled would be put to death, unless he held out the golden scepter","She had not been called to the king for thirty days","She might have lost the king's favor","Haman would find out she was a Jew"],"a":[0,1,2],"why":"She knew the risk to her life. Dr. Levy says faith doesn't mean never feeling fear; she needed a nudge, and then she found her courage."},{"id":"esther-2-13","s":2,"q":"Mordecai said relief would come for the Jews \"from another place.\" What does Dr. Levy say this means?","ref":"Esther 4:14","o":["A way of pointing to God: Mordecai trusted God to deliver them, with or without her","Help from Egypt","Another queen who would take Esther's place","The Jews who had gone back to Jerusalem"],"a":[0],"why":"God isn't named, but He is alluded to. Mordecai was a man of faith and saw God's hand before Esther did."},{"id":"esther-2-14","s":2,"q":"Why didn't Esther make her request at the first banquet?","ref":"Esther 5:6–8","o":["She was wise and chose her time, building the king's favor first","She lost her courage","Haman interrupted her","The king left before she could ask"],"a":[0],"why":"She didn't blurt it out. Dr. Levy's lesson: there are times to hold back, be patient and choose our time."},{"id":"esther-2-15","s":2,"q":"Why did Esther say \"If it pleases the king\" instead of speaking to him as \"you\"?","ref":"Esther 5:4, 8","o":["Saying \"you\" to a king was too direct, even disrespectful","She didn't know his name","It was how a wife spoke to any husband in Israel","Haman told her to speak that way"],"a":[0],"why":"Like saying \"Your Majesty\" to a queen today, or the Spanish usted, from \"your grace.\" She addresses him in the third person."},{"id":"esther-2-16","s":3,"q":"Dr. Levy traced Haman's family back through the Bible. Which of these did he point out?","ref":"Exodus 17; 1 Samuel 15:8","o":["Amalek fought Israel in Exodus 17, while Moses held up his arms","King Saul took Agag, king of the Amalekites, alive when he shouldn't have","Saul, like Mordecai and Esther, was of the tribe of Benjamin","Goliath was an Amalekite"],"a":[0,1,2],"why":"The story comes down from Saul to Mordecai, and from Amalek and Agag to Haman.","rep":true},{"id":"esther-2-17","s":3,"q":"Mordecai \"cried out with a loud and bitter cry.\" Dr. Levy said the same words are used of whom?","ref":"Esther 4:1; Genesis 27:34","o":["Esau, when Jacob took his blessing","Jacob, when he was told Joseph was dead","David, when Absalom died","Hannah, praying for a son"],"a":[0],"why":"Tearing clothes, sackcloth, ashes and a bitter cry were the usual signs of mourning and desolation."},{"id":"esther-2-18","s":3,"q":"Esther said, \"If I perish, I perish!\" Dr. Levy compared it with what Jacob said when he let Benjamin go to Egypt. What was it?","ref":"Esther 4:16; Genesis 43:14","o":["\"If I am bereaved, I am bereaved!\"","\"My gray hair will go down to the grave in sorrow\"","\"Joseph is no more\"","\"I will not let you go unless you bless me\""],"a":[0],"why":"Both say: whatever happens, I put it in God's hands. Courage, Dr. Levy says, is part of faith."},{"id":"esther-2-19","s":3,"q":"When the king held out the golden scepter, which verse did Dr. Levy read?","ref":"Esther 5:2","o":["\"The king's heart is in the hand of the LORD... He turns it wherever He wishes\" (Proverbs 21:1)","\"Pride goes before destruction\" (Proverbs 16:18)","\"The LORD is my shepherd\" (Psalm 23:1)","\"He made a pit and dug it out\" (Psalm 7:15)"],"a":[0],"why":"They were all fasting, and God was involved in the circumstances. Once again she \"found favor in his sight.\""},{"id":"esther-2-20","s":3,"q":"Dr. Levy read other passages that mention a king's signet or seal. Which ones?","ref":"Esther 3:10, 12","o":["Jezebel sealing letters with Ahab's seal to have Naboth killed (1 Kings 21:8)","The king of Tyre, \"the seal of perfection\" (Ezekiel 28:12)","Aaron's breastplate of judgment","Solomon's seal on the temple doors"],"a":[0,1],"why":"The word for \"seal\" in Ezekiel 28 is the word for signet. A signet meant the full authority of the one who gave it."},{"id":"esther-2-21","s":3,"q":"Dr. Levy read Hebrews 10:25, about not forsaking the assembling of ourselves together. Why did he bring it up here?","ref":"Esther 4:13–17; Hebrews 10:25","o":["Like Esther, people of faith sometimes need encouraging, and meeting each Sabbath strengthens one another's faith","The Jews in Shushan met for services that week","Esther told the Jews to meet in the synagogue","Fasting must always be done in a group"],"a":[0],"why":"Mordecai had to give her a push. As times get hard, we need fellowship to fortify the faith of our brothers and sisters."},{"id":"esther-2-22","s":4,"q":"\"Who knows whether you have come to the kingdom for such a time as this?\" What does Dr. Levy say we can ask ourselves?","ref":"Esther 4:14","o":["Am I here for a reason? God places us in our job, family and community for a reason","Will I become a ruler some day?","Should I wait for God to fix things without me?","Has my time already passed?"],"a":[0],"why":"Mordecai saw God's hand before Esther did, and he was right. Dr. Levy says it's good to stop and ask that from time to time.","rep":true},{"id":"esther-2-23","s":4,"q":"What does Dr. Levy teach about the favor God gave Esther and Joseph?","ref":"Esther 2:15; Genesis 39","o":["It is God's gift, but it rests on our own character: being diligent, honest and trustworthy","It is pure luck","It comes only to people who are beautiful","Once we have it, we don't need to work hard"],"a":[0],"why":"Was it of God? Yes. Was it partly the kind of person Esther was? Also yes. Providence works together with the kind of people we are."},{"id":"esther-2-24","s":4,"q":"Esther first felt the decree didn't touch her in the palace. What does Dr. Levy say we should learn about evil happening to other people?","ref":"Esther 4:13","o":["We mustn't be detached from it","\"It hasn't affected me yet\" isn't good enough","We shouldn't be so troubled that it makes us unable to do anything","We should stay away from news of the world"],"a":[0,1,2],"why":"Jesus said not to be troubled, so we're not weighed down. But we stay aware of what's going on, as Esther had to learn."},{"id":"esther-2-25","s":4,"q":"Some say Esther doesn't belong in the Bible because it never names God. Which of these in chapters 4 and 5 point to Him?","ref":"Esther 4:3, 14, 16","o":["The Jews in every province mourning and fasting","Relief coming \"from another place\"","Esther's three-day fast before she went to the king","The king praying to the God of Israel"],"a":[0,1,2],"why":"Fasting is appealing to God. The references to Him grow stronger through chapter 4, though He is never named."},{"id":"esther-2-26","s":4,"q":"Esther fasted, then put on her royal robes before she went in. What does Dr. Levy draw from that?","ref":"Esther 5:1","o":["In a crisis we work together with God's purpose and do everything we can, not just say a quick prayer","Looks matter more than faith","Fasting is enough on its own","She was trying to hide that she was a Jew"],"a":[0],"why":"She fasted, she dressed as well as she could, she asked God's favor, and she did everything that could be done to get the king's attention."},{"id":"esther-2-27","s":4,"q":"Haman went home boasting about his riches, his children and his place with the king. What lesson does Dr. Levy draw?","ref":"Esther 5:11–12; Proverbs 16:18","o":["Pride goes before destruction; all of us, not just leaders, must guard against pride","Wealth always comes from God's blessing","A man should always tell his family his successes","Haman was right to be proud of his work"],"a":[0],"why":"Dr. Levy recalls a respected minister warning the elders, when the Church was founded, not to let pride in. Haman's pride was about to come before a fall."}]},"3":{"title":"Esther 6–8","qs":[{"id":"esther-3-01","s":1,"q":"What happened on the night that turned the story around?","ref":"Esther 6:1","o":["The king could not sleep","The king had a dream","Esther went to the king uncalled","Haman fell ill"],"a":[0],"why":"In the most comfortable rooms in the empire, he couldn't sleep. Dr. Levy: it's not coincidence, and it is the turning point of the book.","rep":true},{"id":"esther-3-02","s":1,"q":"What was read to the king that night?","ref":"Esther 6:1","o":["The book of the records of the chronicles","The Law of Moses","Letters from the provinces","Haman's decree"],"a":[0],"why":"The official records of the Persian Empire. They recorded how Mordecai had saved the king."},{"id":"esther-3-03","s":1,"q":"Who had plotted to kill the king, as Mordecai had reported?","ref":"Esther 6:2; 2:21–23","o":["Bigthana and Teresh, two of the king's doorkeepers","Hathach and Harbonah","Haman and Zeresh","Hegai and Shaashgaz"],"a":[0],"why":"Mordecai learned of it, told Esther, and she told the king. The plot was foiled and written in the chronicles."},{"id":"esther-3-04","s":1,"q":"What had been done to reward Mordecai for saving the king?","ref":"Esther 6:3","o":["Nothing","He was given a house","He was made a gatekeeper","He was given a gold chain"],"a":[0],"why":"\"Nothing has been done for him.\" For a Persian king, that was a breach of custom."},{"id":"esther-3-05","s":1,"q":"Which honors did Haman suggest for \"the man whom the king delights to honor\"?","ref":"Esther 6:8–9","o":["A royal robe the king has worn","A horse the king has ridden, with a royal crest on its head","One of the king's most noble princes leading him through the city square, proclaiming him","A province of his own to rule"],"a":[0,1,2],"why":"He laid it on thick, thinking it was for himself. A robe the king had worn even hinted at being the king's successor."},{"id":"esther-3-06","s":1,"q":"Which eunuch told the king about the gallows Haman had built?","ref":"Esther 7:9","o":["Harbonah","Hathach","Hegai","Bigthana"],"a":[0],"why":"He reminded the king that Mordecai had \"spoken good on the king's behalf.\" Then they hanged Haman on it."},{"id":"esther-3-07","s":1,"q":"When was the new decree for the Jews written?","ref":"Esther 8:9","o":["The 23rd day of the third month, Sivan","The 13th day of the twelfth month, Adar","The 13th day of the first month, Nisan","The first day of the seventh month"],"a":[0],"why":"About nine months before the 13th of Adar, so the Jews had time to prepare."},{"id":"esther-3-08","s":1,"q":"What did Mordecai wear when he went out from the king?","ref":"Esther 8:15","o":["Royal apparel of blue and white","A great crown of gold","A garment of fine linen and purple","Sackcloth and ashes"],"a":[0,1,2],"why":"The wealth and majesty of the Persian court. God had reversed Mordecai's fortunes, and the city of Shushan rejoiced."},{"id":"esther-3-09","s":2,"q":"Why couldn't the king simply cancel Haman's decree?","ref":"Esther 8:8","o":["A law of the Medes and Persians written in the king's name and sealed with his signet couldn't be revoked, even by the king","Haman's sons still had the signet ring","The provinces refused to listen","Esther never asked him to"],"a":[0],"why":"So the king had Esther and Mordecai write a new decree in his name that would cancel the effect of the first.","rep":true},{"id":"esther-3-10","s":2,"q":"What did the new decree let the Jews do?","ref":"Esther 8:11","o":["Gather together and defend their lives against anyone who attacked them","Attack their enemies first","Leave Persia and go back to Judah","Choose a king of their own"],"a":[0],"why":"Dr. Levy stresses it was permission to defend themselves, not to go on the attack."},{"id":"esther-3-11","s":2,"q":"Why did it matter that nothing had been done for Mordecai?","ref":"Esther 6:3","o":["Persian kings were honor-bound to reward service promptly, so it was a breach of custom","Mordecai had asked for a reward and been refused","The king owed Mordecai money","A reward was the only way to make Mordecai bow"],"a":[0],"why":"The king did the right thing at once: \"What honor or dignity has been bestowed on Mordecai for this?\""},{"id":"esther-3-12","s":2,"q":"Why did Haman think the king meant to honor him?","ref":"Esther 6:6","o":["His pride: \"Whom would the king delight to honor more than me?\"","The king had promised him a reward the day before","Esther had told him so","The king said his name"],"a":[0],"why":"There's delicious irony here. Haman came that morning to ask to hang Mordecai, and ended up honoring him."},{"id":"esther-3-13","s":2,"q":"Which of these are true of Haman falling across Esther's couch?","ref":"Esther 7:8","o":["No man was allowed near the king's women","The king took it as an assault on the queen","It happened while Haman was pleading for his life","Haman was trying to escape through the garden"],"a":[0,1,2],"why":"It was the harem rule. \"As the word left the king's mouth, they covered Haman's face.\" He was finished."},{"id":"esther-3-14","s":2,"q":"\"Had we been sold as male and female slaves, I would have held my tongue.\" What was Esther saying?","ref":"Esther 7:4","o":["\"Sold\" pointed to the money Haman had offered for their destruction","Slavery she would have borne in silence","This was not slavery but annihilation","She wanted to be freed from the palace"],"a":[0,1,2],"why":"It was a brave, impassioned plea, and she revealed for the first time that she was one of the Jews."},{"id":"esther-3-15","s":2,"q":"Why did they cover Haman's face?","ref":"Esther 7:8","o":["It meant he was condemned to death","To keep him from seeing the queen","He was ashamed and covered it himself","It was a sign of mourning"],"a":[0],"why":"Faces were covered when someone was condemned to be hanged. Haman went from second in the empire to the gallows."},{"id":"esther-3-16","s":3,"q":"When Haman was hanged on his own gallows, which psalm did Dr. Levy read?","ref":"Esther 7:10; Psalm 7:14–16","o":["Psalm 7: he made a pit and fell into the ditch he made","Psalm 23: the LORD is my shepherd","Psalm 91: he who dwells in the secret place","Psalm 119: Your word is a lamp to my feet"],"a":[0],"why":"\"His trouble shall return upon his own head.\" That's exactly what happened to Haman.","rep":true},{"id":"esther-3-17","s":3,"q":"Dr. Levy read a verse in Jeremiah about a signet ring. What does it say?","ref":"Esther 8:2; Jeremiah 22:24","o":["Even if Coniah (Jehoiachin) were the signet on God's right hand, God would pluck him off","David's signet would be on the hand of the Messiah","Zedekiah sealed the land deed with his signet","God gave Jeremiah His signet ring"],"a":[0],"why":"Jehoiachin was a bad king. The verse shows what a signet stood for: authority, very close to the one who wore it."},{"id":"esther-3-18","s":3,"q":"Which of these are true of the \"book of the records of the chronicles\" read to the king?","ref":"Esther 6:1; 2:23; 10:2","o":["It was a Persian royal record, not our 1 and 2 Chronicles","It has long since been lost","It is mentioned again at the end of the book","It is the book of Jasher"],"a":[0,1,2],"why":"The chronicles of the kings of Media and Persia recorded what happened in the empire, including Mordecai's greatness."},{"id":"esther-3-19","s":3,"q":"Harbonah, who pointed to the gallows, appears earlier in the book. Where?","ref":"Esther 7:9; 1:10","o":["He was one of the seven eunuchs sent to bring Queen Vashti","He was a doorkeeper who plotted against the king","He looked after the young women in the harem","He carried Esther's messages to Mordecai"],"a":[0],"why":"He's one of the eunuchs in Esther 1:10. Dr. Levy sees him as a man of integrity and an ally to Esther."},{"id":"esther-3-20","s":3,"q":"The new decree was written in Sivan, the third month. Which festival usually falls in that month?","ref":"Esther 8:9","o":["Pentecost","Passover","The Feast of Tabernacles","Purim"],"a":[0],"why":"Sivan is May or June. Purim would come in Adar, about nine months later."},{"id":"esther-3-21","s":3,"q":"What was new about how Esther spoke to the king at the second banquet?","ref":"Esther 7:3","o":["For the first time she said \"your,\" gently: \"If I have found favor in your sight\"","She called him by his name","She spoke to him in Hebrew","She spoke through Mordecai"],"a":[0],"why":"In Hebrew it's b'ayinekā, \"in your sight.\" Dr. Levy thinks she looked him in the eye at that moment for the greatest impact."},{"id":"esther-3-22","s":4,"q":"What does the king's sleepless night show about the book of Esther?","ref":"Esther 6:1","o":["God is at work behind the scenes; it's providence, not coincidence","Kings in Persia slept badly","The book is mainly about court customs","Mordecai arranged for the chronicles to be read"],"a":[0],"why":"The book is about divine providence. Dr. Levy sees God's fingerprints all over it, though His name never appears.","rep":true},{"id":"esther-3-23","s":4,"q":"When Esther pleaded with the king again, she used four \"if\" clauses, all speaking of him in the third person. What does Dr. Levy say this shows?","ref":"Esther 8:5","o":["She was a wise woman who knew how to conduct herself in a very dangerous situation","She was unsure what she wanted","She was afraid of Mordecai","She had forgotten how to address the king"],"a":[0],"why":"\"If it pleases the king... if I have found favor in his sight... if the thing seems right... if I am pleasing in his eyes.\" Deference and respect, every time."},{"id":"esther-3-24","s":4,"q":"What was ironic about Mordecai's parade through the city square?","ref":"Esther 6:4–11","o":["Haman described the honor thinking it was for himself","He had come that morning to ask to hang Mordecai","He had to lead his enemy through the square himself, proclaiming him","Mordecai refused to get on the horse"],"a":[0,1,2],"why":"Pride goes before a fall. Haman didn't dare cross the king, and went home mourning with his head covered."},{"id":"esther-3-25","s":4,"q":"Some are troubled by the fighting that follows. Which of these does Dr. Levy point out about the second decree?","ref":"Esther 8:11–13; 9:5–6","o":["It let the Jews defend themselves; it wasn't permission to go on the attack","Their enemies could have chosen not to act on the first decree","It gave them about nine months to prepare","It ordered the Jews to attack every Persian"],"a":[0,1,2],"why":"It was a defensive war against those who would come against them. Some chose to attack anyway."},{"id":"esther-3-26","s":4,"q":"In Shushan, who rejoiced when Mordecai went out in royal apparel?","ref":"Esther 8:15–17","o":["Both Jews and gentiles","Only the Jews","Only the king's court","No one; the city was perplexed"],"a":[0],"why":"Earlier, at Haman's decree, \"the city of Shushan was perplexed.\" Now the city rejoiced, and many people of the land became Jews."},{"id":"esther-3-27","s":4,"q":"Haman's wife and wise men told him he would surely fall before Mordecai, a Jew. What does Dr. Levy think lay behind that?","ref":"Esther 6:13","o":["What God had done for His people, going back to the Exodus, had become known among the nations","A Persian law protected the Jews","Esther had warned them","They had heard the king's dream"],"a":[0],"why":"The Hebrew says it twice: \"falling, you will fall before him.\" It was for sure."}]},"4":{"title":"Esther 9–10","qs":[{"id":"esther-4-01","s":1,"q":"On what day had the enemies of the Jews hoped to overpower them?","ref":"Esther 9:1","o":["The 13th day of Adar, the twelfth month","The 14th day of Nisan","The 23rd day of Sivan","The 15th day of Adar"],"a":[0],"why":"On that very day, the opposite happened: the Jews overpowered those who hated them.","rep":true},{"id":"esther-4-02","s":1,"q":"How many men did the Jews kill in Shushan the citadel on the 13th of Adar?","ref":"Esther 9:6","o":["Five hundred","Three hundred","Seventy-five thousand","Ten"],"a":[0],"why":"Five hundred, and the ten sons of Haman. Another three hundred fell in Shushan on the 14th."},{"id":"esther-4-03","s":1,"q":"How many of their enemies did the Jews in the rest of the king's provinces kill?","ref":"Esther 9:16","o":["Seventy-five thousand","Five thousand","Five hundred","One hundred twenty-seven thousand"],"a":[0],"why":"They gathered, protected their lives and had rest from their enemies, but did not lay a hand on the plunder."},{"id":"esther-4-04","s":1,"q":"Which of these are true of the ten sons of Haman?","ref":"Esther 9:7–14","o":["At Purim, the reader in a synagogue reads all ten names in one breath","They were killed in Shushan","At Esther's request, they were hanged on the gallows","They fled to Greece"],"a":[0,1,2],"why":"They were already dead when they were hanged. Dr. Levy says it made a public example of them."},{"id":"esther-4-05","s":1,"q":"How did Mordecai say the days of Purim should be kept?","ref":"Esther 9:22","o":["With feasting and joy","Sending presents to one another","Gifts to the poor","With a holy convocation and sacrifices"],"a":[0,1,2],"why":"The month \"was turned from sorrow to joy.\" Religious Jews still keep these customs."},{"id":"esther-4-06","s":1,"q":"Which of these are true of hamentashen?","ref":"Esther 9:22","o":["They are triangular pastries","They are filled with jam or jelly","They are said to stand for the shape of Haman's hat","They are commanded in the book of Esther"],"a":[0,1,2],"why":"It's one of many Purim traditions. No one is obligated to eat them."},{"id":"esther-4-07","s":1,"q":"What was Mordecai at the end of the book?","ref":"Esther 10:3","o":["Second to King Ahasuerus","King of Judah","Governor of Jerusalem","High priest"],"a":[0],"why":"He was second in command of the Persian Empire, great among the Jews and well received by his brethren."},{"id":"esther-4-08","s":2,"q":"Why does Dr. Levy stress that the Jews' fighting was defensive?","ref":"Esther 9:1–5","o":["Haman's decree couldn't be revoked, so the Jews were allowed to fight back against those who attacked them","The king ordered them to attack first","They wanted to take over the provinces","Mordecai led an army against Persia"],"a":[0],"why":"People could have put down their arms and not attacked. Some did attack, because the first decree allowed it.","rep":true},{"id":"esther-4-09","s":2,"q":"Why did the Jews in Shushan keep the 15th of Adar, when those in the villages kept the 14th?","ref":"Esther 9:17–19","o":["In Shushan they defended themselves on both the 13th and the 14th, and rested on the 15th","Shushan used a different calendar","The king ordered a second day for Shushan","The villages started a day early"],"a":[0],"why":"Today it's called Shushan Purim. Most Jews keep the 14th; in Jerusalem they keep the 15th."},{"id":"esther-4-10","s":2,"q":"Who made Purim a yearly festival?","ref":"Esther 9:27","o":["The Jews imposed it on themselves and their descendants","God commanded it through Moses","King Ahasuerus required it of the whole empire","The prophets added it after the return to Jerusalem"],"a":[0],"why":"Mordecai and Esther wrote it down, and the Jews \"established and imposed it upon themselves.\" It isn't required of the Church."},{"id":"esther-4-11","s":2,"q":"Why did the officials of the provinces help the Jews?","ref":"Esther 9:3–4","o":["Fear of Mordecai fell on them","The king paid them","They were all Jews themselves","Haman's sons ordered it"],"a":[0],"why":"Mordecai now held the powerful place Haman had held. In their own interest, they'd better not cross him."},{"id":"esther-4-12","s":2,"q":"Haman's ten sons were already dead. Why were they hanged on the gallows?","ref":"Esther 9:13–14","o":["To make a public example of those who came against the Jews","Persian law required it","So Haman's wife would see them","To pay for Haman's debts"],"a":[0],"why":"Dr. Levy suggests it may even have cut short the killing, with the ten sons hung up in public."},{"id":"esther-4-13","s":2,"q":"The decree allowed the Jews to take the plunder, but they didn't. Which reasons does Dr. Levy suggest?","ref":"Esther 9:10, 15, 16; 8:11","o":["They didn't want to take advantage of the situation that way","It wasn't God's purpose at that time","Some of the goods may have had pagan or idolatrous associations","The decree forbade it"],"a":[0,1,2],"why":"They could have; the plunder was in the decree (8:11). They chose not to help themselves."},{"id":"esther-4-14","s":3,"q":"How many times does chapter 9 say the Jews \"did not lay a hand on the plunder\"?","ref":"Esther 9:10, 15, 16","o":["Three","Once","Twice","Seven"],"a":[0],"why":"Saying it three times in one chapter puts a very strong emphasis on it.","rep":true},{"id":"esther-4-15","s":3,"q":"Dr. Levy contrasted the Jews leaving the plunder with which earlier event?","ref":"Esther 9:10; Exodus 12:35–36","o":["Israel plundering the Egyptians when they left Egypt","Achan taking forbidden goods at Jericho","David sharing the spoil after Ziklag","Abraham refusing the king of Sodom's goods"],"a":[0],"why":"At the Exodus it was divinely ordained that they take from the Egyptians. Here they chose not to."},{"id":"esther-4-16","s":3,"q":"Dr. Levy said there was a much earlier decree (a herem) against Haman's people. Against whom?","ref":"Esther 9:10; 1 Samuel 15","o":["Amalek and Agag","Edom and Moab","Babylon","The Philistines"],"a":[0],"why":"Haman was an Agagite, an Amalekite. The Jews partly carry out that old decree."},{"id":"esther-4-17","s":3,"q":"The 13th of Adar comes about a month before which festival the Church keeps?","ref":"Esther 9:1","o":["Passover and the Days of Unleavened Bread, in Nisan","Pentecost, in Sivan","Trumpets, in the seventh month","The Feast of Tabernacles"],"a":[0],"why":"Adar is usually the last month of the Hebrew year, right before Nisan. Some years add a second Adar (Adar Sheni)."},{"id":"esther-4-18","s":3,"q":"Where do Jews keep Shushan Purim, on the 15th of Adar, today?","ref":"Esther 9:18–19","o":["Jerusalem","Tel Aviv","Susa in Iran","Everywhere outside Israel"],"a":[0],"why":"The 15th was for walled cities. Rabbis debated which cities count, and today it's really only Jerusalem."},{"id":"esther-4-19","s":3,"q":"What does the Church's holy days booklet say about Jewish national days like Purim?","ref":"COGWA's holy days booklet, page 30","o":["They are not pagan","They aren't required for the Church","The Church doesn't hold services on them","They are commanded holy convocations"],"a":[0,1,2],"why":"There are interesting lessons in them, and there's no harm in studying Esther around the time of Purim."},{"id":"esther-4-20","s":4,"q":"\"They began with fasting and lamenting; they ended up feasting.\" What is Dr. Levy's point?","ref":"Esther 9:22, 31; 4:3","o":["God changed their fortunes: the month was turned from sorrow to joy","Fasting is no longer needed after a victory","Feasting matters more than fasting","The Jews forgot their troubles"],"a":[0],"why":"The book ends on a happy note. God reversed the fortunes of the Jewish people at a critical time.","rep":true},{"id":"esther-4-21","s":4,"q":"Mordecai sent his letters about Purim \"with words of peace and truth.\" What does Dr. Levy note?","ref":"Esther 9:30","o":["They were not aggressive or warlike words","They were written only to Mordecai's family","They threatened anyone who didn't keep Purim","They were secret"],"a":[0],"why":"Even after the fighting, Mordecai's message to the 127 provinces was one of peace."},{"id":"esther-4-22","s":4,"q":"What kind of leader was Mordecai?","ref":"Esther 10:3","o":["He sought the good of his people","He spoke peace to all his countrymen","He was well received by the multitude of his brethren","He ruled harshly over the Persians"],"a":[0,1,2],"why":"Dr. Levy: \"He was a good leader,\" second in command in the Persian Empire."},{"id":"esther-4-23","s":4,"q":"The chronicles of the kings of Media and Persia are lost. What does Dr. Levy say about that?","ref":"Esther 10:2","o":["As God's people we don't need outside confirmation of the Bible, though there was some in those records","The book of Esther can't be trusted without them","They are kept today in 1 and 2 Chronicles","They were never real"],"a":[0],"why":"Verse 2 points out the account was written in the royal annals. We just don't have them anymore."},{"id":"esther-4-24","s":4,"q":"Haman's plot \"should return on his own head.\" What is the lesson?","ref":"Esther 9:25; Psalm 7:15–16","o":["The evil the wicked plan for others comes back on them","Plots always succeed in the end","Only kings can punish the wicked","Haman's sons were to blame, not Haman"],"a":[0],"why":"Haman and his sons were hanged on the gallows he had built for Mordecai."},{"id":"esther-4-25","s":4,"q":"\"Many of the people of the land became Jews.\" What did Dr. Levy wonder about this?","ref":"Esther 8:17","o":["How many among the Jewish people weren't descended from Judah at all","Whether the king became a Jew","Why no Persians joined them","Whether they all went back to Jerusalem"],"a":[0],"why":"Fear of the Jews fell on them, and many joined. People came into the Jewish nation from outside."}]}}};
 
 // ---- js/core/quiz.js ----
 // Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md). The questions are
@@ -7709,6 +7709,9 @@ const QUIZ_ESTHER = {"id":"esther","title":"Esther","classes":{"1":{"title":"Bac
 //   { kind: 'class', course: 'esther', title: 'Esther', classes: [1],
 //     started: ms, finished: 'YYYY-MM-DD' | null, score, of,
 //     items: [{ id, s, q, ref, o, a, why, picked: [..] | null, score: 1 | 0.5 | 0 | null }] }
+// A course quiz (Q2) is kind 'course' with the classes it asked about and part: { from, to, i, of }
+// (part i of a course split into 'of' parts). A refresher review is kind 'review' with
+// covers: [{ course, title, classes: [..] }] (it can mix courses) and size (10, 20 or 30).
 // Each item is her own copy of the question, shuffled as she saw it, so an old quiz reads and
 // prints exactly as she took it even if the question is fixed later.
 
@@ -7803,20 +7806,160 @@ const byStage = (items) => [1, 2, 3, 4].map((s) => ({ s, got: total(items.filter
 const nextIndex = (items) => { const i = items.findIndex((it) => !it.picked); return i < 0 ? items.length : i; };
 // 8.5 → "8½".
 const half = (x) => `${Math.floor(x) || (x % 1 ? '' : 0)}${x % 1 ? '½' : ''}`;
-// "Esther, class 1".
-const quizName = (d) => `${d.title}, class ${d.classes?.[0]}`;
+// What a quiz is called: "Esther, class 1"; "Esther" or "Genesis, classes 1–10" for a course quiz;
+// "Esther, Ruth (6 classes)" for a refresher review.
+const span = (a, b) => (a === b ? `class ${a}` : `classes ${a}–${b}`);
+function quizName(d) {
+  if (d.kind === 'course') return d.part && d.part.of > 1 ? `${d.title}, ${span(d.part.from, d.part.to)}` : d.title;
+  if (d.kind === 'review') {
+    const cv = d.covers || [], n = cv.reduce((a, c) => a + c.classes.length, 0);
+    if (n === 1) return `${cv[0].title}, class ${cv[0].classes[0]}`;
+    const names = cv.length > 3 ? `${cv.slice(0, 3).map((c) => c.title).join(', ')} and ${cv.length - 3} more` : cv.map((c) => c.title).join(', ');
+    return `${names} (${n} classes)`;
+  }
+  return `${d.title}, class ${d.classes?.[0]}`;
+}
+// What kind of quiz: Knowledge check, Course quiz, Mid-course quiz, Part 1 quiz, Refresher review.
+function partName(i, of) {
+  if (of <= 1) return 'Course quiz';
+  if (i === of - 1) return 'End-of-course quiz';
+  return of === 2 ? 'Mid-course quiz' : `Part ${i + 1} quiz`;
+}
+const quizKind = (d) => (d.kind === 'course' ? partName(d.part?.i || 0, d.part?.of || 1) : d.kind === 'review' ? 'Refresher review' : 'Knowledge check');
+// Which class a question came from, for a course quiz or a refresher ("class 2", "Ruth, class 1").
+function itemFrom(d, it) {
+  if (d.kind !== 'course' && d.kind !== 'review') return '';
+  const m = /^(.*)-(\d+)-\d+$/.exec(it.id || '');
+  if (!m) return '';
+  if (d.kind === 'course') return `class ${m[2]}`;
+  if ((d.covers || []).reduce((a, x) => a + x.classes.length, 0) <= 1) return ''; // the quiz's name says which
+  const c = (d.covers || []).find((x) => x.course === m[1]);
+  return `${c ? c.title : m[1]}, class ${m[2]}`;
+}
+
+// ---------- Course quizzes and refresher reviews (Q2) ----------
+// A course in parts of at most 15 classes, as even as possible, the earlier parts taking the extra
+// class: 19 → 1–10, 11–19; 38 → 1–13, 14–26, 27–38 (Jen, Dec 12).
+function partsOf(total) {
+  if (total <= 15) return [{ from: 1, to: total }];
+  const p = Math.ceil(total / 15), base = Math.floor(total / p), extra = total % p, out = [];
+  let from = 1;
+  for (let i = 0; i < p; i++) { const n = base + (i < extra ? 1 : 0); out.push({ from, to: from + n - 1 }); from += n; }
+  return out;
+}
+// 2 questions a class, never fewer than 10 (a short course is topped up).
+const courseSize = (classes) => Math.max(10, 2 * classes);
+// Which class of a course with questions an entry is, whether or not that class has questions yet.
+function fiClassOf(d, index) {
+  if (!d || d.kind !== 'fi') return null;
+  const c = index.find((x) => x.id === d.fi?.course) || index.find((x) => x.title.toLowerCase() === String(d.course || '').trim().toLowerCase());
+  const n = Number(d.fi?.course === c?.id && d.fi?.n ? d.fi.n : d.session);
+  return c && n >= 1 && n <= (c.total || 0) ? { course: c.id, n } : null;
+}
+// The classes of each course she has finished: { course: Map(n → latest day) }.
+function watchedByCourse(entries, index) {
+  const out = {};
+  for (const e of entries) {
+    if (e.data.status !== 'done') continue;
+    const k = fiClassOf(e.data, index);
+    if (!k) continue;
+    const m = (out[k.course] ||= new Map()), day = e.data.done || '';
+    if (!m.has(k.n) || day > m.get(k.n)) m.set(k.n, day);
+  }
+  return out;
+}
+// Every part of every course with questions: { course, title, i, of, from, to, withQs, missing,
+// size, open }. A part opens once she has watched every class in it and at least 2 of them have
+// questions (with only 1, it would be that class's knowledge check again). A one-class course has none.
+function courseParts(entries, index) {
+  const w = watchedByCourse(entries, index), out = [];
+  for (const c of index) {
+    if (!(c.total >= 2)) continue;
+    const parts = partsOf(c.total);
+    parts.forEach((p, i) => {
+      const nums = Array.from({ length: p.to - p.from + 1 }, (_, k) => p.from + k);
+      const withQs = nums.filter((n) => c.classes.includes(n)), missing = nums.filter((n) => !c.classes.includes(n));
+      const all = nums.every((n) => w[c.id]?.has(n));
+      out.push({ course: c.id, title: c.title, i, of: parts.length, from: p.from, to: p.to, withQs, missing, size: courseSize(withQs.length), open: all && withQs.length >= 2 });
+    });
+  }
+  return out;
+}
+const partQuizzes = (quizzes, course, i) => quizzes.filter((r) => r.data.kind === 'course' && r.data.course === course && (r.data.part?.i || 0) === i)
+  .sort((a, b) => (b.data.started || 0) - (a.data.started || 0));
+// Ready for you: open parts she hasn't taken or started.
+const readyParts = (entries, quizzes, index) => courseParts(entries, index).filter((p) => p.open && !partQuizzes(quizzes, p.course, p.i).length);
+// A part's latest finished quiz and how many she has finished.
+function partRecord(quizzes, course, i) {
+  const done = partQuizzes(quizzes, course, i).filter(quizIsDone);
+  return done.length ? { last: done[0], count: done.length } : null;
+}
+
+const seenFirst = (list, seen, rand) => shuffled(list, rand).sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0));
+// In stage order, the classes mixed within a stage.
+const inStages = (qs, rand) => shuffled(qs, rand).sort((a, b) => a.s - b.s);
+// A course quiz's questions: 2 of each class's 4 representative ones (the ones she saw least
+// recently first), topped up to `size` from the classes' other questions, a class at a time.
+function pickCourse(bank, classes, size, seen = {}, rand = Math.random) {
+  const out = [], rest = [];
+  for (const n of classes) {
+    const qs = bank.classes[n]?.qs || [], reps = seenFirst(qs.filter((q) => q.rep), seen, rand);
+    out.push(...reps.slice(0, 2));
+    rest.push(seenFirst([...reps.slice(2), ...qs.filter((q) => !q.rep)], seen, rand));
+  }
+  for (let k = 0; out.length < size && rest.some((l) => l.length); k = (k + 1) % rest.length) if (rest[k].length) out.push(rest[k].shift());
+  return inStages(out, rand).map((q) => itemOf(q, rand));
+}
+// A refresher review's questions: `size` spread evenly over the picked classes ([{ course, n }]),
+// the classes she saw least recently taking any left over; in each class the representative
+// questions first, then the rest, least recently seen first. More classes than questions: one each
+// from the classes she saw least recently.
+function pickReview(banks, picked, size, seen = {}, rand = Math.random) {
+  const lists = picked.map((p) => {
+    const qs = banks[p.course]?.classes[p.n]?.qs || [];
+    return { last: Math.max(0, ...qs.map((q) => seen[q.id] || 0)), qs: [...seenFirst(qs.filter((q) => q.rep), seen, rand), ...seenFirst(qs.filter((q) => !q.rep), seen, rand)] };
+  }).filter((l) => l.qs.length);
+  if (!lists.length) return [];
+  const order = shuffled(lists, rand).sort((a, b) => a.last - b.last), base = Math.floor(size / order.length);
+  const out = [];
+  order.forEach((l, k) => out.push(...l.qs.splice(0, base + (k < size % order.length ? 1 : 0))));
+  for (let k = 0; out.length < size && order.some((l) => l.qs.length); k = (k + 1) % order.length) if (order[k].qs.length) out.push(order[k].qs.shift());
+  return inStages(out, rand).map((q) => itemOf(q, rand));
+}
+// A new course quiz for part i of a course's bank.
+function newCourseQuiz(bank, total, i, quizzes, now = Date.now(), rand = Math.random) {
+  const parts = partsOf(total), p = parts[i];
+  const classes = Object.keys(bank.classes).map(Number).filter((n) => n >= p.from && n <= p.to).sort((a, b) => a - b);
+  return { kind: 'course', course: bank.id, title: bank.title, classes, part: { from: p.from, to: p.to, i, of: parts.length }, started: now, finished: null, score: null, of: null,
+    items: pickCourse(bank, classes, courseSize(classes.length), lastSeen(quizzes), rand) };
+}
+// A new refresher review of the picked classes ([{ course, n }]) from the courses' banks.
+function newReview(banks, picked, size, quizzes, now = Date.now(), rand = Math.random) {
+  const covers = [];
+  for (const p of picked) {
+    if (!banks[p.course]?.classes[p.n]) continue;
+    let c = covers.find((x) => x.course === p.course);
+    if (!c) covers.push((c = { course: p.course, title: banks[p.course].title, classes: [] }));
+    if (!c.classes.includes(p.n)) c.classes.push(p.n);
+  }
+  covers.forEach((c) => c.classes.sort((a, b) => a - b));
+  return { kind: 'review', covers, size, started: now, finished: null, score: null, of: null,
+    items: pickReview(banks, covers.flatMap((c) => c.classes.map((n) => ({ course: c.course, n }))), size, lastSeen(quizzes), rand) };
+}
 
 // ---- js/screens/quizview.js ----
-const qz = { QUIZ_STAGES, CHECK_MIX, quizClassOf, finishedClasses, classQuizzes, classRecord, unfinished, finishedQuizzes, readyChecks, lastSeen, itemOf, pickCheck, newCheck, isMulti, scoreOf, total, byStage, nextIndex, half, quizName };
-// Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md sections 2 and 3),
-// shared word for word by the app and the prototype, like studyview.js: the Quizzes page,
-// taking a quiz and its results, and a quiz from her history.
+const qz = { QUIZ_STAGES, CHECK_MIX, quizClassOf, finishedClasses, classQuizzes, classRecord, unfinished, finishedQuizzes, readyChecks, lastSeen, itemOf, pickCheck, newCheck, isMulti, scoreOf, total, byStage, nextIndex, half, quizName, partName, quizKind, itemFrom, partsOf, courseSize, fiClassOf, watchedByCourse, courseParts, partQuizzes, readyParts, partRecord, pickCourse, pickReview, newCourseQuiz, newReview };
+// Knowledge checks, course quizzes and refresher reviews (Bible study part 2, sessions Q1 and Q2;
+// docs/LEARNING-PLAN.md sections 2 and 3), shared word for word by the app and the prototype, like
+// studyview.js: the Quizzes page, taking a quiz and its results, a quiz from her history, the
+// Course quizzes card on a course's page, and Pick classes for a refresher review.
 //
 // io is Bible study's (studyview.js) plus:
 //   io.quizzes()            her 'quiz' records [{ id, data }]
 //   io.load('quiz', id)     that course's questions (the app fetches js/quiz/<id>.js the first time)
 // State: io.st.qz { id, back, at, pick } while taking one; io.st.qzp { id, back } a past one;
-// io.st.qzv the Quizzes page; io.st.qOffer the offer after saving a class as watched.
+// io.st.qzv the Quizzes page; io.st.qOffer the offer after saving a class as watched;
+// io.st.qzr { on: ['esther-1', ..], open: ['esther'], q, size } Pick classes.
 // The prototype builds this file in, so names here must not clash with the other files.
 
 const escQ = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -7825,6 +7968,8 @@ async function bankOf(io, id) {
   if (!banks[id]) banks[id] = await io.load('quiz', id);
   return banks[id];
 }
+// Forgets the questions it has loaded (tests try made-up banks).
+const forgetBanks = () => { for (const k of Object.keys(banks)) delete banks[k]; };
 const quizIndex = () => QUIZ_INDEX;
 const quizClass = (d) => qz.quizClassOf(d, QUIZ_INDEX);
 
@@ -7835,16 +7980,50 @@ function liveOffer(st) {
   if (o && (o.screen !== st.screen || Date.now() - o.at > 600000)) st.qOffer = null;
   return st.qOffer;
 }
+// "Genesis, classes 1–10" for a part of a course in parts; "Esther" for a whole course.
+const partLabel = (p) => qz.quizName({ kind: 'course', title: p.title, part: { from: p.from, to: p.to, of: p.of } });
 function quizOfferHtml(st, canEdit) {
   const o = canEdit && liveOffer(st);
   if (!o) return '';
-  return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. Would you like a knowledge check?</strong><span>10 questions.</span>
-    <div class="row"><button class="btn2" data-act="qzStart" data-c="${escQ(o.course)}" data-n="${o.n}">Start it</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
+  const check = `<button class="btn2" data-act="qzStart" data-c="${escQ(o.course)}" data-n="${o.n}">`;
+  if (!o.part) return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. Would you like a knowledge check?</strong><span>10 questions.</span>
+    <div class="row">${check}Start it</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
+  // The last class of a part (Q2): one note, both quizzes, she picks (Jen, Dec 12).
+  const p = o.part;
+  return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. That finishes ${escQ(partLabel(p))}.</strong><span>Would you like a quiz?</span>
+    <div class="stack">${o.check ? `${check}Knowledge check · 10 questions</button>` : ''}<button class="btn2" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}">${escQ(qz.partName(p.i, p.of))} · ${p.size} questions</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
 }
-// After a save: offered when a class with questions has just become watched.
-function offerAfterSave(st, before, data, back) {
-  const k = quizClass(data);
-  if (k && data.status === 'done' && before?.status !== 'done') st.qOffer = { ...k, screen: back, at: Date.now() };
+// After a save: offered when a class with questions has just become watched, or when it was the
+// last class of a part of a course (Q2), the first time she watched it.
+function offerAfterSave(st, before, data, back, entries = []) {
+  if (data.status !== 'done' || before?.status === 'done') return;
+  const k = quizClass(data), any = qz.fiClassOf(data, QUIZ_INDEX);
+  const first = any && entries.filter((e) => e.data.status === 'done' && qz.fiClassOf(e.data, QUIZ_INDEX)?.course === any.course && qz.fiClassOf(e.data, QUIZ_INDEX)?.n === any.n).length <= 1;
+  const part = first ? qz.courseParts(entries, QUIZ_INDEX).find((p) => p.open && p.course === any.course && any.n >= p.from && any.n <= p.to) : null;
+  if (!k && !part) return;
+  const c = QUIZ_INDEX.find((x) => x.id === any.course);
+  st.qOffer = { course: any.course, title: c.title, n: any.n, check: !!k, part: part || null, screen: back, at: Date.now() };
+}
+
+// The Course quizzes card on a course's page (Q2): only the parts she has opened, each with its
+// size, her latest score, and which of its classes don't have questions yet.
+const andList = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0]}`);
+function courseQuizzesHtml(cx, course) {
+  const parts = qz.courseParts(cx.entries, QUIZ_INDEX).filter((p) => p.course === course && p.open);
+  if (!parts.length) return '';
+  return `<section class="card stack"><p class="label">Course quizzes</p>${parts.map((p) => {
+    const rec = qz.partRecord(cx.quizzes, p.course, p.i), going = qz.partQuizzes(cx.quizzes, p.course, p.i).find((r) => !r.data.finished);
+    const line = [p.of > 1 ? `Classes ${p.from}–${p.to}` : '', `${p.size} questions`, rec ? `Last: ${qz.half(rec.last.data.score)} of ${rec.last.data.of} on ${mdy(rec.last.data.finished)}${rec.count > 1 ? ` · ${rec.count} times` : ''}` : ''].filter(Boolean).join(' · ');
+    const miss = p.missing.length ? `<span class="muted small">${p.missing.length > 1 ? `Classes ${andList(p.missing)} don’t` : `Class ${p.missing[0]} doesn’t`} have questions yet.</span>` : '';
+    const btn = !cx.canEdit ? '' : going ? `<button class="btn2" data-act="qzGo" data-id="${escQ(going.id)}">${icon('help', 20)} Keep going (${qz.nextIndex(going.data.items)} of ${going.data.items.length} answered)</button>`
+      : `<button class="btn2" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}">${icon('help', 20)} ${escQ(qz.partName(p.i, p.of))}</button>`;
+    return `<div class="stack" style="margin:0 0 0.6rem"><span class="muted small">${escQ(line)}</span>${miss}${btn}</div>`;
+  }).join('')}</section>`;
+}
+// The title of the quiz pages: what kind of quiz it is.
+function quizTitle(quizzes, id) {
+  const r = quizzes.find((x) => x.id === id);
+  return r ? qz.quizKind(r.data) : 'Knowledge check';
 }
 
 // A class's knowledge check line and button (its row on the course page, and its form).
@@ -7873,6 +8052,9 @@ const headH = (it) => {
   return `Not quite. The answer is: ${it.o[it.a[0]]}`;
 };
 
+// The verse, and for a course quiz or a refresher the class it's from: "Esther 3:7 · class 2".
+const refLine = (d, it) => [it.ref, qz.itemFrom(d, it)].filter(Boolean).join(' · ');
+
 // ---------- Taking a quiz ----------
 function quizHtml(cx, s) {
   const r = cx.quizzes.find((x) => x.id === s.qz?.id);
@@ -7885,11 +8067,11 @@ function quizHtml(cx, s) {
     return `<button class="qopt${on ? ' sel' : ''}" data-act="qzPick" data-k="${k}" aria-pressed="${on}">${m ? `<span class="qbox">${on ? '✓' : ''}</span>` : ''}${escQ(o)}</button>`;
   }).join('');
   return `<main class="screen">
-    <p class="muted small" style="margin:0">${escQ(qz.quizName(d))} · Knowledge check · ${at + 1} of ${items.length}</p>
+    <p class="muted small" style="margin:0">${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))} · ${at + 1} of ${items.length}</p>
     ${trackH(it.s)}
     <section class="card stack">
       <div>${tagH(it.s)} <span class="muted small">${m ? 'Choose all that apply' : 'Choose one'}</span></div>
-      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(refLine(d, it))}</p>
       <div class="stack">${opts}</div>
       ${!shown && m ? `<button class="btn main" data-act="qzCheck"${pick.length ? '' : ' disabled'}>Check my answer</button>` : ''}
       ${shown ? `<div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div>
@@ -7899,9 +8081,10 @@ function quizHtml(cx, s) {
 }
 function resultsHtml(r, cx) {
   const d = r.data, miss = d.items.filter((it) => it.score < 1), sc = d.score;
-  const say = sc >= d.of * 0.8 ? 'Well done. You know this class well.' : sc >= d.of * 0.5 ? 'Good work. A few to look at again.' : 'Worth watching this class again.';
+  const one = d.kind !== 'review' && d.kind !== 'course', what = one ? 'this class' : d.kind === 'course' && (d.part?.of || 1) === 1 ? 'this course' : 'these classes';
+  const say = sc >= d.of * 0.8 ? `Well done. You know ${what} well.` : sc >= d.of * 0.5 ? 'Good work. A few to look at again.' : one ? 'Worth watching this class again.' : `Worth going over ${what} again.`;
   return `<main class="screen">
-    <section class="card stack"><span class="muted">${escQ(qz.quizName(d))} · Knowledge check · ${escQ(mdy(d.finished))}</span>
+    <section class="card stack"><span class="muted">${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))} · ${escQ(mdy(d.finished))}</span>
       <p class="qbig">${qz.half(sc)} of ${d.of}</p><span>${say}</span>
       ${barsH(d.items)}</section>
     ${miss.length ? `<section class="card"><p class="label">To look at again</p><ul class="qmiss">${miss.map((it) => `<li>${escQ(it.q)} <span class="muted small">(${escQ(it.ref)})</span></li>`).join('')}</ul></section>` : ''}
@@ -7913,21 +8096,24 @@ function resultsHtml(r, cx) {
 // ---------- The Quizzes page ----------
 function quizzesHtml(cx, v = {}) {
   const going = qz.unfinished(cx.quizzes), ready = qz.readyChecks(cx.entries, cx.quizzes, QUIZ_INDEX), done = qz.finishedQuizzes(cx.quizzes);
+  const parts = qz.readyParts(cx.entries, cx.quizzes, QUIZ_INDEX), canReview = cx.canEdit && qz.finishedClasses(cx.entries, QUIZ_INDEX).length > 0;
   const q = (v.q || '').trim().toLowerCase(), found = q ? done.filter((r) => qz.quizName(r.data).toLowerCase().includes(q)) : done;
   const readyShown = v.readyAll ? ready : ready.slice(0, 3);
-  const empty = !going.length && !ready.length && !done.length;
+  const empty = !going.length && !ready.length && !parts.length && !done.length;
   return `<main class="screen">
-    ${going.length ? `<section class="card"><p class="label">Pick up where you left off</p>${going.map((r) => `<div class="stack" style="padding:0.5rem 0"><strong>${escQ(qz.quizName(r.data))} · Knowledge check</strong><span class="muted small">${qz.nextIndex(r.data.items)} of ${r.data.items.length} answered</span>
+    ${going.length ? `<section class="card"><p class="label">Pick up where you left off</p>${going.map((r) => `<div class="stack" style="padding:0.5rem 0"><strong>${escQ(qz.quizName(r.data))} · ${escQ(qz.quizKind(r.data))}</strong><span class="muted small">${qz.nextIndex(r.data.items)} of ${r.data.items.length} answered</span>
       ${cx.canEdit ? `<div class="row"><button class="btn2" data-act="qzGo" data-id="${escQ(r.id)}">Keep going</button><button class="btn2" data-act="qzDrop" data-id="${escQ(r.id)}">Throw it away</button></div>` : ''}</div>`).join('')}</section>` : ''}
-    ${ready.length ? `<section class="card"><p class="label">Ready for you</p>${readyShown.map((k) => `<button class="evrow" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(k.title)}, class ${k.n}<div class="muted small" style="font-weight:400">Knowledge check · 10 questions · watched ${escQ(cx.dayLabel(k.done))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
-      ${ready.length > readyShown.length ? `<button class="btn2" data-act="qzReadyAll">${ready.length - readyShown.length} more</button>` : ''}</section>` : ''}
+    ${ready.length || parts.length ? `<section class="card"><p class="label">Ready for you</p>${readyShown.map((k) => `<button class="evrow" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(k.title)}, class ${k.n}<div class="muted small" style="font-weight:400">Knowledge check · 10 questions · watched ${escQ(cx.dayLabel(k.done))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      ${ready.length > readyShown.length ? `<button class="btn2" data-act="qzReadyAll">${ready.length - readyShown.length} more</button>` : ''}
+      ${parts.map((p) => `<button class="evrow" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(partLabel(p))}<div class="muted small" style="font-weight:400">${escQ(qz.partName(p.i, p.of))} · ${p.size} questions</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
+    ${canReview ? `<section class="card stack"><button class="btn2" data-act="qzReview">${icon('help', 20)} Refresher review</button><span class="muted small">Questions from any classes you’ve finished, in any mix.</span></section>` : ''}
     ${done.length ? `<section class="card"><p class="label">My quizzes</p>
       ${done.length > 5 ? `<label class="stack"><span class="label">Search</span><input class="input" id="qzSearch" type="search" value="${escQ(v.q || '')}" autocomplete="off" placeholder="A course, like Esther"></label>` : ''}
       <div id="qzFound">${quizRowsHtml(found)}</div></section>` : ''}
     ${empty ? '<section class="card"><p class="muted" style="margin:0">No quizzes yet. When you finish an FI class that has questions, its knowledge check shows here.</p></section>' : ''}
-    <p class="muted small">Each FI class can have a 10-question knowledge check. Take it again any time for different questions.</p></main>`;
+    <p class="muted small">Each FI class can have a 10-question knowledge check. Take it again any time for different questions. A course quiz opens once you’ve watched every class it covers.</p></main>`;
 }
-const quizRowsHtml = (list) => (list.length ? list.map((r) => `<button class="evrow" data-act="qzOpen" data-id="${escQ(r.id)}"><span class="what">${escQ(qz.quizName(r.data))}<div class="muted small" style="font-weight:400">Knowledge check · ${escQ(mdy(r.data.finished))}</div></span><strong>${qz.half(r.data.score)} of ${r.data.of}</strong><span class="chev">${icon('chevron')}</span></button>`).join('')
+const quizRowsHtml = (list) => (list.length ? list.map((r) => `<button class="evrow" data-act="qzOpen" data-id="${escQ(r.id)}"><span class="what">${escQ(qz.quizName(r.data))}<div class="muted small" style="font-weight:400">${escQ(qz.quizKind(r.data))} · ${escQ(mdy(r.data.finished))}</div></span><strong>${qz.half(r.data.score)} of ${r.data.of}</strong><span class="chev">${icon('chevron')}</span></button>`).join('')
   : '<p class="muted" style="margin:0">None found.</p>');
 
 // ---------- One quiz from her history ----------
@@ -7936,30 +8122,84 @@ function quizPastHtml(cx, s) {
   if (!r) return '<main class="screen"><p class="muted">This quiz is gone.</p></main>';
   const d = r.data;
   return `<main class="screen">
-    <section class="card stack"><strong>${escQ(qz.quizName(d))} · Knowledge check</strong><span class="muted">${escQ(mdy(d.finished))}</span>
+    <section class="card stack"><strong>${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))}</strong><span class="muted">${escQ(mdy(d.finished))}</span>
       <p class="qbig">${qz.half(d.score)} of ${d.of}</p>${barsH(d.items)}</section>
     ${d.items.map((it, i) => `<section class="card stack"><div>${tagH(it.s)} <span class="muted small">${i + 1} of ${d.items.length}</span></div>
-      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p><div class="stack">${choicesDoneH(it)}</div>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(refLine(d, it))}</p><div class="stack">${choicesDoneH(it)}</div>
       <div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div></section>`).join('')}
     ${cx.canEdit ? `<button class="btn main" data-act="qzAgain" data-id="${escQ(r.id)}">Take it again</button><button class="btn2" data-act="qzRemove" data-id="${escQ(r.id)}">Remove this</button>` : ''}</main>`;
 }
 
+// ---------- Pick classes, for a refresher review ----------
+// Her finished classes with questions, a strip per course (the course she finished a class of most
+// recently first), each opening to its classes.
+function pickGroups(cx) {
+  const groups = [];
+  for (const k of qz.finishedClasses(cx.entries, QUIZ_INDEX)) {
+    let g = groups.find((x) => x.course === k.course);
+    if (!g) groups.push((g = { course: k.course, title: k.title, classes: [] }));
+    g.classes.push(k);
+  }
+  groups.forEach((g) => g.classes.sort((a, b) => a.n - b.n));
+  return groups;
+}
+const pickKey = (c, n) => `${c}-${n}`;
+function pickStripsHtml(cx, v) {
+  const q = (v.q || '').trim().toLowerCase(), groups = pickGroups(cx).filter((g) => !q || g.title.toLowerCase().includes(q));
+  if (!groups.length) return '<p class="muted" style="margin:0">None found.</p>';
+  return groups.map((g) => {
+    const on = g.classes.filter((k) => v.on.includes(pickKey(k.course, k.n))).length, open = v.open.includes(g.course), all = on === g.classes.length;
+    return `<div class="stack" style="margin:0 0 0.6rem"><button class="evrow" data-act="qzrOpen" data-c="${escQ(g.course)}" aria-expanded="${open}"><span class="what">${escQ(g.title)}<div class="muted small" style="font-weight:400">${on} of ${g.classes.length} picked</div></span><span class="chev">${icon('chevron')}</span></button>
+      <div class="chips"><button class="chip" data-act="qzrAll" data-c="${escQ(g.course)}" aria-pressed="${all}">Whole course</button></div>
+      ${open ? g.classes.map((k) => { const sel = v.on.includes(pickKey(k.course, k.n)); return `<button class="qopt${sel ? ' sel' : ''}" data-act="qzrPick" data-c="${escQ(k.course)}" data-n="${k.n}" aria-pressed="${sel}"><span class="qbox">${sel ? '✓' : ''}</span>Class ${k.n} <span class="muted small">· finished ${escQ(mdy(k.done))}</span></button>`; }).join('') : ''}</div>`;
+  }).join('');
+}
+function quizPickHtml(cx, v) {
+  const n = v.on.length;
+  return `<main class="screen">
+    <section class="card stack"><label class="stack"><span class="label">Search</span><input class="input" id="qzrSearch" type="search" value="${escQ(v.q || '')}" autocomplete="off" placeholder="A course or a book, like Esther"></label>
+      <div id="qzrList">${pickStripsHtml(cx, v)}</div></section>
+    <section class="card stack"><p class="label">How many questions?</p>
+      <div class="chips">${[10, 20, 30].map((x) => `<button class="chip" data-act="qzrSize" data-n="${x}" aria-pressed="${v.size === x}">${x}</button>`).join('')}</div>
+      <span class="muted small">${n === 1 ? '1 class picked' : `${n} classes picked`}</span>
+      <button class="btn main" data-act="qzrStart"${n ? '' : ' disabled'}>Start</button></section>
+    <p class="muted small">The questions are spread over the classes you pick. Take it again later for new ones.</p></main>`;
+}
+
 // ---------- Taps ----------
-const quizTapNames = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzNext', 'qzAgain', 'qzDone', 'qzOpen', 'qzRemove', 'qzReadyAll', 'qzOfferNo'];
-const quizEditTaps = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzAgain', 'qzRemove'];
-const quizPages = ['studyQuiz', 'studyQuizPast'];
+const quizTapNames = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzNext', 'qzAgain', 'qzDone', 'qzOpen', 'qzRemove', 'qzReadyAll', 'qzOfferNo', 'qzCourse', 'qzReview', 'qzrOpen', 'qzrAll', 'qzrPick', 'qzrSize', 'qzrStart'];
+const quizEditTaps = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzAgain', 'qzRemove', 'qzCourse', 'qzReview', 'qzrStart'];
+const quizPages = ['studyQuiz', 'studyQuizPast', 'studyQuizPick'];
 const backOf = (s) => (quizPages.includes(s.screen) ? s.qz?.back || s.qzp?.back || 'studyQuizzes' : s.screen);
 const recOf = (io, id) => io.quizzes().find((x) => x.id === id);
 
-async function start(io, course, n, back) {
+const NEED_SIGNAL = 'The questions need a signal the first time. Try again when you have one.';
+async function begin(io, data, back) {
   const s = io.st;
-  let bank;
-  try { bank = await bankOf(io, course); } catch { io.toast('The questions need a signal the first time. Try again when you have one.'); return; }
-  if (!bank?.classes?.[n]) return;
-  const data = qz.newCheck(bank, n, io.quizzes());
   const id = await io.save('quiz', null, data);
   s.qOffer = null; s.qz = { id, back, at: 0, pick: [] };
   io.go('studyQuiz'); globalThis.window?.scrollTo?.(0, 0);
+}
+async function start(io, course, n, back) {
+  let bank;
+  try { bank = await bankOf(io, course); } catch { io.toast(NEED_SIGNAL); return; }
+  if (!bank?.classes?.[n]) return;
+  await begin(io, qz.newCheck(bank, n, io.quizzes()), back);
+}
+async function startCourse(io, course, i, back) {
+  const c = QUIZ_INDEX.find((x) => x.id === course);
+  let bank;
+  try { bank = await bankOf(io, course); } catch { io.toast(NEED_SIGNAL); return; }
+  if (!bank || !c || i >= qz.partsOf(c.total).length) return;
+  await begin(io, qz.newCourseQuiz(bank, c.total, i, io.quizzes()), back);
+}
+// picked: [{ course, n }].
+async function startReview(io, picked, size, back) {
+  const banks = {};
+  try { for (const id of new Set(picked.map((p) => p.course))) banks[id] = await bankOf(io, id); } catch { io.toast(NEED_SIGNAL); return; }
+  const data = qz.newReview(banks, picked, size, io.quizzes());
+  if (!data.items.length) return;
+  await begin(io, data, back);
 }
 // Every question answered: the quiz is finished, with its score and day.
 async function finish(io, r) {
@@ -8007,7 +8247,38 @@ async function quizAct(act, d, io) {
       if (s.qz.at >= r.data.items.length) await finish(io, r);
       io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     }
-    case 'qzAgain': { const r = recOf(io, d.id); if (!r) return true; await start(io, r.data.course, r.data.classes[0], s.screen === 'studyQuiz' ? s.qz?.back || 'studyQuizzes' : s.screen === 'studyQuizPast' ? s.qzp?.back || 'studyQuizzes' : s.screen); return true; }
+    case 'qzAgain': {
+      const r = recOf(io, d.id); if (!r) return true;
+      const back = s.screen === 'studyQuiz' ? s.qz?.back || 'studyQuizzes' : s.screen === 'studyQuizPast' ? s.qzp?.back || 'studyQuizzes' : s.screen, x = r.data;
+      // New questions from the same classes.
+      if (x.kind === 'course') await startCourse(io, x.course, x.part?.i || 0, back);
+      else if (x.kind === 'review') await startReview(io, (x.covers || []).flatMap((c) => c.classes.map((n) => ({ course: c.course, n }))), x.size || x.items.length, back);
+      else await start(io, x.course, x.classes[0], back);
+      return true;
+    }
+    case 'qzCourse': await startCourse(io, d.c, Number(d.p), backOf(s)); return true;
+    case 'qzReview': {
+      const groups = pickGroups(quizCx(io));
+      s.qzr = { on: [], open: groups.length === 1 ? [groups[0].course] : [], q: '', size: 20 };
+      io.go('studyQuizPick'); globalThis.window?.scrollTo?.(0, 0); return true;
+    }
+    case 'qzrOpen': { const v = s.qzr; if (!v) return true; v.open = v.open.includes(d.c) ? v.open.filter((x) => x !== d.c) : [...v.open, d.c]; io.render(); return true; }
+    case 'qzrAll': {
+      const v = s.qzr, g = v && pickGroups(quizCx(io)).find((x) => x.course === d.c); if (!g) return true;
+      const keys = g.classes.map((k) => pickKey(k.course, k.n)), all = keys.every((k) => v.on.includes(k));
+      v.on = all ? v.on.filter((k) => !keys.includes(k)) : [...v.on, ...keys.filter((k) => !v.on.includes(k))];
+      io.render(); return true;
+    }
+    case 'qzrPick': { const v = s.qzr; if (!v) return true; const k = pickKey(d.c, d.n); v.on = v.on.includes(k) ? v.on.filter((x) => x !== k) : [...v.on, k]; io.render(); return true; }
+    case 'qzrSize': if (s.qzr) { s.qzr.size = Number(d.n); io.render(); } return true;
+    case 'qzrStart': {
+      const v = s.qzr; if (!v?.on.length) return true;
+      const picked = pickGroups(quizCx(io)).flatMap((g) => g.classes).filter((k) => v.on.includes(pickKey(k.course, k.n))).map((k) => ({ course: k.course, n: k.n }));
+      if (!picked.length) return true;
+      await startReview(io, picked, v.size, 'studyQuizzes');
+      if (s.screen === 'studyQuiz') s.qzr = null;
+      return true;
+    }
     case 'qzDone': { const back = s.qz?.back || 'studyQuizzes'; s.qz = null; io.go(back); return true; }
     case 'qzOpen': s.qzp = { id: d.id, back: s.screen === 'studyQuizPast' ? s.qzp?.back : s.screen }; io.go('studyQuizPast'); globalThis.window?.scrollTo?.(0, 0); return true;
     case 'qzRemove': {
@@ -8020,8 +8291,14 @@ async function quizAct(act, d, io) {
   }
   return false;
 }
-// Typing in My quizzes' search: redraws the rows only, so the box keeps its place.
+// Typing in My quizzes' or Pick classes' search: redraws the rows only, so the box keeps its place.
 function quizInput(e, io) {
+  if (e.target.id === 'qzrSearch') {
+    const v = io.st.qzr; if (!v) return true;
+    v.q = e.target.value;
+    const box = globalThis.document?.getElementById('qzrList'); if (box) box.innerHTML = pickStripsHtml(quizCx(io), v);
+    return true;
+  }
   if (e.target.id !== 'qzSearch') return false;
   const v = (io.st.qzv ||= {}); v.q = e.target.value;
   const q = v.q.trim().toLowerCase(), list = qz.finishedQuizzes(io.quizzes()).filter((r) => !q || qz.quizName(r.data).toLowerCase().includes(q));
@@ -8173,6 +8450,7 @@ function fiCourseHtml(v, cx) {
       ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched or planned`} into My plan, in order.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched or in your plan.</span>' : ''}
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
+    ${courseQuizzesHtml(cx, c.id)}
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
       return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${s.done ? classCheckHtml(cx.quizzes, quizClass(s.done.data), cx.canEdit) : ''}${cx.canEdit ? [s.done, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
 }
@@ -8923,7 +9201,7 @@ async function studyAct(act, d, io) {
       if (inBatch) { const a = s.batch.added.find((x) => x.id === id); if (a) a.at = data.at; else s.batch.added.push({ id, was: was || null, at: data.at }); }
       s.sForm = null; s.sMsg = ''; io.go(back);
       if (inBatch) { io.toast(before ? 'Saved your changes.' : `Saved: ${sd.entryTitle(data)}.`); return true; }
-      offerAfterSave(s, before, data, back);
+      offerAfterSave(s, before, data, back, io.entries());
       const what = before?.status === 'planned' && data.status === 'done' ? `Watched: ${sd.entryTitle(data)}.` : before ? 'Saved your changes.' : data.status === 'planned' ? `Added to your plan: ${sd.entryTitle(data)}.` : `Saved: ${sd.entryTitle(data)}.`;
       io.undo(what, async () => { if (was) await io.save('study', id, was); else await io.remove('study', id); io.render(); });
       return true;
@@ -14785,12 +15063,16 @@ const st = {
     { id: 'st6', data: { kind: 'fi', status: 'done', course: 'Exodus', session: 5, sessions: 19, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-11-26', passages: [{ book: 'Exodus', chapters: [10, 11], parts: [{ ch: 9, from: 19, to: 35 }, { ch: 12, from: 1, to: 5 }] }], note: '', fi: { course: 'exodus', n: 5, v: 'Exodus 9:19–12:5' }, at: 4 } },
     // Q1: an Esther class picked from FI's list, with knowledge-check questions.
     { id: 'st7', data: { kind: 'fi', status: 'done', course: 'Esther', session: 1, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [1, 2] }], note: '', fi: { course: 'esther', n: 1, v: 'Esther 1–2' }, at: 5 } },
+    // Q2: the rest of Esther, watched the same day, so Esther's course quiz is open (Jen's transcripts, Dec 12).
+    { id: 'st8', data: { kind: 'fi', status: 'done', course: 'Esther', session: 2, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [3, 4, 5] }], note: '', fi: { course: 'esther', n: 2, v: 'Esther 3–5' }, at: 6 } },
+    { id: 'st9', data: { kind: 'fi', status: 'done', course: 'Esther', session: 3, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [6, 7, 8] }], note: '', fi: { course: 'esther', n: 3, v: 'Esther 6–8' }, at: 7 } },
+    { id: 'st10', data: { kind: 'fi', status: 'done', course: 'Esther', session: 4, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [9, 10] }], note: '', fi: { course: 'esther', n: 4, v: 'Esther 9–10' }, at: 8 } },
     // B2: her plan, in her order. Ruth's chapters are in her Earlier study, so I watched it takes them in.
     { id: 'st3', data: { kind: 'sermon', status: 'planned', order: 1, title: 'The Book of Ruth', speaker: { id: 's-tom-baker', title: 'Mr.', first: 'Tom', last: 'Baker' }, cong: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, given: '2024-05-18', done: null, passages: [{ book: 'Ruth', chapters: range1(4) }], note: '', at: 3 } },
     { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
-  // Q1: her knowledge checks. Esther class 1 is watched and has questions, so it's Ready for you.
-  quizzes: [], qz: null, qzp: null, qzv: {}, qOffer: null,
+  // Q1 and Q2: her quizzes. Esther's four classes are watched and have questions, so their knowledge checks and the course quiz are Ready for you.
+  quizzes: [], qz: null, qzp: null, qzv: {}, qOffer: null, qzr: null,
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},
   sv: { testament: 'ot', book: null, ask: null }, sForm: null, sSpk: null, sCong: null, sMsg: '', spv: { tab: 'speakers', q: '' },
@@ -15108,8 +15390,9 @@ S.studyPick = () => shell('Books and chapters', 'book', pickHtml(st.sForm), 'stu
 S.studySpeaker = () => shell(st.sSpk?.id ? 'Speaker' : 'Add a speaker', 'book', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk?.back || 'studySpeakers');
 S.studyCong = () => shell(st.sCong?.id ? 'Congregation' : 'Add a congregation', 'book', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong?.back || 'studySpeakers');
 S.studyQuizzes = () => shell('Quizzes', 'help', quizzesHtml(quizCx(studyIo), st.qzv), 'bible');
-S.studyQuiz = () => shell('Knowledge check', 'help', quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes');
-S.studyQuizPast = () => shell('Knowledge check', 'help', quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes');
+S.studyQuiz = () => shell(quizTitle(st.quizzes, st.qz?.id), 'help', quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes');
+S.studyQuizPast = () => shell(quizTitle(st.quizzes, st.qzp?.id), 'help', quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes');
+S.studyQuizPick = () => (st.qzr ? shell('Pick classes', 'help', quizPickHtml(quizCx(studyIo), st.qzr), 'studyQuizzes') : S.studyQuizzes());
 S.studySpeakers = () => shell('Speakers', 'book', speakersHtml(st.spv, studyCx(studyIo)), 'bible');
 
 // ---------- Weight and How I feel (Phase 14) ----------
@@ -18766,7 +19049,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', studyQuizzes: 'more', studyQuiz: 'more', studyQuizPast: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', studyQuizzes: 'more', studyQuiz: 'more', studyQuizPast: 'more', studyQuizPick: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;

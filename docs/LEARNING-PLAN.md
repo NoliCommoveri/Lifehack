@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0)**; see "Q1 as built" after the sessions table. Q2 is next.
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0) and Q2 (version 0.65.0)**; see "Q1 as built" and "Q2 as built" after the sessions table. Q3 is next, with doing a quiz on paper (Jen, Dec 12) added to it.
 
 ## What she'll be able to do
 
@@ -12,6 +12,7 @@ Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open questio
 - Make a **refresher review** from any classes she has ever finished, in any mix: across courses, a whole course, or a few classes.
 - Every question is tap to answer: **Choose one** or **Choose all that apply**, in the four stages she liked (Remember, Understand, Connect, Think deeper). There's no typing.
 - See every quiz she has taken, with its date and score, and **print** them: just the scores, or the whole quizzes with her answers.
+- **Do a quiz on paper** if she likes: print a blank quiz and its answer key as two separate printouts (each can be saved as its own PDF), then enter her answers later for a score, or not (Jen, Dec 12).
 
 **Watching part of a class or sermon**
 - Mark a sermon or FI class as **started**, type how long the video is, then record which minute she stopped at each time. She sees how far she is: "45% · stopped at 27 min of 61 min".
@@ -257,19 +258,50 @@ This is all worked out from the entries, reviews and quizzes she already has. No
 | --- | --- | --- |
 | **Q1** | Take a 10-question **knowledge check** after finishing an FI class (offered once, Not now is fine) and again any time from the class or the Quizzes tile; pick up an unfinished one; see every quiz she's taken. | Prototype first. `quiz` table; `tools/build-quiz.mjs`; the Esther banks (Class 1 from the sample's 12 questions, grown to about 27; classes 2 to 4 once Jen sends their transcripts); video lengths into FI's list. |
 | **Q2** | Take **course quizzes** (mid and end for courses over 15 classes) and a **refresher review** of any classes she picks. | Prototype first. Needs Q1. |
-| **Q3** | **Print** her quizzes: scores only or whole quizzes, by course and dates. | Prototype first. Like the Bible study booklet (B5). |
+| **Q3** | **Print** her quizzes: scores only or whole quizzes, by course and dates. **Do a quiz on paper:** print a blank quiz and its answer key as separate printouts, and enter her answers later if she likes. | Prototype first. Like the Bible study booklet (B5). Paper quizzes: Jen, Dec 12. |
 | **L1** | Mark a sermon or class **started**, record where she stopped, see the percentage, and keep watching from Next up. | Prototype first. `status: 'started'`, sittings; the "not planned means done" checks fixed. |
 | **L2** | Log **review time** with what she did, and see it on the entry, Progress and the booklet. | Prototype first. `studyReview` table. |
 | **L3** | See **every date** on a chapter, book, class and sermon, and **watch a class again**. | Prototype first. Worked out when drawn, never written. |
 
 **Q1 as built (Dec 12, version 0.64.0).** As sections 1 to 3, with these choices made while building (tell Claude to change any):
-- Esther class 1 has 27 questions (8, 7, 6 and 6 by stage; 9 of them Choose all that apply), the 12 Mom tried in the sample among them. Classes 2 to 4 follow when Jen sends their transcripts.
+- Esther class 1 has 27 questions (8, 7, 6 and 6 by stage; 9 of them Choose all that apply), the 12 Mom tried in the sample among them. Classes 2 to 4 came from Jen's transcripts the same day (Q2's pull request): 27, 27 and 25 questions (class 4 is a 16-minute class on chapters 9 and 10), each with 4 representative.
 - The pages are shared by the app and the prototype (`screens/quizview.js`, `core/quiz.js`), like Bible study's. A course's questions (`js/quiz/<course>.js`) download the first time a quiz on it opens and are then kept for offline; the short list of which classes have questions comes with the app.
 - **Quizzes** is the last tile on Bible study ("Check what you've learned", then "3 taken").
 - The offer shows on the page she goes back to after saving (Bible study, My plan, My study, FI classes or the course's page), not when adding several at once or with Log whole course completed. Any other page drops it.
 - **Removing a class keeps its quizzes** (no data loss): they're about the class, not that one entry, and stay in My quizzes. (Section 5's "removing an entry takes its quizzes with it" is dropped for quizzes.)
-- **Refresher review** and **Print** aren't on the Quizzes page yet; they come with Q2 and Q3. The video lengths from the transcripts go into FI's list with L1, where they're first used.
+- **Refresher review** and **Print** aren't on the Quizzes page yet; they come with Q2 (built) and Q3. The video lengths from the transcripts go into FI's list with L1, where they're first used.
 - The activity list names one as "knowledge check Esther, class 1", and a few answers in a row are one line.
+
+### Q2 as built (Dec 12, version 0.65.0)
+
+Jen said "Yes, build" on Dec 12, taking Claude's recommendation on each of the four questions. As sections 2 and 3, with these choices:
+
+- **Parts:** 15 classes or fewer is one **Course quiz**; more split into parts of at most 15, as even as possible, the earlier parts taking the extra class. Two parts are **Mid-course quiz** and **End-of-course quiz**; three are **Part 1 quiz**, **Part 2 quiz** and **End-of-course quiz** (Genesis 1–10 and 11–19; Acts 1–14 and 15–27; the General Epistles 1–11, 12–22 and 23–33; the Gospels 1–13, 14–26 and 27–38). A one-class course (Philemon) has only its knowledge check.
+- **When a part opens:** every class in it is watched (planned doesn't count) **and at least 2 of its classes have questions**. With only one it would be that class's knowledge check again. Jen sent the transcripts for Esther classes 2 to 4 the same day, so all four have questions and **Esther's course quiz** (10 questions, 2 or 3 from each class) opens once she has watched all four. The prototype's sample has all four watched.
+- **The offer** after saving the last class of a part, the first time she watches it: one note, "Watched Esther, class 4. That finishes Esther. Would you like a quiz?", with **Knowledge check · 10 questions** (when the class has questions), **Course quiz · 10 questions** and **Not now**. Watching a class again doesn't offer it again.
+- **A course's page** gets a **Course quizzes** card under its top card, once a part opens: "Classes 1–10 · 20 questions · Last: 18 of 20 on 12/10/2026 · 2 times", which classes don't have questions yet, and the part's button (or **Keep going**). Locked parts don't show.
+- **Questions:** 2 of each class's 4 representative questions, the ones she saw least recently first, topped up to 10 for a short course; stage order, classes mixed. Each question says which class it's from ("Esther 3:7 · class 2").
+- **Refresher review:** a button on the Quizzes page (once she has finished a class with questions) opens **Pick classes**: a search box, a strip per course with "2 of 4 picked" and **Whole course**, opening to its classes with the day she finished each (one course opens by itself); **How many questions? 10 · 20 · 30** (20 to start); "3 classes picked"; **Start**. The questions are spread evenly, the classes she saw least recently taking any extra, the representative ones first. Each says its course and class unless the review is of one class.
+- **Names:** "Esther · Course quiz", "Genesis, classes 1–10 · Mid-course quiz", "Esther, Ruth (6 classes) · Refresher review" (more than 3 courses: "… and 2 more"). The quiz's page is titled with its kind. Results say "You know this course well" (or "these classes"). **Take it again** asks new questions from the same classes, and a refresher keeps its size.
+- The activity list calls them all "quiz" ("Added the quiz “Esther, class 1”").
+- Each course's size comes from FI's list when the questions are built, so nothing new loads to work out parts.
+
+### Doing a quiz on paper (Jen, Dec 12; planned for Q3)
+
+Jen asked for an offline choice: print a blank quiz and its answer key as **separate printouts**, if Mom wants to do one on paper. It comes with Q3, which builds the quiz printouts.
+
+- **Do it on paper** sits beside every way to start a quiz: the offer after saving a class (as a third button), a class's **Knowledge check**, the Course quizzes card, Ready for you, and Pick classes (beside **Start**).
+- It picks the questions as usual (her least-seen first) and keeps the quiz as **On paper**, so the key always matches the questions she printed.
+- Then a page with two buttons, each opening Android's print screen on its own, so **Save as PDF** makes two separate files:
+  - **Print the quiz:** the name, kind and date at the top, a line for the day she does it, then each question numbered with its stage, its verse, **Choose one** or **Choose all that apply**, and its choices lettered A to D with a ○ (choose one) or □ (choose all) to mark. No answers anywhere. A question is never split across pages.
+  - **Print the answer key:** the same numbers, each with the right letters, the answer in words, and the why. Separate pages, headed "Answer key".
+- The paper quiz waits under **Pick up where you left off** as "On paper: Esther, class 1", with **Print again**, **Enter my answers** and **Throw it away** (with Undo).
+- **Enter my answers** (optional): a page with each question's number and its letters to tap, to score it and keep it in My quizzes like any other, marked "On paper". Not entering them is fine; it never nags.
+- It works the same on Jen's phone (rule 1b).
+
+**Jen's answers (Dec 12: "use your recs for both"):**
+1. ~~Kept or print only.~~ The paper quiz is kept in the app, so she can **Enter my answers** for a score later (optional).
+2. ~~What the key gives.~~ The answer key gives the right letters, **the answer in words and the why**.
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 

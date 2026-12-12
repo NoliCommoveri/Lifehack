@@ -1,7 +1,7 @@
-// Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md): the question banks
-// built from docs/quizzes/, which questions a check asks, scoring, the offer after a class is
-// saved as watched, and taking a quiz through the shared screens (screens/quizview.js) with
-// records in memory.
+// Knowledge checks, course quizzes and refresher reviews (Bible study part 2, sessions Q1 and Q2;
+// docs/LEARNING-PLAN.md): the question banks built from docs/quizzes/, which questions a quiz
+// asks, scoring, the offers after a class is saved as watched, and taking a quiz through the
+// shared screens (screens/quizview.js) with records in memory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -46,7 +46,7 @@ test('Esther class 1: about 27 questions over the four stages, 4 representative,
   assert.equal(qs.filter((q) => q.rep).length, 4);
   assert.equal(qs.filter((q) => q.a.length > 1).length, 9);
   assert.equal(new Set(qs.map((q) => q.id)).size, qs.length);
-  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', classes: [1] }]);
+  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4] }]);
   // Jen, Dec 12: it's Dr. Levy.
   assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
 });
@@ -95,7 +95,7 @@ test('scoring: exact = 1; a choose-all with some right and none wrong = ½; anyt
 test('which class an entry is: picked from FI\'s list, or typed with the course title and session', () => {
   assert.deepEqual(qz.quizClassOf(esther1.data, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
   assert.deepEqual(qz.quizClassOf({ kind: 'fi', course: ' esther ', session: '1' }, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
-  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, QUIZ_INDEX), null); // no questions yet
+  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, [{ ...QUIZ_INDEX[0], classes: [1] }]), null); // no questions yet
   assert.equal(qz.quizClassOf({ kind: 'sermon', title: 'Esther', session: 1 }, QUIZ_INDEX), null);
 });
 
@@ -218,4 +218,228 @@ test('Dr. Ralph Levy (Jen, Dec 12): the lists say Dr., and what she saved with M
   const look = { id: 'e4', data: { speaker: { id: 'cogwa-21768', title: 'Mr.' } } }, none = [];
   await sd.fixTitles([look], 'services', async () => none.push(1), false);
   assert.equal(look.data.speaker.title, 'Dr.'); assert.equal(none.length, 0);
+});
+
+// ---------- Q2: course quizzes and refresher reviews ----------
+// A made-up bank for a whole course: every class gets class 1's questions under its own ids, so
+// the rules can be tried on courses of any size (the real banks come from Jen's transcripts).
+function fakeBank(id, title, classes) {
+  const out = { id, title, classes: {} };
+  for (const n of classes) out.classes[n] = { title: `Class ${n}`, qs: QUIZ_ESTHER.classes[1].qs.map((q) => ({ ...q, id: q.id.replace(/^esther-1-/, `${id}-${n}-`) })) };
+  return out;
+}
+const fiDone = (course, title, n, done = '2026-12-10') => ({ id: `${course}${n}`, data: { kind: 'fi', status: 'done', course: title, session: n, done, fi: { course, n } } });
+
+test('parts: 15 classes or fewer is one; more split evenly into parts of at most 15, earlier parts bigger', () => {
+  assert.deepEqual(qz.partsOf(4), [{ from: 1, to: 4 }]);
+  assert.deepEqual(qz.partsOf(15), [{ from: 1, to: 15 }]);
+  assert.deepEqual(qz.partsOf(16), [{ from: 1, to: 8 }, { from: 9, to: 16 }]);
+  assert.deepEqual(qz.partsOf(19), [{ from: 1, to: 10 }, { from: 11, to: 19 }]); // Genesis
+  assert.deepEqual(qz.partsOf(27), [{ from: 1, to: 14 }, { from: 15, to: 27 }]); // Acts
+  assert.deepEqual(qz.partsOf(33), [{ from: 1, to: 11 }, { from: 12, to: 22 }, { from: 23, to: 33 }]); // General Epistles
+  assert.deepEqual(qz.partsOf(38), [{ from: 1, to: 13 }, { from: 14, to: 26 }, { from: 27, to: 38 }]); // Gospels
+  assert.equal(qz.partName(0, 1), 'Course quiz');
+  assert.deepEqual([0, 1].map((i) => qz.partName(i, 2)), ['Mid-course quiz', 'End-of-course quiz']);
+  assert.deepEqual([0, 1, 2].map((i) => qz.partName(i, 3)), ['Part 1 quiz', 'Part 2 quiz', 'End-of-course quiz']);
+  assert.equal(qz.courseSize(10), 20);
+  assert.equal(qz.courseSize(4), 10, 'a short course is topped up to 10');
+});
+
+test('a course quiz: 2 of each class\'s 4 representative questions, in stage order, never repeated', () => {
+  const bank = fakeBank('genesis', 'Genesis', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  const d = qz.newCourseQuiz(bank, 19, 0, [], 1, seeded());
+  assert.equal(d.kind, 'course');
+  assert.deepEqual(d.part, { from: 1, to: 10, i: 0, of: 2 });
+  assert.equal(d.items.length, 20);
+  assert.equal(new Set(d.items.map((it) => it.id)).size, 20);
+  const reps = new Set(Object.values(bank.classes).flatMap((c) => c.qs.filter((q) => q.rep).map((q) => q.id)));
+  assert.ok(d.items.every((it) => reps.has(it.id)));
+  for (let n = 1; n <= 10; n++) assert.equal(d.items.filter((it) => it.id.startsWith(`genesis-${n}-`)).length, 2);
+  assert.deepEqual(d.items.map((it) => it.s), [...d.items.map((it) => it.s)].sort());
+  assert.equal(qz.quizName(d), 'Genesis, classes 1–10');
+  assert.equal(qz.quizKind(d), 'Mid-course quiz');
+  assert.equal(qz.itemFrom(d, d.items[0]), `class ${d.items[0].id.split('-')[1]}`);
+  // A retake draws the other 2 representative questions first.
+  const took = { id: 'q1', data: { ...d, finished: T, items: d.items.map((it) => ({ ...it, picked: [0] })) } };
+  const again = qz.newCourseQuiz(bank, 19, 0, [took], 2, seeded(9)).items;
+  assert.equal(again.filter((it) => took.data.items.some((x) => x.id === it.id)).length, 0);
+});
+
+test('a short course quiz is topped up to 10 from its classes\' other questions', () => {
+  const d = qz.newCourseQuiz(fakeBank('esther', 'Esther', [1, 2, 3, 4]), 4, 0, [], 1, seeded());
+  assert.equal(d.items.length, 10);
+  assert.equal(new Set(d.items.map((it) => it.id)).size, 10);
+  assert.equal(qz.quizName(d), 'Esther');
+  assert.equal(qz.quizKind(d), 'Course quiz');
+  for (let n = 1; n <= 4; n++) assert.ok(d.items.filter((it) => it.id.startsWith(`esther-${n}-`)).length >= 2);
+});
+
+test('a course quiz opens only when every class in it is watched and at least 2 have questions', () => {
+  const index = [{ id: 'genesis', title: 'Genesis', total: 19, classes: [1, 2, 3] }, { id: 'philemon', title: 'Philemon', total: 1, classes: [1] }];
+  const watched = (to) => Array.from({ length: to }, (_, k) => fiDone('genesis', 'Genesis', k + 1));
+  assert.equal(qz.courseParts(watched(9), index).find((p) => p.i === 0).open, false, 'class 10 not watched yet');
+  const p = qz.courseParts(watched(10), index);
+  assert.deepEqual(p.map((x) => [x.from, x.to, x.open]), [[1, 10, true], [11, 19, false]]);
+  assert.deepEqual(p[0].missing, [4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(p[0].size, 10);
+  assert.ok(!p.some((x) => x.course === 'philemon'), 'a one-class course has only its knowledge check');
+  // A planned class doesn't count; a class typed with the course title and session does.
+  const typed = [...watched(9), { id: 'x', data: { kind: 'fi', status: 'done', course: 'genesis', session: '10', done: T } }];
+  assert.equal(qz.courseParts(typed, index)[0].open, true);
+  const planned = [...watched(9), { id: 'y', data: { kind: 'fi', status: 'planned', course: 'Genesis', session: 10, fi: { course: 'genesis', n: 10 } } }];
+  assert.equal(qz.courseParts(planned, index)[0].open, false);
+  // With only 1 class with questions it would just be that class's check again, so it waits.
+  assert.equal(qz.courseParts(watched(10), [{ ...index[0], classes: [1] }])[0].open, false);
+  assert.equal(qz.readyParts(watched(10), [], index).length, 1);
+  assert.equal(qz.readyParts(watched(10), [{ id: 'q', data: { kind: 'course', course: 'genesis', part: { i: 0 } } }], index).length, 0);
+});
+
+test('a refresher review: spread evenly over the classes picked, across courses, in stage order', () => {
+  const banks = { esther: fakeBank('esther', 'Esther', [1, 2]), ruth: fakeBank('ruth', 'Ruth', [1, 2, 3]) };
+  const picked = [{ course: 'esther', n: 1 }, { course: 'esther', n: 2 }, { course: 'ruth', n: 1 }, { course: 'ruth', n: 3 }];
+  const d = qz.newReview(banks, picked, 10, [], 1, seeded());
+  assert.equal(d.kind, 'review');
+  assert.deepEqual(d.covers, [{ course: 'esther', title: 'Esther', classes: [1, 2] }, { course: 'ruth', title: 'Ruth', classes: [1, 3] }]);
+  assert.equal(d.items.length, 10);
+  assert.equal(new Set(d.items.map((it) => it.id)).size, 10);
+  const per = picked.map((p) => d.items.filter((it) => it.id.startsWith(`${p.course}-${p.n}-`)).length).sort();
+  assert.deepEqual(per, [2, 2, 3, 3]);
+  assert.deepEqual(d.items.map((it) => it.s), [...d.items.map((it) => it.s)].sort());
+  assert.equal(qz.quizName(d), 'Esther, Ruth (4 classes)');
+  assert.equal(qz.quizKind(d), 'Refresher review');
+  const ruth = d.items.find((it) => it.id.startsWith('ruth-3-'));
+  assert.equal(qz.itemFrom(d, ruth), 'Ruth, class 3');
+  // The representative questions come first: with 2 picked from a class, both are representative.
+  const two = qz.newReview(banks, [{ course: 'esther', n: 1 }], 4, [], 1, seeded()).items;
+  assert.ok(two.every((it) => banks.esther.classes[1].qs.find((q) => q.id === it.id).rep));
+  // More classes than questions: one each from the ones she saw least recently.
+  const many = qz.newReview(banks, picked, 3, [], 1, seeded()).items;
+  assert.equal(many.length, 3);
+  assert.equal(new Set(many.map((it) => it.id.split('-').slice(0, 2).join('-'))).size, 3);
+  // 30 from one class takes all it has (27).
+  assert.equal(qz.newReview(banks, [{ course: 'esther', n: 1 }], 30, [], 1, seeded()).items.length, 27);
+  assert.equal(qz.quizName({ kind: 'review', covers: [{ title: 'Esther', classes: [1] }] }), 'Esther, class 1');
+  assert.equal(qz.quizName({ kind: 'review', covers: ['A', 'B', 'C', 'D', 'E'].map((t) => ({ title: t, classes: [1] })) }), 'A, B, C and 2 more (5 classes)');
+});
+
+// The screens with a whole Esther course of questions: the shared index is changed for the test
+// and put back after.
+async function withEsther(fn) {
+  const was = QUIZ_INDEX[0].classes;
+  QUIZ_INDEX[0].classes = [1, 2, 3, 4]; qv.forgetBanks();
+  try { await fn(fakeBank('esther', 'Esther', [1, 2, 3, 4])); } finally { QUIZ_INDEX[0].classes = was; qv.forgetBanks(); }
+}
+const estherAll = (to = 4) => Array.from({ length: to }, (_, k) => fiDone('esther', 'Esther', k + 1, `2026-12-0${k + 1}`));
+
+test('saving the last class of a course offers both quizzes once; Course quiz starts it', () => withEsther(async (bank) => {
+  const io = makeIo({ study: estherAll(3) });
+  io.load = async () => bank;
+  io.st.screen = 'studyEdit';
+  io.st.sForm = { ...sv.newForm('fi', T), course: 'Esther', session: '4', fi: { course: 'esther', n: 4 }, passages: [{ book: 'Esther', chapters: [9, 10] }], back: 'studyClasses' };
+  await sv.studyAct('sSave', {}, io);
+  const offer = qv.quizOfferHtml(io.st, true);
+  assert.match(offer, /Watched Esther, class 4\. That finishes Esther\./);
+  assert.match(offer, /Knowledge check · 10 questions/);
+  assert.match(offer, /data-act="qzCourse" data-c="esther" data-p="0">Course quiz · 10 questions/);
+  assert.match(offer, /Not now/);
+  // The course page shows the card; Ready for you lists it.
+  assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Course quizzes[\s\S]*10 questions[\s\S]*Course quiz/);
+  assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /Ready for you[\s\S]*Course quiz · 10 questions/);
+  await tap(io, 'qzCourse', { c: 'esther', p: '0' });
+  assert.equal(io.st.screen, 'studyQuiz');
+  const r = io.quiz.at(-1);
+  assert.equal(r.data.kind, 'course');
+  assert.equal(qv.quizTitle(io.quiz, r.id), 'Course quiz');
+  assert.match(qv.quizHtml(qv.quizCx(io), io.st), /Esther · Course quiz · 1 of 10[\s\S]*· class \d/);
+  for (let i = 0; i < 10; i++) { const it = r.data.items[i]; if (it.a.length > 1) { for (const k of it.a) await tap(io, 'qzPick', { k: String(k) }); await tap(io, 'qzCheck'); } else await tap(io, 'qzPick', { k: String(it.a[0]) }); await tap(io, 'qzNext'); }
+  assert.equal(r.data.score, 10);
+  assert.ok([2, 3, 4].every((n) => r.data.items.some((it) => it.id.startsWith(`esther-${n}-`))), 'questions from every class');
+  assert.match(qv.quizHtml(qv.quizCx(io), io.st), /You know this course well/);
+  assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Last: 10 of 10 on 12\/12\/2026/);
+  assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /My quizzes[\s\S]*Esther<div[^>]*>Course quiz · 12\/12\/2026/);
+  // Take it again: new questions, same course.
+  await tap(io, 'qzAgain', { id: r.id });
+  assert.equal(io.quiz.at(-1).data.kind, 'course');
+  assert.notEqual(io.quiz.at(-1).id, r.id);
+}));
+
+test('watching a class again doesn\'t offer the course quiz a second time', () => withEsther(async () => {
+  const io = makeIo({ study: estherAll(4) });
+  qv.offerAfterSave(io.st, null, { ...estherAll(4)[3].data }, 'bible', [...io.study, { id: 'again', data: estherAll(4)[3].data }]);
+  assert.doesNotMatch(qv.quizOfferHtml({ ...io.st, screen: 'bible' }, true), /That finishes/);
+}));
+
+test('a course part whose classes lack questions says which', () => withEsther(async () => {
+  QUIZ_INDEX[0].classes = [1, 2];
+  const io = makeIo({ study: estherAll(4) });
+  assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Classes 3 and 4 don’t have questions yet\./);
+  QUIZ_INDEX[0].classes = [1, 2, 4];
+  assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Class 3 doesn’t have questions yet\./);
+  // A phone that's only looking sees the line, not the button.
+  assert.doesNotMatch(qv.courseQuizzesHtml({ ...qv.quizCx(io), canEdit: false }, 'esther'), /data-act/);
+}));
+
+test('with only Esther class 1 questioned, no course quiz shows anywhere', () => withEsther(async () => {
+  QUIZ_INDEX[0].classes = [1];
+  const io = makeIo({ study: estherAll(4) });
+  assert.equal(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), '');
+  assert.doesNotMatch(qv.quizzesHtml(qv.quizCx(io), {}), /Course quiz/);
+}));
+
+test('Esther classes 2 to 4 (Jen\'s transcripts, Dec 12): about 27 questions each over the four stages, 4 representative', () => {
+  for (const n of [2, 3, 4]) {
+    const qs = QUIZ_ESTHER.classes[n].qs;
+    assert.ok(qs.length >= 25 && qs.length <= 30, `class ${n}`);
+    assert.ok([1, 2, 3, 4].every((s) => qs.filter((q) => q.s === s).length >= 6), `class ${n}`);
+    assert.equal(qs.filter((q) => q.rep).length, 4);
+    assert.ok(qs.filter((q) => q.a.length > 1).length >= 6, `class ${n} has choose-all questions`);
+    assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
+  }
+  // Watching all four now opens Esther's course quiz: 10 questions, 2 or 3 from each class.
+  const d = qz.newCourseQuiz(QUIZ_ESTHER, 4, 0, [], 1, seeded());
+  assert.equal(d.items.length, 10);
+  for (const n of [1, 2, 3, 4]) assert.ok(d.items.filter((it) => it.id.startsWith(`esther-${n}-`)).length >= 2);
+  assert.equal(qz.courseParts(estherAll(4), QUIZ_INDEX)[0].open, true);
+});
+
+test('Refresher review: Pick classes, Whole course, how many, Start; Take it again keeps the classes', () => withEsther(async (bank) => {
+  const io = makeIo({ study: estherAll(4) });
+  io.load = async () => bank;
+  io.st.screen = 'studyQuizzes';
+  assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /data-act="qzReview"[^>]*>[\s\S]*Refresher review/);
+  await tap(io, 'qzReview');
+  assert.equal(io.st.screen, 'studyQuizPick');
+  let html = qv.quizPickHtml(qv.quizCx(io), io.st.qzr);
+  assert.match(html, /Esther<div[^>]*>0 of 4 picked/);
+  assert.match(html, /aria-expanded="true"/, 'one course: opened for her');
+  assert.match(html, /Class 1 <span class="muted small">· finished 12\/01\/2026/);
+  assert.match(html, /data-act="qzrStart" disabled/);
+  assert.match(html, /data-n="20" aria-pressed="true"/);
+  await tap(io, 'qzrAll', { c: 'esther' });
+  assert.equal(io.st.qzr.on.length, 4);
+  await tap(io, 'qzrPick', { c: 'esther', n: '2' });
+  await tap(io, 'qzrSize', { n: '10' });
+  html = qv.quizPickHtml(qv.quizCx(io), io.st.qzr);
+  assert.match(html, /3 of 4 picked/);
+  assert.match(html, /3 classes picked/);
+  await tap(io, 'qzrStart');
+  assert.equal(io.st.screen, 'studyQuiz');
+  const r = io.quiz.at(-1);
+  assert.deepEqual(r.data.covers, [{ course: 'esther', title: 'Esther', classes: [1, 3, 4] }]);
+  assert.equal(r.data.items.length, 10);
+  assert.ok(!r.data.items.some((it) => it.id.startsWith('esther-2-')));
+  assert.equal(qv.quizTitle(io.quiz, r.id), 'Refresher review');
+  await tap(io, 'qzAgain', { id: r.id });
+  assert.deepEqual(io.quiz.at(-1).data.covers, r.data.covers);
+  assert.equal(io.quiz.at(-1).data.size, 10);
+  // Search finds a course.
+  io.st.qzr = { on: [], open: [], q: 'ruth', size: 20 };
+  assert.match(qv.pickStripsHtml(qv.quizCx(io), io.st.qzr), /None found/);
+}));
+
+test('a phone that\'s only looking can\'t start a refresher review', () => {
+  const io = makeIo({ study: estherAll(1) });
+  assert.doesNotMatch(qv.quizzesHtml({ ...qv.quizCx(io), canEdit: false }, {}), /qzReview/);
+  assert.match(qv.quizzesHtml(qv.quizCx(io), {}), /qzReview/);
+  assert.ok(qv.quizEditTaps.includes('qzrStart') && qv.quizEditTaps.includes('qzCourse'));
 });
