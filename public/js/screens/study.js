@@ -10,7 +10,7 @@ import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
 import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, studyHistoryHtml, studyHistoryTitle, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 import { quizzesHtml, quizHtml, quizPastHtml, quizPickHtml, quizTitle, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps, quizPrintHtml, quizPrintoutHtml, quizPaperHtml, quizPaperOutHtml, quizPaperOutTitle, quizEnterHtml } from './quizview.js';
 
 export async function loadStudy() {
@@ -81,6 +81,8 @@ export const section = {
     studyBatch: { tab: 'more', draw: () => draw('Add several', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible') },
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
     studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), st.fiv?.back || 'studyFi') },
+    // This class or This sermon: every date (L3).
+    studyHistory: { tab: 'more', draw: () => draw(studyHistoryTitle(st.hv, studyCx(studyIo)), studyHistoryHtml(st.hv, studyCx(studyIo)), st.hv?.back || 'bible') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible') },
     studyPrint: { tab: 'more', draw: () => draw('Print my study', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible') },
     studyBooklet: { tab: 'more', draw: () => draw('My Bible Study', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint') },

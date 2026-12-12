@@ -900,6 +900,19 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="sRmNo"]'); await tap('[data-act="sCancel"]');
   await goWork('studyPrint'); await goWork('studyBooklet'); await check('Review time: the booklet', { shot: 'l2-booklet' });
   await goWork('settings');
+  // ---- Every date and Watch it again (L3): the sample's Exodus class 4, watched twice (st5, st12). ----
+  await goWork('bible'); await check('Every date: Bible study, Next chapter unmoved, FI classes counted once');
+  await goWork('studyClasses'); await tap('[data-act="studyCourse"][data-c="Exodus"]'); await check('Every date: FI classes, one row with both days', { shot: 'l3-classes' });
+  await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await fill('#fiSearch', 'exodus'); await tap('[data-act="fiCourse"][data-id="exodus"]'); await check('Every date: Exodus\'s page, its days', { shot: 'l3-course' });
+  await tap('[data-act="fiPick"][data-n="4"]'); await check('Every date: This class', { shot: 'l3-thisclass' });
+  await tap('.card [data-act="sOpen"][data-id="st5"]'); await app.waitForTimeout(1200); await check('Every date: the first watch\'s page, Every date and no Watch it again', { shot: 'l3-entry' });
+  await tap('[data-act="sCancel"]'); await tap('[data-act="sAgain"]'); await check('Every date: Watch it again, the form', { shot: 'l3-again' });
+  await tap('[data-act="sCancel"]');
+  await goWork('bibleBooks'); await both(async (p) => { await p.evaluate(() => { const el = document.createElement('button'); el.dataset.act = 'bibleBook'; el.dataset.b = 'Exodus'; document.querySelector('#app main').append(el); el.click(); }); });
+  await tap('[data-act="bibleCh"][data-c="8"]'); await check('Every date: Exodus, chapter 8\'s dates and History', { shot: 'l3-book' });
+  await tap('[data-act="bibleChDates"][data-c="8"]'); await check('Every date: All dates');
+  await goWork('studyPrint'); await goWork('studyBooklet'); await check('Every date: the booklet, watched again', { shot: 'l3-booklet' });
+  await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');
