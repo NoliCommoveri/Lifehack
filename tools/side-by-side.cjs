@@ -797,6 +797,20 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     console.log(ok ? '✓ Quizzes: a refresher review under way (title)' : `✗ refresher title: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
   await goWork('studyQuizzes'); await check('Quizzes: Pick up where you left off, the refresher');
   await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await tap('[data-act="fiCourse"][data-id="esther"]'); await check('Quizzes: Esther\'s course page with Course quizzes', { shot: 'qz-course' });
+  // The course quiz itself: both sides get the same "random" numbers, so the same questions in the same order.
+  await both(async (p) => { await p.evaluate(() => { let n = 7; Math.random = () => ((n = (n * 16807) % 2147483647) / 2147483647); }); });
+  await tap('[data-act="qzCourse"][data-c="esther"]'); await check('Quizzes: Esther course quiz, question 1', { shot: 'qz-cq1' });
+  for (let i = 0; i < 10; i++) {
+    const multi = await app.$('[data-act="qzCheck"]');
+    await tap('[data-act="qzPick"][data-k="0"]');
+    if (multi) { if (i === 1) await check('Quizzes: a choose-all question, one ticked'); await tap('[data-act="qzCheck"]'); }
+    if (i === 0) await check('Quizzes: question 1 answered, with why');
+    await tap('[data-act="qzNext"]');
+  }
+  await check('Quizzes: course quiz results', { shot: 'qz-cqdone' });
+  await tap('[data-act="qzDone"]'); await check('Quizzes: back on Esther\'s page, Last: score', { shot: 'qz-course-after' });
+  await goWork('studyQuizzes'); await check('Quizzes: My quizzes with the course quiz');
+  await tap('[data-act="qzOpen"]'); await check('Quizzes: the course quiz as she took it', { shot: 'qz-past' });
   await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
