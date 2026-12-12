@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-**Nothing is built yet.** Jen OKs the plan (and answers the open questions at the end) before the first session starts.
+**Planned, not built yet.** Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). Q1 is next.
 
 ## What she'll be able to do
 
@@ -54,7 +54,7 @@ About 27 questions, spread over the four stages:
 
 - About a third of the questions are **Choose all that apply** (3 to 5 choices, at least 2 of them right). The rest are **Choose one** (4 choices).
 - Each question has its Bible reference and a one-line **why** shown after she answers, as in the sample.
-- **Representative questions:** in each class, Claude marks 4 questions that sum up the class best (at least one from stages 1 and 2 and one from stages 3 and 4). Course quizzes draw 2 of the 4 each time, so a retake isn't the same quiz (open question 3).
+- **Representative questions:** in each class, Claude marks 4 questions that sum up the class best (at least one from stages 1 and 2 and one from stages 3 and 4). Course quizzes draw 2 of the 4 each time, so a retake isn't the same quiz (Jen, Dec 12).
 - There's no "all of the above" or "none of the above", because the choices are shuffled every time she takes it.
 - Every question has an id that never changes or gets reused (`esther-1-07`). Fixing a typo keeps the id. Her history keeps its own copy of each question as she saw it (section 3), so a later fix never changes an old quiz.
 
@@ -62,7 +62,7 @@ About 27 questions, spread over the four stages:
 
 A class with no bank simply shows no knowledge check. Nothing says "missing" or "coming soon" on her pages. Jen can see which classes have questions on the course list in `docs/quizzes/`.
 
-Sermons don't get quizzes unless Jen sends sermon transcripts too (open question 6).
+Sermons don't get quizzes for now (Jen, Dec 12). The same banks and screens would work for a sermon if Jen ever sends sermon transcripts.
 
 ---
 
@@ -80,10 +80,10 @@ Sermons don't get quizzes unless Jen sends sermon transcripts too (open question
 - **15 classes or fewer:** one **Course quiz**.
 - **More than 15 classes:** split into parts of no more than 15 classes each, as even as possible. Each part covers only its own classes:
   - 16 to 30 classes: **Mid-course quiz** (the first half) and **End-of-course quiz** (the second half). Genesis (19 classes): classes 1–10 and 11–19.
-  - 31 to 45 classes: three parts. FI has two such courses (the Gospels, 38 classes, and the General Epistles, 33), so Jen's "no course is more than 25" doesn't quite hold (open question 4). Gospels: classes 1–13, 14–26 and 27–38.
+  - 31 to 45 classes: three parts. FI has two such courses (the Gospels, 38 classes, and the General Epistles, 33), so they get three parts (Jen, Dec 12). Gospels: classes 1–13, 14–26 and 27–38.
   - FI's other long courses: Acts (27) and Romans (21) get mid and end quizzes.
 - **Short courses.** 2 per class makes a short quiz (Ruth has 3 classes, Esther 4), so a course quiz is never fewer than 10 questions. It's topped up from the classes' other questions. A one-class course (Philemon) has only its knowledge check.
-- **When it's offered:** on the course page once she has finished every class it covers. The note after saving the last one offers it: **That finishes Genesis 1–10. Would you like the mid-course quiz? 20 questions.** It stays on the course page for her to take again any time (open question 2).
+- **When it's offered:** on the course page once she has finished every class it covers. The note after saving the last one offers it: **That finishes Genesis 1–10. Would you like the mid-course quiz? 20 questions.** It isn't offered before then (Jen, Dec 12): a refresher review covers any classes she has finished so far. Once offered, it stays on the course page for her to take again any time.
 - If some of its classes have no bank yet, it uses the ones that do and says so under the button: "Classes 3 and 4 don't have questions yet."
 
 ### Refresher review (her own mix)
@@ -91,14 +91,14 @@ Sermons don't get quizzes unless Jen sends sermon transcripts too (open question
 - **Refresher review** on the Quizzes page opens **Pick classes**: her finished FI classes that have questions, grouped by course as strips (the tiles rule). Each strip has **Whole course**, and opens to its classes, each with a checkbox and the day she finished it. A search box finds a course or a book.
 - **How many questions?** **10 · 20 · 30** (20 starts picked), shown with how many classes are picked ("12 classes picked").
 - The questions are spread evenly over the classes she picked, representative ones first, then the rest, and put in stage order.
-- **Start** begins it. The mix isn't saved as a preset. The quiz itself is saved in her history with the classes it covered (open question 7).
+- **Start** begins it. The mix isn't saved as a preset (Jen, Dec 12): the quiz is saved in her history with the classes it covered, and **Take it again** on it asks new questions from the same classes.
 
 ### On the quiz screen (as the sample, approved Dec 12)
 
 - The four-stage bar at the top, "3 of 10" in the header, the stage chip, and **Choose one** or **Choose all that apply** beside it.
 - **Choose one:** tapping an answer shows right or wrong at once, with the why.
 - **Choose all that apply:** tapping ticks boxes, then **Check my answer**. Each choice shows ✓ or ✗, and right ones she missed say "(missed)".
-- **Scoring:** a right answer counts 1. A "choose all" with some right and none wrong counts ½, and the results say so (open question 5).
+- **Scoring:** a right answer counts 1. A "choose all" with some right and none wrong counts ½ (Jen, Dec 12, as in the sample), and the results say so.
 - **Results:** "8½ of 10", a bar for each stage, **To look at again** (the questions she missed, each with its verse), **Try it again**, and **Done**.
 - Big type and 56 px buttons, the app's colors, as everywhere.
 
@@ -176,7 +176,7 @@ Table `quiz`, encrypted and synced like everything else, one record per quiz she
 
 ### Chapters
 
-A started class's chapters **don't count as studied until she finishes it** (open question 8). The entry shows its verses with "When you finish it, these count as studied."
+A started class's chapters **don't count as studied until she finishes it** (Jen, Dec 12). The entry shows its verses with "When you finish it, these count as studied."
 
 ### Records
 
@@ -221,7 +221,7 @@ Table `studyReview`, one record per review: `{ entry: '<study id>', day, mins, d
 
 - A finished sermon or class gets **Watch it again**. It makes a new entry copied from the old one (kind, title, class, speaker, verses), as **Planned**, **I've started** or **I watched it** (with When?). The old entry and its date stay as they were.
 - Counts count each class once: "Exodus · 4 of 19 watched" doesn't go up for a second watch, and chapters aren't counted twice.
-- A second watch doesn't move **Next chapter** (open question 9), so re-watching Exodus class 4 doesn't suggest Exodus 10.
+- A second watch doesn't move **Next chapter** (Jen, Dec 12), so re-watching Exodus class 4 doesn't suggest Exodus 10.
 
 ### Where she sees the dates
 
@@ -264,21 +264,23 @@ This is all worked out from the entries, reviews and quizzes she already has. No
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 
-**Suggested order:** Q1, Q2, Q3, then L1, L2, L3, because Mom has seen the sample and Jen is already sending transcripts. L1 could go first instead if the started percentage matters more to her day to day (open question 1).
+**Order (Jen, Dec 12):** Q1, Q2, Q3, then L1, L2, L3, because Mom has seen the sample and Jen is already sending transcripts.
 
 No database migration in any of these: everything is encrypted records, and the questions ship with the app. Nothing for Jen to do but send transcripts and merge each pull request.
 
 ---
 
-## Open questions for Jen
+## Jen's answers (Dec 12: "plan your recommendations")
 
-1. **Order.** Quizzes first (Q1 to Q3, then L1 to L3), as suggested? Or watching part of a class first?
-2. **Course quiz before the end.** Offered only once she has finished every class it covers (as planned), or open any time using just the classes she's finished? (Refresher review already does the second.)
-3. **Representative questions.** 4 marked per class with 2 drawn each time, so course quizzes vary when retaken? Or exactly 2 fixed per class, so the course quiz is the same every time?
-4. **Courses over 30 classes.** The Gospels (38) and General Epistles (33) are longer than 25. Split into three parts of at most 15 classes, as planned?
-5. **Half credit.** Is ½ point for a "choose all" with some right and none wrong OK, as in the sample she liked?
-6. **Sermons.** Quizzes for FI classes only, or sermons too when you send a sermon transcript?
-7. **Refresher mixes.** Should she be able to save a mix she likes ("All of Ruth and Esther") to take again in one tap?
-8. **Started classes' chapters.** Count them as studied only when she finishes (as planned), or count them as soon as she starts?
-9. **Watching again.** Should a re-watch leave Next chapter where it is (as planned)?
-10. **Scores on rows.** Show her latest score (as planned), or her best?
+Jen took Claude's recommendation on each question:
+
+1. ~~Order.~~ Quizzes first: Q1, Q2, Q3, then L1, L2, L3.
+2. ~~Course quiz before the end.~~ Offered only once she has finished every class it covers. A refresher review covers the classes she has finished so far.
+3. ~~Representative questions.~~ 4 marked per class, 2 drawn each time, so a retaken course quiz varies.
+4. ~~Courses over 30 classes.~~ Three parts of at most 15 classes (the Gospels and the General Epistles).
+5. ~~Half credit.~~ Yes: ½ for a "choose all" with some right and none wrong.
+6. ~~Sermons.~~ FI classes only for now.
+7. ~~Saved refresher mixes.~~ No. **Take it again** on a past refresher covers it.
+8. ~~Started classes' chapters.~~ They count as studied only when she finishes.
+9. ~~Watching again.~~ A re-watch leaves Next chapter where it is.
+10. ~~Scores on rows.~~ Her latest score on rows; her best on the class's own page.
