@@ -1,12 +1,14 @@
-// Knowledge checks (Bible study part 2, session Q1; docs/LEARNING-PLAN.md sections 2 and 3),
-// shared word for word by the app and the prototype, like studyview.js: the Quizzes page,
-// taking a quiz and its results, and a quiz from her history.
+// Knowledge checks, course quizzes and refresher reviews (Bible study part 2, sessions Q1 and Q2;
+// docs/LEARNING-PLAN.md sections 2 and 3), shared word for word by the app and the prototype, like
+// studyview.js: the Quizzes page, taking a quiz and its results, a quiz from her history, the
+// Course quizzes card on a course's page, and Pick classes for a refresher review.
 //
 // io is Bible study's (studyview.js) plus:
 //   io.quizzes()            her 'quiz' records [{ id, data }]
 //   io.load('quiz', id)     that course's questions (the app fetches js/quiz/<id>.js the first time)
 // State: io.st.qz { id, back, at, pick } while taking one; io.st.qzp { id, back } a past one;
-// io.st.qzv the Quizzes page; io.st.qOffer the offer after saving a class as watched.
+// io.st.qzv the Quizzes page; io.st.qOffer the offer after saving a class as watched;
+// io.st.qzr { on: ['esther-1', ..], open: ['esther'], q, size } Pick classes.
 // The prototype builds this file in, so names here must not clash with the other files.
 import * as qz from '../core/quiz.js';
 import { QUIZ_INDEX } from '../quiz/index.js';
@@ -19,6 +21,8 @@ async function bankOf(io, id) {
   if (!banks[id]) banks[id] = await io.load('quiz', id);
   return banks[id];
 }
+// Forgets the questions it has loaded (tests try made-up banks).
+export const forgetBanks = () => { for (const k of Object.keys(banks)) delete banks[k]; };
 export const quizIndex = () => QUIZ_INDEX;
 export const quizClass = (d) => qz.quizClassOf(d, QUIZ_INDEX);
 
@@ -29,16 +33,50 @@ export function liveOffer(st) {
   if (o && (o.screen !== st.screen || Date.now() - o.at > 600000)) st.qOffer = null;
   return st.qOffer;
 }
+// "Genesis, classes 1–10" for a part of a course in parts; "Esther" for a whole course.
+const partLabel = (p) => qz.quizName({ kind: 'course', title: p.title, part: { from: p.from, to: p.to, of: p.of } });
 export function quizOfferHtml(st, canEdit) {
   const o = canEdit && liveOffer(st);
   if (!o) return '';
-  return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. Would you like a knowledge check?</strong><span>10 questions.</span>
-    <div class="row"><button class="btn2" data-act="qzStart" data-c="${escQ(o.course)}" data-n="${o.n}">Start it</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
+  const check = `<button class="btn2" data-act="qzStart" data-c="${escQ(o.course)}" data-n="${o.n}">`;
+  if (!o.part) return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. Would you like a knowledge check?</strong><span>10 questions.</span>
+    <div class="row">${check}Start it</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
+  // The last class of a part (Q2): one note, both quizzes, she picks (Jen, Dec 12).
+  const p = o.part;
+  return `<section class="card note stack" style="margin:0"><strong>Watched ${escQ(o.title)}, class ${o.n}. That finishes ${escQ(partLabel(p))}.</strong><span>Would you like a quiz?</span>
+    <div class="stack">${o.check ? `${check}Knowledge check · 10 questions</button>` : ''}<button class="btn2" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}">${escQ(qz.partName(p.i, p.of))} · ${p.size} questions</button><button class="btn2" data-act="qzOfferNo">Not now</button></div></section>`;
 }
-// After a save: offered when a class with questions has just become watched.
-export function offerAfterSave(st, before, data, back) {
-  const k = quizClass(data);
-  if (k && data.status === 'done' && before?.status !== 'done') st.qOffer = { ...k, screen: back, at: Date.now() };
+// After a save: offered when a class with questions has just become watched, or when it was the
+// last class of a part of a course (Q2), the first time she watched it.
+export function offerAfterSave(st, before, data, back, entries = []) {
+  if (data.status !== 'done' || before?.status === 'done') return;
+  const k = quizClass(data), any = qz.fiClassOf(data, QUIZ_INDEX);
+  const first = any && entries.filter((e) => e.data.status === 'done' && qz.fiClassOf(e.data, QUIZ_INDEX)?.course === any.course && qz.fiClassOf(e.data, QUIZ_INDEX)?.n === any.n).length <= 1;
+  const part = first ? qz.courseParts(entries, QUIZ_INDEX).find((p) => p.open && p.course === any.course && any.n >= p.from && any.n <= p.to) : null;
+  if (!k && !part) return;
+  const c = QUIZ_INDEX.find((x) => x.id === any.course);
+  st.qOffer = { course: any.course, title: c.title, n: any.n, check: !!k, part: part || null, screen: back, at: Date.now() };
+}
+
+// The Course quizzes card on a course's page (Q2): only the parts she has opened, each with its
+// size, her latest score, and which of its classes don't have questions yet.
+const andList = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : `${a[0]}`);
+export function courseQuizzesHtml(cx, course) {
+  const parts = qz.courseParts(cx.entries, QUIZ_INDEX).filter((p) => p.course === course && p.open);
+  if (!parts.length) return '';
+  return `<section class="card stack"><p class="label">Course quizzes</p>${parts.map((p) => {
+    const rec = qz.partRecord(cx.quizzes, p.course, p.i), going = qz.partQuizzes(cx.quizzes, p.course, p.i).find((r) => !r.data.finished);
+    const line = [p.of > 1 ? `Classes ${p.from}–${p.to}` : '', `${p.size} questions`, rec ? `Last: ${qz.half(rec.last.data.score)} of ${rec.last.data.of} on ${mdy(rec.last.data.finished)}${rec.count > 1 ? ` · ${rec.count} times` : ''}` : ''].filter(Boolean).join(' · ');
+    const miss = p.missing.length ? `<span class="muted small">${p.missing.length > 1 ? `Classes ${andList(p.missing)} don’t` : `Class ${p.missing[0]} doesn’t`} have questions yet.</span>` : '';
+    const btn = !cx.canEdit ? '' : going ? `<button class="btn2" data-act="qzGo" data-id="${escQ(going.id)}">${icon('help', 20)} Keep going (${qz.nextIndex(going.data.items)} of ${going.data.items.length} answered)</button>`
+      : `<button class="btn2" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}">${icon('help', 20)} ${escQ(qz.partName(p.i, p.of))}</button>`;
+    return `<div class="stack" style="margin:0 0 0.6rem"><span class="muted small">${escQ(line)}</span>${miss}${btn}</div>`;
+  }).join('')}</section>`;
+}
+// The title of the quiz pages: what kind of quiz it is.
+export function quizTitle(quizzes, id) {
+  const r = quizzes.find((x) => x.id === id);
+  return r ? qz.quizKind(r.data) : 'Knowledge check';
 }
 
 // A class's knowledge check line and button (its row on the course page, and its form).
@@ -67,6 +105,9 @@ const headH = (it) => {
   return `Not quite. The answer is: ${it.o[it.a[0]]}`;
 };
 
+// The verse, and for a course quiz or a refresher the class it's from: "Esther 3:7 · class 2".
+const refLine = (d, it) => [it.ref, qz.itemFrom(d, it)].filter(Boolean).join(' · ');
+
 // ---------- Taking a quiz ----------
 export function quizHtml(cx, s) {
   const r = cx.quizzes.find((x) => x.id === s.qz?.id);
@@ -79,11 +120,11 @@ export function quizHtml(cx, s) {
     return `<button class="qopt${on ? ' sel' : ''}" data-act="qzPick" data-k="${k}" aria-pressed="${on}">${m ? `<span class="qbox">${on ? '✓' : ''}</span>` : ''}${escQ(o)}</button>`;
   }).join('');
   return `<main class="screen">
-    <p class="muted small" style="margin:0">${escQ(qz.quizName(d))} · Knowledge check · ${at + 1} of ${items.length}</p>
+    <p class="muted small" style="margin:0">${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))} · ${at + 1} of ${items.length}</p>
     ${trackH(it.s)}
     <section class="card stack">
       <div>${tagH(it.s)} <span class="muted small">${m ? 'Choose all that apply' : 'Choose one'}</span></div>
-      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(refLine(d, it))}</p>
       <div class="stack">${opts}</div>
       ${!shown && m ? `<button class="btn main" data-act="qzCheck"${pick.length ? '' : ' disabled'}>Check my answer</button>` : ''}
       ${shown ? `<div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div>
@@ -93,9 +134,10 @@ export function quizHtml(cx, s) {
 }
 function resultsHtml(r, cx) {
   const d = r.data, miss = d.items.filter((it) => it.score < 1), sc = d.score;
-  const say = sc >= d.of * 0.8 ? 'Well done. You know this class well.' : sc >= d.of * 0.5 ? 'Good work. A few to look at again.' : 'Worth watching this class again.';
+  const one = d.kind !== 'review' && d.kind !== 'course', what = one ? 'this class' : d.kind === 'course' && (d.part?.of || 1) === 1 ? 'this course' : 'these classes';
+  const say = sc >= d.of * 0.8 ? `Well done. You know ${what} well.` : sc >= d.of * 0.5 ? 'Good work. A few to look at again.' : one ? 'Worth watching this class again.' : `Worth going over ${what} again.`;
   return `<main class="screen">
-    <section class="card stack"><span class="muted">${escQ(qz.quizName(d))} · Knowledge check · ${escQ(mdy(d.finished))}</span>
+    <section class="card stack"><span class="muted">${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))} · ${escQ(mdy(d.finished))}</span>
       <p class="qbig">${qz.half(sc)} of ${d.of}</p><span>${say}</span>
       ${barsH(d.items)}</section>
     ${miss.length ? `<section class="card"><p class="label">To look at again</p><ul class="qmiss">${miss.map((it) => `<li>${escQ(it.q)} <span class="muted small">(${escQ(it.ref)})</span></li>`).join('')}</ul></section>` : ''}
@@ -107,21 +149,24 @@ function resultsHtml(r, cx) {
 // ---------- The Quizzes page ----------
 export function quizzesHtml(cx, v = {}) {
   const going = qz.unfinished(cx.quizzes), ready = qz.readyChecks(cx.entries, cx.quizzes, QUIZ_INDEX), done = qz.finishedQuizzes(cx.quizzes);
+  const parts = qz.readyParts(cx.entries, cx.quizzes, QUIZ_INDEX), canReview = cx.canEdit && qz.finishedClasses(cx.entries, QUIZ_INDEX).length > 0;
   const q = (v.q || '').trim().toLowerCase(), found = q ? done.filter((r) => qz.quizName(r.data).toLowerCase().includes(q)) : done;
   const readyShown = v.readyAll ? ready : ready.slice(0, 3);
-  const empty = !going.length && !ready.length && !done.length;
+  const empty = !going.length && !ready.length && !parts.length && !done.length;
   return `<main class="screen">
-    ${going.length ? `<section class="card"><p class="label">Pick up where you left off</p>${going.map((r) => `<div class="stack" style="padding:0.5rem 0"><strong>${escQ(qz.quizName(r.data))} · Knowledge check</strong><span class="muted small">${qz.nextIndex(r.data.items)} of ${r.data.items.length} answered</span>
+    ${going.length ? `<section class="card"><p class="label">Pick up where you left off</p>${going.map((r) => `<div class="stack" style="padding:0.5rem 0"><strong>${escQ(qz.quizName(r.data))} · ${escQ(qz.quizKind(r.data))}</strong><span class="muted small">${qz.nextIndex(r.data.items)} of ${r.data.items.length} answered</span>
       ${cx.canEdit ? `<div class="row"><button class="btn2" data-act="qzGo" data-id="${escQ(r.id)}">Keep going</button><button class="btn2" data-act="qzDrop" data-id="${escQ(r.id)}">Throw it away</button></div>` : ''}</div>`).join('')}</section>` : ''}
-    ${ready.length ? `<section class="card"><p class="label">Ready for you</p>${readyShown.map((k) => `<button class="evrow" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(k.title)}, class ${k.n}<div class="muted small" style="font-weight:400">Knowledge check · 10 questions · watched ${escQ(cx.dayLabel(k.done))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
-      ${ready.length > readyShown.length ? `<button class="btn2" data-act="qzReadyAll">${ready.length - readyShown.length} more</button>` : ''}</section>` : ''}
+    ${ready.length || parts.length ? `<section class="card"><p class="label">Ready for you</p>${readyShown.map((k) => `<button class="evrow" data-act="qzStart" data-c="${escQ(k.course)}" data-n="${k.n}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(k.title)}, class ${k.n}<div class="muted small" style="font-weight:400">Knowledge check · 10 questions · watched ${escQ(cx.dayLabel(k.done))}</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}
+      ${ready.length > readyShown.length ? `<button class="btn2" data-act="qzReadyAll">${ready.length - readyShown.length} more</button>` : ''}
+      ${parts.map((p) => `<button class="evrow" data-act="qzCourse" data-c="${escQ(p.course)}" data-p="${p.i}"${cx.canEdit ? '' : ' disabled'}><span class="what">${escQ(partLabel(p))}<div class="muted small" style="font-weight:400">${escQ(qz.partName(p.i, p.of))} · ${p.size} questions</div></span><span class="chev">${icon('chevron')}</span></button>`).join('')}</section>` : ''}
+    ${canReview ? `<section class="card stack"><button class="btn2" data-act="qzReview">${icon('help', 20)} Refresher review</button><span class="muted small">Questions from any classes you’ve finished, in any mix.</span></section>` : ''}
     ${done.length ? `<section class="card"><p class="label">My quizzes</p>
       ${done.length > 5 ? `<label class="stack"><span class="label">Search</span><input class="input" id="qzSearch" type="search" value="${escQ(v.q || '')}" autocomplete="off" placeholder="A course, like Esther"></label>` : ''}
       <div id="qzFound">${quizRowsHtml(found)}</div></section>` : ''}
     ${empty ? '<section class="card"><p class="muted" style="margin:0">No quizzes yet. When you finish an FI class that has questions, its knowledge check shows here.</p></section>' : ''}
-    <p class="muted small">Each FI class can have a 10-question knowledge check. Take it again any time for different questions.</p></main>`;
+    <p class="muted small">Each FI class can have a 10-question knowledge check. Take it again any time for different questions. A course quiz opens once you’ve watched every class it covers.</p></main>`;
 }
-export const quizRowsHtml = (list) => (list.length ? list.map((r) => `<button class="evrow" data-act="qzOpen" data-id="${escQ(r.id)}"><span class="what">${escQ(qz.quizName(r.data))}<div class="muted small" style="font-weight:400">Knowledge check · ${escQ(mdy(r.data.finished))}</div></span><strong>${qz.half(r.data.score)} of ${r.data.of}</strong><span class="chev">${icon('chevron')}</span></button>`).join('')
+export const quizRowsHtml = (list) => (list.length ? list.map((r) => `<button class="evrow" data-act="qzOpen" data-id="${escQ(r.id)}"><span class="what">${escQ(qz.quizName(r.data))}<div class="muted small" style="font-weight:400">${escQ(qz.quizKind(r.data))} · ${escQ(mdy(r.data.finished))}</div></span><strong>${qz.half(r.data.score)} of ${r.data.of}</strong><span class="chev">${icon('chevron')}</span></button>`).join('')
   : '<p class="muted" style="margin:0">None found.</p>');
 
 // ---------- One quiz from her history ----------
@@ -130,30 +175,84 @@ export function quizPastHtml(cx, s) {
   if (!r) return '<main class="screen"><p class="muted">This quiz is gone.</p></main>';
   const d = r.data;
   return `<main class="screen">
-    <section class="card stack"><strong>${escQ(qz.quizName(d))} · Knowledge check</strong><span class="muted">${escQ(mdy(d.finished))}</span>
+    <section class="card stack"><strong>${escQ(qz.quizName(d))} · ${escQ(qz.quizKind(d))}</strong><span class="muted">${escQ(mdy(d.finished))}</span>
       <p class="qbig">${qz.half(d.score)} of ${d.of}</p>${barsH(d.items)}</section>
     ${d.items.map((it, i) => `<section class="card stack"><div>${tagH(it.s)} <span class="muted small">${i + 1} of ${d.items.length}</span></div>
-      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(it.ref)}</p><div class="stack">${choicesDoneH(it)}</div>
+      <p class="qq">${escQ(it.q)}</p><p class="muted small" style="margin:0">${escQ(refLine(d, it))}</p><div class="stack">${choicesDoneH(it)}</div>
       <div class="qfb ${it.score === 1 ? 'ok' : 'no'}"><strong>${escQ(headH(it))}</strong><div>${escQ(it.why)}</div></div></section>`).join('')}
     ${cx.canEdit ? `<button class="btn main" data-act="qzAgain" data-id="${escQ(r.id)}">Take it again</button><button class="btn2" data-act="qzRemove" data-id="${escQ(r.id)}">Remove this</button>` : ''}</main>`;
 }
 
+// ---------- Pick classes, for a refresher review ----------
+// Her finished classes with questions, a strip per course (the course she finished a class of most
+// recently first), each opening to its classes.
+function pickGroups(cx) {
+  const groups = [];
+  for (const k of qz.finishedClasses(cx.entries, QUIZ_INDEX)) {
+    let g = groups.find((x) => x.course === k.course);
+    if (!g) groups.push((g = { course: k.course, title: k.title, classes: [] }));
+    g.classes.push(k);
+  }
+  groups.forEach((g) => g.classes.sort((a, b) => a.n - b.n));
+  return groups;
+}
+const pickKey = (c, n) => `${c}-${n}`;
+export function pickStripsHtml(cx, v) {
+  const q = (v.q || '').trim().toLowerCase(), groups = pickGroups(cx).filter((g) => !q || g.title.toLowerCase().includes(q));
+  if (!groups.length) return '<p class="muted" style="margin:0">None found.</p>';
+  return groups.map((g) => {
+    const on = g.classes.filter((k) => v.on.includes(pickKey(k.course, k.n))).length, open = v.open.includes(g.course), all = on === g.classes.length;
+    return `<div class="stack" style="margin:0 0 0.6rem"><button class="evrow" data-act="qzrOpen" data-c="${escQ(g.course)}" aria-expanded="${open}"><span class="what">${escQ(g.title)}<div class="muted small" style="font-weight:400">${on} of ${g.classes.length} picked</div></span><span class="chev">${icon('chevron')}</span></button>
+      <div class="chips"><button class="chip" data-act="qzrAll" data-c="${escQ(g.course)}" aria-pressed="${all}">Whole course</button></div>
+      ${open ? g.classes.map((k) => { const sel = v.on.includes(pickKey(k.course, k.n)); return `<button class="qopt${sel ? ' sel' : ''}" data-act="qzrPick" data-c="${escQ(k.course)}" data-n="${k.n}" aria-pressed="${sel}"><span class="qbox">${sel ? '✓' : ''}</span>Class ${k.n} <span class="muted small">· finished ${escQ(mdy(k.done))}</span></button>`; }).join('') : ''}</div>`;
+  }).join('');
+}
+export function quizPickHtml(cx, v) {
+  const n = v.on.length;
+  return `<main class="screen">
+    <section class="card stack"><label class="stack"><span class="label">Search</span><input class="input" id="qzrSearch" type="search" value="${escQ(v.q || '')}" autocomplete="off" placeholder="A course or a book, like Esther"></label>
+      <div id="qzrList">${pickStripsHtml(cx, v)}</div></section>
+    <section class="card stack"><p class="label">How many questions?</p>
+      <div class="chips">${[10, 20, 30].map((x) => `<button class="chip" data-act="qzrSize" data-n="${x}" aria-pressed="${v.size === x}">${x}</button>`).join('')}</div>
+      <span class="muted small">${n === 1 ? '1 class picked' : `${n} classes picked`}</span>
+      <button class="btn main" data-act="qzrStart"${n ? '' : ' disabled'}>Start</button></section>
+    <p class="muted small">The questions are spread over the classes you pick. Take it again later for new ones.</p></main>`;
+}
+
 // ---------- Taps ----------
-export const quizTapNames = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzNext', 'qzAgain', 'qzDone', 'qzOpen', 'qzRemove', 'qzReadyAll', 'qzOfferNo'];
-export const quizEditTaps = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzAgain', 'qzRemove'];
-const quizPages = ['studyQuiz', 'studyQuizPast'];
+export const quizTapNames = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzNext', 'qzAgain', 'qzDone', 'qzOpen', 'qzRemove', 'qzReadyAll', 'qzOfferNo', 'qzCourse', 'qzReview', 'qzrOpen', 'qzrAll', 'qzrPick', 'qzrSize', 'qzrStart'];
+export const quizEditTaps = ['qzStart', 'qzGo', 'qzDrop', 'qzPick', 'qzCheck', 'qzAgain', 'qzRemove', 'qzCourse', 'qzReview', 'qzrStart'];
+const quizPages = ['studyQuiz', 'studyQuizPast', 'studyQuizPick'];
 const backOf = (s) => (quizPages.includes(s.screen) ? s.qz?.back || s.qzp?.back || 'studyQuizzes' : s.screen);
 const recOf = (io, id) => io.quizzes().find((x) => x.id === id);
 
-async function start(io, course, n, back) {
+const NEED_SIGNAL = 'The questions need a signal the first time. Try again when you have one.';
+async function begin(io, data, back) {
   const s = io.st;
-  let bank;
-  try { bank = await bankOf(io, course); } catch { io.toast('The questions need a signal the first time. Try again when you have one.'); return; }
-  if (!bank?.classes?.[n]) return;
-  const data = qz.newCheck(bank, n, io.quizzes());
   const id = await io.save('quiz', null, data);
   s.qOffer = null; s.qz = { id, back, at: 0, pick: [] };
   io.go('studyQuiz'); globalThis.window?.scrollTo?.(0, 0);
+}
+async function start(io, course, n, back) {
+  let bank;
+  try { bank = await bankOf(io, course); } catch { io.toast(NEED_SIGNAL); return; }
+  if (!bank?.classes?.[n]) return;
+  await begin(io, qz.newCheck(bank, n, io.quizzes()), back);
+}
+async function startCourse(io, course, i, back) {
+  const c = QUIZ_INDEX.find((x) => x.id === course);
+  let bank;
+  try { bank = await bankOf(io, course); } catch { io.toast(NEED_SIGNAL); return; }
+  if (!bank || !c || i >= qz.partsOf(c.total).length) return;
+  await begin(io, qz.newCourseQuiz(bank, c.total, i, io.quizzes()), back);
+}
+// picked: [{ course, n }].
+async function startReview(io, picked, size, back) {
+  const banks = {};
+  try { for (const id of new Set(picked.map((p) => p.course))) banks[id] = await bankOf(io, id); } catch { io.toast(NEED_SIGNAL); return; }
+  const data = qz.newReview(banks, picked, size, io.quizzes());
+  if (!data.items.length) return;
+  await begin(io, data, back);
 }
 // Every question answered: the quiz is finished, with its score and day.
 async function finish(io, r) {
@@ -201,7 +300,38 @@ export async function quizAct(act, d, io) {
       if (s.qz.at >= r.data.items.length) await finish(io, r);
       io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     }
-    case 'qzAgain': { const r = recOf(io, d.id); if (!r) return true; await start(io, r.data.course, r.data.classes[0], s.screen === 'studyQuiz' ? s.qz?.back || 'studyQuizzes' : s.screen === 'studyQuizPast' ? s.qzp?.back || 'studyQuizzes' : s.screen); return true; }
+    case 'qzAgain': {
+      const r = recOf(io, d.id); if (!r) return true;
+      const back = s.screen === 'studyQuiz' ? s.qz?.back || 'studyQuizzes' : s.screen === 'studyQuizPast' ? s.qzp?.back || 'studyQuizzes' : s.screen, x = r.data;
+      // New questions from the same classes.
+      if (x.kind === 'course') await startCourse(io, x.course, x.part?.i || 0, back);
+      else if (x.kind === 'review') await startReview(io, (x.covers || []).flatMap((c) => c.classes.map((n) => ({ course: c.course, n }))), x.size || x.items.length, back);
+      else await start(io, x.course, x.classes[0], back);
+      return true;
+    }
+    case 'qzCourse': await startCourse(io, d.c, Number(d.p), backOf(s)); return true;
+    case 'qzReview': {
+      const groups = pickGroups(quizCx(io));
+      s.qzr = { on: [], open: groups.length === 1 ? [groups[0].course] : [], q: '', size: 20 };
+      io.go('studyQuizPick'); globalThis.window?.scrollTo?.(0, 0); return true;
+    }
+    case 'qzrOpen': { const v = s.qzr; if (!v) return true; v.open = v.open.includes(d.c) ? v.open.filter((x) => x !== d.c) : [...v.open, d.c]; io.render(); return true; }
+    case 'qzrAll': {
+      const v = s.qzr, g = v && pickGroups(quizCx(io)).find((x) => x.course === d.c); if (!g) return true;
+      const keys = g.classes.map((k) => pickKey(k.course, k.n)), all = keys.every((k) => v.on.includes(k));
+      v.on = all ? v.on.filter((k) => !keys.includes(k)) : [...v.on, ...keys.filter((k) => !v.on.includes(k))];
+      io.render(); return true;
+    }
+    case 'qzrPick': { const v = s.qzr; if (!v) return true; const k = pickKey(d.c, d.n); v.on = v.on.includes(k) ? v.on.filter((x) => x !== k) : [...v.on, k]; io.render(); return true; }
+    case 'qzrSize': if (s.qzr) { s.qzr.size = Number(d.n); io.render(); } return true;
+    case 'qzrStart': {
+      const v = s.qzr; if (!v?.on.length) return true;
+      const picked = pickGroups(quizCx(io)).flatMap((g) => g.classes).filter((k) => v.on.includes(pickKey(k.course, k.n))).map((k) => ({ course: k.course, n: k.n }));
+      if (!picked.length) return true;
+      await startReview(io, picked, v.size, 'studyQuizzes');
+      if (s.screen === 'studyQuiz') s.qzr = null;
+      return true;
+    }
     case 'qzDone': { const back = s.qz?.back || 'studyQuizzes'; s.qz = null; io.go(back); return true; }
     case 'qzOpen': s.qzp = { id: d.id, back: s.screen === 'studyQuizPast' ? s.qzp?.back : s.screen }; io.go('studyQuizPast'); globalThis.window?.scrollTo?.(0, 0); return true;
     case 'qzRemove': {
@@ -214,8 +344,14 @@ export async function quizAct(act, d, io) {
   }
   return false;
 }
-// Typing in My quizzes' search: redraws the rows only, so the box keeps its place.
+// Typing in My quizzes' or Pick classes' search: redraws the rows only, so the box keeps its place.
 export function quizInput(e, io) {
+  if (e.target.id === 'qzrSearch') {
+    const v = io.st.qzr; if (!v) return true;
+    v.q = e.target.value;
+    const box = globalThis.document?.getElementById('qzrList'); if (box) box.innerHTML = pickStripsHtml(quizCx(io), v);
+    return true;
+  }
   if (e.target.id !== 'qzSearch') return false;
   const v = (io.st.qzv ||= {}); v.q = e.target.value;
   const q = v.q.trim().toLowerCase(), list = qz.finishedQuizzes(io.quizzes()).filter((r) => !q || qz.quizName(r.data).toLowerCase().includes(q));

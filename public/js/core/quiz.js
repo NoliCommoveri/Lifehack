@@ -8,6 +8,9 @@
 //   { kind: 'class', course: 'esther', title: 'Esther', classes: [1],
 //     started: ms, finished: 'YYYY-MM-DD' | null, score, of,
 //     items: [{ id, s, q, ref, o, a, why, picked: [..] | null, score: 1 | 0.5 | 0 | null }] }
+// A course quiz (Q2) is kind 'course' with the classes it asked about and part: { from, to, i, of }
+// (part i of a course split into 'of' parts). A refresher review is kind 'review' with
+// covers: [{ course, title, classes: [..] }] (it can mix courses) and size (10, 20 or 30).
 // Each item is her own copy of the question, shuffled as she saw it, so an old quiz reads and
 // prints exactly as she took it even if the question is fixed later.
 
@@ -102,5 +105,143 @@ export const byStage = (items) => [1, 2, 3, 4].map((s) => ({ s, got: total(items
 export const nextIndex = (items) => { const i = items.findIndex((it) => !it.picked); return i < 0 ? items.length : i; };
 // 8.5 → "8½".
 export const half = (x) => `${Math.floor(x) || (x % 1 ? '' : 0)}${x % 1 ? '½' : ''}`;
-// "Esther, class 1".
-export const quizName = (d) => `${d.title}, class ${d.classes?.[0]}`;
+// What a quiz is called: "Esther, class 1"; "Esther" or "Genesis, classes 1–10" for a course quiz;
+// "Esther, Ruth (6 classes)" for a refresher review.
+const span = (a, b) => (a === b ? `class ${a}` : `classes ${a}–${b}`);
+export function quizName(d) {
+  if (d.kind === 'course') return d.part && d.part.of > 1 ? `${d.title}, ${span(d.part.from, d.part.to)}` : d.title;
+  if (d.kind === 'review') {
+    const cv = d.covers || [], n = cv.reduce((a, c) => a + c.classes.length, 0);
+    if (n === 1) return `${cv[0].title}, class ${cv[0].classes[0]}`;
+    const names = cv.length > 3 ? `${cv.slice(0, 3).map((c) => c.title).join(', ')} and ${cv.length - 3} more` : cv.map((c) => c.title).join(', ');
+    return `${names} (${n} classes)`;
+  }
+  return `${d.title}, class ${d.classes?.[0]}`;
+}
+// What kind of quiz: Knowledge check, Course quiz, Mid-course quiz, Part 1 quiz, Refresher review.
+export function partName(i, of) {
+  if (of <= 1) return 'Course quiz';
+  if (i === of - 1) return 'End-of-course quiz';
+  return of === 2 ? 'Mid-course quiz' : `Part ${i + 1} quiz`;
+}
+export const quizKind = (d) => (d.kind === 'course' ? partName(d.part?.i || 0, d.part?.of || 1) : d.kind === 'review' ? 'Refresher review' : 'Knowledge check');
+// Which class a question came from, for a course quiz or a refresher ("class 2", "Ruth, class 1").
+export function itemFrom(d, it) {
+  if (d.kind !== 'course' && d.kind !== 'review') return '';
+  const m = /^(.*)-(\d+)-\d+$/.exec(it.id || '');
+  if (!m) return '';
+  if (d.kind === 'course') return `class ${m[2]}`;
+  if ((d.covers || []).reduce((a, x) => a + x.classes.length, 0) <= 1) return ''; // the quiz's name says which
+  const c = (d.covers || []).find((x) => x.course === m[1]);
+  return `${c ? c.title : m[1]}, class ${m[2]}`;
+}
+
+// ---------- Course quizzes and refresher reviews (Q2) ----------
+// A course in parts of at most 15 classes, as even as possible, the earlier parts taking the extra
+// class: 19 → 1–10, 11–19; 38 → 1–13, 14–26, 27–38 (Jen, Dec 12).
+export function partsOf(total) {
+  if (total <= 15) return [{ from: 1, to: total }];
+  const p = Math.ceil(total / 15), base = Math.floor(total / p), extra = total % p, out = [];
+  let from = 1;
+  for (let i = 0; i < p; i++) { const n = base + (i < extra ? 1 : 0); out.push({ from, to: from + n - 1 }); from += n; }
+  return out;
+}
+// 2 questions a class, never fewer than 10 (a short course is topped up).
+export const courseSize = (classes) => Math.max(10, 2 * classes);
+// Which class of a course with questions an entry is, whether or not that class has questions yet.
+export function fiClassOf(d, index) {
+  if (!d || d.kind !== 'fi') return null;
+  const c = index.find((x) => x.id === d.fi?.course) || index.find((x) => x.title.toLowerCase() === String(d.course || '').trim().toLowerCase());
+  const n = Number(d.fi?.course === c?.id && d.fi?.n ? d.fi.n : d.session);
+  return c && n >= 1 && n <= (c.total || 0) ? { course: c.id, n } : null;
+}
+// The classes of each course she has finished: { course: Map(n → latest day) }.
+export function watchedByCourse(entries, index) {
+  const out = {};
+  for (const e of entries) {
+    if (e.data.status !== 'done') continue;
+    const k = fiClassOf(e.data, index);
+    if (!k) continue;
+    const m = (out[k.course] ||= new Map()), day = e.data.done || '';
+    if (!m.has(k.n) || day > m.get(k.n)) m.set(k.n, day);
+  }
+  return out;
+}
+// Every part of every course with questions: { course, title, i, of, from, to, withQs, missing,
+// size, open }. A part opens once she has watched every class in it and at least 2 of them have
+// questions (with only 1, it would be that class's knowledge check again). A one-class course has none.
+export function courseParts(entries, index) {
+  const w = watchedByCourse(entries, index), out = [];
+  for (const c of index) {
+    if (!(c.total >= 2)) continue;
+    const parts = partsOf(c.total);
+    parts.forEach((p, i) => {
+      const nums = Array.from({ length: p.to - p.from + 1 }, (_, k) => p.from + k);
+      const withQs = nums.filter((n) => c.classes.includes(n)), missing = nums.filter((n) => !c.classes.includes(n));
+      const all = nums.every((n) => w[c.id]?.has(n));
+      out.push({ course: c.id, title: c.title, i, of: parts.length, from: p.from, to: p.to, withQs, missing, size: courseSize(withQs.length), open: all && withQs.length >= 2 });
+    });
+  }
+  return out;
+}
+export const partQuizzes = (quizzes, course, i) => quizzes.filter((r) => r.data.kind === 'course' && r.data.course === course && (r.data.part?.i || 0) === i)
+  .sort((a, b) => (b.data.started || 0) - (a.data.started || 0));
+// Ready for you: open parts she hasn't taken or started.
+export const readyParts = (entries, quizzes, index) => courseParts(entries, index).filter((p) => p.open && !partQuizzes(quizzes, p.course, p.i).length);
+// A part's latest finished quiz and how many she has finished.
+export function partRecord(quizzes, course, i) {
+  const done = partQuizzes(quizzes, course, i).filter(quizIsDone);
+  return done.length ? { last: done[0], count: done.length } : null;
+}
+
+const seenFirst = (list, seen, rand) => shuffled(list, rand).sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0));
+// In stage order, the classes mixed within a stage.
+const inStages = (qs, rand) => shuffled(qs, rand).sort((a, b) => a.s - b.s);
+// A course quiz's questions: 2 of each class's 4 representative ones (the ones she saw least
+// recently first), topped up to `size` from the classes' other questions, a class at a time.
+export function pickCourse(bank, classes, size, seen = {}, rand = Math.random) {
+  const out = [], rest = [];
+  for (const n of classes) {
+    const qs = bank.classes[n]?.qs || [], reps = seenFirst(qs.filter((q) => q.rep), seen, rand);
+    out.push(...reps.slice(0, 2));
+    rest.push(seenFirst([...reps.slice(2), ...qs.filter((q) => !q.rep)], seen, rand));
+  }
+  for (let k = 0; out.length < size && rest.some((l) => l.length); k = (k + 1) % rest.length) if (rest[k].length) out.push(rest[k].shift());
+  return inStages(out, rand).map((q) => itemOf(q, rand));
+}
+// A refresher review's questions: `size` spread evenly over the picked classes ([{ course, n }]),
+// the classes she saw least recently taking any left over; in each class the representative
+// questions first, then the rest, least recently seen first. More classes than questions: one each
+// from the classes she saw least recently.
+export function pickReview(banks, picked, size, seen = {}, rand = Math.random) {
+  const lists = picked.map((p) => {
+    const qs = banks[p.course]?.classes[p.n]?.qs || [];
+    return { last: Math.max(0, ...qs.map((q) => seen[q.id] || 0)), qs: [...seenFirst(qs.filter((q) => q.rep), seen, rand), ...seenFirst(qs.filter((q) => !q.rep), seen, rand)] };
+  }).filter((l) => l.qs.length);
+  if (!lists.length) return [];
+  const order = shuffled(lists, rand).sort((a, b) => a.last - b.last), base = Math.floor(size / order.length);
+  const out = [];
+  order.forEach((l, k) => out.push(...l.qs.splice(0, base + (k < size % order.length ? 1 : 0))));
+  for (let k = 0; out.length < size && order.some((l) => l.qs.length); k = (k + 1) % order.length) if (order[k].qs.length) out.push(order[k].qs.shift());
+  return inStages(out, rand).map((q) => itemOf(q, rand));
+}
+// A new course quiz for part i of a course's bank.
+export function newCourseQuiz(bank, total, i, quizzes, now = Date.now(), rand = Math.random) {
+  const parts = partsOf(total), p = parts[i];
+  const classes = Object.keys(bank.classes).map(Number).filter((n) => n >= p.from && n <= p.to).sort((a, b) => a - b);
+  return { kind: 'course', course: bank.id, title: bank.title, classes, part: { from: p.from, to: p.to, i, of: parts.length }, started: now, finished: null, score: null, of: null,
+    items: pickCourse(bank, classes, courseSize(classes.length), lastSeen(quizzes), rand) };
+}
+// A new refresher review of the picked classes ([{ course, n }]) from the courses' banks.
+export function newReview(banks, picked, size, quizzes, now = Date.now(), rand = Math.random) {
+  const covers = [];
+  for (const p of picked) {
+    if (!banks[p.course]?.classes[p.n]) continue;
+    let c = covers.find((x) => x.course === p.course);
+    if (!c) covers.push((c = { course: p.course, title: banks[p.course].title, classes: [] }));
+    if (!c.classes.includes(p.n)) c.classes.push(p.n);
+  }
+  covers.forEach((c) => c.classes.sort((a, b) => a - b));
+  return { kind: 'review', covers, size, started: now, finished: null, score: null, of: null,
+    items: pickReview(banks, covers.flatMap((c) => c.classes.map((n) => ({ course: c.course, n }))), size, lastSeen(quizzes), rand) };
+}

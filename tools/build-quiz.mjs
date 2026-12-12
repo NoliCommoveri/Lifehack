@@ -2,10 +2,11 @@
 // docs/quizzes/<course>.md, the files Claude writes from the class transcripts Jen sends and Jen
 // can read on GitHub. Run: node tools/build-quiz.mjs
 // Writes public/js/quiz/<course>.js (one per course, loaded only when a quiz opens) and
-// public/js/quiz/index.js (which classes have questions, small, loaded with the app).
+// public/js/quiz/index.js (which classes have questions and each course's size, small, loaded with the app).
 // tests/quiz.test.js fails if a bank is out of date or breaks a rule below.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { FI_COURSES } from '../public/js/core/fi.js';
 
 const DOCS = fileURLToPath(new URL('../docs/quizzes/', import.meta.url));
 const OUT = fileURLToPath(new URL('../public/js/quiz/', import.meta.url));
@@ -69,7 +70,11 @@ export function built() {
   for (const f of readdirSync(DOCS).filter((x) => x.endsWith('.md')).sort()) {
     const id = f.slice(0, -3), c = parseCourse(id, readFileSync(DOCS + f, 'utf8'));
     out[`${id}.js`] = head(`${c.title}: the knowledge-check questions`) + `export const ${varName(id)} = ${JSON.stringify(c)};\n`;
-    index.push({ id, title: c.title, classes: Object.keys(c.classes).map(Number).sort((a, b) => a - b) });
+    // total: the course's number of classes on FI's list, so course quizzes can be split into parts (Q2).
+    const fi = FI_COURSES.find((x) => x.id === id);
+    if (!fi) throw new Error(`docs/quizzes/${f}: "${id}" isn't a course on FI's list (core/fi.js)`);
+    for (const n of Object.keys(c.classes).map(Number)) if (!fi.classes.some((k) => k.n === n)) throw new Error(`docs/quizzes/${f}: ${c.title} has no class ${n} on FI's list`);
+    index.push({ id, title: c.title, total: fi.classes.length, classes: Object.keys(c.classes).map(Number).sort((a, b) => a - b) });
   }
   out['index.js'] = head('Which FI classes have knowledge-check questions') + `export const QUIZ_INDEX = ${JSON.stringify(index)};\n`;
   return out;

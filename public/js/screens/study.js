@@ -10,7 +10,7 @@ import * as bible from '../core/bible.js';
 import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
 import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
-import { quizzesHtml, quizHtml, quizPastHtml, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps } from './quizview.js';
+import { quizzesHtml, quizHtml, quizPastHtml, quizPickHtml, quizTitle, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps } from './quizview.js';
 
 export async function loadStudy() {
   st.bibleMarks = {};
@@ -84,10 +84,12 @@ export const section = {
     studySpeaker: { tab: 'more', draw: () => (st.sSpk ? draw(st.sSpk.id ? 'Speaker' : 'Add a speaker', speakerFormHtml(st.sSpk, studyCx(studyIo), st.sMsg), st.sSpk.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },
     studyCong: { tab: 'more', draw: () => (st.sCong ? draw(st.sCong.id ? 'Congregation' : 'Add a congregation', congFormHtml(st.sCong, studyCx(studyIo), st.sMsg), st.sCong.back || 'studySpeakers') : draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible')) },
     studySpeakers: { tab: 'more', draw: () => draw('Speakers', speakersHtml(st.spv ||= {}, studyCx(studyIo)), 'bible') },
-    // Knowledge checks (Q1).
+    // Knowledge checks (Q1), course quizzes and refresher reviews (Q2).
     studyQuizzes: { tab: 'more', draw: () => draw('Quizzes', quizzesHtml(quizCx(studyIo), st.qzv ||= {}), 'bible') },
-    studyQuiz: { tab: 'more', draw: () => draw('Knowledge check', quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes') },
-    studyQuizPast: { tab: 'more', draw: () => draw('Knowledge check', quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes') },
+    studyQuiz: { tab: 'more', draw: () => draw(quizTitle(st.quizzes || [], st.qz?.id), quizHtml(quizCx(studyIo), st), st.qz?.back || 'studyQuizzes') },
+    studyQuizPast: { tab: 'more', draw: () => draw(quizTitle(st.quizzes || [], st.qzp?.id), quizPastHtml(quizCx(studyIo), st), st.qzp?.back || 'studyQuizzes') },
+    // Pick classes for a refresher review (Q2).
+    studyQuizPick: { tab: 'more', draw: () => (st.qzr ? draw('Pick classes', quizPickHtml(quizCx(studyIo), st.qzr), 'studyQuizzes') : draw('Quizzes', quizzesHtml(quizCx(studyIo), st.qzv ||= {}), 'bible')) },
   },
   // Every tap goes to the shared handler.
   taps: { ...Object.fromEntries(studyTapNames.map((name) => [name, (b) => studyAct(name, b.dataset, studyIo)])), ...Object.fromEntries(quizTapNames.map((name) => [name, (b) => quizAct(name, b.dataset, studyIo)])) },

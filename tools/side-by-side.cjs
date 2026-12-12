@@ -778,6 +778,23 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await ctx.close();
     await goWork('settings');
   }
+  // ---- Quizzes (Q2): the Quizzes page with Refresher review, Pick classes, and a refresher's
+  // title. The app gets the prototype's Esther class 1 (st7). The questions themselves are shuffled
+  // differently on each side, so a quiz under way is compared by its title only. ----
+  await app.evaluate(async () => {
+    const store = await import('/js/core/store.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
+    await store.put('study', { kind: 'fi', status: 'done', course: 'Esther', session: 1, sessions: 4, speaker: { id: 'cogwa-21768', title: 'Dr.', first: 'Ralph', last: 'Levy' }, cong: null, given: null, done: '2026-12-03', passages: [{ book: 'Esther', chapters: [1, 2] }], note: '', fi: { course: 'esther', n: 1 } }, { id: 'st7' });
+    await s.loadStudy(); ui.render();
+  });
+  await goWork('studyQuizzes'); await check('Quizzes: Ready for you and Refresher review', { shot: 'qz-quizzes' });
+  await tap('[data-act="qzReview"]'); await check('Quizzes: Pick classes', { shot: 'qz-pick' });
+  await tap('[data-act="qzrAll"][data-c="esther"]'); await tap('[data-act="qzrSize"][data-n="10"]'); await check('Quizzes: Pick classes, Esther picked, 10 questions', { shot: 'qz-picked' });
+  await fill('#qzrSearch', 'ruth'); await check('Quizzes: Pick classes, search finds nothing');
+  await fill('#qzrSearch', ''); await tap('[data-act="qzrStart"]');
+  if (want('Quizzes')) { const a = await snap(app), q = await snap(pr); checked++; const ok = a.title === 'Refresher review' && q.title === 'Refresher review';
+    console.log(ok ? '✓ Quizzes: a refresher review under way (title)' : `✗ refresher title: app "${a.title}" / prototype "${q.title}"`); if (!ok) diffs++; }
+  await goWork('studyQuizzes'); await check('Quizzes: Pick up where you left off, the refresher');
+  await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');
