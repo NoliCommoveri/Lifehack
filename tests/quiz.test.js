@@ -46,17 +46,22 @@ test('Esther class 1: about 27 questions over the four stages, 4 representative,
   assert.equal(qs.filter((q) => q.rep).length, 4);
   assert.equal(qs.filter((q) => q.a.length > 1).length, 9);
   assert.equal(new Set(qs.map((q) => q.id)).size, qs.length);
-  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4] }]);
+  // L1: each class's video length, from its transcript (1:00:44, 50:27, 41:41, 16:08), in minutes.
+  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4], len: { 1: 61, 2: 50, 3: 42, 4: 16 } }]);
   // Jen, Dec 12: it's Dr. Levy.
   assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
 });
 
 test('a bank that breaks a rule is refused', () => {
-  const one = (head, body) => `# X: y\n\n## Class 1 · a\n\n### ${head}\n${body}\n`;
+  const one = (head, body) => `# X: y\n\n## Class 1 · a\nLength: 41:41\n\n### ${head}\n${body}\n`;
   assert.throws(() => parseCourse('x', one('x-1-01 · Stage 1', 'Q?\nRef: r\n- a\n- b\n- c\nWhy: w')), /no right choice/);
   assert.throws(() => parseCourse('x', one('x-2-01 · Stage 1', 'Q?\nRef: r\n- [x] a\n- b\n- c\nWhy: w')), /should start with x-1-/);
   assert.throws(() => parseCourse('x', one('x-1-01 · Stage 1', 'Q?\nRef: r\n- [x] a\n- b\n- All of the above\nWhy: w')), /all of the above/);
   assert.throws(() => parseCourse('x', one('x-1-01 · Stage 1', 'Q?\nRef: r\n- [x] a\n- b\n- c\nWhy: w')), /4 rep/);
+  // Every class needs its video's length, from the transcript (Jen, Dec 12: "from now on").
+  assert.throws(() => parseCourse('x', '# X: y\n\n## Class 1 · a\n'), /no "Length:" line/);
+  assert.throws(() => parseCourse('x', '# X: y\n\n## Class 1 · a\nLength: 41 minutes\n'), /should look like 1:00:44/);
+  assert.throws(() => parseCourse('x', '# X: y\n\n## Class 1 · a\nLength: 1:75:00\n'), /should look like 1:00:44/);
 });
 
 test('a knowledge check: 10 questions, 3/3/2/2 in stage order, choices shuffled with the answers', () => {
@@ -102,7 +107,7 @@ test('which class an entry is: picked from FI\'s list, or typed with the course 
 test('saving a class as watched offers the check once, on the page she went back to', async () => {
   const io = makeIo();
   io.st.screen = 'studyEdit';
-  io.st.sForm = { ...sv.newForm('fi', T), course: 'Esther', session: '1', fi: { course: 'esther', n: 1 }, passages: [{ book: 'Esther', chapters: [1, 2] }], back: 'studyClasses' };
+  io.st.sForm = { ...sv.newForm('fi', T), status: 'done', course: 'Esther', session: '1', fi: { course: 'esther', n: 1 }, passages: [{ book: 'Esther', chapters: [1, 2] }], back: 'studyClasses' };
   await sv.studyAct('sSave', {}, io);
   assert.equal(io.st.screen, 'studyClasses');
   assert.match(qv.quizOfferHtml(io.st, true), /Watched Esther, class 1\. Would you like a knowledge check\?/);
@@ -335,7 +340,7 @@ test('saving the last class of a course offers both quizzes once; Course quiz st
   const io = makeIo({ study: estherAll(3) });
   io.load = async () => bank;
   io.st.screen = 'studyEdit';
-  io.st.sForm = { ...sv.newForm('fi', T), course: 'Esther', session: '4', fi: { course: 'esther', n: 4 }, passages: [{ book: 'Esther', chapters: [9, 10] }], back: 'studyClasses' };
+  io.st.sForm = { ...sv.newForm('fi', T), status: 'done', course: 'Esther', session: '4', fi: { course: 'esther', n: 4 }, passages: [{ book: 'Esther', chapters: [9, 10] }], back: 'studyClasses' };
   await sv.studyAct('sSave', {}, io);
   const offer = qv.quizOfferHtml(io.st, true);
   assert.match(offer, /Watched Esther, class 4\. That finishes Esther\./);

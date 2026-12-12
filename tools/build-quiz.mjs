@@ -37,6 +37,11 @@ export function parseCourse(id, text) {
       const n = Number(m[1]);
       if (course.classes[n]) fail(`class ${n} twice`);
       cls = course.classes[n] = { title: m[2].trim(), qs: [] };
+    } else if (cls && !q && (m = /^Length:\s*(.*)$/.exec(line))) {
+      // The video's total time, from the transcript's last timestamp (L1, Jen, Dec 12).
+      const t = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(m[1].trim());
+      if (!t || Number(t[3]) > 59 || (t[1] && Number(t[2]) > 59)) fail(`class ${Object.entries(course.classes).find(([, c]) => c === cls)[0]}'s Length should look like 1:00:44 or 50:27`);
+      cls.secs = (Number(t[1] || 0) * 60 + Number(t[2])) * 60 + Number(t[3]);
     } else if ((m = /^### (\S+)\s*·\s*Stage ([1-4])(\s*·\s*rep)?\s*$/.exec(line))) {
       finish();
       if (!cls) fail(`${m[1]} is before any "## Class" line`);
@@ -53,6 +58,8 @@ export function parseCourse(id, text) {
   }
   finish();
   for (const [n, c] of Object.entries(course.classes)) {
+    // Every class's video length comes from its transcript (Jen, Dec 12: "from now on").
+    if (!c.secs) fail(`class ${n} has no "Length:" line (the video's total time, from the transcript's last timestamp)`);
     const reps = c.qs.filter((x) => x.rep);
     if (reps.length !== 4) fail(`class ${n} needs exactly 4 rep questions (has ${reps.length})`);
     if (!reps.some((x) => x.s <= 2) || !reps.some((x) => x.s >= 3)) fail(`class ${n}'s rep questions need one from stages 1–2 and one from 3–4`);
@@ -64,17 +71,22 @@ export function parseCourse(id, text) {
 const varName = (id) => 'QUIZ_' + id.toUpperCase().replace(/[^A-Z0-9]/g, '_');
 const head = (what) => `// ${what}, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.\n`;
 
+// The bank itself doesn't carry the lengths (they're in the index, which ships with the app).
+const bankOf = (c) => ({ ...c, classes: Object.fromEntries(Object.entries(c.classes).map(([n, { secs, ...k }]) => [n, k])) });
+
 // Every file the tool writes, as { path: text }.
 export function built() {
   const out = {}, index = [];
   for (const f of readdirSync(DOCS).filter((x) => x.endsWith('.md')).sort()) {
     const id = f.slice(0, -3), c = parseCourse(id, readFileSync(DOCS + f, 'utf8'));
-    out[`${id}.js`] = head(`${c.title}: the knowledge-check questions`) + `export const ${varName(id)} = ${JSON.stringify(c)};\n`;
+    out[`${id}.js`] = head(`${c.title}: the knowledge-check questions`) + `export const ${varName(id)} = ${JSON.stringify(bankOf(c))};\n`;
     // total: the course's number of classes on FI's list, so course quizzes can be split into parts (Q2).
     const fi = FI_COURSES.find((x) => x.id === id);
     if (!fi) throw new Error(`docs/quizzes/${f}: "${id}" isn't a course on FI's list (core/fi.js)`);
     for (const n of Object.keys(c.classes).map(Number)) if (!fi.classes.some((k) => k.n === n)) throw new Error(`docs/quizzes/${f}: ${c.title} has no class ${n} on FI's list`);
-    index.push({ id, title: c.title, total: fi.classes.length, classes: Object.keys(c.classes).map(Number).sort((a, b) => a - b) });
+    // len: each class's video length in minutes (L1), filled in when she starts it.
+    const ns = Object.keys(c.classes).map(Number).sort((a, b) => a - b);
+    index.push({ id, title: c.title, total: fi.classes.length, classes: ns, len: Object.fromEntries(ns.map((n) => [n, Math.round(c.classes[n].secs / 60)])) });
   }
   out['index.js'] = head('Which FI classes have knowledge-check questions') + `export const QUIZ_INDEX = ${JSON.stringify(index)};\n`;
   return out;

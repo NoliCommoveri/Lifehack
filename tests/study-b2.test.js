@@ -139,14 +139,14 @@ test('My plan: plan two, the first is Next up inside the Log card; ↑ ↓ write
   assert.match(sv.bibleHtml(io.st.sv, cx(io)), /data-go="studyPlan"[\s\S]*My plan[\s\S]*Sermons and classes to watch/);
   await tap(io, 'sPlanNew');
   assert.doesNotMatch(sv.studyFormHtml(io.st.sForm, cx(io)), /Watched on/);
-  assert.match(sv.studyFormHtml(io.st.sForm, cx(io)), /aria-pressed="true">Planned[\s\S]*Save to my plan/);
+  assert.match(sv.studyFormHtml(io.st.sForm, cx(io)), /Save to my plan[\s\S]*Start sermon/);
   Object.assign(io.st.sForm, { title: 'The Book of Ruth', passages: [{ book: 'Ruth', chapters: [1, 2, 3, 4] }] });
   await tap(io, 'sSave');
   await tap(io, 'sPlanNew');
   Object.assign(io.st.sForm, { kind: 'fi', course: 'Fundamentals of Belief', session: '4' });
   await tap(io, 'sSave');
   const page = sv.bibleHtml(io.st.sv, cx(io));
-  assert.match(page, /Log today’s study[\s\S]*Next up[\s\S]*“The Book of Ruth” · Sermon[\s\S]*I watched it[\s\S]*Log FI class or sermon/);
+  assert.match(page, /Log today’s study[\s\S]*Next up[\s\S]*“The Book of Ruth” · Sermon[\s\S]*Start sermon[\s\S]*Log FI class or sermon/);
   assert.equal((page.match(/class="card/g) || []).length, 1, 'no new card');
   assert.match(page, /My plan<\/span><span class="small">2 planned/);
   assert.match(sv.bibleBarHtml(cx(io)), /Next up: <strong>The Book of Ruth<\/strong> \(sermon\)/);
@@ -177,7 +177,7 @@ test('merging is worked out, never written: a sermon shows the chapters, Earlier
   const quick = { id: 'q1', data: { kind: 'own', status: 'done', quick: true, topic: '', note: '', done: '2026-11-20', passages: [{ book: 'Psalms', chapters: [23] }], at: 1 } };
   const io = makeIo({ study: [quick], marks: { Ruth: { ...ruth } } });
   await tap(io, 'sNew', { k: 'sermon' });
-  Object.assign(io.st.sForm, { title: 'Shepherds', passages: [{ book: 'Psalms', chapters: [23] }, { book: 'Ruth', chapters: [1, 2] }] });
+  Object.assign(io.st.sForm, { status: 'done', done: T, title: 'Shepherds', passages: [{ book: 'Psalms', chapters: [23] }, { book: 'Ruth', chapters: [1, 2] }] });
   await tap(io, 'sSave');
   assert.deepEqual(io.study.find((e) => e.id === 'q1').data.passages, [{ book: 'Psalms', chapters: [23] }], 'nothing written to the taps');
   assert.deepEqual(io.marksM.Ruth.chapters, [1, 2, 3, 4], 'nothing written to Earlier study');
@@ -224,14 +224,14 @@ test('FI’s list: every class read with its verses; a class fills in the form',
   await tap(io, 'sSave');
   assert.deepEqual(io.study[0].data.fi, { course: 'exodus', n: 5, v: 'Exodus 9:19–12:6' });
   io.st.fiv.course = 'exodus';
-  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Class 5 <span class="ok small">✓ Watched/);
+  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Class 5 <span class="ok small">Started</);
 });
 
 test('Plan the whole course: every class she hasn’t watched goes into My plan, in order; one Undo', async () => {
   const io = makeIo({ study: [{ id: 'w', data: { kind: 'fi', status: 'done', course: 'Ruth', session: 2, fi: { course: 'ruth', n: 2 }, done: T, passages: [] } }] });
   await tap(io, 'fiOpen', { from: 'plan' });
   await tap(io, 'fiCourse', { id: 'ruth' });
-  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course[\s\S]*Puts the 2 classes you haven’t watched or planned into My plan, in order/);
+  assert.match(sv.fiCourseHtml(io.st.fiv, cx(io)), /Plan the whole course[\s\S]*Puts the 2 classes you haven’t watched, started or planned into My plan, in order/);
   await tap(io, 'fiPlanAll', { id: 'ruth' });
   assert.equal(io.st.screen, 'studyPlan');
   assert.deepEqual(sd.plannedEntries(io.study).map((e) => [e.data.course, e.data.session, sd.speakerName(e.data.speaker)]), [['Ruth', 1, 'Dr. Ralph Levy'], ['Ruth', 3, 'Dr. Ralph Levy']]);
