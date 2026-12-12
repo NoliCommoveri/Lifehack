@@ -14,6 +14,9 @@
 // speakers '<id>': { title, first, last, congs: [{ id, role }], role, mine: true }
 //   (her own speakers, and her changes to COGWA's by the same id; hers win)
 // congs '<id>': { city, state, country, mine: true }
+// studyReview '<id>' (L2): one per time she reviewed an entry: { entry (its id), title (a copy of
+//   its name, for the activity list), day, mins, did: ['notes', 'bible', 'reread', 'lookup',
+//   'other'], other (her words for Other), note, at }. Never changes the entry it's about.
 //
 // Earlier study is never stored: it is read from the Phase 6 'bible-<book>' records, which
 // stay where they are (no copying, so nothing she marked can be lost or doubled).
@@ -456,6 +459,63 @@ export function removeSitting(d, id) {
 export function finishEntry(d, day) {
   const { order, ...rest } = d;
   return { ...rest, status: 'done', done: day };
+}
+
+// ---------- Review time (L2) ----------
+
+// What she did, in order: the key kept on the record, and its words.
+export const REVIEW_DID = [['notes', 'Went over my notes'], ['bible', 'Wrote in my Bible'], ['reread', 'Reread the verses'], ['lookup', 'Looked up other verses'], ['other', 'Other']];
+// The How long? chips, in minutes; Another time takes hours and minutes.
+export const REVIEW_CHIPS = [15, 30, 45, 60];
+// What can have review time: a sermon, FI class or independent study she typed in (not a day's
+// quick chapter taps), watched, studied or started.
+export const reviewable = (e) => !e.earlier && (e.data.status === 'done' || e.data.status === 'started') && ['sermon', 'fi', 'own'].includes(e.data.kind) && isKept(e);
+// An entry's reviews, oldest first.
+export function reviewsOf(reviews, entryId) {
+  return (reviews || []).filter((r) => r.data.entry === entryId)
+    .sort((a, b) => (a.data.day || '').localeCompare(b.data.day || '') || (a.data.at || 0) - (b.data.at || 0));
+}
+const timesText = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const minsOf = (list) => list.reduce((t, r) => t + (Number(r.data.mins) || 0), 0);
+// "Reviewed 3 times · 1 hr 40 min"; '' with none.
+export const reviewSummary = (list) => (list.length ? `Reviewed ${timesText(list.length)} · ${minsText(minsOf(list))}` : '');
+// "Reviewed 3 times", for rows.
+export const reviewRowText = (list) => (list.length ? `Reviewed ${timesText(list.length)}` : '');
+// "Went over my notes, Wrote in my Bible, Other: made a chart".
+export const reviewDidText = (d) => REVIEW_DID.filter(([k]) => (d.did || []).includes(k)).map(([k, l]) => (k === 'other' && d.other ? d.other : l)).join(', ');
+// Minutes reviewing this month, this year and in all, by the review's day.
+export function reviewTotals(reviews, today) {
+  const out = { month: 0, year: 0, all: 0 };
+  for (const r of reviews || []) {
+    const m = Number(r.data.mins) || 0, day = r.data.day || '';
+    out.all += m;
+    if (day.slice(0, 4) === today.slice(0, 4)) out.year += m;
+    if (day.slice(0, 7) === today.slice(0, 7)) out.month += m;
+  }
+  return out;
+}
+// What did you review? Her last finished or started ones, newest first (by Watched on, or the
+// latest time she watched part of it).
+export function recentToReview(entries, n = 5) {
+  const key = (e) => (e.data.status === 'started' ? lastSitting(e.data)?.day || '' : e.data.done || '');
+  return entries.filter(reviewable).sort((a, b) => key(b).localeCompare(key(a)) || (b.data.at || 0) - (a.data.at || 0)).slice(0, n);
+}
+// The sheet, checked and made into a record: { data } or { msg } in plain words.
+// f: { day, mins ('15' … '60' or 'other'), h, m, did, other, note }.
+export function cleanReview(f, entry, today) {
+  const day = f.day || today;
+  if (day > today) return { msg: 'The day can’t be later than today.' };
+  const mins = f.mins === 'other' ? lenOf({ h: f.h, m: f.m }) : Number(f.mins) || null;
+  if (!mins) return { msg: f.mins === 'other' ? 'Type how long, in hours and minutes.' : 'Pick how long.' };
+  const did = REVIEW_DID.map(([k]) => k).filter((k) => (f.did || []).includes(k));
+  const other = did.includes('other') ? String(f.other || '').trim() : '';
+  return { data: { entry: entry.id, title: entryTitle(entry.data), day, mins, did, other, note: String(f.note || '').trim(), at: Date.now() } };
+}
+// The sheet filled in from a review (Change), or new for today.
+export function reviewForm(r, today) {
+  if (!r) return { day: today, mins: '', h: '', m: '', did: [], other: '', note: '' };
+  const d = r.data, chip = REVIEW_CHIPS.includes(d.mins);
+  return { day: d.day, mins: chip ? String(d.mins) : 'other', h: chip ? '' : String(Math.floor(d.mins / 60)), m: chip ? '' : String(d.mins % 60), did: [...(d.did || [])], other: d.other || '', note: d.note || '' };
 }
 
 // ---------- Merging, worked out when drawn, never written (B2 review: no data loss) ----------

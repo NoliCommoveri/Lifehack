@@ -50,10 +50,11 @@ export function studyCx(io) {
   loadLists(io);
   const entries = io.entries(), marks = io.marks();
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
-  const quizzes = io.quizzes ? io.quizzes() : [];
-  const cx = { entries, marks, speakers, congs, quizzes, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
-  // The quiz offer after saving (Q1), and Where did I stop? or I finished (L1), both in place at the top.
-  cx.sheetH = watchSheetH(io.st, cx);
+  const quizzes = io.quizzes ? io.quizzes() : [], reviews = io.reviews ? io.reviews() : [];
+  const cx = { entries, marks, speakers, congs, quizzes, reviews, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
+  // The quiz offer after saving (Q1), Where did I stop? or I finished (L1), and Log review time
+  // (L2), all in place at the top.
+  cx.sheetH = watchSheetH(io.st, cx) + reviewSheetH(io.st, cx);
   cx.offerH = quizOfferHtml(io.st, io.canEdit()) + cx.sheetH;
   return cx;
 }
@@ -186,8 +187,10 @@ export function fiCourseHtml(v, cx) {
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     ${courseQuizzesHtml(cx, c.id)}
     <section class="card">${c.classes.map((k) => { const s = fiStatus(cx, c, k.n); const tag = s.done ? '<span class="ok small">✓ Watched</span>' : s.started ? `<span class="ok small">${escH(['Started', sd.progress(lenFill(s.started.data)).pct != null && s.started.data.sittings?.length ? `${sd.progress(lenFill(s.started.data)).pct}%` : ''].filter(Boolean).join(' · '))}</span>` : s.planned ? '<span class="muted small">In your plan</span>' : next === k ? '<span class="ok small">Next</span>' : '';
-      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div></span><span class="chev">${icon('chevron')}</span></button>${s.done ? classCheckHtml(cx.quizzes, quizClass(s.done.data), cx.canEdit) : s.started ? watchBtnsH(s.started, cx) : ''}${cx.canEdit ? [s.done, s.started, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
+      return `<button class="evrow" data-act="fiPick" data-n="${k.n}"><span class="what">Class ${k.n} ${tag}<div class="small" style="font-weight:400">${escH(sd.passagesText(k.passages) || 'Background')}</div><div class="muted small" style="font-weight:400">${escH(k.about)}</div>${rvTextH(cx, s.done || s.started)}</span><span class="chev">${icon('chevron')}</span></button>${s.done ? classCheckHtml(cx.quizzes, quizClass(s.done.data), cx.canEdit) : s.started ? watchBtnsH(s.started, cx) : ''}${reviewBtnH(s.done || s.started, cx)}${cx.canEdit ? [s.done, s.started, s.planned].filter(Boolean).map((e) => fiChangedH(e, k)).join('') : ''}`; }).join('')}</section></main>`;
 }
+// "Reviewed twice" under a class's row (L2).
+const rvTextH = (cx, e) => { const t = e ? sd.reviewRowText(reviewsH(cx, e.id)) : ''; return t ? `<div class="muted small" style="font-weight:400">${escH(t)}</div>` : ''; };
 // Log whole course completed (Jen, Nov 30): asks once whether she wants to put in the day she
 // finished each class; No logs them all as today. Classes she already logged stay as they are.
 const fiUnwatched = (cx, course) => course.classes.filter((k) => !fiStatus(cx, course, k.n).done);
@@ -217,12 +220,63 @@ function fillFromFi(f, c, k) {
   Object.assign(f, { kind: 'fi', course: c.title, session: String(k.n), sessions: String(c.classes.length), speaker: { ...c.instructor }, passages: k.passages.map((p) => ({ book: p.book, chapters: [...p.chapters], ...(p.parts ? { parts: p.parts.map((r) => ({ ...r })) } : {}) })), note: f.note || k.about, fi: { course: c.id, n: k.n, sure: k.sure !== false, v: sd.passagesText(k.passages) } });
 }
 
+// ---------- Review time (L2) ----------
+// Log review time: on a watched, studied or started one's page, its row on a course page, and
+// Bible study's front page (through What did you review?).
+const reviewBtnH = (e, cx) => (cx.canEdit && e && sd.reviewable(e) ? `<button class="btn2" data-act="rvOpen" data-id="${escH(e.id)}">${icon('clock', 20)} Log review time</button>` : '');
+const reviewsH = (cx, id) => sd.reviewsOf(cx.reviews, id);
+// "12/02/2026 · 30 min · Went over my notes, Wrote in my Bible"
+const reviewLineH = (r) => [mdy(r.data.day), sd.minsText(r.data.mins), sd.reviewDidText(r.data)].filter(Boolean).join(' · ');
+// The Review time card on an entry's page: the summary, each review with Change, then the button.
+function reviewCardH(e, cx) {
+  const list = reviewsH(cx, e.id);
+  if (!list.length) return reviewBtnH(e, cx);
+  return `<section class="card stack" style="margin:0"><p class="label" style="margin:0">Review time</p><strong>${escH(sd.reviewSummary(list))}</strong>
+    ${list.map((r) => `<div class="stack" style="gap:0.3rem"><span>${escH(reviewLineH(r))}</span>${r.data.note ? `<span class="muted small">${escH(r.data.note)}</span>` : ''}${cx.canEdit ? `<div class="row"><button class="chip" data-act="rvOpen" data-id="${escH(e.id)}" data-r="${escH(r.id)}">Change</button></div>` : ''}</div>`).join('')}
+    ${reviewBtnH(e, cx)}</section>`;
+}
+const rvRowH = (e) => `<button class="evrow" data-act="rvOpen" data-id="${escH(e.id)}"><span class="what">${escH(entryLineH(e.data))}<div class="muted small" style="font-weight:400">${escH(e.data.status === 'started' ? 'Started' : `${e.data.kind === 'own' ? 'Studied' : 'Watched'} ${mdy(e.data.done)}`)}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+// What did you review?: her search, under the last 5.
+export function rvFoundHtml(q, cx) {
+  q = (q || '').trim();
+  if (!q) return '';
+  const list = cx.entries.filter((e) => sd.reviewable(e) && sd.matchEntry(e, q)).slice(0, 10);
+  return list.length ? list.map(rvRowH).join('') : '<p class="muted" style="margin:0">None found.</p>';
+}
+// What did you review? (io.st.rvp { screen, q }) and the sheet itself (io.st.rv { id, rid, screen,
+// day, mins, h, m, did, other, note, msg }), each a card at the top of the page she's on.
+function reviewSheetH(s, cx) {
+  if (!cx.canEdit) return '';
+  const p = s.rvp;
+  if (p && p.screen === s.screen) {
+    const recent = sd.recentToReview(cx.entries);
+    return `<section class="card note stack" role="dialog" aria-label="What did you review?"><strong>What did you review?</strong>
+      ${recent.length ? `<div>${recent.map(rvRowH).join('')}</div>` : ''}
+      <label class="stack"><span class="label">Find another</span><input class="input" id="rvSearch" type="search" value="${escH(p.q || '')}" autocomplete="off" placeholder="A title, speaker, book or note"></label>
+      <div id="rvFound">${rvFoundHtml(p.q, cx)}</div>
+      <button class="btn2" data-act="rvClose">Cancel</button></section>`;
+  }
+  const w = s.rv, e = w && w.screen === s.screen && cx.entries.find((x) => x.id === w.id);
+  if (!e) return '';
+  const chips = [...sd.REVIEW_CHIPS.map((m) => [String(m), sd.minsText(m)]), ['other', 'Another time']];
+  return `<section class="card note stack" role="dialog" aria-label="${w.rid ? 'Change review time' : 'Log review time'}"><strong>${w.rid ? 'Change review time' : 'Log review time'}</strong><span>${escH(sd.entryTitle(e.data))}</span>
+    <label class="stack"><span class="label">When?</span><input class="input" type="date" data-rv="day" value="${escH(w.day)}" max="${escH(cx.today)}"><span class="muted small">Today, or an earlier day.</span></label>
+    <div class="stack"><span class="label">How long?</span><div class="chips">${chips.map(([k, l]) => `<button class="chip" data-act="rvMins" data-m="${k}" aria-pressed="${w.mins === k}">${escH(l)}</button>`).join('')}</div>
+      ${w.mins === 'other' ? `<div class="row" style="flex-wrap:nowrap;align-items:end"><label class="stack" style="flex:1;min-width:0"><span class="small">Hours</span><input class="input" data-rv="h" type="number" inputmode="numeric" min="0" max="9" value="${escH(w.h)}" placeholder="0"></label>
+      <label class="stack" style="flex:1;min-width:0"><span class="small">Minutes</span><input class="input" data-rv="m" type="number" inputmode="numeric" min="0" max="59" value="${escH(w.m)}" placeholder="20"></label></div>` : ''}</div>
+    <div class="stack"><span class="label">What did you do? <span class="muted small" style="font-weight:400">(optional)</span></span><div class="chips">${sd.REVIEW_DID.map(([k, l]) => `<button class="chip" data-act="rvDid" data-k="${k}" aria-pressed="${w.did.includes(k)}">${escH(l)}</button>`).join('')}</div>
+      ${w.did.includes('other') ? `<input class="input" data-rv="other" value="${escH(w.other)}" autocomplete="off" placeholder="In your own words">` : ''}<span class="muted small">As many as you like.</span></div>
+    <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-rv="note" rows="2" style="min-height:4rem;padding:0.6rem">${escH(w.note)}</textarea></label>
+    ${w.msg ? `<p class="bad" style="margin:0">${escH(w.msg)}</p>` : ''}<button class="btn main" data-act="rvSave">Save</button>
+    ${w.rid ? '<button class="btn2" data-act="rvDel">Remove</button>' : ''}<button class="btn2" data-act="rvClose">Cancel</button></section>`;
+}
+
 // One entry as a row: "“The Book of Ruth” · Sermon", the speaker and congregation, the
 // chapters, and the days.
 export function entryRowHtml(e, cx) {
   const d = e.data;
   const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
-  const days = [d.status === 'planned' ? 'Planned' : d.status === 'started' ? sd.progressText(lenFill(d)) : '', d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : ''].filter(Boolean).join(' · ');
+  const days = [d.status === 'planned' ? 'Planned' : d.status === 'started' ? sd.progressText(lenFill(d)) : '', d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'Studied' : 'Watched'} ${dayInTextH(cx, d.done)}` : '', d.given ? `Given ${mdy(d.given)}` : '', sd.reviewRowText(reviewsH(cx, e.id))].filter(Boolean).join(' · ');
   const title = d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d);
   return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}"><span class="what">${escH(title)} <span class="muted small" style="font-weight:400">· ${escH(sd.STUDY_KINDS[d.kind])}</span>
     ${who ? `<div class="muted small" style="font-weight:400">${escH(who)}</div>` : ''}
@@ -247,7 +301,8 @@ export function bibleHtml(v, cx) {
       ${going.length ? keepWatchingH(going[0], cx) : plan.length ? nextUpH(plan[0], cx) : last ? `<div class="muted">Last: <strong>${escH(bible.chapterName(last.book, last.ch))}</strong>, ${escH(dayInTextH(cx, last.date))}</div>` : ''}
       ${cx.canEdit ? `<button class="btn main" data-act="sNew" data-k="sermon">Log FI class or sermon</button>
       <button class="btn main" data-act="sNew" data-k="own" data-b="${escH(n.book)}" data-c="${n.ch}">Log independent study</button>
-      <p class="muted small" style="margin:0">Next chapter: <strong>${escH(bible.chapterName(n.book, n.ch))}</strong>. Independent study starts with it, and you can change it.</p>` : ''}</section>
+      <p class="muted small" style="margin:0">Next chapter: <strong>${escH(bible.chapterName(n.book, n.ch))}</strong>. Independent study starts with it, and you can change it.</p>
+      ${cx.entries.some(sd.reviewable) ? `<button class="btn2" data-act="rvPick">${icon('clock', 20)} Log review time</button>` : ''}` : ''}</section>
     <div class="tiles worktiles">
       ${tileH('studyPlan', 'calendar', 'My plan', plan.length || going.length ? [plan.length ? `${plan.length} planned` : '', going.length ? `${going.length} started` : ''].filter(Boolean).join(' · ') : 'Sermons and classes to watch', 't-yellow')}
       ${tileH('bibleBooks', 'book', 'Books', `${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)} chapters`, 't-purple')}
@@ -261,6 +316,12 @@ export function bibleHtml(v, cx) {
     </div></main>`;
 }
 
+// Time reviewing (L2): this month, this year and in all.
+function reviewTotalsH(cx) {
+  const t = sd.reviewTotals(cx.reviews, cx.today);
+  return `<section class="card"><p class="label">Time reviewing</p>${t.all ? `<div class="kv"><span>This month</span><strong>${escH(sd.minsText(t.month))}</strong></div><div class="kv"><span>This year</span><strong>${escH(sd.minsText(t.year))}</strong></div><div class="kv"><span>In all</span><strong>${escH(sd.minsText(t.all))}</strong></div>`
+    : '<p class="muted" style="margin:0">None yet. Log review time on anything you’ve watched or studied.</p>'}</section>`;
+}
 // A part of the Bible as one full-width strip: its name and progress; tapped, its books.
 function sectionStripH(sec, m, open, act) {
   const ch = sec.books.reduce((a, [, c]) => a + c, 0), done = sec.books.reduce((a, [b]) => a + bible.doneIn(m, b), 0);
@@ -386,6 +447,7 @@ export function progressHtml(cx, v = {}) {
     <section class="card"><div class="kv"><span>Books finished</span><strong>${tot.books} of 66</strong></div><div class="kv"><span>Chapters studied</span><strong>${commasH(tot.chapters)} of ${commasH(bible.TOTAL_CHAPTERS)}</strong></div>
       <div class="kv"><span>Old Testament</span><span>${tot.ot} of ${tot.otAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.ot, tot.otAll)}%"></span></div>
       <div class="kv"><span>New Testament</span><span>${tot.nt} of ${tot.ntAll} ch.</span></div><div class="progress"><span style="width:${pctH(tot.nt, tot.ntAll)}%"></span></div></section>
+    ${reviewTotalsH(cx)}
     <section class="card"><p class="label">By part of the Bible</p><div class="bookgrid">${bible.SECTIONS.map(part).join('')}</div>
       <p class="muted small" style="margin:0.4rem 0 0">Tap a part to see its books.</p></section></main>`;
 }
@@ -410,12 +472,14 @@ export function printChoiceHtml(p, cx) {
 const startedWhenH = (d) => { const first = [...(d.sittings || [])].map((x) => x.day).sort()[0], p = sd.progress(lenFill(d)); return [first ? `started ${mdy(first)}` : 'started', p.pct != null && d.sittings?.length ? `${p.pct}%` : ''].filter(Boolean).join(' · '); };
 const KIND_ICON = { sermon: 'mic', fi: 'cap', own: 'book', earlier: 'book' };
 // "Ruth 1–4 · “The Book of Ruth” · Mr. Jon Smith, Akron, OH · given 3/12/2026 · watched 11/30/2026"
-function bookletRowH(r) {
+// "reviewed 12/02/2026, 12/09/2026 (1 hr 40 min)" (L2), for the days printed.
+const bookletReviewedH = (rv, e) => { const list = rv ? rv(e.id) : []; return list.length ? `reviewed ${list.map((x) => mdy(x.data.day)).join(', ')} (${sd.minsText(list.reduce((t, x) => t + (Number(x.data.mins) || 0), 0))})` : ''; };
+function bookletRowH(r, rv) {
   const d = r.e.data;
   const what = d.kind === 'sermon' ? (d.title ? `“${d.title}”` : 'Sermon') : d.kind === 'fi' ? sd.entryTitle(d) : d.kind === 'own' ? d.topic || 'Independent study' : 'Marked earlier';
   const who = [sd.speakerName(d.speaker), d.kind === 'sermon' ? sd.congName(d.cong) : ''].filter(Boolean).join(', ');
   const when = r.planned ? '' : r.started ? startedWhenH(d) : d.done ? `${d.kind === 'own' || d.kind === 'earlier' ? 'studied' : 'watched'} ${mdy(d.done)}` : '';
-  const line = [r.text, what, who, d.given ? `given ${mdy(d.given)}` : '', when].filter(Boolean).join(' · ');
+  const line = [r.text, what, who, d.given ? `given ${mdy(d.given)}` : '', when, bookletReviewedH(rv, r.e)].filter(Boolean).join(' · ');
   return `<li class="${r.planned ? 'pl' : ''}">${icon(KIND_ICON[d.kind] || 'book', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : r.started ? '<strong class="bktag">Started</strong> ' : ''}${escH(line)}${d.note ? `<div class="bknote">${escH(d.note)}</div>` : ''}</div></li>`;
 }
 function bookletBookH(b, book, max) {
@@ -427,17 +491,21 @@ function bookletBookH(b, book, max) {
   const sqs = Array.from({ length: max }, (_, i) => { const q = sd.bookletSquare(b, book, i + 1); return q ? `<i class="${q}"></i>` : "<i></i>"; }).join('');
   return `<div class="bkbook"><div class="bkhead"><strong>${escH(book)}</strong><span>${count}</span></div>
     <div class="bksq" aria-hidden="true">${sqs}</div>
-    ${b.books[book] ? `<ul class="bkrows">${b.books[book].map(bookletRowH).join('')}</ul>` : ''}</div>`;
+    ${b.books[book] ? `<ul class="bkrows">${b.books[book].map((r) => bookletRowH(r, b.rv)).join('')}</ul>` : ''}</div>`;
 }
 export function bookletHtml(p, cx) {
   const b = sd.booklet(cx.entries, cx.marks, p), t = b.totals, what = PRINT_WHAT.find(([id]) => id === b.what)[1];
+  // Review time (L2): each entry's reviews on the days printed, and their total on the cover.
+  const rvIn = (r) => (!b.from || r.data.day >= b.from) && (!b.to || r.data.day <= b.to);
+  b.rv = (id) => sd.reviewsOf(cx.reviews, id).filter(rvIn);
+  const rvMins = b.what === 'planned' ? 0 : (cx.reviews || []).filter((r) => rvIn(r) && cx.entries.some((e) => e.id === r.data.entry && e.data.status !== 'planned')).reduce((n, r) => n + (Number(r.data.mins) || 0), 0);
   const has = (book) => b.books[book] || b.studied[book]?.chapters.length || Object.keys(b.studied[book]?.parts || {}).length || b.planned[book]?.chapters.length || Object.keys(b.planned[book]?.parts || {}).length;
   const days = b.from && b.to ? `${mdy(b.from)} to ${mdy(b.to)}` : b.from ? `From ${mdy(b.from)}` : b.to ? `Up to ${mdy(b.to)}` : b.first ? (b.first === b.last ? mdy(b.first) : `${mdy(b.first)} to ${mdy(b.last)}`) : '';
   const stat = (n, l) => `<div><strong>${n}</strong><span>${l}</span></div>`;
   const plural = (n, one, many) => `${n === 1 ? one : many}`;
   const stats = [
     ...(b.what !== 'planned' ? [stat(`${commasH(t.chapters)}`, `of ${commasH(bible.TOTAL_CHAPTERS)} chapters studied`), stat(t.books, plural(t.books, 'book finished', 'books finished')), stat(t.sermons, plural(t.sermons, 'sermon', 'sermons')), stat(t.classes, plural(t.classes, 'FI class', 'FI classes')),
-      ...(t.own ? [stat(t.own, 'independent study')] : []), ...(t.started ? [stat(t.started, 'started')] : []), stat(t.speakers, plural(t.speakers, 'speaker heard', 'speakers heard')), ...(t.places ? [stat(t.places, plural(t.places, 'state they came from', 'states they came from'))] : [])] : []),
+      ...(t.own ? [stat(t.own, 'independent study')] : []), ...(t.started ? [stat(t.started, 'started')] : []), stat(t.speakers, plural(t.speakers, 'speaker heard', 'speakers heard')), ...(rvMins ? [stat(sd.minsText(rvMins), 'of review')] : []), ...(t.places ? [stat(t.places, plural(t.places, 'state they came from', 'states they came from'))] : [])] : []),
     ...(b.what !== 'done' ? [stat(t.planned, plural(t.planned, 'planned', 'planned')), stat(t.plannedChapters, plural(t.plannedChapters, 'chapter planned', 'chapters planned'))] : []),
   ].join('');
   let ntStarted = false;
@@ -450,7 +518,7 @@ export function bookletHtml(p, cx) {
       ${b.what === 'both' && notYet.length ? `<p class="bknot">Not yet: ${escH(notYet.length === sec.books.length && notYet.length > 2 ? `all of ${sec.name}` : notYet.join(', '))}</p>` : ''}</section>`;
   }).join('');
   const anything = secs.trim() && (Object.keys(b.books).length || Object.keys(b.studied).length || Object.keys(b.planned).length);
-  const sessH = (r) => { const d = r.e.data; return `<li class="${r.planned ? 'pl' : ''}">${icon('cap', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : r.started ? '<strong class="bktag">Started</strong> ' : ''}${escH([d.session != null ? `Session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : 'Session not given', sd.passagesText(d.passages), sd.speakerName(d.speaker), r.planned ? '' : r.started ? startedWhenH(d) : d.done ? `watched ${mdy(d.done)}` : ''].filter(Boolean).join(' · '))}</div></li>`; };
+  const sessH = (r) => { const d = r.e.data; return `<li class="${r.planned ? 'pl' : ''}">${icon('cap', 16)}<div>${r.planned ? '<strong class="bktag">Planned</strong> ' : r.started ? '<strong class="bktag">Started</strong> ' : ''}${escH([d.session != null ? `Session ${d.session}${d.sessions ? ` of ${d.sessions}` : ''}` : 'Session not given', sd.passagesText(d.passages), sd.speakerName(d.speaker), r.planned ? '' : r.started ? startedWhenH(d) : d.done ? `watched ${mdy(d.done)}` : '', bookletReviewedH(b.rv, r.e)].filter(Boolean).join(' · '))}</div></li>`; };
   const runOf = (rows) => { const n = rows.filter((r) => !r.planned && !r.started).map((r) => r.e.data.session).filter((x) => x != null).sort((a, z) => a - z); return n.length ? (n.length === 1 ? `session ${n[0]}` : n.at(-1) - n[0] === n.length - 1 ? `sessions ${n[0]} to ${n.at(-1)}` : `sessions ${n.join(', ')}`) : ''; };
   const lastPage = b.classes.length || b.speakers.length ? `<section class="bksec bklast">
       ${b.classes.length ? `<h3>FI classes</h3>${b.classes.map((c) => `<div class="bkbook"><div class="bkhead"><strong>${escH(c.course)}</strong><span>${escH(runOf(c.rows))}</span></div><ul class="bkrows">${c.rows.map(sessH).join('')}</ul></div>`).join('')}` : ''}
@@ -461,7 +529,7 @@ export function bookletHtml(p, cx) {
     <article class="booklet">
       <header class="bkcover"><h2>My Bible Study</h2><div>${escH([what, days].filter(Boolean).join(' · '))}</div><div class="bkstats">${stats}</div><div class="small">Printed ${escH(mdy(cx.today))} · From Lifehack</div></header>
       ${anything ? secs : `<p class="muted">${b.what === 'planned' ? 'Nothing planned yet.' : 'Nothing studied on these days yet.'}</p>`}
-      ${b.noBook.length ? `<section class="bksec"><h3>No chapters given</h3><ul class="bkrows">${b.noBook.map(bookletRowH).join('')}</ul></section>` : ''}
+      ${b.noBook.length ? `<section class="bksec"><h3>No chapters given</h3><ul class="bkrows">${b.noBook.map((r) => bookletRowH(r, b.rv)).join('')}</ul></section>` : ''}
       ${lastPage}
     </article></main>`;
 }
@@ -671,8 +739,10 @@ export function studyFormHtml(f, cx, msg = '') {
     ${f.ui.endAsk ? `<section class="card note stack" style="margin:0" role="alert"><span>${escH(sd.minsText(f.ui.endAsk))} is the end of it. Did you finish it?</span><button class="btn main" data-act="sEndYes">${icon('check', 22)} Yes, I watched it all</button><button class="btn2" data-act="sEndNo">Not yet</button></section>` : ''}
     ${formButtonsH(f, cx, saved)}
     ${f.id && f.status === 'done' && saved?.data.status === 'done' && !f.ui.check && f.kind === 'fi' ? classCheckHtml(cx.quizzes, quizClass(cx.entries.find((e) => e.id === f.id)?.data), cx.canEdit) : ''}
+    ${saved && !f.ui.check && !f.batch ? reviewCardH(saved, cx) : ''}
     ${f.id && !planned && !f.ui.check && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
-    ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
+    ${f.ui.rmAsk ? (() => { const n = reviewsH(cx, f.id).length; return `<section class="card note stack" style="margin:0" role="alert"><span>This has ${n === 1 ? '1 review. It’ll go too.' : `${n} reviews. They’ll go too.`}</span><button class="btn main" data-act="sRemove" data-ok="1">Remove it and its ${n === 1 ? 'review' : 'reviews'}</button><button class="btn2" data-act="sRmNo">Cancel</button></section>`; })()
+      : f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
     <button class="btn2" data-act="sCancel">Cancel</button></main>`;
 }
 
@@ -772,6 +842,8 @@ export function studyInput(e, io) {
   const box = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   if (s.sForm && ds.sf) { s.sForm[ds.sf] = t.value; if (s.sForm.ui) s.sForm.ui.endAsk = null; return true; }
   if (s.wv && ds.wv) { s.wv[ds.wv] = t.value; s.wv.msg = ''; return true; }
+  if (s.rv && ds.rv) { s.rv[ds.rv] = t.value; s.rv.msg = ''; return true; }
+  if (s.rvp && t.id === 'rvSearch') { s.rvp.q = t.value; box('rvFound', rvFoundHtml(t.value, studyCx(io))); return true; }
   if (s.sForm && t.id === 'sCongText') { s.sForm.ui.congText = t.value; box('sCongList', congListHtml(s.sForm, studyCx(io))); return true; }
   if (s.sForm && t.id === 'sSpText') { s.sForm.ui.spText = t.value; box('sSpList', speakerListHtml(s.sForm, studyCx(io))); return true; }
   if (s.sSpk && ds.spf) { if (ds.spf === 'other') { const i = Number(ds.i); if (i < 0) s.sSpk.role = t.value; else s.sSpk.congs[i].role = t.value; } else s.sSpk[ds.spf] = t.value; return true; }
@@ -804,7 +876,7 @@ async function takeOff(io, book, chs, verses = null, kept = []) {
     for (const e of io.entries().filter((x) => sd.entryDone(x) && vs.some((v) => sd.covers(x.data.passages, book, ch, v)) && (!sd.isKept(x) || kept.includes(x.id)))) {
       back.push(['study', e.id, e.data]);
       const passages = sd.setVerses(e.data.passages, book, ch, [...sd.versesIn(e.data.passages, book, ch)].filter((v) => !vs.includes(v)));
-      if (!passages.length && !sd.isKept(e)) await io.remove('study', e.id);
+      if (!passages.length && !sd.isKept(e) && !sd.reviewsOf(io.reviews?.() || [], e.id).length) await io.remove('study', e.id);
       else await io.save('study', e.id, { ...e.data, passages });
     }
     const mk = io.marks()[book];
@@ -852,9 +924,9 @@ function finished(io, id, was, data) {
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-export const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere'];
+export const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere', 'sRmNo', 'rvPick', 'rvOpen', 'rvMins', 'rvDid', 'rvSave', 'rvDel', 'rvClose'];
 // The taps that change her information (a helper's phone that's only looking can't).
-export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere'];
+export const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel', 'wFinHere', 'rvPick', 'rvOpen', 'rvSave', 'rvDel'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 export async function studyAct(act, d, io) {
@@ -862,6 +934,8 @@ export async function studyAct(act, d, io) {
   const cx = () => studyCx(io);
   // Where did I stop? closes when she does anything else.
   if (s.wv && !act.startsWith('w')) s.wv = null;
+  // So does Log review time (and What did you review?).
+  if ((s.rv || s.rvp) && !act.startsWith('rv')) { s.rv = null; s.rvp = null; }
   switch (act) {
     // The Bible study page.
     case 'bibleTestament': v.testament = d.t; v.section = null; v.ask = null; io.render(); return true;
@@ -997,6 +1071,34 @@ export async function studyAct(act, d, io) {
       io.undo(`Removed ${mdy(sit.day)} · to ${sd.minsText(sit.to)}.`, async () => { await io.save('study', e.id, was); io.render(); });
       return true;
     }
+    // Review time (L2).
+    case 'rvPick': s.rv = null; s.rvp = { screen: s.screen, q: '' }; io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
+    case 'rvOpen': {
+      const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
+      const r = d.r ? (io.reviews?.() || []).find((x) => x.id === d.r) : null;
+      s.rvp = null; s.rv = { id: e.id, rid: r?.id || null, screen: s.screen, ...sd.reviewForm(r, io.today()), msg: '' };
+      io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
+    }
+    case 'rvClose': s.rv = null; s.rvp = null; io.render(); return true;
+    case 'rvMins': if (s.rv) { s.rv.mins = d.m; s.rv.msg = ''; } io.render(); return true;
+    case 'rvDid': if (s.rv) { const has = s.rv.did.includes(d.k); s.rv.did = has ? s.rv.did.filter((k) => k !== d.k) : [...s.rv.did, d.k]; } io.render(); return true;
+    case 'rvSave': {
+      const w = s.rv, e = w && io.entries().find((x) => x.id === w.id); if (!e) return true;
+      const c = sd.cleanReview(w, e, io.today());
+      if (c.msg) { w.msg = c.msg; io.render(); return true; }
+      const was = w.rid ? (io.reviews?.() || []).find((x) => x.id === w.rid)?.data : null;
+      const id = await io.save('studyReview', w.rid, c.data);
+      s.rv = null; io.render();
+      io.undo(`Saved ${sd.minsText(c.data.mins)} of review.`, async () => { if (was) await io.save('studyReview', id, was); else await io.remove('studyReview', id); io.render(); });
+      return true;
+    }
+    case 'rvDel': {
+      const w = s.rv, r = w?.rid && (io.reviews?.() || []).find((x) => x.id === w.rid); if (!r) return true;
+      await io.remove('studyReview', r.id); s.rv = null; io.render();
+      io.undo(`Removed ${sd.minsText(r.data.mins)} of review.`, async () => { await io.save('studyReview', r.id, r.data); io.render(); });
+      return true;
+    }
+    case 'sRmNo': if (f) f.ui.rmAsk = false; io.render(); return true;
     case 'sKind': f.kind = d.k; if (d.k !== 'sermon') f.ui.askCong = false; io.render(); return true;
     case 'sPickCong': {
       const c = congById(cx(), d.id); f.cong = sd.congRef(c); f.ui.congText = '';
@@ -1088,8 +1190,12 @@ export async function studyAct(act, d, io) {
     }
     case 'sRemove': {
       const e = io.entries().find((x) => x.id === f.id); if (!e) return true;
+      // An entry with review time (L2) asks first; its reviews go with it, and one Undo brings all back.
+      const rv = sd.reviewsOf(io.reviews?.() || [], e.id);
+      if (rv.length && !d.ok) { f.ui.rmAsk = true; io.render(); return true; }
+      for (const r of rv) await io.remove('studyReview', r.id);
       await io.remove('study', e.id); const back = f.back || 'bible'; s.sForm = null; io.go(back);
-      io.undo(`Removed ${sd.entryTitle(e.data)}.`, async () => { await io.save('study', e.id, e.data); io.render(); });
+      io.undo(rv.length ? `Removed ${sd.entryTitle(e.data)} and its ${rv.length === 1 ? 'review' : `${rv.length} reviews`}.` : `Removed ${sd.entryTitle(e.data)}.`, async () => { await io.save('study', e.id, e.data); for (const r of rv) await io.save('studyReview', r.id, r.data); io.render(); });
       return true;
     }
     case 'sCancel': { const back = f?.back || 'bible'; s.sForm = null; s.sMsg = ''; io.go(back); return true; }

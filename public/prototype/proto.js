@@ -222,6 +222,11 @@ const st = {
     { id: 'st4', data: { kind: 'fi', status: 'planned', order: 2, course: 'Fundamentals of Belief', session: 4, sessions: 8, speaker: { id: 'cogwa-21694', title: 'Mr.', first: 'Eric', last: 'Evans' }, cong: null, given: '2025-09-11', done: null, passages: [{ book: 'Hebrews', chapters: [12] }], note: '', at: 4 } },
   ],
   // Q1 and Q2: her quizzes. Esther's four classes are watched and have questions, so their knowledge checks and the course quiz are Ready for you.
+  // L2: review time on Exodus class 4 (twice: 30 min, then 1 hr 10 min).
+  reviews: [
+    { id: 'rv1', data: { entry: 'st5', title: 'Exodus, session 4 of 19', day: '2026-11-26', mins: 30, did: ['notes', 'bible'], other: '', note: '', at: 1 } },
+    { id: 'rv2', data: { entry: 'st5', title: 'Exodus, session 4 of 19', day: '2026-12-02', mins: 70, did: ['reread'], other: '', note: 'The plagues and Pharaoh’s heart.', at: 2 } },
+  ], rv: null, rvp: null,
   quizzes: [], qz: null, qzp: null, qzv: {}, qOffer: null, qzr: null, qpr: null, qpp: null, qze: null,
   mySpeakers: { 's-tom-baker': { title: 'Mr.', first: 'Tom', last: 'Baker', congs: [{ id: 'c-akron-canton-oh', role: 'Elder' }], role: '', mine: true } },
   myCongs: {},
@@ -500,13 +505,14 @@ function winterAsk() {
 // The pages and taps are the app's own (js/screens/studyview.js, built in); this is where
 // the prototype keeps what she saves, in memory.
 const studyIo = {
-  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs, quizzes: () => st.quizzes,
+  st, entries: () => st.study, marks: () => st.bibleMarks, mySpeakers: () => st.mySpeakers, myCongs: () => st.myCongs, quizzes: () => st.quizzes, reviews: () => st.reviews,
   async save(table, id, data) {
     id = id || table[0] + Date.now() + Math.random().toString(36).slice(2, 6);
     if (table === 'study') { const e = st.study.find((x) => x.id === id); if (e) e.data = data; else st.study.push({ id, data }); }
     if (table === 'speakers') st.mySpeakers[id] = data;
     if (table === 'congs') st.myCongs[id] = data;
     if (table === 'quiz') { const e = st.quizzes.find((x) => x.id === id); if (e) e.data = data; else st.quizzes.push({ id, data }); }
+    if (table === 'studyReview') { const e = st.reviews.find((x) => x.id === id); if (e) e.data = data; else st.reviews.push({ id, data }); }
     return id;
   },
   async remove(table, id) {
@@ -514,6 +520,7 @@ const studyIo = {
     if (table === 'speakers') delete st.mySpeakers[id];
     if (table === 'congs') delete st.myCongs[id];
     if (table === 'quiz') st.quizzes = st.quizzes.filter((x) => x.id !== id);
+    if (table === 'studyReview') st.reviews = st.reviews.filter((x) => x.id !== id);
   },
   async saveMark(book, data) { st.bibleMarks[book] = data; },
   // The prototype has both lists built in; the app fetches them the first time they're needed.

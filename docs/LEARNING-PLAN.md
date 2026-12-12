@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0), Q2 (version 0.65.0) Q3 (version 0.66.0) and L1 (version 0.67.0)**; see "Q1 as built", "Q2 as built", "Q3 as built" and "L1 as built" after the sessions table. L2 is next: its build plan, with 4 questions for Jen, is "L2 build plan".
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0), Q2 (version 0.65.0) Q3 (version 0.66.0), L1 (version 0.67.0) and L2 (version 0.68.0)**; see "Q1 as built", "Q2 as built", "Q3 as built", "L1 as built" and "L2 as built" after the sessions table. L3 is next.
 
 ## What she'll be able to do
 
@@ -449,7 +449,7 @@ As the build plan above, with Jen's five answers, and these choices made while b
 - **The activity list** still says "Changed the Bible study entry …" for a sitting; it isn't worded per sitting.
 - The prototype's sample has Exodus class 6 started (stopped at 15, then 27 of 47 minutes).
 
-### L2 build plan (Dec 12; waiting on Jen's answers)
+### L2 build plan (Dec 12; Jen: "use your recs", built as 0.68.0)
 
 **What Mom gets:** log **review time** on anything she has watched, started or studied: when, how long, and what she did (went over her notes, wrote in her Bible, reread the verses, looked up other verses, or her own words). She sees it on the entry ("Reviewed 3 times · 1 hr 40 min"), on its row, on Progress (this month, this year, in all) and in the printed booklet. Version 0.68.0. Section 5 above is the spec; this is how it's built, and what Jen is asked first (at the end).
 
@@ -494,12 +494,28 @@ As the build plan above, with Jen's five answers, and these choices made while b
 
 **Not in L2:** every date on a chapter, book, class and sermon, **This class**, and **Watch it again** (L3). A review doesn't show on the book's or chapter's history until L3 builds History.
 
-**The questions (Claude's recommendation first):**
+**Jen's answers (Dec 12: "use your recs and build"):** all four recommendations.
+
+**The questions as asked (Claude's recommendation first):**
 
 1. **How long is needed to save.** She taps one chip (15 min, 30 min, 45 min, 1 hr or Another time) before Save; it's one tap, and it's the point of review time. *(Recommended.)* Or: How long is optional too, and a review without a time counts as a review but adds nothing to the totals.
 2. **The button on Bible study's front page** shows only once she has watched, started or studied something, since there's nothing to review before that. *(Recommended: nothing to tap that leads nowhere.)* Or: always there, saying "Nothing to review yet" when tapped.
 3. **Removing an entry with reviews** asks first and takes its reviews with it, one Undo bringing everything back (the plan's section 5). *(Recommended: a review is about that entry and has nowhere else to show.)* Or: the reviews stay and still count on Progress, like knowledge checks do.
 4. **The booklet** lists each entry's review days and time, and the cover gives the total review time. *(Recommended.)* Or: review days on the entries only, nothing on the cover.
+
+### L2 as built (Dec 12, version 0.68.0)
+
+As the build plan above, with Jen's four answers, and these choices made while building (tell Claude to change any):
+
+- **What can have review time:** a sermon, FI class or independent study she typed in, watched, studied or started. A day's quick chapter taps on a book's page (no topic or note) can't: they're marks, not something she'd review. So `isKept` is unchanged; instead, taking chapters off never drops an entry that has reviews.
+- **The sheet** opens as a card at the top of the page she's on (like Where did I stop?) and closes when she does anything else. Its chips wrap to a second line on a phone. Change shows **Change review time** with **Save**, **Remove** and **Cancel**.
+- **What did you review?** lists her 5 most recent, then **Find another**, a search over everything that can have review time.
+- **The entry's page:** with no reviews yet, just the **Log review time** button; with some, a **Review time** card with the summary, each one ("12/02/2026 · 1 hr 10 min · Reread the verses", her note under it) with **Change**, and the button. It sits under the knowledge check and above Move back to my plan. A planned one keeps showing its reviews, without the button.
+- **A course's page:** "Reviewed twice" under a watched or started class, and **Log review time** after its other buttons.
+- **Progress:** **Time reviewing** comes right after the chapters card.
+- **The booklet:** "reviewed 11/26/2026, 12/02/2026 (1 hr 40 min)" at the end of each entry's line, only the reviews on the days printed; the cover adds "2 hr 45 min / of review" (not on a Planned printout).
+- **Removing one with reviews:** "This has 3 reviews. They'll go too." with **Remove it and its reviews** and **Cancel**; Undo says "Removed Exodus, session 4 of 19 and its 3 reviews." and brings back everything.
+- The prototype's sample has two reviews on Exodus class 4 (11/26/2026, 30 min, notes and Bible; 12/02/2026, 1 hr 10 min, Reread the verses, with a note).
 
 **Order (Jen, Dec 12):** Q1, Q2, Q3, then L1, L2, L3, because Mom has seen the sample and Jen is already sending transcripts.
 

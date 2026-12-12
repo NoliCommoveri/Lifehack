@@ -871,6 +871,35 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="wFinSave"]'); await check('Watching: finished, Next up again', { undo: true, shot: 'l1-finished' });
   await tap('[data-act="sStartIt"]'); await check('Watching: Start sermon on Next up, now Keep watching', { undo: true, shot: 'l1-started' });
   await goWork('settings');
+  // ---- Review time (L2): the prototype's two reviews on Exodus class 4 (read from proto.js) go into the
+  // app too, then Log review time from Bible study, the sheet, Progress, a course page, the class's
+  // page with Change, Remove's question and the booklet are compared. ----
+  {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/prototype/proto.js'), 'utf8');
+    const revs = [...src.matchAll(/^\s*(\{ id: 'rv\d+', data: .*\} \}),\s*$/gm)].map((m) => eval('(' + m[1] + ')'));
+    await app.evaluate(async ({ revs }) => {
+      const store = await import('/js/core/store.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
+      for (const r of revs) await store.put('studyReview', r.data, { id: r.id });
+      await s.loadStudy(); ui.render();
+    }, { revs });
+  }
+  await goWork('bible'); await check('Review time: Bible study with Log review time', { shot: 'l2-bible' });
+  await tap('[data-act="rvPick"]'); await check('Review time: What did you review?', { shot: 'l2-pick' });
+  await fill('#rvSearch', 'exodus'); await check('Review time: Find another');
+  await tap('.card [data-act="rvOpen"][data-id="st5"]'); await check('Review time: the sheet', { shot: 'l2-sheet' });
+  await tap('[data-act="rvSave"]'); await check('Review time: Pick how long');
+  await tap('[data-act="rvMins"][data-m="other"]'); await tap('[data-act="rvDid"][data-k="other"]'); await check('Review time: Another time and Other', { shot: 'l2-other' });
+  await tap('[data-act="rvMins"][data-m="45"]'); await tap('[data-act="rvDid"][data-k="other"]'); await tap('[data-act="rvDid"][data-k="notes"]');
+  await tap('[data-act="rvSave"]'); await check('Review time: saved', { undo: true });
+  await goWork('bibleProgress'); await check('Review time: Progress, Time reviewing', { shot: 'l2-progress' });
+  await goWork('studyClasses'); await check('Review time: FI classes, Reviewed 3 times');
+  await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await fill('#fiSearch', 'exodus'); await tap('[data-act="fiCourse"][data-id="exodus"]'); await check('Review time: Exodus\'s page', { shot: 'l2-course' });
+  await goWork('studyList'); await tap('[data-act="sOpen"][data-id="st5"]'); await app.waitForTimeout(1200); await check('Review time: the class\'s page', { shot: 'l2-entry' });
+  await tap('[data-act="rvOpen"][data-r="rv1"]'); await check('Review time: Change', { shot: 'l2-change' });
+  await tap('[data-act="rvClose"]'); await tap('[data-act="sRemove"]'); await check('Review time: Remove asks first', { shot: 'l2-remove' });
+  await tap('[data-act="sRmNo"]'); await tap('[data-act="sCancel"]');
+  await goWork('studyPrint'); await goWork('studyBooklet'); await check('Review time: the booklet', { shot: 'l2-booklet' });
+  await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');
