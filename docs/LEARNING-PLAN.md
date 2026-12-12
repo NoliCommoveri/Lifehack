@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0)**; see "Q1 as built" after the sessions table. Q2 is next.
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0)**; see "Q1 as built" after the sessions table. Q2 is next; its build plan is "Q2 build plan" after that.
 
 ## What she'll be able to do
 
@@ -270,6 +270,49 @@ This is all worked out from the entries, reviews and quizzes she already has. No
 - **Removing a class keeps its quizzes** (no data loss): they're about the class, not that one entry, and stay in My quizzes. (Section 5's "removing an entry takes its quizzes with it" is dropped for quizzes.)
 - **Refresher review** and **Print** aren't on the Quizzes page yet; they come with Q2 and Q3. The video lengths from the transcripts go into FI's list with L1, where they're first used.
 - The activity list names one as "knowledge check Esther, class 1", and a few answers in a row are one line.
+
+### Q2 build plan (Dec 12, waiting on Jen's go-ahead)
+
+**What Mom gets:** course quizzes (one per course, or mid and end, or three parts) and a refresher review of any finished classes she picks. Version 0.65.0. Sections 2 and 3 above are the spec; this is how it's built, and what Jen is asked first (at the end).
+
+**First, Esther's other classes.** Only Esther class 1 has questions today, and a course quiz drawn from one class is just its knowledge check again. Before or during Q2, Jen sends the transcripts for **Esther classes 2, 3 and 4** in a message to Claude; Claude writes their banks (about 27 questions each, 4 marked `rep`) into `docs/quizzes/esther.md` in the same pull request. Q2 can be built without them, but Mom wouldn't see a course quiz until they come.
+
+**Order of work (prototype first, rule 3):**
+
+1. **The rules, in `core/quiz.js`** (plain functions, shared by the app and the prototype, tested first):
+   - `partsOf(total)`: 15 classes or fewer → one part; more → `ceil(total / 15)` parts, as even as possible, earlier parts taking the extra class (Genesis 19 → 1–10, 11–19; Gospels 38 → 1–13, 14–26, 27–38; General Epistles 33 → 1–11, 12–22, 23–33).
+   - `partName`: one part → **Course quiz**; two → **Mid-course quiz** and **End-of-course quiz**; three → **Part 1 quiz**, **Part 2 quiz**, **End-of-course quiz** (question 2 below).
+   - `pickCourse(bank, classes, seen)`: 2 of each class's 4 `rep` questions, the ones she saw least recently first; topped up to 10 from the classes' other questions when the course is short (Ruth, Esther); stage order, classes mixed within a stage; each question shuffled as she sees it (`itemOf`, already built).
+   - `pickReview(banks, picked, size, seen)`: 10, 20 or 30 spread evenly over the picked classes (the remainder to the ones she saw least recently), `rep` questions first, then the rest; with more classes than questions, one each from the classes she was quizzed on least recently. Stage order.
+   - `watchedInCourse(entries, course)`: which classes of a course she has finished, **whether or not they have questions**, so a part unlocks only when every class in it is watched.
+   - `unlockedParts(entries, quizzes, index)`: parts whose classes are all watched and at least 2 of them have questions (question 1). Feeds **Ready for you** and the offer.
+   - `quizName` and `quizKind` grow: "Esther · Course quiz", "Genesis, classes 1–10 · Mid-course quiz", "Refresher review · Esther, Ruth (6 classes)" (more than 3 courses: "… and 2 more").
+   - Records follow section 3: `kind: 'course'` with `classes` and `part: { from, to, of }`; `kind: 'review'` with `covers: [{ course, title, classes: [..] }]` (a refresher can mix courses). Old class quizzes read unchanged. Still no migration.
+
+2. **The index learns each course's size.** `tools/build-quiz.mjs` adds `total` (the course's class count, from FI's list) to `QUIZ_INDEX`, so parts are worked out without loading FI's whole list. `tests/quiz.test.js` checks it stays in step.
+
+3. **Screens, in `screens/quizview.js`** (one file, used by both the app and the prototype, as Q1):
+   - **The course page** (FI classes → a course) gets a **Course quizzes** card under the course's top card, **only once a part is unlocked**: each unlocked part's button with its size ("Mid-course quiz · 20 questions") and her latest score; a part whose classes lack questions says "Classes 3 and 4 don't have questions yet." Locked parts aren't shown at all (nothing to nag).
+   - **The offer after saving** the last class of a part: one note, **Watched Genesis, class 10. That finishes Genesis 1–10.** with **Knowledge check** (when the class has questions), **Mid-course quiz** and **Not now** (question 3). Same rules as Q1's offer: once, on the page she goes back to, gone on any other page.
+   - **Quizzes page:** **Ready for you** adds unlocked course quizzes she hasn't taken; **Refresher review** button under it (only when she has finished at least one class with questions); **My quizzes** rows name each kind.
+   - **Pick classes** (new page, `studyQuizPick`, back to Quizzes): a search box; one strip per course of her finished classes with questions, newest course first, each with **Whole course** and a count ("2 of 4 picked"); tapping the strip opens its classes, each a checkbox with the day she finished it; **How many questions? 10 · 20 · 30** (20 picked) with "6 classes picked"; **Start** (greyed until a class is picked). The picks live only on the screen (not saved as a preset, Jen's answer 7).
+   - **The quiz, results and past quiz** pages take their header from the kind ("Course quiz", "Mid-course quiz", "Refresher review") instead of always "Knowledge check"; results' line says "You know this course well" for a course or review. **Take it again** on a course quiz or refresher asks new questions from the same classes.
+   - A class row's knowledge-check line is unchanged; course scores show only on the Course quizzes card and in My quizzes.
+
+4. **The prototype** picks all of this up through the shared files; its sample data gets Esther classes 1–4 watched (so the Course quiz card and offer show) and one finished refresher in My quizzes. Rebuild with `build.mjs`, click through, republish "Lifehack Prototype".
+
+5. **Tests:** `tests/quiz.test.js` for every rule above (parts for 1, 4, 15, 16, 19, 27, 33, 38 classes; picks never repeat a question, always stage order, prefer least-seen, top up short courses; unlock needs every class watched; names; old records still read); screen tests for the card, the offer, Pick classes and the kind headers; merge of a course quiz across two phones. Then `tools/side-by-side.cjs` steps for every screen touched (course page with the card, the offer, Quizzes with a course quiz ready, Pick classes with a course open, a course quiz mid-way, its results, a past refresher), run only when Jen asks for the pull request (rule 3, Dec 2).
+
+6. **Docs:** README's "What works now" and "Still to come", the roadmap line in `PROPOSED-FIXES.md`, and "Q2 as built" here.
+
+**Not in Q2:** printing (Q3), and course quizzes for sermons (Jen's answer 6).
+
+**Questions for Jen (Claude's recommendation first):**
+
+1. **A course quiz needs at least 2 of its classes to have questions.** With only 1, it would be that class's knowledge check again, so it waits. *(Recommended.)* Or: offer it as soon as the classes are watched, using whatever questions there are.
+2. **Names for three-part courses** (the Gospels, the General Epistles): **Part 1 quiz · Part 2 quiz · End-of-course quiz**. *(Recommended.)* Or: **First third · Second third · Last third**.
+3. **The offer after the last class of a part:** one note with both **Knowledge check** and **Mid-course quiz** buttons, plus Not now. *(Recommended: she picks, nothing is offered twice.)* Or: offer only the course quiz.
+4. **Esther classes 2–4:** send their transcripts now, so Q2 lands with a real Esther course quiz.
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 
