@@ -299,9 +299,9 @@ Jen asked for an offline choice: print a blank quiz and its answer key as **sepa
 - **Enter my answers** (optional): a page with each question's number and its letters to tap, to score it and keep it in My quizzes like any other, marked "On paper". Not entering them is fine; it never nags.
 - It works the same on Jen's phone (rule 1b).
 
-**Questions for Jen (Claude's recommendation first):**
-1. Keep the paper quiz in the app so she can **Enter my answers** for a score later. *(Recommended.)* Or: print only, nothing kept.
-2. The answer key gives the **answer in words and the why**. *(Recommended: she can learn from it on paper too.)* Or: the letters only.
+**Jen's answers (Dec 12: "use your recs for both"):**
+1. ~~Kept or print only.~~ The paper quiz is kept in the app, so she can **Enter my answers** for a score later (optional).
+2. ~~What the key gives.~~ The answer key gives the right letters, **the answer in words and the why**.
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 
