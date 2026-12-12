@@ -19,6 +19,10 @@ Jen (the owner, who runs Lifehack and is Mom's only helper) has no terminal, CLI
 
 Jen signs in on a helper phone. Unless Jen explicitly says so, nothing may work only on Mom's phone or skip a helper's phone: no feature, record move, check, screen or button. If you think something should be limited to her phone, propose it to Jen with the reason and wait for her OK; don't build it first.
 
+## 1c. Every transcript gives its video's length (Jen, Dec 12).
+
+When Jen sends class transcripts for questions, take each video's total time from the transcript's last timestamp and write it as the `Length:` line under the class's heading in `docs/quizzes/<course>.md`. `tools/build-quiz.mjs` refuses a class without one. If a transcript has no timestamps, ask Jen for the length from the video page.
+
 ## 2. End every session with a recap for Jen.
 
 The last message of each session has two short parts, in plain words, no code or file names:

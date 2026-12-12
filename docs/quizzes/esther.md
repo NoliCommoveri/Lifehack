@@ -2,11 +2,12 @@
 
 FI Online, Esther, with Dr. Ralph Levy. Written by Claude from the class transcripts Jen sends (`docs/LEARNING-PLAN.md`, section 1). Every question is about something the class itself covers. The transcripts are not kept.
 
-**How to read this file.** Each question starts with its id (never changed or reused), its stage (1 Remember, 2 Understand, 3 Connect, 4 Think deeper) and `rep` when it's one of the class's 4 representative questions (the ones course quizzes draw from). The right choices are marked [x]. One right choice makes it **Choose one**; two or more make it **Choose all that apply**. The choices are shuffled each time she takes it. `tools/build-quiz.mjs` turns this file into `public/js/quiz/esther.js`.
+**How to read this file.** Each question starts with its id (never changed or reused), its stage (1 Remember, 2 Understand, 3 Connect, 4 Think deeper) and `rep` when it's one of the class's 4 representative questions (the ones course quizzes draw from). The right choices are marked [x]. One right choice makes it **Choose one**; two or more make it **Choose all that apply**. The choices are shuffled each time she takes it. Under each class's heading, **Length** is the video's total time, taken from the transcript's last timestamp (`h:mm:ss` or `mm:ss`); every class must have one, and the app fills it in when she starts that class. `tools/build-quiz.mjs` turns this file into `public/js/quiz/esther.js`.
 
 To change a question, change its words here and keep its id. To drop one, delete it; its id is never used again.
 
 ## Class 1 · Background, Esther 1–2
+Length: 1:00:44
 
 ### esther-1-01 · Stage 1
 Which part of the Hebrew Bible is the book of Esther in?
@@ -252,6 +253,7 @@ Ref: Esther 4:14
 Why: The more Dr. Levy reads Esther, the more clearly he sees God's fingerprints on it, much as God works in New Testament times.
 
 ## Class 2 · Esther 3–5
+Length: 50:27
 
 ### esther-2-01 · Stage 1
 Which of these are true of Haman's family line?
@@ -497,6 +499,7 @@ Ref: Esther 5:11–12; Proverbs 16:18
 Why: Dr. Levy recalls a respected minister warning the elders, when the Church was founded, not to let pride in. Haman's pride was about to come before a fall.
 
 ## Class 3 · Esther 6–8
+Length: 41:41
 
 ### esther-3-01 · Stage 1 · rep
 What happened on the night that turned the story around?
@@ -742,6 +745,7 @@ Ref: Esther 6:13
 Why: The Hebrew says it twice: "falling, you will fall before him." It was for sure.
 
 ## Class 4 · Esther 9–10
+Length: 16:08
 
 ### esther-4-01 · Stage 1 · rep
 On what day had the enemies of the Jews hoped to overpower them?

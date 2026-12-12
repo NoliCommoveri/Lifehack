@@ -2,13 +2,15 @@
 // and her own study, each with its books and chapters, and the speakers and congregations
 // they came from.
 //
-// study '<id>': { kind: 'sermon' | 'fi' | 'own', status: 'done' | 'planned',
+// study '<id>': { kind: 'sermon' | 'fi' | 'own', status: 'done' | 'planned' | 'started',
 //   title, course (FI class title), session, sessions, topic (own study),
 //   speaker: { id, title, first, last } | null, cong: { id, city, state, country } | null,
 //   given, done (dates), passages: [{ book, chapters, parts }], note, order (planned: her order),
 //   (parts, B3 verses: [{ ch, from, to }], verse ranges of chapters not in chapters; old entries
 //   have none and read exactly as before)
-//   quick: true (made by quick taps), last: { book, ch } (the last chapter tapped), at (ms) }
+//   quick: true (made by quick taps), last: { book, ch } (the last chapter tapped), at (ms),
+//   len (the video's minutes, optional), sittings: [{ id, day, to }] (L1: each time she watched
+//   part of it, and the minute she stopped at; kept when she finishes it) }
 // speakers '<id>': { title, first, last, congs: [{ id, role }], role, mine: true }
 //   (her own speakers, and her changes to COGWA's by the same id; hers win)
 // congs '<id>': { city, state, country, mine: true }
@@ -235,9 +237,11 @@ export function earlierEntries(marks) {
     data: { kind: 'earlier', status: 'done', passages: [{ book: m.book, chapters: [...m.chapters] }], done: m.last?.date || '', at: m.last?.at || 0, last: m.last ? { book: m.book, ch: m.last.ch } : null },
   }));
 }
+// Watched or studied (L1): only 'done'. A started sermon or class isn't, until she finishes it.
+export const entryDone = (e) => (e.data || e).status === 'done';
 // Every done entry, hers and Earlier study, newest first.
 export function doneEntries(entries, marks) {
-  return [...entries.filter((e) => e.data.status !== 'planned'), ...earlierEntries(marks)]
+  return [...entries.filter(entryDone), ...earlierEntries(marks)]
     .sort((a, b) => (b.data.done || '').localeCompare(a.data.done || '') || (b.data.at || 0) - (a.data.at || 0));
 }
 
@@ -311,7 +315,7 @@ export const isKept = (e) => !e.earlier && !(e.data.kind === 'own' && e.data.qui
 // Who holds a chapter: { kept: entries she'd be asked about, loose: quick-tap entries, earlier: bool }.
 // v: one verse (B3), or any verse of the chapter when left out.
 export function holders(entries, marks, book, ch, v) {
-  const hit = entries.filter((e) => e.data.status !== 'planned' && covers(e.data.passages, book, ch, v));
+  const hit = entries.filter((e) => entryDone(e) && covers(e.data.passages, book, ch, v));
   return { kept: hit.filter(isKept), loose: hit.filter((e) => !isKept(e)), earlier: (marks?.[book]?.chapters || []).some((c) => ch == null || c === ch) };
 }
 
@@ -329,7 +333,9 @@ export function cleanEntry(f, today) {
   if (!kind) return { error: 'Pick Sermon, FI class or Independent study.' };
   const t = (s) => String(s || '').trim().replace(/\s+/g, ' ');
   const okDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
-  const done = f.status === 'planned' ? null : (f.done || today);
+  const status = f.status === 'planned' || f.status === 'started' ? f.status : 'done';
+  if (kind === 'own' && status === 'started') return { error: 'Pick I studied it or Planned.' };
+  const done = status === 'done' ? (f.done || today) : null;
   if (done && !okDay(done)) return { error: 'Pick the day you watched it.' };
   if (done && done > today) return { error: 'The day you watched it can’t be later than today.' };
   if (f.given && !okDay(f.given)) return { error: 'Pick the day it was given, or leave it empty.' };
@@ -337,7 +343,7 @@ export function cleanEntry(f, today) {
   const sessions = f.sessions === '' || f.sessions == null ? null : Math.round(Number(f.sessions));
   if (kind === 'fi' && session != null && !(session >= 1)) return { error: 'The session is a number, like 3.' };
   const e = {
-    kind, status: f.status === 'planned' ? 'planned' : 'done',
+    kind, status,
     title: kind === 'sermon' ? t(f.title) : '', course: kind === 'fi' ? t(f.course) : '',
     session: kind === 'fi' ? session : null, sessions: kind === 'fi' && sessions >= 1 ? sessions : null,
     topic: kind === 'own' ? t(f.topic) : '',
@@ -348,6 +354,12 @@ export function cleanEntry(f, today) {
   if (f.quick && kind === 'own') e.quick = true;
   if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n, ...(f.fi.v != null ? { v: f.fi.v } : {}), ...(f.fi.kept != null ? { kept: f.fi.kept } : {}) };
   if (f.last) e.last = f.last;
+  // L1: the video's length and where she stopped stay with it, even once it's watched.
+  if (kind !== 'own') {
+    const len = lenOf(f.len);
+    if (len) e.len = len;
+    if (Array.isArray(f.sittings) && f.sittings.length) e.sittings = f.sittings.map((x) => ({ id: x.id, day: x.day, to: x.to }));
+  }
   return { entry: e };
 }
 
@@ -376,13 +388,83 @@ export function moveInPlan(entries, id, dir) {
 // The order that puts one first.
 export const firstOrder = (entries) => { const o = plannedEntries(entries)[0]?.data.order; return typeof o === 'number' ? o - 1 : 1; };
 
+// ---------- Watching part of it (L1) ----------
+// A sermon or FI class she has started: Watched on stays empty until she finishes it, and its
+// chapters don't count as studied until then. Each time she watches more is a sitting
+// { id, day, to } (to: the minute she stopped at); sittings have ids, so a sitting saved on each
+// of two phones keeps both (core/merge.js merges lists of items with ids item by item).
+
+// "27" → 27, "1:05" → 65 (hours and minutes), "27 min" → 27; anything else → null.
+export function minutesOf(text) {
+  const t = String(text ?? '').trim().toLowerCase().replace(/\s*(minutes|minute|mins|min|m)\.?$/, '');
+  let m = /^(\d{1,2}):(\d{1,2})$/.exec(t);
+  if (m) return Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null;
+  m = /^\d{1,3}$/.exec(t);
+  return m ? Number(t) : null;
+}
+// A length in minutes, from a number or the form's hours and minutes; null when empty or 0.
+export function lenOf(x) {
+  if (x && typeof x === 'object') { const h = Number(x.h) || 0, mm = Number(x.m) || 0; x = h * 60 + mm; }
+  const n = Math.round(Number(x));
+  return Number.isFinite(n) && n > 0 && n < 24 * 60 ? n : null;
+}
+// "27 min", "1 hr", "1 hr 1 min".
+export function minsText(n) {
+  const h = Math.floor(n / 60), m = n % 60;
+  return [h ? `${h} hr` : '', m || !h ? `${m} min` : ''].filter(Boolean).join(' ');
+}
+// Her started ones, the one she watched most recently first.
+export function startedEntries(entries) {
+  const key = (e) => lastSitting(e.data)?.day || '';
+  return entries.filter((e) => e.data.status === 'started')
+    .sort((a, b) => key(b).localeCompare(key(a)) || (b.data.at || 0) - (a.data.at || 0));
+}
+// The latest sitting: the latest day, and on that day the furthest.
+export function lastSitting(d) {
+  return [...(d.sittings || [])].sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.to - a.to)[0] || null;
+}
+// How far along she is: { at (the furthest minute she has reached), len, pct } (pct null
+// without a length; rounded, never over 100).
+export function progress(d) {
+  const at = Math.max(0, ...(d.sittings || []).map((x) => Number(x.to) || 0));
+  const len = lenOf(d.len);
+  return { at, len, pct: len ? Math.min(100, Math.round(at / len * 100)) : null };
+}
+// "Started · 45% · stopped at 27 min of 1 hr 1 min" (or without the length: "Started · stopped at 27 min").
+export function progressText(d) {
+  const p = progress(d);
+  if (!d.sittings?.length) return p.len ? `Started · ${minsText(p.len)} long` : 'Started';
+  return ['Started', p.pct != null ? `${p.pct}%` : '', `stopped at ${minsText(p.at)}${p.len ? ` of ${minsText(p.len)}` : ''}`].filter(Boolean).join(' · ');
+}
+// A minute at the end or past it (within a minute) asks Did you finish it?
+export const atEnd = (d, to) => { const len = lenOf(d.len); return !!len && to >= len - 1; };
+// A new sitting (each with its own id); changing one keeps its id; removing one takes it off.
+export const newSittingId = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+export function addSitting(d, day, to, id = newSittingId()) {
+  return { ...d, sittings: [...(d.sittings || []), { id, day, to }] };
+}
+export function changeSitting(d, id, day, to) {
+  return { ...d, sittings: (d.sittings || []).map((x) => (x.id === id ? { id, day, to } : x)) };
+}
+export function removeSitting(d, id) {
+  const sittings = (d.sittings || []).filter((x) => x.id !== id);
+  const out = { ...d, sittings };
+  if (!sittings.length) delete out.sittings;
+  return out;
+}
+// I finished it: watched on that day, with its sittings kept.
+export function finishEntry(d, day) {
+  const { order, ...rest } = d;
+  return { ...rest, status: 'done', done: day };
+}
+
 // ---------- Merging, worked out when drawn, never written (B2 review: no data loss) ----------
 
 // Every verse her done sermons, classes and typed independent study cover: { 'book|ch': Set }.
 function keptVerses(entries) {
   const out = {};
   for (const e of entries) {
-    if (e.data.status === 'planned' || !isKept(e)) continue;
+    if (!entryDone(e) || !isKept(e)) continue;
     for (const p of e.data.passages || []) for (const ch of new Set([...p.chapters, ...(p.parts || []).map((r) => r.ch)])) {
       const set = out[p.book + '|' + ch] || (out[p.book + '|' + ch] = new Set());
       for (const v of versesIn([p], p.book, ch)) set.add(v);
@@ -448,24 +530,27 @@ export function booklet(entries, marks, { what = 'done', from = '', to = '' } = 
   if (from && to && from > to) [from, to] = [to, from];
   const inDays = (d) => (!from || (d.done || '') >= from) && (!to || (d.done || '') <= to);
   const wantDone = what !== 'planned', wantPlan = what !== 'done';
-  const done = wantDone ? entries.filter((e) => e.data.status !== 'planned' && inDays(e.data)) : [];
+  const done = wantDone ? entries.filter((e) => entryDone(e) && inDays(e.data)) : [];
+  // Started (L1): listed with how far along she is, its chapters not shaded until she finishes.
+  const started = wantDone ? startedEntries(entries).filter((e) => inDays({ done: lastSitting(e.data)?.day || '' })) : [];
   const early = wantDone && !from ? marks || {} : {};
   const shown = shownEntries(done, early).filter((e) => e.data.passages?.length || isKept(e))
     .sort((a, b) => (a.data.done || '').localeCompare(b.data.done || '') || (a.data.at || 0) - (b.data.at || 0));
   const plan = wantPlan ? plannedEntries(entries) : [];
   const studiedMap = wantDone ? studied(done, early) : {};
   const plannedMap = wantPlan ? studied(plan.map((e) => ({ ...e, data: { ...e.data, status: 'done' } })), {}) : {};
-  // Under each book: the entries that cover it, oldest first, then her plan in order.
+  // Under each book: the entries that cover it, oldest first, then what she's started, then her plan in order.
+  const rowsAll = () => [...shown.map((e) => ({ e, planned: false })), ...started.map((e) => ({ e, planned: false, started: true })), ...plan.map((e) => ({ e, planned: true }))];
   const books = {};
   for (const [book] of BOOKS) {
-    const rows = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))]
+    const rows = rowsAll()
       .map((r) => ({ ...r, p: (r.e.data.passages || []).find((p) => p.book === book) }))
       .filter((r) => r.p && (r.p.chapters.length || r.p.parts?.length))
-      .map(({ e, planned, p }) => ({ e, planned, text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
+      .map(({ e, planned, started: st, p }) => ({ e, planned, ...(st ? { started: true } : {}), text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
     if (rows.length) books[book] = rows;
   }
   // A sermon or class with no chapters given still prints, in its own short list.
-  const noBook = [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => !(r.e.data.passages || []).length).map((r) => ({ ...r, text: '' }));
+  const noBook = rowsAll().filter((r) => !(r.e.data.passages || []).length).map((r) => ({ ...r, text: '' }));
   // The totals on the cover.
   const heard = shown.filter((e) => e.data.kind === 'sermon' || e.data.kind === 'fi');
   const spKey = (s) => s?.id || speakerName(s);
@@ -477,16 +562,16 @@ export function booklet(entries, marks, { what = 'done', from = '', to = '' } = 
     sermons: shown.filter((e) => e.data.kind === 'sermon').length, classes: shown.filter((e) => e.data.kind === 'fi').length,
     own: shown.filter((e) => e.data.kind === 'own').length,
     speakers: new Set(heard.map((e) => spKey(e.data.speaker)).filter(Boolean)).size, places: places.size,
-    planned: plan.length, plannedChapters: planCh,
+    planned: plan.length, plannedChapters: planCh, started: started.length,
   };
   // The last page: FI classes by class, sessions in order; the speakers she heard, most first.
   const byCourse = new Map();
-  for (const r of [...shown.map((e) => ({ e, planned: false })), ...plan.map((e) => ({ e, planned: true }))].filter((r) => r.e.data.kind === 'fi')) {
+  for (const r of rowsAll().filter((r) => r.e.data.kind === 'fi')) {
     const k = r.e.data.course || 'FI class';
     if (!byCourse.has(k)) byCourse.set(k, []);
     byCourse.get(k).push(r);
   }
-  const classes = [...byCourse].map(([course, rows]) => ({ course, rows: rows.sort((a, b) => (a.e.data.session ?? 1e9) - (b.e.data.session ?? 1e9) || a.planned - b.planned) }))
+  const classes = [...byCourse].map(([course, rows]) => ({ course, rows: rows.sort((a, b) => (a.e.data.session ?? 1e9) - (b.e.data.session ?? 1e9) || a.planned - b.planned || !!a.started - !!b.started) }))
     .sort((a, b) => a.course.localeCompare(b.course));
   const sp = new Map();
   for (const e of heard) {

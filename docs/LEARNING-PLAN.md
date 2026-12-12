@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 12), after Mom tried the sample Esther quiz ("Esther Class 1 knowledge check" on claude.ai). Phase 16 in the roadmap (`PROPOSED-FIXES.md`). It builds on `BIBLE-STUDY-PLAN.md` (B1 to B5, all built). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Nothing here may work only on Mom's phone (rule 1b): Jen's phone can open, take and print everything the same way. Jen's standing rules hold: nothing feels required, nothing nags, no data loss, tiles rather than long pages.
 
-Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0), Q2 (version 0.65.0) and Q3 (version 0.66.0)**; see "Q1 as built", "Q2 as built" and "Q3 as built" after the sessions table. L1 is next: its build plan is "L1 build plan", waiting on Jen's answers.
+Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open question (the list at the end). **Q1 built Dec 12 (version 0.64.0), Q2 (version 0.65.0) Q3 (version 0.66.0) and L1 (version 0.67.0)**; see "Q1 as built", "Q2 as built", "Q3 as built" and "L1 as built" after the sessions table. L2 is next.
 
 ## What she'll be able to do
 
@@ -38,7 +38,7 @@ Jen OK'd the plan on Dec 12, taking Claude's recommendation on each open questio
 
 **The transcripts are never saved** in the repo or the app. They are FI's material, shown only to signed-in students. Only the questions Claude writes are kept, with short Bible quotes and the teacher's main points in plain words.
 
-**The video's length comes free.** A transcript ends with the class's last timestamp (Esther Class 1 ends at [1:00:44]), so Claude adds each class's length to FI's list at the same time. Section 4 then fills in "How long is the video?" for her.
+**The video's length comes free, and always comes with the questions** (Jen, Dec 12: "from now on"). A transcript ends with the class's last timestamp (Esther Class 1 ends at [1:00:44]). Claude writes it as a `Length: 1:00:44` line under the class's heading in `docs/quizzes/<course>.md`, and `tools/build-quiz.mjs` refuses a class without one, so no class gets questions without its length. The tool puts each length (in minutes) in `public/js/quiz/index.js`, and section 4 fills in "How long is the video?" from it. Esther's: 1:00:44, 50:27, 41:41 and 16:08.
 
 **Names.** The questions call the instructor what Mom calls him (Dr. Levy). Claude asks Jen once per instructor if it isn't clear.
 
@@ -381,7 +381,7 @@ As the build plan above, with Jen's six answers, and these choices made while bu
 
 Adding questions for more classes isn't a session of its own: whenever Jen sends transcripts, Claude writes their banks in that session's pull request.
 
-### L1 build plan (Dec 12; waiting on Jen's answers)
+### L1 build plan (Dec 12; Jen: "use your recs", built as 0.67.0)
 
 **What Mom gets:** mark a sermon or FI class **started**, say where she stopped each time she watches more, see how far along she is ("45%"), and pick it up again from **Keep watching** at the top of Bible study. Version 0.67.0. Section 4 above is the spec; this is how it's built, and what Jen is asked first (at the end).
 
@@ -422,13 +422,30 @@ Adding questions for more classes isn't a session of its own: whenever Jen sends
 
 **Not in L1:** review time (L2), every date and Watch it again (L3), and question banks for more classes (whenever Jen sends transcripts).
 
-**Questions for Jen (Claude's recommendation first):**
+**Jen's answers (Dec 12: "use your recs"):** all five recommendations, and Esther's lengths (1:00:44, 50:27, 41:41, 16:08). The lengths live with the questions (`docs/quizzes/`), not in FI's list, so every transcript's length goes in with its questions.
+
+**The questions as asked (Claude's recommendation first):**
 
 1. **Esther's video lengths.** Send the lengths of Esther classes 1 to 3 (on each class's video page, under the player), so they're filled in for her. *(Recommended.)* Or: leave them empty and she types each once.
 2. **The length is optional.** Without it she sees "Started · stopped at 27 min" and no percentage. *(Recommended: nothing feels required.)* Or: ask for it before Save.
 3. **Independent study** keeps I studied it and Planned only, with no Started. *(Recommended: it's a chapter, not a video.)* Or: give it Started too, by chapter.
 4. **The booklet** lists a started one with its percentage and doesn't shade its chapters. *(Recommended.)* Or: leave started ones off the booklet until they're finished.
 5. **More than one started:** only the latest is on Keep watching; the rest are under **Started** on My plan. *(Recommended: one clear next step.)* Or: all of them on Bible study's card.
+
+### L1 as built (Dec 12, version 0.67.0)
+
+As the build plan above, with Jen's five answers, and these choices made while building (tell Claude to change any):
+
+- **The lengths** are in the question files, one `Length:` line per class, and the builder refuses a class without one (so it can't be forgotten). A class without questions yet has no length to fill in; she types it once and it's kept on her entry.
+- **The form:** **I watched it · I've started · Planned** on one line. I've started shows **How long is the video? (optional)** as Hours and Minutes ("Filled in from the class. You can change it." for an Esther class), **Where did you stop? (optional)** and **When?**. Save says "Started: Esther, session 3 of 4. You're 50% through."
+- **Keep watching** replaces Next up at the top of Bible study's card ("Keep watching · Exodus, session 6 of 19 · FI class · Dr. Ralph Levy · 57% · from 27 min") with **Where did I stop?** and **I finished it**; Next up also gets **I'm starting it** beside I watched it, as does a planned one's page. Today's Bible study bar says "Keep watching: Exodus, session 6 of 19 (57%)".
+- **My plan** has a **Started** card at the top with every started one (the first marked Keep watching), each with its two buttons. The My plan tile says "2 planned · 1 started".
+- **Where did I stop?** and **I finished it** open as a card at the top of the page she's on, and close when she does anything else. A minute at the end (or past it) asks "47 min is the end of it. Did you finish it?" with **Yes, I watched it all** and **Not yet** (Not yet keeps the minute she typed).
+- **A started one's page** shows "Started · 57% · stopped at 27 min of 47 min", each time she watched it ("12/02/2026 · to 27 min") with **Change** and **Remove** (Undo), the two buttons, then the length boxes. Its verses say "When you finish it, these count as studied."
+- **A course's page:** "Class 6 Started · 57%" with the two buttons; FI's list says "2 of 19 watched · 1 started"; Plan the whole course leaves started ones out; **Log whole course completed** marks started ones watched, keeping where she stopped.
+- **My study, Sermons and FI classes** list started ones first. **The booklet** lists one as "Started … started 11/30/2026 · 57%", its chapters unshaded, and the cover counts "1 started".
+- **The activity list** still says "Changed the Bible study entry …" for a sitting; it isn't worded per sitting.
+- The prototype's sample has Exodus class 6 started (stopped at 15, then 27 of 47 minutes).
 
 **Order (Jen, Dec 12):** Q1, Q2, Q3, then L1, L2, L3, because Mom has seen the sample and Jen is already sending transcripts.
 

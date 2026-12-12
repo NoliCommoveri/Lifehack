@@ -832,6 +832,42 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="qzDone"]'); await goWork('studyQuizzes'); await check('Quizzes: My quizzes with one on paper');
   await tap('[data-act="qzReview"]'); await tap('[data-act="qzrAll"][data-c="esther"]'); await check('Quizzes: Pick classes with Do it on paper');
   await goWork('settings');
+  // ---- Watching part of it (L1): the app gets the prototype's own Bible study sample (its entries and
+  // Earlier study, read from proto.js), so Bible study, Keep watching, Where did I stop?, My plan,
+  // a course page, a started class's page, I've started on the form and I finished it are compared. ----
+  {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/prototype/proto.js'), 'utf8');
+    const range1 = (n) => Array.from({ length: n }, (_, i) => i + 1); // eslint-disable-line no-unused-vars
+    const recs = [...src.matchAll(/^\s*(\{ id: 'st\d+', data: .*\} \}),\s*$/gm)].map((m) => eval('(' + m[1] + ')'));
+    const marks = eval('(' + /^\s*bibleMarks: (.*),\s*$/m.exec(src)[1] + ')');
+    await app.evaluate(async ({ recs, marks }) => {
+      const store = await import('/js/core/store.js'); const bible = await import('/js/core/bible.js'); const s = await import('/js/screens/study.js'); const ui = await import('/js/screens/ui.js');
+      for (const r of await store.all('study')) await store.remove(r.id);
+      for (const r of recs) await store.put('study', r.data, { id: r.id });
+      for (const [book, m] of Object.entries(marks)) await store.put('bible', m, { id: bible.bookId(book) });
+      await s.loadStudy(); ui.render();
+    }, { recs, marks });
+  }
+  await goWork('bible'); await check('Watching: Bible study, Keep watching', { shot: 'l1-bible' });
+  await goWork('today'); await check('Watching: Today, Keep watching on the Bible study bar', { shot: 'l1-today' });
+  await goWork('bible'); await tap('[data-act="wStop"][data-id="st11"]'); await check('Watching: Where did I stop?', { shot: 'l1-stop' });
+  await fill('[data-wv="at"]', '1:05'); await tap('[data-act="wSave"]'); await check('Watching: past the end, Did you finish it?', { shot: 'l1-end' });
+  await tap('[data-act="wEndNo"]'); await check('Watching: Not yet, still started', { undo: true });
+  await tap('[data-act="wStop"][data-id="st11"]'); await fill('[data-wv="at"]', '33'); await tap('[data-act="wSave"]'); await check('Watching: saved, stopped at 33 min', { undo: true, shot: 'l1-saved' });
+  await goWork('studyPlan'); await check('Watching: My plan with Started', { shot: 'l1-plan' });
+  await tap('[data-act="sOpen"][data-id="st11"]'); await app.waitForTimeout(1200); await check('Watching: a started class\'s page', { shot: 'l1-entry' });
+  await tap('[data-act="wStop"][data-id="st11"][data-sit="w1"]'); await check('Watching: Change a sitting', { shot: 'l1-change' });
+  await tap('[data-act="wClose"]'); await tap('[data-act="sCancel"]');
+  await goWork('studyClasses'); await check('Watching: FI classes with one started');
+  await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await fill('#fiSearch', 'exodus'); await check('Watching: FI\'s list, 1 started');
+  await tap('[data-act="fiCourse"][data-id="exodus"]'); await check('Watching: Exodus\'s page, class 6 started', { shot: 'l1-course' });
+  await goWork('studyList'); await check('Watching: My study, started first');
+  await goWork('bible'); await tap('[data-act="sNew"][data-k="sermon"]'); await app.waitForTimeout(1200); await tap('[data-act="sStatus"][data-v="started"]'); await check('Watching: I\'ve started on the form', { shot: 'l1-form' });
+  await tap('[data-act="sCancel"]');
+  await goWork('studyPrint'); await goWork('studyBooklet'); await check('Watching: the booklet with a started class', { shot: 'l1-booklet' });
+  await goWork('bible'); await tap('[data-act="wFinish"][data-id="st11"]'); await check('Watching: I finished it, When?', { shot: 'l1-finish' });
+  await tap('[data-act="wFinSave"]'); await check('Watching: finished, Next up again', { undo: true, shot: 'l1-finished' });
+  await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });
   await goWork('settings');
