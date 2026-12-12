@@ -4,12 +4,13 @@
 //
 // Tables: 'bible' (Phase 6, one per book: shown as Earlier study, never copied), 'study' (one per
 // entry), 'speakers' and 'congs' (hers, and her changes to COGWA's list by the same id), and
-// 'quiz' (one per knowledge check she starts; Bible study part 2, session Q1).
+// 'quiz' (one per knowledge check she starts; Bible study part 2, session Q1), and 'studyReview'
+// (one per time she reviewed an entry; session L2).
 import * as store from '../core/store.js';
 import * as bible from '../core/bible.js';
 import * as sd from '../core/study.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu } from './ui.js';
-import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
+import { bibleBarHtml as barHtml, bibleHtml as pageHtml, booksHtml, studyListHtml, planHtml, batchHtml, fiListHtml, fiCourseHtml, studyHistoryHtml, studyHistoryTitle, progressHtml, printChoiceHtml, bookletHtml, pickHtml, congFormHtml, speakerFormHtml, speakersHtml, studyAct, studyCx, studyFormHtml, studyInput, studyTapNames, studyEditTaps } from './studyview.js';
 import { quizzesHtml, quizHtml, quizPastHtml, quizPickHtml, quizTitle, quizAct, quizCx, quizInput, quizTapNames, quizEditTaps, quizPrintHtml, quizPrintoutHtml, quizPaperHtml, quizPaperOutHtml, quizPaperOutTitle, quizEnterHtml } from './quizview.js';
 
 export async function loadStudy() {
@@ -19,6 +20,7 @@ export async function loadStudy() {
   st.mySpeakers = Object.fromEntries((await store.all('speakers')).map((r) => [r.id, r.data]));
   st.myCongs = Object.fromEntries((await store.all('congs')).map((r) => [r.id, r.data]));
   st.quizzes = await store.all('quiz');
+  st.reviews = await store.all('studyReview');
 }
 
 // What the shared screens read and change.
@@ -29,12 +31,14 @@ export const studyIo = {
   mySpeakers: () => st.mySpeakers || {},
   myCongs: () => st.myCongs || {},
   quizzes: () => st.quizzes || [],
+  reviews: () => st.reviews || [],
   async save(table, id, data) {
     id = await store.put(table, data, id ? { id } : {});
     if (table === 'study') { const list = (st.study ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
     if (table === 'speakers') (st.mySpeakers ||= {})[id] = data;
     if (table === 'congs') (st.myCongs ||= {})[id] = data;
     if (table === 'quiz') { const list = (st.quizzes ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
+    if (table === 'studyReview') { const list = (st.reviews ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
     return id;
   },
   async remove(table, id) {
@@ -43,6 +47,7 @@ export const studyIo = {
     if (table === 'speakers') delete st.mySpeakers?.[id];
     if (table === 'congs') delete st.myCongs?.[id];
     if (table === 'quiz') st.quizzes = (st.quizzes || []).filter((x) => x.id !== id);
+    if (table === 'studyReview') st.reviews = (st.reviews || []).filter((x) => x.id !== id);
   },
   async saveMark(book, data) { await store.put('bible', data, { id: bible.bookId(book) }); st.bibleMarks[book] = data; },
   go: (screen) => set({ screen, msg: '' }),
@@ -76,6 +81,8 @@ export const section = {
     studyBatch: { tab: 'more', draw: () => draw('Add several', batchHtml(st.batch, studyCx(studyIo)), st.batch?.back || 'bible') },
     studyFi: { tab: 'more', draw: () => draw('FI’s classes', fiListHtml(st.fiv ||= {}, studyCx(studyIo)), { form: 'studyEdit', plan: 'studyPlan' }[st.fiv?.from] || 'studyClasses') },
     studyFiCourse: { tab: 'more', draw: () => draw('FI course', fiCourseHtml(st.fiv ||= {}, studyCx(studyIo)), st.fiv?.back || 'studyFi') },
+    // This class or This sermon: every date (L3).
+    studyHistory: { tab: 'more', draw: () => draw(studyHistoryTitle(st.hv, studyCx(studyIo)), studyHistoryHtml(st.hv, studyCx(studyIo)), st.hv?.back || 'bible') },
     bibleProgress: { tab: 'more', draw: () => draw('Progress', progressHtml(studyCx(studyIo), studyIo.st.sv || {}), 'bible') },
     studyPrint: { tab: 'more', draw: () => draw('Print my study', printChoiceHtml(st.prv ||= {}, studyCx(studyIo)), 'bible') },
     studyBooklet: { tab: 'more', draw: () => draw('My Bible Study', bookletHtml(st.prv ||= {}, studyCx(studyIo)), 'studyPrint') },

@@ -10,10 +10,14 @@
 //   have none and read exactly as before)
 //   quick: true (made by quick taps), last: { book, ch } (the last chapter tapped), at (ms),
 //   len (the video's minutes, optional), sittings: [{ id, day, to }] (L1: each time she watched
-//   part of it, and the minute she stopped at; kept when she finishes it) }
+//   part of it, and the minute she stopped at; kept when she finishes it),
+//   again (L3: Watch it again, the id of the first time she watched it; the old one stays as it was) }
 // speakers '<id>': { title, first, last, congs: [{ id, role }], role, mine: true }
 //   (her own speakers, and her changes to COGWA's by the same id; hers win)
 // congs '<id>': { city, state, country, mine: true }
+// studyReview '<id>' (L2): one per time she reviewed an entry: { entry (its id), title (a copy of
+//   its name, for the activity list), day, mins, did: ['notes', 'bible', 'reread', 'lookup',
+//   'other'], other (her words for Other), note, at }. Never changes the entry it's about.
 //
 // Earlier study is never stored: it is read from the Phase 6 'bible-<book>' records, which
 // stay where they are (no copying, so nothing she marked can be lost or doubled).
@@ -270,8 +274,9 @@ export function studied(entries, marks) {
 // The chapter she studied most recently: the done entry with the latest Watched on (or
 // Studied on), and on the same day the one saved last. A sermon backfilled to March never
 // moves today's next chapter.
+// A second watch of a class or sermon (L3) never moves it (Jen, Dec 12).
 export function lastEntryStudied(entries, marks) {
-  const best = doneEntries(entries, marks).find((e) => e.data.passages?.length);
+  const best = doneEntries(entries, marks).find((e) => e.data.passages?.length && !isRewatch(e, entries));
   if (!best) return null;
   const d = best.data;
   let ch = d.last && covers(d.passages, d.last.book, d.last.ch) ? d.last : null;
@@ -354,6 +359,8 @@ export function cleanEntry(f, today) {
   if (f.quick && kind === 'own') e.quick = true;
   if (kind === 'fi' && f.fi?.course) e.fi = { course: f.fi.course, n: f.fi.n, ...(f.fi.v != null ? { v: f.fi.v } : {}), ...(f.fi.kept != null ? { kept: f.fi.kept } : {}) };
   if (f.last) e.last = f.last;
+  // L3: Watch it again keeps which one it's a second watch of.
+  if (f.again && kind !== 'own') e.again = f.again;
   // L1: the video's length and where she stopped stay with it, even once it's watched.
   if (kind !== 'own') {
     const len = lenOf(f.len);
@@ -458,6 +465,119 @@ export function finishEntry(d, day) {
   return { ...rest, status: 'done', done: day };
 }
 
+// ---------- Review time (L2) ----------
+
+// What she did, in order: the key kept on the record, and its words.
+export const REVIEW_DID = [['notes', 'Went over my notes'], ['bible', 'Wrote in my Bible'], ['reread', 'Reread the verses'], ['lookup', 'Looked up other verses'], ['other', 'Other']];
+// The How long? chips, in minutes; Another time takes hours and minutes.
+export const REVIEW_CHIPS = [15, 30, 45, 60];
+// What can have review time: a sermon, FI class or independent study she typed in (not a day's
+// quick chapter taps), watched, studied or started.
+export const reviewable = (e) => !e.earlier && (e.data.status === 'done' || e.data.status === 'started') && ['sermon', 'fi', 'own'].includes(e.data.kind) && isKept(e);
+// An entry's reviews, oldest first.
+export function reviewsOf(reviews, entryId) {
+  return (reviews || []).filter((r) => r.data.entry === entryId)
+    .sort((a, b) => (a.data.day || '').localeCompare(b.data.day || '') || (a.data.at || 0) - (b.data.at || 0));
+}
+const timesText = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const minsOf = (list) => list.reduce((t, r) => t + (Number(r.data.mins) || 0), 0);
+// "Reviewed 3 times · 1 hr 40 min"; '' with none.
+export const reviewSummary = (list) => (list.length ? `Reviewed ${timesText(list.length)} · ${minsText(minsOf(list))}` : '');
+// "Reviewed 3 times", for rows.
+export const reviewRowText = (list) => (list.length ? `Reviewed ${timesText(list.length)}` : '');
+// "Went over my notes, Wrote in my Bible, Other: made a chart".
+export const reviewDidText = (d) => REVIEW_DID.filter(([k]) => (d.did || []).includes(k)).map(([k, l]) => (k === 'other' && d.other ? d.other : l)).join(', ');
+// Minutes reviewing this month, this year and in all, by the review's day.
+export function reviewTotals(reviews, today) {
+  const out = { month: 0, year: 0, all: 0 };
+  for (const r of reviews || []) {
+    const m = Number(r.data.mins) || 0, day = r.data.day || '';
+    out.all += m;
+    if (day.slice(0, 4) === today.slice(0, 4)) out.year += m;
+    if (day.slice(0, 7) === today.slice(0, 7)) out.month += m;
+  }
+  return out;
+}
+// What did you review? Her last finished or started ones, newest first (by Watched on, or the
+// latest time she watched part of it).
+export function recentToReview(entries, n = 5) {
+  const key = (e) => (e.data.status === 'started' ? lastSitting(e.data)?.day || '' : e.data.done || '');
+  return entries.filter(reviewable).sort((a, b) => key(b).localeCompare(key(a)) || (b.data.at || 0) - (a.data.at || 0)).slice(0, n);
+}
+// The sheet, checked and made into a record: { data } or { msg } in plain words.
+// f: { day, mins ('15' … '60' or 'other'), h, m, did, other, note }.
+export function cleanReview(f, entry, today) {
+  const day = f.day || today;
+  if (day > today) return { msg: 'The day can’t be later than today.' };
+  const mins = f.mins === 'other' ? lenOf({ h: f.h, m: f.m }) : Number(f.mins) || null;
+  if (!mins) return { msg: f.mins === 'other' ? 'Type how long, in hours and minutes.' : 'Pick how long.' };
+  const did = REVIEW_DID.map(([k]) => k).filter((k) => (f.did || []).includes(k));
+  const other = did.includes('other') ? String(f.other || '').trim() : '';
+  return { data: { entry: entry.id, title: entryTitle(entry.data), day, mins, did, other, note: String(f.note || '').trim(), at: Date.now() } };
+}
+// The sheet filled in from a review (Change), or new for today.
+export function reviewForm(r, today) {
+  if (!r) return { day: today, mins: '', h: '', m: '', did: [], other: '', note: '' };
+  const d = r.data, chip = REVIEW_CHIPS.includes(d.mins);
+  return { day: d.day, mins: chip ? String(d.mins) : 'other', h: chip ? '' : String(Math.floor(d.mins / 60)), m: chip ? '' : String(d.mins % 60), did: [...(d.did || [])], other: d.other || '', note: d.note || '' };
+}
+
+// ---------- Every date, and watching again (L3) ----------
+// Worked out from her entries, reviews and quizzes when drawn; nothing new is saved for it.
+
+// Which watches are the same one: an FI class by FI's list (or its title and session); a sermon
+// by the first time she watched it (again), or itself.
+export function watchKey(e) {
+  const d = e.data;
+  if (d.kind === 'fi' && d.fi?.course && d.fi.n != null) return `fi:${d.fi.course}:${d.fi.n}`;
+  if (d.kind === 'fi' && d.course && d.session != null) return `fi:${String(d.course).trim().toLowerCase()}:${d.session}`;
+  return d.again || e.id;
+}
+// The day of a watch: Watched on, or the first time she watched part of it.
+export const watchDay = (d) => d.done || [...(d.sittings || [])].map((x) => x.day).sort()[0] || '';
+const byWatch = (a, b) => (watchDay(a.data) || '9').localeCompare(watchDay(b.data) || '9') || (a.data.at || 0) - (b.data.at || 0);
+// Every watch of the same one, watched or started (not planned), oldest first.
+export function watchesOf(entries, e) {
+  const k = watchKey(e);
+  return entries.filter((x) => !x.earlier && x.data.kind === e.data.kind && (x.data.status === 'done' || x.data.status === 'started') && watchKey(x) === k).sort(byWatch);
+}
+// A second (or later) watch: another watched one of the same class or sermon came first.
+export function isRewatch(e, entries) {
+  if (e.earlier || !entryDone(e) || e.data.kind === 'own') return false;
+  const k = watchKey(e);
+  return entries.some((x) => x !== e && x.id !== e.id && entryDone(x) && x.data.kind === e.data.kind && watchKey(x) === k && byWatch(x, e) < 0);
+}
+// How many different ones she has watched: a class watched twice counts once.
+export const watchedCount = (entries, kind) => new Set(entries.filter((e) => entryDone(e) && e.data.kind === kind).map(watchKey)).size;
+// One row for each: the latest watch of each class or sermon (its row tells all its dates).
+export function oneEach(list) {
+  const seen = new Set();
+  return list.filter((e) => { if (e.earlier || e.data.kind === 'own') return true; const k = watchKey(e); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+// A watch to pick up instead of starting another: a started or planned one of the same.
+export function openWatch(entries, e) {
+  const k = watchKey(e);
+  return entries.find((x) => x.data.kind === e.data.kind && (x.data.status === 'started' || x.data.status === 'planned') && watchKey(x) === k) || null;
+}
+// The dates of a book: every entry that covers it (with its reviews), newest first, and Earlier
+// study (marked before Bible study had dates). { first, last, times, rows: [{ day, e } | { day, r, e } | { earlier }] }
+export function bookHistory(entries, marks, reviews, book) {
+  const ins = entries.filter((e) => entryDone(e) && covers(e.data.passages, book));
+  const rows = [...ins.map((e) => ({ day: e.data.done || '', e })), ...(reviews || []).flatMap((r) => { const e = ins.find((x) => x.id === r.data.entry); return e ? [{ day: r.data.day || '', r, e }] : []; })]
+    .sort((a, b) => b.day.localeCompare(a.day) || (b.r ? 1 : 0) - (a.r ? 1 : 0));
+  const days = rows.map((x) => x.day).filter(Boolean).sort();
+  if (marks?.[book]?.chapters?.length) rows.push({ earlier: true });
+  return { first: days[0] || '', last: days.at(-1) || '', times: days.length, rows };
+}
+// The dates of a chapter, oldest first: each entry with any of its verses, each review of one, and
+// Earlier study. [{ day, e } | { day, r, e } | { earlier }]
+export function chapterHistory(entries, marks, reviews, book, ch) {
+  const ins = entries.filter((e) => entryDone(e) && covers(e.data.passages, book, ch));
+  const rows = [...ins.map((e) => ({ day: e.data.done || '', e })), ...(reviews || []).flatMap((r) => { const e = ins.find((x) => x.id === r.data.entry); return e ? [{ day: r.data.day || '', r, e }] : []; })]
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.r ? 1 : 0) - (b.r ? 1 : 0));
+  return marks?.[book]?.chapters?.includes(ch) ? [{ earlier: true }, ...rows] : rows;
+}
+
 // ---------- Merging, worked out when drawn, never written (B2 review: no data loss) ----------
 
 // Every verse her done sermons, classes and typed independent study cover: { 'book|ch': Set }.
@@ -540,13 +660,13 @@ export function booklet(entries, marks, { what = 'done', from = '', to = '' } = 
   const studiedMap = wantDone ? studied(done, early) : {};
   const plannedMap = wantPlan ? studied(plan.map((e) => ({ ...e, data: { ...e.data, status: 'done' } })), {}) : {};
   // Under each book: the entries that cover it, oldest first, then what she's started, then her plan in order.
-  const rowsAll = () => [...shown.map((e) => ({ e, planned: false })), ...started.map((e) => ({ e, planned: false, started: true })), ...plan.map((e) => ({ e, planned: true }))];
+  const rowsAll = () => [...shown.map((e) => ({ e, planned: false, ...(isRewatch(e, entries) ? { again: true } : {}) })), ...started.map((e) => ({ e, planned: false, started: true })), ...plan.map((e) => ({ e, planned: true }))];
   const books = {};
   for (const [book] of BOOKS) {
     const rows = rowsAll()
       .map((r) => ({ ...r, p: (r.e.data.passages || []).find((p) => p.book === book) }))
       .filter((r) => r.p && (r.p.chapters.length || r.p.parts?.length))
-      .map(({ e, planned, started: st, p }) => ({ e, planned, ...(st ? { started: true } : {}), text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
+      .map(({ e, planned, started: st, again, p }) => ({ e, planned, ...(st ? { started: true } : {}), ...(again ? { again: true } : {}), text: !p.parts?.length && p.chapters.length === chaptersOf(book) && p.chapters.length > 1 ? `${book} 1–${p.chapters.length}` : passagesText([p]) }));
     if (rows.length) books[book] = rows;
   }
   // A sermon or class with no chapters given still prints, in its own short list.
@@ -559,7 +679,7 @@ export function booklet(entries, marks, { what = 'done', from = '', to = '' } = 
   const planCh = Object.entries(plannedMap).reduce((n, [b, m]) => n + m.chapters.filter((c) => !studiedMap[b]?.chapters.includes(c)).length, 0);
   const totals = {
     chapters: doneCh, books: BOOKS.filter(([b, c]) => (studiedMap[b]?.chapters.length || 0) >= c).length,
-    sermons: shown.filter((e) => e.data.kind === 'sermon').length, classes: shown.filter((e) => e.data.kind === 'fi').length,
+    sermons: watchedCount(shown, 'sermon'), classes: watchedCount(shown, 'fi'),
     own: shown.filter((e) => e.data.kind === 'own').length,
     speakers: new Set(heard.map((e) => spKey(e.data.speaker)).filter(Boolean)).size, places: places.size,
     planned: plan.length, plannedChapters: planCh, started: started.length,

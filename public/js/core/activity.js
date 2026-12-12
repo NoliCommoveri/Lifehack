@@ -43,6 +43,7 @@ const WORDS = {
   anniversaries: { thing: 'anniversary', name: (d) => d.what },
   bible: { thing: 'Bible study book', name: (d) => d.book },
   study: { thing: 'Bible study entry', name: (d) => d.title || d.course || d.topic || (d.passages || []).map((p) => p.book).join(', ') },
+  studyReview: { thing: 'review time', name: (d) => d.title || '' },
   quiz: { thing: 'quiz', name: (d) => (d.kind === 'review' ? 'Refresher review' : d.title ? `${d.title}${d.kind === 'course' ? (d.part?.of > 1 ? `, classes ${d.part.from}–${d.part.to}` : ' course quiz') : `, class ${d.classes?.[0]}`}` : '') },
   speakers: { thing: 'speaker', name: (d) => [d.title, d.first, d.last].filter(Boolean).join(' ') },
   congs: { thing: 'congregation', name: (d) => [d.city, d.state || d.country].filter(Boolean).join(', ') },
