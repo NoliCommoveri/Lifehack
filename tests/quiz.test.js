@@ -107,7 +107,7 @@ test('which class an entry is: picked from FI\'s list, or typed with the course 
 test('saving a class as watched offers the check once, on the page she went back to', async () => {
   const io = makeIo();
   io.st.screen = 'studyEdit';
-  io.st.sForm = { ...sv.newForm('fi', T), course: 'Esther', session: '1', fi: { course: 'esther', n: 1 }, passages: [{ book: 'Esther', chapters: [1, 2] }], back: 'studyClasses' };
+  io.st.sForm = { ...sv.newForm('fi', T), status: 'done', course: 'Esther', session: '1', fi: { course: 'esther', n: 1 }, passages: [{ book: 'Esther', chapters: [1, 2] }], back: 'studyClasses' };
   await sv.studyAct('sSave', {}, io);
   assert.equal(io.st.screen, 'studyClasses');
   assert.match(qv.quizOfferHtml(io.st, true), /Watched Esther, class 1\. Would you like a knowledge check\?/);
@@ -340,7 +340,7 @@ test('saving the last class of a course offers both quizzes once; Course quiz st
   const io = makeIo({ study: estherAll(3) });
   io.load = async () => bank;
   io.st.screen = 'studyEdit';
-  io.st.sForm = { ...sv.newForm('fi', T), course: 'Esther', session: '4', fi: { course: 'esther', n: 4 }, passages: [{ book: 'Esther', chapters: [9, 10] }], back: 'studyClasses' };
+  io.st.sForm = { ...sv.newForm('fi', T), status: 'done', course: 'Esther', session: '4', fi: { course: 'esther', n: 4 }, passages: [{ book: 'Esther', chapters: [9, 10] }], back: 'studyClasses' };
   await sv.studyAct('sSave', {}, io);
   const offer = qv.quizOfferHtml(io.st, true);
   assert.match(offer, /Watched Esther, class 4\. That finishes Esther\./);

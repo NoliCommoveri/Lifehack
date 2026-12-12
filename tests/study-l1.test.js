@@ -91,9 +91,25 @@ test('Keep watching comes first on Bible study and Today, with Where did I stop?
   assert.ok(plan.indexOf('Started') < plan.indexOf('session 3'));
 });
 
-test('I\'ve started on the form: the class length filled in from its transcript, where she stopped kept as a sitting', async () => {
+test('Start class on Next up: one tap to Keep watching, its length filled in, one Undo', async () => {
   const io = makeIo({ study: [esther(3, 'planned', { order: 1 })] });
+  const page = sv.bibleHtml(io.st.sv, cx(io));
+  assert.match(page, /Next up[\s\S]*data-act="sStartIt" data-id="e3">Start class</);
+  assert.doesNotMatch(page, /I watched it/);
   await tap(io, 'sStartIt', { id: 'e3' });
+  const d = io.study[0].data;
+  assert.deepEqual([d.status, d.done, d.order, d.len], ['started', null, undefined, 42]); // Esther class 3 is 41:41
+  assert.match(sv.bibleHtml(io.st.sv, cx(io)), /Keep watching/);
+  assert.match(io.undos.at(-1)[0], /Started: Esther, session 3 of 4\./);
+  await io.undos.at(-1)[1]();
+  assert.equal(io.study[0].data.status, 'planned');
+});
+
+test('a class from FI\'s list starts as Start class: its length filled in, where she stopped kept as a sitting', async () => {
+  const io = makeIo();
+  await tap(io, 'fiOpen', { from: 'list' });
+  await tap(io, 'fiCourse', { id: 'esther' });
+  await tap(io, 'fiPick', { n: '3' });
   assert.equal(io.st.screen, 'studyEdit');
   const f = io.st.sForm;
   assert.equal(f.status, 'started');
@@ -103,12 +119,13 @@ test('I\'ve started on the form: the class length filled in from its transcript,
   assert.match(html, /Filled in from the class/);
   assert.match(html, /Where did you stop\?/);
   assert.match(html, /When you finish it, these count as studied/);
+  assert.match(html, /data-act="sSave">Start class<\/button><button class="btn2" data-act="sPlanSave">Save to my plan/);
+  assert.doesNotMatch(html, /I watched it|I’ve started/);
   type(io, 'stopAt', '21');
   await tap(io, 'sSave');
   const d = io.study[0].data;
   assert.equal(d.status, 'started');
   assert.equal(d.done, null);
-  assert.equal(d.order, undefined);
   assert.equal(d.len, 42);
   assert.deepEqual(d.sittings.map((x) => [x.day, x.to]), [[T, 21]]);
   assert.match(io.undos.at(-1)[0], /Started: Esther, session 3 of 4\. You’re 50% through\./);
@@ -117,7 +134,8 @@ test('I\'ve started on the form: the class length filled in from its transcript,
 test('the form: a minute that isn\'t one is asked again; the end asks Did you finish it?', async () => {
   const io = makeIo();
   io.st.sForm = { ...sv.newForm('sermon', T), back: 'bible' };
-  await tap(io, 'sStatus', { v: 'started' });
+  assert.equal(io.st.sForm.status, 'started');
+  assert.match(sv.studyFormHtml(io.st.sForm, cx(io)), />Start sermon<\/button>/);
   type(io, 'lenM', '50');
   type(io, 'stopAt', 'soon');
   await tap(io, 'sSave');

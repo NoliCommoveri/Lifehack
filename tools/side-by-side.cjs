@@ -862,11 +862,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200); await fill('#fiSearch', 'exodus'); await check('Watching: FI\'s list, 1 started');
   await tap('[data-act="fiCourse"][data-id="exodus"]'); await check('Watching: Exodus\'s page, class 6 started', { shot: 'l1-course' });
   await goWork('studyList'); await check('Watching: My study, started first');
-  await goWork('bible'); await tap('[data-act="sNew"][data-k="sermon"]'); await app.waitForTimeout(1200); await tap('[data-act="sStatus"][data-v="started"]'); await check('Watching: I\'ve started on the form', { shot: 'l1-form' });
+  await goWork('bible'); await tap('[data-act="sNew"][data-k="sermon"]'); await app.waitForTimeout(1200); await check('Watching: a new one, Start sermon and Save to my plan', { shot: 'l1-form' });
   await tap('[data-act="sCancel"]');
   await goWork('studyPrint'); await goWork('studyBooklet'); await check('Watching: the booklet with a started class', { shot: 'l1-booklet' });
   await goWork('bible'); await tap('[data-act="wFinish"][data-id="st11"]'); await check('Watching: I finished it, When?', { shot: 'l1-finish' });
   await tap('[data-act="wFinSave"]'); await check('Watching: finished, Next up again', { undo: true, shot: 'l1-finished' });
+  await tap('[data-act="sStartIt"]'); await check('Watching: Start sermon on Next up, now Keep watching', { undo: true, shot: 'l1-started' });
   await goWork('settings');
   // ---- The update she can't skip (Jen, Dec 1): Updating Lifehack… and the popup over every screen. Last: it blocks every tap. ----
   await goWork('updating'); await check('Updating Lifehack…', { shot: 'updating' });

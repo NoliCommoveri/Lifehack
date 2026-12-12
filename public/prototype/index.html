@@ -8748,7 +8748,7 @@ function studyCx(io) {
   const speakers = sd.allSpeakers(io.mySpeakers()), congs = sd.allCongs(io.myCongs());
   const quizzes = io.quizzes ? io.quizzes() : [];
   const cx = { entries, marks, speakers, congs, quizzes, used: sd.usage(entries), studied: sd.studied(entries, marks), today: io.today(), canEdit: io.canEdit(), dayLabel: io.dayLabel };
-  // The quiz offer after saving (Q1), and Where did I stop? or I finished it (L1), both in place at the top.
+  // The quiz offer after saving (Q1), and Where did I stop? or I finished (L1), both in place at the top.
   cx.sheetH = watchSheetH(io.st, cx);
   cx.offerH = quizOfferHtml(io.st, io.canEdit()) + cx.sheetH;
   return cx;
@@ -8774,10 +8774,10 @@ function bibleBarHtml(cx) {
 const entryLineH = (d) => [d.kind === 'sermon' && d.title ? `“${d.title}”` : sd.entryTitle(d), sd.STUDY_KINDS[d.kind], sd.speakerName(d.speaker)].filter(Boolean).join(' · ');
 
 // Next up (B2 review): inside the Log today's study card, in place of its "Last:" line. The
-// words open the entry; I watched it opens Check it and save (B3).
+// words open the entry; Start class (Jen, Dec 12) moves it off her plan to Keep watching.
 function nextUpH(e, cx) {
   return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}" style="padding-top:0"><span class="what"><span class="muted small">Next up</span><div>${escH(entryLineH(e.data))}</div>${e.data.passages?.length ? `<div class="small" style="font-weight:400">${escH(sd.passagesText(e.data.passages))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>
-    ${cx.canEdit ? `<div class="row"><button class="btn2" data-act="sWatch" data-id="${escH(e.id)}">${icon('check', 20)} I watched it</button><button class="btn2" data-act="sStartIt" data-id="${escH(e.id)}">I’m starting it</button></div>` : ''}`;
+    ${cx.canEdit ? `<button class="btn2" data-act="sStartIt" data-id="${escH(e.id)}">${startWord(e.data)}</button>` : ''}`;
 }
 
 // ---------- Watching part of it (L1) ----------
@@ -8786,21 +8786,23 @@ const fiLenOf = (fi) => (fi ? quizIndex().find((c) => c.id === fi.course)?.len?.
 const lenFill = (d) => (d.len || !d.fi ? d : { ...d, len: fiLenOf(d.fi) });
 // "44% · from 27 min", "from 27 min", or nothing yet.
 const fromH = (d) => { const p = sd.progress(d); return [p.pct != null && d.sittings?.length ? `${p.pct}%` : '', d.sittings?.length ? `from ${sd.minsText(p.at)}` : ''].filter(Boolean).join(' · '); };
-const watchBtnsH = (e, cx) => (cx.canEdit ? `<div class="row"><button class="btn2" data-act="wStop" data-id="${escH(e.id)}">Where did I stop?</button><button class="btn2" data-act="wFinish" data-id="${escH(e.id)}">${icon('check', 20)} I finished it</button></div>` : '');
+const watchBtnsH = (e, cx) => (cx.canEdit ? `<div class="row"><button class="btn2" data-act="wStop" data-id="${escH(e.id)}">Where did I stop?</button><button class="btn2" data-act="wFinish" data-id="${escH(e.id)}">${icon('check', 20)} I finished</button></div>` : '');
+// Start class, or Start sermon.
+const startWord = (d) => (d.kind === 'sermon' ? 'Start sermon' : 'Start class');
 // Keep watching: at the top of the Log today's study card, before Next up.
 function keepWatchingH(e, cx) {
   const d = lenFill(e.data), from = fromH(d);
   return `<button class="evrow" data-act="sOpen" data-id="${escH(e.id)}" style="padding-top:0"><span class="what"><span class="muted small">Keep watching</span><div>${escH(entryLineH(d))}</div>${from ? `<div class="small" style="font-weight:400">${escH(from)}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>
     ${watchBtnsH(e, cx)}`;
 }
-// Where did I stop? and I finished it: one card at the top of the page she's on (it closes in
+// Where did I stop? and I finished: one card at the top of the page she's on (it closes in
 // place). io.st.wv: { id, screen, mode: 'stop' | 'finish', sit (a sitting being changed), at, day, msg, endAsk }.
 function watchSheetH(s, cx) {
   const w = s.wv, e = w && w.screen === s.screen && cx.entries.find((x) => x.id === w.id);
   if (!e || !cx.canEdit) return '';
   const title = escH(sd.entryTitle(e.data)), d = lenFill(e.data), p = sd.progress(d);
   const dayBox = (label) => `<label class="stack"><span class="label">${label}</span><input class="input" type="date" data-wv="day" value="${escH(w.day)}" max="${escH(cx.today)}"><span class="muted small">Today, or an earlier day.</span></label>`;
-  if (w.mode === 'finish') return `<section class="card note stack" role="dialog" aria-label="I finished it"><strong>${title}</strong><span>When did you finish it?</span>${dayBox('When?')}
+  if (w.mode === 'finish') return `<section class="card note stack" role="dialog" aria-label="I finished"><strong>${title}</strong><span>When did you finish it?</span>${dayBox('When?')}
     ${w.msg ? `<p class="bad" style="margin:0">${escH(w.msg)}</p>` : ''}<button class="btn main" data-act="wFinSave">${icon('check', 22)} Save as watched</button><button class="btn2" data-act="wClose">Cancel</button></section>`;
   if (w.endAsk) return `<section class="card note stack" role="dialog" aria-label="Did you finish it?"><strong>${title}</strong><span>${escH(sd.minsText(w.endAsk))} is the end of it. Did you finish it?</span>
     <button class="btn main" data-act="wEndYes">${icon('check', 22)} Yes, I watched it all</button><button class="btn2" data-act="wEndNo">Not yet</button></section>`;
@@ -9224,7 +9226,7 @@ async function undoBatch(io, added) {
 // ---------- A sermon, an FI class or her own study ----------
 
 function newForm(kind, today) {
-  return { id: null, kind, status: 'done', title: '', course: '', session: '', sessions: '', topic: '', speaker: null, cong: null, given: '', done: today, passages: [], note: '', lenH: '', lenM: '', stopAt: '', stopDay: today, ui: { congText: '', spText: '', askCong: false, pick: null } };
+  return { id: null, kind, status: kind === 'own' ? 'done' : 'started', title: '', course: '', session: '', sessions: '', topic: '', speaker: null, cong: null, given: '', done: today, passages: [], note: '', lenH: '', lenM: '', stopAt: '', stopDay: today, ui: { congText: '', spText: '', askCong: false, pick: null } };
 }
 function formFromEntry(e) {
   const d = e.data;
@@ -9301,6 +9303,18 @@ function pickHtml(f) {
     <button class="btn main" data-act="sPickDone">Done</button></main>`;
 }
 
+// The form's buttons (Jen, Dec 12: no "I watched it / I've started" side by side). A new sermon
+// or class: Start class, or Save to my plan. A planned one: Start class (straight to Keep
+// watching), or Save to my plan. Add several and her own study keep Save.
+function formButtonsH(f, cx, saved) {
+  const start = startWord(f), planned = f.status === 'planned';
+  if (f.kind === 'own' || f.batch || f.ui.check) return `<button class="btn main" data-act="sSave">${f.ui.check ? 'Save as watched' : planned ? 'Save to my plan' : 'Save'}</button>`;
+  if (!f.id) return planned ? `<button class="btn main" data-act="sSave">Save to my plan</button><button class="btn2" data-act="sStartSave">${start}</button>`
+    : `<button class="btn main" data-act="sSave">${start}</button><button class="btn2" data-act="sPlanSave">Save to my plan</button>`;
+  if (saved?.data.status === 'planned' && cx.canEdit) return `<button class="btn main" data-act="sStartIt" data-id="${escH(f.id)}">${start}</button><button class="btn2" data-act="sSave">Save to my plan</button>`;
+  return `<button class="btn main" data-act="sSave">Save</button>`;
+}
+
 // I've started (L1): how long the video is, and where she stopped (a new one), or the times she
 // has watched it so far (one she started before), each with Change and Remove.
 function startedBoxesH(f, cx, saved, wasStarted) {
@@ -9311,7 +9325,7 @@ function startedBoxesH(f, cx, saved, wasStarted) {
     <span class="muted small">${fromFi ? 'Filled in from the class. You can change it.' : 'With it, you see how far along you are.'}</span></div>`;
   if (!wasStarted) return `${lenH}
     <label class="stack"><span class="label">Where did you stop? <span class="muted small" style="font-weight:400">(optional)</span></span><input class="input" data-sf="stopAt" value="${escH(f.stopAt)}" inputmode="text" autocomplete="off" placeholder="27, or 1:05"><span class="muted small">Minutes, like 27, or 1:05 for an hour and 5 minutes.</span></label>
-    <label class="stack"><span class="label">When?</span><input class="input" type="date" data-sf="stopDay" value="${escH(f.stopDay || cx.today)}" max="${escH(cx.today)}"><span class="muted small">Today, or an earlier day.</span></label>`;
+    <label class="stack"><span class="label">When?</span><input class="input" type="date" data-sf="stopDay" value="${escH(f.stopDay || cx.today)}" max="${escH(cx.today)}"><span class="muted small">Today, or an earlier day. When you finish it, tap I finished on its page.</span></label>`;
   const d = lenFill(saved.data), sits = [...(d.sittings || [])].sort((a, b) => (a.day || '').localeCompare(b.day || '') || a.to - b.to);
   return `<section class="card stack" style="margin:0"><strong>${escH(sd.progressText(d))}</strong>
     ${sits.length ? sits.map((x) => `<div class="stack" style="gap:0.3rem"><span>${escH(mdy(x.day))} · to ${escH(sd.minsText(x.to))}</span>${cx.canEdit ? `<div class="row"><button class="chip" data-act="wStop" data-id="${escH(saved.id)}" data-sit="${escH(x.id)}">Change</button><button class="chip" data-act="wSitDel" data-id="${escH(saved.id)}" data-sit="${escH(x.id)}">Remove</button></div>` : ''}</div>`).join('') : '<span class="muted small">Where you stopped shows here.</span>'}
@@ -9331,7 +9345,7 @@ function studyFormHtml(f, cx, msg = '') {
     ${f.ui.fromAbove ? '<section class="card note stack" style="margin:0"><span>Filled in from the one above. Change anything that’s different.</span><button class="btn2" data-act="bBlankForm">Start blank instead</button></section>' : ''}
     ${f.ui.check ? `<section class="card note stack" style="margin:0"><strong>Check it and save</strong><span>Change anything that’s wrong or missing, then Save as watched.</span>${missing.length ? `<span>${escH(missing.join(' '))} You can add it, or save without it.</span>` : ''}</section>${doneBox}` : ''}
     ${f.kind === 'own' ? '' : `<div class="row seg" role="group" aria-label="What was it?">${kinds.map(([k, l]) => `<button class="chip" data-act="sKind" data-k="${k}" aria-pressed="${f.kind === k}">${l}</button>`).join('')}</div>
-      ${f.ui.check ? '' : `<div class="row seg" role="group" aria-label="Watched, started or planned?" style="flex-wrap:nowrap">${[['done', 'I watched it', !planned && !started], ['started', 'I’ve started', started], ['planned', 'Planned', planned]].map(([v, l, on]) => `<button class="chip" style="min-width:0;padding:0 0.35rem" data-act="sStatus" data-v="${v}" aria-pressed="${on}">${l}</button>`).join('')}</div>`}`}
+`}
     ${f.kind === 'fi' ? (f.fi ? `<section class="card note stack" style="margin:0"><span>Filled in from FI’s list. Check it and change anything that’s wrong or missing.</span>${f.fi.sure === false ? '<strong>Worked out from the class description. Please check the verses.</strong>' : ''}<button class="btn2" data-act="fiOpen" data-from="form">Pick another class</button></section>`
       : `<button class="btn2" data-act="fiOpen" data-from="form">${icon('cap', 22)} Pick from FI’s list</button>`) : ''}
     ${f.kind === 'sermon' ? `<label class="stack"><span class="label">Title (optional)</span><input class="input" data-sf="title" value="${escH(f.title)}" autocomplete="off" placeholder="For example The Book of Ruth"></label>
@@ -9349,8 +9363,7 @@ function studyFormHtml(f, cx, msg = '') {
       : `<button class="evrow" data-act="sMore" aria-expanded="false"><span class="what">${f.kind === 'own' ? 'Add a note' : 'Add a note or the day it was given'}</span><span class="chev" style="transform:rotate(90deg)">${icon('chevron')}</span></button>`}
     ${msg ? `<p class="bad">${escH(msg)}</p>` : ''}
     ${f.ui.endAsk ? `<section class="card note stack" style="margin:0" role="alert"><span>${escH(sd.minsText(f.ui.endAsk))} is the end of it. Did you finish it?</span><button class="btn main" data-act="sEndYes">${icon('check', 22)} Yes, I watched it all</button><button class="btn2" data-act="sEndNo">Not yet</button></section>` : ''}
-    ${planned && f.id && cx.canEdit ? `<button class="btn main" data-act="sCheck">${icon('check', 22)} I watched it</button><button class="btn2" data-act="sStartIt">I’m starting it</button><button class="btn2" data-act="sSave">Save to my plan</button>`
-      : `<button class="btn main" data-act="sSave">${f.ui.check ? 'Save as watched' : planned ? 'Save to my plan' : 'Save'}</button>`}
+    ${formButtonsH(f, cx, saved)}
     ${f.id && f.status === 'done' && saved?.data.status === 'done' && !f.ui.check && f.kind === 'fi' ? classCheckHtml(cx.quizzes, quizClass(cx.entries.find((e) => e.id === f.id)?.data), cx.canEdit) : ''}
     ${f.id && !planned && !f.ui.check && f.kind !== 'own' && cx.canEdit ? '<button class="btn2" data-act="sToPlan">Move back to my plan</button>' : ''}
     ${f.id ? '<button class="btn2" data-act="sRemove">Remove this</button>' : ''}
@@ -9533,9 +9546,9 @@ function finished(io, id, was, data) {
 // Where a form goes back to: the page she opened it from.
 const BACKS = ['studyList', 'studySermons', 'studyClasses', 'bibleBook', 'studySpeaker', 'studyPlan', 'studyFiCourse', 'studyBatch'];
 
-const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
+const studyTapNames = ['bibleTestament', 'bibleBook', 'progPart', 'bibleSection', 'studyMore', 'studyEarlier', 'sPickSec', 'sMore', 'studyCourse', 'bibleCh', 'bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sAskNo', 'sNew', 'sOpen', 'sKind', 'sStatus', 'sPickCong', 'sCongClear', 'sCongNew', 'sPickSp', 'sSpClear', 'sSpNew', 'sWhich', 'sWhichOther', 'sWhichNo', 'sPickOpen', 'sPickT', 'sPickBook', 'sPickCh', 'sPickV', 'sPickChAll', 'sPickChOff', 'sPickWhole', 'sPickDone', 'sPassOpen', 'sPassDel', 'sSave', 'sRemove', 'sCancel', 'spTab', 'spNew', 'spOpen', 'spRole', 'spCongAdd', 'spCongDel', 'spSave', 'spRemove', 'spCancel', 'cgNew', 'cgOpen', 'cgSave', 'cgRemove', 'cgCancel', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiOpen', 'fiT', 'fiCourse', 'fiPick', 'fiPlanAll', 'planGroup', 'listRetry', 'bStart', 'bNext', 'bBlank', 'bBlankForm', 'bOpenAll', 'bDone', 'prWhat', 'prClear', 'fiNext', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wClose', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
 // The taps that change her information (a helper's phone that's only looking can't).
-const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
+const studyEditTaps = ['bibleV', 'bibleChAll', 'bibleChOff', 'bibleBookAll', 'bibleBookClear', 'sAskTake', 'sNew', 'sSave', 'sRemove', 'spNew', 'spSave', 'spRemove', 'cgNew', 'cgSave', 'cgRemove', 'sPlanNew', 'sUp', 'sDown', 'sWatch', 'sCheck', 'sToPlan', 'fiPlanAll', 'bStart', 'bNext', 'bBlank', 'fiUse', 'fiKeep', 'fiLogAll', 'fiLogDays', 'fiLogCancel', 'fiLogSave', 'sStartIt', 'sPlanSave', 'sStartSave', 'sEndYes', 'sEndNo', 'wStop', 'wFinish', 'wSave', 'wEndYes', 'wEndNo', 'wFinSave', 'wSitDel'];
 
 // One tap. d: the button's data-* values. Returns true when it was one of these.
 async function studyAct(act, d, io) {
@@ -9605,12 +9618,20 @@ async function studyAct(act, d, io) {
       Object.assign(s.sForm, { status: 'done', done: io.today() }); s.sForm.ui.check = true; s.sMsg = ''; io.go('studyEdit'); return true;
     }
     case 'sStatus': f.status = ['planned', 'started'].includes(d.v) ? d.v : 'done'; f.ui.endAsk = null; if (f.status === 'done' && !f.done) f.done = io.today(); if (f.status === 'started') startForm(f, io.today()); io.render(); return true;
-    // I'm starting it (L1): on Next up, or a planned one's page: its form, as I've started.
+    // Start class (Jen, Dec 12): on Next up or a planned one's page, one tap moves it off her plan
+    // to Keep watching (its length filled in from the class), with one Undo.
     case 'sStartIt': {
-      if (d.id) { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; }
-      if (!s.sForm) return true;
-      s.sForm.status = 'started'; s.sForm.ui.check = false; startForm(s.sForm, io.today()); s.sMsg = ''; io.go('studyEdit'); return true;
+      const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
+      const was = e.data, { order, ...rest } = was, data = { ...rest, status: 'started', done: null, at: Date.now() };
+      if (!data.len && fiLenOf(data.fi)) data.len = fiLenOf(data.fi);
+      await io.save('study', e.id, data);
+      if (s.screen === 'studyEdit' && s.sForm?.id === e.id) s.sForm = { ...formFromEntry({ id: e.id, data }), back: s.sForm.back };
+      io.render();
+      io.undo(`Started: ${sd.entryTitle(data)}.`, async () => { await io.save('study', e.id, was); io.render(); });
+      return true;
     }
+    // The form's other button: Save to my plan, or Start class on a new one being planned.
+    case 'sPlanSave': case 'sStartSave': if (!f) return true; f.status = act === 'sPlanSave' ? 'planned' : 'started'; if (f.status === 'started') startForm(f, io.today()); return studyAct('sSave', {}, io);
     case 'sEndYes': case 'sEndNo': if (!f) return true; f.ui.endOk = act === 'sEndYes' ? 'yes' : 'no'; f.ui.endAsk = null; return studyAct('sSave', {}, io);
     // Where did I stop? and I finished it (L1).
     case 'wStop': case 'wFinish': {
@@ -9806,9 +9827,10 @@ async function studyAct(act, d, io) {
       const c = fiList.find((x) => x.id === s.fiv.course), k = c?.classes.find((x) => x.n === Number(d.n)); if (!k) return true;
       if (s.fiv.from !== 'form' || !s.sForm) {
         const planned = s.fiv.from === 'plan';
-        s.sForm = { ...newForm('fi', io.today()), status: planned ? 'planned' : 'done', done: planned ? '' : io.today(), back: 'studyFiCourse' };
+        s.sForm = { ...newForm('fi', io.today()), status: planned ? 'planned' : 'started', done: '', back: 'studyFiCourse' };
       }
-      fillFromFi(s.sForm, c, k); s.sMsg = ''; io.go('studyEdit'); return true;
+      fillFromFi(s.sForm, c, k);
+      if (s.sForm.status === 'started') { s.sForm.lenH = ''; s.sForm.lenM = ''; startForm(s.sForm, io.today()); } s.sMsg = ''; io.go('studyEdit'); return true;
     }
     // Plan the whole course (Jen, Nov 30): every class she hasn't watched or planned goes into My
     // plan, in the course's order, each filled in. One Undo takes them all back.
