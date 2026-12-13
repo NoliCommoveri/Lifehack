@@ -12145,7 +12145,7 @@ function cvImportTicked(imp) {
 // Scan when the camera can't open (Jen, Dec 13): what went wrong, in her words, and a button to
 // try again. why: 'blocked', 'nocam', 'busy', 'reader' or 'other' (qr.js scanQr). Same on both.
 const CV_SCAN_CAM = {
-  blocked: (host) => `Lifehack isn’t allowed to use the camera. To allow it, open Chrome, tap ⋮ at the top right, then Settings, Site settings, Camera, and allow ${host}. Then come back and tap Try the camera again.`,
+  blocked: (host) => `Lifehack isn’t allowed to use the camera. To allow it, open Chrome, tap ⋮ at the top right, then Settings, Site settings, Camera, and allow ${host}. If it’s allowed there already, open the phone’s Settings, then Apps, Chrome, Permissions, Camera, and pick Allow only while using the app. Then come back and tap Try the camera again.`,
   nocam: () => 'This phone didn’t show Lifehack a camera. Type the numbers under the barcode below instead.',
   busy: () => 'Another app is using the camera. Close it, then tap Try the camera again.',
   reader: () => 'The barcode reader didn’t load. Check you have signal, then tap Try the camera again.',

@@ -503,6 +503,7 @@ test('Scan: a camera that cannot open says why, with Try the camera again', asyn
   const blocked = cvScanCamHtml('blocked', 'lifehack.immotus.app');
   assert.match(blocked, /isn’t allowed to use the camera/);
   assert.match(blocked, /Site settings, Camera, and allow lifehack\.immotus\.app/);
+  assert.match(blocked, /Apps, Chrome, Permissions, Camera, and pick Allow only while using the app/);
   assert.match(blocked, /Try the camera again/);
   assert.match(cvScanCamHtml('reader', 'x'), /barcode reader didn’t load/);
   assert.doesNotMatch(cvScanCamHtml('nocam', 'x'), /Try the camera again/);
