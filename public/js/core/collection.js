@@ -105,11 +105,13 @@ export function detailLine(d) {
   if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
-// Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
+// Categories (or genres) she's used for this type, for one-tap suggestions: every one, A to Z
+// (Jen, Dec 13: only the 8 most used showed, so a new genre never appeared). "comedy" and
+// "Comedy" are one, with its capital letter if she ever typed one.
 export function pastCategories(items, type) {
   const n = new Map();
-  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) n.set(k, (n.get(k) || 0) + 1);
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) { const was = n.get(k.toLowerCase()); if (!was || (was === was.toLowerCase() && k !== k.toLowerCase())) n.set(k.toLowerCase(), k); }
+  return [...n.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 // Adds or takes off one category in a comma-separated list.
 export function toggleCategory(list, k) {
