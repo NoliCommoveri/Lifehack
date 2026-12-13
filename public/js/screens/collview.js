@@ -193,6 +193,21 @@ export function cvImportTicked(imp) {
 // ---------- Scan: "Is it one you already have?" (Jen, Dec 2) ----------
 // When a scan finds nothing: she can find it by name, and the barcode is saved on the one she picks,
 // so the next scan finds it. `found`: items matching what she typed.
+// Scan when the camera can't open (Jen, Dec 13): what went wrong, in her words, and a button to
+// try again. why: 'blocked', 'nocam', 'busy', 'reader' or 'other' (qr.js scanQr). Same on both.
+export const CV_SCAN_CAM = {
+  blocked: (host) => `Lifehack isn’t allowed to use the camera. To allow it, open Chrome, tap ⋮ at the top right, then Settings, Site settings, Camera, and allow ${host}. Then come back and tap Try the camera again.`,
+  nocam: () => 'This phone didn’t show Lifehack a camera. Type the numbers under the barcode below instead.',
+  busy: () => 'Another app is using the camera. Close it, then tap Try the camera again.',
+  reader: () => 'The barcode reader didn’t load. Check you have signal, then tap Try the camera again.',
+  other: () => 'The camera didn’t open. Tap Try the camera again, or type the numbers under the barcode below.',
+};
+export function cvScanCamHtml(why, host) {
+  if (!why) return '';
+  const say = (CV_SCAN_CAM[why] || CV_SCAN_CAM.other)(host);
+  return `<section class="card stack"><p class="bad" role="alert" style="margin:0">${escV(say)}</p>${why === 'nocam' ? '' : `<button class="btn2" data-act="cScan">${icon('camera', 20)} Try the camera again</button>`}</section>`;
+}
+
 export function cvScanFindHtml(typed, found, canKeep) {
   return `<section class="card stack"><p class="label" style="margin:0">Is it one you already have?</p><span class="muted small">Find it by name, and Lifehack saves this barcode on it, so the next scan finds it.</span>
     <input id="cScanFind" class="input" type="search" placeholder="Type a name" aria-label="Type a name" autocomplete="off" value="${escV(typed || '')}">
