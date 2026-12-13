@@ -495,3 +495,17 @@ test('Lent to them: Lend something asks From My Collection or Something new; bot
   assert.equal(st.screen, 'person');
   assert.match(coll.lentHtml('pA'), /Ticket to Ride[\s\S]*Wonder/);
 });
+
+// Scan when the camera can't open (Jen, Dec 13): said on the screen with Try the camera again.
+test('Scan: a camera that cannot open says why, with Try the camera again', async () => {
+  const { cvScanCamHtml } = await import('../public/js/screens/collview.js');
+  assert.equal(cvScanCamHtml('', 'x'), '');
+  const blocked = cvScanCamHtml('blocked', 'lifehack.immotus.app');
+  assert.match(blocked, /isn’t allowed to use the camera/);
+  assert.match(blocked, /Site settings, Camera, and allow lifehack\.immotus\.app/);
+  assert.match(blocked, /Apps, Chrome, Permissions, Camera, and pick Allow only while using the app/);
+  assert.match(blocked, /Try the camera again/);
+  assert.match(cvScanCamHtml('reader', 'x'), /barcode reader didn’t load/);
+  assert.doesNotMatch(cvScanCamHtml('nocam', 'x'), /Try the camera again/);
+  assert.match(cvScanCamHtml('what', 'x'), /The camera didn’t open/);
+});

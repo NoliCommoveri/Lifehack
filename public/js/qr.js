@@ -34,39 +34,62 @@ export async function barcodeReader(formats) {
     m.setZXingModuleOverrides({ locateFile: (path, prefix) => (path.endsWith('.wasm') ? wasm : prefix + path) });
     return m;
   });
-  return new (await carried).BarcodeDetector({ formats });
+  // A failed load (no signal) is tried again on the next tap, not remembered.
+  // The reader is loaded now, so a failure shows here and not as a camera that never reads.
+  const m = await carried.catch((e) => { carried = null; throw e; });
+  const d = new m.BarcodeDetector({ formats });
+  try { await m.prepareZXingModule({ fireImmediately: true }); } catch (e) { try { m.purgeZXingModule(); } catch { /* nothing loaded */ } throw e; }
+  return d;
 }
 
-// Opens the back camera full screen until a QR code is seen. Resolves with its text,
-// or null if she taps Cancel.
+// Opens the back camera full screen until a code is seen. Resolves with its text, or null if
+// she taps Cancel. The camera opens first, straight away; the reader (up to 1 MB the first time,
+// on a phone without Chrome's own) loads while she points it (Jen, Dec 13: on her Samsung, Scan
+// showed nothing at all). If it can't, it throws an Error whose .why says what went wrong:
+// 'blocked' (camera not allowed), 'nocam', 'busy' (another app has it), 'reader' or 'other'.
 export async function scanQr(prompt = 'Point the camera at the QR code.', formats = ['qr_code']) {
-  const detector = await barcodeReader(formats);
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  const fail = (why, e) => Object.assign(new Error(e?.message || why), { why });
+  if (!navigator.mediaDevices?.getUserMedia) throw fail('nocam');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (e) {
+    const n = e?.name || '';
+    throw fail(n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'nocam' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'other', e);
+  }
   const box = document.createElement('div');
   box.className = 'scanner';
-  box.innerHTML = `<video playsinline muted></video><p>${prompt}</p><button class="btn2">Cancel</button>`;
+  box.innerHTML = `<video playsinline muted autoplay></video><p>Getting the camera ready…</p><button class="btn2">Cancel</button>`;
   document.body.appendChild(box);
   const video = box.querySelector('video');
   video.srcObject = stream;
-  await video.play().catch(() => {});
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = (v) => {
-      if (done) return;
-      done = true;
-      stream.getTracks().forEach((t) => t.stop());
-      box.remove();
-      resolve(v);
-    };
-    box.querySelector('button').addEventListener('click', () => finish(null));
-    const look = async () => {
-      if (done) return;
-      try {
-        const found = await detector.detect(video);
-        if (found.length) return finish(found[0].rawValue);
-      } catch { /* the camera may not be ready yet */ }
-      setTimeout(look, 250);
-    };
-    look();
-  });
+  video.play().catch(() => {});
+  let done = false, resolveIt;
+  const result = new Promise((r) => { resolveIt = r; });
+  const finish = (v) => {
+    if (done) return;
+    done = true;
+    stream.getTracks().forEach((t) => t.stop());
+    box.remove();
+    resolveIt(v);
+  };
+  box.querySelector('button').addEventListener('click', () => finish(null));
+  let detector;
+  try { detector = await barcodeReader(formats); } catch (e) {
+    if (done) return result;
+    finish(null);
+    throw fail('reader', e);
+  }
+  if (done) return result;
+  box.querySelector('p').textContent = prompt;
+  const look = async () => {
+    if (done) return;
+    try {
+      const found = await detector.detect(video);
+      if (found.length) return finish(found[0].rawValue);
+    } catch { /* the camera may not be ready yet */ }
+    setTimeout(look, 250);
+  };
+  look();
+  return result;
 }

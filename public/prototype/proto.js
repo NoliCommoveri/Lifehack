@@ -3603,11 +3603,12 @@ S.collScan = () => {
   const out = cvScanOutHtml(s, { haveHtml: have, canEdit: true, coverSrc: s.looked?.cover || '' });
   const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, cScanFound(), true) : '';
   return shell('Scan', 'camera', `<main class="screen">
+    ${cvScanCamHtml(s.cam, 'lifehack.immotus.app')}
     ${out}
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button></div></section>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button><button class="chip" data-act="cScanCam" data-v="blocked">Camera not allowed</button><button class="chip" data-act="cScanCam" data-v="reader">Reader didn’t load, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
@@ -3786,6 +3787,7 @@ function collAct(act, d) {
     case 'cLookNow': { keep(); const b = SAMPLE_BOOKS[st.cDraft.isbn]; if (!b) { toast('Neither book site knows that number. Type the name yourself.'); return true; } applyLooked(st.cDraft, { ...b, type: 'book' }); if (!st.cDraft.photos.box) { st.cDraft.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: b.cover }; st.cDraft.preview ||= b.cover; } toast(`Found it: ${b.title}.`); render(); return true; }
     case 'cScan': st.cScan = { typed: '', status: '' }; go('collScan'); toast('In the app the camera opens here and reads the barcode. Try a sample below.'); return true;
     case 'cScanTry': cCheckCode(d.v, !!d.off); return true;
+    case 'cScanCam': st.cScan = { typed: '', status: '', cam: d.v }; render(); return true;
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };

@@ -18,7 +18,7 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvShowInHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanCamHtml, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvShowInHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
@@ -315,6 +315,7 @@ export function scanHtml() {
   const out = cvScanOutHtml(s, { haveHtml: have, canEdit: canEdit(), coverSrc: s.cover ? `data:image/jpeg;base64,${s.cover}` : '' });
   const findIt = ['book', 'found', 'none', 'toy', 'offline'].includes(s.status) ? cvScanFindHtml(st.cScanFind, scanFound(), canEdit()) : '';
   return `<main class="screen">
+    ${cvScanCamHtml(s.cam, globalThis.location?.host || 'lifehack.immotus.app')}
     ${out}
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScanAgain">${icon('camera', 20)} Scan another</button>` : ''}
@@ -719,11 +720,11 @@ export async function collAction(act, b) {
     }
     case 'cScan': {
       st.cScan = { typed: '', status: '', error: '' }; set({ screen: 'collScan', msg: '' });
-      if (await canScanBarcodes()) {
-        let raw = null;
-        try { raw = await scanQr('Point the camera at the barcode on the back.', BARCODES); } catch { /* camera refused: the typing box is there */ }
-        if (raw) await checkCode(raw);
-      }
+      if (!(await canScanBarcodes())) { st.cScan.cam = 'nocam'; render(); return true; }
+      // Anything that stops the camera is said on the screen, never swallowed (Jen, Dec 13).
+      let raw = null;
+      try { raw = await scanQr('Point the camera at the barcode on the back.', BARCODES); } catch (e) { st.cScan = { ...st.cScan, cam: e?.why || 'other' }; render(); return true; }
+      if (raw) await checkCode(raw);
       return true;
     }
     case 'cScanType': {
