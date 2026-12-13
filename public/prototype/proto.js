@@ -1595,11 +1595,11 @@ S.places = () => {
   </main>`, 'money');
 };
 // The big number on an account's page is what's left after her checks, with how it got there
-// underneath (Jen, Dec 1): posted, after pending charges, after checks.
+// underneath (Jen, Dec 1): posted, after pending (charges and deposits, Jen, Dec 13), after checks.
 function placeBigP(a) {
   const owe = ckOn(a.id), posted = a.posted ?? a.bal, line = (k, v) => `<div class="muted small">${k}: ${usd2(v)}</div>`;
   return `<section class="card stack" style="text-align:center"><p class="label" style="margin:0">${owe >= 0.01 ? 'To spend' : 'In it now'} · checked ${esc(shortDate(TODAY))}, ${st.bankChecked ? 'just now' : BANK_TIME}</p><div class="amount money">${usd2(toSpend(a.bal, owe))}</div>
-      ${line('Currently posted', posted)}${Math.abs(posted - a.bal) >= 0.01 ? line('After pending charges', a.bal) : ''}${owe >= 0.01 ? line('After checks', toSpend(a.bal, owe)) : ''}</section>`;
+      ${line('Currently posted', posted)}${Math.abs(posted - a.bal) >= 0.01 ? line('After pending', a.bal) : ''}${owe >= 0.01 ? line('After checks', toSpend(a.bal, owe)) : ''}</section>`;
 }
 // One bank account in My money places: what's in it, what it's for, the bills that come out of it.
 S.placeBank = () => {

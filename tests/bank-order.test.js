@@ -26,7 +26,7 @@ test('banks: paycheck accounts in pay order, then the tithe account, then the re
   const v = bank.viewOf(SNAP, LINKS, { deposits: DEPS });
   assert.deepEqual(v.top.map((x) => x.a.id), ['bil', 'chk', 't2', 'misc']);
   assert.deepEqual(v.groups.map((g) => [g.name, g.list.map((x) => x.a.id), g.total]), [['Savings', ['sv2', 'sv1'], 660], ['Not in use', ['old'], 0]]);
-  assert.equal(v.inBank, 900 + 300 + 0 + 50 + 610 + 410 + 5); // labels still count
+  assert.equal(v.inBank, 900 + 300 + 0 + 50 + 610 + 410 + 120 + 5); // labels still count; the tithe account's pending $120 counts (Jen, Dec 13)
   assert.equal(v.tithe.a.id, 't2');
   assert.deepEqual(v.unmatched, []);
 });
@@ -36,7 +36,7 @@ test('Retirement accounts are left out of In the bank and added up on their own 
   const v = bank.viewOf(SNAP, { ...LINKS, sv1: { to: 'bank', group: 'Retirement' } }, { deposits: DEPS });
   const rt = v.groups.find((g) => g.name === 'Retirement').total;
   assert.ok(rt > 0); assert.equal(v.retirement, rt);
-  assert.equal(v.inBank, 900 + 300 + 0 + 50 + 610 + 410 + 5 - v.retirement);
+  assert.equal(v.inBank, 900 + 300 + 0 + 50 + 610 + 410 + 120 + 5 - v.retirement);
   assert.ok(v.groups.some((g) => g.name === 'Retirement'), 'still listed, under its label');
 });
 
@@ -88,17 +88,22 @@ test('second tithe: one deposit for two paychecks marks both', () => {
   assert.deepEqual(bank.titheMoveHints(SNAP, { ...LINKS, t2: { to: 'bank' } }, owed, { tz: 'America/New_York', today: '2026-12-04' }), {});
 });
 
-test('balances count pending charges, like her bank app (Jen, Nov 29: $843.28 posted, $719.98 available)', () => {
+test('balances count pending charges and deposits, like her bank app (Jen, Nov 29: $843.28 posted, $719.98 available)', () => {
   const tx = [{ id: 'w', amount: -92.19, pending: true }, { id: 'a', amount: -31.11, pending: true }, { id: 'd', amount: 400, pending: true }, { id: 'p', amount: -125, pending: false }];
-  // Posted less pending, always (Jen, Dec 1): the bank's available balance isn't used, even when it still has the pending charges in it.
-  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: 843.28, tx }, 'bank'), { now: 719.98, posted: 843.28, pending: -123.3 });
-  // No available balance: pending charges come off; a pending deposit isn't counted yet.
-  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: null, tx }, 'bank'), { now: 719.98, posted: 843.28, pending: -123.3 });
+  // Posted plus everything pending (Jen, Dec 1; Dec 13: pending deposits count too, her bank makes them available):
+  // the bank's available balance isn't used, even when it still has the pending charges in it.
+  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: 843.28, tx }, 'bank'), { now: 1119.98, posted: 843.28, pending: 276.7 });
+  // No available balance: the same.
+  assert.deepEqual(bank.balanceParts({ balance: 843.28, available: null, tx }, 'bank'), { now: 1119.98, posted: 843.28, pending: 276.7 });
+  // Only pending charges: they come off.
+  assert.deepEqual(bank.balanceParts({ balance: 843.28, tx: tx.filter((t) => t.id !== 'd') }, 'bank'), { now: 719.98, posted: 843.28, pending: -123.3 });
   // A card: pending charges add to what she owes (available is credit left, not used).
   assert.equal(bank.shownBalance({ balance: -500, available: 4500, tx: [{ amount: -40, pending: true }] }, 'card'), 540);
+  // A pending payment on a card takes off what she owes.
+  assert.equal(bank.shownBalance({ balance: -500, tx: [{ amount: -40, pending: true }, { amount: 100, pending: true }] }, 'card'), 440);
   const snap = { v: 1, fetchedAt: Date.now(), errors: [], accounts: [{ id: 'wf', name: 'Everyday Checking (7791)', org: 'Wells Fargo', conn: 'C', balance: 843.28, available: 843.28, balanceDate: Date.now(), tx }] };
   const v = bank.viewOf(snap, { wf: { to: 'bank' } });
-  assert.equal(v.inBank, 719.98);
+  assert.equal(v.inBank, 1119.98);
   assert.equal(v.banks[0].posted, 843.28);
-  assert.equal(v.banks[0].pendingAmt, 123.3);
+  assert.equal(v.banks[0].pendingAmt, 276.7);
 });
