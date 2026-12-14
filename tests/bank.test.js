@@ -38,7 +38,7 @@ test('cards show what she owes; hidden accounts leave the totals; new ones are a
   // The account her paycheck goes into shows the bank's own name, not the one she typed (Jen, Nov 29).
   assert.deepEqual(v.banks.map((x) => x.label), ['Wells Fargo Everyday Checking ••1234', 'Chime Checking']);
   assert.deepEqual(v.cards.map((x) => [x.label, x.balance]), [['Discover it Card ••4417', 1210.4]]);
-  assert.equal(v.inBank, 1530.3);
+  assert.equal(v.inBank, 1930.3);
   assert.equal(v.owed, 1210.4);
   assert.deepEqual(v.hidden.map((x) => x.a.id), ['A-sav']);
   assert.deepEqual(v.unmatched.map((x) => x.a.id), ['A-ch', 'A-dc']);

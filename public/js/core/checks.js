@@ -11,7 +11,7 @@
 // have no account yet (`acct: ''`) when it was saved on a helper's phone, or before her banks are
 // connected; Balances then shows it under "Checks with no account" with Pick the account.
 //
-// The bank's balance already takes pending charges off. So a check is taken out as soon as the
+// The bank's balance already takes pending charges off (and adds pending deposits). So a check is taken out as soon as the
 // bank shows its charge, pending or posted; otherwise it would come off twice.
 // Charges come in as accounts: [{ id, tx: [{ id, amount, desc, pending, day }] }], money out
 // negative (SimpleFIN's signs), `day` in her time zone.

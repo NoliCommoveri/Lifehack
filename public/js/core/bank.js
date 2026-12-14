@@ -134,15 +134,16 @@ export function accountForDeposit(snap, links, depId) {
   const e = Object.entries(links || {}).find(([, l]) => l.to === 'dep:' + depId && !l.hidden);
   return e && snap ? snap.accounts.find((a) => a.id === e[0]) || null : null;
 }
-// What she can count on now: the posted balance less every pending charge (Jen, Dec 1: "posted
-// minus pending, not just posted", everywhere a balance shows). SimpleFIN's "balance" is the
-// posted balance; pending charges aren't in it. The bank's own "available-balance" isn't used: some
-// banks send it with pending charges still in it, or with overdraft room added. Pending money
-// coming in isn't added, as banks don't let her spend it until it posts. On a card, pending charges
-// add to what she owes. Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
+// What she can count on now: the posted balance plus everything pending, money out and money in
+// (Jen, Dec 1: "posted minus pending, not just posted"; Jen, Dec 13: pending deposits count too,
+// as her bank makes that money available to her). SimpleFIN's "balance" is the posted balance;
+// pending items aren't in it. The bank's own "available-balance" isn't used: some banks send it
+// with pending charges still in it, or with overdraft room added. On a card, pending charges add
+// to what she owes and a pending payment or refund takes off it. Returns { now, posted, pending }
+// in SimpleFIN's signs (money in positive); pending is the net of all pending items.
 export function balanceParts(acct) {
   const r = (v) => Math.round(v * 100) / 100;
-  const pending = r((acct.tx || []).filter((t) => t.pending && t.amount < 0).reduce((s, t) => s + t.amount, 0));
+  const pending = r((acct.tx || []).filter((t) => t.pending).reduce((s, t) => s + t.amount, 0));
   return { now: r(acct.balance + pending), posted: acct.balance, pending };
 }
 // A card's balance is shown as what she owes (positive); a bank's as it is.

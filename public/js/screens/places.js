@@ -106,7 +106,7 @@ export function placeBankHtml() {
   const d = depOfRow(x), owe = checks.pendingTotal(st.checks || [], x.a.id), line = (k, v) => `<div class="muted small">${k}: ${esc(usd2(v))}</div>`;
   return `<main class="screen">
     <section class="card stack" style="text-align:center"><p class="label" style="margin:0">${owe >= 0.01 ? 'To spend' : 'In it now'} · checked ${esc(when(st.bankSnap.fetchedAt))}</p><div class="amount money">${esc(usd2(checks.toSpend(x.balance, owe)))}</div>
-      ${line('Currently posted', x.posted)}${x.pendingAmt >= 0.01 ? line('After pending charges', x.balance) : ''}${owe >= 0.01 ? line('After checks', checks.toSpend(x.balance, owe)) : ''}</section>
+      ${line('Currently posted', x.posted)}${x.pendingAmt >= 0.01 ? line('After pending', x.balance) : ''}${owe >= 0.01 ? line('After checks', checks.toSpend(x.balance, owe)) : ''}</section>
     <section class="card stack"><p class="label" style="margin:0">What it's for</p>${canEdit() ? kindHtml(x) : bankPills(x) || '<span class="muted">Not set</span>'}
       <p class="muted small" style="margin:0">Balances and your pay schedule show the same answer.</p></section>
     ${d ? billRows(d.id, 'placeBank') : ''}

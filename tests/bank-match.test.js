@@ -37,12 +37,12 @@ test('the Worker asks for 30 days and keeps every pending charge, then the newes
   assert.equal(kept.filter((t) => !t.pending).length, worker.TX_KEEP);
 });
 
-test('a balance is posted less pending, whatever the bank sends as available', () => {
+test('a balance is posted plus everything pending, money out and in, whatever the bank sends as available (Jen, Dec 13)', () => {
   const a = { id: 'wf', name: 'Checking', conn: 'c', org: '', balance: 1000, available: 1000, balanceDate: Date.now(), tx: [tx('p', -120, 'X', '2026-12-01', { pending: true }), tx('q', 50, 'REFUND', '2026-12-01', { pending: true })] };
   const v = bank.viewOf({ accounts: [a] }, { wf: { to: 'bank' } });
-  assert.equal(v.banks[0].balance, 880);
+  assert.equal(v.banks[0].balance, 930);
   assert.equal(v.banks[0].posted, 1000);
-  assert.equal(v.banks[0].pendingAmt, 120);
+  assert.equal(v.banks[0].pendingAmt, 70);
 });
 
 test('her bank charges to pick from: money out of bank accounts, newest first, not ones already used', () => {
@@ -145,11 +145,11 @@ test('My money places: the big number is after checks, with posted, after pendin
   st.placeId = 'chk';
   const h = placesS.placeBankHtml();
   assert.match(h, /In it now[\s\S]*\$800\.00<\/div>/);
-  assert.match(h, /Currently posted: \$900\.00<\/div><div class="muted small">After pending charges: \$800\.00/);
+  assert.match(h, /Currently posted: \$900\.00<\/div><div class="muted small">After pending: \$800\.00/);
   assert.doesNotMatch(h, /After checks/);
   st.checks = [{ id: 'k1', data: { acct: 'chk', amount: 150, to: 'Church', checkNo: '1042', written: D, note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [], from: null } }];
   const h2 = placesS.placeBankHtml();
-  assert.match(h2, /To spend[\s\S]*\$650\.00<\/div>[\s\S]*Currently posted: \$900\.00[\s\S]*After pending charges: \$800\.00[\s\S]*After checks: \$650\.00/);
+  assert.match(h2, /To spend[\s\S]*\$650\.00<\/div>[\s\S]*Currently posted: \$900\.00[\s\S]*After pending: \$800\.00[\s\S]*After checks: \$650\.00/);
   st.checks = [];
 });
 

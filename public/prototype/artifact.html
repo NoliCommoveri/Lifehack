@@ -749,7 +749,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.69.1';
+const APP_VERSION = '0.69.2';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5174,7 +5174,7 @@ const withAmounts = (envs = [], moves = []) => envs.map((r) => ({ id: r.id, name
 // have no account yet (`acct: ''`) when it was saved on a helper's phone, or before her banks are
 // connected; Balances then shows it under "Checks with no account" with Pick the account.
 //
-// The bank's balance already takes pending charges off. So a check is taken out as soon as the
+// The bank's balance already takes pending charges off (and adds pending deposits). So a check is taken out as soon as the
 // bank shows its charge, pending or posted; otherwise it would come off twice.
 // Charges come in as accounts: [{ id, tx: [{ id, amount, desc, pending, day }] }], money out
 // negative (SimpleFIN's signs), `day` in her time zone.
@@ -15391,15 +15391,16 @@ const bankCore = (() => {
     const e = Object.entries(links || {}).find(([, l]) => l.to === 'dep:' + depId && !l.hidden);
     return e && snap ? snap.accounts.find((a) => a.id === e[0]) || null : null;
   }
-  // What she can count on now: the posted balance less every pending charge (Jen, Dec 1: "posted
-  // minus pending, not just posted", everywhere a balance shows). SimpleFIN's "balance" is the
-  // posted balance; pending charges aren't in it. The bank's own "available-balance" isn't used: some
-  // banks send it with pending charges still in it, or with overdraft room added. Pending money
-  // coming in isn't added, as banks don't let her spend it until it posts. On a card, pending charges
-  // add to what she owes. Returns { now, posted, pending } in SimpleFIN's signs (money in positive).
+  // What she can count on now: the posted balance plus everything pending, money out and money in
+  // (Jen, Dec 1: "posted minus pending, not just posted"; Jen, Dec 13: pending deposits count too,
+  // as her bank makes that money available to her). SimpleFIN's "balance" is the posted balance;
+  // pending items aren't in it. The bank's own "available-balance" isn't used: some banks send it
+  // with pending charges still in it, or with overdraft room added. On a card, pending charges add
+  // to what she owes and a pending payment or refund takes off it. Returns { now, posted, pending }
+  // in SimpleFIN's signs (money in positive); pending is the net of all pending items.
   function balanceParts(acct) {
     const r = (v) => Math.round(v * 100) / 100;
-    const pending = r((acct.tx || []).filter((t) => t.pending && t.amount < 0).reduce((s, t) => s + t.amount, 0));
+    const pending = r((acct.tx || []).filter((t) => t.pending).reduce((s, t) => s + t.amount, 0));
     return { now: r(acct.balance + pending), posted: acct.balance, pending };
   }
   // A card's balance is shown as what she owes (positive); a bank's as it is.
@@ -17363,11 +17364,11 @@ S.places = () => {
   </main>`, 'money');
 };
 // The big number on an account's page is what's left after her checks, with how it got there
-// underneath (Jen, Dec 1): posted, after pending charges, after checks.
+// underneath (Jen, Dec 1): posted, after pending (charges and deposits, Jen, Dec 13), after checks.
 function placeBigP(a) {
   const owe = ckOn(a.id), posted = a.posted ?? a.bal, line = (k, v) => `<div class="muted small">${k}: ${usd2(v)}</div>`;
   return `<section class="card stack" style="text-align:center"><p class="label" style="margin:0">${owe >= 0.01 ? 'To spend' : 'In it now'} · checked ${esc(shortDate(TODAY))}, ${st.bankChecked ? 'just now' : BANK_TIME}</p><div class="amount money">${usd2(toSpend(a.bal, owe))}</div>
-      ${line('Currently posted', posted)}${Math.abs(posted - a.bal) >= 0.01 ? line('After pending charges', a.bal) : ''}${owe >= 0.01 ? line('After checks', toSpend(a.bal, owe)) : ''}</section>`;
+      ${line('Currently posted', posted)}${Math.abs(posted - a.bal) >= 0.01 ? line('After pending', a.bal) : ''}${owe >= 0.01 ? line('After checks', toSpend(a.bal, owe)) : ''}</section>`;
 }
 // One bank account in My money places: what's in it, what it's for, the bills that come out of it.
 S.placeBank = () => {
