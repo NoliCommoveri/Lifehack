@@ -2338,3 +2338,258 @@ Ref: Genesis 21:11–13
 - Sarah was afraid of Ishmael
 - God was angry with Sarah
 Why: God told him to listen to Sarah: "In Isaac your seed shall be called." Yet He would make a nation of Ishmael too.
+
+## Class 10 · Isaac offered, Sarah's burial, a wife for Isaac, Genesis 22–24
+Length: 1:02:12
+
+### genesis-10-01 · Stage 1
+In Genesis 22:1, what did God do to Abraham, as the New King James Version puts it?
+Ref: Genesis 22:1
+- [x] He tested Abraham
+- He tempted Abraham to sin
+- He punished Abraham
+- He rebuked Abraham
+Why: The old King James had "tempted," but word meanings shift over four centuries. The Hebrew nasa means to test.
+
+### genesis-10-02 · Stage 1 · rep
+Where did God send Abraham to offer Isaac?
+Ref: Genesis 22:2
+- [x] To the land of Moriah
+- To Mount Sinai
+- To Bethel
+- To the plains of Mamre
+Why: Mount Moriah is later the site of Solomon's temple (2 Chronicles 3:1).
+
+### genesis-10-03 · Stage 1
+On which day of the journey did Abraham see the place far off?
+Ref: Genesis 22:4
+- [x] The third day
+- The first day
+- The seventh day
+- The fortieth day
+Why: Two days had passed. On the third day Abraham lifted his eyes and saw the place.
+
+### genesis-10-04 · Stage 1
+What did Isaac carry up the mountain?
+Ref: Genesis 22:6
+- [x] The wood for the burnt offering
+- The knife and the fire
+- A lamb
+- Water for the journey
+Why: Abraham laid the wood on Isaac and took the fire and the knife in his own hand.
+
+### genesis-10-05 · Stage 1
+What did Abraham find caught in a thicket by its horns?
+Ref: Genesis 22:13
+- [x] A ram
+- A lamb
+- A goat
+- A young bull
+Why: He offered the ram as a burnt offering instead of his son.
+
+### genesis-10-06 · Stage 1
+What name did Abraham give the place where the ram was provided?
+Ref: Genesis 22:14
+- [x] The-LORD-Will-Provide
+- The-LORD-Is-Peace
+- The-LORD-Is-My-Banner
+- The-LORD-Sees-Me
+Why: Just as he told Isaac in verse 8: "God will provide for Himself the lamb."
+
+### genesis-10-07 · Stage 1
+How old was Sarah when she died?
+Ref: Genesis 23:1
+- [x] 127
+- 90
+- 100
+- 175
+Why: She died in Kirjath Arba, that is, Hebron, in the land of Canaan.
+
+### genesis-10-08 · Stage 1
+From whom did Abraham buy the cave of Machpelah?
+Ref: Genesis 23:8–10
+- [x] Ephron the Hittite, son of Zohar
+- Abimelech of Gerar
+- Melchizedek of Salem
+- Mamre the Amorite
+Why: Abraham asked the sons of Heth to speak to Ephron for him.
+
+### genesis-10-09 · Stage 1
+How much did Abraham pay for the field and the cave?
+Ref: Genesis 23:15–16
+- [x] Four hundred shekels of silver
+- Seventeen shekels of silver
+- Thirty pieces of silver
+- Nothing; it was a gift
+Why: He weighed out the silver "currency of the merchants" in the hearing of the sons of Heth.
+
+### genesis-10-10 · Stage 2
+Who was Rebekah's father?
+Ref: Genesis 22:23; 24:15
+- [x] Bethuel, son of Nahor and Milcah
+- Laban
+- Nahor, Abraham's brother
+- Terah
+Why: Nahor was Abraham's brother. Bethuel was his son, so Rebekah was one generation down from Isaac.
+
+### genesis-10-11 · Stage 2
+What did Abraham make his servant swear about a wife for Isaac?
+Ref: Genesis 24:3–4
+- [x] Not to take one from the Canaanites, but from Abraham's own family
+- To find the most beautiful woman in Canaan
+- To take a daughter of Ephron the Hittite
+- To bring back a wife from Egypt
+Why: The Canaanites would lead him away from God. Abraham sent the servant to his own country and family.
+
+### genesis-10-12 · Stage 2
+What sign did the servant ask God for at the well?
+Ref: Genesis 24:14
+- [x] The woman who gave him a drink would also offer to water his camels
+- The woman would already know Isaac's name
+- She would be wearing a gold nose ring
+- She would be the first woman to come out of the city
+Why: It tested her character, whether she was ready to serve, and it was a sign from God.
+
+### genesis-10-13 · Stage 2
+What gifts did the servant give Rebekah at the well?
+Ref: Genesis 24:22, 47
+- [x] A gold nose ring and two gold bracelets
+- A silver crown and earrings
+- A veil and a robe
+- Ten camels
+Why: Dr. Levy notes that wearing jewelry isn't sin, though it can be overdone.
+
+### genesis-10-14 · Stage 2
+What did the servant refuse to do until he had told his errand?
+Ref: Genesis 24:33
+- [x] Eat
+- Wash his feet
+- Unload the camels
+- Sleep
+Why: He fulfilled his responsibility with a great sense of commitment.
+
+### genesis-10-15 · Stage 2
+When her family asked Rebekah, "Will you go with this man?", what did she say?
+Ref: Genesis 24:58
+- [x] "I will go."
+- "Let me wait ten days."
+- "Let my brother decide."
+- "Only if Isaac comes for me."
+Why: She hadn't met Isaac, but she recognized God's hand in it and followed through in faith.
+
+### genesis-10-16 · Stage 2
+What was Isaac doing when Rebekah first saw him?
+Ref: Genesis 24:63
+- [x] He had gone out to meditate in the field in the evening
+- He was watering his flocks at a well
+- He was offering a sacrifice
+- He was mourning at Sarah's grave
+Why: The meaning of the Hebrew word is uncertain, but Dr. Levy thinks "meditate" is a good translation.
+
+### genesis-10-17 · Stage 2 · rep
+What does Abraham's answer "Here I am" mean, according to Dr. Levy?
+Ref: Genesis 22:1; Isaiah 6:8
+- [x] It shows willingness: "What do You want of me, Lord?"
+- It's simply like answering a roll call
+- It shows he was afraid
+- It means he was hiding
+Why: Isaiah says the same thing in Isaiah 6. It's like raising your hand and asking what God requires.
+
+### genesis-10-18 · Stage 3
+What did Abraham tell his young men before he and Isaac went up the mountain?
+Ref: Genesis 22:5; Hebrews 11:17–19
+- [x] "We will come back to you," because he believed God could raise Isaac from the dead
+- "Wait three days, then go home without us"
+- "I will come back alone"
+- "Go and tell Sarah what happened"
+Why: Hebrews 11 says he concluded that God was able to raise him up, even from the dead.
+
+### genesis-10-19 · Stage 3
+Why does Dr. Levy think Isaac, a grown young man, didn't resist being bound on the altar?
+Ref: Genesis 22:9
+- [x] He had a deep, genuine trust in his father
+- He was too young to understand
+- The servants held him down
+- He had been told everything beforehand
+Why: It hadn't crossed Isaac's mind that his father might be willing to sacrifice him.
+
+### genesis-10-20 · Stage 3
+God said, "Now I know that you fear God." How does Dr. Levy explain that?
+Ref: Genesis 22:12
+- [x] The Bible shows God moving through time with people and wanting a confirmation, without being bound by time
+- God didn't know what Abraham would do
+- It's a copying mistake in the text
+- It was the angel speaking, not God
+Why: We don't handle the Scriptures as Greek philosophers do. God interacts with the people who serve Him.
+
+### genesis-10-21 · Stage 3
+What do witnesses and the mention of trees in the deed of Machpelah show?
+Ref: Genesis 23:17–18
+- [x] The account is culturally authentic, and the sale couldn't be disputed later
+- Abraham didn't trust Ephron
+- The trees were worth more than the cave
+- The Hittites didn't allow foreigners to buy land
+Why: Hittite land contracts we have records of include details about trees, and the sons of Heth witnessed the sale.
+
+### genesis-10-22 · Stage 3 · rep
+Why did Abraham forbid the servant to take Isaac back to Mesopotamia?
+Ref: Genesis 24:5–8
+- [x] God had promised this land to Abraham's descendants, so Isaac must stay in it
+- The road was too dangerous
+- Isaac was too old to travel
+- Laban would have kept him there
+Why: If the woman wouldn't come, the servant was released from the oath. Only Isaac must not go back.
+
+### genesis-10-23 · Stage 3
+The servant asked God to show "kindness" to Abraham. What does the Hebrew word hesed mean?
+Ref: Genesis 24:12
+- [x] Covenant love, covenant loyalty
+- Wealth and success
+- Patience with sinners
+- A beautiful wife
+Why: The servant was asking God to be faithful to the commitment He had made.
+
+### genesis-10-24 · Stage 3
+What did Laban and Bethuel say after hearing the servant's story?
+Ref: Genesis 24:50–51
+- [x] "The thing comes from the LORD"; they recognized God's hand and let Rebekah go
+- They asked for a higher bride price
+- They refused, then changed their minds a year later
+- They asked Isaac to come and live with them
+Why: "We cannot speak to you either bad or good." They saw God was involved in the whole story.
+
+### genesis-10-25 · Stage 4
+Some see a typology in Genesis 22. What do they see in it?
+Ref: Genesis 22:2, 8; Hebrews 11:17
+- [x] Abraham pictures God the Father, and Isaac pictures Jesus Christ
+- Isaac pictures Adam
+- The ram pictures Satan
+- The two young men picture the two witnesses
+Why: Abraham was willing to offer his only son, the son of promise, whom he loved.
+
+### genesis-10-26 · Stage 4 · rep
+How does Genesis 22 show that God doesn't tempt anyone to sin?
+Ref: James 1:13; Judges 2:22; 1 Corinthians 10:13
+- [x] God tests people to show their faithfulness, and He provides a way of escape
+- God tempted Abraham but forgave him afterward
+- The test came from Satan, not God
+- Abraham tempted God by agreeing
+Why: James 1:13 says God tempts no one. God tested Israel the same way with the Canaanites left in the land.
+
+### genesis-10-27 · Stage 4
+Rebekah watered all the camels, which wasn't part of the request. What does that show about her?
+Ref: Genesis 24:18–20
+- [x] Kindness and a willingness to serve, going above and beyond
+- She wanted to impress a rich man
+- Her family made her do it
+- She was a servant girl
+Why: The servant watched her in wonder, waiting to see whether God had made his journey prosper.
+
+### genesis-10-28 · Stage 4
+Abraham called himself "a foreigner and a visitor" among the Hittites. How does Hebrews 11 apply that to us?
+Ref: Genesis 23:4; Hebrews 11:9, 13
+- [x] The faithful confess that they are strangers and pilgrims on the earth, looking ahead to the promises
+- Christians should never own land
+- We should move often from place to place
+- We should avoid our neighbors
+Why: Abraham lived in the promised land as in a foreign country, dwelling in tents with Isaac and Jacob.
