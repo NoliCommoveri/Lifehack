@@ -2466,3 +2466,986 @@ Ref: Deuteronomy 26:18–19; 1 Peter 2:9
 - Every nation equally
 - Only the Jewish nation
 Why: Israel seldom lived up to it, perhaps most under David and early Solomon. Zephaniah 3:20 says Israel will yet be given fame and praise.
+
+## Class 11 · Blessings and curses, Deuteronomy 27–28
+Length: 1:01:33
+
+### deuteronomy-11-01 · Stage 1
+Which are true about where the blessings and curses were spoken?
+Ref: Deuteronomy 27:12–13; Joshua 8
+- [x] The blessings came from Mount Gerizim
+- [x] The curses came from Mount Ebal
+- [x] Shechem lay in the valley between them
+- Both were spoken from Mount Nebo
+Why: Dr. Levy's memory aid: the evil came from Ebal. Gerizim, the shorter and more fertile mountain, gave the blessings.
+
+### deuteronomy-11-02 · Stage 1
+What did Israel set up once they crossed the Jordan?
+Ref: Deuteronomy 27:2–4, 8
+- [x] Large stones whitewashed with lime
+- [x] All the words of this law, written very plainly on them
+- The law carved into the altar itself
+- A golden copy of the tablets
+Why: They were set up on Mount Ebal, perhaps whitewashed to preserve them.
+
+### deuteronomy-11-03 · Stage 1 · rep
+How was the altar on Mount Ebal to be built?
+Ref: Deuteronomy 27:5–6; Exodus 20:25
+- [x] Of whole stones, with no iron tool used on them
+- Of cut stone, squared with iron tools
+- Of bronze
+- Of earth and wood
+Why: Exodus 20:25 says using a tool on the stones profanes the altar.
+
+### deuteronomy-11-04 · Stage 1
+Which tribes stood on Mount Gerizim to bless the people?
+Ref: Deuteronomy 27:12–13
+- [x] Simeon, Levi and Judah
+- [x] Issachar, Joseph and Benjamin
+- Reuben, Gad and Asher
+- Zebulun, Dan and Naphtali
+Why: Six tribes on each mountain. Reuben, Gad, Asher, Zebulun, Dan and Naphtali stood on Ebal to curse.
+
+### deuteronomy-11-05 · Stage 1
+What did all the people answer after each curse?
+Ref: Deuteronomy 27:15–26
+- [x] "Amen!"
+- "Hallelujah!"
+- "Hear, O Israel!"
+- Nothing
+Why: The Levites spoke each curse with a loud voice, and the people agreed to it.
+
+### deuteronomy-11-06 · Stage 1
+How much of Deuteronomy 28 is blessings, and how much is curses?
+Ref: Deuteronomy 28:1–14, 15–68
+- [x] 14 verses of blessings and 54 of curses
+- 54 of blessings and 14 of curses
+- Half and half
+- It's all curses
+Why: Ancient Near Eastern covenant documents commonly gave more space to the curses.
+
+### deuteronomy-11-07 · Stage 1
+Which of these does Deuteronomy 27 put under a curse?
+Ref: Deuteronomy 27:15–25
+- [x] Setting up a carved image in secret
+- [x] Moving a neighbor's landmark
+- [x] Making the blind wander off the road
+- [x] Taking a bribe to slay an innocent person
+- Bringing firstfruits to the priest
+Why: Twelve curses in all. "These cursed practices are eternally cursed."
+
+### deuteronomy-11-08 · Stage 1
+If Israel obeyed, what would the LORD make them?
+Ref: Deuteronomy 28:13
+- [x] The head and not the tail
+- The smallest of the nations
+- A nation with no enemies at all
+- A nation of priests only
+Why: "If you heed the commandments." Dr. Levy calls "if" a big word.
+
+### deuteronomy-11-09 · Stage 2 · rep
+Paul quotes "Cursed is everyone who does not continue in all things... written in the book of the law." Does that make the cursed practices of Deuteronomy 27 allowed now?
+Ref: Deuteronomy 27:26; Galatians 3:10
+- [x] No: Paul is making a point about justification and eternal life; those practices are still sin for us
+- Yes: the curses ended at the cross
+- Yes, for Gentiles only
+- Paul doesn't quote Deuteronomy
+Why: There is no provision for eternal life in the Old Covenant, and the prohibitions are prohibitions whichever covenant you're under.
+
+### deuteronomy-11-10 · Stage 2
+Which are true about the curses of Deuteronomy 28, as Dr. Levy teaches them?
+Ref: Deuteronomy 28:15–68
+- [x] They came on Israel in 722–721 B.C. and on Judah in 586 B.C.
+- [x] They are operational now
+- [x] We don't know exactly how the end-time fulfillment will compare with 586 B.C.
+- They ended with the Old Covenant
+Why: Much physical prophecy is dual. Sin brings a curse; the details of the last days, time will tell.
+
+### deuteronomy-11-11 · Stage 2
+Which covenant are Church members under?
+Ref: Deuteronomy 28:1–2
+- [x] The New Covenant, though the national covenant still affects us
+- The covenant at Sinai only
+- No covenant at all
+- The covenant with Noah only
+Why: If the nation is blessed or cursed, it has an impact on us as well.
+
+### deuteronomy-11-12 · Stage 2
+"You shall not turn aside... to the right or the left." What does Dr. Levy take from that?
+Ref: Deuteronomy 28:14
+- [x] Don't make God's law stricter than it is, and don't dilute it either
+- Always take the stricter view to be safe
+- Keep only the Ten Commandments
+- Follow the majority
+Why: Making the law more demanding doesn't make you more righteous.
+
+### deuteronomy-11-13 · Stage 2
+A student asked why only Miriam got leprosy, though Aaron spoke against Moses too. What does Dr. Levy suggest?
+Ref: Deuteronomy 24:9; Numbers 12:1–10; Numbers 16
+- [x] Miriam is named first, so she may have been the instigator
+- [x] Aaron, the high priest, couldn't have served while leprous
+- [x] Aaron got a kind of poetic justice when Korah rebelled against him and Moses
+- Aaron never spoke against Moses
+Why: Not every question has a certain answer, he says.
+
+### deuteronomy-11-14 · Stage 2
+What does "nor given any of it for the dead" mean in the third-tithe prayer?
+Ref: Deuteronomy 26:14
+- [x] Funeral expenses
+- Offerings to dead ancestors
+- Food for mourners
+- Prayers for the dead
+Why: Rashi, as quoted in the Soncino commentary, mentions a coffin and shrouds.
+
+### deuteronomy-11-15 · Stage 2
+A student asked if a kidnapper who treated his victim well escaped the death penalty. What does Dr. Levy say?
+Ref: Deuteronomy 24:7
+- [x] The Bible doesn't say, so any answer would be guesswork
+- Yes, he went free
+- He paid a fine instead
+- He went to a city of refuge
+Why: Kidnapping seems to be for selling or ransom, and the Bible gives no example or follow-up law.
+
+### deuteronomy-11-16 · Stage 3 · rep
+"The gifts and the calling of God are irrevocable." What does Dr. Levy draw from Romans 11?
+Ref: Romans 11:25–29
+- [x] God still has a purpose for national Israel
+- God has finished with physical Israel
+- Only Gentiles will be saved
+- The patriarchs' covenant was cancelled
+Why: "Concerning the election they are beloved for the sake of the fathers." All Israel will be saved.
+
+### deuteronomy-11-17 · Stage 3
+In which chapter of Joshua was the ceremony on Gerizim and Ebal carried out?
+Ref: Deuteronomy 27:11–13; Joshua 8
+- [x] Joshua 8
+- Joshua 1
+- Joshua 10
+- Joshua 24
+Why: Moses gave the instructions east of the Jordan; it took place after the early conquest.
+
+### deuteronomy-11-18 · Stage 3
+"The LORD will take you back to Egypt in ships." When did that happen to some of the Jews?
+Ref: Deuteronomy 28:68; Jeremiah 43
+- [x] A remnant went down to Egypt at the end of the book of Jeremiah
+- Under Solomon
+- At the Exodus
+- In the time of the judges
+Why: "No one will buy you" — a dreadful end for a people who had been slaves there.
+
+### deuteronomy-11-19 · Stage 3
+How might the nations of Israel be brought down in the last days, according to Dr. Levy?
+Ref: Deuteronomy 28:43–44; Revelation 13:17
+- [x] By being cut out of an economic system, so they can't buy or sell
+- Only by earthquakes
+- By a flood
+- They won't be brought down
+Why: In today's world money talks. Whether there will also be captivity, he can't say for certain.
+
+### deuteronomy-11-20 · Stage 3
+A student asked whether the levirate law applied to a brother who already had a wife and family. What does Dr. Levy say?
+Ref: Deuteronomy 25:5; Genesis 38:8–9; Ruth 4:5–6
+- [x] Yes, it did
+- [x] Onan may already have had a family
+- [x] Ruth's close relative may have refused for fear of ruining his own inheritance
+- No; only single brothers
+Why: "Dwell together" probably means living at the same time, as Rashi put it, not in the same town.
+
+### deuteronomy-11-21 · Stage 3
+A student asked how unpaid elders fit with "the laborer is worthy of his wages." What does Dr. Levy say?
+Ref: 1 Timothy 5:17–18; 1 Corinthians 9:12, 15
+- [x] The Church isn't obliged to pay every elder; Paul himself didn't take pay
+- Every elder must be paid
+- Unpaid elders aren't real elders
+- Only Paul could be paid
+Why: Many fine local elders have careers of their own. A paid ministry is still a good thing.
+
+### deuteronomy-11-22 · Stage 4 · rep
+"Because you did not serve the LORD your God with joy and gladness of heart, for the abundance of everything." What lesson does Dr. Levy draw?
+Ref: Deuteronomy 28:47
+- [x] Serve God with joy now, and thank Him when we have plenty
+- Plenty always leads to sin
+- Joy isn't needed if we obey
+- Give away everything we have
+Why: In a bleak chapter, verse 47 reminds us of something we should do now.
+
+### deuteronomy-11-23 · Stage 4
+"Cursing, confusion and rebuke in all that you set your hand to do." What does Dr. Levy warn us about?
+Ref: Deuteronomy 28:20
+- [x] Never to think there are political solutions to spiritual problems
+- To vote for the right party
+- That plans to fight crime always work
+- To move to the country
+Why: Projects may have partial success, but these are spiritual problems.
+
+### deuteronomy-11-24 · Stage 4
+"The king whom you set over you." What does Dr. Levy say about leaders?
+Ref: Deuteronomy 28:36
+- [x] Nations get the leaders they deserve; leaders and people are cut from the same spiritual cloth
+- All politicians are crooks
+- Leaders aren't responsible for anything
+- Kings are always better than elected leaders
+Why: He believes some politicians are honest people of integrity.
+
+### deuteronomy-11-25 · Stage 4
+What did Dr. Levy pass on about the two mountains and the end time?
+Ref: Deuteronomy 27:12–13
+- [x] A respected man's view that the cursing tribes may be in the end-time beast power and the blessing tribes not, which he calls speculation
+- Church doctrine that Gerizim will be rebuilt
+- That the curses will be read again in Jerusalem
+- That all twelve tribes will join the beast power
+Why: He believes it, but says he isn't setting doctrine. Norway outside the European Union is one hint.
+
+### deuteronomy-11-26 · Stage 4
+Which modern examples of the curses does Dr. Levy point to?
+Ref: Deuteronomy 28:16–27
+- [x] Violent crime in cities like London, Chicago and Dallas
+- [x] Infections that antibiotics can no longer cure
+- [x] Rain out of season, drought and terrible fires
+- Strong armies always winning their wars
+Why: Even powerful nations can't beat guerrilla warfare: "go out one way and flee seven ways."
+
+### deuteronomy-11-27 · Stage 4
+A student was troubled that God would make Israel a model nation. What does Dr. Levy answer?
+Ref: Deuteronomy 28:1, 13
+- [x] Israel isn't teacher's pet; the suffering before it repents will be enormous
+- Israel is better than other nations
+- God has given up on Israel
+- Only Judah will be a model
+Why: A model nation shows what it looks like when a nation serves God, so others can learn His law.
+
+## Class 12 · Choose life, Deuteronomy 29–31
+Length: 49:11
+
+### deuteronomy-12-01 · Stage 1
+Where did Moses make this covenant with Israel?
+Ref: Deuteronomy 29:1
+- [x] In the land of Moab, besides the covenant made at Horeb
+- At Mount Sinai only
+- At Shechem
+- In Jerusalem
+Why: They were still on the east side of the Jordan. It was an addition to, or renewal of, the covenant at Horeb.
+
+### deuteronomy-12-02 · Stage 1
+What did not wear out during the 40 years in the wilderness?
+Ref: Deuteronomy 29:5
+- [x] Their clothes
+- [x] Their sandals
+- Their swords
+Why: Many of us can echo that. Forty is the number of testing and trial.
+
+### deuteronomy-12-03 · Stage 1 · rep
+Who stood before the LORD to enter the covenant?
+Ref: Deuteronomy 29:10–15
+- [x] The leaders, tribes, elders and officers
+- [x] The little ones and the wives
+- [x] The stranger, from the woodcutter to the water carrier
+- Only the Levites
+Why: Everyone was involved, even those not present that day.
+
+### deuteronomy-12-04 · Stage 1
+"You return to the LORD your God." What does the Hebrew word shuv mean here?
+Ref: Deuteronomy 30:2
+- [x] To turn around and come back, that is, to repent
+- To rest
+- To sing
+- To remember
+Why: Going one way, turning around and coming back to the covenant.
+
+### deuteronomy-12-05 · Stage 1
+How old was Moses when he said, "I can no longer go out and come in"?
+Ref: Deuteronomy 31:2
+- [x] 120
+- 80
+- 100
+- 969
+Why: Lifespans had shrunk since before the flood, when Methuselah reached 969.
+
+### deuteronomy-12-06 · Stage 1
+Which are true about reading the law to Israel?
+Ref: Deuteronomy 31:10–12
+- [x] It was read at the end of every seven years, in the year of release
+- [x] It was read at the Feast of Tabernacles
+- [x] Men, women, little ones and strangers all heard it
+- Only the priests heard it
+Why: "That they may hear and that they may learn to fear the LORD your God."
+
+### deuteronomy-12-07 · Stage 1
+"I have set before you life and death, blessing and cursing." What does Moses urge?
+Ref: Deuteronomy 30:19
+- [x] Choose life, that both you and your descendants may live
+- Choose for yourselves which laws to keep
+- Wait and see
+- Choose a king
+Why: Heaven and earth are called as witnesses. It's the same choice God puts before us today.
+
+### deuteronomy-12-08 · Stage 1
+Which are true about crossing the Jordan?
+Ref: Deuteronomy 31:2–3, 7
+- [x] God Himself would cross over before them
+- [x] Joshua would lead them
+- [x] Moses would not cross over
+- Caleb would lead them
+Why: "Be strong and of good courage," Moses told Joshua in the sight of all Israel.
+
+### deuteronomy-12-09 · Stage 2 · rep
+"The LORD has not given you a heart to perceive and eyes to see." What does this point toward?
+Ref: Deuteronomy 29:4; Jeremiah 31:33
+- [x] The New Covenant, when God writes His law on their hearts
+- That Israel was blind physically
+- That the law was too hard to understand
+- That God had rejected them
+Why: The weakness of the old arrangement was the heart.
+
+### deuteronomy-12-10 · Stage 2
+What does "circumcision of the heart" mean?
+Ref: Deuteronomy 30:6; 10:16; Jeremiah 4:4
+- [x] A radically changed inner nature
+- A ceremony for children
+- Fasting on Atonement
+- A priest's ordination
+Why: Paul uses it in the New Testament: it's the token of entry into the Church.
+
+### deuteronomy-12-11 · Stage 2
+"A root bearing bitterness or wormwood." What does Dr. Levy warn against?
+Ref: Deuteronomy 29:18
+- [x] Becoming bitter, including against the leaders God has placed over us
+- Eating bitter herbs
+- Planting wormwood
+- Drinking too much
+Why: He quotes Herbert W. Armstrong: don't ever become bitter against me for my failings. Bitterness is very destructive.
+
+### deuteronomy-12-12 · Stage 2
+"The secret things belong to the LORD." How does Dr. Levy read it in context?
+Ref: Deuteronomy 29:29
+- [x] Some details of how these prophecies will be fulfilled are not yet revealed, but what is revealed is ours to do
+- We should never study prophecy
+- Only priests may know God's law
+- It's about keeping secrets
+Why: The context is prophetic. What is revealed belongs "to us and to our children forever."
+
+### deuteronomy-12-13 · Stage 2
+"This commandment... is not too mysterious for you, nor is it far off." What is Moses telling them?
+Ref: Deuteronomy 30:11–14
+- [x] It was possible to obey; the word is near, in your mouth and your heart
+- The law is in heaven
+- Someone must cross the sea for it
+- Only Moses could keep it
+Why: Up to a point, even under the Old Covenant, the law could be internalized.
+
+### deuteronomy-12-14 · Stage 2
+"That you may cling to Him." What does the Hebrew word suggest?
+Ref: Deuteronomy 30:20
+- [x] Being glued to Him
+- Bowing to Him
+- Running from Him
+- Waiting for Him
+Why: "For He is your life and the length of your days."
+
+### deuteronomy-12-15 · Stage 2
+God brings His people back after they repent. Which Hebrew word for His covenant loyalty does Dr. Levy mention?
+Ref: Deuteronomy 30:3–5
+- [x] Chesed
+- Herem
+- Shuv
+- Avah
+Why: Chesed means covenant loyalty or covenant love. God is faithful to His covenant.
+
+### deuteronomy-12-16 · Stage 3 · rep
+Where are these chapters echoed later in the Bible?
+Ref: Deuteronomy 30:12–14; 31:6; Romans 10:6–8; Hebrews 13:5; Joshua 1:6–9
+- [x] Romans 10, where Paul quotes "the word is near you"
+- [x] Hebrews 13, "I will never leave you nor forsake you"
+- [x] Joshua 1, "Be strong and of good courage," three times
+- Matthew 24
+Why: Paul applies "the word is near you" to the word of faith: confess the Lord Jesus.
+
+### deuteronomy-12-17 · Stage 3
+"Brimstone, salt, and burning." Which cities is the land compared to?
+Ref: Deuteronomy 29:23; Genesis 19
+- [x] Sodom, Gomorrah, Admah and Zeboiim
+- Jericho and Ai
+- Nineveh and Babylon
+- Tyre and Sidon
+Why: Admah and Zeboiim were smaller cities near Sodom and Gomorrah.
+
+### deuteronomy-12-18 · Stage 3
+In Nehemiah 8, Ezra read the law to the people. Which are true?
+Ref: Deuteronomy 31:10–13; Nehemiah 8:1–6
+- [x] He read from morning until midday
+- [x] All the people stood up when he opened the book
+- [x] It was on the first day of the seventh month
+- It was read in Babylon
+Why: The ears of all the people were attentive. Many of the leaders' names end in "-iah," God's name.
+
+### deuteronomy-12-19 · Stage 3
+How was Joshua to learn God's will once he led Israel?
+Ref: Numbers 27:18–23
+- [x] Eleazar the priest would inquire for him by the Urim
+- By dreams only
+- By asking the elders to vote
+- By the pillar of fire alone
+Why: Moses laid his hands on Joshua before Eleazar and the whole congregation, so there would be no battle over who leads.
+
+### deuteronomy-12-20 · Stage 3
+Where was the covenant renewed again at the end of Joshua's life?
+Ref: Joshua 24
+- [x] At Shechem
+- At Jericho
+- At Mount Nebo
+- At Gilgal
+Why: The covenant's history had ups and downs. Judah had revivals after the split; Israel never did.
+
+### deuteronomy-12-21 · Stage 3
+"Why has the LORD done so to this land?" How would other nations learn?
+Ref: Deuteronomy 29:24–28; Jeremiah 22:8–9
+- [x] From the example of a nation brought down for forsaking its covenant
+- From Israel as a model nation
+- From the priests' teaching
+- They would never learn
+Why: Not the way God intended, but people can learn this way too. Jeremiah records the nations asking.
+
+### deuteronomy-12-22 · Stage 4 · rep
+"Love the LORD your God with all your heart and with all your soul, that you may live." What does Dr. Levy say about zeal?
+Ref: Deuteronomy 30:6, 10
+- [x] Keep first things first; zeal isn't measured by small side causes
+- Zeal means being stricter than everyone else
+- It means giving up the Sabbath
+- Zeal is dangerous and should be avoided
+Why: He isn't abolishing the Sabbath or the holy days. Some little causes become false attractions for misguided zeal.
+
+### deuteronomy-12-23 · Stage 4
+What does Dr. Levy say about how the curses will fall on Israel in the end time?
+Ref: Deuteronomy 28; Revelation 13:16–17
+- [x] The nations of Israel will be brought down for their sins
+- [x] Part of it may be economic: no one may buy or sell without the mark
+- [x] We don't know for certain how closely it will follow 586 B.C.
+- The Church has every detail worked out
+Why: Rather than be dogmatic, watch, be prepared and keep our own spiritual houses in order.
+
+### deuteronomy-12-24 · Stage 4
+Does the Church's teaching on the identity of the tribes mean some peoples are better than others?
+Ref: Deuteronomy 28; Jeremiah 30:7
+- [x] No; and those peoples will suffer most in the time of Jacob's trouble
+- Yes, they are superior
+- Yes, they are protected from trouble
+- It has nothing to do with prophecy
+Why: Some have misused the teaching in that way; the Church does not.
+
+### deuteronomy-12-25 · Stage 4
+What does Dr. Levy take from the people standing when Ezra opened the book?
+Ref: Nehemiah 8:5–6
+- [x] Study the word of God with reverence and respect
+- We must stand while we study
+- Services should last five hours
+- Only scribes should read the Bible
+Why: Their reverence for God's word was partly why Ezra and Nehemiah's work succeeded.
+
+### deuteronomy-12-26 · Stage 4
+Deuteronomy 29 begins by reviewing Israel's history. What lesson does Dr. Levy draw?
+Ref: Deuteronomy 29:2–8
+- [x] We should review what God has done for us, even in our prayers
+- History doesn't matter to Christians
+- Only ministers should study history
+- We should forget the past
+Why: Thank Him for bringing us out of Egypt, figuratively speaking.
+
+### deuteronomy-12-27 · Stage 4
+"I shall have peace, even though I follow the dictates of my heart." What does Dr. Levy see Deuteronomy beginning to stress here?
+Ref: Deuteronomy 29:19–21
+- [x] Individual responsibility: God judges each person
+- That the nation is judged only as a whole
+- That feelings are a good guide
+- That the drunkard and the sober are the same
+Why: "As though the drunkard could be included with the sober." This builds a platform for the New Covenant.
+
+## Class 13 · The Song of Moses, Deuteronomy 31–32
+Length: 53:52
+
+### deuteronomy-13-01 · Stage 1
+Where did the LORD inaugurate Joshua?
+Ref: Deuteronomy 31:14–15
+- [x] In the tabernacle of meeting
+- [x] With the pillar of cloud standing above its door
+- On Mount Sinai
+Why: God made it clear who would succeed Moses, so there would be no battle over it.
+
+### deuteronomy-13-02 · Stage 1
+Why did Moses write down the song and teach it to Israel?
+Ref: Deuteronomy 31:19–22
+- [x] To put it in their mouths
+- [x] As a witness against them, so they couldn't say they had never been told
+- [x] So it would not be forgotten by their descendants
+- To be sung only at Passover
+Why: The song is the witness. It takes away the excuse.
+
+### deuteronomy-13-03 · Stage 1 · rep
+Where was the Book of the Law placed?
+Ref: Deuteronomy 31:24–26
+- [x] Beside the ark of the covenant, as a witness against them
+- Inside Moses' tent
+- On the stones at Ebal
+- In the king's palace
+Why: "For I know your rebellion and your stiff neck." The Hebrew word for book also means scroll.
+
+### deuteronomy-13-04 · Stage 1
+Who is "Jeshurun"?
+Ref: Deuteronomy 32:15; Isaiah 44:2
+- [x] Israel, by an affectionate pet name
+- A Canaanite king
+- One of Moses' sons
+- A mountain in Moab
+Why: It's a hypocoristic, like calling Jonathan "little Johnny."
+
+### deuteronomy-13-05 · Stage 1
+Where was Moses told to go up and die?
+Ref: Deuteronomy 32:49–50
+- [x] Mount Nebo, in the mountains of Abarim
+- [x] Across from Jericho, in today's Jordan
+- Mount Hor
+- Mount Zion
+Why: About ten miles east of the northern end of the Dead Sea. Aaron died on Mount Hor.
+
+### deuteronomy-13-06 · Stage 1
+Why was Moses not allowed to enter the land?
+Ref: Deuteronomy 32:51; Numbers 20:8–12
+- [x] At Meribah he struck the rock instead of speaking to it
+- He made the golden calf
+- He married an Ethiopian woman
+- He was too old
+Why: "Because you did not believe Me, to hallow Me in the eyes of the children of Israel."
+
+### deuteronomy-13-07 · Stage 1
+What does the Song of Moses call God again and again?
+Ref: Deuteronomy 32:4, 15, 18, 31
+- [x] The Rock
+- The Shepherd
+- The Vine
+- The Lamb
+Why: A big rock is immovable and reliable. In the New Testament, Christ is called the Rock.
+
+### deuteronomy-13-08 · Stage 1
+How many times does Dr. Levy count the word "heart" in Deuteronomy?
+Ref: Deuteronomy 32:46
+- [x] 48
+- 12
+- 36
+- 5
+Why: Genesis has it 12 times, Exodus 36, Leviticus 5 and Numbers 3. "Set your hearts on all the words."
+
+### deuteronomy-13-09 · Stage 2 · rep
+Where does the phrase "the latter days" appear?
+Ref: Deuteronomy 31:29; 4:30; Genesis 49:1
+- [x] Genesis 49:1, as Jacob prophesies over his sons
+- [x] Deuteronomy 4:30
+- [x] Deuteronomy 31:29
+- Exodus 20:2
+Why: It hints that some of this prophecy reaches down to our time, not only to Joshua or the kings.
+
+### deuteronomy-13-10 · Stage 2
+What did Moses know would happen after his death?
+Ref: Deuteronomy 31:27–29
+- [x] Israel would become utterly corrupt and turn aside
+- Israel would stay faithful under Joshua forever
+- Joshua would be rejected
+- The ark would be lost at once
+Why: He knew from experience, especially in Numbers, and from divine revelation.
+
+### deuteronomy-13-11 · Stage 2
+"As an eagle... hovers over its young." Where else is the same Hebrew word used?
+Ref: Deuteronomy 32:11; Genesis 1:2
+- [x] Genesis 1:2, where the Spirit of God was hovering over the waters
+- Psalm 23
+- Exodus 19:4
+- Isaiah 40:31
+Why: The word is rachaph. The first time we meet the Spirit of God, it's likened to a bird hovering.
+
+### deuteronomy-13-12 · Stage 2
+Why didn't God dash Israel to pieces?
+Ref: Deuteronomy 32:26–27
+- [x] So their enemies wouldn't say, "Our hand is high; the LORD didn't do this"
+- Because Israel repented at once
+- Because Moses prayed
+- Because the enemies were too weak
+Why: There was also a covenant arrangement. God is the supreme, powerful God.
+
+### deuteronomy-13-13 · Stage 2
+"Oh, that they were wise... that they would consider their latter end!" What is wisdom here?
+Ref: Deuteronomy 32:29
+- [x] Seeing ahead to how one's decisions will play out
+- Knowing many languages
+- Being old
+- Being rich
+Why: The Hebrew is chokmah, the word of Proverbs, Ecclesiastes and Job.
+
+### deuteronomy-13-14 · Stage 2
+A student asked whether the law read every seven years was all of Deuteronomy. What does Dr. Levy think?
+Ref: Deuteronomy 31:10–11; Nehemiah 8:13–15
+- [x] Probably all of Deuteronomy, and perhaps other parts of the law too
+- Only the Ten Commandments
+- Only chapter 28
+- Nothing was read aloud
+Why: In Nehemiah 8 they found the command to live in booths, which is in Leviticus 23, not Deuteronomy. He can't say for sure.
+
+### deuteronomy-13-15 · Stage 2
+"Is He not your Father, who bought you?" What is unusual about this?
+Ref: Deuteronomy 32:6
+- [x] Family words for God are much less common in the Old Testament than in the New
+- God is never called Father anywhere else
+- It refers to Abraham
+- It's about the price of slaves
+Why: He is the Father of the nation.
+
+### deuteronomy-13-16 · Stage 3 · rep
+Which verses of the Song of Moses does Paul quote in Romans?
+Ref: Deuteronomy 32:21, 35, 43; Romans 10:19; 12:19; 15:10
+- [x] "I will provoke you to jealousy by those who are not a nation" (Romans 10:19)
+- [x] "Vengeance is Mine, I will repay" (Romans 12:19)
+- [x] "Rejoice, O Gentiles, with His people" (Romans 15:10)
+- "He is the Rock, His work is perfect" (Romans 3:4)
+Why: Dr. Levy thinks Paul had probably just studied Deuteronomy, as he prepared the Church to include non-Israelites.
+
+### deuteronomy-13-17 · Stage 3
+"I will provoke them to jealousy by those who are not a nation." Who did that mean historically, and in the last days?
+Ref: Deuteronomy 32:21
+- [x] Assyria and Babylon historically; the beast power in Europe in the last days
+- Egypt only
+- Edom and Moab
+- The Philistines
+Why: Paul also applies it to bringing Gentiles into God's plan.
+
+### deuteronomy-13-18 · Stage 3
+In whose reign was a book of the law found that many think was Deuteronomy?
+Ref: Deuteronomy 31:24–26; 2 Kings 22:8
+- [x] Josiah
+- Hezekiah
+- David
+- Ahab
+Why: Dr. Levy thinks it was at least Deuteronomy, perhaps more.
+
+### deuteronomy-13-19 · Stage 3
+Who was reading a scroll of Isaiah in his chariot?
+Ref: Deuteronomy 31:24; Acts 8:27–30
+- [x] The Ethiopian eunuch
+- Cornelius
+- Paul
+- Apollos
+Why: A scroll was a very valuable object; owning Isaiah's was unusual.
+
+### deuteronomy-13-20 · Stage 3
+Where was the pillar of cloud first mentioned?
+Ref: Deuteronomy 31:15; Exodus 13:21–22
+- [x] Exodus 13, leading Israel by day, with a pillar of fire by night
+- Genesis 1
+- Numbers 33
+- Joshua 3
+Why: We don't get a pillar of cloud, but Christ promised, "I am with you always."
+
+### deuteronomy-13-21 · Stage 3
+"Where are their gods, the rock in which they sought refuge?" Which passages in Isaiah carry the same challenge?
+Ref: Deuteronomy 32:37–39; Isaiah 48:5; 41:4
+- [x] Isaiah 48:5 and 41:4: God declared it beforehand, so no one could credit an idol
+- Isaiah 53
+- Isaiah 9:6
+- Isaiah 1:18
+Why: "See that I, even I, am He, and there is no God besides Me."
+
+### deuteronomy-13-22 · Stage 4 · rep
+"They have eaten and filled themselves and grown fat, then they will turn to other gods." What can push God aside for us?
+Ref: Deuteronomy 31:20
+- [x] The pursuit of money
+- [x] The pursuit of pleasure
+- [x] The pursuit of prestige
+- Prayer
+Why: Not likely a wooden idol in our homes. Thanksgiving is a good reminder of Who gives us every morsel of food.
+
+### deuteronomy-13-23 · Stage 4
+"Vengeance is Mine, I will repay." What does Dr. Levy stress?
+Ref: Deuteronomy 32:35; Romans 12:19
+- [x] Vengeance isn't ours, because our judgment is incomplete
+- [x] God will repay; there is no impunity with Him for the unrepentant
+- So we should take revenge quickly
+Why: We often read the first part and overlook the second.
+
+### deuteronomy-13-24 · Stage 4
+"Remember the days of old... Ask your father." How does Dr. Levy apply it?
+Ref: Deuteronomy 32:7
+- [x] Take time to recall what God has done in our own lives, not only on the Night to Be Observed
+- Study our family trees
+- Ask our parents' permission
+- Only older members need to remember
+Why: "God has brought me this long way. He's not about to abandon me in the wilderness."
+
+### deuteronomy-13-25 · Stage 4
+Did the prophets always know how far ahead they were prophesying?
+Ref: Deuteronomy 31:29; Matthew 24
+- [x] Not always; many prophecies are dual, reaching both near events and the end time
+- Yes, always
+- No prophecy reaches our time
+- Only Moses knew
+Why: His picture is a short tube and a long tube. The Olivet prophecy is an obvious example of duality.
+
+### deuteronomy-13-26 · Stage 4
+"All His ways are justice." What does Dr. Levy look forward to?
+Ref: Deuteronomy 32:4
+- [x] When Christ returns there'll be no more impunity, and justice will work properly
+- Courts today already work as they should
+- Justice will never come
+- Each nation will judge itself
+Why: We live in a time of injustice, with political opponents killed with impunity.
+
+### deuteronomy-13-27 · Stage 4
+"Let my teaching drop as the rain." Did Moses know his words were inspired?
+Ref: Deuteronomy 32:1–2
+- [x] Dr. Levy thinks he did here
+- No, never
+- Only after he died
+- The text says he didn't
+Why: It isn't always easy to tell for the biblical writers, but here Moses speaks of his teaching dropping like rain.
+
+## Class 14 · Moses blesses the tribes; his death, Deuteronomy 33–34
+Length: 37:27
+
+### deuteronomy-14-01 · Stage 1
+Who gives the blessings on the tribes in Deuteronomy 33?
+Ref: Deuteronomy 33:1
+- [x] Moses, "the man of God," before his death
+- Jacob, on his deathbed
+- Joshua, after the conquest
+- Aaron, as high priest
+Why: Jacob blessed his twelve sons in Genesis 49. There are a few key contrasts between the two.
+
+### deuteronomy-14-02 · Stage 1
+"Let Reuben live, and not die, nor let his men be few." How does this compare with Genesis 49?
+Ref: Deuteronomy 33:6; Genesis 49:3–4
+- [x] Genesis 49 says much more, about how Reuben lost his place by going up to his father's bed
+- They say exactly the same
+- Genesis 49 leaves Reuben out
+- Deuteronomy curses Reuben
+Why: Moses begins with the firstborn, but says very little.
+
+### deuteronomy-14-03 · Stage 1 · rep
+"Since then there has not arisen in Israel a prophet like Moses." What else does the verse say?
+Ref: Deuteronomy 34:10–12
+- [x] The LORD knew him face to face
+- He never made a mistake
+- He was the first king
+- He wrote all the Psalms
+Why: The signs and wonders in Egypt, and all his mighty power. "The" Prophet, Christ, is the one to come like him.
+
+### deuteronomy-14-04 · Stage 1
+Which are true about Moses when he died?
+Ref: Deuteronomy 34:7
+- [x] He was 120 years old
+- [x] His eyes were not dim
+- [x] His natural vigor was not diminished
+- He was buried in Jerusalem
+Why: He had his health until the day he died.
+
+### deuteronomy-14-05 · Stage 1
+How long did Israel mourn for Moses?
+Ref: Deuteronomy 34:8; Genesis 50:3
+- [x] 30 days
+- 7 days
+- 40 days
+- A year
+Why: Dr. Levy compares the 40 days for Jacob in Genesis 50.
+
+### deuteronomy-14-06 · Stage 1
+Where is Moses' grave?
+Ref: Deuteronomy 34:5–6
+- [x] God buried him in a valley in Moab, opposite Beth Peor, and no one knows his grave
+- On top of Mount Nebo, under a monument
+- In the cave of Machpelah
+- Beside Aaron on Mount Hor
+Why: "To this day" means the day the book was written, not ours. There's a memorial atop Nebo today.
+
+### deuteronomy-14-07 · Stage 1
+Why was Joshua full of the spirit of wisdom?
+Ref: Deuteronomy 34:9; Numbers 27:23
+- [x] Moses had laid his hands on him
+- He was the oldest man in Israel
+- He studied in Egypt
+- He was a Levite
+Why: The Church still lays hands on a man ordained an elder, or a woman ordained a deaconess.
+
+### deuteronomy-14-08 · Stage 1
+What did the LORD show Moses from the top of Pisgah?
+Ref: Deuteronomy 34:1–3
+- [x] Gilead as far as Dan
+- [x] Judah as far as the Western Sea, the Mediterranean
+- [x] The Valley of Jericho, city of palm trees, as far as Zoar
+- The land of Egypt
+Why: He looked north and swept south. "I have caused you to see it with your eyes, but you shall not cross over there."
+
+### deuteronomy-14-09 · Stage 2 · rep
+In Genesis 49 Levi gets a bad report; in Deuteronomy 33 a good one. Why the change?
+Ref: Deuteronomy 33:8–11; Genesis 49:5–7; Exodus 32:26
+- [x] Levi stood on God's side at the golden calf
+- Levi apologized to Shechem
+- Moses favored his own tribe
+- Jacob changed his mind
+Why: "Who says of his father and mother, 'I have not seen them.'" Levi put God first.
+
+### deuteronomy-14-10 · Stage 2
+"Let his hands be sufficient for him, and may You be a help against his enemies." Which tribe?
+Ref: Deuteronomy 33:7
+- [x] Judah
+- Benjamin
+- Dan
+- Gad
+Why: Dr. Levy sees it in the Jewish people's 1967 war. Zechariah shows a crisis centered on Judah and Jerusalem before Christ returns.
+
+### deuteronomy-14-11 · Stage 2
+Which roles does Moses give the tribe of Levi?
+Ref: Deuteronomy 33:8–10
+- [x] Keeping the Urim and Thummim
+- [x] Teaching Jacob God's judgments and Israel His law
+- [x] Putting incense and burnt sacrifices before God
+- Leading the army
+Why: The priestly role and the teaching role go together. The Urim and Thummim were kept in the high priest's breastplate.
+
+### deuteronomy-14-12 · Stage 2
+Which blessings does Moses give Joseph?
+Ref: Deuteronomy 33:13–17
+- [x] The precious things of heaven, the dew and the deep
+- [x] The precious fruits of the sun and the best of the ancient mountains
+- [x] Pushing the peoples to the ends of the earth
+- A small, dry land
+Why: The blessing comes "on the head of him who was separate from his brothers." Dr. Levy sees a colonizing people.
+
+### deuteronomy-14-13 · Stage 2
+A student asked whether the Song of Moses had music. What does Dr. Levy say?
+Ref: Deuteronomy 32:44
+- [x] Presumably, like the Psalms and Exodus 15, but the music isn't preserved
+- No, it was only spoken
+- Yes, and we still have the tune
+- Only the Levites could sing it
+Why: He'd love to have the original music.
+
+### deuteronomy-14-14 · Stage 2
+A student asked who "those who are not a nation" are. What does Dr. Levy say?
+Ref: Deuteronomy 32:21; Romans 10:19
+- [x] Seen through the New Testament, it's the Church that hadn't yet been formed
+- It can only mean Babylon
+- It means Egypt
+- It's never explained
+Why: Jewish commentators would point to a nation like Babylon or Assyria.
+
+### deuteronomy-14-15 · Stage 2
+A student asked if the Canaanites knew anything of the true God. What does Dr. Levy say?
+Ref: Deuteronomy 4:6; 32:16
+- [x] In a sense, yes: other nations heard what God did for Israel
+- [x] Balak knew the history, which is why he hired Balaam
+- [x] He leans against the idea that they mixed the true God's worship into theirs
+- "El" always means the true God
+Why: El or Elohim often simply means "god." The answer depends a lot on a scholar's theological view.
+
+### deuteronomy-14-16 · Stage 3 · rep
+Who disputed with the devil about the body of Moses?
+Ref: Deuteronomy 34:6; Jude 9
+- [x] Michael the archangel
+- Gabriel
+- Joshua
+- Elijah
+Why: Michael said, "The Lord rebuke you!" Perhaps the devil wanted the body as an object of idolatry; we don't know.
+
+### deuteronomy-14-17 · Stage 3
+Why did Jacob say of Simeon and Levi, "Cursed be their anger"?
+Ref: Genesis 49:5–7; Genesis 34
+- [x] They killed the men of Shechem after their sister Dinah was violated
+- They sold Joseph
+- They worshiped the golden calf
+- They lay with their father's concubine
+Why: They tricked the men into being circumcised, then killed them while they were sore.
+
+### deuteronomy-14-18 · Stage 3
+"May You be a help against his enemies." Where else is the Hebrew word for "help" used?
+Ref: Deuteronomy 33:7; Genesis 2:18
+- [x] For Eve, made a help (ezer) for Adam
+- For Pharaoh's army
+- For the Philistine giant
+- For the manna
+Why: God Himself is to be Judah's ezer, its strength.
+
+### deuteronomy-14-19 · Stage 3
+Which modern nations does Dr. Levy associate with these tribes?
+Ref: Deuteronomy 33:12, 18–24
+- [x] Benjamin with Norway and Iceland
+- [x] Zebulun with the Netherlands
+- [x] Gad with Switzerland
+- [x] Dan with Ireland
+- Naphtali with Belgium
+Why: Naphtali is associated with Sweden, Asher with Belgium and Luxembourg, Issachar with Finland and Reuben with part of France.
+
+### deuteronomy-14-20 · Stage 3
+Which verse in Genesis 49 runs parallel to Joseph's blessing here?
+Ref: Deuteronomy 33:17; Genesis 49:22
+- [x] "Joseph is a fruitful bough... his branches run over the wall"
+- "Judah is a lion's whelp"
+- "Unstable as water, you shall not excel"
+- "Dan shall judge his people"
+Why: Both point to a colonizing people: the ten thousands of Ephraim and the thousands of Manasseh.
+
+### deuteronomy-14-21 · Stage 3
+"The favor of Him who dwelt in the bush." What is that about?
+Ref: Deuteronomy 33:16; Exodus 3
+- [x] God speaking to Moses from the burning bush
+- The tree in Eden
+- The bush at Mount Carmel
+- A desert shelter for Joseph
+Why: God's favor on Joseph.
+
+### deuteronomy-14-22 · Stage 4 · rep
+What lesson does Dr. Levy see in Levi's changed blessing?
+Ref: Deuteronomy 33:8–11
+- [x] People can change their destiny by doing right after a big mistake
+- A bad start can never be overcome
+- Only the firstborn are blessed
+- Our ancestors decide our future
+Why: Levi made a big mistake, then redeemed himself. Dr. Levy is of the tribe of Levi himself.
+
+### deuteronomy-14-23 · Stage 4
+How does Dr. Levy qualify the teaching that Joseph's descendants are the Anglo-Saxon peoples?
+Ref: Deuteronomy 33:13–17
+- [x] It doesn't mean everything they did was selfless or right, but they brought a measure of stability
+- They never did anything wrong
+- It makes them better than others
+- It has no effect on the Church
+Why: Someone will dominate the world before Christ returns. The Church wouldn't be where it is without physical Israel's century of dominance.
+
+### deuteronomy-14-24 · Stage 4
+Moses' mistake kept him out of the Promised Land. How does Dr. Levy see it?
+Ref: Deuteronomy 34:4; Romans 8:28
+- [x] All things work together for good; it was God's purpose that Joshua lead them in
+- It was unfair of God
+- Moses entered secretly later
+- It doesn't matter
+Why: A very sad, bittersweet moment for Moses, who must have longed to enter the land.
+
+### deuteronomy-14-25 · Stage 4
+"Then Israel shall dwell in safety... Your enemies shall submit to you." When are these fulfilled?
+Ref: Deuteronomy 33:22, 28–29
+- [x] Both historically, as when Dan settled in the north or under David, and in the last days
+- Only in Moses' time
+- Only in the millennium
+- Never
+Why: The blessings blend events already fulfilled with events of the last days.
+
+### deuteronomy-14-26 · Stage 4
+How did Moses do his work, according to Dr. Levy?
+Ref: Deuteronomy 34:10–12
+- [x] He did it properly
+- [x] One grievous mistake cost him entering the land
+- [x] There's room for at least one sermon on him
+- He was never really a prophet
+Why: "Quite a tribute to this remarkable man."
+
+### deuteronomy-14-27 · Stage 4
+"The eternal God is your refuge, and underneath are the everlasting arms." What does Moses end his blessings with?
+Ref: Deuteronomy 33:26–29
+- [x] There is no one like the God of Jeshurun, who rides the heavens to help
+- A warning that Israel will be destroyed
+- A list of the cities of refuge
+- The death of Joshua
+Why: "Happy are you, O Israel! Who is like you, a people saved by the LORD?"

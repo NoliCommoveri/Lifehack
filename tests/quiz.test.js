@@ -55,8 +55,8 @@ test('Esther class 1: about 27 questions over the four stages, 4 representative,
   assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
 });
 
-test('Deuteronomy classes 1 to 10 (Jen, Dec 15): 27 questions each, 8/7/6/6 by stage, 4 representative, lengths from the transcripts', () => {
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+test('Deuteronomy classes 1 to 14 (Jen, Dec 15): 27 questions each, 8/7/6/6 by stage, 4 representative, lengths from the transcripts', () => {
+  for (let n = 1; n <= 14; n++) {
     const qs = QUIZ_DEUTERONOMY.classes[n].qs;
     assert.equal(qs.length, 27, `class ${n}`);
     assert.deepEqual([1, 2, 3, 4].map((s) => qs.filter((q) => q.s === s).length), [8, 7, 6, 6], `class ${n}`);
@@ -66,8 +66,12 @@ test('Deuteronomy classes 1 to 10 (Jen, Dec 15): 27 questions each, 8/7/6/6 by s
     assert.ok(qs.every((q) => q.a.length === 1 ? q.o.length === 4 : q.o.length >= 3 && q.o.length <= 5), `class ${n}`);
     assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)), `class ${n}`);
   }
-  // 59:26, 1:05:46, 1:17:12, 47:48, 1:03:25, 1:10:05, 52:15, 55:28, 58:34 and 1:01:47, in minutes.
-  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'deuteronomy'), { id: 'deuteronomy', title: 'Deuteronomy', total: 14, classes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], len: { 1: 59, 2: 66, 3: 77, 4: 48, 5: 63, 6: 70, 7: 52, 8: 55, 9: 59, 10: 62 } });
+  // 59:26, 1:05:46, 1:17:12, 47:48, 1:03:25, 1:10:05, 52:15, 55:28, 58:34, 1:01:47, 1:01:33, 49:11, 53:52 and 37:27, in minutes.
+  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'deuteronomy'), { id: 'deuteronomy', title: 'Deuteronomy', total: 14, classes: Array.from({ length: 14 }, (_, k) => k + 1), len: { 1: 59, 2: 66, 3: 77, 4: 48, 5: 63, 6: 70, 7: 52, 8: 55, 9: 59, 10: 62, 11: 62, 12: 49, 13: 54, 14: 37 } });
+  // All 14 have questions, so the whole course's quiz (one part: 2 from each class) opens once she's watched them all.
+  const d = qz.newCourseQuiz(QUIZ_DEUTERONOMY, 14, 0, [], 1, seeded());
+  assert.ok(d.items.length >= 28, `${d.items.length} questions`);
+  for (let n = 1; n <= 14; n++) assert.ok(d.items.some((it) => it.id.startsWith(`deuteronomy-${n}-`)), `class ${n}`);
 });
 
 test('a bank that breaks a rule is refused', () => {
