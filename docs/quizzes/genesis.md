@@ -1282,3 +1282,258 @@ Ref: Genesis 9:15–17
 - Only the nation of Israel
 - Only the Church
 Why: "I will look on it to remember the everlasting covenant." The Bible repeats it again and again to make it crystal clear.
+
+## Class 6 · The Table of Nations, Babel and the call of Abram, Genesis 10–12
+Length: 1:03:39
+
+### genesis-6-01 · Stage 1
+The Table of Nations in Genesis 10 lists the descendants of whom?
+Ref: Genesis 10:1, 32
+- [x] Noah's three sons, Shem, Ham and Japheth
+- Adam's three sons
+- Abraham's sons
+- Jacob's twelve sons
+Why: They are the three great families of man. The chapter lists them in reverse order: Japheth, Ham, then Shem.
+
+### genesis-6-02 · Stage 1
+Mizraim, one of Ham's sons, is the Hebrew name for which country, even today?
+Ref: Genesis 10:6, 13
+- [x] Egypt
+- Ethiopia
+- Assyria
+- Greece
+Why: Cush is identified with Ethiopia. Mizraim later may sometimes refer more broadly to some Arab nations.
+
+### genesis-6-03 · Stage 1
+Where did Nimrod's kingdom begin?
+Ref: Genesis 10:8–11
+- [x] Babel, in the land of Shinar
+- Jerusalem
+- Ur of the Chaldeans
+- Egypt
+Why: Shinar is Babylon, modern Iraq. From there he went to Assyria and built Nineveh.
+
+### genesis-6-04 · Stage 1
+"Therefore its name is called Babel." What Hebrew word does Babel play on?
+Ref: Genesis 11:9
+- [x] Balal, "confused"
+- Bara, "created"
+- Bavel, "gate of God"
+- Barak, "blessed"
+Why: The LORD confused the language of all the earth there, and scattered them over the face of the earth.
+
+### genesis-6-05 · Stage 1 · rep
+Who was Abram's father?
+Ref: Genesis 11:26–27
+- [x] Terah
+- Nahor
+- Haran
+- Eber
+Why: Terah's sons were Abram, Nahor and Haran. Haran, Lot's father, died in Ur of the Chaldeans.
+
+### genesis-6-06 · Stage 1
+How old was Abram when he departed from Haran?
+Ref: Genesis 12:4
+- [x] 75
+- 99
+- 100
+- 50
+Why: Haran was the halfway house up the river. The family followed the rivers and trade routes northwest from Ur.
+
+### genesis-6-07 · Stage 1
+What does Sarai's name mean?
+Ref: Genesis 11:29
+- [x] Princess, or "my princess"
+- Laughter
+- Beautiful
+- Mother of nations
+Why: Sarai was barren, a huge disgrace in the ancient Near East.
+
+### genesis-6-08 · Stage 1
+After Jerusalem, which town is mentioned most in the Old Testament?
+Ref: Genesis 12:8; Amos 7:10–13
+- [x] Bethel
+- Hebron
+- Shechem
+- Beersheba
+Why: Abram pitched his tent with Bethel on the west and Ai on the east, and built an altar there. Amos got into trouble at Bethel.
+
+### genesis-6-09 · Stage 1
+Where are the three "she is my sister" events in Genesis?
+Ref: Genesis 12; 20; 26
+- [x] Abram and Pharaoh in Egypt
+- [x] Abraham and Abimelech
+- [x] Isaac and another Abimelech
+- Jacob and Laban
+Why: Abimelech may have been a dynastic name, like Pharaoh.
+
+### genesis-6-10 · Stage 2 · rep
+Why did the people of Babel build their city and tower?
+Ref: Genesis 11:4
+- [x] To make a name for themselves
+- [x] So they wouldn't be scattered over the earth
+- [x] Perhaps so a flood like Noah's couldn't reach them
+- Because God told them to build it
+Why: It was done in defiance of God. Building high wasn't evil in itself; the spirit behind it was.
+
+### genesis-6-11 · Stage 2
+Does the tower of Babel show that technology is evil?
+Ref: Genesis 11:3–6
+- [x] No; technology can be used for good or bad, and the Church uses the Internet to preach the gospel
+- Yes; all technology is rebellion
+- Yes; tall buildings are sinful
+- No; Babel was a good project God stopped by mistake
+Why: Technology joined to the wrong spirit leads to disaster, as when terrorists get hold of it.
+
+### genesis-6-12 · Stage 2
+Nimrod was "a mighty hunter before the LORD." What does Dr. Levy take "before" to mean here?
+Ref: Genesis 10:9; Micah 5:6
+- [x] In opposition to God
+- In God's service
+- Earlier in time than God's people
+- In God's temple
+Why: The Hebrew preposition can mean many things. Micah mentions "the land of Nimrod" alongside Assyria, against God's people.
+
+### genesis-6-13 · Stage 2
+What does Joshua 24:2 tell us about Terah?
+Ref: Joshua 24:2
+- [x] He served other gods
+- He was a priest of God
+- He wrote down Genesis
+- He went on to Canaan with Abram
+Why: Many commentators think the people of Ur were moon worshipers. Terah died in Haran, aged 205.
+
+### genesis-6-14 · Stage 2
+Why was being barren such a disgrace for Sarai?
+Ref: Genesis 11:30
+- [x] Marriage was more of a practical contract, and children cared for parents and carried on the family
+- Because the law of Moses required ten children
+- Because Abram wanted to divorce her
+- It wasn't a disgrace in those days
+Why: Women had few options outside a father's or husband's home. Rebekah later couldn't have children for a time too.
+
+### genesis-6-15 · Stage 2
+A student asked if "perfect in his generations" meant Noah was genetically perfect. What was the answer?
+Ref: Genesis 6:9; 17:1
+- [x] No; it describes his righteous spiritual condition
+- Yes; he had no genetic flaws
+- Yes; only his family had pure blood
+- No; it means he was very tall
+Why: The same word is used for Abram: "walk before Me and be blameless." Noah's sons went on to marry into different peoples.
+
+### genesis-6-16 · Stage 2
+If seven clean animals means seven pairs, does "two each" of the unclean mean two pairs?
+Ref: Genesis 7:2
+- [x] No; the Hebrew repeats "seven seven" but says "two" only once
+- Yes; it means four of each
+- Yes; the wording is the same
+- No; there were no unclean animals on the ark
+Why: Shivah shivah is repeated; shenayim is not.
+
+### genesis-6-17 · Stage 2
+Was the Flood the first time it ever rained on the earth?
+Ref: Genesis 2:5–6; 4:2; 7:11
+- [x] Probably not; Cain was a tiller of the ground, so there must have been rain
+- Yes; before the Flood there was only mist
+- Yes; Genesis 7:11 says so
+- No; it rained every day before the Flood
+Why: Genesis doesn't say either way. At the Flood, the waters above and below broke open together.
+
+### genesis-6-18 · Stage 3 · rep
+God divided languages at Babel. Where does the Bible show unity of language returning?
+Ref: Zephaniah 3:9; Acts 2; Revelation 5:13–14
+- [x] God will restore to the peoples a pure language
+- [x] At Pentecost, people heard the gospel in their own languages
+- [x] Every creature praising the One on the throne and the Lamb
+- At the tower of Babel
+Why: As God's plan moves forward, people are brought together in language again.
+
+### genesis-6-19 · Stage 3
+"Come, let Us go down and there confuse their language." What other verses in Genesis have this plural?
+Ref: Genesis 11:7; 1:26; 3:22
+- [x] "Let Us make man in Our image"
+- [x] "The man has become like one of Us"
+- "I will make him a helper comparable to him"
+- "My Spirit shall not strive with man forever"
+Why: It's the third time in Genesis, very deliberate, showing a more-than-one quality in God.
+
+### genesis-6-20 · Stage 3
+"In you all the families of the earth shall be blessed." On what levels does Dr. Levy read this?
+Ref: Genesis 12:3; Galatians 3:8–9
+- [x] Physically, through trade with Abram's wealthy family
+- [x] Spiritually, through Jesus Christ, who came from Abram's line
+- Only for the Jews
+- Only for those living in Canaan
+Why: Paul says the Scripture "preached the gospel to Abraham beforehand." Those of faith are blessed with believing Abraham.
+
+### genesis-6-21 · Stage 3
+How does Hebrews describe Abram's leaving?
+Ref: Genesis 12:1–4; Hebrews 11:8
+- [x] "He went out, not knowing where he was going"
+- He followed a map from his father
+- He went back to where he was born
+- He went only after seeing the land first
+Why: No maps, no GPS. It seems God had spoken to him even before they left Ur.
+
+### genesis-6-22 · Stage 3
+In Egypt, Pharaoh sent Sarai back to Abram. Which commandments does Dr. Levy point to?
+Ref: Genesis 12:17–20; Proverbs 21:1
+- [x] Pharaoh kept the seventh, against adultery, while Abram broke the ninth, against lying
+- Abram kept all ten, and Pharaoh broke them all
+- Both broke the fourth, about the Sabbath
+- Neither broke any
+Why: It's ironic: Pharaoh was honest and Abram deceitful. "The king's heart is in the hand of the LORD."
+
+### genesis-6-23 · Stage 3
+"Whoever sheds man's blood, by man his blood shall be shed." A student asked about God's commands to fight. What does Dr. Levy answer?
+Ref: Genesis 9:6
+- [x] The verse forbids murder; a holy war God commanded was His prerogative, not ours
+- Taking any life is always murder, even at God's command
+- It means people may take revenge
+- It only applied to Noah's sons
+Why: God gave His physical nation holy war when they entered the land. We don't have the prerogative to take human life.
+
+### genesis-6-24 · Stage 4 · rep
+Why is it so remarkable that Abram became "the father of the faithful"?
+Ref: Genesis 12:1–4
+- [x] He had no written law, no Bible, no nation, no temple and no church
+- [x] He came from a family that served other gods
+- [x] He saw a great God behind the sun, moon and stars, not gods to worship
+- He grew up as a priest of God
+Why: Apart from Jesus Christ, he's the one we look to for faith and obedience, and the two go together.
+
+### genesis-6-25 · Stage 4
+"So Abram departed as the LORD had spoken to him." What does that show about faith and works?
+Ref: Genesis 12:4; 22
+- [x] They work together; true faith always produces something
+- Faith and works are in conflict
+- Works alone are enough
+- Faith means doing nothing
+Why: He didn't argue or question God, as later when he was asked to offer Isaac.
+
+### genesis-6-26 · Stage 4
+Abram built altars and "called on the name of the LORD." What does Dr. Levy point out about his situation?
+Ref: Genesis 12:7–8
+- [x] He had no Bible to study, so he called on God to make His will and character known
+- He read the law of Moses each morning
+- He had priests to teach him
+- He only worshiped once a year
+Why: It shows how amazing Abram's faith was. We have the whole Bible to get to know God.
+
+### genesis-6-27 · Stage 4
+Why does Dr. Levy tell students who want to learn many languages to slow down?
+Ref: Genesis 11:7–9
+- [x] God's confusion of languages is hard to bridge; pick one you'll use and master it
+- Languages aren't worth learning
+- All languages are basically the same
+- Only Hebrew is worth learning
+Why: Languages are wasting assets: if you don't use them, you lose them. Even the scholar Noam Chomsky said that, deep enough, language resists analysis.
+
+### genesis-6-28 · Stage 4
+Abram asked Sarai to say she was his sister so his life would be spared. What does this show?
+Ref: Genesis 12:11–17
+- [x] Even the father of the faithful had flaws, and God still protected Sarai
+- Lying is fine when you are afraid
+- Abram didn't love Sarai
+- Pharaoh was a follower of God
+Why: God plagued Pharaoh's house because of Sarai. Abram feared for his nephesh, his life, which isn't immortal by itself.
