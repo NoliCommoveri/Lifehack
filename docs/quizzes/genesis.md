@@ -1537,3 +1537,258 @@ Ref: Genesis 12:11–17
 - Abram didn't love Sarai
 - Pharaoh was a follower of God
 Why: God plagued Pharaoh's house because of Sarai. Abram feared for his nephesh, his life, which isn't immortal by itself.
+
+## Class 7 · Abram and Lot, Melchizedek, God's covenant with Abram, Genesis 13–15
+Length: 1:01:44
+
+### genesis-7-01 · Stage 1
+Why did Abram and Lot separate?
+Ref: Genesis 13:5–7
+- [x] There was strife between their herdsmen; the land couldn't support both their flocks
+- Lot wanted to go back to Ur
+- God told Lot to leave
+- Abram and Lot argued about God
+Why: Both were very wealthy. Strife often grows as wealth grows.
+
+### genesis-7-02 · Stage 1
+Which land did Lot choose?
+Ref: Genesis 13:10–12
+- [x] The well-watered plain of the Jordan, toward Sodom
+- The hill country around Bethel
+- The land of Egypt
+- The mountains of Ararat
+Why: It looked like the garden of the LORD and like Egypt. But "the men of Sodom were exceedingly wicked."
+
+### genesis-7-03 · Stage 1
+Chapter 14 is called the battle of the four kings against the five. Who led the four?
+Ref: Genesis 14:1–5
+- [x] Chedorlaomer king of Elam
+- The king of Sodom
+- Melchizedek king of Salem
+- Pharaoh
+Why: The five, including Sodom and Gomorrah, served him twelve years, rebelled in the thirteenth, and lost.
+
+### genesis-7-04 · Stage 1
+How many trained servants did Abram take to rescue Lot?
+Ref: Genesis 14:14
+- [x] 318
+- 40
+- 1,000
+- 12
+Why: They were born in his own house. He divided his forces by night and chased the kings to Hobah, north of Damascus.
+
+### genesis-7-05 · Stage 1
+Where is the word "Hebrew" first used in the Bible?
+Ref: Genesis 14:13
+- [x] "Abram the Hebrew," when a survivor told him Lot was taken
+- When Moses was born
+- At the tower of Babel
+- When Jacob went to Egypt
+Why: It likely comes from Eber, Abram's ancestor.
+
+### genesis-7-06 · Stage 1 · rep
+What does the name Melchizedek mean?
+Ref: Genesis 14:18; Hebrews 7:2
+- [x] King of righteousness
+- King of Jerusalem
+- Priest forever
+- Friend of God
+Why: He was also king of Salem, "king of peace." Josephus says Salem is Jerusalem.
+
+### genesis-7-07 · Stage 1
+What did Melchizedek bring out to Abram?
+Ref: Genesis 14:18
+- [x] Bread and wine
+- A calf and butter
+- Gold and silver
+- A sword
+Why: It looks very much like the Passover. He was priest of God Most High, and he blessed Abram.
+
+### genesis-7-08 · Stage 1
+Before Isaac, who was set to be Abram's heir?
+Ref: Genesis 15:2–3
+- [x] Eliezer of Damascus
+- Lot
+- Ishmael
+- Terah
+Why: A childless couple could adopt an heir, usually the leading servant: "a son of my house."
+
+### genesis-7-09 · Stage 2 · rep
+Why did Abram let Lot choose first?
+Ref: Genesis 13:7–9; 1 Corinthians 6:7
+- [x] To keep peace in the family, even if he got the worse share
+- [x] A family feud was dangerous with Canaanites and Perizzites in the land
+- Because Lot was the older
+- Because Abram didn't want any land
+Why: Paul says it's sometimes better to accept wrong than to go to law with a brother.
+
+### genesis-7-10 · Stage 2
+"For we are brethren," Abram said to Lot, his nephew. What does "brethren" (ach) mean here?
+Ref: Genesis 13:8; 14:14
+- [x] Kin, a broader word than brothers by birth
+- Brothers from the same mother
+- Members of the same army
+- Business partners
+Why: Lot is called Abram's brother's son, and also his "brother." Some modern translations say "we're kin."
+
+### genesis-7-11 · Stage 2
+Why did Abram refuse the goods the king of Sodom offered him?
+Ref: Genesis 14:21–23
+- [x] He had made a vow to God, and he didn't want the king of Sodom to say "I have made Abram rich"
+- The goods were stolen from Egypt
+- He wanted the people instead
+- He had too many goods already
+Why: He took nothing, "from a thread to a sandal strap." He knew better than to call it a blessing for tithing.
+
+### genesis-7-12 · Stage 2
+Abram "gave him a tithe of all." What does Dr. Levy point out?
+Ref: Genesis 14:20
+- [x] Abram already knew what a tithe was; he didn't have to ask how much
+- Abram invented the tithe that day
+- Melchizedek told him it was five percent
+- It was a one-time gift, not a tithe
+Why: Whether by direct revelation or passed down from Adam, the tithe was known long before Moses.
+
+### genesis-7-13 · Stage 2
+"I am your shield, your exceedingly great reward." What does the "reward" hint at?
+Ref: Genesis 15:1–4
+- [x] An inheritance passed on to his own offspring
+- More land in Egypt
+- A crown from Melchizedek
+- Victory over the king of Sodom
+Why: Abram was wealthy but childless, so he asked who his heir would be. God's shield had just given him an impossible victory.
+
+### genesis-7-14 · Stage 2
+What does Eliezer's name suggest about him?
+Ref: Genesis 15:2
+- [x] "My God is help," which hints he shared Abram's faith
+- "Servant of Damascus," showing he worshiped other gods
+- "Born of a slave," showing he couldn't inherit
+- "Little one," showing he was young
+Why: It's the same ezer, "help," used for Eve. God's name is confessed in his name.
+
+### genesis-7-15 · Stage 2
+What happened in the covenant ceremony of Genesis 15?
+Ref: Genesis 15:9–11, 17
+- [x] The animals were cut in two to make a corridor, but not the birds
+- [x] Abram drove away the vultures that came down on the carcasses
+- [x] A smoking oven and a burning torch passed between the pieces
+- Abram cut the birds in two as well
+Why: Covenants were made with blood sacrifice, including the New Covenant, made with Christ's blood.
+
+### genesis-7-16 · Stage 2
+God said Abram's descendants would be afflicted 400 years. How does that fit Exodus 12:40's 430 years?
+Ref: Genesis 15:13; Exodus 12:40; Galatians 3:17
+- [x] Four hundred is very likely a round number; 430 is more exact, probably counted from Genesis 15
+- They contradict each other
+- Israel was in Egypt only 30 years
+- The 430 years ended when Abram died
+Why: The prophecy covers both Israel and Egypt: "The nation whom they serve I will judge," and they came out with great possessions.
+
+### genesis-7-17 · Stage 3 · rep
+Who do we understand Melchizedek, to whom Abram tithed, to be?
+Ref: Genesis 14:18–20; Hebrews 7:1–3
+- [x] Jesus Christ before His human birth
+- [x] Someone greater than Abram, with power to bless him
+- [x] The One whose priesthood Christ holds, not the order of Levi
+- A Canaanite king who later worshiped idols
+Why: Hebrews 7 calls Christ a High Priest forever according to the order of Melchizedek.
+
+### genesis-7-18 · Stage 3
+"He believed in the LORD, and He accounted it to him for righteousness." Where is this quoted in the New Testament?
+Ref: Genesis 15:6; Romans 4:3; Galatians 3:6; James 2:23
+- [x] Romans 4
+- [x] Galatians 3
+- [x] James 2, where Abraham is called the friend of God
+- Revelation 1
+Why: Paul points out Abram believed before he was circumcised, uniting the Jewish and Gentile wings of the Church.
+
+### genesis-7-19 · Stage 3
+Where else in the Bible do people "cut a calf in two and pass between the parts" to make a covenant?
+Ref: Jeremiah 34:17–19
+- [x] In Zedekiah's covenant to free the slaves, which they broke
+- At Noah's altar
+- At Sinai with the golden calf
+- At Solomon's temple
+Why: Freeing the slaves was right; going back on it was terrible. God "proclaimed liberty" to them: to the sword, pestilence and famine.
+
+### genesis-7-20 · Stage 3
+Abram "called on the name of the LORD." What does Joel 2:32, "whoever calls on the name of the LORD shall be saved," mean?
+Ref: Genesis 13:4; Joel 2:32
+- [x] Giving our lives to God and following through on His will, not just saying His name
+- Saying God's name in a moment of emotion
+- Anyone who prays once is saved, however they live
+- Only people in Jerusalem can be saved
+Why: Many "give their hearts to the Lord" and carry on as before. Abram prayed, worshiped and sought to know God more deeply.
+
+### genesis-7-21 · Stage 3
+"The iniquity of the Amorites is not yet complete." What does this show?
+Ref: Genesis 15:16
+- [x] God deals with other nations too, and waits until their iniquity is full
+- The Amorites were righteous
+- God had forgotten the Amorites
+- Israel would never take the land
+Why: The Bible is mainly about Israel, yet here God speaks of the Amorites and Egypt.
+
+### genesis-7-22 · Stage 3
+A smoking oven and a burning torch passed between the pieces. What does Dr. Levy tie this to?
+Ref: Genesis 15:17; Hebrews 12:29
+- [x] "Our God is a consuming fire"; fire often comes with God's revelation
+- The fire that destroyed Sodom
+- The fire Abram used for cooking
+- The flaming sword at Eden
+Why: It was a remarkable vision sealing the covenant. Genesis 17 confirms it.
+
+### genesis-7-23 · Stage 3
+Were "the people whom they had acquired in Haran" slaves?
+Ref: Genesis 12:5; Job 31:13–15
+- [x] Yes, servants, but very likely not treated like slaves in the modern Americas
+- No; they were Abram's children
+- Yes, and they were badly mistreated
+- No; they were soldiers for hire
+Why: Job said, "Did not He who made me in the womb make them?" He didn't despise his servants' cause.
+
+### genesis-7-24 · Stage 3
+How far did God's promise of land to Abram reach, and for how long?
+Ref: Genesis 13:15; 15:18–21
+- [x] From the river of Egypt to the Euphrates, to his descendants forever
+- Only the city of Hebron, for one generation
+- Only the plain of the Jordan
+- Only the land Lot didn't choose, for 400 years
+Why: "Forever" points to the Millennium and to Christ, Abraham's Seed. Others besides Israel came from Abraham too.
+
+### genesis-7-25 · Stage 4 · rep
+When we have a moment of worry or doubt, what does Dr. Levy say matters?
+Ref: Genesis 15:2–8; Romans 10:17
+- [x] Not that we doubted, but where we go next: back to God in prayer and Bible study
+- That we have committed the unpardonable sin
+- That people of real faith never feel perplexed
+- That we should hide it from God
+Why: The father of the faithful went through it too. Faith comes by hearing, and hearing by the word of God.
+
+### genesis-7-26 · Stage 4
+What lesson does Lot's choice of the Jordan plain hold?
+Ref: Genesis 13:10–13; 14:12
+- [x] What looks like a good deal may not be: Lot ended up in a moral cesspool and was taken captive
+- Always choose the best land for yourself
+- Cities are safer than the country
+- God rewards those who choose first
+Why: He chose what looked like the garden of the LORD, and things went very badly for him from then on.
+
+### genesis-7-27 · Stage 4
+Abram tithed in the middle of war and chaos. What lesson does Dr. Levy draw?
+Ref: Genesis 14:20
+- [x] Keep tithing even in trouble; tithe first, then pay off debts
+- Tithe only when times are good
+- Stop tithing until debts are paid
+- Tithing was only for Abram's time
+Why: Tithing is a living law. When we honor God with the tithe that belongs to Him, He takes care of us in ways we can't figure out.
+
+### genesis-7-28 · Stage 4
+"LORD God, how shall I know that I will inherit it?" Was it wrong for Abram to ask?
+Ref: Genesis 15:7–8; Philippians 1:6
+- [x] No; asking for something to bolster faith isn't evil, and God doesn't give up on those He calls
+- Yes; it showed he had no faith
+- Yes; God was angry with him
+- No; because Abram already had the land
+Why: God reminded him He had brought him out of Ur. "He who has begun a good work in you will complete it."
