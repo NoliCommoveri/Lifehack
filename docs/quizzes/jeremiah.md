@@ -797,3 +797,505 @@ Ref: Jeremiah 6:27–30; Revelation 3:18
 - Jeremiah wrote to Laodicea
 - Both are about building the temple
 Why: The fire of trial is meant to purify. In Judah it did no good; they became "rejected silver." It's sobering for the Church today.
+
+## Class 4 · The Temple Sermon, Jeremiah 7–10
+Length: 1:05:00
+
+### jeremiah-4-01 · Stage 1
+Where did God tell Jeremiah to stand to give the Temple Sermon?
+Ref: Jeremiah 7:2
+- [x] In the gate of the Lord's house
+- On the walls of Jerusalem
+- In the king's palace
+- On the Mount of Olives
+Why: He spoke to everyone who entered to worship, the whole religious establishment, and got everyone riled.
+
+### jeremiah-4-02 · Stage 1
+Which chapter seems to record the same Temple Sermon, with a date: "in the beginning of the reign of Jehoiakim"?
+Ref: Jeremiah 26:1
+- [x] Jeremiah 26
+- Jeremiah 1
+- Jeremiah 36
+- Jeremiah 52
+Why: Most commentators take them as the same event in slightly different words. That puts it in the very late 7th century B.C.
+
+### jeremiah-4-03 · Stage 1 · rep
+What did the people keep repeating, as if it would protect them?
+Ref: Jeremiah 7:4
+- [x] "The temple of the LORD, the temple of the LORD, the temple of the LORD are these"
+- "Peace, peace"
+- "The LORD lives"
+- "We are the children of Abraham"
+Why: They treated the temple like a good-luck charm. God called these "lying words."
+
+### jeremiah-4-04 · Stage 1
+God told them to go and see what He had done to which earlier place where He had set His name?
+Ref: Jeremiah 7:12–14
+- [x] Shiloh
+- Bethel
+- Hebron
+- Gilgal
+Why: The ark had once been kept at Shiloh, about 18½ miles north of Jerusalem. In Jeremiah's day it lay desolate.
+
+### jeremiah-4-05 · Stage 1
+Whom were the families of Judah baking cakes for, with the children gathering wood and the fathers lighting the fire?
+Ref: Jeremiah 7:18; 44:17–18
+- [x] The queen of heaven
+- The Lord at Passover
+- The king of Babylon
+- The priests of the temple
+Why: She was a false goddess, like Babylon's Ishtar, whose name comes down to us in Easter. They thought their prosperity came from her.
+
+### jeremiah-4-06 · Stage 1
+What was Tophet, in the Valley of the Son of Hinnom?
+Ref: Jeremiah 7:31–32
+- [x] A high place where children were burned in the fire to pagan gods
+- The king's garden
+- A place for storing grain
+- The city's main gate
+Why: God said it never entered His mind. It would be renamed the Valley of Slaughter.
+
+### jeremiah-4-07 · Stage 1
+"Is there no balm in Gilead, is there no physician there?" What was Gilead known for?
+Ref: Jeremiah 8:22
+- [x] Healing balms for wounds
+- Its fine horses
+- Its gold mines
+- Its fortified cities
+Why: Gilead, east of the Jordan, was famous for its medicines. There was nothing to heal Judah's wound.
+
+### jeremiah-4-08 · Stage 1
+"I will feed them with wormwood, and give them water of gall to drink." What is wormwood?
+Ref: Jeremiah 9:15
+- [x] A plant with a very bitter taste
+- A poison made from snakes
+- A kind of sweet bread
+- A medicine
+Why: It pictures the bitter future ahead of them. Dr. Levy once tasted some a student brought to class.
+
+### jeremiah-4-09 · Stage 1
+What's unusual about Jeremiah 10:11, "The gods that have not made the heavens and the earth shall perish"?
+Ref: Jeremiah 10:11
+- [x] It's the only verse in Jeremiah written in Aramaic, not Hebrew
+- It's the only verse quoted in the Gospels
+- It was added later by Baruch
+- It's the shortest verse in the Bible
+Why: Aramaic was the common language of the nations then. Dr. Levy's guess is that the verse was meant to go out to them.
+
+### jeremiah-4-10 · Stage 2
+What did God say would really let them dwell in the land?
+Ref: Jeremiah 7:5–7
+- [x] Treating one another justly
+- [x] Not oppressing the stranger, the fatherless and the widow
+- [x] Not shedding innocent blood or following other gods
+- Bringing more sacrifices to the temple
+- Building stronger walls
+Why: Their protection lay in a changed way of life, not in a building.
+
+### jeremiah-4-11 · Stage 2
+Why did the people think Jerusalem could never fall?
+Ref: Jeremiah 7:4, 14; Isaiah 37:33–37
+- [x] God's house was there, and Jerusalem had been miraculously spared when Sennacherib's Assyrians surrounded it in Hezekiah's day
+- Babylon had promised to protect them
+- Their walls were too high to climb
+- Egypt had sworn to defend them
+Why: Jeremiah said Shiloh was the right example, not Sennacherib. The temple would be destroyed, as it was in 586 B.C.
+
+### jeremiah-4-12 · Stage 2
+"I did not speak to your fathers... concerning burnt offerings or sacrifices... But this is what I commanded them: 'Obey My voice.'" What's the point?
+Ref: Jeremiah 7:21–23; Psalm 51:16–17; Hebrews 10:4
+- [x] Sacrifices never changed anyone's heart; what God really wanted was obedience
+- God never allowed sacrifices at all
+- Sacrifices had to be offered in Egypt
+- Only the priests had to obey
+Why: "The sacrifices of God are a broken spirit." You could bring an animal and go on sinning.
+
+### jeremiah-4-13 · Stage 2
+What does "rising up early and speaking" tell us about God?
+Ref: Jeremiah 7:13, 25
+- [x] How eager He was to get through to His people, sending prophet after prophet
+- That He only speaks in the morning
+- That prophets had to keep the morning sacrifice
+- That He was angry with lazy people
+Why: He'd been sending His servants the prophets since they came out of Egypt, starting with Moses.
+
+### jeremiah-4-14 · Stage 2
+"Even the stork in the heavens knows her appointed times." Why compare Judah with birds?
+Ref: Jeremiah 8:7
+- [x] Birds know by instinct where to go; Judah should have known to come back to God
+- Birds were sacred in Judah
+- Judah would fly away to Egypt
+- The storks warned of the Babylonians
+Why: The turtledove, the swift and the swallow keep their seasons, but "My people do not know the judgment of the LORD."
+
+### jeremiah-4-15 · Stage 2
+"The harvest is past, the summer is ended, and we are not saved!" Why did the people expect to be saved?
+Ref: Jeremiah 8:20
+- [x] The false prophets had promised it, but the time came and went and the Babylonians were still there
+- Jeremiah had promised it
+- The harvest had been good
+- Egypt's army had arrived
+Why: They couldn't go out to work the land, and the food supply broke down.
+
+### jeremiah-4-16 · Stage 2
+Why does God call for the "skillful wailing women"?
+Ref: Jeremiah 9:17–21
+- [x] What was coming deserved mourning, and death would be so common that daughters had to learn to wail
+- To sing at a wedding
+- To lead the people in praise
+- To frighten the Babylonians away
+Why: There seem to have been professional mourners at funerals then. Death would come in through the windows.
+
+### jeremiah-4-17 · Stage 2
+When trust breaks down in a nation, what does Jeremiah 9:4–8 describe?
+Ref: Jeremiah 9:4–8
+- [x] No one can trust a neighbor or even a brother
+- [x] Their tongues are like arrows that speak deceit
+- [x] They speak peaceably but lie in wait in their hearts
+- Everyone lives at peace
+Why: Lying, adultery and betrayal had become the way of life, and nobody knew whom to trust.
+
+### jeremiah-4-18 · Stage 3
+"Let not the wise man glory in his wisdom... but let him who glories glory in this, that he understands and knows Me." Where does the New Testament quote it?
+Ref: Jeremiah 9:23–24; 1 Corinthians 1:31
+- [x] 1 Corinthians 1:31: "He who glories, let him glory in the LORD"
+- John 3:16
+- Romans 3:23
+- Hebrews 11:1
+Why: Wisdom, might and riches are false defenses. Knowing the true God is what to be excited about.
+
+### jeremiah-4-19 · Stage 3 · rep
+"I will punish all who are circumcised with the uncircumcised." Why was this shocking?
+Ref: Jeremiah 9:25–26
+- [x] They trusted their circumcision to make them better than other nations, but they were "uncircumcised in the heart"
+- Circumcision had been forbidden
+- Egypt had invaded them
+- It meant Jeremiah himself would be punished
+Why: Judah is listed along with Egypt, Edom, Ammon and Moab. It was another false security knocked away, like the temple.
+
+### jeremiah-4-20 · Stage 3
+How does Jeremiah 10:2–5 describe a custom of the nations?
+Ref: Jeremiah 10:2–5; Deuteronomy 16:21
+- [x] A tree cut from the forest, decorated with silver and gold, and fastened with nails so it won't topple
+- A golden calf on a mountain
+- A statue of the king
+- A tower to reach heaven
+Why: Dr. Levy links it with Christmas trees. Their roots are pagan, and some churches once banned them.
+
+### jeremiah-4-21 · Stage 3
+What does Jeremiah 10 set against the idols made by craftsmen?
+Ref: Jeremiah 10:6–16
+- [x] The true God: the Creator, the living God and everlasting King
+- [x] The King of the nations, not limited to one land like the pagan gods
+- Babylon's gods, which were stronger
+- The ark of the covenant
+Why: An idol can't speak or walk and has to be carried. God made the earth by His power and sends lightning, rain and wind.
+
+### jeremiah-4-22 · Stage 3
+Jeremiah 8:1–2 says the bones of Judah's kings, priests and people would be spread out before the sun and moon. Who earlier did something like this?
+Ref: Jeremiah 8:1–2; 2 Kings 23:16; 1 Kings 13:2
+- [x] Good King Josiah, to the bones of the priests at Bethel
+- King Manasseh, to the prophets' bones
+- The Philistines, at Shiloh
+- Pharaoh Necho, at Megiddo
+Why: An earlier prophecy had said Josiah would do it. It was a great dishonor, and fitting: they had worshiped the sun, moon and stars.
+
+### jeremiah-4-23 · Stage 3
+In Jeremiah 8:18–22, who's speaking?
+Ref: Jeremiah 8:18–22
+- [x] Jeremiah, lamenting, then God answering, then the people, then Jeremiah again
+- Only God
+- Only the people
+- The king of Babylon
+Why: Watch the pronouns. Jeremiah, "the weeping prophet," was very human, and his people's coming disaster hurt him.
+
+### jeremiah-4-24 · Stage 4 · rep
+"O LORD, I know the way of man is not in himself; it is not in man who walks to direct his own steps. O LORD, correct me, but with justice." What lesson does Dr. Levy draw?
+Ref: Jeremiah 10:23–24
+- [x] We need to ask God to guide our lives, and to correct us gently
+- We should plan our lives without God
+- God never corrects His people
+- Only prophets need guidance
+Why: People don't have the insight to run their own lives. It takes courage to pray, "Correct me, but not in Your anger."
+
+### jeremiah-4-25 · Stage 4
+Paul said God "does not dwell in temples made with hands." How does that answer the people of Jeremiah's day?
+Ref: Acts 17:24; Jeremiah 7:4
+- [x] God isn't confined to a building, so the temple couldn't protect a people who wouldn't change
+- God never had anything to do with the temple
+- Buildings for God are always wrong
+- God lived only in Babylon
+Why: God's presence was there at one time, but He isn't limited to any one building. They almost thought He was.
+
+### jeremiah-4-26 · Stage 4
+"Has this house, which is called by My name, become a den of thieves in your eyes?" What were they doing?
+Ref: Jeremiah 7:9–11
+- [x] Stealing, murdering, committing adultery and worshiping Baal, then coming to the temple to say, "We are delivered"
+- Selling animals in the temple court
+- Robbing the temple treasury
+- Hiding from the Babylonians in the temple
+Why: They thought belonging to God's house let them go on sinning. Jesus later quoted these words.
+
+### jeremiah-4-27 · Stage 4
+"How can you say, 'We are wise, and the law of the LORD is with us'?" What does Dr. Levy say about people who think they're wise?
+Ref: Jeremiah 8:8–9
+- [x] When people are sure of their own wisdom, God's message can't get through
+- Wise men are always right
+- Only scribes can understand the law
+- Wisdom protects a nation
+Why: Edom said the same in Obadiah. "They have rejected the word of the LORD; so what wisdom do they have?"
+
+### jeremiah-4-28 · Stage 4
+Jeremiah 7 and the Temple Sermon took great courage. What did Jeremiah stand to lose?
+Ref: Jeremiah 26:8–16
+- [x] His life: he nearly died over it
+- Only his job as a priest
+- His house in Anathoth
+- Nothing; everyone agreed
+Why: It was not a popular message to tell the religious establishment their building wouldn't save them.
+
+## Class 5 · Covenant and conspiracy; the linen sash, Jeremiah 11–13
+Length: 57:51
+
+### jeremiah-5-01 · Stage 1
+What's the Hebrew word for "covenant"?
+Ref: Jeremiah 11:2
+- [x] Berith
+- Hesed
+- Shuv
+- Ezor
+Why: A covenant is a solemn, binding agreement with promises on both sides: "You do this, and I will do that."
+
+### jeremiah-5-02 · Stage 1
+Which phrase, found all through the Law and the Prophets, sums up the covenant relationship God wanted?
+Ref: Jeremiah 11:4; 31:33
+- [x] "You shall be My people, and I will be your God"
+- "Peace, peace"
+- "The temple of the LORD"
+- "As the LORD lives"
+Why: It describes a close relationship that's working as it should. Jeremiah uses it again for the New Covenant in chapter 31.
+
+### jeremiah-5-03 · Stage 1
+According to Jeremiah's "Confessions" handout, how many of these so-called confessions are there?
+Ref: Handout, Jeremiah's "Confessions"
+- [x] Six
+- Three
+- Ten
+- Twelve
+Why: 11:18–23; 12:1–4; 15:10–21; 17:14–18; 18:19–23; and 20:7–18. Dr. Levy says "laments" would be a better name.
+
+### jeremiah-5-04 · Stage 1 · rep
+Who was plotting to kill Jeremiah in his first "confession"?
+Ref: Jeremiah 11:18–21; 12:6
+- [x] The men of his hometown, Anathoth
+- [x] Even his own brothers, the house of his father
+- The priests of Babylon
+- King Josiah's soldiers
+Why: They said, "Do not prophesy in the name of the LORD, lest you die by our hand." God tipped Jeremiah off.
+
+### jeremiah-5-05 · Stage 1
+What did God tell Jeremiah to do with the linen sash (ezor in Hebrew)?
+Ref: Jeremiah 13:1–7
+- [x] Wear it without washing it, then hide it in a hole in the rock by the Euphrates, and later dig it up
+- Give it to the king
+- Burn it in the temple
+- Tear it into twelve pieces
+Why: When he came back for it, it was ruined, "profitable for nothing."
+
+### jeremiah-5-06 · Stage 1
+Jeremiah 13:18 tells a king and the queen mother, "Humble yourselves... your rule shall collapse." Who were they?
+Ref: Jeremiah 13:18–19
+- [x] King Jehoiachin and his mother, Nehushta
+- King Josiah and his mother
+- King Zedekiah and his wife
+- Pharaoh and his queen
+Why: Jehoiachin reigned only three months before he and his mother were taken to Babylon.
+
+### jeremiah-5-07 · Stage 1
+"Can the Ethiopian change his skin or the leopard its spots?" What's the point?
+Ref: Jeremiah 13:23
+- [x] It's very hard for those used to doing evil to change, yet God calls them to
+- God made all people different
+- Leopards were a danger in Judah
+- Ethiopia would conquer Judah
+Why: Habits of sin go deep. They never really changed, even at the end of the book.
+
+### jeremiah-5-08 · Stage 2
+What was the "conspiracy" God found among the men of Judah?
+Ref: Jeremiah 11:9–10
+- [x] A turning back to other gods, undermining Josiah's reforms and breaking the covenant
+- A plot to kill King Josiah
+- A secret treaty with Babylon
+- A plan to rebuild the temple
+Why: Josiah's reforms didn't go deep. The people went back to their forefathers' sins, maybe as far back as Manasseh's day.
+
+### jeremiah-5-09 · Stage 2
+Dr. Levy calls Jeremiah 11 a model of what a prophet does. What is that?
+Ref: Jeremiah 11:1–8
+- [x] He witnesses to the covenant: he reminds the people of what they agreed to, and calls them back
+- He predicts dates
+- He leads the army
+- He writes new laws
+Why: The Law gives the terms of the agreement, and the Prophets call people back to them. If they return, the curse is lifted.
+
+### jeremiah-5-10 · Stage 2
+"According to the number of your cities were your gods, O Judah." What does this show?
+Ref: Jeremiah 11:13
+- [x] How deep paganism had gone: altars to Baal in every street
+- Each city had its own temple to the true God
+- Judah had fewer gods than other nations
+- The cities were named after gods
+Why: Baals, Ashtoreths and other gods came in from the nations around them, and those gods wouldn't save them.
+
+### jeremiah-5-11 · Stage 2
+In his second "confession," what question does Jeremiah ask God?
+Ref: Jeremiah 12:1–2
+- [x] "Why does the way of the wicked prosper?"
+- "Why was I born a priest?"
+- "Why must I go to Egypt?"
+- "Why won't You let me marry?"
+Why: Philosophers call this question theodicy. Jeremiah asks it respectfully: "Righteous are You, O LORD... yet let me talk with You."
+
+### jeremiah-5-12 · Stage 2 · rep
+"If you have run with the footmen, and they have wearied you, then how can you contend with horses?" What is God telling Jeremiah?
+Ref: Jeremiah 12:5–6
+- [x] Brace yourself: it's going to get worse
+- The wicked will soon be punished
+- You should learn to ride a horse
+- You can rest now
+Why: It wasn't the answer Jeremiah wanted. Even his own family had turned on him.
+
+### jeremiah-5-13 · Stage 2
+Why is a linen undergarment such a fitting picture of God's relationship with His people?
+Ref: Jeremiah 13:11
+- [x] It's worn close to the skin; God wanted His people to cling to Him that closely
+- Linen was the priests' cloth
+- It was the cheapest garment
+- It could be easily washed
+Why: The Hebrew word for "cling" is the same one used of a husband cleaving to his wife in Genesis: glued together.
+
+### jeremiah-5-14 · Stage 2
+Dr. Levy thinks Jeremiah really went to the Euphrates, about 350 miles away, not just to a stream called Perath near Anathoth. Why?
+Ref: Jeremiah 13:4–7
+- [x] Judah would be taken captive to the Euphrates, to Babylon, so that's where the sign belonged
+- The Perath had dried up
+- The Euphrates was closer
+- He had family there
+Why: Some think he went to Perath, three miles from Anathoth, because of the distance, but the Euphrates fits the meaning.
+
+### jeremiah-5-15 · Stage 2
+"Every bottle shall be filled with wine." What does wine stand for in this prophecy?
+Ref: Jeremiah 13:12–14
+- [x] God's judgment, and the confusion that comes with it
+- A good harvest
+- The joy of a feast
+- The Passover cup
+Why: God would fill everyone, from kings to priests to prophets, with "drunkenness" and dash them one against another.
+
+### jeremiah-5-16 · Stage 3
+Jeremiah wrote, "I was like a docile lamb brought to the slaughter." What connection does Dr. Levy point out?
+Ref: Jeremiah 11:19; Isaiah 53:7; Matthew 16:14
+- [x] Christ too is pictured as a lamb led to the slaughter, and some people thought Jesus was Jeremiah
+- Jeremiah was a shepherd
+- Jeremiah offered a lamb at the temple
+- Lambs were sacrificed in Anathoth
+Why: There are many likenesses between Jeremiah and Jesus Christ. This is one.
+
+### jeremiah-5-17 · Stage 3
+"Why does the way of the wicked prosper?" Who else in the Bible asked this?
+Ref: Psalm 37; Psalm 73; Habakkuk 1:2–10
+- [x] Job
+- [x] David and Asaph in the Psalms
+- [x] Habakkuk, who lived at the same time as Jeremiah
+- Solomon in the Song of Songs
+Why: Habakkuk asked why God would use the wicked Babylonians, and he too was told it would get worse.
+
+### jeremiah-5-18 · Stage 3
+God said no one would be left of the men of Anathoth who plotted against Jeremiah. Yet Ezra lists 128 men of Anathoth among those who came back. How does Dr. Levy explain this?
+Ref: Jeremiah 11:22–23; Ezra 2:23
+- [x] Other people may have come to live in the town later
+- The prophecy failed
+- Ezra miscounted
+- They were the same men who plotted
+Why: The punishment fell on the plotters. Anathoth itself wasn't left empty for good.
+
+### jeremiah-5-19 · Stage 3
+"My heritage is to Me like a speckled vulture; the vultures all around are against her." What's the picture?
+Ref: Jeremiah 12:9
+- [x] A bird that looks different gets attacked by the rest; Judah would get no favors from the nations, and needed God's protection
+- Judah would become a great empire
+- Vultures would carry Judah to safety
+- Birds were sacred to Judah
+Why: Dr. Levy says birds will sometimes turn on one that looks different and attack it until it dies.
+
+### jeremiah-5-20 · Stage 3
+"Many rulers have destroyed My vineyard." What does Dr. Levy draw from this?
+Ref: Jeremiah 12:10–11
+- [x] Leadership matters greatly, and God holds leaders among His people responsible
+- Only kings can ruin a nation
+- Vineyards were destroyed by invaders
+- The people weren't to blame
+Why: False religious leaders were one reason the land became desolate: "no one takes it to heart."
+
+### jeremiah-5-21 · Stage 3
+"Your skirts have been uncovered, your heels made bare." Where is the same picture used of Babylon?
+Ref: Jeremiah 13:22, 26; Isaiah 47:1–3
+- [x] Isaiah 47, where the "virgin daughter of Babylon" is brought down to sit in the dust
+- Genesis 3, in the garden
+- Psalm 23
+- Daniel 5, at Belshazzar's feast
+Why: For a woman to be uncovered was the deepest disgrace. Judah, like Babylon later, would be humiliated.
+
+### jeremiah-5-22 · Stage 4 · rep
+God promises to pluck Judah's evil neighbors out of their land too. What principle does Dr. Levy draw?
+Ref: Jeremiah 12:14–17
+- [x] God deals with Israel first, then the other nations: not favoritism, but because Israel had the covenant
+- God only cares about Israel
+- God never judges other nations
+- Other nations are judged first
+Why: There's no respect of persons with God. The other nations too can be built up if they learn His ways.
+
+### jeremiah-5-23 · Stage 4
+God called Judah a "Green Olive Tree, lovely and of good fruit," yet set fire to it. What's the lesson?
+Ref: Jeremiah 11:16–17
+- [x] God planted them to be lovely and fruitful, but their Baal worship brought the fire on them
+- Olive trees burn easily
+- God doesn't care for His people
+- The fire was set by Babylon alone
+Why: One commentator pictures a tree struck by lightning. The disaster came from their own turning to Baal.
+
+### jeremiah-5-24 · Stage 4
+"Give glory to the LORD your God before He causes darkness." What warning does Dr. Levy draw for the Church's message today?
+Ref: Jeremiah 13:15–16
+- [x] Pride kept Judah from hearing while there was still time; it will turn very dark before the sun rises again on this world
+- There's always plenty of time to repent
+- Darkness only comes at night
+- The message is only for Judah
+Why: Jeremiah's message is part of the model for the Church's message: don't let pride block you.
+
+### jeremiah-5-25 · Stage 4
+How do Jeremiah's words about trees in chapter 10 fit with the palm branches at the Feast of Tabernacles?
+Ref: Leviticus 23:40; John 12:13; Revelation 7:9
+- [x] Jeremiah condemns trees used as idols or as symbols of God; branches at the Feast are symbols of the Millennium, not objects of worship
+- The Feast's branches were also forbidden
+- Jeremiah didn't know about the Feast
+- Palm trees were different from other trees
+Why: Jesus didn't object when palm branches were waved for Him, and the great multitude in Revelation holds them.
+
+### jeremiah-5-26 · Stage 4
+Did Jeremiah prophesy about the resurrection, according to Dr. Levy?
+Ref: Ezekiel 37
+- [x] Nothing in his book shows it, though he may have known; Ezekiel clearly did
+- Yes, it's his main theme
+- No, and he denied it
+- Yes, in chapter 13
+Why: It's hard to read silence. Job, David and Daniel knew about the resurrection, and so did Ezekiel with the valley of dry bones.
+
+### jeremiah-5-27 · Stage 4
+Judah kept acting as though they didn't know why trouble came: "Why have these things come upon me?" What was God's answer?
+Ref: Jeremiah 13:22, 25
+- [x] "For the greatness of your iniquity... because you have forgotten Me and trusted in falsehood"
+- It was bad luck
+- Babylon was simply stronger
+- It was Jeremiah's fault
+Why: They were good at playing the innocent. Their own sin had brought it on them.
