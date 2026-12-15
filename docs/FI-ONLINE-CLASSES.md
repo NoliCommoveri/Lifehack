@@ -98,7 +98,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | --- | --- | --- |
 | 1 | Deuteronomy 1:1–1:46 | Introduction: how the book fits, its name, where and when Moses spoke it |
 | 2 | Deuteronomy 2:1–4:43 | Israel's history reviewed, covenant duties, cities of refuge |
-| 3 | ~Deuteronomy 4:44–6:25 | The Ten Commandments repeated (ch. 5), and why the wording differs from Exodus 20 (the description is cut off; class 2 ends at 4:43 and class 4 starts at 7:1) |
+| 3 | Deuteronomy 4:44–6:25 | The Ten Commandments repeated (ch. 5), and why the wording differs from Exodus 20; the Sh'ma (ch. 6) (checked against the transcript, Dec 15) |
 | 4 | Deuteronomy 7:1–9:29 | Separate from the Canaanites; the history from the Exodus |
 | 5 | Deuteronomy 10:1–12:32 | The broken tablets, the Levites, blessing and curse, one place of worship |
 | 6 | Deuteronomy 13:1–15:23 | A test for false prophets, clean and unclean, the festival tithe, the sabbatical year |
@@ -563,7 +563,7 @@ The site gives no verses for Hebrews; every range ("~") is worked out from the d
 
 - The class lists for every course marked "not yet" above.
 - The gaps in the course list: between Esther and Jeremiah, and between Thessalonians and Philemon.
-- Genesis class 11's full description, and the end of Deuteronomy class 3's.
+- Genesis class 11's full description.
 - Daniel and Revelation: class 9's real description (the site repeats class 8's), and which verses of Revelation 6–18 class 10 covers.
 - The "~" ranges checked, from each class's transcript or the start of the next class.
 - How verses show in Lifehack (Bible study plan, open question 3).

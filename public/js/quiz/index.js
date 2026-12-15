@@ -1,2 +1,2 @@
 // Which FI classes have knowledge-check questions, built by tools/build-quiz.mjs from docs/quizzes/. Don't edit by hand: change the doc and rebuild.
-export const QUIZ_INDEX = [{"id":"esther","title":"Esther","total":4,"classes":[1,2,3,4],"len":{"1":61,"2":50,"3":42,"4":16}}];
+export const QUIZ_INDEX = [{"id":"deuteronomy","title":"Deuteronomy","total":14,"classes":[1,2,3,4,5,6,7,8,9,10],"len":{"1":59,"2":66,"3":77,"4":48,"5":63,"6":70,"7":52,"8":55,"9":59,"10":62}},{"id":"esther","title":"Esther","total":4,"classes":[1,2,3,4],"len":{"1":61,"2":50,"3":42,"4":16}}];

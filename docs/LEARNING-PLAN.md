@@ -265,6 +265,7 @@ This is all worked out from the entries, reviews and quizzes she already has. No
 
 **Q1 as built (Dec 12, version 0.64.0).** As sections 1 to 3, with these choices made while building (tell Claude to change any):
 - Esther class 1 has 27 questions (8, 7, 6 and 6 by stage; 9 of them Choose all that apply), the 12 Mom tried in the sample among them. Classes 2 to 4 came from Jen's transcripts the same day (Q2's pull request): 27, 27 and 25 questions (class 4 is a 16-minute class on chapters 9 and 10), each with 4 representative.
+- Deuteronomy classes 1 to 10 came from Jen's transcripts on Dec 15: 27 questions each (8, 7, 6 and 6 by stage), 4 representative, with lengths 59:26, 1:05:46, 1:17:12, 47:48, 1:03:25, 1:10:05, 52:15, 55:28, 58:34 and 1:01:47. Class 3's transcript also confirmed its verses in FI's list (4:44 to 6:25). Its course quiz (one part, 14 classes) opens once classes 11 to 14 are watched too.
 - The pages are shared by the app and the prototype (`screens/quizview.js`, `core/quiz.js`), like Bible study's. A course's questions (`js/quiz/<course>.js`) download the first time a quiz on it opens and are then kept for offline; the short list of which classes have questions comes with the app.
 - **Quizzes** is the last tile on Bible study ("Check what you've learned", then "3 taken").
 - The offer shows on the page she goes back to after saving (Bible study, My plan, My study, FI classes or the course's page), not when adding several at once or with Log whole course completed. Any other page drops it.
