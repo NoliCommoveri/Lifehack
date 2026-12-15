@@ -3525,7 +3525,7 @@ Ref: Genesis 34:25–31
 Why: "Should he treat our sister like a harlot?" No, but revenge by deceit and slaughter was evil too.
 
 ### genesis-14-23 · Stage 4
-Dinah went out "to see the daughters of the land." What does Dr. Levy notice about Shechem's agreement to be circumcised?
+What does Dr. Levy notice about the men of Shechem agreeing to be circumcised?
 Ref: Genesis 34:18–19
 - [x] As grown men without anesthesia, it showed real commitment, and Shechem is called honorable
 - It was meaningless to them
