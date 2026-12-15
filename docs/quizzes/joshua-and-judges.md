@@ -3659,3 +3659,12 @@ Ref: Judges 21:25; 1 Corinthians 10:11
 - Israel's problems have all disappeared
 - Only the book of Joshua holds lessons for us
 Why: Peel back the thin veneer, and many of ancient Israel's issues are still present today.
+
+### joshua-and-judges-15-27 · Stage 4
+What modern parallel does Mr. Giese draw to the Levite's treatment of his concubine?
+Ref: Judges 19:29; 20:6
+- [x] Abortion, which he calls even more shocking because the victim is a helpless infant
+- Modern warfare
+- The way people treat animals
+- Divorce
+Why: We gasp at how horrific the Levite's act was, but if you peel back the thin veneer, many of ancient Israel's issues are still present today.
