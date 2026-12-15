@@ -230,3 +230,25 @@ test('after a bank check, a card payment she didn\'t mark is logged and shows "f
   await moneyS.autoCardPayments();
   assert.equal(dc.data.payments.length, 0, 'never on a helper\'s phone');
 });
+
+test('Money: a card with no live balance and nothing owed: Owed nothing moves it to its next due date (Jen, Dec 15)', async () => {
+  const kc = { id: 'c2', table: 'accounts', data: { ...card(), name: "Kohl's", nextDue: addDays(D, 2) } };
+  reset({ cards: [kc] });
+  const due = kc.data.nextDue;
+  assert.match(moneyS.moneyHtml(), /Kohl/, 'due: no bank link says she owes nothing');
+  await moneyS.section.act('billPaid', { dataset: { id: 'c2' } });
+  let h = moneyS.billPayHtml();
+  assert.match(h, /data-act="bpAmt" data-v="0" aria-pressed="false">Owed nothing</);
+  assert.match(h, /How did you pay\?/);
+  await moneyS.section.act('bpPad', { dataset: { k: '0' } });
+  h = moneyS.billPayHtml();
+  assert.match(h, /data-act="bpAmt" data-v="0" aria-pressed="true">Owed nothing</);
+  assert.match(h, /Nothing owed this time\. It moves to its next due date, /);
+  assert.doesNotMatch(h, /How did you pay\?|Paid on/);
+  assert.match(h, /data-act="bpSave" >Save/, '$0 is accepted');
+  await moneyS.section.act('bpSave', { dataset: {} });
+  assert.equal(kc.data.nextDue, money.skipDue({ nextDue: due }, { freq: 'monthly', byMonthDay: kc.data.dueDay, anchor: due }).nextDue);
+  assert.ok(kc.data.nextDue > due);
+  assert.deepEqual(kc.data.payments || [], [], 'no $0 payment kept');
+  assert.equal(st.screen, 'money');
+});
