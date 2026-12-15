@@ -8,8 +8,11 @@ import { readFileSync } from 'node:fs';
 import * as qz from '../public/js/core/quiz.js';
 import { built, parseCourse } from '../tools/build-quiz.mjs';
 import { QUIZ_ESTHER } from '../public/js/quiz/esther.js';
+import { QUIZ_DEUTERONOMY } from '../public/js/quiz/deuteronomy.js';
 import { QUIZ_INDEX } from '../public/js/quiz/index.js';
 import { merge3 } from '../public/js/core/merge.js';
+// Esther's entry in the shared index (other courses sort ahead of it).
+const ESTHER_IX = QUIZ_INDEX.find((c) => c.id === 'esther');
 
 globalThis.document ||= { getElementById: () => null };
 const qv = await import('../public/js/screens/quizview.js');
@@ -47,9 +50,28 @@ test('Esther class 1: about 27 questions over the four stages, 4 representative,
   assert.equal(qs.filter((q) => q.a.length > 1).length, 9);
   assert.equal(new Set(qs.map((q) => q.id)).size, qs.length);
   // L1: each class's video length, from its transcript (1:00:44, 50:27, 41:41, 16:08), in minutes.
-  assert.deepEqual(QUIZ_INDEX, [{ id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4], len: { 1: 61, 2: 50, 3: 42, 4: 16 } }]);
+  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'esther'), { id: 'esther', title: 'Esther', total: 4, classes: [1, 2, 3, 4], len: { 1: 61, 2: 50, 3: 42, 4: 16 } });
   // Jen, Dec 12: it's Dr. Levy.
   assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)));
+});
+
+test('Deuteronomy classes 1 to 14 (Jen, Dec 15): 27 questions each, 8/7/6/6 by stage, 4 representative, lengths from the transcripts', () => {
+  for (let n = 1; n <= 14; n++) {
+    const qs = QUIZ_DEUTERONOMY.classes[n].qs;
+    assert.equal(qs.length, 27, `class ${n}`);
+    assert.deepEqual([1, 2, 3, 4].map((s) => qs.filter((q) => q.s === s).length), [8, 7, 6, 6], `class ${n}`);
+    assert.equal(qs.filter((q) => q.rep).length, 4, `class ${n}`);
+    const many = qs.filter((q) => q.a.length > 1).length;
+    assert.ok(many >= 7 && many <= 10, `class ${n}: ${many} choose-all`);
+    assert.ok(qs.every((q) => q.a.length === 1 ? q.o.length === 4 : q.o.length >= 3 && q.o.length <= 5), `class ${n}`);
+    assert.ok(!qs.some((q) => /Mr\. Levy/.test(q.q + q.why)), `class ${n}`);
+  }
+  // 59:26, 1:05:46, 1:17:12, 47:48, 1:03:25, 1:10:05, 52:15, 55:28, 58:34, 1:01:47, 1:01:33, 49:11, 53:52 and 37:27, in minutes.
+  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'deuteronomy'), { id: 'deuteronomy', title: 'Deuteronomy', total: 14, classes: Array.from({ length: 14 }, (_, k) => k + 1), len: { 1: 59, 2: 66, 3: 77, 4: 48, 5: 63, 6: 70, 7: 52, 8: 55, 9: 59, 10: 62, 11: 62, 12: 49, 13: 54, 14: 37 } });
+  // All 14 have questions, so the whole course's quiz (one part: 2 from each class) opens once she's watched them all.
+  const d = qz.newCourseQuiz(QUIZ_DEUTERONOMY, 14, 0, [], 1, seeded());
+  assert.ok(d.items.length >= 28, `${d.items.length} questions`);
+  for (let n = 1; n <= 14; n++) assert.ok(d.items.some((it) => it.id.startsWith(`deuteronomy-${n}-`)), `class ${n}`);
 });
 
 test('a bank that breaks a rule is refused', () => {
@@ -100,7 +122,7 @@ test('scoring: exact = 1; a choose-all with some right and none wrong = ½; anyt
 test('which class an entry is: picked from FI\'s list, or typed with the course title and session', () => {
   assert.deepEqual(qz.quizClassOf(esther1.data, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
   assert.deepEqual(qz.quizClassOf({ kind: 'fi', course: ' esther ', session: '1' }, QUIZ_INDEX), { course: 'esther', title: 'Esther', n: 1 });
-  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, [{ ...QUIZ_INDEX[0], classes: [1] }]), null); // no questions yet
+  assert.equal(qz.quizClassOf({ kind: 'fi', course: 'Esther', session: 2 }, [{ ...ESTHER_IX, classes: [1] }]), null); // no questions yet
   assert.equal(qz.quizClassOf({ kind: 'sermon', title: 'Esther', session: 1 }, QUIZ_INDEX), null);
 });
 
@@ -330,9 +352,9 @@ test('a refresher review: spread evenly over the classes picked, across courses,
 // The screens with a whole Esther course of questions: the shared index is changed for the test
 // and put back after.
 async function withEsther(fn) {
-  const was = QUIZ_INDEX[0].classes;
-  QUIZ_INDEX[0].classes = [1, 2, 3, 4]; qv.forgetBanks();
-  try { await fn(fakeBank('esther', 'Esther', [1, 2, 3, 4])); } finally { QUIZ_INDEX[0].classes = was; qv.forgetBanks(); }
+  const was = ESTHER_IX.classes;
+  ESTHER_IX.classes = [1, 2, 3, 4]; qv.forgetBanks();
+  try { await fn(fakeBank('esther', 'Esther', [1, 2, 3, 4])); } finally { ESTHER_IX.classes = was; qv.forgetBanks(); }
 }
 const estherAll = (to = 4) => Array.from({ length: to }, (_, k) => fiDone('esther', 'Esther', k + 1, `2026-12-0${k + 1}`));
 
@@ -375,17 +397,17 @@ test('watching a class again doesn\'t offer the course quiz a second time', () =
 }));
 
 test('a course part whose classes lack questions says which', () => withEsther(async () => {
-  QUIZ_INDEX[0].classes = [1, 2];
+  ESTHER_IX.classes = [1, 2];
   const io = makeIo({ study: estherAll(4) });
   assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Classes 3 and 4 don’t have questions yet\./);
-  QUIZ_INDEX[0].classes = [1, 2, 4];
+  ESTHER_IX.classes = [1, 2, 4];
   assert.match(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), /Class 3 doesn’t have questions yet\./);
   // A phone that's only looking sees the line, not the button.
   assert.doesNotMatch(qv.courseQuizzesHtml({ ...qv.quizCx(io), canEdit: false }, 'esther'), /data-act/);
 }));
 
 test('with only Esther class 1 questioned, no course quiz shows anywhere', () => withEsther(async () => {
-  QUIZ_INDEX[0].classes = [1];
+  ESTHER_IX.classes = [1];
   const io = makeIo({ study: estherAll(4) });
   assert.equal(qv.courseQuizzesHtml(qv.quizCx(io), 'esther'), '');
   assert.doesNotMatch(qv.quizzesHtml(qv.quizCx(io), {}), /Course quiz/);
@@ -404,7 +426,7 @@ test('Esther classes 2 to 4 (Jen\'s transcripts, Dec 12): about 27 questions eac
   const d = qz.newCourseQuiz(QUIZ_ESTHER, 4, 0, [], 1, seeded());
   assert.equal(d.items.length, 10);
   for (const n of [1, 2, 3, 4]) assert.ok(d.items.filter((it) => it.id.startsWith(`esther-${n}-`)).length >= 2);
-  assert.equal(qz.courseParts(estherAll(4), QUIZ_INDEX)[0].open, true);
+  assert.equal(qz.courseParts(estherAll(4), QUIZ_INDEX).find((p) => p.course === 'esther').open, true);
 });
 
 test('Refresher review: Pick classes, Whole course, how many, Start; Take it again keeps the classes', () => withEsther(async (bank) => {
