@@ -848,6 +848,13 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="fiCourse"][data-id="deuteronomy"]'); await tap('[data-act="fiPick"][data-n="6"]'); await check('Deuteronomy: class 6 form with its length', { shot: 'dt-c6' });
   await tap('[data-act="sCancel"]');
   await goWork('studyQuizzes'); await tap('[data-act="qzReview"]'); await check('Deuteronomy: Pick classes', { shot: 'dt-pick' });
+  // ---- Joshua and Judges (Jen, Dec 15): its course page (15 classes, none watched), class 13's form
+  // with the video's length filled in, and Pick classes listing it. ----
+  await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200);
+  await tap('[data-act="fiCourse"][data-id="joshua-and-judges"]'); await check('Joshua and Judges: course page', { shot: 'jj-course' });
+  await tap('[data-act="fiPick"][data-n="13"]'); await check('Joshua and Judges: class 13 form with its length', { shot: 'jj-c13' });
+  await tap('[data-act="sCancel"]');
+  await goWork('studyQuizzes'); await tap('[data-act="qzReview"]'); await check('Joshua and Judges: Pick classes', { shot: 'jj-pick' });
   await goWork('settings');
   // ---- Watching part of it (L1): the app gets the prototype's own Bible study sample (its entries and
   // Earlier study, read from proto.js), so Bible study, Keep watching, Where did I stop?, My plan,

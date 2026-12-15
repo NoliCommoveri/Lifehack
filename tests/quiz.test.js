@@ -9,6 +9,7 @@ import * as qz from '../public/js/core/quiz.js';
 import { built, parseCourse } from '../tools/build-quiz.mjs';
 import { QUIZ_ESTHER } from '../public/js/quiz/esther.js';
 import { QUIZ_DEUTERONOMY } from '../public/js/quiz/deuteronomy.js';
+import { QUIZ_JOSHUA_AND_JUDGES } from '../public/js/quiz/joshua-and-judges.js';
 import { QUIZ_INDEX } from '../public/js/quiz/index.js';
 import { merge3 } from '../public/js/core/merge.js';
 // Esther's entry in the shared index (other courses sort ahead of it).
@@ -72,6 +73,23 @@ test('Deuteronomy classes 1 to 14 (Jen, Dec 15): 27 questions each, 8/7/6/6 by s
   const d = qz.newCourseQuiz(QUIZ_DEUTERONOMY, 14, 0, [], 1, seeded());
   assert.ok(d.items.length >= 28, `${d.items.length} questions`);
   for (let n = 1; n <= 14; n++) assert.ok(d.items.some((it) => it.id.startsWith(`deuteronomy-${n}-`)), `class ${n}`);
+});
+
+test('Joshua and Judges classes 1 to 15 (Jen, Dec 15): 26 to 28 questions each, 4 representative, about a third choose-all, lengths from the transcripts', () => {
+  for (let n = 1; n <= 15; n++) {
+    const qs = QUIZ_JOSHUA_AND_JUDGES.classes[n].qs;
+    assert.ok(qs.length >= 26 && qs.length <= 28, `class ${n}: ${qs.length}`);
+    assert.ok([1, 2, 3, 4].every((s) => qs.filter((q) => q.s === s).length >= 4), `class ${n}`);
+    assert.equal(qs.filter((q) => q.rep).length, 4, `class ${n}`);
+    assert.equal(qs.filter((q) => q.a.length > 1).length, 9, `class ${n}`);
+    assert.ok(qs.every((q) => q.a.length === 1 ? q.o.length === 4 : q.o.length >= 3 && q.o.length <= 5), `class ${n}`);
+  }
+  // 48:20, 52:52, 50:25, 56:15, 50:24, 55:35, 57:50, 53:19, 55:34, 58:31, 56:39, 53:06, 55:14, 52:37 and 39:06, in minutes.
+  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'joshua-and-judges'), { id: 'joshua-and-judges', title: 'Joshua and Judges', total: 15, classes: Array.from({ length: 15 }, (_, k) => k + 1), len: { 1: 48, 2: 53, 3: 50, 4: 56, 5: 50, 6: 56, 7: 58, 8: 53, 9: 56, 10: 59, 11: 57, 12: 53, 13: 55, 14: 53, 15: 39 } });
+  // All 15 have questions, so the whole course's quiz (2 from each class) opens once she's watched them all.
+  const d = qz.newCourseQuiz(QUIZ_JOSHUA_AND_JUDGES, 15, 0, [], 1, seeded());
+  assert.ok(d.items.length >= 30, `${d.items.length} questions`);
+  for (let n = 1; n <= 15; n++) assert.ok(d.items.some((it) => it.id.startsWith(`joshua-and-judges-${n}-`)), `class ${n}`);
 });
 
 test('a bank that breaks a rule is refused', () => {
