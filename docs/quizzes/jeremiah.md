@@ -2049,3 +2049,249 @@ Ref: Jeremiah 18:19–23; Matthew 5:44; Psalm 35:11–26
 - No, we may never mention injustice to God
 - Only prophets may pray about enemies
 Why: Jesus said to pray for those who persecute us. Asking for justice is different from wanting revenge. Dr. Levy says it's a big subject.
+
+## Class 9 · The Temple Sermon again, the yoke of Babylon, Hananiah, the letter to the exiles, Jeremiah 26–29
+Length: 1:10:24
+
+### jeremiah-9-01 · Stage 1
+Which city did Jeremiah say the temple would become like?
+Ref: Jeremiah 26:6; 1 Samuel 4
+- [x] Shiloh
+- Sodom
+- Nineveh
+- Bethel
+Why: Shiloh, about 18 miles north of Jerusalem, was the Ark's first resting place, and the Philistines overran it. The people wanted the precedent to be the Sennacherib crisis, when Jerusalem was spared.
+
+### jeremiah-9-02 · Stage 1 · rep
+After Jeremiah's temple sermon in chapter 26, which two groups wanted him put to death?
+Ref: Jeremiah 26:8, 11
+- [x] The priests
+- [x] The prophets
+- The princes
+- The elders of the land
+Why: They had the most to lose. The priests would be out of a job if the temple were destroyed, and Jeremiah had denounced the false prophets.
+
+### jeremiah-9-03 · Stage 1
+Which earlier prophet did the elders quote to save Jeremiah's life?
+Ref: Jeremiah 26:17–19; Micah 3:12
+- [x] Micah of Moresheth
+- Isaiah
+- Elijah
+- Amos
+Why: More than 100 years earlier, in Hezekiah's days, Micah prophesied "Zion shall be plowed like a field," and Hezekiah didn't put him to death. He feared the LORD, and God relented.
+
+### jeremiah-9-04 · Stage 1
+Who protected Jeremiah, so he wasn't given to the people to be killed?
+Ref: Jeremiah 26:24; 2 Kings 22:12
+- [x] Ahikam the son of Shaphan
+- Pashhur the son of Immer
+- Hananiah the son of Azur
+- Elnathan the son of Achbor
+Why: Ahikam had been one of Josiah's officials when the Book of the Law was found. His family still cared about what God wanted.
+
+### jeremiah-9-05 · Stage 1
+What did Jeremiah wear on his neck in chapters 27–28?
+Ref: Jeremiah 27:2; 28:10
+- [x] A wooden yoke, picturing Babylonian captivity
+- A linen sash
+- A signet ring
+- A millstone
+Why: Bonds and yokes were also sent to the kings of Edom, Moab, Ammon, Tyre and Sidon. The message to all of them: serve the king of Babylon, and live.
+
+### jeremiah-9-06 · Stage 1
+How long did Hananiah say it would be before God broke Babylon's yoke and brought back the temple vessels?
+Ref: Jeremiah 28:2–4, 11
+- [x] Within two full years
+- Seventy years
+- Seven years
+- Forty days
+Why: An easy message: no call for repentance, no need to change. Jeremiah had said the exile would last 70 years.
+
+### jeremiah-9-07 · Stage 1 · rep
+What happened to Hananiah?
+Ref: Jeremiah 28:16–17
+- [x] He died that same year, in the seventh month, as Jeremiah said
+- He was taken to Babylon
+- He repented and joined Jeremiah
+- He fled to Egypt
+Why: The confrontation was in the fifth month, so he was dead in two months. Anyone unsure whom to believe had their answer very soon.
+
+### jeremiah-9-08 · Stage 1
+What did Jeremiah's letter tell the exiles in Babylon to do?
+Ref: Jeremiah 29:4–7
+- [x] Build houses, plant gardens, marry and have children
+- [x] Seek the peace of the city and pray to the LORD for it
+- Plan an escape back to Jerusalem
+- Refuse to work for the Babylonians
+Why: Settle down: the captivity would be long. "In its peace you will have peace."
+
+### jeremiah-9-09 · Stage 1
+"For I know the thoughts that I think toward you, says the LORD, thoughts of ___ and not of evil, to give you a future and a hope."
+Ref: Jeremiah 29:11
+- [x] Peace
+- Judgment
+- Wrath
+- Silence
+Why: Correction first, then comfort. That's the classic prophetic order.
+
+### jeremiah-9-10 · Stage 2
+Is the temple sermon in Jeremiah 26 a different event from the one in Jeremiah 7?
+Ref: Jeremiah 7:1–15; 26:1–6
+- [x] Commentaries debate it; Dr. Levy thinks it's probably the same event, now with a date: the beginning of Jehoiakim's reign
+- It certainly happened 20 years later
+- Chapter 26 is about Solomon's temple dedication
+- Chapter 7 was never preached
+Why: The wording is the same. He says he wouldn't hang his salvation on it.
+
+### jeremiah-9-11 · Stage 2
+Jeremiah was spared. What happened to Urijah son of Shemaiah, another true prophet who spoke the same words?
+Ref: Jeremiah 26:20–23
+- [x] He fled to Egypt, but Jehoiakim had him brought back and killed him with the sword
+- He was made high priest
+- He went to Babylon with Daniel
+- He was released by the princes
+Why: Jehoiakim sent Elnathan son of Achbor to fetch him. Urijah isn't mentioned anywhere else in the Bible.
+
+### jeremiah-9-12 · Stage 2
+Jeremiah 27:1 reads "the reign of Jehoiakim." Why does Dr. Levy think it should say Zedekiah?
+Ref: Jeremiah 27:1, 3, 12; 28:1
+- [x] Verses 3 and 12 and chapter 28 name Zedekiah, and some ancient manuscripts read Zedekiah; it looks like a rare copying slip
+- Jehoiakim and Zedekiah are the same person
+- The chapter is about Jehoiakim's death
+- Zedekiah's name was banned
+Why: There aren't many scribal errors in the Masoretic Text, but this seems to be one.
+
+### jeremiah-9-13 · Stage 2
+What did God say Hananiah had done by breaking the wooden yoke?
+Ref: Jeremiah 28:13–14
+- [x] He had broken yokes of wood, but made yokes of iron in their place
+- He had freed the nations from Babylon
+- He had saved the temple vessels
+- He had ended the 70 years early
+Why: God put an iron yoke on all these nations to serve Nebuchadnezzar. You can break a wooden yoke, but try breaking an iron one.
+
+### jeremiah-9-14 · Stage 2
+How did Jeremiah first answer Hananiah in front of everyone?
+Ref: Jeremiah 28:5–9
+- [x] "Amen! The LORD do so!" Then: the prophet who prophesies peace will be known as sent by God when his word comes to pass
+- He struck Hananiah
+- He stayed silent and left the city
+- He agreed and broke his own yoke
+Why: Dr. Levy thinks Jeremiah was poking fun at him. Then he pointed to the test of Deuteronomy 18.
+
+### jeremiah-9-15 · Stage 2
+Who were Ahab son of Kolaiah and Zedekiah son of Maaseiah?
+Ref: Jeremiah 29:21–23
+- [x] False prophets in Babylon whom Nebuchadnezzar roasted in the fire
+- Princes who protected Jeremiah
+- Scribes who carried the letter
+- Kings of Moab and Edom
+Why: They prophesied lies in God's name and committed adultery with their neighbors' wives. Their end became a curse among the captives.
+
+### jeremiah-9-16 · Stage 2
+What did Shemaiah the Nehelamite do from Babylon?
+Ref: Jeremiah 29:24–32
+- [x] Wrote to the priest Zephaniah in Jerusalem, demanding he put Jeremiah in prison and the stocks
+- Wrote a letter supporting Jeremiah
+- Returned the temple vessels
+- Became governor of Judah
+Why: He was upset by Jeremiah's "this captivity is long" letter. God said neither he nor his family would see the good He'd do for His people.
+
+### jeremiah-9-17 · Stage 3
+In what year did Hananiah's confrontation with Jeremiah take place?
+Ref: Jeremiah 28:1
+- [x] About 593 B.C., in the summer: the fourth year of Zedekiah, fifth month
+- 627 B.C.
+- 586 B.C., during the siege
+- 609 B.C.
+Why: Everyone was there in the temple: priests, prophets, princes and people.
+
+### jeremiah-9-18 · Stage 3
+At the temple trial in chapter 26, which groups spoke up for Jeremiah?
+Ref: Jeremiah 26:16–19
+- [x] The princes and the people
+- [x] Some of the elders of the land
+- The priests
+- The prophets
+Why: Some of the princes were likely holdovers from Josiah's reign. The establishment was divided.
+
+### jeremiah-9-19 · Stage 3
+The handout lists eight parts of Jeremiah 21–29 about the coming exile. What were parts six, seven and eight?
+Ref: Jeremiah 26–29; handout, Confessions & Exile Prophecies
+- [x] The Temple Sermon (26), the yoke of Babylon (27–28), and the letter to the captives (29)
+- The figs (26), the potter (27–28), the sash (29)
+- The New Covenant (26), the field (27–28), the scroll (29)
+- The 70 years (26), false prophets (27–28), evil kings (29)
+Why: Chapters 21–25 were the first five: messages to kings, prophets and people; evil kings; false prophets; the figs; the 70 years.
+
+### jeremiah-9-20 · Stage 3
+Ezekiel 16:51 and 23:11 say something shocking about Jerusalem compared with Samaria. What?
+Ref: Jeremiah 23:13–14; Ezekiel 16:51; 23:11
+- [x] Jerusalem became more corrupt than Samaria, even though she had the temple, the true priesthood and David's line
+- Samaria was far worse than Jerusalem
+- They were exactly equal
+- Jerusalem never sinned
+Why: Jeremiah calls Samaria's prophets folly but Jerusalem's a horrible thing. Both went into captivity, for somewhat different sins.
+
+### jeremiah-9-21 · Stage 3
+Hananiah broke the yoke, "and the prophet Jeremiah went his way." What does Dr. Levy see in this?
+Ref: Jeremiah 28:11–12
+- [x] Jeremiah, an introvert, went off privately to wait for God's word; Ezekiel, an extrovert, prophesied surrounded by elders
+- Jeremiah gave up being a prophet
+- Jeremiah fled to Egypt
+- Jeremiah admitted Hananiah was right
+Why: God then gave Jeremiah a message against Hananiah, probably a few days later.
+
+### jeremiah-9-22 · Stage 3
+Why does Dr. Levy discourage buying books and DVDs about where the Ark of the Covenant went?
+Ref: Jeremiah 27:19–22
+- [x] The Bible doesn't record what happened to the Ark; the prophets of this time say nothing about it
+- The Ark is certainly in Babylon
+- Jeremiah hid it in a cave
+- It's described in detail in Jeremiah 27
+Why: Jeremiah 27 lists the pillars, the Sea and the carts, but not the Ark. Theories need clear evidence first.
+
+### jeremiah-9-23 · Stage 4 · rep
+Deuteronomy gives two tests for a prophet. What are they?
+Ref: Deuteronomy 18:20–22; 13:1–5; Jeremiah 28:9
+- [x] If what he foretells doesn't happen, he spoke presumptuously
+- [x] Even if he works a sign, if he leads people after other gods or away from God's commandments, don't listen to him
+- If he's popular with the priests, he's true
+- If he dreams, he's true
+Why: The people in Jeremiah 28 couldn't see the future. The second test will matter when the false prophet of Revelation 13 calls fire down from heaven.
+
+### jeremiah-9-24 · Stage 4
+Imagine standing in the temple without a Bible, hearing Jeremiah and Hananiah. What might have helped you know who was true?
+Ref: Jeremiah 28:1–11; Deuteronomy 18:22
+- [x] True prophets were usually a minority and brought the hard message to change your ways
+- [x] Some of what Jeremiah had foretold had already come to pass
+- Whoever said "Thus says the LORD" was true
+- Whoever brought the more hopeful news was true
+Why: Hananiah used the true prophets' words. Many must have wanted to believe him because his message was easy.
+
+### jeremiah-9-25 · Stage 4
+Which New Testament passage does Dr. Levy pair with "seek the peace of the city... and pray to the LORD for it"?
+Ref: Jeremiah 29:7; 1 Timothy 2:1–4
+- [x] Paul's instruction to pray for kings and all in authority, that we may lead a quiet and peaceable life
+- "Come out of her, My people"
+- "Render to Caesar"
+- "Love not the world"
+Why: Even in Babylon, God's people were to pray for the nation they lived in.
+
+### jeremiah-9-26 · Stage 4 · rep
+God promises to gather the exiles from all nations and bring them back (Jeremiah 29:14). How is that fulfilled?
+Ref: Jeremiah 29:10–14
+- [x] Dually: in part in the time of Ezra, and again in the future
+- Only by the return under Ezra
+- It was never fulfilled
+- Only in heaven
+Why: "You will seek Me and find Me, when you search for Me with all your heart."
+
+### jeremiah-9-27 · Stage 4
+Why does Dr. Levy say Urijah's story may be in the Bible?
+Ref: Jeremiah 26:20–24
+- [x] Perhaps fleeing to Egypt was his mistake; or it shows true servants of God sometimes do lose their lives
+- To prove Urijah was a false prophet
+- To show Jehoiakim was righteous
+- Scripture states the reason plainly
+Why: The Bible doesn't give a definite answer. The New Testament also tells of those who gave their lives in God's service.
