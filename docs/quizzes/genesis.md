@@ -2593,3 +2593,969 @@ Ref: Genesis 23:4; Hebrews 11:9, 13
 - We should move often from place to place
 - We should avoid our neighbors
 Why: Abraham lived in the promised land as in a foreign country, dwelling in tents with Isaac and Jacob.
+
+## Class 11 · Abraham's death, Esau and Jacob, the stolen blessing, Genesis 25–27
+Length: 1:03:25
+
+### genesis-11-01 · Stage 1
+Whom did Abraham marry after Sarah died?
+Ref: Genesis 25:1
+- [x] Keturah
+- Hagar
+- Milcah
+- Basemath
+Why: One of Keturah's sons was Midian. Moses' father-in-law was later a Midianite.
+
+### genesis-11-02 · Stage 1
+How old was Abraham when he died?
+Ref: Genesis 25:7
+- [x] 175
+- 127
+- 137
+- 180
+Why: He died "in a good old age, an old man and full of years, and was gathered to his people."
+
+### genesis-11-03 · Stage 1
+Who buried Abraham in the cave of Machpelah?
+Ref: Genesis 25:9
+- [x] His sons Isaac and Ishmael
+- Isaac and Jacob
+- Ishmael alone
+- His servant Eliezer
+Why: He was buried with Sarah in the field Abraham bought from the sons of Heth.
+
+### genesis-11-04 · Stage 1
+How many princes came from Ishmael, as God had promised?
+Ref: Genesis 25:16; 17:20
+- [x] Twelve
+- Seven
+- Ten
+- Seventy
+Why: God promised in Genesis 17:20 that Ishmael would beget twelve princes and become a great nation.
+
+### genesis-11-05 · Stage 1
+How old was Isaac when he married Rebekah?
+Ref: Genesis 25:20
+- [x] 40
+- 25
+- 60
+- 100
+Why: He was 60 when the twins were born, so they waited 20 years.
+
+### genesis-11-06 · Stage 1 · rep
+What did God tell Rebekah when the children struggled inside her?
+Ref: Genesis 25:23
+- [x] "Two nations are in your womb … the older shall serve the younger"
+- "You will have a son who will be a king"
+- "One child will die before birth"
+- "Both sons will share the birthright equally"
+Why: The struggle in the womb was the beginning of a contention that carries on for thousands of years.
+
+### genesis-11-07 · Stage 1
+What was Jacob doing as he was born?
+Ref: Genesis 25:26
+- [x] Holding Esau's heel
+- Crying louder than Esau
+- Coming out first
+- Holding his mother's hand
+Why: Jacob can mean "one who takes the heel," the supplanter.
+
+### genesis-11-08 · Stage 1
+What did Esau trade his birthright for?
+Ref: Genesis 25:30–34
+- [x] Bread and a stew of lentils
+- A bow and arrows
+- A field near Hebron
+- Ten camels
+Why: Hebrews 12:16 calls him profane: "for one morsel of food sold his birthright."
+
+### genesis-11-09 · Stage 1
+Where did God tell Isaac not to go during the famine?
+Ref: Genesis 26:2
+- [x] Egypt
+- Haran
+- Gerar
+- Moriah
+Why: God told him to stay in the land, and promised to fulfill the oath He swore to Abraham.
+
+### genesis-11-10 · Stage 2
+What does the name Edom mean?
+Ref: Genesis 25:30
+- [x] Red
+- Hairy
+- Hunter
+- Supplanter
+Why: Esau asked for "that same red stew," and he was red when he was born.
+
+### genesis-11-11 · Stage 2
+How did Abimelech realize Rebekah was Isaac's wife, not his sister?
+Ref: Genesis 26:8–9
+- [x] He looked through a window and saw Isaac showing her endearment
+- God warned him in a dream
+- Rebekah told him
+- One of Isaac's servants told him
+Why: Unlike Abraham, Isaac made no excuse. He simply admitted it.
+
+### genesis-11-12 · Stage 2
+Why did the Philistines stop up the wells Abraham's servants had dug?
+Ref: Genesis 26:14–15
+- [x] They envied Isaac's prosperity
+- The wells had gone bad
+- Isaac asked them to
+- God told them to
+Why: Dr. Levy cites Proverbs 27:4: "Who is able to stand before jealousy?"
+
+### genesis-11-13 · Stage 2
+Isaac named a well Rehoboth. Why?
+Ref: Genesis 26:22
+- [x] Nobody quarreled over it: "Now the LORD has made room for us"
+- It was the deepest well
+- Abraham had given it that name
+- It was where he made a treaty
+Why: After the quarrels at Esek ("quarrel") and Sitnah ("enmity"), he wisely moved farther away.
+
+### genesis-11-14 · Stage 2
+Why did Abimelech come to make a covenant with Isaac?
+Ref: Genesis 26:28–29
+- [x] "We have certainly seen that the LORD is with you"
+- Isaac had threatened war
+- Abimelech wanted to marry Rebekah
+- He wanted to buy Isaac's wells
+Why: It was a covenant between equals, sealed with a meal and an oath.
+
+### genesis-11-15 · Stage 2 · rep
+Whom did Esau marry at forty, and how did his parents take it?
+Ref: Genesis 26:34–35
+- [x] Two Hittite women, who were a grief of mind to Isaac and Rebekah
+- Daughters of Laban, which pleased Rebekah
+- A daughter of Ishmael, which pleased Isaac
+- Egyptian women, which Isaac approved
+Why: He went outside the family God was working with. Later he also married a daughter of Ishmael.
+
+### genesis-11-16 · Stage 2
+What did Rebekah put on Jacob's hands and neck?
+Ref: Genesis 27:16
+- [x] The skins of young goats
+- Esau's gloves
+- Oil and spices
+- Sheep's wool
+Why: She also dressed him in Esau's best clothes, so he felt and smelled like Esau.
+
+### genesis-11-17 · Stage 3
+What did Isaac say when he felt Jacob's hands?
+Ref: Genesis 27:22
+- [x] "The voice is Jacob's voice, but the hands are the hands of Esau"
+- "You are surely Jacob"
+- "Your hands are cold"
+- "Why have you come so soon?"
+Why: Feel and smell were enough to persuade old, blind Isaac, so he blessed him.
+
+### genesis-11-18 · Stage 3
+How does Genesis 26:5 show that Abraham kept God's law?
+Ref: Genesis 26:5; Deuteronomy 11:1
+- [x] God says Abraham kept His charge, commandments, statutes and laws
+- Abraham received the Ten Commandments at Sinai
+- It says Abraham offered daily sacrifices
+- It says Abraham kept the Feast of Tabernacles
+Why: Moses later uses nearly the same words for Israel. Since one commandment is the Sabbath, Dr. Levy says Abraham kept it.
+
+### genesis-11-19 · Stage 3
+What does the Hebrew of Esau's request for the stew show about him?
+Ref: Genesis 25:30, 34
+- [x] The word for "feed" is normally used for animals; it shows his base appetite
+- He was polite and grateful
+- He was too weak to speak
+- He knew exactly what the birthright was worth
+Why: Something like "let me gulp down some of that red red." Esau despised his birthright.
+
+### genesis-11-20 · Stage 3
+How do the Nuzi tablets help us understand the sale of the birthright?
+Ref: Genesis 25:31–33
+- [x] They show a birthright could be traded among family members, so the sale wasn't unusual
+- They prove Esau was the younger twin
+- They show the birthright couldn't legally be sold
+- They record Esau's name
+Why: R. K. Harrison notes the rights of the firstborn were negotiable in that culture.
+
+### genesis-11-21 · Stage 3
+Dr. Levy says "count the lies" in Genesis 27. Which is one of the lies Jacob told?
+Ref: Genesis 27:19–24
+- [x] "The LORD your God brought it to me"
+- "My mother sent me"
+- "I am Jacob"
+- "I will go hunt for you"
+Why: He also said "I am Esau your firstborn" and "I am." At least three lies in the chapter.
+
+### genesis-11-22 · Stage 3 · rep
+What was Rebekah's part in the deception?
+Ref: Genesis 27:8–13
+- [x] She planned it and pushed Jacob: "Let your curse be on me, my son"
+- She knew nothing about it
+- She tried to stop Jacob
+- She told Isaac afterward
+Why: Rebekah pulled the strings. Jacob's role still wasn't honorable.
+
+### genesis-11-23 · Stage 3
+What does Isaac's blessing on Esau say about his future?
+Ref: Genesis 27:39–40
+- [x] He will live by the sword and serve his brother, but one day break his yoke from his neck
+- He will rule over Jacob forever
+- He will have no land at all
+- He will be the father of kings of Israel
+Why: Dr. Levy sees it as prophecy reaching to the last days.
+
+### genesis-11-24 · Stage 4
+Who was right and who was wrong in the stolen blessing, according to Dr. Levy?
+Ref: Genesis 27:35–38
+- [x] It isn't simple: Jacob deceived and Esau really was defrauded, but Esau had freely sold the birthright
+- Jacob was entirely right
+- Esau was entirely wrong
+- Isaac was to blame for everything
+Why: Dr. Levy says his sympathies are split. The birthright sale is an easier read than chapter 27.
+
+### genesis-11-25 · Stage 4
+What lesson does Hebrews 12 draw from Esau for us?
+Ref: Hebrews 12:16–17
+- [x] Don't trade our spiritual birthright for something passing; value what we have
+- Don't eat when you're hungry
+- Twins shouldn't share an inheritance
+- Hunting is wrong
+Why: Afterward Esau sought the blessing with tears and found no place for repentance.
+
+### genesis-11-26 · Stage 4 · rep
+What does Esau's response to losing the blessing teach about bitterness?
+Ref: Genesis 27:34, 41
+- [x] Bitterness can grow into hatred; Esau planned to kill Jacob
+- Bitterness fades by itself
+- Esau was justified in planning murder
+- Esau forgave Jacob at once
+Why: Murder is never justified. "Bitterness is like swallowing poison and expecting someone else to die."
+
+### genesis-11-27 · Stage 4
+Isaac loved Esau and Rebekah loved Jacob. What does Dr. Levy draw from this?
+Ref: Genesis 25:28
+- [x] Parents favoring different children breeds rivalry in a family
+- Each parent should have a favorite
+- Twins should be raised apart
+- Fathers should prefer the oldest son
+Why: Different personalities are normal, but parental favoritism ought not to happen.
+
+### genesis-11-28 · Stage 4
+The Bible calls the unborn twins "children" while they were still in the womb. What does Dr. Levy draw from that?
+Ref: Genesis 25:22
+- [x] Human life begins well before birth
+- Rebekah wasn't really pregnant
+- The twins were already adults
+- It's only a figure of speech
+Why: The two struggled within her. Personality was already developing in the womb.
+
+## Class 12 · Jacob's ladder, Leah and Rachel, Jacob's sons, Genesis 28–30
+Length: 1:08:11
+
+### genesis-12-01 · Stage 1
+What did Isaac tell Jacob not to do when he sent him away?
+Ref: Genesis 28:1–2
+- [x] Take a wife from the daughters of Canaan
+- Go to Padan Aram
+- Visit Laban
+- Return home for twenty years
+Why: He sent Jacob to take a wife from the daughters of Laban, his mother's brother.
+
+### genesis-12-02 · Stage 1
+Whom did Esau marry to please his father after Jacob left?
+Ref: Genesis 28:8–9
+- [x] Mahalath, a daughter of Ishmael
+- A daughter of Laban
+- A Philistine woman
+- A daughter of Abimelech
+Why: She was his cousin, and it's an example of the lines of Esau and Ishmael intertwining.
+
+### genesis-12-03 · Stage 1 · rep
+What did Jacob see in his dream on the way to Haran?
+Ref: Genesis 28:12–13
+- [x] A ladder reaching to heaven with angels going up and down, and the LORD above it
+- A burning bush
+- Seven fat cows and seven thin cows
+- A smoking oven and a burning torch
+Why: God repeated the promises of Abraham to him: land, many descendants and a blessing for all families of the earth.
+
+### genesis-12-04 · Stage 1
+What did Jacob name the place where he had the dream?
+Ref: Genesis 28:19
+- [x] Bethel, the house of God
+- Peniel
+- Beersheba
+- Mizpah
+Why: The city had been called Luz before.
+
+### genesis-12-05 · Stage 1
+What did Jacob do with the stone he had used as a pillow?
+Ref: Genesis 28:18
+- [x] Set it up as a pillar and poured oil on it
+- Threw it into the well
+- Built an altar of it to sacrifice a lamb
+- Left it where it lay
+Why: He anointed it and vowed that the stone would be God's house.
+
+### genesis-12-06 · Stage 1
+What did Jacob vow to give God at Bethel?
+Ref: Genesis 28:22
+- [x] A tenth of all God gave him
+- His firstborn son
+- Half of his flocks
+- A new altar every year
+Why: It's the second mention of tithing, after Abraham in Genesis 14:20.
+
+### genesis-12-07 · Stage 1
+How long did Jacob agree to serve Laban for Rachel?
+Ref: Genesis 29:18
+- [x] Seven years
+- Three years
+- Fourteen years
+- Forty days
+Why: They seemed only a few days to him because of the love he had for her.
+
+### genesis-12-08 · Stage 1
+Whom did Laban give Jacob on the wedding night instead of Rachel?
+Ref: Genesis 29:23–25
+- [x] Leah
+- Bilhah
+- Zilpah
+- Dinah
+Why: "So it came to pass in the morning, that behold, it was Leah."
+
+### genesis-12-09 · Stage 2
+How many sons did Leah herself bear Jacob?
+Ref: Genesis 29:32–35; 30:17–20
+- [x] Six
+- Four
+- Two
+- Twelve
+Why: Reuben, Simeon, Levi, Judah, Issachar and Zebulun. Leah was the productive one.
+
+### genesis-12-10 · Stage 2
+Which son was Rachel's first child?
+Ref: Genesis 30:22–24
+- [x] Joseph, "He will add"
+- Benjamin
+- Dan
+- Naphtali
+Why: "God has taken away my reproach." She hoped the LORD would add another son.
+
+### genesis-12-11 · Stage 2
+What does the name Levi mean?
+Ref: Genesis 29:34
+- [x] Attached
+- Praise
+- Heard
+- Judge
+Why: Leah hoped her husband would become attached to her. Dr. Levy notes his own name comes from it.
+
+### genesis-12-12 · Stage 2
+What does the name Judah mean?
+Ref: Genesis 29:35
+- [x] Praise
+- Troop
+- Happy
+- Wrestling
+Why: "Now I will praise the LORD." Then Leah stopped bearing for a while.
+
+### genesis-12-13 · Stage 2
+Who were the mothers of Dan and Naphtali?
+Ref: Genesis 30:3–8
+- [x] Bilhah, Rachel's maid
+- Zilpah, Leah's maid
+- Leah
+- Rachel herself
+Why: Rachel gave Bilhah to Jacob so she could have children through her.
+
+### genesis-12-14 · Stage 2
+What did Reuben find in the field that both Rachel and Leah wanted?
+Ref: Genesis 30:14–16
+- [x] Mandrakes
+- A lost lamb
+- Wild honey
+- A well of water
+Why: Mandrakes were thought to help fertility and were called "love apples."
+
+### genesis-12-15 · Stage 2 · rep
+What wages did Jacob ask Laban for?
+Ref: Genesis 30:32–33
+- [x] The speckled and spotted goats and the brown lambs
+- Half of Laban's flocks
+- Seven more years with Rachel
+- Gold and silver
+Why: Those were seen as less valuable. Later Jacob said God had given him Laban's livestock (31:9).
+
+### genesis-12-16 · Stage 3
+What did Laban say when Jacob complained about being deceived?
+Ref: Genesis 29:26–27
+- [x] It isn't done in our country to give the younger before the firstborn
+- Leah loved you more than Rachel did
+- Rachel didn't want to marry you
+- You asked for Leah
+Why: He then gave Rachel too, for another seven years of service.
+
+### genesis-12-17 · Stage 3 · rep
+What irony does Dr. Levy point out in Laban's deception of Jacob?
+Ref: Genesis 29:25; 27:19
+- [x] The deceiver was deceived; the way we treat others tends to come back on us
+- Laban was punished for it at once
+- Jacob had never deceived anyone
+- Leah planned the whole thing
+Why: Jacob had deceived his father and defrauded his brother. Now Laban defrauded him.
+
+### genesis-12-18 · Stage 3
+What does Jacob's vow at Bethel show about tithing?
+Ref: Genesis 28:20–22; 14:20
+- [x] Tithing was known before the covenant at Sinai
+- Tithing began with Moses
+- Jacob invented tithing
+- Only priests tithed
+Why: Neither Abraham nor Jacob asked God to define the tithe. They already knew what it was.
+
+### genesis-12-19 · Stage 3
+How does Dr. Levy explain the difference between the birthright and the blessing?
+Ref: Deuteronomy 21:17; 1 Chronicles 5:1–2
+- [x] The birthright was the firstborn's legal right and responsibility to carry on the family; the blessing was material good
+- They are exactly the same thing
+- The blessing could only go to the firstborn
+- The birthright was only about money
+Why: They overlap. Reuben lost the birthright to Joseph's sons because he defiled his father's bed.
+
+### genesis-12-20 · Stage 3
+Rachel said, "Give me children, or else I die!" How did Jacob answer?
+Ref: Genesis 30:1–2
+- [x] "Am I in the place of God, who has withheld from you the fruit of the womb?"
+- "Go and pray at Bethel"
+- "Leah will give you one of hers"
+- "Ask your father"
+Why: Jacob recognized that children are a gift from God.
+
+### genesis-12-21 · Stage 3
+Laban told Jacob, "The LORD has blessed me for your sake." Who was later said to bring a similar blessing to his master?
+Ref: Genesis 30:27; 39:2–3
+- [x] Joseph, in Potiphar's house
+- Esau, with Isaac
+- Lot, with Abraham
+- Ishmael, with Hagar
+Why: God's presence with His servant brought blessing to the household.
+
+### genesis-12-22 · Stage 4
+What lesson does Dr. Levy draw from Esau's bitterness and the prophecies against Edom?
+Ref: Genesis 27:41; Obadiah
+- [x] Even when wronged, never go down the road of bitterness; a bitter person is very hard to reach
+- If you are wronged, you have a right to be bitter
+- God always restores the bitter
+- Esau's descendants were never wronged
+Why: Prophecies against Edom have little emphasis on restoration. Everyone suffers injustice; bitterness makes it much worse.
+
+### genesis-12-23 · Stage 4
+Jacob's family had two wives and two maids. What does Dr. Levy say about polygamy?
+Ref: Matthew 19:4–6; Malachi 2:15
+- [x] God allowed it at that stage, but it was never His ideal; from the beginning it was one man and one woman
+- God commanded it for the patriarchs
+- It caused no problems in Jacob's family
+- The New Testament allows it
+Why: The rivalry between Leah and Rachel shows the problems it brought.
+
+### genesis-12-24 · Stage 4
+Jacob said at Bethel, "If God will be with me … then the LORD shall be my God." What does Dr. Levy see in this?
+Ref: Genesis 28:20–21
+- [x] Jacob was only starting to make a personal commitment to God
+- Jacob had long been fully converted
+- Jacob was refusing to serve God
+- Jacob was bargaining with Laban
+Why: The Eternal was not yet his God in the sense He would be later.
+
+### genesis-12-25 · Stage 4 · rep
+Dr. Levy says the promises to Jacob at Bethel go beyond anything fulfilled in David's time. Why?
+Ref: Genesis 28:14–15
+- [x] Descendants spreading west, east, north and south, and all families blessed, await a greater, future fulfillment
+- They were all fulfilled under Solomon
+- They were only about Jacob's lifetime
+- They were cancelled when Jacob deceived Isaac
+Why: Some may have been fulfilled under Saul, David and Solomon, but much awaits the future.
+
+### genesis-12-26 · Stage 4
+How did Jacob grow so prosperous with Laban's flocks?
+Ref: Genesis 30:37–43; 31:9
+- [x] Jacob used peeled rods, but God made it work and gave him the stronger livestock
+- Laban gave him the best animals freely
+- He stole the flocks by night
+- He bought them with Rachel's dowry
+Why: Jacob said, "God has taken away the livestock of your father and given them to me."
+
+## Class 13 · Jacob leaves Laban, wrestles with God and meets Esau, Genesis 31–33
+Length: 1:03:07
+
+### genesis-13-01 · Stage 1
+What did the LORD tell Jacob when Laban's attitude toward him turned sour?
+Ref: Genesis 31:3
+- [x] "Return to the land of your fathers … and I will be with you"
+- "Stay with Laban seven more years"
+- "Go down to Egypt"
+- "Make peace with Laban's sons"
+Why: Laban's sons complained that Jacob had taken all their father's wealth.
+
+### genesis-13-02 · Stage 1
+What did Rachel steal from her father?
+Ref: Genesis 31:19
+- [x] His household idols, the teraphim
+- His gold and silver
+- His best sheep
+- His sword
+Why: It showed that idolatry hadn't been wiped out of Jacob's extended family.
+
+### genesis-13-03 · Stage 1
+Where did Rachel hide the household idols when Laban searched her tent?
+Ref: Genesis 31:34
+- [x] In the camel's saddle, and she sat on them
+- Under the floor of the tent
+- In a well
+- In Leah's tent
+Why: She said she couldn't rise before her father because "the manner of women" was with her.
+
+### genesis-13-04 · Stage 1
+What did God warn Laban in a dream before he caught up with Jacob?
+Ref: Genesis 31:24
+- [x] "Be careful that you speak to Jacob neither good nor bad"
+- "Take back your daughters"
+- "Kill Jacob for stealing your gods"
+- "Give Jacob half your flocks"
+Why: Dr. Levy says it goes beyond words: Laban was warned not to attack him.
+
+### genesis-13-05 · Stage 1
+How many years had Jacob served Laban?
+Ref: Genesis 31:41
+- [x] Twenty: fourteen for his two daughters and six for the flock
+- Seven
+- Fourteen
+- Forty
+Why: Jacob also said Laban changed his wages ten times, perhaps with a touch of exaggeration.
+
+### genesis-13-06 · Stage 1
+What does Mizpah mean?
+Ref: Genesis 31:49
+- [x] Watch
+- Heap of witness
+- House of God
+- Face of God
+Why: "May the LORD watch between you and me when we are absent one from another."
+
+### genesis-13-07 · Stage 1 · rep
+What new name did God give Jacob after they wrestled?
+Ref: Genesis 32:28
+- [x] Israel
+- Abraham
+- Peniel
+- Edom
+Why: "For you have struggled with God and with men, and have prevailed."
+
+### genesis-13-08 · Stage 1
+How many men were coming with Esau to meet Jacob?
+Ref: Genesis 32:6
+- [x] Four hundred
+- Forty
+- Three hundred eighteen
+- A thousand
+Why: Jacob was greatly afraid and distressed.
+
+### genesis-13-09 · Stage 2
+Why did Jacob divide his people and flocks into two companies?
+Ref: Genesis 32:7–8
+- [x] So that if Esau attacked one, the other could escape
+- To share them out between Leah and Rachel
+- Because the road was too narrow
+- To send one company back to Laban
+Why: It was wisdom. He didn't know what Esau's state of mind would be.
+
+### genesis-13-10 · Stage 2
+What did Jacob send ahead of him to Esau?
+Ref: Genesis 32:13–20
+- [x] A large present of livestock, sent in separate droves
+- His sons, as hostages
+- A letter of apology
+- Gold from Laban's house
+Why: "I will appease him with the present that goes before me." Compare Proverbs 21:14.
+
+### genesis-13-11 · Stage 2
+What happened to Jacob's hip when he wrestled with the Man?
+Ref: Genesis 32:25, 31
+- [x] It was put out of joint, and he limped afterward
+- It was healed
+- It was broken by a fall
+- Nothing happened to it
+Why: Israel later didn't eat the muscle of the hip socket, to remember it.
+
+### genesis-13-12 · Stage 2
+What did Jacob name the place where he wrestled, and why?
+Ref: Genesis 32:30
+- [x] Peniel, "For I have seen God face to face, and my life is preserved"
+- Bethel, because angels went up and down there
+- Mahanaim, because it was God's camp
+- Succoth, because he built booths there
+Why: Peniel means "the face of God." The word "face" appears again and again in these chapters.
+
+### genesis-13-13 · Stage 2 · rep
+How did Esau greet Jacob?
+Ref: Genesis 33:4
+- [x] He ran to meet him, embraced him, kissed him, and they wept
+- He attacked Jacob's camp
+- He refused to see him
+- He demanded the birthright back
+Why: Jacob had bowed to the ground seven times, fearing the worst. The meeting was far happier than expected.
+
+### genesis-13-14 · Stage 2
+Where did Jacob build a house and booths for his livestock?
+Ref: Genesis 33:17
+- [x] Succoth
+- Shechem
+- Hebron
+- Beersheba
+Why: Sukkot means "booths," the same word as the name of the Feast of Tabernacles.
+
+### genesis-13-15 · Stage 3
+Jacob said, "With whomever you find your gods, do not let him live." Why was that dangerous?
+Ref: Genesis 31:32
+- [x] He didn't know that Rachel, his favorite wife, had stolen them
+- He knew Laban would never search
+- He knew Leah had them
+- The idols had already been destroyed
+Why: Rachel had a little trickery up her sleeve, just like her husband.
+
+### genesis-13-16 · Stage 3
+How did Jacob and Laban seal their covenant?
+Ref: Genesis 31:44–54
+- [x] With a pillar, a heap of stones as a boundary witness, a sacrifice and a meal
+- With an exchange of daughters
+- By circumcision
+- By splitting the flocks in half
+Why: Neither would pass the heap to harm the other. A meal was often part of entering a covenant.
+
+### genesis-13-17 · Stage 3
+How does Hosea 12 describe Jacob's wrestling?
+Ref: Hosea 12:3–4
+- [x] He struggled with the Angel and prevailed; he wept and sought favor from Him
+- He lost the fight and ran away
+- He wrestled with Esau, not God
+- He wrestled with an evil spirit
+Why: Hosea shows God didn't overlook Jacob's ways. The Man was God appearing in human form.
+
+### genesis-13-18 · Stage 3 · rep
+The Man wouldn't tell Jacob His name. What does Dr. Levy draw from that?
+Ref: Genesis 32:29; Judges 13:17–18
+- [x] God's name is about His character and meaning, not one required pronunciation
+- God's name must never be spoken
+- Jacob wasn't allowed to know who He was
+- The Man was only an angel
+Why: If a sound pattern mattered, the name would have been given. We don't even know exactly how YHVH was pronounced.
+
+### genesis-13-19 · Stage 3
+Jacob told Esau, "I have seen your face as though I had seen the face of God." What did he mean?
+Ref: Genesis 33:10
+- [x] Esau had the power of life and death over him, and was gracious, as God had been
+- Esau looked like an angel
+- Esau had become a prophet
+- Jacob was flattering him to get the birthright back
+Why: Jacob had seen God face to face and lived. Now he saw Esau's face and lived.
+
+### genesis-13-20 · Stage 3
+Jacob bought land at Shechem. What later happened there?
+Ref: Genesis 33:19; Joshua 24:32
+- [x] Joseph's bones were buried there
+- Jacob was buried there
+- The tabernacle was set up there
+- Solomon built the temple there
+Why: Israel brought Joseph's bones up out of Egypt and buried them in that plot.
+
+### genesis-13-21 · Stage 4
+How does Dr. Levy understand the speckled and spotted flocks now?
+Ref: Genesis 30:35–36; 31:9–12
+- [x] There was trickery on both sides, but God made Jacob's stratagem work and gave him Laban's livestock
+- Jacob's method was sound animal science
+- Laban was completely honest
+- Jacob made up the dream to cover his theft
+Why: A student pointed out Laban removed those animals first. Jacob said God showed him the rams in a dream.
+
+### genesis-13-22 · Stage 4
+How did Jacob pray before meeting Esau?
+Ref: Genesis 32:9–12
+- [x] Humbly, admitting he wasn't worthy of God's mercies and appealing to God's promises
+- He demanded that God destroy Esau
+- He blamed Rebekah for everything
+- He didn't pray, he only planned
+Why: "I am not worthy of the least of all the mercies." He reminded God of the promise of descendants like the sand.
+
+### genesis-13-23 · Stage 4 · rep
+Was the night at the Jabbok a turning point for Jacob?
+Ref: Genesis 32:24–30; 33:20; 35:2
+- [x] It seems so: afterward he calls God "my God" and tells his household to put away foreign gods
+- No, he kept tricking people just the same
+- Yes, and he never made another mistake
+- The Bible gives no hint either way
+Why: At Bethel he had vowed the LORD would be his God if He brought him back in peace.
+
+### genesis-13-24 · Stage 4
+Was Jacob wrong to love Rachel partly because she was beautiful?
+Ref: Genesis 29:17–18, 30
+- [x] No; natural attraction is created by God, though not to be elevated too high
+- Yes, it was purely lust
+- Yes, he should have preferred Leah
+- The Bible condemns him for it
+Why: Dr. Levy sees no censure of Jacob for it. His love for Rachel was more than physical.
+
+### genesis-13-25 · Stage 4
+Does God still open wombs today?
+Ref: Exodus 15:26
+- [x] Yes; God is our Healer, and couples have conceived after anointing
+- No, that only happened in Genesis
+- Only for the patriarchs' families
+- Only through medicine
+Why: "I am the LORD who heals you." Dr. Levy knows of such cases among Church members.
+
+### genesis-13-26 · Stage 4
+Esau first refused the gift, saying "I have enough." Why did Jacob insist?
+Ref: Genesis 33:9–11
+- [x] It was a genuine gift: "God has dealt graciously with me, and I have enough"
+- He wanted to buy back his own safety by trickery
+- He owed Esau money
+- Laban told him to
+Why: Declining a gift at first was culturally authentic. Jacob urged him, and Esau took it.
+
+## Class 14 · Dinah, Bethel, Rachel's death, Esau's descendants, Genesis 34–36
+Length: 52:42
+
+### genesis-14-01 · Stage 1
+Who was Dinah's mother?
+Ref: Genesis 30:21; 34:1
+- [x] Leah
+- Rachel
+- Bilhah
+- Zilpah
+Why: Dinah was the sister of Reuben, Simeon, Levi, Judah, Issachar and Zebulun.
+
+### genesis-14-02 · Stage 1
+Who violated Dinah?
+Ref: Genesis 34:2
+- [x] Shechem, son of Hamor the Hivite
+- Esau's son Eliphaz
+- Laban's son
+- A Philistine prince
+Why: Shechem was the prince of the country.
+
+### genesis-14-03 · Stage 1
+What condition did Jacob's sons set for the men of Shechem?
+Ref: Genesis 34:14–17
+- [x] Every male must be circumcised
+- They must pay a thousand shekels
+- They must leave the land
+- They must give up their idols
+Why: Circumcision was the token of the covenant with Abraham, but the sons spoke deceitfully.
+
+### genesis-14-04 · Stage 1 · rep
+Which two brothers killed the men of the city?
+Ref: Genesis 34:25
+- [x] Simeon and Levi
+- Reuben and Judah
+- Joseph and Benjamin
+- Dan and Gad
+Why: They attacked on the third day, while the men were still in pain.
+
+### genesis-14-05 · Stage 1
+Where did God tell Jacob to go after the events at Shechem?
+Ref: Genesis 35:1
+- [x] Up to Bethel, to make an altar there
+- Back to Haran
+- Down to Egypt
+- To Mount Seir
+Why: To the God who appeared to him when he fled from Esau.
+
+### genesis-14-06 · Stage 1
+What did Jacob tell his household to do before going to Bethel?
+Ref: Genesis 35:2
+- [x] Put away their foreign gods, purify themselves and change their garments
+- Fast for seven days
+- Offer a hundred lambs
+- Circumcise all the males
+Why: Jacob hid the idols and earrings under the terebinth tree by Shechem.
+
+### genesis-14-07 · Stage 1
+What did Rachel name her second son as she was dying, and what did Jacob call him?
+Ref: Genesis 35:18
+- [x] Ben-Oni, "son of my sorrow"; Jacob called him Benjamin, "son of my right hand"
+- Joseph, "He will add"; Jacob called him Judah
+- Benjamin; Jacob called him Ben-Oni
+- Dan, "judge"; Jacob called him Naphtali
+Why: Jacob was right-handed, which matters later when he blesses Joseph's sons.
+
+### genesis-14-08 · Stage 1
+Where was Rachel buried?
+Ref: Genesis 35:19–20
+- [x] On the way to Ephrath, that is, Bethlehem
+- In the cave of Machpelah
+- At Bethel
+- At Shechem
+Why: Jacob set a pillar on her grave.
+
+### genesis-14-09 · Stage 1
+How old was Isaac when he died?
+Ref: Genesis 35:28–29
+- [x] 180
+- 175
+- 147
+- 127
+Why: His sons Esau and Jacob buried him.
+
+### genesis-14-10 · Stage 2
+What did Jacob say to Simeon and Levi after the slaughter?
+Ref: Genesis 34:30
+- [x] "You have troubled me by making me obnoxious among the inhabitants of the land"
+- "You have done well"
+- "Now go and take Dinah home"
+- "You shall have the birthright"
+Why: He feared the peoples of the land would gather against him. The brothers were unrepentant.
+
+### genesis-14-11 · Stage 2
+What did Jacob say about Simeon and Levi at the end of his life?
+Ref: Genesis 49:5–7
+- [x] "Cursed be their anger … I will divide them in Jacob and scatter them in Israel"
+- "They shall rule over their brothers"
+- "They are the beginning of my strength"
+- "They shall be fruitful vines"
+Why: Levi later redeemed itself at the golden calf and became the priestly tribe.
+
+### genesis-14-12 · Stage 2 · rep
+Why did Reuben lose the birthright?
+Ref: Genesis 35:22; 49:4; 1 Chronicles 5:1
+- [x] He lay with Bilhah, his father's concubine
+- He sold it to Judah
+- He helped sell Joseph
+- He married a Canaanite
+Why: The birthright went to the sons of Joseph.
+
+### genesis-14-13 · Stage 2
+How many sons did each of Jacob's four wives bear?
+Ref: Genesis 35:23–26
+- [x] Leah six, Rachel two, Bilhah two, Zilpah two
+- Leah four, Rachel four, Bilhah two, Zilpah two
+- Leah six, Rachel four, Bilhah one, Zilpah one
+- Three each
+Why: Twelve sons, a number the Bible ties to governmental beginnings.
+
+### genesis-14-14 · Stage 2
+Which people descended from Esau's grandson by the concubine Timna?
+Ref: Genesis 36:12; Exodus 17:16
+- [x] Amalek, against whom the LORD would have war from generation to generation
+- Midian
+- Moab
+- The Philistines
+Why: Joshua fought Amalek while Moses' arms were held up (Exodus 17).
+
+### genesis-14-15 · Stage 2
+Why did Esau move away to Mount Seir?
+Ref: Genesis 36:6–8
+- [x] Their possessions were too great to dwell together
+- He was angry with Jacob again
+- God told him to go
+- A famine struck Canaan
+Why: The land couldn't support both of their livestock. Esau is Edom.
+
+### genesis-14-16 · Stage 3
+How was Shechem different from Amnon, who violated Tamar?
+Ref: Genesis 34:3; 2 Samuel 13
+- [x] Shechem genuinely loved Dinah and wanted to marry her; Amnon hated Tamar afterward
+- Shechem was punished by God directly
+- Amnon offered a great dowry
+- There was no difference at all
+Why: His soul "clung" to Dinah. What he did was terrible, but his affection seems real.
+
+### genesis-14-17 · Stage 3
+How does Dr. Levy describe the brothers' answer to Hamor and Shechem?
+Ref: Genesis 34:13
+- [x] Like father, like sons: they spoke deceitfully
+- They were honest but harsh
+- They refused outright
+- They let Dinah decide
+Why: They pretended to agree to the covenant, then killed and plundered.
+
+### genesis-14-18 · Stage 3
+Why does Dr. Levy think the terror of God fell on the cities around Jacob?
+Ref: Genesis 35:2–5
+- [x] Presumably because Jacob's household purged its idolatry
+- Because Simeon and Levi were so fierce
+- Because Esau's army protected them
+- Because Jacob paid tribute
+Why: The cities didn't pursue the sons of Jacob.
+
+### genesis-14-19 · Stage 3 · rep
+God repeated Jacob's new name, Israel, at Bethel. How does Dr. Levy view this "doublet"?
+Ref: Genesis 35:10; 32:28
+- [x] It's repetition for emphasis, not proof of different source documents
+- It proves two authors wrote Genesis
+- It means Jacob had two new names
+- It's a copying error
+Why: Many scholars are now turning away from the Documentary Hypothesis.
+
+### genesis-14-20 · Stage 3
+What does Rachel's death show about the soul?
+Ref: Genesis 35:18
+- [x] The nephesh is mortal; Rachel died until a future resurrection
+- The soul lives on after death
+- Rachel's soul went to heaven
+- The soul is reborn in a child
+Why: "As her soul was departing (for she died)." The word emphasizes mortality.
+
+### genesis-14-21 · Stage 3
+Who in the New Testament was partly descended from Edom?
+Ref: Genesis 36:43
+- [x] The Herods, who were Idumeans
+- The apostle Paul
+- The Pharisees
+- Pontius Pilate
+Why: Edom became an inveterate enemy of Israel, and the Herods harmed the early Church.
+
+### genesis-14-22 · Stage 4
+What was wrong with what Simeon and Levi did, even though Dinah had been wronged?
+Ref: Genesis 34:25–31
+- [x] They placed one evil on top of another, using deceit and murder for revenge
+- Nothing; it was justice
+- They should have waited longer to attack
+- They should have asked Esau's help
+Why: "Should he treat our sister like a harlot?" No, but revenge by deceit and slaughter was evil too.
+
+### genesis-14-23 · Stage 4
+Dinah went out "to see the daughters of the land." What does Dr. Levy notice about Shechem's agreement to be circumcised?
+Ref: Genesis 34:18–19
+- [x] As grown men without anesthesia, it showed real commitment, and Shechem is called honorable
+- It was meaningless to them
+- They were forced to do it
+- It made them part of the covenant
+Why: He was "more honorable than all the household of his father," like Jabez in 1 Chronicles 4:9.
+
+### genesis-14-24 · Stage 4 · rep
+Jacob now calls the LORD "my God." What does this show?
+Ref: Genesis 35:3; 28:20–21
+- [x] God fulfilled His part and Jacob kept his vow; Jacob seems a changed man, if not fully cured
+- Jacob had forgotten his vow
+- Jacob was still serving other gods
+- God had broken His promise
+Why: He builds an altar "to my God, who answered me in the day of my distress."
+
+### genesis-14-25 · Stage 4
+Why does the Bible say so little about Isaac compared with Abraham and Jacob?
+Ref: Genesis 35:28–29
+- [x] Abraham is the father of the faithful, and Jacob's character struggles teach much; Isaac's life was less troubled
+- Isaac wasn't important to God
+- Isaac's story was lost
+- Isaac died young
+Why: Isaac lived 180 years but "doesn't get a lot of press."
+
+### genesis-14-26 · Stage 4
+Should all of Jacob's family be seen as pure worshipers of the one true God?
+Ref: Genesis 31:19; 35:2; 24:50
+- [x] No; Laban recognized the LORD yet kept household gods, and Jacob's household had idols to put away
+- Yes, they never had idols
+- Only Laban was idolatrous
+- Only the servants had idols
+Why: We shouldn't assume pure monotheism. Some recognized the God of Abraham while keeping pagan streaks.
