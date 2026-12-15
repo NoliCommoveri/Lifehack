@@ -227,3 +227,12 @@ test('"no interest if paid in full by": if any is left, the interest of every mo
   assert.equal(c.promoKind, 'deferred'); assert.equal(c.promoFor, 'purchases');
   assert.equal(cleanCard({ name: 'Visa', apr: 19.99, dueDay: 5, minPayment: 25 }, '2026-12-04').record.promoKind, undefined);
 });
+
+test('Owed nothing on a card (Jen, Dec 15): it moves to its next due date with no payment', async () => {
+  const { skipDue } = await import('../public/js/core/money.js');
+  const k = { name: "Kohl's", dueDay: 3, nextDue: '2026-12-03', payments: [] };
+  const after = skipDue(k, { freq: 'monthly', byMonthDay: 3, anchor: '2026-12-03' });
+  assert.equal(after.nextDue, '2027-01-03');
+  assert.deepEqual(after.payments, []);
+  assert.equal(k.nextDue, '2026-12-03', 'the old record is unchanged');
+});

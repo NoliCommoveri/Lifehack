@@ -329,18 +329,19 @@ export function billPayHtml() {
   const bp = st.bpay, p = payById(bp.id);
   if (!p) return '<main class="screen"><p>Deleted.</p></main>';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'], pad = needsPad(p), accts = bankChoices();
-  const amt = pad ? Number(bp.pad || 0) : p.amount, check = bp.how === 'check', ready = !pad || (bp.pad !== '' && (p.card ? Number(bp.pad) > 0 : Number(bp.pad) >= 0));
+  const amt = pad ? Number(bp.pad || 0) : p.amount, check = bp.how === 'check', ready = !pad || (bp.pad !== '' && Number(bp.pad) >= 0);
+  const nothing = p.card && bp.pad !== '' && Number(bp.pad) === 0; // Owed nothing (Jen, Dec 15)
   const how = (v, l) => `<button class="chip" data-act="bpHow" data-v="${v}" aria-pressed="${bp.how === v}">${l}</button>`;
   return `<main class="screen"><section class="card stack"><p class="label">${esc(p.name)} · due ${esc(shortDay(p.nextDue))}</p>
       ${p.card ? '<p style="margin:0;font-weight:700">How much did you pay?</p>' : ''}
       <div class="amount money" aria-live="polite">${esc(usd2(amt))}</div>
       ${pad ? `<div class="numpad">${keys.map((k) => `<button data-act="bpPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
       ${p.card ? cardAmountsHtml(p, bp) : '<p class="muted small" style="margin:0">Amount paid</p>'}` : ''}</section>
-    <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
+    ${nothing ? `<section class="card note"><p style="margin:0">Nothing owed this time. It moves to its next due date, ${esc(shortDay(money.skipDue(p.record, p.rule).nextDue))}.</p></section>` : `<section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" data-bpf="checkNo" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="For example 1044" value="${esc(bp.checkNo || '')}"></label>
         ${accts.length > 1 || (accts.length && !bp.acct) ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${esc(a.id)}" aria-pressed="${bp.acct === a.id}">${esc(a.label)}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">${accts.length ? "Added to this account's outstanding checks. It clears when your bank shows it." : bankHere() ? "It's saved with your checks. Once your banks are connected, pick the account it comes out of on Balances." : "It's saved with her checks. Her phone picks the account it comes out of."}</p>` : ''}</section>
-    <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-bpf="on" value="${esc(bp.on || today())}" max="${esc(today())}"><span class="muted small">Today unless you change it, for a bill you paid earlier.</span></label>
+    <label class="stack"><span class="label">Paid on</span><input class="input" type="date" data-bpf="on" value="${esc(bp.on || today())}" max="${esc(today())}"><span class="muted small">Today unless you change it, for a bill you paid earlier.</span></label>`}
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="bpSave" ${ready ? '' : 'disabled'}>Save</button>
     <button class="btn2" data-act="go" data-to="money">Cancel</button></main>`;
@@ -351,7 +352,8 @@ export function billPayHtml() {
 function cardAmountsHtml(p, bp) {
   const row = bankCardRow(p.id), owed = row && row.balance >= 0.01 ? row.balance : null, c = p.record;
   const picks = [['Minimum', c.minPayment], ...(c.plannedPayment != null ? [['What you planned', c.plannedPayment]] : []), ...(owed ? [['All you owe', owed]] : [])].filter(([, v]) => v > 0);
-  return `<div class="chips">${picks.map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(bp.pad) === v}">${l} ${esc(usd2(v))}</button>`).join('')}</div>
+  // Owed nothing (Jen, Dec 15): $0 moves the card to its next due date.
+  return `<div class="chips">${picks.map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(bp.pad) === v}">${l} ${esc(usd2(v))}</button>`).join('')}<button class="chip" data-act="bpAmt" data-v="0" aria-pressed="${bp.pad !== '' && Number(bp.pad) === 0}">Owed nothing</button></div>
       <p class="muted small" style="margin:0">Type what you paid, or tap one.</p>`;
 }
 // Change a payment (session 6b): its amount and Paid on, or Remove this payment. One paid by check
@@ -640,7 +642,8 @@ export async function moneyAction(act, b) {
       const bp = st.bpay, p = payById(bp.id);
       if (!p) { st.bpay = null; set({ screen: 'money' }); return true; }
       const amount = needsPad(p) ? Number(bp.pad) : p.amount;
-      if (p.card && !(amount > 0)) { set({ msg: 'Type how much you paid.' }); return true; }
+      if (needsPad(p) && (bp.pad === '' || !(amount >= 0))) { set({ msg: 'Type how much you paid.' }); return true; }
+      if (p.card && amount === 0) { await skipCard(p); st.bpay = null; set({ screen: 'money', msg: '' }); return true; }
       if (bp.how === 'check') {
         if (!bp.acct && bankChoices().length) { set({ msg: 'Pick the account the check comes out of.' }); return true; }
         const { data, error } = checks.cleanCheck({ acct: bp.acct, amount, to: p.name, checkNo: bp.checkNo, written: pastDay(bp.on), from: p.card ? { card: p.id } : { bill: p.id } }, today(), { noAcct: true });
@@ -810,6 +813,13 @@ async function payBill(p, amount, by = null, paidOn = today(), tx = null) {
     await store.put(p.table, before, { id: r.id }); r.data = before;
     if (by) { await store.remove(by.check); st.checks = (st.checks || []).filter((c) => c.id !== by.check); }
   });
+}
+
+// Owed nothing on a card (Jen, Dec 15): it moves to its next due date, with no payment kept.
+async function skipCard(p) {
+  const r = st.cards.find((x) => x.id === p.id), before = r.data, after = money.skipDue(before, p.rule);
+  await store.put(p.table, after, { id: r.id }); r.data = after;
+  offerUndo(`Nothing owed on ${p.name}. Next due ${shortDay(after.nextDue)}.`, async () => { await store.put(p.table, before, { id: r.id }); r.data = before; });
 }
 
 // ---------- Which card should I use? (Phase 15, docs/WHICH-CARD-PLAN.md) ----------

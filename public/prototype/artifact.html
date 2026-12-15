@@ -4610,6 +4610,14 @@ function skipPastDue(record, rule, todayISO) {
   return d && d !== record.nextDue ? { ...record, nextDue: d } : null;
 }
 
+// She says she owed nothing on a card this time (Jen, Dec 15: a $0 card with no live balance
+// stayed due, and Paid wouldn't take $0): the card moves to its next due date, with no payment
+// kept, as when her bank shows $0. Returns the new record; never changes the old one.
+function skipDue(record, rule) {
+  if (!record.nextDue) return record;
+  return { ...record, nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+}
+
 // Marks the current due date paid. Returns the new record; never changes the old one.
 // extra.check: the check it was paid with (its record id in 'checks'). extra.tx: the bank charge
 // it was (session 6b), kept only when it wasn't paid by check.
@@ -17452,18 +17460,19 @@ S.billPay = () => {
   const b = st.bills.find((x) => x.id === st.bpay), pad = b.varies || b.card, check = st.bpHow === 'check';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'], accts = st.bankOn ? checkAccts() : [];
   const how = (v, l) => `<button class="chip" data-act="bpHow" data-v="${v}" aria-pressed="${st.bpHow === v}">${l}</button>`;
+  const nothing = b.card && st.pad !== '' && Number(st.pad) === 0; // Owed nothing (Jen, Dec 15)
   return shell('Paid', 'bill', `<main class="screen"><section class="card stack"><p class="label">${esc(b.name)} · due ${esc(dayName(b.due))}</p>
       ${b.card ? '<p style="margin:0;font-weight:700">How much did you pay?</p>' : ''}
       <div class="amount money">${usd2(Number(st.pad || (b.card ? 0 : b.amt)))}</div>
       ${pad ? `<div class="numpad">${keys.map((k) => `<button data-act="pad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      ${b.card ? ((owed) => `<div class="chips">${[['Minimum', b.amt], ...(owed ? [['All you owe', owed]] : [])].map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(st.pad) === v}">${l} ${usd2(v)}</button>`).join('')}</div>
+      ${b.card ? ((owed) => `<div class="chips">${[['Minimum', b.amt], ...(owed ? [['All you owe', owed]] : [])].map(([l, v]) => `<button class="chip" data-act="bpAmt" data-v="${v}" aria-pressed="${Number(st.pad) === v}">${l} ${usd2(v)}</button>`).join('')}<button class="chip" data-act="bpAmt" data-v="0" aria-pressed="${nothing}">Owed nothing</button></div>
       <p class="muted small" style="margin:0">Type what you paid, or tap one.</p>`)(cardBank(b)?.bal || 0) : '<p class="muted small" style="margin:0">Amount paid</p>'}` : ''}</section>
-    <section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
+    ${nothing ? `<section class="card note"><p style="margin:0">Nothing owed this time. It moves to its next due date, ${esc(dayName(addMonths(b.due, 1)))}.</p></section>` : `<section class="card stack"><p class="label" style="margin:0">How did you pay?</p><div class="chips">${how('online', 'Online or autopay')}${how('check', 'Check')}</div>
       ${check ? `<label class="stack"><span class="label">Check number (optional)</span><input class="input" id="bpNo" inputmode="numeric" maxlength="8" placeholder="For example 1044" value="${esc(st.bpNo || '')}"></label>
         ${accts.length ? `<div class="stack" style="gap:0.3rem"><span class="label" style="margin:0">Account</span><div class="chips">${accts.map((a) => `<button class="chip" data-act="bpAcct" data-v="${a.id}" aria-pressed="${st.bpAcct === a.id}">${esc(bankLabel(a))}</button>`).join('')}</div></div>` : ''}
         <p class="muted small" style="margin:0">Added to this account's outstanding checks. It clears when your bank shows it.</p>` : ''}</section>
-    ${pDayBox('bpOn', 'Paid on')}
-    <button class="btn main" data-act="bpSave" ${b.card && !(Number(st.pad) > 0) ? 'disabled' : ''}>Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
+    ${pDayBox('bpOn', 'Paid on')}`}
+    <button class="btn main" data-act="bpSave" ${b.card && !(st.pad !== '' && Number(st.pad) >= 0) ? 'disabled' : ''}>Save</button><button class="btn2" data-go="money">Cancel</button></main>`, 'money');
 };
 
 // Change a payment (session 6b): the amount and Paid on, or Remove this payment. One paid by check
@@ -20486,7 +20495,9 @@ root.addEventListener('click', (e) => {
     case 'bpAmt': st.pad = String(Number(d.v)); return render();
     case 'bpSave': {
       const bill = st.bills.find((x) => x.id === st.bpay), before = { amt: bill.amt, paid: bill.paid, check: bill.check, tx: bill.tx, paidAmt: bill.paidAmt, auto: bill.auto }, amt = Number(st.pad || (bill.card ? 0 : bill.amt)), on = pDay('bpOn'); st.bpOn = '';
-      if (bill.card && !(amt > 0)) return toast('Type how much you paid.');
+      if (bill.card && !(st.pad !== '' && amt >= 0)) return toast('Type how much you paid.');
+      // Owed nothing (Jen, Dec 15): the card moves to its next due date, with no payment kept.
+      if (bill.card && amt === 0) { const due = bill.due; bill.due = addMonths(due, 1); st.pad = ''; st.bpTx = null; undoBar(`Nothing owed on ${bill.name}. Next due ${dayName(bill.due)}.`, () => { bill.due = due; }); return go('money'); }
       let rec = null;
       if (st.bpHow === 'check') {
         const no = document.getElementById('bpNo')?.value ?? st.bpNo;

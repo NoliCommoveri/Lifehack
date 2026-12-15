@@ -163,6 +163,14 @@ export function skipPastDue(record, rule, todayISO) {
   return d && d !== record.nextDue ? { ...record, nextDue: d } : null;
 }
 
+// She says she owed nothing on a card this time (Jen, Dec 15: a $0 card with no live balance
+// stayed due, and Paid wouldn't take $0): the card moves to its next due date, with no payment
+// kept, as when her bank shows $0. Returns the new record; never changes the old one.
+export function skipDue(record, rule) {
+  if (!record.nextDue) return record;
+  return { ...record, nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+}
+
 // Marks the current due date paid. Returns the new record; never changes the old one.
 // extra.check: the check it was paid with (its record id in 'checks'). extra.tx: the bank charge
 // it was (session 6b), kept only when it wasn't paid by check.
