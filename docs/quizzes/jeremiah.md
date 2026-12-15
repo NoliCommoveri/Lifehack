@@ -2778,3 +2778,240 @@ Ref: Jeremiah 33:10–13
 - A pagan festival
 - The last days of the siege
 Why: In a siege you can't go out to your sheep. God will restore joy, fertility and prosperity.
+
+## Class 12 · The Rechabites, the burned scroll, Jeremiah in prison and the cistern, Jeremiah 35–38
+Length: 1:04:28
+
+### jeremiah-12-01 · Stage 1
+Jeremiah brought the Rechabites into the temple and set out bowls of wine. What did they do?
+Ref: Jeremiah 35:5–6
+- [x] Refused to drink, because their forefather Jonadab son of Rechab commanded them never to drink wine
+- Drank it all
+- Poured it on the altar
+- Took it home for their families
+Why: They had kept that command for generations. God used them as an example to Judah.
+
+### jeremiah-12-02 · Stage 1
+Besides no wine, what else had Jonadab commanded the Rechabites?
+Ref: Jeremiah 35:7–10
+- [x] Not to build houses, sow seed or plant vineyards, but to live in tents
+- To live only in Jerusalem
+- To become priests
+- To fast every Sabbath
+Why: They were a nomadic, tent-dwelling people. They had only come into Jerusalem for fear of the Babylonian and Syrian armies.
+
+### jeremiah-12-03 · Stage 1 · rep
+What did King Jehoiakim do with Jeremiah's scroll?
+Ref: Jeremiah 36:22–23
+- [x] Cut it with a scribe's knife, three or four columns at a time, and threw it into the fire
+- Had it read in the temple
+- Sent it to Babylon
+- Kept it in his treasury
+Why: He was sitting in his winter house by the fire, in the ninth month. Neither he nor his servants were afraid or tore their clothes.
+
+### jeremiah-12-04 · Stage 1
+Who wrote down Jeremiah's words on the scroll, and read them in the temple?
+Ref: Jeremiah 36:4–8
+- [x] Baruch the son of Neriah
+- Jehudi
+- Ebed-Melech
+- Gemariah
+Why: Jeremiah spoke and Baruch wrote by hand. Jeremiah couldn't go into the temple himself.
+
+### jeremiah-12-05 · Stage 1
+What did God tell Jeremiah to do after the scroll was burned?
+Ref: Jeremiah 36:27–28, 32
+- [x] Take another scroll and write all the same words again; many similar words were added
+- Give up writing
+- Go to Babylon
+- Read the ashes to the people
+Why: A second edition. Imagine how Baruch felt after days of writing it out by hand.
+
+### jeremiah-12-06 · Stage 1 · rep
+Who rescued Jeremiah from the miry dungeon?
+Ref: Jeremiah 38:7–13
+- [x] Ebed-Melech the Ethiopian, a eunuch in the king's house
+- Baruch
+- Zedekiah himself
+- The princes
+Why: A foreigner, not a Jew, he risked his life to speak to the king. He let down old rags so the ropes wouldn't hurt Jeremiah's arms.
+
+### jeremiah-12-07 · Stage 1
+What was at the bottom of the dungeon of Malchiah where Jeremiah was let down?
+Ref: Jeremiah 38:6
+- [x] No water, but mire; Jeremiah sank in it
+- A lion
+- Deep water
+- Gold from the treasury
+Why: It was a bell-shaped cistern. The idea was that he would die there, a little like Joseph in the pit.
+
+### jeremiah-12-08 · Stage 1
+"You are defecting to the Chaldeans!" Where was Jeremiah when he was arrested on this charge?
+Ref: Jeremiah 37:11–14; handout, Prison Experience
+- [x] At the Gate of Benjamin, leaving to see to his property in Benjamin
+- In the temple court
+- In the king's palace
+- At Ramah
+Why: The Babylonians had lifted the siege for a while. A captain named Irijah seized him. "False! I am not defecting."
+
+### jeremiah-12-09 · Stage 2
+What does God promise the Rechabites?
+Ref: Jeremiah 35:18–19
+- [x] Jonadab the son of Rechab shall not lack a man to stand before Me forever
+- They will rule over Judah
+- They will become wealthy
+- They will be the first to go into exile
+Why: A Jewish tradition says they helped rebuild the temple. God always keeps His promises.
+
+### jeremiah-12-10 · Stage 2
+What lesson did God draw from the Rechabites for Judah?
+Ref: Jeremiah 35:13–16
+- [x] They obeyed a human forefather's command for generations; Judah wouldn't obey God, though He sent prophets, rising early
+- Judah should stop drinking wine
+- Judah should live in tents
+- Judah should follow the Rechabites' customs
+Why: Dr. Levy compares it to bringing an Amish leader into a church and saying, "They're faithful to what they believe, and you aren't."
+
+### jeremiah-12-11 · Stage 2
+Jonadab son of Rechab appears in an earlier story. With whom?
+Ref: 2 Kings 10:15, 23; Jeremiah 35:6
+- [x] Jehu, king of Israel, when he wiped out Baal worship
+- David, at Ziklag
+- Elijah, on Mount Carmel
+- Hezekiah, during Sennacherib's siege
+Why: Jehu asked, "Is your heart right?" and took him into his chariot. The Rechabites may be Kenites, possibly descended from Jethro.
+
+### jeremiah-12-12 · Stage 2
+Why was Baruch to read the scroll on a day of fasting?
+Ref: Jeremiah 36:6–7, 9
+- [x] People fasting and praying might be more open to God's message and turn from their evil way
+- Because the temple was empty that day
+- Because the king fasted too
+- It was the only day scrolls could be read
+Why: Dr. Levy notes you can fast and not change your way of life. It was the fifth year of Jehoiakim, ninth month.
+
+### jeremiah-12-13 · Stage 2
+How did the princes react when Baruch read the scroll to them?
+Ref: Jeremiah 36:16–20
+- [x] They looked at each other in fear, said they must tell the king, and told Baruch and Jeremiah to hide
+- They burned it at once
+- They arrested Baruch
+- They laughed at it
+Why: They stored the scroll safely and told the king its words first. Elnathan, Delaiah and Gemariah begged the king not to burn it.
+
+### jeremiah-12-14 · Stage 2
+When the princes demanded Jeremiah's death, what did Zedekiah say?
+Ref: Jeremiah 38:4–5
+- [x] "Look, he is in your hand. For the king can do nothing against you."
+- "I forbid it. He is a prophet of God."
+- "Bring him to me for trial."
+- "Let him go to Babylon."
+Why: He could have put his foot down. Dr. Levy: we must never cave in to political or popular pressure.
+
+### jeremiah-12-15 · Stage 2
+In their last talk, what did Zedekiah say he was afraid of?
+Ref: Jeremiah 38:19
+- [x] The Jews who had already gone over to the Babylonians, in case they mistreated him
+- Jeremiah
+- Pharaoh Hophra
+- The Rechabites
+Why: He put his own well-being ahead of his people's. Jeremiah pleaded: "Please, obey the voice of the LORD."
+
+### jeremiah-12-16 · Stage 3
+The Prison Experience handout lists five stages. Which is the right order?
+Ref: Jeremiah 37:11–21; 38:6–28; 40:1–4; handout, Prison Experience
+- [x] Arrested at the gate and held in Jonathan the scribe's house; moved to the court of the prison; the miry dungeon; back to the court until the city fell; carried in chains to Ramah and freed
+- The dungeon; Jonathan's house; Ramah; the court of the prison
+- The court of the prison; Egypt; the dungeon; Babylon
+- Ramah; Jonathan's house; the dungeon; the temple
+Why: Ironically, it was the Babylonians who gave him his freedom back.
+
+### jeremiah-12-17 · Stage 3
+After Jeremiah asked not to be sent back to Jonathan's house, how did Zedekiah provide for him?
+Ref: Jeremiah 37:20–21
+- [x] He kept him in the court of the prison and gave him a piece of bread daily from the bakers' street, until the bread ran out
+- He set him free
+- He sent him to Anathoth
+- He made him a royal adviser
+Why: One step up in prison accommodation. Note how respectfully Jeremiah spoke to the king: "O my lord the king."
+
+### jeremiah-12-18 · Stage 3
+After the scroll burning, what did God say about Jehoiakim?
+Ref: Jeremiah 36:29–31
+- [x] He'd have no one to sit on David's throne, and his body would be cast out to the heat by day and the frost by night
+- He'd reign forty more years
+- He'd repent and be forgiven
+- His son would rule for a long time
+Why: His son Jehoiachin barely warmed the throne: three months, then exile.
+
+### jeremiah-12-19 · Stage 3
+Where does Jeremiah 45 fit in time, and why?
+Ref: Jeremiah 36:1; 45:1
+- [x] Right after chapter 36: its date ties it to the scroll, and Baruch's complaint was likely over losing the first scroll
+- After the fall of Jerusalem
+- Before Jeremiah's call
+- In Egypt, after chapter 44
+Why: The book isn't in strict time order. It's arranged by theme, so it jumps around.
+
+### jeremiah-12-20 · Stage 3
+What does Dr. Levy notice about names like Zedekiah, Jeremiah, Maaseiah and Shelemiah?
+Ref: Jeremiah 37:3
+- [x] They end in "-iah": God's name is built into them, unlike the Babylonian names with Nebo in them
+- They're all Babylonian
+- They all mean "king"
+- They're all priests' names
+Why: Nebuchadnezzar's name has Nebo, a Babylonian god, in it.
+
+### jeremiah-12-21 · Stage 4 · rep
+Compare Josiah and his son Jehoiakim when each heard God's word read.
+Ref: Jeremiah 36:23–24; 2 Kings 22:11
+- [x] Josiah tore his clothes and acted; Jehoiakim cut up the scroll and burned it, unafraid
+- Both tore their clothes
+- Both burned the scroll
+- Josiah ignored it; Jehoiakim repented
+Why: You can't force righteousness from one generation to the next.
+
+### jeremiah-12-22 · Stage 4
+What contrast does Dr. Levy think we're meant to see in chapter 38?
+Ref: Jeremiah 38:5, 7–10
+- [x] A foreign eunuch, Ebed-Melech, showed the courage that the king of Judah didn't
+- The princes were braver than Ebed-Melech
+- Zedekiah was braver than Jeremiah
+- Baruch was braver than Ebed-Melech
+Why: Like Esther, Ebed-Melech took his life in his hands to do what was right.
+
+### jeremiah-12-23 · Stage 4
+Jeremiah was called a traitor. What does Dr. Levy say his real attitude to his people was, and what's the lesson?
+Ref: Jeremiah 37:13–14; 38:4
+- [x] He loved his people and hated their sin; we should love our people but hate their sin
+- He hated his people
+- He wanted Babylon to win for its own sake
+- He didn't care either way
+Why: The charge was that he sought their harm. The exact opposite was true.
+
+### jeremiah-12-24 · Stage 4
+The Bible treats Hebrew and foreign slaves differently. What caution does Dr. Levy add?
+Ref: Leviticus 25:39–46
+- [x] The difference was religious and national, not racial, and we must be careful not to apply it to modern politics
+- It proves one race is better than another
+- It applies the same way to modern nations
+- There was no difference
+Why: A foreigner could join Israel, which for a man meant circumcision.
+
+### jeremiah-12-25 · Stage 4
+"Nor shall the priests, the Levites, lack a man to offer burnt offerings." How can that be, with no sacrifices for 2,000 years?
+Ref: Jeremiah 33:18; Ezekiel 44:10–16
+- [x] It promises the Levitical line will continue; Ezekiel shows the system restored in the Millennium
+- Sacrifices have continued in secret
+- The promise failed
+- It was only about Jeremiah's lifetime
+Why: God preserves the lineage, whether or not the system is running at a given time.
+
+### jeremiah-12-26 · Stage 4 · rep
+"If you surely surrender to the king of Babylon's princes, then your soul shall live; this city shall not be burned." What does this last plea show?
+Ref: Jeremiah 38:17–23
+- [x] Even at the eleventh hour Zedekiah could have changed history; Jeremiah's message never wavered
+- It was too late for anything to change
+- Jeremiah had changed his message
+- God wanted the city burned no matter what
+Why: Zedekiah was too afraid. He even asked Jeremiah to keep their talk secret from the princes.
