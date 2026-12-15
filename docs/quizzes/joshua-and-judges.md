@@ -2456,3 +2456,1206 @@ Ref: Judges 10:6–7
 - They kept God first among them
 - It was only one tribe
 Why: They forsook the LORD, and He sold them to the Philistines and the Ammonites, squeezed from both sides, for 18 years.
+
+## Class 11 · Jephthah and his vow, three judges, Samson's birth, Judges 10–13
+Length: 56:39
+
+### joshua-and-judges-11-01 · Stage 1
+Why were Midianites called Ishmaelites?
+Ref: Judges 8:24
+- [x] Nomad tribes of the Arabian desert, Midianites among them, were generally called Ishmaelites
+- The Midianites were Canaanites
+- Gideon gave them that name
+- Ishmael was Midian's father
+Why: Canaan was a son of Ham; Ishmael was the son of Abraham and Hagar.
+
+### joshua-and-judges-11-02 · Stage 1
+What did sowing a city with salt mean, as Abimelech did to Shechem?
+Ref: Judges 9:45
+- A blessing on a new beginning
+- [x] Lasting desolation and abhorrence of the place
+- Payment of a debt
+- A sign of peace with the people
+Why: It was a custom in several nations, according to Adam Clarke's commentary.
+
+### joshua-and-judges-11-03 · Stage 1
+Which of these are true about Jephthah?
+Ref: Judges 11:1–3
+- [x] He was a Gileadite and a mighty man of valor
+- [x] He was the son of a harlot, and his half-brothers drove him out
+- [x] He lived in the land of Tob, where worthless men banded together with him
+- He was Gideon's grandson
+Why: Like David, he made a band of misfits into an effective fighting force.
+
+### joshua-and-judges-11-04 · Stage 1 · rep
+What did Jephthah vow before fighting the Ammonites?
+Ref: Judges 11:30–31
+- [x] Whatever came out of his house to meet him when he returned in peace would be the LORD's, offered as a burnt offering
+- To build a temple at Mizpah
+- To never cut his hair
+- To give a tenth of the spoil
+Why: Some call it the most famous vow in history.
+
+### joshua-and-judges-11-05 · Stage 1
+Who came out of Jephthah's house first to meet him?
+Ref: Judges 11:34
+- His servant
+- His wife
+- [x] His daughter, his only child, with timbrels and dancing
+- A lamb from his flock
+Why: When he saw her, he tore his clothes.
+
+### joshua-and-judges-11-06 · Stage 1
+What word did the Gileadites use to catch the Ephraimites at the fords of the Jordan?
+Ref: Judges 12:5–6
+- Shiloh
+- [x] Shibboleth
+- Selah
+- Shalom
+Why: The Ephraimites said "Sibboleth." 42,000 of them fell.
+
+### joshua-and-judges-11-07 · Stage 1
+Which three judges came after Jephthah?
+Ref: Judges 12:8–15
+- [x] Ibzan of Bethlehem
+- [x] Elon the Zebulunite
+- [x] Abdon the son of Hillel
+- Tola the son of Puah
+Why: We know little more than their families and years. Abdon's 40 sons and 30 grandsons rode 70 donkeys.
+
+### joshua-and-judges-11-08 · Stage 1
+Who were Samson's parents' tribe and town?
+Ref: Judges 13:2
+- Judah, from Bethlehem
+- [x] Dan, from Zorah
+- Benjamin, from Gibeah
+- Ephraim, from Shiloh
+Why: His father was Manoah. His mother had been barren.
+
+### joshua-and-judges-11-09 · Stage 1
+What three things did the Nazirite vow forbid?
+Ref: Numbers 6:1–8
+- [x] Wine, strong drink and anything from the grapevine, even raisins
+- [x] Cutting the hair
+- [x] Coming near a dead body
+- Eating bread
+Why: "Nazir" means dedicated or consecrated. It has nothing to do with Nazareth.
+
+### joshua-and-judges-11-10 · Stage 2
+Israel cried, "We have sinned." What did God answer at first?
+Ref: Judges 10:13–16
+- [x] "Go and cry out to the gods which you have chosen; let them deliver you"
+- "I forgive you; I'll send a judge at once"
+- "You have not sinned"
+- Nothing at all
+Why: They put away their foreign gods, and His soul could no longer endure the misery of Israel.
+
+### joshua-and-judges-11-11 · Stage 2
+Why did Jephthah speak all his words "before the LORD in Mizpah"?
+Ref: Judges 11:9–11
+- [x] He wanted God as his witness and support, and seemed a man of religious conviction
+- To make the elders afraid
+- Because it was the custom for kings
+- Because Mizpah was his home
+Why: The faithless sons of the true wife threw him out; the son of a harlot was a man God could use.
+
+### joshua-and-judges-11-12 · Stage 2 · rep
+How did Jephthah answer the king of Ammon's claim to the land between the Arnon and the Jabbok?
+Ref: Judges 11:13–27
+- [x] Israel took that land from the Amorites, not from Ammon or Moab
+- [x] Wouldn't Ammon keep whatever Chemosh its god gave it?
+- [x] Israel had lived there for 300 years; why hadn't Ammon taken it back before?
+- He agreed to give it back
+Why: A brilliant reply in terms they should understand, but Ammon didn't heed it.
+
+### joshua-and-judges-11-13 · Stage 2
+What did Jephthah say when his daughter came out to meet him?
+Ref: Judges 11:35
+- [x] "Alas, my daughter! You have brought me very low!"
+- "Go back inside quickly"
+- "Blessed are you, my daughter"
+- "The vow does not count for you"
+Why: She was the innocent one. When the mistake is ours, we look for someone else to blame.
+
+### joshua-and-judges-11-14 · Stage 2
+Why do some think Jephthah's daughter was dedicated to God's service, not sacrificed?
+Ref: Judges 11:37–39
+- [x] She went to bewail her virginity, and "she knew no man"
+- [x] Women served at the tabernacle, and the law allowed redeeming people vowed
+- She ran away and never came back
+- The Bible says plainly she was not harmed
+Why: Others point to the yearly lament and the word for burnt offering. Instructors at FI differ, and Mr. Giese doubts she was sacrificed.
+
+### joshua-and-judges-11-15 · Stage 2
+Why were the Ephraimites angry with Jephthah?
+Ref: Judges 12:1–3
+- [x] He hadn't called them to fight Ammon, they said, though he had called and they didn't come
+- He had taken their land
+- He was from Ephraim
+- He refused them the spoils
+Why: Proud Ephraim threatened to burn his house down, more forcefully than with Gideon.
+
+### joshua-and-judges-11-16 · Stage 2
+Why might the Angel who came to Samson's mother have been an angel, not the One who became Christ?
+Ref: Judges 13:6
+- [x] She called Him "a Man of God" whose face was like the Angel of God, and didn't know His name
+- He refused to eat
+- He came in a dream
+- He told her His name was Michael
+Why: In other places in Judges, it was the One who became Jesus Christ who appeared.
+
+### joshua-and-judges-11-17 · Stage 2
+Why couldn't Samson's mother drink wine or eat anything unclean while she carried him?
+Ref: Judges 13:4–5
+- [x] He was to be a Nazirite from the womb, so even before birth he had to be kept undefiled
+- Wine was forbidden to all Israelites
+- She was a priestess
+- She was ill
+Why: "Unclean" included food made ceremonially unclean, like a carcass that died of itself touching clean food.
+
+### joshua-and-judges-11-18 · Stage 3
+Whose band of discontented men does Jephthah's band remind the commentary of?
+Ref: Judges 11:3; 1 Samuel 22:2
+- [x] David's
+- Abimelech's
+- Saul's
+- Absalom's
+Why: Abimelech's hired men were called worthless too, but Jephthah's were molded into an effective force.
+
+### joshua-and-judges-11-19 · Stage 3
+What does Scripture say about keeping a vow?
+Ref: Numbers 30:2; Ecclesiastes 5:2–6
+- [x] He shall not break his word; he shall do all that comes out of his mouth
+- [x] Better not to vow than to vow and not pay
+- [x] Don't be rash with your mouth; let your words be few
+- A vow can be broken if it was a mistake
+Why: God wants sound covenants, like marriage and baptism, not foolish vows.
+
+### joshua-and-judges-11-20 · Stage 3
+Which modern "shibboleth" does Mr. Giese tell of?
+Ref: Judges 12:6
+- [x] "Lollapalooza," used by American sentries in World War II to catch Japanese spies
+- "Squirrel," used in the Civil War
+- "Thistle," used in Scotland
+- "Paris," used in France
+Why: A shibboleth has come to mean any test word or phrase.
+
+### joshua-and-judges-11-21 · Stage 3
+"You shall conceive and bear a son." Whose births does Mr. Giese compare with Samson's announcement?
+Ref: Judges 13:3; Luke 1
+- [x] Jesus, announced to Mary, and John the Baptist
+- Isaac and Jacob
+- Moses and Aaron
+- Samuel and Saul
+Why: In each, a messenger from God announced a son to come.
+
+### joshua-and-judges-11-22 · Stage 3 · rep
+Manoah prayed, "Teach us what we shall do for the child who will be born." What does Mr. Giese hope?
+Ref: Judges 13:8; Ephesians 6:4
+- [x] That parents pray the same prayer, raising children in the nurture and admonition of the Lord
+- That parents leave teaching to the ministry
+- That every child becomes a Nazirite
+- That Manoah gets a sign
+Why: Every parent needs all the help they can get.
+
+### joshua-and-judges-11-23 · Stage 4 · rep
+Why does Mr. Giese call Jephthah's vow foolish?
+Ref: Judges 11:29–31
+- [x] God had already promised deliverance; there was no need for it
+- [x] It was poorly thought out, perhaps for morale or to draw attention to himself
+- Vows to God are always wrong
+- Jephthah broke it
+Why: We don't always know what circumstances will come. Taking a vow is a very serious thing.
+
+### joshua-and-judges-11-24 · Stage 4
+How does Mr. Giese describe Jephthah's daughter?
+Ref: Judges 11:36
+- [x] Compliant, humble and obedient, lovely in spirit
+- Angry with her father
+- Afraid and running away
+- Proud and boastful
+Why: "Do to me according to what has gone out of your mouth, because the LORD has avenged you."
+
+### joshua-and-judges-11-25 · Stage 4
+Jephthah went from outcast to commander of Gilead. What does that say about God?
+Ref: Judges 11:1–11
+- [x] God can use a man rejected by his family, when the "proper" sons were faithless
+- Only outcasts can be leaders
+- God chooses by family rank
+- It was only luck
+Why: In a time when everyone did what was right in his own eyes, God worked through unlikely people.
+
+### joshua-and-judges-11-26 · Stage 4
+The Ephraimites came after Jephthah after the victory. What does Mr. Giese see in it?
+Ref: Judges 12:1–6
+- [x] A power play: pride wanting the glory, turning on fellow Israelites
+- A fair complaint
+- A plan from God
+- A misunderstanding Jephthah caused
+Why: The oppression was over, yet they started a civil war.
+
+## Class 12 · Samson, his Philistine wife, the jawbone, Judges 13–16
+Length: 53:06
+
+### joshua-and-judges-12-01 · Stage 1
+What did Manoah ask the angel the second time he came?
+Ref: Judges 13:12
+- "What is your name?"
+- [x] "What will be the boy's rule of life, and his work?"
+- "When will the child be born?"
+- "Will he be a king?"
+Why: The angel didn't really answer: "Of all that I said to the woman let her be careful."
+
+### joshua-and-judges-12-02 · Stage 1
+What happened when Manoah offered the young goat on the rock?
+Ref: Judges 13:19–20
+- [x] The angel of the LORD went up in the flame of the altar
+- Fire came down from heaven
+- The angel ate the meal
+- The rock split and water came out
+Why: Manoah and his wife fell on their faces.
+
+### joshua-and-judges-12-03 · Stage 1
+What did Samson do to the young lion near Timnah?
+Ref: Judges 14:5–6
+- Drove it away with a stick
+- [x] Tore it apart with his bare hands, as one would tear a young goat
+- Killed it with a jawbone
+- Caught it in a pit
+Why: The Spirit of the LORD came mightily upon him. He told no one, not even his parents.
+
+### joshua-and-judges-12-04 · Stage 1 · rep
+What was Samson's riddle?
+Ref: Judges 14:14
+- [x] "Out of the eater came something to eat, and out of the strong came something sweet"
+- "What walks on four legs in the morning?"
+- "What is stronger than iron and softer than wool?"
+- "What has a mouth but never speaks?"
+Why: Bees had made honey in the lion's carcass. The wager was 30 linen garments and 30 changes of clothing.
+
+### joshua-and-judges-12-05 · Stage 1
+How did Samson pay the 30 garments he lost?
+Ref: Judges 14:19
+- He bought them in Timnah
+- His father paid for him
+- [x] He killed 30 men of Ashkelon and took their clothing
+- He gave them his own clothes
+Why: He knew how they'd found the answer: "If you had not plowed with my heifer…"
+
+### joshua-and-judges-12-06 · Stage 1
+How did Samson burn the Philistines' fields?
+Ref: Judges 15:4–5
+- [x] He tied 300 foxes tail to tail with a torch between each pair and let them loose
+- He set fire to them himself at night
+- He called down fire from heaven
+- He threw torches from the city wall
+Why: Their grain, vineyards and olive groves burned. The "foxes" may have been jackals, easier to catch.
+
+### joshua-and-judges-12-07 · Stage 1
+What did Samson kill a thousand Philistines with at Lehi?
+Ref: Judges 15:15
+- An ox goad
+- A tent peg
+- [x] A fresh jawbone of a donkey
+- His bare hands
+Why: Lehi means "jawbone."
+
+### joshua-and-judges-12-08 · Stage 1
+What did Samson carry from Gaza to a hilltop?
+Ref: Judges 16:3
+- [x] The doors of the city gate and its two gateposts, bar and all
+- The pillars of Dagon's temple
+- The Philistines' idol
+- A millstone
+Why: The men of Gaza had waited all night to kill him in the morning.
+
+### joshua-and-judges-12-09 · Stage 1
+How much did each lord of the Philistines offer Delilah to find Samson's secret?
+Ref: Judges 16:5
+- 30 pieces of silver
+- 300 pieces of silver
+- [x] 1,100 pieces of silver
+- A house in Gaza
+Why: Probably a small fortune. She lived in the Valley of Sorek.
+
+### joshua-and-judges-12-10 · Stage 2
+Why does Mr. Giese think the messenger to Manoah was an angel, not the One who became Christ?
+Ref: Judges 13:16
+- [x] He refused the food and said any burnt offering must be offered to the LORD
+- He told them his name
+- He came only to the woman
+- He carried a sword
+Why: He directed all honor to God, not to himself.
+
+### joshua-and-judges-12-11 · Stage 2
+Manoah said, "We shall surely die, because we have seen God!" How did his wife answer?
+Ref: Judges 13:22–23
+- [x] If the LORD wanted to kill us, He wouldn't have accepted our offering or told us these things
+- "Yes, we must flee"
+- "Let us offer another sacrifice"
+- "It was only a dream"
+Why: She answered wisely.
+
+### joshua-and-judges-12-12 · Stage 2
+Which advantages did Samson have, unlike Jephthah?
+Ref: Judges 13:24–25
+- [x] His birth was foretold by an angel
+- [x] Godly parents who loved him
+- [x] He was dedicated to God as a Nazirite and moved by God's Spirit as a young man
+- He was raised in the king's palace
+Why: Yet his life was marked by tragedy and carelessness about his Nazirite vow.
+
+### joshua-and-judges-12-13 · Stage 2 · rep
+How did Samson break his Nazirite vow with the lion's carcass?
+Ref: Judges 14:8–9; Numbers 6:6
+- [x] He touched the dead lion to take honey from it
+- [x] He gave the defiled honey to his parents without telling them where it came from
+- He cut his hair
+- He drank wine at the feast
+Why: Even clean honey that had touched the carcass was unclean. He may have pushed the vow by entering the vineyards too.
+
+### joshua-and-judges-12-14 · Stage 2
+Why did Samson's parents object to his Philistine bride?
+Ref: Judges 14:3
+- [x] God had told Israel again and again not to marry the people of the land; the Philistines were not on the same page spiritually
+- She was too poor
+- She was older than Samson
+- She was already married
+Why: Samson answered, "Get her for me, for she pleases me well."
+
+### joshua-and-judges-12-15 · Stage 2
+"His father and mother did not know that it was of the LORD." What does Mr. Giese think this means?
+Ref: Judges 14:4; Romans 8:28
+- [x] It was probably Samson's own desire, but God used it to move against the Philistines
+- God told Samson to marry a Philistine
+- His parents were wrong to object
+- God approved of the marriage
+Why: God can make all things work together for good, but that doesn't endorse Samson's behavior.
+
+### joshua-and-judges-12-16 · Stage 2
+How did the 30 companions get the answer to the riddle?
+Ref: Judges 14:15–17
+- [x] They threatened to burn Samson's bride and her father's house unless she got it from him
+- [x] She wept on him until he told her
+- They guessed it
+- Samson's parents told them
+Why: She suffered the very fate she tried to escape: the Philistines later burned her and her father.
+
+### joshua-and-judges-12-17 · Stage 2
+Why did the men of Judah hand Samson over to the Philistines?
+Ref: Judges 15:11–13
+- [x] They lacked the faith and courage to stand with him: "Don't you know the Philistines rule over us?"
+- Samson asked them to
+- God commanded it
+- Samson had attacked Judah
+Why: God would have backed them against the Philistines. The leadership in Israel simply wasn't there.
+
+### joshua-and-judges-12-18 · Stage 3
+Judah handed their own deliverer over to the enemy. Whom does Mr. Giese see a parallel with?
+Ref: Judges 15:12
+- [x] Christ, our Savior, handed over by His own people
+- Joseph, sold by his brothers
+- Daniel, thrown to the lions
+- David, chased by Saul
+Why: The exact opposite of what they should have done.
+
+### joshua-and-judges-12-19 · Stage 3 · rep
+After the battle at Lehi, Samson was thirsty. What does his prayer show?
+Ref: Judges 15:18–19
+- [x] He knew his victory came from God: "You have given this great deliverance by the hand of Your servant"
+- He thought he won by his own strength
+- He blamed God for his thirst
+- He didn't pray
+Why: God split the hollow place at Lehi and water came out. He named it En Hakkore.
+
+### joshua-and-judges-12-20 · Stage 3
+"We are a house divided." Which teaching of Christ does Mr. Giese apply to Samson's time and ours?
+Ref: Mark 3:25
+- [x] "A house divided against itself cannot stand"
+- "Unless the LORD builds the house"
+- "In My Father's house are many mansions"
+- "Set your house in order"
+Why: Strife, greed and all the works of the flesh are on display in our nation too.
+
+### joshua-and-judges-12-21 · Stage 3
+The text says the men pressed Samson's bride "on the seventh day." Why does Mr. Giese think it was probably the fourth?
+Ref: Judges 14:15
+- [x] The Hebrew words for four and seven differ by one letter
+- [x] They likely pressed the bride midway through the feast, to have time to get the answer
+- The feast lasted only four days
+- The Philistines kept a different calendar
+Why: It could also refer to the Sabbath, but the fourth day is more likely.
+
+### joshua-and-judges-12-22 · Stage 4 · rep
+What lesson does Mr. Giese draw from God using Samson despite his serious flaws?
+Ref: Judges 14:4
+- [x] A leader's flaws don't mean God can't use them, any more than ours keep Him from using us
+- [x] It isn't an endorsement of Samson's behavior
+- God doesn't care how His servants live
+- Only perfect people can serve God
+Why: If you're looking for perfection in any human, it will be very hard to find.
+
+### joshua-and-judges-12-23 · Stage 4
+What weakness of Samson's shows again and again?
+Ref: Judges 14:16–17; 16:4–6
+- [x] He gave in to women who wept and pressed him for what would hurt him
+- He was afraid of battle
+- He couldn't solve riddles
+- He trusted the men of Judah too much
+Why: He seemed to enjoy the banter and drama and didn't take things seriously until the end of his life.
+
+### joshua-and-judges-12-24 · Stage 4
+Why does Mr. Giese wonder what Samson was thinking with Delilah?
+Ref: Judges 16:6–9
+- [x] He surely saw she was trying to trap him, yet kept playing games with her
+- [x] Perhaps he had come to think his strength didn't depend on his vow or God's blessing
+- He believed she loved him and would never betray him
+- He wanted to lose his strength
+Why: He toyed with her with outlandish stories, like the seven fresh bowstrings.
+
+### joshua-and-judges-12-25 · Stage 4
+If Samson was faithful during his 20 years as judge, what lesson would that teach?
+Ref: Judges 15:20; 16:1
+- [x] Faithfulness to God is an "always" thing, not off and on
+- That 20 years is long enough
+- That judges were never tempted
+- That God only watches leaders
+Why: It's doubtful he was consistent, yet God still used him powerfully.
+
+### joshua-and-judges-12-26 · Stage 4
+Samson's father-in-law gave his bride to the best man. How does Mr. Giese explain it?
+Ref: Judges 14:20; 15:1–2
+- [x] Samson went home angry without completing the marriage, and the father didn't want a daughter left almost married
+- The father always wanted a Philistine son-in-law
+- Samson had divorced her in writing
+- The best man paid more
+Why: Samson still had a right to his wife, so he felt blameless in taking revenge.
+
+## Class 13 · Samson and Delilah, the temple of Dagon, Micah's idols, Judges 16–18
+Length: 55:14
+
+### joshua-and-judges-13-01 · Stage 1
+After the bowstrings failed, what did Samson next tell Delilah would make him weak?
+Ref: Judges 16:11–12
+- [x] Being bound with new ropes that had never been used
+- Being chained with iron
+- Drinking wine
+- Being shut in a cave
+Why: She bound him with new ropes, and he broke them off his arms like thread.
+
+### joshua-and-judges-13-02 · Stage 1
+What was Samson's third story to Delilah?
+Ref: Judges 16:13–14
+- [x] Weave the seven locks of his hair into the web of the loom
+- Tie his hands to the city gate
+- Pour water on his head
+- Bind him with a fresh vine
+Why: When he woke, he pulled out the batten and the web from the loom.
+
+### joshua-and-judges-13-03 · Stage 1
+What finally made Samson tell Delilah the truth?
+Ref: Judges 16:15–17
+- [x] She pestered him daily until his soul was vexed to death
+- She offered him money
+- The Philistines threatened his parents
+- An angel told him to
+Why: She wore him out. He told her all his heart: no razor had ever come on his head, for he was a Nazirite from his mother's womb.
+
+### joshua-and-judges-13-04 · Stage 1 · rep
+What did the Philistines do to Samson once his strength was gone?
+Ref: Judges 16:21
+- [x] Put out his eyes
+- [x] Bound him with bronze fetters in Gaza
+- [x] Made him a grinder in the prison
+- Sold him as a slave in Egypt
+Why: They treated him like an ox or any beast of burden. It was a shameful and painful thing.
+
+### joshua-and-judges-13-05 · Stage 1
+Which god were the Philistines celebrating when they called for Samson?
+Ref: Judges 16:23
+- [x] Dagon
+- Baal-Berith
+- Chemosh
+- Molech
+Why: They gathered to offer a great sacrifice to Dagon, saying their god had delivered Samson into their hands.
+
+### joshua-and-judges-13-06 · Stage 1
+About how many men and women were on the roof of the temple watching Samson?
+Ref: Judges 16:27
+- [x] About three thousand
+- About three hundred
+- About thirty
+- About thirty thousand
+Why: All the lords of the Philistines were there, with about 3,000 on the roof, and perhaps more inside.
+
+### joshua-and-judges-13-07 · Stage 1
+How long did Samson judge Israel?
+Ref: Judges 16:31
+- [x] Twenty years
+- Forty years
+- Seven years
+- Eighty years
+Why: His brothers and his father's household buried him between Zorah and Eshtaol, in the tomb of his father Manoah.
+
+### joshua-and-judges-13-08 · Stage 1
+How much silver did Micah steal from his mother?
+Ref: Judges 17:2
+- [x] Eleven hundred shekels
+- Ten shekels
+- Thirty shekels
+- Two hundred shekels
+Why: It was a large sum. The Levite Micah later hired was paid only 10 shekels a year.
+
+### joshua-and-judges-13-09 · Stage 2
+What did Samson say when Delilah cried, "The Philistines are upon you"?
+Ref: Judges 16:20
+- [x] "I will go out as before and shake myself free," not knowing the LORD had departed from him
+- "My hair is gone, so I give up"
+- "Lead me to the pillars"
+- "Let me die with the Philistines"
+Why: He may have become overconfident, thinking the strength was his own.
+
+### joshua-and-judges-13-10 · Stage 2
+What did the Philistines overlook while Samson was in prison?
+Ref: Judges 16:22
+- [x] The hair of his head began to grow again
+- His brothers were planning a rescue
+- He had learned to see again
+- The prison walls were weak
+Why: They may have thought a blind man in bronze fetters would only make a bigger show once his strength returned.
+
+### joshua-and-judges-13-11 · Stage 2
+What did Samson ask of the lad who held him by the hand?
+Ref: Judges 16:26
+- [x] To let him feel the pillars that supported the temple, so he could lean on them
+- To lead him back to the prison
+- To bring him water
+- To find his brothers in the crowd
+Why: Being blind, he needed the boy to guide him, and he was looking for the support pillars for a reason.
+
+### joshua-and-judges-13-12 · Stage 2 · rep
+What did Samson pray before he pushed on the pillars?
+Ref: Judges 16:28
+- [x] "O Lord GOD, remember me … strengthen me, just this once"
+- [x] That with one blow he might take vengeance for his two eyes
+- That God would give him his sight back
+- That the Philistines would set him free
+Why: God hadn't forgotten Samson; Samson had forgotten God. Yet God used him one last time to bring relief from the Philistines.
+
+### joshua-and-judges-13-13 · Stage 2
+How did Samson's death compare with his life?
+Ref: Judges 16:30
+- [x] The dead he killed at his death were more than he had killed in his life
+- He killed fewer Philistines than ever before
+- No one died but Samson
+- Only the lords of the Philistines died
+Why: He pushed with all his might, and the temple fell on the lords and all the people in it.
+
+### joshua-and-judges-13-14 · Stage 2
+What did Micah's mother do with the silver once he returned it?
+Ref: Judges 17:3–4
+- [x] Gave 200 shekels to a silversmith to make a carved image and a molded image
+- [x] Said she had dedicated it to the LORD
+- Gave it all to the high priest
+- Put a new curse on it
+Why: She dedicated silver to the LORD in order to make idols, a mixing of religions.
+
+### joshua-and-judges-13-15 · Stage 2
+What did Micah have in his house?
+Ref: Judges 17:5
+- [x] A shrine
+- [x] An ephod and household idols
+- [x] One of his sons consecrated as his priest
+- The ark of the covenant
+Why: He was of the tribe of Ephraim, yet he made his own son a priest.
+
+### joshua-and-judges-13-16 · Stage 3
+Mr. Giese says the last chapters of Judges are different from the rest of the book. How?
+Ref: Judges 17:6; 21:25
+- [x] They don't follow the pattern of rebellion and a judge raised up to relieve the oppression
+- [x] They show two key events revealing how immoral and evil Israel had become
+- They tell of the last two judges
+- They happen after Samson's death
+Why: Chapters 17–18 tell one account and chapters 19–21 another.
+
+### joshua-and-judges-13-17 · Stage 3
+When does Mr. Giese think the events of Judges 17–21 probably happened?
+Ref: Judges 18:1; Joshua 19:47
+- [x] Earlier in the time of the judges, probably within about 60 years of the Exodus
+- After Samson died
+- During the reign of Saul
+- While Israel was still in the wilderness
+Why: The accounts are out of chronological order. Joshua records the conquest of Laish, but the details come at the end of Judges.
+
+### joshua-and-judges-13-18 · Stage 3
+What does "everyone did what was right in his own eyes" mean, as Mr. Giese explains it?
+Ref: Judges 17:6; 21:25
+- [x] People set God aside in moral, spiritual and religious choices and made their own rules of worship
+- There was no government at all and complete anarchy in every part of life
+- Everyone obeyed God's law perfectly
+- Each tribe chose its own king
+Why: Society wasn't necessarily chaotic in every way; it was their morals and worship that nosedived.
+
+### joshua-and-judges-13-19 · Stage 3
+Micah's mother "wholly dedicated the silver to the LORD" to make idols. What does Mr. Giese call this mixing of religions?
+Ref: Judges 17:3
+- [x] Syncretism
+- Moral relativism
+- Apostasy
+- Atonement
+Why: Not outright rejection of God, but not full submission to Him either. We see a lot of it today.
+
+### joshua-and-judges-13-20 · Stage 3
+Why was a young Levite from Bethlehem wandering, looking for a place to stay?
+Ref: Judges 17:7–9
+- [x] Israel had failed to support the Levites with tithes and offerings, so they were scattered and getting by as they could
+- He had been banished for a crime
+- He was searching for the tabernacle
+- He was sent by the high priest
+Why: Things weren't working out for him in Bethlehem, so he came to the mountains of Ephraim.
+
+### joshua-and-judges-13-21 · Stage 3
+What did Micah offer the Levite to be his priest?
+Ref: Judges 17:10
+- [x] Ten shekels of silver a year
+- [x] A suit of clothes and his food
+- A share of the land of Ephraim
+- Half of the eleven hundred shekels
+Why: The Levite was content, and became like one of Micah's sons.
+
+### joshua-and-judges-13-22 · Stage 3 · rep
+What did Micah say after hiring the Levite?
+Ref: Judges 17:13
+- [x] "Now I know that the LORD will be good to me, since I have a Levite as priest!"
+- "Now I must destroy my idols"
+- "Now I will go to Shiloh"
+- "Now my mother's curse is lifted"
+Why: He changed the rules of worship and thought the LORD would be good to him because he had been "good to the LORD."
+
+### joshua-and-judges-13-23 · Stage 4 · rep
+What lesson does Mr. Giese draw from Samson's overconfidence?
+Ref: Judges 16:20
+- [x] Once we let down our guard and compromise, we can find ourselves in a heap of trouble
+- [x] Sin takes you places you never intended to go, further and faster than you intended
+- Physical strength is the best protection against sin
+- God never leaves anyone, no matter what they do
+Why: If we take God's Spirit, laws and commandments for granted, we can become overconfident, just as Samson did.
+
+### joshua-and-judges-13-24 · Stage 4
+Which questions does Mr. Giese raise about Micah's priest?
+Ref: Judges 17:12–13
+- [x] On whose authority did Micah make his son and a Levite into priests?
+- [x] Who would supervise them, and what were they teaching?
+- Why didn't Micah ask the high priest to ordain them?
+- Why did the Levite ask for so little?
+Why: The priesthood came from Aaron's line, by God's choice. Micah's priest was there by Micah's choice.
+
+### joshua-and-judges-13-25 · Stage 4
+Micah thought he could serve God any way that looked good to him. Which earlier example does Mr. Giese compare this with?
+Ref: Exodus 32:5; John 4:24
+- [x] Aaron proclaiming a feast to the LORD the day after making the golden calf
+- Joshua making a covenant with the Gibeonites
+- Gideon tearing down his father's altar to Baal
+- Moses striking the rock
+Why: God is Spirit, and those who worship Him must worship in spirit and truth, not the way they think God would appreciate.
+
+### joshua-and-judges-13-26 · Stage 4
+Why was it a problem for the tribe of Dan to move far north to Laish?
+Ref: Judges 18:1–2
+- [x] They left the territory God had given them through Joshua
+- [x] At the edge of the land, they were exposed to war and pagan influences, without the other tribes around them
+- Laish was in the wilderness with no water
+- It placed them right beside the tabernacle
+Why: Dan is also left out of the sealing in Revelation 7; Mr. Giese says some think their idolatry may be part of the reason.
+
+### joshua-and-judges-13-27 · Stage 4
+How did the Levite answer when the five Danite spies asked him to inquire of God?
+Ref: Judges 18:5–6
+- [x] "Go in peace. The presence of the LORD be with you on your way."
+- He refused and sent them to the high priest
+- He warned them not to go
+- He asked Micah's mother to decide
+Why: No one but Micah had made him God's spokesman. Like the false prophets who later encouraged kings, he told them what they wanted to hear.
+
+## Class 14 · The Danites take Laish, the Levite and his concubine, Judges 18–19
+Length: 52:37
+
+### joshua-and-judges-14-01 · Stage 1
+How did the five Danite spies describe the people of Laish?
+Ref: Judges 18:7
+- [x] Quiet and secure, with no ties to anyone
+- Giants who lived in walled cities
+- Allies of the Philistines
+- Worshipers of the LORD
+Why: The land looked good and easy to conquer, about 100 miles north of Dan's original inheritance.
+
+### joshua-and-judges-14-02 · Stage 1
+How many armed Danites set out to take Laish?
+Ref: Judges 18:11
+- [x] Six hundred
+- Three hundred
+- Forty thousand
+- Twelve thousand
+Why: Most commentaries think this was only part of the tribe of Dan.
+
+### joshua-and-judges-14-03 · Stage 1 · rep
+What did the Danites take from Micah's house?
+Ref: Judges 18:17–18
+- [x] The carved image and the molded image
+- [x] The ephod and the household idols
+- [x] Micah's priest, the young Levite
+- Micah's eleven hundred shekels
+Why: They stole a religion Micah had cobbled together, and its priest.
+
+### joshua-and-judges-14-04 · Stage 1
+What did the Danites name the city of Laish after they burned and rebuilt it?
+Ref: Judges 18:29
+- [x] Dan, after their father Dan
+- Shiloh
+- Mahaneh Dan
+- Bethel
+Why: There was no deliverer, because Laish was far from Sidon and had no ties with anyone.
+
+### joshua-and-judges-14-05 · Stage 1
+Where did the Levite's concubine go when she left him?
+Ref: Judges 19:2
+- [x] To her father's house in Bethlehem in Judah
+- To Shiloh
+- To Gibeah
+- To Jebus
+Why: She had been unfaithful to him, and she stayed at her father's house four months.
+
+### joshua-and-judges-14-06 · Stage 1
+Why did the Levite refuse to spend the night in Jebus?
+Ref: Judges 19:11–12
+- [x] It was a city of foreigners, not of the children of Israel
+- It was too far away
+- It was under a curse
+- His servant was afraid of it
+Why: He thought it would be safer with Israelites, so they went on about four more miles to Gibeah of Benjamin.
+
+### joshua-and-judges-14-07 · Stage 1
+Who took the Levite in for the night at Gibeah?
+Ref: Judges 19:16–21
+- [x] An old man from the mountains of Ephraim, coming in from his work in the field
+- The elders of the city
+- A priest of Gibeah
+- No one; they slept in the square
+Why: He told them, "Do not spend the night in the open square," which turned out to be good advice.
+
+### joshua-and-judges-14-08 · Stage 1
+How many pieces did the Levite divide his concubine's body into?
+Ref: Judges 19:29
+- [x] Twelve, sent throughout all the territory of Israel
+- Seven
+- Two
+- Ten
+Why: It spurred the tribes to muster an army of 400,000.
+
+### joshua-and-judges-14-09 · Stage 2
+Were Nazirites allowed to marry?
+Ref: 1 Samuel 8:1–2
+- [x] Yes. Samuel was under a lifelong Nazirite vow, and he had sons he put in leadership
+- No, marriage broke the vow
+- Only after the vow ended
+- Only if they married a Levite
+Why: If you had sons, you were married.
+
+### joshua-and-judges-14-10 · Stage 2
+In Mr. Giese's answers to questions, which times did Samson probably break his Nazirite vow?
+Ref: Judges 14:5–9, 19
+- [x] Going into the vineyards of Timnah
+- [x] Touching the body of the dead lion
+- [x] Killing 30 Philistines and taking their garments
+- Letting his hair grow
+Why: Samson broke the restrictions of his vow on several occasions.
+
+### joshua-and-judges-14-11 · Stage 2
+Who led Israel after Samson died, as Mr. Giese explains?
+Ref: 1 Samuel 4:18; 7:15
+- [x] Eli acted in a modest role as judge, then Samuel was the last judge, while also serving as priest and prophet
+- Samson's son
+- Jonathan the son of Gershom
+- The tribe of Dan
+Why: Samuel was the transition from the judges to the kings, and he established Saul and David.
+
+### joshua-and-judges-14-12 · Stage 2
+How did the Danites persuade Micah's Levite to come with them?
+Ref: Judges 18:19–20
+- [x] "Is it better to be a priest to one man's household, or to a tribe and a family in Israel?"
+- They threatened to kill him
+- They promised him the high priesthood at Shiloh
+- They offered him all of Micah's silver
+Why: The priest's heart was glad. It was a promotion, and he went to the highest bidder.
+
+### joshua-and-judges-14-13 · Stage 2
+Why did the Danites put the little ones, the livestock and the goods in front of them?
+Ref: Judges 18:21
+- [x] So the soldiers behind could guard them if Micah's men attacked
+- [x] So they looked like a peaceful caravan of migrating shepherds
+- Because the animals knew the way
+- To pay a toll at Laish
+Why: It was a tactical move to appear to be something they weren't.
+
+### joshua-and-judges-14-14 · Stage 2 · rep
+What did Micah fail to see when he chased the Danites to get his gods back?
+Ref: Judges 18:24–26
+- [x] Gods that could be carried off by thieves weren't much of a god
+- That the Danites were his cousins
+- That his priest wanted to stay with him
+- That he had more silver at home
+Why: "You have taken away my gods which I made … now what more do I have?" They were too strong for him, and he went home.
+
+### joshua-and-judges-14-15 · Stage 2
+Who were priests to the tribe of Dan "until the day of the captivity of the land"?
+Ref: Judges 18:30
+- [x] Jonathan the son of Gershom, and his sons
+- Phinehas and his sons
+- Micah and his sons
+- Samuel and his sons
+Why: The text says "son of Manasseh," but some think it should be Moses, with a letter inserted by scribes to protect Moses' good name.
+
+### joshua-and-judges-14-16 · Stage 3
+How was the Danite spies' report different from the report of the spies Moses sent?
+Ref: Judges 18:9–10; Numbers 13:30–33
+- [x] The Danite spies were all for going up; of Moses' 12 spies, only Joshua and Caleb were favorable
+- Both reports were bad
+- The Danite spies wanted to go back to Egypt
+- Moses' spies brought back idols
+Why: "Do not hesitate to go, and enter to possess the land."
+
+### joshua-and-judges-14-17 · Stage 3
+What did the Danites do at the city of Dan with Micah's things?
+Ref: Judges 18:30–31
+- [x] Set up their own imitation of Shiloh, with the carved image and their own priests
+- Gave them back to Micah
+- Sent them to the high priest
+- Burned them in the fire
+Why: You can still tour the altars at Dan today. The Danites became notorious among the tribes for idolatry.
+
+### joshua-and-judges-14-18 · Stage 3
+What lesson does Mr. Giese draw from Micah and the Danites?
+Ref: Judges 17–18
+- [x] Only God creates religion, and godly people worship the way He established
+- [x] Some have modified Christianity with their own ministers and methods of worship, just as Micah and the Danites did
+- Any sincere worship pleases God
+- Idols are acceptable if dedicated to the LORD
+Why: God doesn't withdraw the opportunity to test our hearts.
+
+### joshua-and-judges-14-19 · Stage 3
+What was a concubine in ancient Israel, as Mr. Giese explains?
+Ref: Judges 19:1–3
+- [x] A sort of secondary wife; the main difference was that a wife had a dowry and a concubine didn't
+- [x] Her children had equal rights with those of a legitimate wife
+- A servant with no rights in the house
+- A woman who could never be called a man's wife
+Why: The Levite is called her husband. Taking another man's concubine was a deep dishonor, as when Absalom took David's.
+
+### joshua-and-judges-14-20 · Stage 3
+Why did the young woman's father keep the Levite at his house day after day?
+Ref: Judges 19:4–9
+- [x] He wanted to regain honor for the family and make sure his son-in-law was happy, so his daughter wouldn't be harmed
+- He wanted the Levite to become his priest
+- He was hiding her from the men of Gibeah
+- He wanted the Levite's donkeys
+Why: Hospitality was, and still is, very important in the Middle East.
+
+### joshua-and-judges-14-21 · Stage 3 · rep
+What earlier account is the night at Gibeah most like?
+Ref: Judges 19:22; Genesis 19:4–8
+- [x] Lot in Sodom
+- Rahab in Jericho
+- Gideon at Ophrah
+- Jael and Sisera
+Why: The old Ephraimite wasn't native to Gibeah and didn't share its morals, as Lot wasn't native to Sodom.
+
+### joshua-and-judges-14-22 · Stage 3
+How did Israel respond when they saw what the Levite sent?
+Ref: Judges 19:30; 20:2
+- [x] "No such deed has been done or seen from the day the children of Israel came up from Egypt … speak up!"
+- They ignored it
+- They blamed the Levite and stoned him
+- They asked the Philistines for help
+Why: His message moved the tribes' authorities to muster 400,000 men. In one sense, Israel united.
+
+### joshua-and-judges-14-23 · Stage 4 · rep
+Mr. Giese lists the problems in the account of the Levite and his concubine. Which are among them?
+Ref: Judges 19
+- [x] The perversion of the men of Gibeah
+- [x] The Levite's total disregard for his concubine's life
+- [x] The host offering his own daughter
+- The Levite refusing his father-in-law's hospitality
+Why: It may be one of the most vile incidents recorded in the Bible, and it likely happened within about 20 years of Joshua's death.
+
+### joshua-and-judges-14-24 · Stage 4
+What does the Levite's first word to his concubine at the door show?
+Ref: Judges 19:27–28
+- [x] Gross insensitivity: "Get up and let us be going"
+- That he had tried to rescue her all night
+- That he expected her to be dead
+- That he blamed the old man
+Why: He had stayed in safety while she was abused. No wonder she had left him in the first place.
+
+### joshua-and-judges-14-25 · Stage 4
+Why do some scholars think the comment "In those days there was no king in Israel" was written under a king?
+Ref: Judges 19:1; 21:25
+- [x] It reads as if the writer had a king at the time of writing
+- Because the judges were called kings
+- Because Samson was a king
+- Because Laish had a king
+Why: Even under the kings, Israel was seldom free of idolatry and rebellion.
+
+### joshua-and-judges-14-26 · Stage 4
+What two factors does the reading program quoted by Mr. Giese say lie behind the events at Gibeah?
+Ref: Judges 19:20–24
+- [x] A cultural custom of kindly entertaining any guest, even a stranger
+- [x] The persistent memory of what God did to Sodom and Gomorrah
+- A law requiring Levites to sleep in the city square
+- A treaty between Benjamin and Ephraim
+Why: You would think the memory of Sodom would have had some traction in Israel as they went the same direction.
+
+### joshua-and-judges-14-27 · Stage 4
+Why did Samson make the men of Judah swear not to kill him, when he could have overpowered them?
+Ref: Judges 15:12–13
+- [x] He was their judge and protector, and wanted to live to kill more of Israel's Philistine oppressors
+- His strength only worked against foreigners
+- He had promised his parents not to fight Israelites
+- They outnumbered him 3,000 to 1
+Why: The men of Judah chose to turn him in rather than fight the Philistines with him.
+
+## Class 15 · War against Benjamin, wives for the survivors, Judges 20–21
+Length: 39:06
+
+### joshua-and-judges-15-01 · Stage 1
+Where did Israel gather to hear the Levite's story?
+Ref: Judges 20:1–3
+- [x] Mizpah
+- Shiloh
+- Gibeah
+- Jabesh Gilead
+Why: 400,000 foot soldiers gathered. Benjamin heard of it and, wisely, didn't attend.
+
+### joshua-and-judges-15-02 · Stage 1
+How many men did Benjamin muster to defend Gibeah?
+Ref: Judges 20:15
+- [x] Twenty-six thousand, plus 700 select men of Gibeah
+- Six hundred
+- Four hundred thousand
+- Twelve thousand
+Why: 26,700 against 400,000. The odds weren't good.
+
+### joshua-and-judges-15-03 · Stage 1
+What was special about 700 of Benjamin's select men?
+Ref: Judges 20:16
+- [x] They were left-handed and could sling a stone at a hair's breadth and not miss
+- They were giants
+- They rode chariots
+- They were all priests
+Why: Recall what one sling stone did to Goliath. Benjamin gave Israel a run for their money.
+
+### joshua-and-judges-15-04 · Stage 1 · rep
+When Israel asked which tribe should go up first against Benjamin, what did the LORD answer?
+Ref: Judges 20:18
+- [x] "Judah first!"
+- "Ephraim first!"
+- "Levi first!"
+- "Do not go up."
+Why: They asked who should go first, but not whether they should attack their brothers at all.
+
+### joshua-and-judges-15-05 · Stage 1
+How many Israelites did Benjamin kill in the first two days of battle?
+Ref: Judges 20:21, 25
+- [x] 22,000 the first day and 18,000 the second, 40,000 in all
+- 600 in all
+- 3,000 the first day only
+- None; Israel won both days
+Why: About a tenth of Israel's army fell in two days.
+
+### joshua-and-judges-15-06 · Stage 1
+How many men of Benjamin survived, and where did they flee?
+Ref: Judges 20:47
+- [x] Six hundred, to the rock of Rimmon, where they stayed four months
+- Seven hundred, to Jabesh Gilead
+- Four hundred, to Shiloh
+- Twenty-five thousand, across the Jordan
+Why: About 26,100 Benjamites died in the three days.
+
+### joshua-and-judges-15-07 · Stage 1
+What oath did the men of Israel swear at Mizpah?
+Ref: Judges 21:1
+- [x] None of them would give his daughter to Benjamin as a wife
+- They would never fight a brother tribe again
+- They would rebuild Gibeah
+- They would make the Levite their judge
+Why: With only 600 men left and no wives, the whole tribe would soon be gone.
+
+### joshua-and-judges-15-08 · Stage 1
+How many young women were taken from Jabesh Gilead for the men of Benjamin?
+Ref: Judges 21:12
+- [x] Four hundred
+- Six hundred
+- Two hundred
+- Twelve thousand
+Why: It wasn't enough. They were about 200 short.
+
+### joshua-and-judges-15-09 · Stage 2
+What did the Levite leave out when he told Israel what happened at Gibeah?
+Ref: Judges 20:4–6
+- [x] That he pushed his concubine out the door to the men
+- That the men of Gibeah surrounded the house
+- That she died
+- That he cut her in pieces
+Why: His testimony was self-serving, and Israel didn't ask any questions.
+
+### joshua-and-judges-15-10 · Stage 2
+What does "We will go up against it by lot" probably mean?
+Ref: Judges 20:9
+- [x] Deal with Gibeah as with the towns of the Canaanites: conquer it, burn it, and divide its land by lot
+- Draw lots to decide whether to fight
+- Send only the men the lot fell on
+- Let God choose the day by lot
+Why: Ten men of every hundred were also chosen to bring provisions for the army.
+
+### joshua-and-judges-15-11 · Stage 2
+What did Israel demand of the tribe of Benjamin before the battle?
+Ref: Judges 20:12–13
+- [x] Deliver up the perverted men of Gibeah to be put to death
+- Give up the land of Gibeah
+- Pay a fine of silver
+- Send the Levite back
+Why: Benjamin wouldn't listen to their brethren and gathered to Gibeah to fight.
+
+### joshua-and-judges-15-12 · Stage 2 · rep
+What did Israel do after losing a second time, before they finally won?
+Ref: Judges 20:26–28
+- [x] Came to the house of God, wept and fasted until evening
+- [x] Offered burnt offerings and peace offerings
+- [x] Asked, "Shall I yet again go out … or shall I cease?"
+- Made peace with Benjamin
+Why: This time the LORD said, "Go up, for tomorrow I will deliver them into your hand."
+
+### joshua-and-judges-15-13 · Stage 2
+Who stood before the ark of the covenant in those days?
+Ref: Judges 20:27–28
+- [x] Phinehas the son of Eleazar, the son of Aaron
+- Eli
+- Jonathan the son of Gershom
+- Samuel
+Why: This is the only place in Judges where the ark is mentioned. It suggests there was proper worship at Shiloh with Aaron's line.
+
+### joshua-and-judges-15-14 · Stage 2
+How did Israel finally defeat Gibeah?
+Ref: Judges 20:29–48
+- [x] They set men in ambush around Gibeah, drew its men out with a pretend retreat, then burned the city
+- Benjamin surrendered
+- The walls fell down as at Jericho
+- A storm destroyed Benjamin's army
+Why: It was like a vise: the army in front and the ambush in the city behind.
+
+### joshua-and-judges-15-15 · Stage 3
+Where was the ark of the covenant during the time of the judges?
+Ref: Judges 20:27; 1 Samuel 4:3–4, 11
+- [x] At Shiloh, from Joshua's time until the Philistines captured it in Eli's day
+- At Bethel the whole time
+- At Gibeah
+- At Dan
+Why: Some translations call it Bethel and others "the house of God" in Judges 19 and 20.
+
+### joshua-and-judges-15-16 · Stage 3
+What did Israel do wrong in rushing to war against Benjamin?
+Ref: Judges 20:7–11
+- [x] Accepted the Levite's partial story without questions
+- [x] Made a quick, emotional decision without first seeking God
+- Refused to send any men
+- Asked the Philistines for advice
+Why: The men of Gibeah were guilty, but the crime wasn't fully disclosed, and it set off a bad chain of events.
+
+### joshua-and-judges-15-17 · Stage 3
+When God said "Go up" the second time, why does Mr. Giese think He didn't promise them victory?
+Ref: Judges 20:23
+- [x] Perhaps God wanted Israel humbled: their cause wasn't that righteous, and they had sinned in idol worship
+- Because God was on Benjamin's side
+- Because they hadn't brought the ark
+- Because Judah had led the first attack
+Why: Israel hadn't been guardians of righteousness during those years.
+
+### joshua-and-judges-15-18 · Stage 3
+Israel asked, "O LORD God of Israel, why has this come to pass, that one tribe should be missing?" What does Mr. Giese say about it?
+Ref: Judges 21:3
+- [x] They were asking the wrong Being; it came from their own decisions and their own vow
+- God had punished Benjamin without cause
+- It was a sincere question God answered right away
+- The Philistines had caused it
+Why: It's typical of humans to blame God. Look inward, determine what part you played, and ask God's help.
+
+### joshua-and-judges-15-19 · Stage 3 · rep
+Why did Israel attack Jabesh Gilead?
+Ref: Judges 21:5–11
+- [x] No one from Jabesh Gilead had come to the assembly at Mizpah, and Israel had sworn death on anyone who didn't
+- [x] They wanted wives for the men of Benjamin who remained
+- Jabesh Gilead had sheltered the men of Gibeah
+- God commanded it through Phinehas
+Why: This wasn't God's solution. They tried to fix the consequences of one mistake by killing more people.
+
+### joshua-and-judges-15-20 · Stage 3
+How did Israel get wives for the rest of the Benjamites?
+Ref: Judges 21:19–21
+- [x] They told them to hide in the vineyards at the yearly feast in Shiloh and catch the daughters of Shiloh as they came out to dance
+- They paid dowries to the Philistines
+- They gave them their own daughters after all
+- They brought women from Egypt
+Why: We don't know which feast it was. It's simply called a feast of the LORD.
+
+### joshua-and-judges-15-21 · Stage 4
+What would Israel tell the fathers and brothers of the daughters of Shiloh when they complained?
+Ref: Judges 21:22
+- [x] They hadn't broken their oath, because they didn't give their daughters; the girls were taken
+- The daughters had chosen to go
+- Benjamin would pay them back in silver
+- The oath had been cancelled by the priest
+Why: Israel kept the letter of a foolish oath while still giving wives to Benjamin.
+
+### joshua-and-judges-15-22 · Stage 4
+Who failed to receive justice in Judges 19–21, according to Mr. Giese?
+Ref: Judges 19–21
+- [x] The Levite's wife and the innocent Benjamites
+- [x] The people of Jabesh Gilead
+- [x] The families of the virgins of Shiloh
+- The men of Gibeah, who were never punished
+Why: It was a monumental miscarriage of justice everywhere you turned.
+
+### joshua-and-judges-15-23 · Stage 4 · rep
+What lesson does Mr. Giese draw from Israel's oaths in Judges 20–21?
+Ref: Judges 21:1, 5; Proverbs 14:12
+- [x] Foolish oaths made in the heat of the moment can lead to disastrous consequences
+- [x] "There is a way that seems right to a man, but its end is the way of death"
+- An oath made before God may be ignored whenever it's convenient
+- Leaders should never make vows of any kind
+Why: There was no king, but there were leaders. They lacked the spiritual wisdom, maturity and self-control to chart a right path.
+
+### joshua-and-judges-15-24 · Stage 4
+How does the book of Judges end?
+Ref: Judges 21:24–25
+- [x] "In those days there was no king in Israel; everyone did what was right in his own eyes"
+- With Samuel anointing Saul
+- With Samson's burial
+- With the ark returning to Shiloh
+Why: A fitting end to what some call "The Book of Failure," a title well earned.
+
+### joshua-and-judges-15-25 · Stage 4
+Who did Mr. Giese say was right in the war between Israel and Benjamin?
+Ref: Judges 20:12–14
+- [x] Neither side; it was a mixed bag, with disregard for God and His laws shown on all sides
+- Benjamin, for protecting its own
+- Israel, completely
+- The Levite alone
+Why: He said he'd abstain from voting for either side of this battle.
+
+### joshua-and-judges-15-26 · Stage 4
+What warning about history does Mr. Giese give at the end of the course?
+Ref: Judges 21:25; 1 Corinthians 10:11
+- [x] Those who fail to learn the lessons of history are doomed to repeat them
+- History has no lessons for Christians today
+- Israel's problems have all disappeared
+- Only the book of Joshua holds lessons for us
+Why: Peel back the thin veneer, and many of ancient Israel's issues are still present today.
