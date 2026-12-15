@@ -2149,3 +2149,2620 @@ Ref: Exodus 19:9, 25; 20:1
 - They were given in Egypt
 - They were only for the priests
 Why: Almost all the rest of the law came through Moses, or Moses and Aaron. The Ten Words were unmediated.
+
+## Class 10 · The first four commandments, Exodus 20:1–11
+Length: 49:48
+
+### exodus-10-01 · Stage 1 · rep
+Who spoke the Ten Commandments from Mount Sinai?
+Ref: Exodus 20:1
+- [x] God Himself, in the hearing of the whole nation
+- Moses, reading from a scroll
+- Aaron, on Moses' behalf
+- An angel at the foot of the mountain
+Why: "And God spoke all these words." Dr. Levy points out that almost all the rest of the law is mediated through Moses; this was unique and unmediated.
+
+### exodus-10-02 · Stage 1
+Before the Ten Commandments were given, what were the people told about the mountain?
+Ref: Exodus 19:12–15, 17
+- [x] They could come to the foot of the mountain but not climb it
+- [x] Anyone who touched it could be stoned or shot with an arrow
+- [x] They were to wash their clothes and be ready for the third day
+- They could go up with Moses if they had washed
+- Only the elders could stand at its foot
+Why: The mountain was off limits on pain of death. Moses brought the people out of the camp to meet God, and they stood at its foot.
+
+### exodus-10-03 · Stage 1
+How does God identify Himself at the start of the Ten Commandments?
+Ref: Exodus 20:2
+- [x] "I am the LORD your God, who brought you out of the land of Egypt, out of the house of bondage"
+- "I am the God of the whole earth, who made the heavens"
+- "I am the God who spoke to Noah after the flood"
+- "I am He who will give you the land of Canaan"
+Why: God reminds them who He is and what He has done for them. Dr. Levy notes that recapping the history was typical of covenant formulas in the ancient Near East.
+
+### exodus-10-04 · Stage 1
+What is the first commandment?
+Ref: Exodus 20:3
+- [x] "You shall have no other gods before Me"
+- "You shall not make for yourself a carved image"
+- "Remember the Sabbath day, to keep it holy"
+- "You shall not take the name of the LORD your God in vain"
+Why: No other god may compete with the true God.
+
+### exodus-10-05 · Stage 1
+The second commandment forbids making a likeness of anything in which places?
+Ref: Exodus 20:4
+- [x] In heaven above
+- [x] In the earth beneath
+- [x] In the water under the earth
+- Only in the land of Egypt
+Why: Heavenly bodies, land creatures and marine life were all off limits as objects of worship. God has no visible form, so any idol would misrepresent Him.
+
+### exodus-10-06 · Stage 1
+According to Exodus 34:14, what is one of God's names?
+Ref: Exodus 34:14
+- [x] Jealous
+- Banner
+- Provider
+- Healer
+Why: "The LORD, whose name is Jealous, is a jealous God." Dr. Levy explains it describes His character: there may be no rivalry with God in our worship.
+
+### exodus-10-07 · Stage 1
+With what word does the fourth commandment begin in Exodus 20?
+Ref: Exodus 20:8
+- [x] Remember
+- Observe
+- Keep
+- Hallow
+Why: "Remember the Sabbath day, to keep it holy." Dr. Levy notes that the version in Deuteronomy 5 does not begin with "remember."
+
+### exodus-10-08 · Stage 1
+Besides "you," who does the fourth commandment say must do no work on the Sabbath?
+Ref: Exodus 20:10
+- [x] Your son and your daughter
+- [x] Your male servant and your female servant
+- [x] Your cattle
+- [x] The stranger within your gates
+- The people of the neighboring nations
+Why: The whole household under the head of the family, including its animals and the foreigner living among them, was to rest.
+
+### exodus-10-09 · Stage 1
+What reason does Exodus 20 give for the Sabbath?
+Ref: Exodus 20:11
+- [x] In six days the LORD made the heavens and the earth, and rested the seventh day
+- Israel was freed from Egypt on a seventh day
+- The manna stopped falling on the seventh day
+- Moses came down from the mountain on the seventh day
+Why: It points back to creation in Genesis 2. The LORD blessed the Sabbath day and hallowed it.
+
+### exodus-10-10 · Stage 2
+What are the Ten Commandments called in Hebrew, as Dr. Levy explains?
+Ref: Exodus 20:1; the "10 words"
+- [x] The ten davarim, "words"
+- The ten mishpatim, "judgments"
+- The ten huqqim, "statutes"
+- The ten toledot, "generations"
+Why: A davar is a "word" or an "affair," a Hebrew word with a very broad range of meaning. These words are the heart of the covenant.
+
+### exodus-10-11 · Stage 2
+"No other gods before Me" is "al panai" in Hebrew. What does Dr. Levy say it literally means?
+Ref: Exodus 20:3; Genesis 16:12; Genesis 25:18
+- [x] "In My face," which may imply hostility against God
+- "Behind My back," meaning in secret
+- "Under My feet," meaning beneath God
+- "In My house," meaning in the tabernacle
+Why: The same idiom is used of Ishmael living "against" or "in the presence of" his brethren, which may imply hostility. Other gods get in God's face.
+
+### exodus-10-12 · Stage 2
+What does God "visiting the iniquity of the fathers upon the children" mean, according to Dr. Levy?
+Ref: Exodus 20:5; Leviticus 26:39; Deuteronomy 24:16; Ezekiel 18:20
+- [x] Sin tends to be passed on from one generation to the next
+- [x] It does not mean God punishes children for their parents' sins
+- [x] Each person is responsible for his own sin
+- Children inherit their parents' guilt before God
+- A family cannot break the pattern until the fourth generation has died
+Why: "The son shall not bear the guilt of the father." God is a God of individual responsibility, and converted Christians can break the cycle.
+
+### exodus-10-13 · Stage 2 · rep
+What does "in vain" (Hebrew shav) mean in the third commandment?
+Ref: Exodus 20:7; handout, Third Commandment
+- [x] Emptiness, nothingness, vanity
+- Loudly, in public
+- In a foreign language
+- Without bowing down
+Why: Using God's name emptily, as if it were an exclamation, takes it in vain. "The LORD will not hold him guiltless who takes His name in vain."
+
+### exodus-10-14 · Stage 2
+How do the Tanakh and the NIV render God showing mercy "to thousands"?
+Ref: Exodus 20:6; 1 Chronicles 16:15; Psalm 105:8
+- [x] To the thousandth generation
+- To thousands of nations
+- For a thousand years
+- To a thousand priests
+Why: The Hebrew allows an ordinal number, and Dr. Levy thinks that is the intent. God remembers His covenant "for a thousand generations": He is eternally faithful.
+
+### exodus-10-15 · Stage 2
+Which Hebrew word lies behind "mercy" or "kindness" in Exodus 20:6?
+Ref: Exodus 20:6
+- [x] Hesed, covenant loyalty
+- Shalom, peace
+- Shav, emptiness
+- Davar, word
+Why: Hesed is covenant loyalty, covenant longsuffering. God shows it to those who love Him and keep His commandments.
+
+### exodus-10-16 · Stage 2
+What does "holy" mean, as Dr. Levy defines it?
+Ref: Exodus 20:8
+- [x] Set apart for a special consecrated use
+- Restful and quiet
+- Old and traditional
+- Belonging to the priests only
+Why: The Sabbath is set apart. Six days are for work; the seventh is in contrast to them.
+
+### exodus-10-17 · Stage 2
+In Hebrews 4:9, "There remains therefore a rest for the people of God," what is the Greek word for "rest" and what does it mean?
+Ref: Hebrews 4:8–9
+- [x] Sabbatismos, "a keeping of the Sabbath"
+- Katapausis, "the land of Canaan"
+- Anapausis, "sleep"
+- Shalom, "peace"
+Why: Dr. Levy says it is a hard sell to call this only a metaphor. We enact the coming millennial rest by keeping the weekly Sabbath.
+
+### exodus-10-18 · Stage 2
+What does it show that God visits iniquity to the third and fourth generation but shows mercy to the thousandth generation?
+Ref: Exodus 20:5–6
+- [x] God is more merciful than punitive
+- God keeps exact count of every generation
+- God punishes the fourth generation the hardest
+- God's mercy ends after a thousand generations
+Why: God loves to show mercy, though mercy comes when we are in a repentant spirit.
+
+### exodus-10-19 · Stage 3 · rep
+According to Dr. Levy, what can be an idol in the modern world?
+Ref: Exodus 20:3–5; Ezekiel 14:4, 7; 1 Corinthians 10:14
+- [x] Money
+- [x] Pleasure
+- [x] Good things that become number one in our lives
+- A painting of ducks or turtles on the wall of your home
+Why: Ezekiel 14 speaks of setting up idols in the heart. Pictures are not the point; bowing down to and serving anything other than God is.
+
+### exodus-10-20 · Stage 3
+Jesus listed commandments to the rich young ruler without naming the fourth. Why does Dr. Levy say that does not do away with the Sabbath?
+Ref: Matthew 19:18–19
+- [x] He did not name the second commandment either, and He was not telling him to worship idols
+- The Sabbath had already been done away with at Sinai
+- The rich young ruler was not an Israelite
+- Jesus named it in another verse of the same chapter
+Why: Leaving one out of a list does not cancel it. The Ten Commandments appear, by quotation or allusion, in almost every book of the New Testament.
+
+### exodus-10-21 · Stage 3
+Which misuses of God's name does the Expositor's Bible Commentary list?
+Ref: Exodus 20:7
+- [x] Expressing mild surprise in a minced oath
+- [x] Filling gaps in speech or prayer with God's name, with no real function
+- [x] Confirming by an oath something that is false
+- Calling out "O God" in prayer
+Why: Dr. Levy quoted all three, though he said he wasn't sure he'd go all the way with the second. Calling on God in prayer is not taking His name in vain.
+
+### exodus-10-22 · Stage 3
+Besides careless speech, how else can someone take God's name in vain?
+Ref: Matthew 7:21; Luke 6:46; Romans 2:23–24
+- [x] Calling Him "Lord, Lord" without doing what He says
+- [x] Bearing God's name as a Christian and not living up to it
+- Using His name in a sincere prayer
+- Reading His name aloud from Scripture
+Why: "The name of God is blasphemed among the Gentiles because of you." The name is His character and person, not only the sound of it.
+
+### exodus-10-23 · Stage 3
+Dr. Levy's roommate's mother thought the third commandment only forbade vulgar language. What does Dr. Levy say?
+Ref: Exodus 20:7; Colossians 3:8
+- [x] It forbids using God's name emptily; filthy language is a separate subject, also forbidden
+- She was right; it is only about dirty words
+- Vulgar language is fine as long as God's name isn't used
+- It only applies to oaths in court
+Why: Colossians 3:8 says to put off filthy language, but the third commandment is about God's name.
+
+### exodus-10-24 · Stage 3
+What did Jesus teach about oaths, and how has Dr. Levy applied it in court?
+Ref: Matthew 5:33–35
+- [x] "Do not swear at all," so he says "I hereby affirm" instead of swearing
+- Swear only by heaven, never by earth
+- Swear by God's name to show you are sincere
+- Refuse to speak in court at all
+Why: In the Old Testament they took oaths in God's name; this is one place where New Testament teaching differs. In US courts a Christian may affirm.
+
+### exodus-10-25 · Stage 3
+Why does Dr. Levy say the Sabbath is not covenant-dependent?
+Ref: Exodus 20:8, 11; Genesis 2:2–3
+- [x] It was in place at creation, before Abraham, Israel or the Church
+- [x] "Remember" points back to Genesis 2, so it was already known
+- Moses created it at Sinai for Israel only
+- It is only mentioned in the Old Covenant
+Why: It is there at the beginning in Genesis and at the end in Revelation. Neither the Jews nor Moses nor Abraham created it.
+
+### exodus-10-26 · Stage 3
+A book called the Sabbath "ceremonial and not moral." How does Dr. Levy answer that?
+Ref: James 2:10–11
+- [x] The Ten Commandments hang together as a package; breaking one makes you a transgressor of the law
+- He agrees the fourth is less important than the others
+- He says only the last six are moral
+- He says the Sabbath is only a matter of health
+Why: Is taking God's name in vain or putting up an idol only ceremonial? He calls it a very weak argument.
+
+### exodus-10-27 · Stage 4 · rep
+If you eat in a restaurant or stay in a hotel on the Sabbath, does that make the staff Sabbath-breakers, according to Dr. Levy?
+Ref: Exodus 20:10
+- [x] No; the servants and stranger in the commandment were under the household head's authority, and the staff are not under ours
+- Yes; every meal served to us is work we caused
+- Yes, unless we hang a "Do Not Disturb" sign
+- Only if the staff have heard of the Sabbath
+Why: The patriarchal head decided for his household. Many staff have never heard of the Sabbath; staying away would not make them keep it. Going is an individual choice.
+
+### exodus-10-28 · Stage 4
+A friend who doesn't share your faith offers to fix your leaky faucet on Saturday morning. What does Dr. Levy suggest?
+Ref: Exodus 20:10
+- [x] Thank them, explain you keep the Sabbath, and ask them to do it tomorrow
+- Let them do it, since they are not a Sabbath-keeper
+- Help them so it gets done faster
+- Pay them extra for working on the Sabbath
+Why: Ask "Where do we have jurisdiction?" Work done in your own home on your behalf falls under you.
+
+### exodus-10-29 · Stage 4
+What does Dr. Levy say about questions like graduations, family weddings and restaurants on the Sabbath?
+Ref: Exodus 20:8–10
+- [x] The Church doesn't legislate them; each person decides
+- [x] It never hurts to err on the side of caution and politely decline
+- The Church has a detailed list of dos and don'ts like the Talmud
+- Attending any event on the Sabbath is always sin
+Why: Working on the Sabbath is sin, but these gray areas are personal decisions made before God.
+
+### exodus-10-30 · Stage 4
+What does Dr. Levy encourage for making good use of the Sabbath?
+Ref: Exodus 20:8; Mark 2:27
+- [x] Set aside extra time to be with God in prayer
+- [x] Switch off the electronics and seek some quiet time
+- [x] Plan around it, for example exercising Friday morning or Saturday night
+- Fill it with as many activities as possible, since most aren't sin
+Why: He remembered Sabbaths in Pasadena full of meals out that left him feeling he hadn't spent enough time with God. The Sabbath was made for man, as a gift.
+
+## Class 11 · The last six commandments and the people's fear, Exodus 20:12–26
+Length: 44:28
+
+### exodus-11-01 · Stage 1 · rep
+What promise comes with the fifth commandment, "Honor your father and your mother"?
+Ref: Exodus 20:12
+- [x] That your days may be long upon the land
+- That your children will honor you
+- That your crops will not fail
+- That you will never be poor
+Why: Paul calls it "the first commandment with promise" in Ephesians 6:2–3.
+
+### exodus-11-02 · Stage 1
+What does Ephesians 6:2 call the fifth commandment?
+Ref: Ephesians 6:1–3
+- [x] The first commandment with promise
+- The greatest commandment
+- The last of the first table
+- The commandment of the priests
+Why: Dr. Levy's point: apparently Paul believed in the Ten Commandments.
+
+### exodus-11-03 · Stage 1
+How does the New King James render the sixth commandment, and how did the old King James render it?
+Ref: Exodus 20:13
+- [x] "You shall not murder"; the old King James had "Thou shalt not kill"
+- "You shall not kill"; the old King James had "Thou shalt not murder"
+- "You shall not hate"; the old King James had "Thou shalt not strike"
+- "You shall not fight"; the old King James had "Thou shalt not kill"
+Why: Dr. Levy says "murder" is the better translation of the Hebrew.
+
+### exodus-11-04 · Stage 1
+According to Malachi 3, how does a person rob God?
+Ref: Malachi 3:8–10
+- [x] In tithes and offerings
+- By working on the Sabbath
+- By taking His name in vain
+- By eating unclean meat
+Why: The first 10 percent belongs to God. "Bring all the tithes into the storehouse."
+
+### exodus-11-05 · Stage 1
+Which does the tenth commandment list as things not to covet?
+Ref: Exodus 20:17
+- [x] Your neighbor's house
+- [x] Your neighbor's wife
+- [x] His servants, his ox and his donkey
+- His birthright
+Why: "Nor anything that is your neighbor's." Dr. Levy adds, "nor his Lexus, nor his beautiful three-story home."
+
+### exodus-11-06 · Stage 1
+How did the people react when they heard God speak the Ten Commandments?
+Ref: Exodus 20:18–19
+- [x] They trembled and stood afar off
+- [x] They asked Moses to speak to them instead of God
+- They ran up the mountain to see God
+- They began to build the tabernacle
+Why: "Let not God speak with us, lest we die." From then on the rest of the law came through Moses.
+
+### exodus-11-07 · Stage 1
+While the people stood afar off, what did Moses do?
+Ref: Exodus 20:21
+- [x] He drew near the thick darkness where God was
+- He went back into the camp
+- He built an altar of gold
+- He sent Aaron up instead
+Why: Moses had a remarkable, close communion with God.
+
+### exodus-11-08 · Stage 1
+What instructions did God give for His altar at the end of Exodus 20?
+Ref: Exodus 20:24–26
+- [x] It could be made of earth
+- [x] If of stone, not of hewn stone
+- [x] No steps up to it
+- It must be covered in gold
+Why: A tool on the stone would profane it, and steps could expose the priest's nakedness.
+
+### exodus-11-09 · Stage 2
+Why does Dr. Levy say "murder" is better than "kill" for the Hebrew ratzach?
+Ref: Exodus 20:13
+- [x] God Himself commanded Israel to take the lives of the Canaanites
+- [x] Murder is premeditated and deliberate
+- Ratzach only means killing animals
+- Ratzach only applies in wartime
+Why: Ratzach may be a little broader than our English "murder," but it isn't as broad as "kill" in every sense.
+
+### exodus-11-10 · Stage 2
+In Matthew 5:21–22, what does Jesus show is the spirit of murder?
+Ref: Matthew 5:21–22
+- [x] Anger and hatred against a brother without a cause
+- Any anger at all, at anything
+- Failing to pay a debt
+- Refusing to go to court
+Why: "Without a cause" is in the best Greek manuscripts. Dr. Levy says there is a time to be angry, when God is offended rather than us.
+
+### exodus-11-11 · Stage 2 · rep
+What is the difference between the Greek words moicheia and porneia?
+Ref: 1 Corinthians 6:18
+- [x] Moicheia is adultery in the narrow sense; porneia is sexual immorality in the broad sense
+- Moicheia is sexual immorality in general; porneia is adultery only
+- Both mean theft
+- Moicheia is lust in the heart; porneia is lying
+Why: Adultery is a married person going outside the marriage. Porneia, once translated "fornication," covers all of it.
+
+### exodus-11-12 · Stage 2
+Which does Dr. Levy include in porneia, sexual immorality in the broad sense?
+Ref: 1 Corinthians 6:18; Leviticus 18 and 20
+- [x] Premarital sexual relations
+- [x] The forbidden relationships listed in Leviticus 18 and 20
+- [x] Adultery
+- The relationship between a husband and his own wife
+Why: The intimate relationship within marriage is meant to be powerful. 1 Corinthians 7:3–5 tells husband and wife not to deprive one another.
+
+### exodus-11-13 · Stage 2
+How did Jesus "raise the bar" on the seventh commandment?
+Ref: Matthew 5:27–28; Job 31:1
+- [x] Whoever looks at a woman to lust for her has committed adultery in his heart
+- He allowed divorce for any reason
+- He said only the act itself counts
+- He said it applied only to priests
+Why: Job had the same principle: "I have made a covenant with my eyes."
+
+### exodus-11-14 · Stage 2
+What does Ephesians 5:5 say a covetous man is?
+Ref: Ephesians 5:5
+- [x] An idolater
+- A murderer
+- A thief
+- A false witness
+Why: Coveting places something before God.
+
+### exodus-11-15 · Stage 2
+According to Romans 13:9, the commandments against adultery, murder, stealing, false witness and coveting are summed up in what?
+Ref: Romans 13:9
+- [x] "You shall love your neighbor as yourself"
+- "You shall love the LORD your God"
+- "Remember the Sabbath day"
+- "Do not swear at all"
+Why: Dr. Levy notes that Paul, who supposedly did away with the law, quotes it here.
+
+### exodus-11-16 · Stage 2
+What did Moses tell the frightened people about why God had come?
+Ref: Exodus 20:20
+- [x] To test them, so His fear would be before them and they would not sin
+- To destroy them for their complaining
+- To choose a king for them
+- To lead them back to Egypt
+Why: "Do not fear." They had just been given the definition of sin, the heart of God's way of life.
+
+### exodus-11-17 · Stage 2
+What later law about the priests repeats the concern behind "no steps to My altar"?
+Ref: Exodus 20:26; Exodus 28:42–43
+- [x] Linen trousers to cover their nakedness from the waist to the thighs
+- Golden bells on the hem of the robe
+- A turban with a gold plate
+- Washing their hands and feet at the laver
+Why: God intended that the priests not be shamed or uncovered while they served.
+
+### exodus-11-18 · Stage 3
+The Sabbath commandment names son, daughter, servants and stranger but not the wife. Why, according to Dr. Levy?
+Ref: Exodus 20:10
+- [x] She was so closely associated with her husband that it was assumed she followed his religion
+- Wives were allowed to work on the Sabbath
+- Wives were not part of the covenant
+- She is named in the next verse
+Why: In that patriarchal culture, what the head of the household decided went for everyone.
+
+### exodus-11-19 · Stage 3
+How does Sabbath-keeping in the modern world differ from the patriarchal household of Exodus 20?
+Ref: Exodus 20:10
+- [x] You can't force a grown son or daughter to keep the Sabbath
+- [x] A husband can't force his wife to keep it, nor a wife her husband
+- [x] We are responsible for our own decisions
+- The head of the house still decides for every relative
+Why: People are much more independent today, and we don't typically have servants.
+
+### exodus-11-20 · Stage 3
+Is the long life promised for honoring parents a natural result or a divine blessing, in Dr. Levy's view?
+Ref: Exodus 20:12
+- [x] Probably both
+- Only a natural result of a calmer home
+- Only a divine blessing
+- Neither; it was only for ancient Israel
+Why: A home without constant tension helps, and God also blesses obedience.
+
+### exodus-11-21 · Stage 3
+A young man who was adopted asked whether the fifth commandment applies to his adoptive parents. What did Dr. Levy answer?
+Ref: Exodus 20:12
+- [x] The letter refers to biological parents, but he owes respect and honor to the parents who raised him
+- It doesn't apply to adoptive parents at all
+- Only adoptive parents need to be honored
+- He should ask the Church to decide
+Why: They gave him a home, provided for him and loved him.
+
+### exodus-11-22 · Stage 3
+What does Ephesians 4:28 tell someone who used to steal to do?
+Ref: Ephesians 4:28
+- [x] Work with his hands so he has something to give to those in need
+- Pay back seven times what he took
+- Leave the Church
+- Confess before the elders every week
+Why: Some who came into the Church had apparently been thieves; now they were to work hard and share.
+
+### exodus-11-23 · Stage 3 · rep
+What makes the tenth commandment different from the others, according to Dr. Levy?
+Ref: Exodus 20:17
+- [x] It gets into the mind
+- [x] It can include non-material things like reputation and admiration
+- It only applies to houses and land
+- It is only for kings
+Why: There's always someone who has more. Wanting nice things isn't sinful; it's when they become too big and we look sideways at others.
+
+### exodus-11-24 · Stage 3
+Why does Dr. Levy say no one has the right to countermand the Ten Commandments?
+Ref: Exodus 20:1, 18–19
+- [x] God gave them Himself from the top of Mount Sinai
+- [x] They show up throughout the New Testament, not only in the Old Covenant
+- Moses wrote them himself
+- They were only for the wilderness years
+Why: They are the heart of the Old Covenant, but they are not covenant-dependent. The Church keeps all ten, including the fourth.
+
+### exodus-11-25 · Stage 4 · rep
+A student asked how to honor narcissistic, emotionally abusive parents. What did Dr. Levy say?
+Ref: Exodus 20:12; Acts 5:29
+- [x] It depends on how serious the situation is, and is individual
+- [x] We obey God before man when parents demand we break God's law
+- [x] In extreme cases a young adult may need to leave, or the ministry may help
+- A child must always do whatever the parents say
+Why: There is a line, and counsel from the ministry helps. Someone who sees a bad example can decide not to repeat it in their own family.
+
+### exodus-11-26 · Stage 4
+What changed because the people asked Moses to speak to them instead of God?
+Ref: Exodus 20:19, 21
+- [x] From then on the rest of the law was given through Moses, or Moses and Aaron
+- God never spoke to Moses again
+- The Ten Commandments were cancelled
+- Aaron became the only mediator
+Why: A carnal people heard a perfect, spiritual God and were frightened: "No more."
+
+### exodus-11-27 · Stage 4
+Looking ahead to the "book of the covenant" in Exodus 21–24, why does Dr. Levy say there's no simple answer to which laws apply today?
+Ref: Exodus 21–24; handout, Which Laws of the Old Testament Are in Force Today?
+- [x] The cultural setting is very different; we don't own oxen
+- [x] Some laws must be applied by national governments
+- [x] Some were for the Levitical priesthood, which the Church doesn't have
+- None of them teach us anything today
+Why: Even so, the principles are not hard to see. A law about an ox goring people has implications, and if something carried a death penalty then, it is still not allowed for us.
+
+### exodus-11-28 · Stage 4
+What does Dr. Levy say about tithing on a small budget?
+Ref: Malachi 3:10
+- [x] Tithing is a living law, and when we have less money it's even more important to give God the tithe
+- Students are excused from tithing
+- Tithing only matters once you have savings
+- Tithing was part of the sacrificial system and has ended
+Why: "Try Me now in this," says the LORD, "if I will not open for you the windows of heaven."
+
+## Class 12 · The Book of the Covenant, Exodus 21:1–22:31
+Length: 59:36
+
+### exodus-12-01 · Stage 1 · rep
+How long did a Hebrew servant serve before going free?
+Ref: Exodus 21:2
+- [x] Six years; in the seventh he went out free and paid nothing
+- Seven years; in the eighth he went out free
+- Until the year of Jubilee, whenever it came
+- For life
+Why: He was a brother of the same nation who had run out of money; the law moved people away from servitude.
+
+### exodus-12-02 · Stage 1
+A Hebrew servant who said, "I love my master, my wife, and my children; I will not go out free." What happened?
+Ref: Exodus 21:5–6
+- [x] His master brought him to the judges
+- [x] His master pierced his ear with an awl at the door or doorpost
+- [x] He served his master forever
+- He was branded on the hand
+Why: Staying for good was his choice, not an obligation.
+
+### exodus-12-03 · Stage 1
+If a master took another wife, what was he still not to diminish for the first one?
+Ref: Exodus 21:10–11
+- [x] Her food
+- [x] Her clothing
+- [x] Her marriage rights
+- Her dowry from her father
+Why: If he didn't provide these three, she went out free without paying money.
+
+### exodus-12-04 · Stage 1
+What did the law say if a master destroyed his servant's eye or knocked out his tooth?
+Ref: Exodus 21:26–27
+- [x] He had to let the servant go free
+- He had to pay the servant thirty shekels
+- He lost his own eye or tooth
+- Nothing, since the servant was his property
+Why: Servants had a lower level of legal protection, but they did have protection.
+
+### exodus-12-05 · Stage 1
+What was the restitution for stealing and slaughtering or selling an ox or a sheep?
+Ref: Exodus 22:1
+- [x] Five oxen for an ox and four sheep for a sheep
+- Double for each
+- Seven times what was taken
+- One for one, plus a fine
+Why: If the stolen animal was found alive in his hand, he restored double (verse 4).
+
+### exodus-12-06 · Stage 1
+Which three groups does Exodus 22 tell Israel not to mistreat or afflict?
+Ref: Exodus 22:21–22
+- [x] The stranger
+- [x] The widow
+- [x] The fatherless child
+- The priest
+Why: Dr. Levy calls these three big categories in the Law, mentioned in the Prophets as well. "You were strangers in the land of Egypt."
+
+### exodus-12-07 · Stage 1
+If you took your neighbor's garment as a pledge, when did you have to return it?
+Ref: Exodus 22:26–27
+- [x] Before the sun went down
+- On the next Sabbath
+- After seven days
+- When the loan was repaid
+Why: "That is his only covering... What will he sleep in?" Nights can be very cold. Dr. Levy calls this an argument for mercy under the Old Covenant.
+
+### exodus-12-08 · Stage 1
+What were they to do with meat torn by beasts in the field?
+Ref: Exodus 22:31
+- [x] Throw it to the dogs
+- Burn it on the altar
+- Give it to the stranger
+- Eat it the same day
+Why: "You shall be holy men to Me." Dr. Levy says it probably wasn't bled properly and could already be contaminated.
+
+### exodus-12-09 · Stage 1
+How long was a firstborn ox or sheep to stay with its mother before it was given to God?
+Ref: Exodus 22:30
+- [x] Seven days; on the eighth day it was given to God
+- Three days
+- Forty days
+- One year
+Why: The firstborn of their sons were also God's; Numbers 18:15 says the firstborn of man were to be redeemed.
+
+### exodus-12-10 · Stage 2 · rep
+Exodus 21:1 calls these laws mishpatim, "judgments." What does Dr. Levy say that suggests?
+Ref: Exodus 21:1; handout, What is "the Law"?
+- [x] Much of it is case law, decisions on situations that came up in the wilderness
+- They are the Ten Commandments repeated
+- They are laws only for the priests
+- They are customs borrowed from Egypt
+Why: The handout likens such laws to an umpire's call, unlike the Ten Commandments, which are general and not based on particular cases.
+
+### exodus-12-11 · Stage 2
+What principle for reading the Law of Moses did Dr. Levy learn from Herman L. Hoeh?
+Ref: Exodus 21–23
+- [x] Look at it all according to its intent and purpose
+- Keep only the laws repeated in the New Testament
+- Keep only the Ten Commandments
+- Treat all of it as fulfilled and gone
+Why: The Church doesn't write off the Law of Moses as consigned to the dustbin of history. It asks what each law teaches today.
+
+### exodus-12-12 · Stage 2
+Which does the Law of Moses cover, according to Dr. Levy?
+Ref: Exodus 21–22
+- [x] Law and justice, with legal penalties
+- [x] Marriage and servants
+- [x] Priestly and ceremonial laws
+- Only priestly laws and ceremonies
+Why: It was designed to regulate every part of life in a physical nation, not just the priesthood.
+
+### exodus-12-13 · Stage 2
+What Hebrew word is translated "judges" in Exodus 21:6?
+Ref: Exodus 21:6
+- [x] Elohim, the word normally reserved for God
+- Shofetim, the usual word for judges
+- Kohanim, priests
+- Zekenim, elders
+Why: The servant who chose to stay was brought before those who judged on God's behalf.
+
+### exodus-12-14 · Stage 2
+How did the law treat someone who killed a man without lying in wait, compared with a murderer?
+Ref: Exodus 21:12–14; Numbers 35
+- [x] He could flee to a place God would appoint, later the cities of refuge
+- [x] He had to stay there until the high priest died
+- [x] A murderer, who acted with premeditation, was taken even from God's altar to die
+- Both were treated exactly the same
+Why: The law distinguished manslaughter from murder, as US law does. Carelessness still carried a penalty.
+
+### exodus-12-15 · Stage 2
+Who held on to the horns of the altar but was struck down anyway, as Exodus 21:14 allowed?
+Ref: 1 Kings 2:28–31
+- [x] Joab, on Solomon's orders
+- Absalom, on David's orders
+- Adonijah, on Nathan's orders
+- Abner, on Joab's orders
+Why: "You shall take him from My altar, that he may die." Benaiah struck Joab down at the tabernacle.
+
+### exodus-12-16 · Stage 2
+What did the law say about someone who kidnapped a man and sold him?
+Ref: Exodus 21:16; Deuteronomy 24:7
+- [x] He was to be put to death
+- He was to pay double
+- He was to be sold himself for six years
+- He was to be banished from Israel
+Why: "You shall put away the evil from among you." Dr. Levy notes kidnapping for ransom is common in parts of the world today.
+
+### exodus-12-17 · Stage 2
+What does Dr. Levy say about "eye for eye, tooth for tooth," the lex talionis?
+Ref: Exodus 21:23–25; Leviticus 24:19–20
+- [x] It is a limiting law, since other nations' codes put people to death for such things
+- [x] Jewish authorities interpreted it as a fine rather than the bodily punishment
+- It required revenge to be taken by the family
+- It applied only to servants
+Why: The punishment could not go beyond the injury done.
+
+### exodus-12-18 · Stage 2
+Why was there no guilt for killing a thief breaking in at night, but guilt if the sun had risen?
+Ref: Exodus 22:2–3
+- [x] At night the owner was defending himself in the dark; by day the thief was not breaking in under cover of darkness
+- At night the thief was assumed to be a murderer
+- Daylight thieves were always servants
+- The law forbade any self-defense
+Why: A thief caught by day had to make full restitution, or be sold for his theft if he had nothing.
+
+### exodus-12-19 · Stage 2
+When Paul learned he had spoken against the high priest, which law did he quote?
+Ref: Acts 23:2–5; Exodus 22:28
+- [x] "You shall not speak evil of a ruler of your people"
+- "You shall not bear false witness"
+- "Honor your father and your mother"
+- "You shall not circulate a false report"
+Why: Paul had been struck on the mouth against the law. Exodus 22:28 also says not to revile God.
+
+### exodus-12-20 · Stage 3
+Which penalties are found in the Law of Moses?
+Ref: Exodus 21–22
+- [x] The death penalty
+- [x] Fines
+- [x] Corporal punishment
+- [x] Restitution
+- Prison
+Why: There was no incarceration under the Law of Moses.
+
+### exodus-12-21 · Stage 3
+Why does Dr. Levy say Hebrew servitude was very different from slavery in America's history?
+Ref: Exodus 21:2–6
+- [x] A man became a servant because he had run out of money and his family would otherwise starve
+- [x] He went free in the seventh year
+- [x] He could choose to stay because he loved his master
+- He was captured from another nation
+Why: Slavery in America was usually very abusive. The ideal in the law is freedom from servitude.
+
+### exodus-12-22 · Stage 3
+What does Dr. Levy say about polygamy in Old Testament times?
+Ref: Exodus 21:10; Matthew 19:5
+- [x] It was tolerated but never right; God's pattern is one man and one woman
+- It was God's ideal for Israel
+- It was forbidden by the law with the death penalty
+- It was only for kings
+Why: One reason it was allowed: an unmarried woman could have had nowhere to go and could starve.
+
+### exodus-12-23 · Stage 3 · rep
+How does Dr. Levy apply the law of an ox known to gore whose owner didn't keep it confined?
+Ref: Exodus 21:28–36
+- [x] We are responsible for our cars, machinery and animals, so they don't hurt people
+- [x] It is like a driver with a record of drunk driving who could kill someone
+- It no longer teaches anything, since we don't own oxen
+- Only farmers need to think about it
+Why: He told of a drunk driver with four DWIs who wrecked his car on Highway 80. The ox that tends to gore is like that driver.
+
+### exodus-12-24 · Stage 3
+Which later story echoes the law of restoring four sheep for one?
+Ref: Exodus 22:1; 2 Samuel 12
+- [x] Nathan's parable of the poor man's lamb, after which David said the man must restore fourfold
+- Jacob's flocks with Laban
+- Abraham's gift of seven ewe lambs to Abimelech
+- Saul sparing the best of Amalek's sheep
+Why: Nathan said, "You are the man." David's sin was forgiven, but the penalty remained.
+
+### exodus-12-25 · Stage 3
+What principle do the laws about goods left with a neighbor and borrowed animals teach us?
+Ref: Exodus 22:7–15
+- [x] Return what you borrow, in good condition and on time
+- [x] Take care of property that belongs to someone else
+- Whatever you borrow becomes yours after seven days
+- Borrowed items are never your responsibility
+Why: The judges looked into whether the keeper had helped himself. If something was lost through your fault, you made it good.
+
+### exodus-12-26 · Stage 3
+Why did God not let Israel mistreat a stranger?
+Ref: Exodus 22:21
+- [x] They knew how it felt, since they had been strangers in Egypt
+- Strangers were all priests
+- Strangers paid higher taxes
+- Strangers would soon leave the land
+Why: Dr. Levy loves how it is phrased: you know how this feels.
+
+### exodus-12-27 · Stage 4 · rep
+Why does Dr. Levy say it matters that the Law of Moses has no prison?
+Ref: Exodus 21–22
+- [x] People in prison often come out worse, and many go back
+- [x] Released prisoners find it hard to get work, even if they want to go straight
+- [x] An indentured servant in a healthy household could learn good ways before his freedom
+- Prisons were too expensive for a nation in the desert
+Why: Texas's recidivism rate is over 60 percent. He suggests remembering this if called for jury duty.
+
+### exodus-12-28 · Stage 4
+A church member asks to borrow money. What does Dr. Levy advise?
+Ref: Exodus 22:25
+- [x] Be ready never to see the money again, and suggest a bank for a large amount
+- Always charge interest to protect yourself
+- Never help anyone in need
+- Lend any amount, since church members always repay
+Why: In Israel a borrower stayed under the nation's laws, but a church member may leave the Church and you'd have no recourse. The law forbade interest to the poor.
+
+### exodus-12-29 · Stage 4
+What does Dr. Levy suggest doing when you face a severe personal trial?
+Ref: Exodus 22:22–23
+- [x] Ask the widows in the congregation to pray for you
+- Keep it to yourself so no one worries
+- Ask only the minister to pray
+- Wait until the trial is over to pray
+Why: "If they cry at all to Me, I will surely hear their cry." God tilts His ear toward the widows; he says it works.
+
+### exodus-12-30 · Stage 4
+Someone asked whether it's wrong to lend a tractor or mower to a neighbor who will use it on the Sabbath. What did Dr. Levy say?
+Ref: Exodus 20:10; Deuteronomy 5:14
+- [x] Lending it isn't a sin in itself; the one who does the yard work on the Sabbath is the one sinning
+- [x] If asked on Sabbath morning, politely offer to lend it the next day
+- You must make the neighbor promise not to use it on the Sabbath
+- You must never lend anything to someone who doesn't keep the Sabbath
+Why: We don't do yard work on the Sabbath ourselves, and it is a matter of conscience.
+
+### exodus-12-31 · Stage 4
+A viewer asked whether Malachi 3's command to bring the tithes applies only to the Levites. How did Dr. Levy answer?
+Ref: Malachi 3:8–10; Proverbs 3:9–10
+- [x] It's broader: "even this whole nation" had robbed God, and the tithe belongs to Him from everyone
+- It applied only to the Levites, so it doesn't apply today
+- It applies only to people with a storehouse
+- It applies only to farmers
+Why: He has a bank account, not a storehouse, and so does the Church. Proverbs 3 promises a blessing to all who honor God with their firstfruits.
+
+## Class 13 · Justice for all and the covenant sealed, Exodus 23:1–24:18
+Length: 53:19
+
+### exodus-13-01 · Stage 1 · rep
+What is the first command of Exodus 23?
+Ref: Exodus 23:1
+- [x] "You shall not circulate a false report"
+- "You shall not oppress a stranger"
+- "You shall take no bribe"
+- "Three times you shall keep a feast to Me"
+Why: Do not join hands with the wicked to be an unrighteous witness.
+
+### exodus-13-02 · Stage 1
+What does Exodus 23:2 say about crowds?
+Ref: Exodus 23:2
+- [x] You shall not follow a crowd to do evil
+- You shall gather a crowd before judging
+- The crowd's verdict is God's verdict
+- You shall not speak in front of a crowd
+Why: Nor testify in a dispute so as to "turn aside after many to pervert justice."
+
+### exodus-13-03 · Stage 1
+What did the law say about your enemy's animals?
+Ref: Exodus 23:4–5
+- [x] If his ox or donkey is going astray, bring it back to him
+- [x] If his donkey is lying under its burden, help him with it
+- You may keep it as payment for his wrongs
+- Leave it alone, since he hates you
+Why: It is his property; don't take advantage because you hold a grudge, even a justified one.
+
+### exodus-13-04 · Stage 1
+According to Exodus 23:8, what does a bribe do?
+Ref: Exodus 23:8
+- [x] It blinds the discerning and perverts the words of the righteous
+- It shortens a man's days
+- It brings a curse on the land
+- It makes the giver rich
+Why: "You shall take no bribe."
+
+### exodus-13-05 · Stage 1
+What did the law say about the land in the seventh year?
+Ref: Exodus 23:10–11
+- [x] Let it rest and lie fallow
+- [x] The poor of the people may eat from it
+- [x] What they leave, the beasts of the field may eat
+- Sow it twice to store up for the next year
+Why: The same went for vineyards and olive groves.
+
+### exodus-13-06 · Stage 1
+Which three feasts did all Israel's males appear for, three times a year?
+Ref: Exodus 23:14–17
+- [x] The Feast of Unleavened Bread
+- [x] The Feast of Harvest, Pentecost
+- [x] The Feast of Ingathering, Tabernacles
+- The Feast of Purim
+Why: "None shall appear before Me empty."
+
+### exodus-13-07 · Stage 1
+What did God forbid at the end of Exodus 23:19?
+Ref: Exodus 23:19
+- [x] Boiling a young goat in its mother's milk
+- Eating bread with blood
+- Leaving the firstfruits in the field
+- Offering a lame animal
+Why: The same verse says to bring the first of the firstfruits into the house of the LORD.
+
+### exodus-13-08 · Stage 1
+Who was told to come up the mountain and worship from afar in Exodus 24:1?
+Ref: Exodus 24:1–2
+- [x] Moses and Aaron
+- [x] Nadab and Abihu
+- [x] Seventy of the elders of Israel
+- Hur
+Why: Only Moses was to come near the LORD. Hur stayed with Aaron to handle disputes later (verse 14).
+
+### exodus-13-09 · Stage 1
+What did Moses build at the foot of the mountain?
+Ref: Exodus 24:4
+- [x] An altar and twelve pillars for the twelve tribes
+- A tent and seven lampstands
+- A golden calf
+- A wall around the mountain
+Why: He wrote down all the words of the LORD and rose early to build them.
+
+### exodus-13-10 · Stage 1
+What did Moses say when he sprinkled the blood on the people?
+Ref: Exodus 24:8
+- [x] "This is the blood of the covenant which the LORD has made with you"
+- "This is the Passover of the LORD"
+- "Be holy, for I am holy"
+- "Remember this day forever"
+Why: Dr. Levy says that if you want to mark exactly where the Old Covenant is entered into, it is Exodus 24:8.
+
+### exodus-13-11 · Stage 1
+How long was Moses on the mountain this time?
+Ref: Exodus 24:18; Exodus 34:28
+- [x] Forty days and forty nights
+- Seven days
+- Three days
+- Seventy days
+Why: The cloud covered the mountain six days, and on the seventh God called Moses (24:16). Exodus 34:28 says he neither ate bread nor drank water.
+
+### exodus-13-12 · Stage 2
+What do verses 3 and 6 of Exodus 23 teach about judging the poor?
+Ref: Exodus 23:3, 6
+- [x] Don't show partiality to a poor man in his dispute
+- [x] Don't pervert the judgment of the poor either
+- Always side with the underdog
+- The poor may not bring a case
+Why: God is no respecter of persons. Tilt your judgment neither toward the poor nor against them.
+
+### exodus-13-13 · Stage 2 · rep
+What "pattern of sevens" does Dr. Levy point out?
+Ref: Exodus 23:10–12; Leviticus 25:8–10
+- [x] Day seven is the Sabbath
+- [x] Year seven is the land Sabbath
+- [x] Year fifty, after seven times seven years, is the Jubilee
+- Month seven is the start of the year
+Why: The Jubilee was proclaimed on the Day of Atonement. Dr. Levy believes it is year 50, though some say 49.
+
+### exodus-13-14 · Stage 2
+What does 2 Chronicles 36:21 say about the land during the Babylonian captivity?
+Ref: 2 Chronicles 36:20–21
+- [x] It enjoyed her Sabbaths, lying desolate seventy years
+- It was farmed by the Babylonians
+- It was given to the Edomites
+- It produced double crops
+Why: Seventy years is ten sabbatical cycles. Dr. Levy notes that, roundabout, the Babylonians made the land Sabbath happen.
+
+### exodus-13-15 · Stage 2
+What are the three pilgrim festivals called in Hebrew tradition?
+Ref: Exodus 23:14, 17
+- [x] Shalosh Regalim, the three "foot festivals"
+- Yamim Noraim, the days of awe
+- Shavuot, the weeks
+- Shmita, the release
+Why: All the males were to appear before the LORD three times a year.
+
+### exodus-13-16 · Stage 2
+How is "you shall not boil a young goat in its mother's milk" understood?
+Ref: Exodus 23:19; Genesis 18:8
+- [x] In Judaism it means don't mix meat and dairy
+- [x] Dr. Levy says it seems to reflect a pagan practice, believed to honor the gods
+- It means never drink milk
+- It applies only to the priests
+Why: Abraham served butter, milk and a calf together, so Dr. Levy doesn't think it means meat and dairy.
+
+### exodus-13-17 · Stage 2
+What is special about the Angel God sent before Israel?
+Ref: Exodus 23:20–22
+- [x] God's name is in Him
+- [x] He has the power to pardon, or not pardon, transgressions
+- He was Moses' guardian from birth
+- He was Jethro's messenger
+Why: "Beware of Him and obey His voice; do not provoke Him." The New King James capitalizes Angel, which Dr. Levy thinks is right.
+
+### exodus-13-18 · Stage 2
+Why would God drive out the Canaanites little by little and not in one year?
+Ref: Exodus 23:29–30
+- [x] So the land wouldn't become desolate and the wild beasts too many
+- Because Israel was afraid to fight
+- Because the hornets were too slow
+- Because the Canaanites would repent
+Why: Israel would increase and inherit the land over time.
+
+### exodus-13-19 · Stage 2
+In Exodus 24:10, Moses, Aaron, Nadab, Abihu and the elders "saw the God of Israel." Who does Dr. Levy say they saw?
+Ref: Exodus 24:9–11; John 1:18; John 6:46
+- [x] The One we know as the Son, before He came in the flesh
+- God the Father
+- An angel who looked like God
+- A vision of Moses himself
+Why: "No one has seen God at any time." Under His feet was a paved work like sapphire stone, and God did not lay His hand on them.
+
+### exodus-13-20 · Stage 2
+How were the Ten Commandments arranged on the two tablets, in the view Dr. Levy holds?
+Ref: Exodus 31:18; Exodus 32:15
+- [x] Each tablet had all ten, like each party's copy of a contract
+- Five on one tablet and five on the other
+- Four on one and six on the other
+- The first tablet had all ten; the second had the judgments
+Why: That used to be taught as five and five. The tablets were also written on both sides.
+
+### exodus-13-21 · Stage 3
+How does Exodus 23:1 apply today, according to Dr. Levy?
+Ref: Exodus 23:1–2
+- [x] Check that something is true before passing it on, as on social media
+- [x] If you don't know it's true, don't pass it on
+- If it's on the internet, it's probably true
+- It applies only in court
+Why: The internet is an uncontrolled medium: some true, some false, some half true, some meant to tear down a reputation.
+
+### exodus-13-22 · Stage 3 · rep
+What non-money form can bribery take, according to Dr. Levy?
+Ref: Exodus 23:8
+- [x] Flattery to get ahead
+- Thanking someone sincerely for a sermon
+- Tithing
+- Giving a gift at the Feast
+Why: He is glad when a sermon helps someone, but once in a while praise crossed the line into flattery. We should never flatter people to get ahead.
+
+### exodus-13-23 · Stage 3
+How does the Church advise members who make their living off the land to keep the land Sabbath?
+Ref: Exodus 23:10–11
+- [x] Let all their land lie fallow in a year they choose as year seven
+- [x] Rotate crops so one-seventh of the land lies fallow each year
+- Lease the land to someone else for the seventh year
+- Ignore it, since it was only for Israel
+Why: We don't know when the sabbatical cycle falls. Dr. Levy doesn't think turning the land over to others, as some do in Israel, is what God intended.
+
+### exodus-13-24 · Stage 3
+Hebrews 9 says the first covenant was dedicated with what?
+Ref: Hebrews 9:18–20
+- [x] Blood
+- Oil
+- Fire
+- Water alone
+Why: Moses sprinkled the book and all the people. We're not under that covenant, but blood was shed for us under the New Covenant.
+
+### exodus-13-25 · Stage 3
+If the Jubilee is year 50 after a sabbatical year 49, what did that mean for Israel?
+Ref: Leviticus 25:8–12, 20–22
+- [x] Two years in a row without ordinary farming
+- [x] It took faith, and God promised a blessing on the sixth year's crop
+- The land had to be sold
+- There would be no Sabbath that year
+Why: Dr. Levy understands the next cycle to start the year after the Jubilee, so years 49 and 50 were back to back.
+
+### exodus-13-26 · Stage 3
+A viewer asked what punishment Exodus 21:20 meant for a master whose servant died under his rod. What did Dr. Levy say?
+Ref: Exodus 21:20
+- [x] The text doesn't say; he thinks the judges had leeway to decide
+- The penalty was always thirty shekels
+- The master was sold as a servant
+- There was no penalty at all
+Why: Rashi said death by the sword, which Dr. Levy shared "for what it's worth." God set up a judiciary at Jethro's suggestion.
+
+### exodus-13-27 · Stage 4
+What could you tell a judge if called for jury duty in a capital case, according to Dr. Levy?
+Ref: Exodus 21–23
+- [x] That you follow the Bible's pattern of justice, which has no incarceration
+- That you will vote however the crowd does
+- That you must refuse to come to court at all
+- That you will only judge rich defendants
+Why: It's your decision, but the attorneys would likely let you go. God's system of justice isn't the same as Texas's, America's, Peru's or England's.
+
+### exodus-13-28 · Stage 4 · rep
+The people said, "All that the LORD has said we will do." What does Dr. Levy say about that promise?
+Ref: Exodus 24:3, 7
+- [x] They agreed rather blithely, and didn't follow through
+- They kept it perfectly through the wilderness
+- Only the elders agreed
+- Moses refused to accept it
+Why: While Moses was up the mountain, idolatry broke out at its foot with Aaron there.
+
+### exodus-13-29 · Stage 4
+What does Dr. Levy notice about Moses taking Joshua up the mountain and leaving Aaron and Hur with the elders?
+Ref: Exodus 24:13–14
+- [x] It's an early mention of Joshua; Moses seems to have seen his potential early on
+- [x] Moses had no inkling of the golden calf that would come while Aaron was in charge
+- Joshua was chosen because he was a priest
+- Aaron and Hur went up with Moses too
+Why: Moses told the elders that anyone with a difficulty should go to Aaron and Hur.
+
+## Class 14 · The tabernacle and its furnishings, Exodus 25:1–27:21
+Length: 44:40
+
+### exodus-14-01 · Stage 1 · rep
+Who was to give the offering for the tabernacle?
+Ref: Exodus 25:2
+- [x] Everyone who gave willingly with his heart
+- Every man over twenty, a fixed amount each
+- Only the leaders of the tribes
+- Only the Levites
+Why: It was a voluntary offering, and God asked for quality materials.
+
+### exodus-14-02 · Stage 1
+Which materials did God ask for in the offering?
+Ref: Exodus 25:3–7
+- [x] Gold, silver and bronze
+- [x] Blue, purple and scarlet thread, and fine linen
+- [x] Acacia wood
+- Iron and lead
+Why: Also goats' hair, ram skins dyed red, badger skins, oil, spices and onyx stones.
+
+### exodus-14-03 · Stage 1
+What were the measurements of the ark?
+Ref: Exodus 25:10
+- [x] Two and a half cubits long, a cubit and a half wide and a cubit and a half high
+- Five cubits long, five wide and three high
+- Ten cubits long and ten wide
+- One cubit on every side
+Why: Dr. Levy works it out to about 3 feet 9 inches long and 27 inches wide and high.
+
+### exodus-14-04 · Stage 1
+What was the mercy seat like?
+Ref: Exodus 25:17–20
+- [x] Made of pure gold, the same length and width as the ark
+- [x] It had two cherubim of hammered gold, of one piece with it
+- [x] The cherubim faced one another, wings stretched over it
+- It was made of bronze and acacia wood
+Why: It was the lid of the ark and depicted God's throne. "There I will meet with you."
+
+### exodus-14-05 · Stage 1
+Which items went inside the ark, according to Dr. Levy?
+Ref: Exodus 25:16, 21; Hebrews 9:4
+- [x] The tablets of the Testimony, the Ten Commandments
+- [x] Aaron's rod that budded
+- [x] A pot of manna
+- The Urim and Thummim
+Why: Exodus 25 mentions only the Testimony; the other two are added later. The Urim and Thummim went in the high priest's breastplate.
+
+### exodus-14-06 · Stage 1
+What was set on the table of showbread?
+Ref: Exodus 25:30; Leviticus 24:5–6
+- [x] Twelve loaves in two rows of six
+- Seven loaves, one for each day
+- Ten loaves, one for each commandment
+- A single loaf, changed every day
+Why: They stood before God always, for the twelve tribes.
+
+### exodus-14-07 · Stage 1
+How many lamps did the golden lampstand have, and how much gold went into it?
+Ref: Exodus 25:31–39
+- [x] Seven lamps; a talent of pure gold
+- Twelve lamps; a talent of silver
+- Ten lamps; a hundred shekels of gold
+- Three lamps; a talent of bronze
+Why: Six branches, three on each side, and one in the middle. Dr. Levy says a talent is about 75 pounds.
+
+### exodus-14-08 · Stage 1
+What were the layers covering the tabernacle?
+Ref: Exodus 26:1, 7, 14
+- [x] Ten curtains of fine woven linen with cherubim woven in
+- [x] Curtains of goats' hair
+- [x] Ram skins dyed red, with badger skins above them
+- A roof of cedar boards
+Why: The two outer layers protected it from the weather. Dr. Levy notes translators weren't sure what "badger skins" were.
+
+### exodus-14-09 · Stage 1
+What did the veil divide?
+Ref: Exodus 26:31–33
+- [x] The holy place from the Most Holy
+- The outer court from the camp
+- The altar from the laver
+- The priests' tents from the Levites'
+Why: It was woven of blue, purple and scarlet thread and fine linen with cherubim, and the ark went behind it.
+
+### exodus-14-10 · Stage 1
+What was the size of the bronze altar?
+Ref: Exodus 27:1–2
+- [x] Five cubits by five cubits, and three cubits high
+- Ten cubits by ten, and ten high
+- Two cubits by one, and two high
+- Fifty cubits by fifty, and five high
+Why: Dr. Levy says about 7½ feet square and 4½ feet high, with a horn on each corner. Bronze, not gold, because it was in the outer court.
+
+### exodus-14-11 · Stage 1
+How big was the court of the tabernacle?
+Ref: Exodus 27:9–18
+- [x] A hundred cubits long, fifty wide, and its hangings five cubits high
+- Fifty cubits long, twenty-five wide, and ten high
+- Two hundred cubits on every side
+- Ten cubits long and ten wide
+Why: About 150 by 75 feet, and about 7½ feet high, so no one could peek over.
+
+### exodus-14-12 · Stage 1
+What oil was used for the lampstand?
+Ref: Exodus 27:20–21
+- [x] Pure oil of pressed olives, so the lamp would burn continually
+- Any vegetable oil that was at hand
+- The fat of the sacrifices
+- Oil bought from the Egyptians each year
+Why: Aaron and his sons tended it from evening until morning; "a statute forever."
+
+### exodus-14-13 · Stage 2 · rep
+Why did everyone approach the tabernacle from the east?
+Ref: Exodus 27:13; Ezekiel 8:16
+- [x] So they turned their backs on the rising sun, discouraging sun worship
+- Because Egypt lay to the east
+- Because the wind came from the west
+- Because Mount Sinai was to the west
+Why: Ezekiel 8 later shows people in a vision worshiping the sun.
+
+### exodus-14-14 · Stage 2
+Where did the Israelites get all the valuable materials for the tabernacle, according to Dr. Levy?
+Ref: Exodus 25:3; Exodus 12:35–36
+- [x] From the Egyptians, whom they spoiled when they left
+- From trading with the Midianites
+- From mines at Sinai
+- From the Amalekites they defeated
+Why: Scripture doesn't say so here, but Dr. Levy sees no other possible conclusion.
+
+### exodus-14-15 · Stage 2
+How was a cubit measured?
+Ref: Exodus 25:10
+- [x] From the elbow to the tip of the middle finger, about 18 inches
+- From the shoulder to the fingertips, about 30 inches
+- The width of a hand, about 4 inches
+- The length of a man's foot, about 12 inches
+Why: A student worked out 18 inches as 45.72 centimeters.
+
+### exodus-14-16 · Stage 2
+Why did the pure gold make the work so hard, according to Dr. Levy?
+Ref: Exodus 25:11, 18–19
+- [x] Pure gold is very soft, so shaping it, like the cherubim from one piece, took very skilled artisans
+- Pure gold was too heavy to carry
+- Pure gold could not be melted
+- Pure gold could not be engraved
+Why: Gold jewelry today is almost never pure for that reason: it dents easily.
+
+### exodus-14-17 · Stage 2
+Why was acacia wood used?
+Ref: Exodus 25:10; Exodus 27:1
+- [x] It was very durable and resistant to insects
+- It was the only wood that floated
+- It had a sweet smell like incense
+- It was light enough to carry easily
+Why: The altar's wood also had to stand up to heat.
+
+### exodus-14-18 · Stage 2
+What does Hebrews 8:5 say about the tabernacle?
+Ref: Hebrews 8:5; Exodus 25:40
+- [x] It was a copy and shadow of the heavenly things
+- [x] Moses was told to make everything according to the pattern shown him on the mountain
+- It was Moses' own design
+- It was copied from an Egyptian temple
+Why: Hebrews dwells on the differences between the Old and New Covenants.
+
+### exodus-14-19 · Stage 2
+Where were the three items in the holy place?
+Ref: Exodus 26:35; Exodus 30:6
+- [x] The table of showbread on the north side
+- [x] The lampstand on the south side
+- [x] The altar of incense in front of the veil
+- The ark beside the lampstand
+Why: The ark was behind the veil, in the Holy of Holies.
+
+### exodus-14-20 · Stage 2
+Who could go into the Holy of Holies, and when?
+Ref: Exodus 26:33; Hebrews 9:7
+- [x] Only the high priest, once a year on the Day of Atonement, with blood for himself and his family
+- Any priest on the Sabbath
+- Moses and Aaron whenever they wished
+- All the people at the Feast of Tabernacles
+Why: He filled his censer from the altar of incense as he went in.
+
+### exodus-14-21 · Stage 2
+What does Dr. Levy say the festival of Hanukkah is about?
+Ref: Exodus 27:20–21; Leviticus 24:1–4
+- [x] Antiochus Epiphanes stopped the lampstand from burning, and the Maccabees restored it
+- [x] Jewish tradition, not the Bible, says one vial of oil burned for eight days
+- It is commanded in Exodus 27
+- It celebrates the building of the tabernacle
+Why: The lamp was meant to burn continually. If it went out, something had gone very wrong.
+
+### exodus-14-22 · Stage 2
+What does the tearing of the veil in Matthew 27:51 mean?
+Ref: Exodus 26:31–33; Matthew 27:51
+- [x] Under the New Covenant we can pray directly to God the Father through Jesus Christ
+- The temple would never be used again by anyone
+- The high priest could now go in every day
+- The Ark had been lost
+Why: The curtain tore from top to bottom when Jesus gave up His life.
+
+### exodus-14-23 · Stage 3
+What symbolism does Dr. Levy see in the tabernacle?
+Ref: Exodus 25–27; Revelation 19:8
+- [x] Oil, the Holy Spirit and healing
+- [x] Fine linen, the righteous acts of the saints
+- [x] The showbread and the lampstand, Christ the bread of life and the light of the world
+- The bronze, the strength of Israel's army
+Why: He says that, briefly, everything in it points forward. Even the quality materials show God requires quality.
+
+### exodus-14-24 · Stage 3 · rep
+What does Dr. Levy say about ministers and our relationship with God?
+Ref: Hebrews 3:1–2
+- [x] No minister mediates it; Jesus Christ is our High Priest
+- Ministers stand between members and God
+- Only the high priest of the Church may pray to the Father
+- Deacons present our prayers to God
+Why: Ministers, deacons and deaconesses serve the Church. Critics sometimes say otherwise.
+
+### exodus-14-25 · Stage 3
+A student asked whether Aaron had to stay up all night to tend the lamp "from evening until morning." What did Dr. Levy answer?
+Ref: Exodus 27:21
+- [x] No; it was shared out among the priests in courses
+- Yes, every night of his life
+- Only on the Sabbath
+- The Levites tended it instead
+Why: The text doesn't say how they divided it up, but the extended family shared the work.
+
+### exodus-14-26 · Stage 3
+Why were the priests' undergarments made of linen?
+Ref: Exodus 28:42; Ezekiel 44:18
+- [x] Linen breathes and doesn't cause sweating like other fibers
+- Linen was the cheapest cloth
+- Linen didn't wrinkle
+- Linen was the Egyptian priests' cloth
+Why: Dr. Levy notes it breathes more than cotton or wool.
+
+### exodus-14-27 · Stage 4
+What were the Urim and Thummim, which Dr. Levy previews at the end of class?
+Ref: Exodus 28:30
+- [x] Two items inside the high priest's breastplate that gave a yes-or-no answer from God
+- Two lamps on the lampstand
+- The two tablets of the law
+- Two cherubim on the mercy seat
+Why: David used them through the high priest to ask whether to go out to battle. It was never multiple choice.
+
+### exodus-14-28 · Stage 4 · rep
+How is Jesus Christ different from Aaron's line of high priests, according to Dr. Levy?
+Ref: Hebrews 3:1–2; Hebrews 9:7
+- [x] He is completely without sin, while they had to offer for their own sins first
+- [x] Through Him we can talk to the Father whenever we choose, not once a year
+- He served only on the Day of Atonement
+- He was from the tribe of Levi
+Why: Like Moses, He was "faithful in all His house."
+
+## Class 15 · The priests' garments and consecration, Exodus 28:1–29:46
+Length: 45:56
+
+### exodus-15-01 · Stage 1 · rep
+Which of Aaron's sons were to serve as priests with him?
+Ref: Exodus 28:1
+- [x] Nadab and Abihu
+- [x] Eleazar and Ithamar
+- Phinehas
+- Gershom
+Why: Phinehas was Eleazar's son, and Gershom was Moses' son.
+
+### exodus-15-02 · Stage 1
+For what reasons were Aaron's holy garments made?
+Ref: Exodus 28:2
+- [x] For glory and for beauty
+- For warmth in the desert
+- To look like Pharaoh's priests
+- To frighten the enemies of Israel
+Why: They were made by gifted artisans God had filled with the spirit of wisdom.
+
+### exodus-15-03 · Stage 1
+Which garments are listed for the high priest in Exodus 28:4?
+Ref: Exodus 28:4
+- [x] A breastplate and an ephod
+- [x] A robe and a woven tunic
+- [x] A turban and a sash
+- A golden staff
+Why: Gold, blue, purple, scarlet and fine linen were used for them.
+
+### exodus-15-04 · Stage 1
+What was engraved on the two onyx stones on the shoulders of the ephod?
+Ref: Exodus 28:9–12
+- [x] The names of the sons of Israel, six on each stone, in order of birth
+- The Ten Commandments
+- "Holiness to the LORD"
+- Aaron's name and his sons' names
+Why: Aaron bore their names before the LORD on his shoulders as a memorial.
+
+### exodus-15-05 · Stage 1
+How were the stones on the breastplate set out?
+Ref: Exodus 28:17–21
+- [x] Four rows of three, each with the name of one of the twelve tribes
+- Two rows of six for the two tablets
+- Seven stones for the seven lamps
+- Ten stones for the Ten Commandments
+Why: Aaron bore the names "on the breastplate of judgment over his heart."
+
+### exodus-15-06 · Stage 1
+What hung around the hem of the blue robe of the ephod?
+Ref: Exodus 28:33–35
+- [x] Pomegranates of blue, purple and scarlet
+- [x] Golden bells
+- Tassels of white linen
+- Silver coins
+Why: "Its sound will be heard when he goes into the holy place... that he may not die."
+
+### exodus-15-07 · Stage 1
+What was engraved on the gold plate on the front of Aaron's turban?
+Ref: Exodus 28:36–38
+- [x] HOLINESS TO THE LORD
+- THE LORD IS MY BANNER
+- I AM WHO I AM
+- THE LORD WILL PROVIDE
+Why: It was always on his forehead so the people's holy gifts would be accepted.
+
+### exodus-15-08 · Stage 1
+What was needed for the priests' consecration?
+Ref: Exodus 29:1–3
+- [x] One young bull
+- [x] Two rams without blemish
+- [x] Unleavened bread, cakes and wafers
+- A red heifer
+Why: Then Aaron and his sons were washed with water at the door of the tabernacle.
+
+### exodus-15-09 · Stage 1
+Where was the blood of the second ram put on Aaron and his sons?
+Ref: Exodus 29:20
+- [x] The tip of the right ear
+- [x] The thumb of the right hand
+- [x] The big toe of the right foot
+- The forehead
+Why: Then the rest was sprinkled around the altar.
+
+### exodus-15-10 · Stage 1
+How long did the consecration of the priests last?
+Ref: Exodus 29:35
+- [x] Seven days
+- One day
+- Three days
+- Forty days
+Why: A bull was offered every day as a sin offering, and the altar was made most holy.
+
+### exodus-15-11 · Stage 1
+What was the daily offering on the altar?
+Ref: Exodus 29:38–41
+- [x] Two lambs of the first year, one in the morning and one at twilight
+- One bull every evening
+- Seven rams on the Sabbath only
+- A goat each morning
+Why: With flour, oil and wine, "a continual burnt offering throughout your generations."
+
+### exodus-15-12 · Stage 2 · rep
+Why did Eleazar, not Nadab, become the second high priest?
+Ref: Exodus 28:1; Leviticus 10:1–2
+- [x] Nadab and Abihu were struck dead for doing something wrong in their priestly service
+- Nadab refused the office
+- Eleazar was the firstborn
+- Moses chose Eleazar by casting lots
+Why: The high priesthood was dynastic: Aaron, then Eleazar, then his son Phinehas.
+
+### exodus-15-13 · Stage 2
+What does Dr. Levy point out about "gold, blue, purple, and scarlet thread" in Exodus 28:5?
+Ref: Exodus 28:5–6
+- [x] The word "thread" is added; they were high-quality materials, not just colors
+- They were dyes for the stones
+- They were the colors of the twelve tribes
+- They are all the same color in Hebrew
+Why: The best that was available.
+
+### exodus-15-14 · Stage 2
+What does Dr. Levy say about the Urim and Thummim?
+Ref: Exodus 28:30; Proverbs 16:33
+- [x] They were kept in the breastplate and gave only yes-or-no answers
+- [x] Nobody is sure what they looked like
+- [x] Some take the names to mean "curses" and "perfections"
+- They were a sundial on the high priest's chest
+Why: "The lot is cast into the lap, but its every decision is from the LORD."
+
+### exodus-15-15 · Stage 2
+Why, in Dr. Levy's view, is there no lot casting in the New Testament after the Holy Spirit is given?
+Ref: Exodus 28:30; Proverbs 16:33
+- [x] Christians with the Holy Spirit are expected to have enough discernment
+- Lots were forbidden by the apostles
+- The Urim and Thummim were lost in Egypt
+- Only Levites were allowed to cast lots
+Why: Lots appear all the way through the Bible until then.
+
+### exodus-15-16 · Stage 2
+What does Dr. Levy say the blood on the right ear, thumb and big toe means?
+Ref: Exodus 29:20
+- [x] The priest was to hear God's law
+- [x] He was to serve God for the people with his hands and strength
+- [x] He was to walk in God's ways
+- He was to be ready for war
+Why: He was to walk the walk.
+
+### exodus-15-17 · Stage 2
+How were the priests provided for from the ram of consecration?
+Ref: Exodus 29:26–28
+- [x] The breast of the wave offering and the thigh of the heave offering were theirs
+- They received a tithe of the gold
+- They were paid in silver shekels
+- They received the hides of every animal
+Why: "A statute forever" from the people's peace offerings.
+
+### exodus-15-18 · Stage 2
+Where else does "HOLINESS TO THE LORD" appear?
+Ref: Zechariah 14:20
+- [x] On the bells of the horses in Zechariah 14
+- On the walls of the temple in 1 Kings
+- On the tablets of the law
+- On the gates of Jerusalem in Nehemiah
+Why: The same inscription dedicates them to God.
+
+### exodus-15-19 · Stage 2
+What does Revelation 19:8 say fine linen is?
+Ref: Revelation 19:7–8; Exodus 28:39–42
+- [x] The righteous acts of the saints
+- The wealth of the nations
+- The prayers of the saints
+- The blood of the Lamb
+Why: The Church, the Lamb's wife, is arrayed in fine linen, clean and bright.
+
+### exodus-15-20 · Stage 2
+What does Dr. Levy say the fat burned on the altar symbolizes, and the whole ram as a burnt offering?
+Ref: Exodus 29:13, 18
+- [x] Fat stands for human energy; burning the whole ram stands for total dedication
+- Fat stands for wealth; the whole ram stands for victory
+- Fat stands for sin; the whole ram stands for judgment
+- Fat stands for the Sabbath; the whole ram stands for the Passover
+Why: The bull's flesh, skin and offal were burned outside the camp as a sin offering.
+
+### exodus-15-21 · Stage 2
+The evening lamb was offered "at twilight," bein ha-arbayim. Where else is that phrase used?
+Ref: Exodus 29:39, 41; Exodus 12:6
+- [x] For the Passover
+- For the Day of Atonement
+- For the Feast of Tabernacles
+- For the new moon
+Why: It means the latter portion of the day.
+
+### exodus-15-22 · Stage 3
+How did Eli's sons later abuse what Exodus 29:31 said about the priests' meat?
+Ref: Exodus 29:31; 1 Samuel 2:15–17
+- [x] They demanded raw meat to roast, not boiled, and threatened to take it by force
+- They refused to eat any meat at all
+- They gave all the meat to the people
+- They offered it to other gods
+Why: "The sin of the young men was very great before the LORD, for men abhorred the offering of the LORD."
+
+### exodus-15-23 · Stage 3
+What did God promise at the end of Exodus 29?
+Ref: Exodus 29:43–46
+- [x] "I will dwell among the children of Israel and will be their God"
+- "I will give you a king"
+- "I will never speak to you again"
+- "I will make you rich in gold"
+Why: Dr. Levy notes the prophets use this phrase too: when the people sank into sin, God didn't dwell among them; when the covenant is restored, He does.
+
+### exodus-15-24 · Stage 3
+When Saul inquired of God at the end of his reign, what happened?
+Ref: 1 Samuel 28:6; 1 Samuel 14:37
+- [x] God did not answer him, by dreams, by Urim or by the prophets
+- The Urim said yes and Saul won
+- The Thummim said no and Saul obeyed
+- The high priest refused to come
+Why: A student asked how a yes-or-no lot could give no answer. Dr. Levy didn't know; perhaps God told the priest not to cooperate.
+
+### exodus-15-25 · Stage 3 · rep
+Aaron bore the names of the twelve tribes on his shoulders and over his heart. How does Dr. Levy apply that today?
+Ref: Exodus 28:12, 29
+- [x] Jesus Christ is our High Priest for all humanity, all who become part of spiritual Israel
+- Every minister must wear the twelve names
+- Only the descendants of Jacob can be saved
+- The Church must appoint a human high priest
+Why: Just as Aaron ministered on behalf of all twelve tribes.
+
+### exodus-15-26 · Stage 3
+Why does Dr. Levy say the manna must have been miraculous food?
+Ref: Exodus 16:35; Hebrews 9:4
+- [x] Alone it sustained them for years, so it must have had everything the body needs
+- It tasted like meat
+- It never went bad, even overnight
+- It came only on the Sabbath
+Why: Without the right nutrients, people get very sick. Yet they still craved meat.
+
+### exodus-15-27 · Stage 4 · rep
+What lesson does Dr. Levy draw for Christians from Nadab and Abihu?
+Ref: Exodus 28:1; Leviticus 10:1–2
+- [x] Doing it right was very important to God
+- God no longer cares how we serve Him
+- Only firstborn sons can serve God
+- The priesthood was a mistake
+Why: We don't have a human high priest, but Aaron's firstborn and second sons died for breaking the ceremonial laws of the priesthood.
+
+### exodus-15-28 · Stage 4
+What does it point to that the sacrificial animals had to be without blemish?
+Ref: Exodus 29:1
+- [x] Jesus Christ, who is without blemish and without sin
+- The wealth of the people who gave them
+- The strength of Israel's flocks
+- The purity of the Egyptians' cattle
+Why: Dr. Levy sees typology in all of this.
+
+### exodus-15-29 · Stage 4
+What was done with the consecration meat and bread?
+Ref: Exodus 29:32–34
+- [x] Aaron and his sons ate it at the door of the tabernacle
+- [x] No outsider could eat it, because it was holy
+- [x] Anything left until morning was burned
+- It was shared with the whole camp
+Why: "They shall eat those things with which the atonement was made."
+
+## Class 16 · The altar of incense, the craftsmen, the Sabbath sign and the golden calf, Exodus 30:1–32:14
+Length: 49:50
+
+### exodus-16-01 · Stage 1 · rep
+Where was the altar of incense placed?
+Ref: Exodus 30:1–6
+- [x] In front of the veil, before the mercy seat
+- In the outer court beside the laver
+- Inside the Holy of Holies next to the ark
+- At the gate of the court
+Why: It was made of acacia wood, a cubit square and two cubits high, about three feet.
+
+### exodus-16-02 · Stage 1
+What did the law say about the ransom, or atonement, money?
+Ref: Exodus 30:11–16
+- [x] It was half a shekel
+- [x] Everyone numbered from twenty years old and above gave it
+- [x] The rich gave no more and the poor no less
+- It was paid only by the Levites
+Why: It was used for the service of the tabernacle, "a memorial for the children of Israel before the LORD."
+
+### exodus-16-03 · Stage 1
+What was the bronze laver for?
+Ref: Exodus 30:17–21
+- [x] For Aaron and his sons to wash their hands and feet before serving, lest they die
+- For washing the sacrifices
+- For the people to drink from
+- For storing the anointing oil
+Why: It stood between the tabernacle of meeting and the altar, "a statute forever."
+
+### exodus-16-04 · Stage 1
+What was the holy anointing oil used to anoint?
+Ref: Exodus 30:26–30
+- [x] The tabernacle and the ark of the Testimony
+- [x] The table, the lampstand and the altars
+- [x] Aaron and his sons
+- Every man's tent in the camp
+Why: Whatever touched the anointed things had to be holy.
+
+### exodus-16-05 · Stage 1
+Whom did God call to make the tabernacle and its furnishings?
+Ref: Exodus 31:2–6
+- [x] Bezalel the son of Uri, the son of Hur, of the tribe of Judah
+- [x] Aholiab the son of Ahisamach, of the tribe of Dan
+- Joshua the son of Nun, of the tribe of Ephraim
+- Korah, of the tribe of Levi
+Why: God also put wisdom in the hearts of all the gifted artisans.
+
+### exodus-16-06 · Stage 1
+What does Exodus 31:13 call the Sabbaths?
+Ref: Exodus 31:13
+- [x] A sign between God and His people
+- A burden for the priests
+- A shadow of the tabernacle
+- A reward for the Levites
+Why: "That you may know that I am the LORD who sanctifies you."
+
+### exodus-16-07 · Stage 1
+How were the first tablets of the Testimony written?
+Ref: Exodus 31:18
+- [x] With the finger of God
+- By Moses with a chisel
+- By Bezalel the craftsman
+- By Aaron from what Moses said
+Why: Dr. Levy calls it the closest we get to divine dictation in the Bible.
+
+### exodus-16-08 · Stage 1
+What did Aaron ask the people to bring to make the calf?
+Ref: Exodus 32:2–4
+- [x] The golden earrings of their wives, sons and daughters
+- Their silver cups
+- The bronze from the altar
+- Gold from the tabernacle offering
+Why: Dr. Levy thinks the earrings probably came from the spoil of Egypt.
+
+### exodus-16-09 · Stage 1
+After he built an altar before the calf, what did Aaron proclaim?
+Ref: Exodus 32:5
+- [x] "Tomorrow is a feast to the LORD"
+- "This calf is Baal"
+- "Moses is dead"
+- "Let us return to Egypt"
+Why: The next day they offered sacrifices, sat down to eat and drink, and rose up to play.
+
+### exodus-16-10 · Stage 1
+How did God describe the people to Moses after the golden calf?
+Ref: Exodus 32:9
+- [x] A stiff-necked people
+- A faithful people
+- A people of great wisdom
+- A people who had already repented
+Why: Stiff-necked is used of unresponsive oxen or horses: obstinate and hard to get through to.
+
+### exodus-16-11 · Stage 2 · rep
+What does the incense on the altar of incense symbolize?
+Ref: Exodus 30:7–8; Revelation 5:8; Revelation 8:3–4
+- [x] The prayers of the saints
+- The sins of the people
+- The glory of the high priest
+- The smoke of battle
+Why: Dr. Levy: let's never think our prayers aren't received by God. They go up like the incense.
+
+### exodus-16-12 · Stage 2
+Exodus 30:9 forbids "strange incense." Who were later struck dead for offering profane fire?
+Ref: Exodus 30:9; Leviticus 10:1–2
+- [x] Nadab and Abihu, Aaron's two oldest sons
+- Eleazar and Ithamar
+- Korah and his company
+- Hophni and Phinehas
+Why: We don't know exactly what they did, but they didn't follow the instructions. God's laws are to be taken seriously.
+
+### exodus-16-13 · Stage 2
+What did the half-shekel atonement money later become, in the New Testament?
+Ref: Exodus 30:13–16; Matthew 17:24–27
+- [x] The temple tax Jesus was asked about
+- The tithe
+- The offering for the poor in Jerusalem
+- Caesar's tax
+Why: Jesus said that though sons are free, "nonetheless, we should follow this custom."
+
+### exodus-16-14 · Stage 2
+What did the law forbid about the anointing oil and the incense?
+Ref: Exodus 30:31–38
+- [x] Pouring the oil on an ordinary person's flesh
+- [x] Making any like them for yourself, such as perfume
+- [x] Anyone who did would be cut off from his people
+- Using them in the tabernacle
+Why: They were holy to the LORD and not for profane use.
+
+### exodus-16-15 · Stage 2
+What does Dr. Levy say about Bezalel's gifts?
+Ref: Exodus 31:2–5
+- [x] God filled him with His Spirit for wisdom and skilled workmanship
+- [x] In the Old Testament the Spirit was usually given differently, for things like rulership, wisdom or skill
+- He learned his skills only in Egypt
+- He was also the high priest
+Why: His name means "in the shadow," or protection, "of God." Josephus says his grandfather Hur was the Hur who held up Moses' hands.
+
+### exodus-16-16 · Stage 2
+"My Sabbaths you shall keep" is plural. What does Dr. Levy say that includes?
+Ref: Exodus 31:13; Ezekiel 20:12, 20
+- [x] The weekly Sabbath and the annual Sabbaths
+- Only the weekly Sabbath, because it comes every week
+- Only the land Sabbath
+- Only the Day of Atonement
+Why: He calls the weekly-only explanation weak. Elsewhere the annual Sabbaths are called "Sabbaths" too.
+
+### exodus-16-17 · Stage 2
+What does the Hebrew word owt, "sign," in Exodus 31 mean?
+Ref: Exodus 31:13, 17
+- [x] A sign for recognition that labels God's people
+- A miracle like the plagues
+- A banner for battle
+- A mark on the forehead
+Why: The Sabbath identifies God's people.
+
+### exodus-16-18 · Stage 2
+What was Aaron doing when he called the calf festival "a feast to the LORD"?
+Ref: Exodus 32:5
+- [x] Syncretism: trying to blend paganism into the worship of God
+- Calling off the festival
+- Warning the people against idolatry
+- Keeping the Feast of Tabernacles
+Why: Dr. Levy: you can't baptize paganism.
+
+### exodus-16-19 · Stage 2
+What does "the people sat down to eat and drink, and rose up to play" point to?
+Ref: Exodus 32:6; 1 Corinthians 10:7–8
+- [x] Idolatry going hand in hand with sexual immorality and revelry
+- A harmless celebration
+- A sports contest
+- A Passover meal
+Why: Paul quotes it and adds, "Nor let us commit sexual immorality, as some of them did."
+
+### exodus-16-20 · Stage 2
+What did Moses appeal to when he pleaded for the people?
+Ref: Exodus 32:11–13
+- [x] That the Egyptians would say God brought them out to kill them
+- [x] God's oath to Abraham, Isaac and Israel
+- God brought them out of Egypt with a mighty hand
+- The people's own righteousness
+Why: Moses made no claim that Israel was righteous. He appealed to God's name and His covenant loyalty.
+
+### exodus-16-21 · Stage 2
+What gods do the calf and the words "This is your god, O Israel, that brought you out of the land of Egypt" bring to mind?
+Ref: Exodus 32:4; 1 Kings 12:28
+- [x] Egypt's bull deity, and Jeroboam's two golden calves later on
+- The gods of Canaan's sea peoples
+- The sun god of Babylon
+- The household gods Rachel stole
+Why: They brought Egyptian customs with them. Jeroboam later said almost the same words.
+
+### exodus-16-22 · Stage 3
+What does Dr. Levy learn from God choosing Bezalel and Aholiab?
+Ref: Exodus 31:1–6
+- [x] God uses people according to their talents
+- [x] We should all ask what we can do for the Church
+- Only ministers can serve God
+- Everyone must be good at everything
+Why: Very few people are strong in every area. God uses what each brings to the table.
+
+### exodus-16-23 · Stage 3 · rep
+Why does Dr. Levy say Sabbath-keeping is not covenant-dependent?
+Ref: Exodus 31:13–17; Revelation 12:17
+- [x] It appears in Genesis, before Israel
+- [x] Abraham was a law-keeper
+- [x] The early New Testament Church kept it, Jewish and non-Jewish alike
+- It was first given at Sinai
+Why: In the 1990s a false doctrine claimed it applied only under the Old Covenant. Revelation identifies God's people as those who keep His commandments.
+
+### exodus-16-24 · Stage 3
+Exodus 31 puts a death penalty on Sabbath-breaking. What does Dr. Levy add?
+Ref: Exodus 31:14–15
+- [x] Jesus died for our sins, and that includes Sabbath-breaking
+- The penalty was only for the priests
+- It means the Sabbath is less serious than other laws
+- The Church still enforces it
+Why: Most of humanity hasn't kept God's Sabbaths.
+
+### exodus-16-25 · Stage 3
+A student asked about setting up hundreds of chairs for services on the Sabbath. What did Dr. Levy say?
+Ref: Exodus 31:15; Matthew 12:5
+- [x] It's a Levitical kind of work, serving God's people, not our normal occupation
+- [x] We don't own most of our halls, so some setting up can't be avoided
+- It is always sin, so services should be cancelled
+- It's fine because the Sabbath no longer applies
+Why: "On the Sabbath the priests in the temple profane the Sabbath, and are blameless." Pastors also drive long distances to preach.
+
+### exodus-16-26 · Stage 3
+How does Dr. Levy answer the argument that the Sabbath "isn't a moral law"?
+Ref: Exodus 20:3–8; James 2:10–11
+- [x] Idolatry and taking God's name aren't sexual sins either, yet they're clearly immoral
+- [x] The Ten Commandments form one package
+- He agrees the Sabbath is only ceremonial
+- He says only the fourth commandment is moral
+Why: He calls it a very deceptive argument and a slippery slope.
+
+### exodus-16-27 · Stage 3
+How does Dr. Levy compare the Church of God's Sabbath-keeping with Judaism's?
+Ref: Exodus 31:13–16; Exodus 35:3
+- [x] The Church has no Talmud of dos and don'ts; we use educated consciences
+- [x] Many Jews won't drive on the Sabbath, counting it as using fire
+- The Church follows the Talmud's rules
+- The Church allows any work on the Sabbath
+Why: His father was not called up to read in a synagogue because they had driven there. The Sabbath is joyful, but the pace changes and we set aside business.
+
+### exodus-16-28 · Stage 4 · rep
+After Moses pleaded, "the LORD relented." What does Dr. Levy draw from this?
+Ref: Exodus 32:14; Jeremiah 18:7–8; Amos 7
+- [x] Our prayers can change what God does
+- [x] If a nation repents, God can relent from the disaster He spoke of
+- God never changes anything He has said
+- Only prophets can ask God for mercy
+Why: In Amos 7, Amos interceded and God held back a plague of locusts.
+
+### exodus-16-29 · Stage 4
+A student once asked whether God would strike someone dead for making the anointing oil today. What does Dr. Levy say?
+Ref: Exodus 30:32–33, 37–38
+- [x] The prohibition belonged to the Old Covenant arrangement; there's no Levitical system now
+- [x] We don't know exactly what all the spices were, so don't try to copy it
+- Yes, the same penalty still applies
+- It is encouraged as a way to honor God
+Why: He calls it a very hypothetical question.
+
+### exodus-16-30 · Stage 4
+What lesson does Dr. Levy draw from Aaron making the calf?
+Ref: Exodus 32:1–4
+- [x] Sometimes you must not give in to popular pressure
+- Leaders should always do what the people ask
+- Moses should never have gone up the mountain
+- Jewelry is a sin
+Why: Moses wouldn't have done it had he been at the foot of the mountain. Aaron caved in.
+
+## Class 17 · After the golden calf; Moses sees God's glory, Exodus 32:15–34:7
+Length: 43:59
+
+### exodus-17-01 · Stage 1 · rep
+What was special about the tablets Moses carried down the mountain?
+Ref: Exodus 32:15–16
+- [x] They were written on both sides
+- [x] They were the work of God, and the writing was God's writing
+- They were made of gold
+- Moses had written them himself
+Why: Unlike most of the law, which came through Moses, these came directly from God.
+
+### exodus-17-02 · Stage 1
+When Joshua heard the noise from the camp, what did he think it was, and what did Moses say it was?
+Ref: Exodus 32:17–18
+- [x] Joshua thought it was war; Moses said it was the sound of singing
+- Joshua thought it was singing; Moses said it was war
+- Both thought it was a victory shout
+- Both thought it was the cry of defeat
+Why: Moses had a good idea of what was going on.
+
+### exodus-17-03 · Stage 1
+What did Moses do with the golden calf?
+Ref: Exodus 32:20
+- [x] He burned it in the fire and ground it to powder
+- [x] He scattered it on the water and made the people drink it
+- He sent it back to Egypt
+- He put it in the ark
+Why: Dr. Levy jokes that they drank "micro gold."
+
+### exodus-17-04 · Stage 1
+How did Aaron explain the calf to Moses?
+Ref: Exodus 32:22–24
+- [x] "I cast it into the fire, and this calf came out"
+- "God told me to make it"
+- "Hur made it while I slept"
+- "The Egyptians among us made it"
+Why: He blamed the people, who were "set on evil."
+
+### exodus-17-05 · Stage 1
+Who answered when Moses said, "Whoever is on the LORD's side—come to me!"?
+Ref: Exodus 32:26–28
+- [x] All the sons of Levi
+- All the sons of Judah
+- Only Joshua and Caleb
+- The seventy elders
+Why: About three thousand men fell that day.
+
+### exodus-17-06 · Stage 1
+What did Moses ask God to do if He would not forgive the people?
+Ref: Exodus 32:32
+- [x] Blot him out of the book God had written
+- Send him back to Midian
+- Take Aaron's life instead
+- Let the people return to Egypt
+Why: Moses was willing to take the penalty himself.
+
+### exodus-17-07 · Stage 1
+When the people heard God would not go up in their midst, what did they do?
+Ref: Exodus 33:3–6
+- [x] They mourned and took off their ornaments
+- They built another calf
+- They went up the mountain to find God
+- They chose a new leader
+Why: They stripped themselves of their ornaments by Mount Horeb.
+
+### exodus-17-08 · Stage 1
+What happened when Moses went into the tent of meeting outside the camp?
+Ref: Exodus 33:7–11
+- [x] The pillar of cloud came down and stood at the door, and the LORD talked with Moses
+- [x] The people stood at their tent doors and worshiped
+- [x] Joshua stayed at the tent and didn't leave
+- Aaron offered incense inside it
+Why: "The LORD spoke to Moses face to face, as a man speaks to his friend."
+
+### exodus-17-09 · Stage 1
+When Moses asked, "Please, show me Your glory," what did God do?
+Ref: Exodus 33:18–23
+- [x] Put him in the cleft of the rock and let him see His back, but not His face
+- Showed him His face
+- Told him to look at the sun
+- Sent an angel to show him a vision
+Why: "You cannot see My face; for no man shall see Me, and live."
+
+### exodus-17-10 · Stage 1
+How did the LORD describe Himself when He passed before Moses?
+Ref: Exodus 34:6–7
+- [x] Merciful and gracious
+- [x] Longsuffering
+- [x] Abounding in goodness and truth
+- Quick to anger
+Why: Also "keeping mercy for thousands, forgiving iniquity and transgression and sin."
+
+### exodus-17-11 · Stage 2
+What does Dr. Levy learn from God giving Moses his brother Aaron as a speaker?
+Ref: Exodus 4:10–16; Exodus 32:1–6
+- [x] Character and personality aren't the same thing
+- [x] Personality and skills can be built, but character must come from within
+- The best speaker always makes the best leader
+- Moses should have done all the speaking
+Why: Aaron had the gift of the gab and was apparently more popular, and he made the calf. Some people Dr. Levy learned most from weren't showy.
+
+### exodus-17-12 · Stage 2
+Why wasn't Moses rebuked for breaking the tablets, according to Dr. Levy?
+Ref: Exodus 32:19; Exodus 34:1
+- [x] It was righteous anger
+- God didn't see it
+- Moses had already been punished
+- The tablets were not important
+Why: Most human anger is bad, but there is a good kind. Moses was later rebuked when he struck the rock.
+
+### exodus-17-13 · Stage 2
+Exodus 32:25 says the people were "unrestrained." Where does the same Hebrew word appear?
+Ref: Exodus 32:25; Proverbs 29:18
+- [x] "Where there is no revelation, the people cast off restraint"
+- "Pride goes before destruction"
+- "Train up a child in the way he should go"
+- "A soft answer turns away wrath"
+Why: "But happy is he who keeps the law." Aaron had not restrained them.
+
+### exodus-17-14 · Stage 2 · rep
+How did the golden calf change things for the tribe of Levi?
+Ref: Exodus 32:26–29; Genesis 49:5–7; Deuteronomy 33:8–10
+- [x] The Levites redeemed themselves by standing on God's side
+- [x] Jacob's harsh words about Levi in Genesis 49 became Moses' blessing in Deuteronomy 33
+- [x] Dr. Levy thinks this is why Levi became the priestly tribe
+- Levi received the largest portion of land
+Why: Levi and Simeon had killed the men of Shechem in Genesis 34. Now Levi would teach Jacob God's judgments.
+
+### exodus-17-15 · Stage 2
+What does Dr. Levy mean by the "syntactic break" in Exodus 32:32?
+Ref: Exodus 32:32; Romans 9:3
+- [x] Moses breaks off mid-sentence, "if You will forgive their sin—", and offers himself instead
+- Moses speaks in a different language
+- A verse is missing from the manuscripts
+- Moses quotes a psalm
+Why: Paul had a similar wish in Romans 9:3, to be accursed for his countrymen.
+
+### exodus-17-16 · Stage 2
+How did God answer Moses' offer to be blotted out for the people?
+Ref: Exodus 32:33–35
+- [x] "Whoever has sinned against Me, I will blot him out of My book"
+- He accepted Moses as a ransom
+- He blotted out Aaron
+- He said no one would be punished
+Why: Individual responsibility. God would punish them for their sin but not cast them off entirely.
+
+### exodus-17-17 · Stage 2
+What was the "tabernacle of meeting" Moses pitched in Exodus 33:7?
+Ref: Exodus 33:7
+- [x] Moses' own temporary tent, far outside the camp
+- The finished tabernacle
+- The tent of Jethro
+- Aaron's house
+Why: The tabernacle hadn't been built yet. Dr. Levy says he once got this wrong in class and corrected it.
+
+### exodus-17-18 · Stage 2
+What does "face to face, as a man speaks to his friend" mean, according to Dr. Levy?
+Ref: Exodus 33:11; Numbers 12:8
+- [x] It's an idiom for a very close relationship
+- Moses saw God's glorified face
+- God took on a human body for each meeting
+- Moses saw God only in dreams
+Why: Numbers 12:8 says God spoke with Moses "plainly, and not in dark sayings."
+
+### exodus-17-19 · Stage 2
+How does Dr. Levy explain "no man shall see Me, and live"?
+Ref: Exodus 33:20; 1 Timothy 6:16
+- [x] No one has seen or can see Christ in His glorified state, dwelling in unapproachable light
+- No one ever saw Jesus while He was on earth
+- Moses died after seeing God
+- It only applied to the Israelites
+Why: People obviously saw Jesus in the flesh.
+
+### exodus-17-20 · Stage 2
+Where else in the Old Testament is God's description of Himself in Exodus 34:6–7 echoed?
+Ref: Psalm 86:15; Psalm 103:8; Joel 2:13; Jonah 4:2
+- [x] Psalm 86 and Psalm 103
+- [x] Joel 2:13, "Rend your heart, and not your garments"
+- [x] Jonah 4:2
+- Esther 4:14
+Why: Dr. Levy says it reverberates throughout the Old Testament.
+
+### exodus-17-21 · Stage 2
+Why does medieval European art show Moses with horns?
+Ref: Exodus 34:29–35
+- [x] Jerome's Vulgate misread the Hebrew word for "shining," which looks like the word for "horns"
+- Moses wore a ram's-horn crown
+- The calf's horns were placed on his head
+- It is a symbol of the Levites
+Why: His face shone after speaking with God. It doesn't mean horns.
+
+### exodus-17-22 · Stage 3 · rep
+How did Jonah use God's description of Himself from Exodus 34?
+Ref: Jonah 4:1–3
+- [x] He complained that God was gracious and merciful and relented from harm when Nineveh repented
+- He praised God for destroying Nineveh
+- He preached it to the sailors
+- He wrote it on the city walls
+Why: Jonah wanted his preaching to get the Ninevites zapped, not to bring them to repentance.
+
+### exodus-17-23 · Stage 3
+A student asked whether God always meant Levi to be the priestly tribe. What did Dr. Levy say?
+Ref: Genesis 49:5–7; Exodus 32:26–29
+- [x] He sees no earlier promise; they became the priestly tribe because of what happened here
+- Yes, it was promised to Levi at birth
+- Levi was never the priestly tribe
+- Moses made the choice without God
+Why: If anything, Genesis 49 suggests the opposite.
+
+### exodus-17-24 · Stage 3
+In Exodus 33:2, "My Angel" is capitalized. What does Dr. Levy say about that?
+Ref: Exodus 33:2
+- [x] Hebrew has no capital letters, so it's a translator's choice
+- [x] Here he doubts it's a divine being; it may be a created angel
+- It proves the angel was God the Father
+- It means the angel was Moses
+Why: In some places the angel speaks with God's authority and is taken to be the One who became Jesus Christ.
+
+### exodus-17-25 · Stage 3
+God had said to Moses, "your people." What did Moses answer, and what happened?
+Ref: Exodus 32:7; Exodus 33:13–17
+- [x] He reminded God "this nation is Your people," and God agreed His Presence would go with them
+- He agreed they were his own people and led them alone
+- He asked God to send only the angel
+- He asked to go back to Midian
+Why: "If Your Presence does not go with us, do not bring us up from here." Another answered prayer.
+
+### exodus-17-26 · Stage 3
+Which cave did Elijah go into at Horeb, according to the tradition Dr. Levy mentions?
+Ref: 1 Kings 19:9; Exodus 33:22
+- [x] "The cave," believed to be the cleft in the rock where God put Moses
+- The cave where David hid from Saul
+- The tomb of the patriarchs
+- The cave of the prophets Obadiah hid
+Why: The Hebrew says "the cave."
+
+### exodus-17-27 · Stage 4 · rep
+What does Dr. Levy draw from Joshua mistaking the noise for war?
+Ref: Exodus 32:17–18; Exodus 33:11
+- [x] Joshua was young and devoted but still lacked Moses' wisdom; time brings experience
+- [x] The older you get, the more you realize how much there is to learn
+- Joshua was never fit to lead
+- Young people should never speak up
+Why: Moses didn't rebuke him. Joshua stayed at the tent and learned.
+
+### exodus-17-28 · Stage 4
+What does Dr. Levy want us to remember if we're weighed down by a sin and think God will never forgive us?
+Ref: Exodus 34:6–7; Psalm 103:8
+- [x] God is merciful, especially through Jesus Christ
+- Some sins can never be forgiven, so give up
+- Keep it between you and God and don't pray about it
+- Wait a year before asking
+Why: Thinking God won't forgive can become a wedge between us and God.
+
+### exodus-17-29 · Stage 4
+What do Moses' prayers in Exodus 32–33 show about prayer?
+Ref: Exodus 32:14; Exodus 33:17
+- [x] Our prayers count for something; God can relent and change course
+- God never listens to intercession for others
+- Only prayers for oneself are heard
+- Prayer cannot change anything God has said
+Why: Moses' intercession is a reminder that, at times, God does change.
+
+## Class 18 · The covenant renewed, Moses' shining face and the offering, Exodus 34:8–37:29
+Length: 46:35
+
+### exodus-18-01 · Stage 1 · rep
+Which peoples did God say He was driving out before Israel?
+Ref: Exodus 34:11
+- [x] The Amorite and the Canaanite
+- [x] The Hittite and the Perizzite
+- [x] The Hivite and the Jebusite
+- The Egyptian and the Midianite
+Why: Archaeologists have found that these peoples were steeped in idolatry, which became Israel's number one challenge.
+
+### exodus-18-02 · Stage 1
+What were the Israelites to do with the Canaanites' places of worship?
+Ref: Exodus 34:13
+- [x] Destroy their altars, break their sacred pillars and cut down their wooden images
+- Turn them into altars to the LORD
+- Leave them alone as long as they didn't use them
+- Tax them
+Why: "For you shall worship no other god, for the LORD, whose name is Jealous, is a jealous God."
+
+### exodus-18-03 · Stage 1
+What was to be done with the firstborn of a donkey?
+Ref: Exodus 34:20
+- [x] Redeem it with a lamb, or else break its neck
+- Sacrifice it on the altar
+- Give it to the Levites
+- Set it free in the wilderness
+Why: A donkey wasn't sacrificed; the lamb is a clean animal. Firstborn sons were also redeemed.
+
+### exodus-18-04 · Stage 1
+What did Exodus 34:21 add to "Six days you shall work, but on the seventh day you shall rest"?
+Ref: Exodus 34:21
+- [x] In plowing time and in harvest you shall rest
+- Except in time of war
+- Except when traveling
+- Unless the Levites need help
+Why: Even in the busiest seasons, spring and fall.
+
+### exodus-18-05 · Stage 1
+Which feasts are named in Exodus 34:18–23?
+Ref: Exodus 34:18, 22–23
+- [x] The Feast of Unleavened Bread, in the month of Abib
+- [x] The Feast of Weeks, the firstfruits of wheat harvest
+- [x] The Feast of Ingathering at the year's end
+- The Feast of Purim
+Why: Three times in the year all the men were to appear before the LORD.
+
+### exodus-18-06 · Stage 1
+What did God promise about their land while they went up to the feasts?
+Ref: Exodus 34:24
+- [x] No man would covet their land while they appeared before the LORD three times a year
+- Their crops would double that year
+- Angels would plow it for them
+- They could skip the feasts if enemies came
+Why: Their land would be safe while they kept God's festivals.
+
+### exodus-18-07 · Stage 1
+During his second forty days on the mountain, what did Moses do without, and what was written on the tablets?
+Ref: Exodus 34:28
+- [x] He ate no bread and drank no water; the Ten Commandments were written on them
+- He ate only manna; the judgments were written on them
+- He slept the whole time; nothing was written
+- He drank only water; the names of the tribes were written
+Why: Literally "the ten words," the heart of the covenant. Dr. Levy thinks God gave Moses supernatural strength.
+
+### exodus-18-08 · Stage 1
+What happened when Moses came down from the mountain with the second tablets?
+Ref: Exodus 34:29–35
+- [x] The skin of his face shone, though he didn't know it
+- [x] Aaron and the people were afraid to come near him
+- [x] When he finished speaking to them, he put a veil on his face
+- He broke the second tablets too
+Why: He took the veil off when he went in before the LORD.
+
+### exodus-18-09 · Stage 1
+What does Exodus 35:3 forbid on the Sabbath?
+Ref: Exodus 35:3
+- [x] Kindling a fire throughout your dwellings
+- Eating a cooked meal
+- Lighting the lampstand
+- Walking outside the camp
+Why: Dr. Levy thinks this is probably in the context of building the tabernacle, when kindling a fire took a lot of work.
+
+### exodus-18-10 · Stage 1
+Who brought the offering for the tabernacle?
+Ref: Exodus 35:21–29
+- [x] Everyone whose heart was stirred and whose spirit was willing
+- [x] Both men and women, with earrings, nose rings, rings and necklaces of gold
+- [x] Women skilled at spinning brought yarn, and the rulers brought onyx stones
+- Only those Moses chose
+Why: A freewill offering. Dr. Levy calls it a high point.
+
+### exodus-18-11 · Stage 1
+What did the craftsmen tell Moses while the offering went on?
+Ref: Exodus 36:5–7
+- [x] The people were bringing much more than enough
+- They had run out of gold
+- They needed more time
+- Bezalel had fallen sick
+Why: Moses had it proclaimed that no one should bring any more. The material was "indeed too much."
+
+### exodus-18-12 · Stage 2
+What does "I make a covenant" literally say in Hebrew, according to Dr. Levy?
+Ref: Exodus 34:10
+- [x] "I cut a covenant"
+- "I sing a covenant"
+- "I build a covenant"
+- "I sow a covenant"
+Why: It has to do with cutting words into tablets, and some scholars connect it with circumcision.
+
+### exodus-18-13 · Stage 2
+What were the "wooden images" Israel was to cut down?
+Ref: Exodus 34:13
+- [x] Asherah poles, for the female consort of El, the chief Canaanite god
+- Statues of Moses
+- Totems of the twelve tribes
+- Boundary markers
+Why: Dr. Levy says Christmas trees and the maypole are vestiges of such pagan practices.
+
+### exodus-18-14 · Stage 2
+What does it mean that God's name is Jealous?
+Ref: Exodus 34:14
+- [x] God's name describes His character: He will tolerate no rival gods
+- God envies what people have
+- It is the true pronunciation of His name
+- It is how prayers should begin
+Why: The name is about character, not phonetics. We don't know for sure how YHWH was pronounced.
+
+### exodus-18-15 · Stage 2
+In what forms could a "covenant with the inhabitants of the land" come, according to Dr. Levy?
+Ref: Exodus 34:12, 15–16
+- [x] Peace treaties
+- [x] Marriage
+- [x] Trade
+- The tithe
+Why: Each could draw Israel into their idolatry. The Balaam events in Numbers show it happening.
+
+### exodus-18-16 · Stage 2
+In the 1990s, Exodus 34:28 was used to claim the Ten Commandments belong to the Old Covenant only. How does Dr. Levy answer?
+Ref: Exodus 34:28; Deuteronomy 4:13; Matthew 19:17; Romans 13:8–10
+- [x] They are the center of the Old Covenant, but they are quoted all through the New Testament
+- [x] Jesus told the rich young ruler, "If you want to enter into life, keep the commandments"
+- The claim is correct
+- They appear only in the Gospels
+Why: Most New Testament books refer to the Ten Commandments in some way.
+
+### exodus-18-17 · Stage 2
+Why does medieval European art show Moses with horns?
+Ref: Exodus 34:29–30
+- [x] The Hebrew word for "radiant" looks like the word for "horns," and Jerome's Latin Vulgate misread it
+- Moses wore a helmet with horns
+- He was mistaken for the golden calf
+- It symbolizes his strength
+Why: All modern translations, Catholic ones included, say his face shone.
+
+### exodus-18-18 · Stage 2 · rep
+How does Paul use the veil on Moses' face in 2 Corinthians 3?
+Ref: Exodus 34:33–35; 2 Corinthians 3:12–16
+- [x] As a picture of a veil on hearts when the Old Testament is read, which is taken away in Christ
+- As a command for women to wear veils
+- As proof Moses was ashamed
+- As a rule for the priests' clothing
+Why: "When one turns to the Lord, the veil is taken away." With Christ, we see Him clearly in the Old Testament.
+
+### exodus-18-19 · Stage 2
+Why did Moses show his shining face when he spoke to the people, in Dr. Levy's view?
+Ref: Exodus 34:29–35
+- [x] To show he had been very close to God
+- To frighten them into obedience
+- Because he had forgotten his veil
+- Because the priests told him to
+Why: His face became radiant from talking with God.
+
+### exodus-18-20 · Stage 2
+What irony does Dr. Levy point out in the gold jewelry the people gave?
+Ref: Exodus 32:2–4; Exodus 35:22
+- [x] The same kind of jewelry that made the golden calf now went to build the tabernacle
+- It was all fake gold
+- It was given back to Egypt
+- It was melted into a second calf
+Why: Now it served the place where God's presence would come down.
+
+### exodus-18-21 · Stage 2
+Besides skill, what else did God put in the hearts of Bezalel and Aholiab?
+Ref: Exodus 35:30–35
+- [x] The ability to teach
+- The gift of prophecy
+- The right to be priests
+- The power to work miracles
+Why: Dr. Levy sees natural talent plus a special endowment from God.
+
+### exodus-18-22 · Stage 2
+Did women go to the feasts, if Exodus 34:23 says "all your men"?
+Ref: Exodus 34:23; Deuteronomy 12:7
+- [x] Yes; Deuteronomy 12:7 says "you and your households" rejoiced before the LORD
+- No, they stayed home
+- Only widows went
+- Only on the Feast of Tabernacles
+Why: The men were responsible in that patriarchal arrangement, but the households went.
+
+### exodus-18-23 · Stage 3
+What does Dr. Levy say about personality and character, looking back on the golden calf?
+Ref: Exodus 32:21–24
+- [x] Some with sparkling personalities lack integrity, and some with strong character aren't showy
+- [x] Time has a way of sorting things out
+- Popular preachers always have the best character
+- Personality matters more than character
+Why: Aaron had the gift of the gab but not Moses' strong character.
+
+### exodus-18-24 · Stage 3
+How does Dr. Levy apply the craftsmen chosen for the tabernacle to the Church?
+Ref: Exodus 35:30–36:2
+- [x] People pitch in with what they're good at
+- [x] Admit it when someone else can do a job better
+- Everyone should try every job
+- Only ministers should serve
+Why: He once thought he might be a Church editor and is glad it never happened, because the man who does it is very skilled.
+
+### exodus-18-25 · Stage 3 · rep
+What does Dr. Levy say about how we spend the Sabbath?
+Ref: Exodus 35:2
+- [x] Be careful not to fill it with too much activity
+- [x] Use it to slow down and think about our calling and our relationship with God
+- Fill every hour with social events
+- Stay in bed all day
+Why: The seventh day is set aside as a day of rest; vacations aren't the issue.
+
+### exodus-18-26 · Stage 3
+Why don't we use images in worship, as Dr. Levy explains?
+Ref: Exodus 34:17; Exodus 20:4
+- [x] God is Spirit and is not represented by anything physical
+- Images are too expensive
+- Only the priests may make images
+- Images were only banned in the wilderness
+Why: Physical metaphors may be used, but we must never worship the physical thing.
+
+### exodus-18-27 · Stage 4 · rep
+Exodus 34:16 warns against taking Canaanite daughters for your sons. Rabbis asked whether a daughter could marry a Canaanite son. What does Dr. Levy say?
+Ref: Exodus 34:16
+- [x] The answer should be obvious: the same warning applies, because God is no respecter of persons
+- Yes, daughters were free to marry Canaanites
+- It applied only to the priests
+- It applied only until the land was conquered
+Why: Either way, marriage could lead God's people to their gods.
+
+### exodus-18-28 · Stage 4
+What does the people bringing "too much" for the tabernacle show us?
+Ref: Exodus 36:3–7
+- [x] When people give willingly and work together, things tend to go well
+- God needed more than they could give
+- Moses had asked for too little
+- The craftsmen kept the extra
+Why: Dr. Levy jokes that he doesn't expect the Church treasurer to announce that too much is being given any time soon.
+
+## Class 19 · The tabernacle finished and filled with God's glory, Exodus 38:1–40:38
+Length: 37:00
+
+### exodus-19-01 · Stage 1
+Who counted the inventory of the tabernacle?
+Ref: Exodus 38:21
+- [x] Ithamar, the son of Aaron
+- Eleazar, the son of Aaron
+- Joshua, the son of Nun
+- Hur, Moses' brother-in-law
+Why: It was for the service of the Levites. Ithamar was Aaron's fourth son.
+
+### exodus-19-02 · Stage 1
+How much gold was used in the tabernacle?
+Ref: Exodus 38:24
+- [x] Twenty-nine talents and 730 shekels
+- One hundred talents
+- Seven talents and 700 shekels
+- Seventy talents and 2,400 shekels
+Why: The silver came to 100 talents and 1,775 shekels; the bronze to 70 talents and 2,400 shekels.
+
+### exodus-19-03 · Stage 1 · rep
+Where did the silver for the tabernacle come from?
+Ref: Exodus 38:25–26
+- [x] A bekah, half a shekel, from each of 603,550 men twenty years old and above
+- The spoils of the Amalekites
+- A gift from Jethro
+- The sale of the golden calf
+Why: Numbers 1:46 gives the same count of men.
+
+### exodus-19-04 · Stage 1
+What was made from the hundred talents of silver?
+Ref: Exodus 38:27
+- [x] The sockets of the sanctuary and the veil, one talent per socket
+- The altar of incense
+- The lampstand
+- The high priest's crown
+Why: The rest of the silver made hooks and bands for the pillars.
+
+### exodus-19-05 · Stage 1
+What did Moses do after he looked over all the finished work?
+Ref: Exodus 39:43
+- [x] He blessed the people
+- He asked them to start again
+- He sent the craftsmen home
+- He offered a sin offering for their mistakes
+Why: They had done it just as the LORD had commanded.
+
+### exodus-19-06 · Stage 1
+When was the tabernacle set up?
+Ref: Exodus 40:2, 17
+- [x] On the first day of the first month of the second year
+- On the Day of Atonement
+- On the day they left Egypt
+- On the fiftieth day after the Passover
+Why: Not quite a year after they came out of Egypt on the fifteenth day of the first month.
+
+### exodus-19-07 · Stage 1
+Where did Moses place the furnishings?
+Ref: Exodus 40:20–26
+- [x] The Testimony in the ark, behind the veil
+- [x] The table on the north side and the lampstand on the south
+- [x] The gold altar of incense in front of the veil
+- The laver inside the Holy of Holies
+Why: The altar of burnt offering stood before the door, with the laver between it and the tabernacle.
+
+### exodus-19-08 · Stage 1
+Who washed at the laver, and what did they wash?
+Ref: Exodus 40:30–32
+- [x] Moses, Aaron and his sons washed their hands and their feet
+- All the people washed their whole bodies
+- Only the Levites washed their clothes
+- Only Aaron washed his face
+Why: Whenever they went into the tabernacle or came near the altar.
+
+### exodus-19-09 · Stage 1
+What happened when the work was finished?
+Ref: Exodus 40:34–35
+- [x] The cloud covered the tabernacle and the glory of the LORD filled it
+- [x] Moses was not able to enter the tabernacle
+- Fire consumed the whole tabernacle
+- The tablets glowed
+Why: The glory of the LORD filled the tabernacle.
+
+### exodus-19-10 · Stage 1
+How did the cloud guide Israel's journeys?
+Ref: Exodus 40:36–38
+- [x] When the cloud was taken up, they went onward
+- [x] If it wasn't taken up, they stayed until it was
+- [x] Cloud by day and fire by night were over the tabernacle in everyone's sight
+- Moses decided when to move and the cloud followed
+Why: It guided them all through the wilderness.
+
+### exodus-19-11 · Stage 2 · rep
+How much was the tabernacle's gold worth when the class was recorded, by Dr. Levy's count?
+Ref: Exodus 38:24
+- [x] About $94 million, at roughly $2,800 an ounce
+- About $94 thousand
+- About $9 billion
+- About $2,800 in all
+Why: A talent is 3,000 shekels, about 72 pounds, so 29 talents plus 730 shekels comes to about 34,128 ounces. "They really spoiled the Egyptians."
+
+### exodus-19-12 · Stage 2
+A viewer asked whether "the Testimony" in Exodus 27:21 includes the manna and the mercy seat. What did Dr. Levy say?
+Ref: Exodus 27:21; Exodus 40:20; Deuteronomy 4:45
+- [x] He understands it to mean the tablets of the law, not the manna or the mercy seat
+- Yes, it means everything in the ark
+- It means the whole tabernacle
+- It means the book of Exodus
+Why: He had never heard the broader view and asked for the source.
+
+### exodus-19-13 · Stage 2
+A viewer asked whether the "spirit of wisdom" given to the artisans was part of the Holy Spirit. What did Dr. Levy say?
+Ref: Exodus 28:3; 1 Corinthians 12
+- [x] In the Old Testament the Spirit was usually given for a task, sometimes temporarily, not to make people God's children
+- [x] It's like the gifts of 1 Corinthians 12 in that it built up God's people
+- [x] He's never heard of the Holy Spirit being "compartmentalized"
+- It's the same as receiving the Spirit at baptism
+Why: At Pentecost the Spirit made a body of people the children of God, which was very different.
+
+### exodus-19-14 · Stage 2
+How big was a span, the size of the square breastplate?
+Ref: Exodus 39:9
+- [x] About nine inches, almost 23 centimeters
+- About eighteen inches
+- About three inches
+- About three feet
+Why: It held twelve stones, one for each tribe, worn over the high priest's heart.
+
+### exodus-19-15 · Stage 2
+What does Dr. Levy infer was the purpose of the bells on the hem of the high priest's robe?
+Ref: Exodus 39:25–26; Exodus 28:35
+- [x] So he could be heard moving inside the Holy of Holies on the Day of Atonement
+- To call the people to worship
+- To scare away wild animals
+- To keep time for the singers
+Why: If the bells went silent, they might have to drag him out.
+
+### exodus-19-16 · Stage 2
+What does Dr. Levy say the tabernacle's furnishings picture?
+Ref: Exodus 38–40
+- [x] The altar of sacrifice, Christ's sacrifice for our sins
+- [x] The bronze laver, Jesus washing us clean of our sins
+- [x] The showbread and lampstand, the bread of life and the light of the world
+- The tent pegs, the twelve apostles
+Why: The incense is our prayers. It is all heavily typological.
+
+### exodus-19-17 · Stage 2
+What does Hebrews 3 say about Moses?
+Ref: Hebrews 3:1–5; Exodus 40:16
+- [x] He was faithful in all God's house as a servant
+- He was the High Priest of our confession
+- He never made a mistake
+- He was greater than Christ
+Why: Just as Moses did his work, Christ does His work on our behalf.
+
+### exodus-19-18 · Stage 3
+What did Moses' blessing on the finished work teach, according to Dr. Levy?
+Ref: Exodus 39:42–43
+- [x] When the Church does things properly, it results in a blessing from God
+- Moses blessed them only because they paid him
+- The work didn't need to be exact
+- Blessings come whether or not we obey
+Why: The materials and the faithfulness in service were all inspected.
+
+### exodus-19-19 · Stage 3
+What does Dr. Levy notice about Moses finishing the work of setting up the tabernacle?
+Ref: Exodus 40:16–33
+- [x] He must have been physically strong and healthy for such an enormous task
+- He did nothing himself; the Levites did it all
+- It took him forty years
+- He did it all in a single hour
+Why: "So Moses finished the work." No wonder Hebrews says he was faithful.
+
+### exodus-19-20 · Stage 3
+What does Dr. Levy point out about the timing of the tabernacle compared with the forty years in the wilderness?
+Ref: Exodus 40:17
+- [x] They started out well and made good progress, then got bogged down as time went by
+- They built it in the fortieth year
+- They never set it up until Canaan
+- They were in Egypt when it was built
+Why: It was set up within the first year.
+
+### exodus-19-21 · Stage 3 · rep
+If God is everywhere, what was special about His glory filling the tabernacle?
+Ref: Exodus 40:34–35; Exodus 33:18–19
+- [x] It was a special place where they could come to worship, as the temple was later
+- God was only present there and nowhere else
+- It meant they no longer needed to pray
+- It meant Moses was God
+Why: God is omnipresent. Moses had asked, "Please, show me Your glory."
+
+### exodus-19-22 · Stage 3
+What does Dr. Levy suggest a student could study about the breastplate?
+Ref: Exodus 39:10–14
+- [x] The symbolism of the twelve stones, one for each tribe
+- How to make a breastplate at home
+- Which tribe was the richest
+- The price of each stone today
+Why: A student asked; he believes the stones are mentioned in Revelation and carried forward in Judaism, though he couldn't name each one's meaning.
+
+### exodus-19-23 · Stage 4 · rep
+What does Dr. Levy find inspiring about the pillar of cloud and fire staying with Israel?
+Ref: Exodus 13:21–22; Exodus 40:38; Matthew 28:20; Philippians 1:6
+- [x] God doesn't drop His people halfway through the wilderness
+- [x] Christ promised, "I am with you always, even to the end of the age"
+- [x] He who began a good work in you will complete it
+- God left them once they reached Sinai
+Why: It isn't God's nature to leave a project unfinished.
+
+### exodus-19-24 · Stage 4
+What parallel does Dr. Levy draw from the pillar guiding Israel to the Promised Land?
+Ref: Exodus 40:36–38
+- [x] Jesus Christ, through the Holy Spirit, guides us to our Promised Land, the Kingdom of God
+- We should wait for a cloud before making decisions
+- Christians should live in tents
+- The Church must return to the Sinai desert
+Why: Lots of parallels run all the way through Exodus.
+
+### exodus-19-25 · Stage 4
+How does Dr. Levy apply Bezalel and Aholiab's work in Exodus 38?
+Ref: Exodus 38:22–23
+- [x] Do what you're good at for God and His Church, and leave a task to someone better at it
+- Everyone must learn engraving
+- Only people from Judah and Dan can serve
+- Skills don't matter to God
+Why: Our God is a consuming fire, and He wants the best.
