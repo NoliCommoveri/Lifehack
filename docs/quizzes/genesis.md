@@ -3086,6 +3086,24 @@ Ref: Genesis 30:37–43; 31:9
 - He bought them with Rachel's dowry
 Why: Jacob said, "God has taken away the livestock of your father and given them to me."
 
+### genesis-12-27 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which modern peoples does he believe descend from Joseph?
+Ref: Genesis 30:24
+- [x] The English-speaking nations, such as the United States, Britain, Canada and Australia
+- The peoples of China
+- The nations of South America
+- The peoples of the Middle East
+Why: Dr. Levy points to the Church's booklet "The United States, Britain and the Commonwealth in Prophecy."
+
+### genesis-12-28 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which modern nation does he associate with Reuben, Jacob's firstborn?
+Ref: Genesis 29:32
+- [x] France
+- Germany
+- Spain
+- Italy
+Why: He says more on the tribes' modern identities when he reaches Genesis 49.
+
 ## Class 13 · Jacob leaves Laban, wrestles with God and meets Esau, Genesis 31–33
 Length: 1:03:07
 
@@ -4544,6 +4562,24 @@ Ref: Genesis 48:22; 1 Chronicles 5:1–2
 - Ephraim and Manasseh are never named
 Why: Joseph became the birthright tribe.
 
+### genesis-18-27 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which modern peoples does he believe descend from Manasseh and Ephraim?
+Ref: Genesis 48:19
+- [x] Manasseh, the United States; Ephraim, the British peoples and the Commonwealth
+- Manasseh, Egypt; Ephraim, Israel today
+- Manasseh, France; Ephraim, Germany
+- Both, the Jewish people
+Why: This is the Church's teaching, set out in its booklet on the United States and Britain in prophecy.
+
+### genesis-18-28 · Stage 4
+Dr. Levy's belief, not a statement in the Bible: why does he think Ephraim was "greater" even though the United States became richer and stronger militarily?
+Ref: Genesis 48:19
+- [x] The British built a vast empire over many nations, while the United States never sought one
+- Britain was always richer than the United States
+- Ephraim was the firstborn
+- The United States lost its blessing
+Why: "His descendants shall become a multitude of nations." He quotes Colin Powell: "We have never been imperialists."
+
 ## Class 19 · Jacob blesses his sons, the deaths of Jacob and Joseph, Genesis 49–50
 Length: 43:39
 
@@ -4780,3 +4816,39 @@ Ref: Genesis 48:10; 49:28
 - Deceived as Isaac had been
 - Unable to speak
 Why: He blessed each son "according to his own blessing."
+
+### genesis-19-27 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which modern nation does he link with Zebulun, who "shall dwell by the haven of the sea"?
+Ref: Genesis 49:13
+- [x] The Netherlands
+- Greece
+- Japan
+- Portugal
+Why: Much of the Netherlands is land reclaimed from the sea, and its ships built the Dutch empire.
+
+### genesis-19-28 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which modern nation does he link with Issachar, "a strong donkey lying down between two burdens"?
+Ref: Genesis 49:14–15
+- [x] Finland
+- Poland
+- Austria
+- Hungary
+Why: Finland sits next to Russia and has struggled to keep its independence.
+
+### genesis-19-29 · Stage 3
+Dr. Levy's belief, not a statement in the Bible: which nation does he personally think fits Dan best, while saying he isn't setting Church doctrine?
+Ref: Genesis 49:16–17
+- [x] Ireland
+- Switzerland
+- Sweden
+- Belgium
+Why: He mentions Denmark has also been suggested. He links Dan's absence from Revelation 7 with idolatry.
+
+### genesis-19-30 · Stage 4
+Dr. Levy's belief: what does he say the teaching about Israel's modern descendants is for?
+Ref: Genesis 49:1
+- [x] A key to understanding Bible prophecy, never a claim of racial superiority
+- Proof that some races are better than others
+- A way to decide who can join the Church
+- A history lesson with no bearing on prophecy
+Why: The Spanish edition of the booklet was titled "The Master Key of Prophecy."
