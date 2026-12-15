@@ -3015,3 +3015,231 @@ Ref: Jeremiah 38:17–23
 - Jeremiah had changed his message
 - God wanted the city burned no matter what
 Why: Zedekiah was too afraid. He even asked Jeremiah to keep their talk secret from the princes.
+
+## Class 13 · The fall of Jerusalem, Gedaliah murdered, and mayhem, Jeremiah 39–41
+Length: 1:02:37
+
+### jeremiah-13-01 · Stage 1 · rep
+What happened to Zedekiah after he fled Jerusalem by night?
+Ref: Jeremiah 39:4–7
+- [x] He was caught in the plains of Jericho, saw his sons killed at Riblah, was blinded and taken to Babylon in bronze fetters
+- He escaped to Egypt
+- He was made governor of Judah
+- He died fighting at the gate
+Why: To the last he was concerned about himself. He lived out his days in Babylon, and we hear no more of him.
+
+### jeremiah-13-02 · Stage 1
+About how long did Babylon's final siege of Jerusalem last?
+Ref: Jeremiah 39:1–2
+- [x] About a year and a half
+- Seven days
+- Seventy years
+- Ten years
+Why: It began in Zedekiah's ninth year, tenth month. The city was broken into in his eleventh year, fourth month, ninth day: summer 586 B.C.
+
+### jeremiah-13-03 · Stage 1
+How did the Babylonians treat Jeremiah when the city fell?
+Ref: Jeremiah 39:11–14
+- [x] Nebuchadnezzar ordered him looked after and not harmed, and he was handed to Gedaliah to take home
+- They threw him into a dungeon
+- They took him to Babylon in chains to stand trial
+- They ignored him
+Why: The irony: the enemy treated him far better than his own people did. "A prophet is not without honor except in his own country."
+
+### jeremiah-13-04 · Stage 1
+What did God promise Ebed-Melech the Ethiopian?
+Ref: Jeremiah 39:15–18
+- [x] He would be delivered and not fall by the sword, "because you have put your trust in Me"
+- He would become king
+- He would be taken to Babylon in honor
+- He would die with Zedekiah
+Why: He was afraid of the Babylonians, yet did what was right. God rewards His servants.
+
+### jeremiah-13-05 · Stage 1
+Whom did the king of Babylon make governor over those left in Judah?
+Ref: Jeremiah 40:5–7
+- [x] Gedaliah son of Ahikam, son of Shaphan
+- Ishmael son of Nethaniah
+- Johanan son of Kareah
+- Baruch son of Neriah
+Why: His name means "God is great." He ruled from Mizpah, not Jerusalem.
+
+### jeremiah-13-06 · Stage 1 · rep
+Who murdered Gedaliah, and how?
+Ref: Jeremiah 41:1–3; handout, Chaotic Fall of Judah
+- [x] Ishmael son of Nethaniah, of the royal family, who struck him down while they ate bread together at Mizpah
+- Johanan son of Kareah, in battle
+- Nebuzaradan, at Ramah
+- Baalis king of Ammon, in person
+Why: Eating together implied a truce. Ishmael also killed the Jews and Babylonian soldiers with Gedaliah.
+
+### jeremiah-13-07 · Stage 1
+Who warned Gedaliah of the plot, and how did Gedaliah respond?
+Ref: Jeremiah 40:13–16
+- [x] Johanan son of Kareah; Gedaliah didn't believe him and forbade him to kill Ishmael
+- Jeremiah; Gedaliah fled
+- Baruch; Gedaliah arrested Ishmael
+- No one warned him
+Why: Johanan offered to kill Ishmael secretly. Dr. Levy notes righteous people can be a bit naive.
+
+### jeremiah-13-08 · Stage 1
+What did Nebuzaradan, captain of Babylon's guard, offer Jeremiah at Ramah?
+Ref: Jeremiah 40:1–5
+- [x] Freedom from his chains, and the choice to come to Babylon under his care or stay in the land
+- A place in Nebuchadnezzar's court only
+- Death or exile
+- Command of the army
+Why: He nudged Jeremiah toward Gedaliah, and gave him food and a gift.
+
+### jeremiah-13-09 · Stage 2
+What did Nebuzaradan say to Jeremiah about why Jerusalem fell?
+Ref: Jeremiah 40:2–3
+- [x] The LORD your God pronounced this doom and brought it, because you sinned against Him and didn't obey His voice
+- Babylon's gods were stronger
+- It was bad luck
+- Zedekiah's army was too small
+Why: A Babylonian even used God's covenant name, the LORD.
+
+### jeremiah-13-10 · Stage 2
+Whom did Nebuzaradan leave in the land of Judah?
+Ref: Jeremiah 39:10
+- [x] The poor people who had nothing, and he gave them vineyards and fields
+- The princes and priests
+- The craftsmen and smiths
+- Zedekiah's sons
+Why: Dr. Levy guesses perhaps a few hundred. Gedaliah became governor over them.
+
+### jeremiah-13-11 · Stage 2
+What advice did Gedaliah give the people left in the land?
+Ref: Jeremiah 40:9–10
+- [x] Don't be afraid to serve the Chaldeans; dwell in the land, gather wine, summer fruit and oil, and live in your cities
+- Rebel against Babylon
+- Flee to Egypt
+- Rebuild the walls at once
+Why: The same advice Jeremiah gave. For a moment, refugees came back from Moab, Ammon and Edom and things looked better.
+
+### jeremiah-13-12 · Stage 2
+Which king sent Ishmael to murder Gedaliah?
+Ref: Jeremiah 40:14; 27:3; handout, Chaotic Fall of Judah
+- [x] Baalis king of the Ammonites
+- Pharaoh Hophra
+- Nebuchadnezzar
+- The king of Edom
+Why: Ammon had been part of the anti-Babylonian alliance. Ishmael fled back there afterward.
+
+### jeremiah-13-13 · Stage 2
+What did Ishmael do to the eighty mourning pilgrims from Shechem, Shiloh and Samaria?
+Ref: Jeremiah 41:4–9
+- [x] Came out weeping, lured them into Mizpah, killed them and threw them into Asa's pit, sparing ten who offered hidden food stores
+- Welcomed them to Gedaliah
+- Sent them on to Jerusalem
+- Took them to Egypt
+Why: He was brutal, wily and driven by money. Asa had made that pit for fear of Baasha king of Israel.
+
+### jeremiah-13-14 · Stage 2
+How did Johanan son of Kareah respond to Ishmael's murders?
+Ref: Jeremiah 41:11–15; handout, Chaotic Fall of Judah
+- [x] He went after Ishmael and caught up with him at the great pool in Gibeon; the captives came back to him, but Ishmael escaped to Ammon with eight men
+- He joined Ishmael
+- He fled to Babylon
+- He did nothing
+Why: A counter-coup. Ishmael started with ten men and lost only two.
+
+### jeremiah-13-15 · Stage 3
+Ezekiel said Zedekiah would be brought to Babylon "yet he shall not see it." Jeremiah said he'd go to Babylon. How were both true?
+Ref: Ezekiel 12:12–13; Jeremiah 39:7; Josephus, Antiquities 10.7.2
+- [x] He was blinded at Riblah, then taken to Babylon, where he died without seeing it
+- Only Jeremiah was right
+- Only Ezekiel was right
+- He never went to Babylon
+Why: Josephus says Zedekiah used the seeming disagreement as an excuse to believe neither prophet.
+
+### jeremiah-13-16 · Stage 3
+The Babylonian princes sat in the Middle Gate of Jerusalem. Which early prophecy did that fulfill?
+Ref: Jeremiah 39:3; 1:15
+- [x] God's word at Jeremiah's call: the families of the north would come and set their thrones at the gates of Jerusalem
+- The two baskets of figs
+- The broken flask
+- The seventy years
+Why: Their names have no "-iah." One, Samgar-Nebo, is named after the Babylonian god Nebo.
+
+### jeremiah-13-17 · Stage 3
+Ishmael carried off "the king's daughters." Why does Dr. Levy think these mentions matter?
+Ref: Jeremiah 41:10; 43:6
+- [x] Zedekiah's sons were killed, so the mentions seem too deliberate to be there for no reason; he believes David's line continued through the daughters
+- They prove Zedekiah had no children
+- They show Ishmael married them
+- They're there by accident
+Why: He admits it's a leap that goes beyond the Bible into history, and the Church has written on it.
+
+### jeremiah-13-18 · Stage 3
+The eighty pilgrims came with shaved beards, torn clothes and cuts on their bodies. What was wrong with the cuts?
+Ref: Jeremiah 41:5; Deuteronomy 14:1
+- [x] Cutting yourself for the dead was a pagan practice God's law forbade
+- Nothing; it was required
+- Only priests could do it
+- It was forbidden only on the Sabbath
+Why: They brought offerings and incense, not animals: the temple and altar were gone.
+
+### jeremiah-13-19 · Stage 3
+What do religious Jews still keep in the seventh month in memory of these events?
+Ref: Jeremiah 41:1–2
+- [x] The Fast of Gedaliah
+- The Feast of Purim
+- Hanukkah
+- The Day of Atonement
+Why: It isn't a fast day for the Church. It marks his assassination.
+
+### jeremiah-13-20 · Stage 3
+After winning back the captives, where did Johanan's group stop, and why?
+Ref: Jeremiah 41:16–18
+- [x] At Chimham near Bethlehem, on their way to Egypt, because they feared Babylon would punish them for Gedaliah's murder
+- At Jerusalem, to rebuild
+- At Anathoth, to buy fields
+- At Ramah, to surrender
+Why: Johanan was a nationalist, but nothing like Gedaliah spiritually. Dr. Levy doubts he knew himself whether he was for Babylon or against it.
+
+### jeremiah-13-21 · Stage 4 · rep
+How did Jeremiah answer when the princes demanded to know what he and Zedekiah had talked about?
+Ref: Jeremiah 38:24–27; 37:20
+- [x] He told them what the king told him to say, his request not to go back to Jonathan's house; he withheld the rest but didn't lie
+- He told them everything
+- He lied about the whole meeting
+- He refused to speak at all
+Why: He had made that request. We don't read that he promised to tell them everything.
+
+### jeremiah-13-22 · Stage 4
+What lesson for leaders, and heads of families, does Dr. Levy draw from Zedekiah?
+Ref: Jeremiah 38:19–20; 39:4
+- [x] Sometimes the right decision is unpopular and goes against your advisers, and you must make it anyway
+- Always follow the majority of your advisers
+- Avoid making decisions
+- Put your own safety first
+Why: He listened to Jeremiah and respected him, but wouldn't do what he advised.
+
+### jeremiah-13-23 · Stage 4
+Jeremiah was in prison twice: in Jonathan's house (37:15) and later in the court of the prison (38:28). Does Dr. Levy see these as one event or two?
+Ref: Jeremiah 37:15–21; 38:6–13, 26–28
+- [x] Two separate imprisonments, with the miry dungeon and Ebed-Melech's rescue in between
+- One and the same event
+- Neither happened
+- Both were in Egypt
+Why: These chapters seem to be in order, even though the book as a whole isn't strictly chronological.
+
+### jeremiah-13-24 · Stage 4
+Who is "Jeconiah" in the genealogy of Jesus in Matthew 1?
+Ref: Matthew 1:11–12; Jeremiah 22:24
+- [x] The same king as Jehoiachin and Coniah, carried away in 597 B.C.
+- A son of Zedekiah
+- A prophet in Babylon
+- Josiah's father
+Why: He was the second-to-last king of Judah. He has three names.
+
+### jeremiah-13-25 · Stage 4
+What does Ebed-Melech's story teach about courage?
+Ref: Jeremiah 38:7–10; 39:17–18
+- [x] Courage isn't having no fear: he was afraid, yet he trusted God and did what was right
+- Only people who feel no fear are brave
+- Foreigners can't serve God
+- God rewards only Israelites
+Why: God looked down and saw his act of faith. "Your life shall be as a prize to you."
