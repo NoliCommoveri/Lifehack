@@ -767,7 +767,7 @@ Ref: Genesis 4:1
 - The Hebrew word for "brother"
 Why: She said, "I have acquired a man from the LORD."
 
-### genesis-4-02 · Stage 1
+### genesis-4-02 · Stage 1 · rep
 "Adam knew Eve his wife." The Hebrew word yada, "knew," is used again of God and Abraham. What does it mean?
 Ref: Genesis 4:1; 18:19; Jeremiah 31:34
 - [x] A deep, intimate acquaintance
