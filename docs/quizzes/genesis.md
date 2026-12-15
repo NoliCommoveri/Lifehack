@@ -1027,3 +1027,258 @@ Ref: Genesis 6:8–9; Luke 12:32
 - Everyone in Noah's day was righteous
 - Grace means Noah didn't need to obey
 Why: Like a golden thread through the Bible, there's a small group who follow God: "Fear not, little flock."
+
+## Class 5 · The Flood and Noah's covenant, Genesis 7–9
+Length: 1:06:22
+
+### genesis-5-01 · Stage 1
+"Take with you seven each of every clean animal." How many of each clean animal does Dr. Levy think went into the ark?
+Ref: Genesis 7:2–3
+- [x] Fourteen: seven pairs
+- Seven
+- Two
+- Forty
+Why: The Hebrew is literally "seven seven." They went in two by two, and the animals had to reproduce, so an even number makes sense. The unclean went in by twos.
+
+### genesis-5-02 · Stage 1
+"Forty days and forty nights." What does the number forty stand for in the Bible?
+Ref: Genesis 7:4, 12
+- [x] Judgment, trial and testing
+- Completion
+- Rest
+- Harvest
+Why: Seven is the number of completion, God's number: the Sabbath, and the sabbatical and jubilee years.
+
+### genesis-5-03 · Stage 1
+How many people went into the ark?
+Ref: Genesis 7:7, 13
+- [x] Eight
+- Six
+- Ten
+- Twelve
+Why: Noah, his wife, his three sons Shem, Ham and Japheth, and their three wives. The Bible repeats it so there's no doubt.
+
+### genesis-5-04 · Stage 1 · rep
+How many times did Noah send out a bird from the ark?
+Ref: Genesis 8:6–12
+- [x] Four
+- Two
+- Three
+- Seven
+Why: The raven once and the dove three times. Students in class usually get it wrong.
+
+### genesis-5-05 · Stage 1
+What did the dove bring back the second time it was sent out?
+Ref: Genesis 8:11
+- [x] A freshly plucked olive leaf
+- A twig of cedar
+- Nothing
+- A grape leaf
+Why: The first time she found no resting place, and Noah gently drew her back in. The third time she didn't return.
+
+### genesis-5-06 · Stage 1
+Where did the ark come to rest?
+Ref: Genesis 8:4
+- [x] On the mountains of Ararat
+- On Mount Sinai
+- On Mount Zion
+- In the land of Nod
+Why: It rested on the seventeenth day of the seventh month. Some place Ararat in the region of modern Turkey.
+
+### genesis-5-07 · Stage 1
+What was the sign of God's covenant with Noah?
+Ref: Genesis 9:12–13
+- [x] The rainbow in the cloud
+- An altar of stones
+- Circumcision
+- The olive leaf
+Why: God very likely set the properties of air, water and light so we'd see rainbows. "Richard Of York Gave Battle In Vain" gives the colors.
+
+### genesis-5-08 · Stage 1
+How long did Noah live?
+Ref: Genesis 9:28–29
+- [x] 950 years
+- 969 years
+- 600 years
+- 120 years
+Why: He was 600 when the Flood came and lived 350 years after it, not quite as long as Methuselah.
+
+### genesis-5-09 · Stage 2 · rep
+Is the law of clean and unclean animals only ceremonial?
+Ref: Genesis 7:2; Leviticus 11; Deuteronomy 14
+- [x] No; it's ceremonial and also a God-given health law, and it was known long before Sinai
+- Yes; it ended with the Old Covenant
+- Yes; it only applied to sacrifices
+- No; it began with Moses
+Why: Romans 14 and 1 Timothy 4 don't abolish it. Noah knew it before Abraham was born, and it continues today.
+
+### genesis-5-10 · Stage 2
+"Then God remembered Noah." What does that mean?
+Ref: Genesis 8:1
+- [x] God became involved with Noah again and acted for him
+- God had forgotten him until then
+- Noah reminded God with a prayer
+- God wrote Noah's name in a book
+Why: It's like "God visited" someone. He hadn't abandoned Noah; He made a wind pass over the earth, and the waters went down.
+
+### genesis-5-11 · Stage 2
+"Every moving thing that lives shall be food for you." Does this let us eat anything?
+Ref: Genesis 9:3; 7:2
+- [x] No; the clean and unclean distinction was already known, and we must read it in context
+- Yes; every animal became clean after the Flood
+- Yes, but only for Noah's family
+- No; meat was still forbidden
+Why: Some plants are poisonous too. Reading it as "eat anything," snakes and crocodiles included, becomes ridiculous.
+
+### genesis-5-12 · Stage 2
+"The waters prevailed fifteen cubits upward, and the mountains were covered." What does that mean?
+Ref: Genesis 7:19–20
+- [x] About 22 feet above the highest peaks
+- Only 22 feet above sea level
+- The water was 15 miles deep
+- Only the hills near Eden were covered
+Why: Dr. Levy has flown over the Andes, where a plane climbs for over an hour to clear the peaks. Water is heavy and powerful.
+
+### genesis-5-13 · Stage 2
+What kind of covenant did God make with Noah?
+Ref: Genesis 9:8–11
+- [x] A suzerain covenant, a royal grant from the great King
+- A parity covenant between equals
+- A trade treaty
+- A covenant Noah wrote himself
+Why: A parity covenant is between equals, like Abraham and Abimelech, often a peace treaty. When God makes a covenant, He is the great King.
+
+### genesis-5-14 · Stage 2
+Why does Noah's covenant have so few stipulations, compared with Sinai?
+Ref: Genesis 6:9; 9:11
+- [x] Noah was a known, godly, law-keeping man; he was simply to keep on serving God
+- God had no laws yet
+- Noah refused to agree to more
+- The laws were lost in the Flood
+Why: God promised never again to destroy all flesh by a flood. Noah's part was to keep doing what he already did.
+
+### genesis-5-15 · Stage 2
+"Noah… knew what his younger son had done to him." Who was the younger son?
+Ref: Genesis 9:24–25; 10:6
+- [x] Canaan, Ham's youngest son
+- Ham
+- Japheth
+- Shem
+Why: The sons are probably in birth order: Shem, Ham, Japheth. Canaan was the last of Ham's four sons, so the curse fell on him.
+
+### genesis-5-16 · Stage 2
+A student asked why God destroyed the animals too. Which way does Dr. Levy lean?
+Ref: Genesis 6:7; Isaiah 11:6
+- [x] The animal world had likely become ferocious and degenerate, perhaps used in man's violence
+- The animals had sinned against God on purpose
+- God wanted to replace them with new kinds
+- He says the animals weren't affected
+Why: It's an open question. He reads Isaiah 11 literally: God will change the animals' nature in the Millennium.
+
+### genesis-5-17 · Stage 3 · rep
+Where does the Bible forbid eating blood?
+Ref: Genesis 9:4; Leviticus 17:10–14; Acts 15:20, 29
+- [x] To Noah after the Flood
+- [x] In the law given to Israel
+- [x] In the letter from Jerusalem to Gentile Christians
+- Only to the priests in the temple
+Why: "The life of the flesh is in the blood." The ban came before Sinai and carried on after the Old Covenant.
+
+### genesis-5-18 · Stage 3
+Acts 15 tells Gentile Christians to avoid idols, sexual immorality, things strangled and blood. Why those four?
+Ref: Acts 15:20, 29; Leviticus 17–18
+- [x] They were prominent in pagan religions, and Leviticus 17–18 stresses them
+- They were the only laws left for Gentiles
+- They replaced the Ten Commandments
+- They were Jewish customs only
+Why: Gentiles still couldn't take God's name in vain, steal or break the Sabbath. Corinth shows how common sexual immorality was.
+
+### genesis-5-19 · Stage 3
+After the Flood, Noah built an altar and offered clean animals. What does that show?
+Ref: Genesis 8:20–21
+- [x] Sacrifices were offered long before Sinai, and Noah knew what was acceptable to God
+- The sacrificial system started with Noah
+- Unclean animals could be offered too
+- Noah was a priest of Israel
+Why: Abraham also built altars. There was no nation or central sanctuary yet, but they knew what God accepted.
+
+### genesis-5-20 · Stage 3
+"Whoever sheds man's blood… for in the image of God He made man." What does Dr. Levy draw from this?
+Ref: Genesis 9:6; 1:27
+- [x] Human life is sacred, because people are made in God's image (tselem)
+- Animals are made in God's image too
+- People can avenge their own family
+- It only applied before the law
+Why: Even people who don't know God can make moral choices and do good, a sign of a God-level potential.
+
+### genesis-5-21 · Stage 3
+The curse on Canaan was servitude. What scriptures show slavery isn't God's ideal?
+Ref: Genesis 9:25; Deuteronomy 23:15–16; Philemon; Jeremiah 34:8–17
+- [x] An escaped slave was not to be handed back to his master
+- [x] Paul's letter to Philemon about a runaway slave
+- [x] God's anger when Zedekiah freed the slaves and then took them back
+- The curse on Canaan made slavery God's will
+Why: People have misused this curse to defend slavery. Zedekiah made a right decision, then went back on it.
+
+### genesis-5-22 · Stage 3
+"Be fruitful and multiply, and fill the earth." Where did God say this before?
+Ref: Genesis 9:1; 1:28
+- [x] To Adam and Eve at creation
+- To Abraham at Haran
+- To Moses at Sinai
+- To Cain in the land of Nod
+Why: The Flood was a new start. It shows that sin is serious business.
+
+### genesis-5-23 · Stage 4 · rep
+Why does the Church ask for conscientious objector status and stay out of this world's wars?
+Ref: Genesis 9:5–6; Romans 12:19; Revelation 13:10
+- [x] Human life is God's sacred creation
+- [x] "Vengeance is Mine, I will repay," says the Lord
+- [x] Christ's Kingdom is not of this world
+- Because God's people are cowards
+Why: It isn't cowardice but principle. We can be grateful for the Allied victory and the freedoms we have, and still not make this world's conflicts our battle.
+
+### genesis-5-24 · Stage 4
+Noah planted a vineyard, drank wine and was drunk. What lesson does Dr. Levy draw?
+Ref: Genesis 9:20–21; John 2
+- [x] Drinking isn't sin, but abusing alcohol can lead to sexual sin
+- All alcohol is forbidden
+- Farming is dangerous
+- Noah lost God's favor forever
+Why: Christ's first public miracle was turning water into wine. Knowing it isn't sin mustn't lead us to abuse a gift of God.
+
+### genesis-5-25 · Stage 4
+Ham "saw the nakedness of his father." What does Dr. Levy think this phrase hints at?
+Ref: Genesis 9:22–24; Leviticus 18; 20
+- [x] Something more shameful than seeing him unclothed, as the phrase means in Leviticus
+- Only an accident with no wrong done
+- That Noah was ill
+- That Ham was praying
+Why: In Leviticus, "uncover the nakedness" means a forbidden sexual act. Shem and Japheth walked backward to cover their father.
+
+### genesis-5-26 · Stage 4
+After the Flood, what did God promise, though "the imagination of man's heart is evil from his youth"?
+Ref: Genesis 8:21–22
+- [x] Never again to destroy every living thing by a flood
+- [x] Seedtime and harvest, cold and heat, day and night will not cease
+- That people would never sin again
+- That there would be no more rain
+Why: No matter how bad it gets, God will not repeat this.
+
+### genesis-5-27 · Stage 4
+"I have seen that you are righteous before Me in this generation." What example does Noah set?
+Ref: Genesis 7:1; 6:9
+- [x] Doing what's right while his whole generation rebelled: swimming against the tide
+- Following what everyone around him did
+- Keeping his faith a secret
+- Waiting for others to change first
+Why: Noah was a very early example of the saints of God. Dr. Levy sees fruitful parallels between the ark and the Church.
+
+### genesis-5-28 · Stage 4
+Who is the rainbow a promise to?
+Ref: Genesis 9:15–17
+- [x] All humanity and every living creature, since we are all Noah's offspring
+- Only Noah
+- Only the nation of Israel
+- Only the Church
+Why: "I will look on it to remember the everlasting covenant." The Bible repeats it again and again to make it crystal clear.
