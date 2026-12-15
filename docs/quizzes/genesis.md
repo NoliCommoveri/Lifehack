@@ -2065,3 +2065,276 @@ Ref: Genesis 16:9–13
 - He sided with Hagar against Sarai
 - He wanted Hagar to stay in the wilderness
 Why: She was amazed: "Have I also here seen Him who sees me?"
+
+## Class 9 · Sodom destroyed, Abimelech, Isaac born, Ishmael sent away, Genesis 19–21
+Length: 1:09:28
+
+### genesis-9-01 · Stage 1
+Where was Lot when the two angels came to Sodom?
+Ref: Genesis 19:1
+- [x] Sitting in the gate of Sodom
+- In his field
+- On the road to Zoar
+- In a cave in the mountains
+Why: He rose, bowed and insisted strongly that they stay with him, in true Middle Eastern hospitality.
+
+### genesis-9-02 · Stage 1
+What did Lot bake for the angels?
+Ref: Genesis 19:3
+- [x] Unleavened bread
+- Cakes of fine meal
+- Bread with leaven
+- Lentil stew
+Why: It may have just been quicker, or it may hint at the Days of Unleavened Bread. Either way, the picture fits: coming out of sin.
+
+### genesis-9-03 · Stage 1
+What happened to the men of Sodom who pressed against Lot's door?
+Ref: Genesis 19:10–11
+- [x] They were struck with blindness and wore themselves out trying to find the door
+- They ran away in fear
+- Fire fell on them at once
+- They became pillars of salt
+Why: The angels pulled Lot back inside and shut the door.
+
+### genesis-9-04 · Stage 1
+How did Lot's sons-in-law react when he warned them to get out?
+Ref: Genesis 19:14
+- [x] They thought he was joking
+- They ran to the mountains
+- They warned the city
+- They went to Abraham
+Why: They scoffed, like people at the end of the age who think the prophetic message is nonsense.
+
+### genesis-9-05 · Stage 1 · rep
+What happened to Lot's wife?
+Ref: Genesis 19:17, 26; Luke 17:32
+- [x] She looked back and became a pillar of salt
+- She stayed behind in Sodom
+- She went ahead to Zoar
+- She was taken captive
+Why: They'd been told, "Do not look behind you." Jesus said, "Remember Lot's wife."
+
+### genesis-9-06 · Stage 1
+Which two nations came from Lot's daughters?
+Ref: Genesis 19:36–38
+- [x] Moab and Ammon
+- Edom and Midian
+- Philistia and Egypt
+- Assyria and Babylon
+Why: The firstborn's son was Moab; the younger's was Ben-Ammi, "son of my people." The Prophets have many prophecies against both.
+
+### genesis-9-07 · Stage 1
+What does Beersheba mean, and why was it named that?
+Ref: Genesis 21:28–31
+- [x] "Well of the seven" or "well of the oath," where Abraham and Abimelech swore a covenant
+- "Well of Hagar," where she found water
+- "House of God," where Abraham built an altar
+- "Little town," where Lot fled
+Why: Seven ewe lambs were the witness that Abraham had dug the well. The city is still there in Israel today.
+
+### genesis-9-08 · Stage 1
+What did Abraham plant at Beersheba?
+Ref: Genesis 21:33
+- [x] A tamarisk tree, and he called on the name of the LORD, the Everlasting God
+- A vineyard
+- An oak grove for worship
+- A field of barley
+Why: Owlam, "everlasting," is a very frequent word in the Hebrew Scriptures.
+
+### genesis-9-09 · Stage 1
+When was Isaac circumcised?
+Ref: Genesis 21:4; 17:12
+- [x] On the eighth day, as God commanded
+- At thirteen, like Ishmael
+- At his weaning feast
+- At his wedding
+Why: Abraham was 100 when Isaac was born. "God has made me laugh," Sarah said.
+
+### genesis-9-10 · Stage 2 · rep
+Lot offered his two daughters to the mob. What does Dr. Levy say this shows?
+Ref: Genesis 19:7–8
+- [x] Not that it was right, but how highly that culture placed protecting guests
+- That Lot was right to do it
+- That his daughters had already left
+- That the mob was harmless
+Why: Hospitality meant food, foot washing and protection. Dr. Levy calls it a very hard read.
+
+### genesis-9-11 · Stage 2
+"While he lingered…" Why might Lot have lingered in Sodom?
+Ref: Genesis 19:16
+- [x] Family still in the city
+- [x] An attachment to a city that had made him prosperous
+- He was waiting for the fire to stop
+- The angels told him to wait
+Why: The angels took him and his family by the hand, "the LORD being merciful to him."
+
+### genesis-9-12 · Stage 2
+Abraham said, "Surely the fear of God is not in this place." What belief of the time does this reflect?
+Ref: Genesis 20:11; Numbers 22–24
+- [x] That gods were local, ruling only their own place
+- That there was only one God everywhere
+- That Abimelech was a priest
+- That Gerar had no religion at all
+Why: Balak took Balaam from mountain to mountain, hoping to get outside the reach of Israel's God.
+
+### genesis-9-13 · Stage 2
+"Indeed she is truly my sister." What was Sarah to Abraham?
+Ref: Genesis 20:12; Leviticus 18:9
+- [x] His half-sister, the daughter of his father but not his mother
+- Only his wife, not related at all
+- His cousin
+- His niece
+Why: It was a half-truth at best. Such a marriage was later forbidden; God permitted it while working with that small group.
+
+### genesis-9-14 · Stage 2
+Abimelech gave Abraham a thousand pieces of silver, "a covering of the eyes" for Sarah. What was he doing?
+Ref: Genesis 20:16
+- [x] Rebuking Sarah for creating a situation where adultery could have happened
+- Buying Sarah as a wife
+- Paying Abraham to leave
+- Thanking Sarah for her honesty
+Why: "Thus she was rebuked." It ended better than with Pharaoh: "My land is before you; dwell where it pleases you."
+
+### genesis-9-15 · Stage 2
+Sarah saw Ishmael "scoffing" at Isaac's weaning feast. What does the word suggest?
+Ref: Genesis 21:8–9
+- [x] Mocking; it's from the same root as "laughing" and Isaac's name
+- Simply playing happily
+- Crying
+- Working in the field
+Why: Ishmael was likely in his mid-teens, mocking his little half-brother. Weaning then often took two or three years.
+
+### genesis-9-16 · Stage 2
+Abimelech asked Abraham to deal with him "according to the kindness (hesed) that I have done to you." What does hesed mean?
+Ref: Genesis 21:23
+- [x] Covenant loyalty, covenant love
+- Politeness
+- A gift of money
+- Pity
+Why: "Kindness" is a weak translation. Hesed is the love given on the basis of a covenant.
+
+### genesis-9-17 · Stage 2
+Was Ishmael illegitimate, as some students asked?
+Ref: Genesis 16:3; Galatians 4:22–23
+- [x] No; Hagar was given "to be his wife," and God appeared to her
+- Yes; God never recognized the union
+- Yes; Paul calls him illegitimate
+- No; Ishmael was Sarah's son
+Why: Paul says Ishmael was "born according to the flesh," through human effort, not that he was illegitimate.
+
+### genesis-9-18 · Stage 2
+Was it a sin for Abram to take Hagar?
+Ref: Genesis 16
+- [x] The Bible doesn't call it sin, but it showed a weakness of faith
+- Yes; it's called sin in Genesis 16
+- No; it was a perfect act of faith
+- Yes; it broke the law of Moses
+Why: The promises seemed impossible. People of faith don't always act in complete faith.
+
+### genesis-9-19 · Stage 3 · rep
+What does Peter say about Lot?
+Ref: 2 Peter 2:6–9
+- [x] He calls him "righteous Lot"
+- [x] He was oppressed by the filthy conduct of the wicked
+- [x] He tormented his righteous soul day after day by what he saw and heard
+- He loved Sodom's ways
+Why: "The Lord knows how to deliver the godly out of temptations." Lot was righteous, but he had his failings.
+
+### genesis-9-20 · Stage 3
+What does Sodom picture, according to the New Testament?
+Ref: Revelation 18:4, 9–10; Luke 17:32
+- [x] This world's Babylon system, which God's people must come out of
+- [x] The kings who weep when they see the smoke of her burning
+- The Church in the last days
+- Only an ancient city with no lesson for us
+Why: "Come out of her, my people, lest you share in her sins."
+
+### genesis-9-21 · Stage 3
+What hints of more than One in the Godhead does Dr. Levy find in Genesis 19–20?
+Ref: Genesis 19:24; 20:13
+- [x] The LORD rained fire "from the LORD out of the heavens"
+- [x] "God caused me to wander" uses a plural verb in Hebrew
+- Abimelech's dream
+- The seven ewe lambs
+Why: Elohim usually takes a singular verb. These are among many small hints in the Old Testament.
+
+### genesis-9-22 · Stage 3
+"Restore the man's wife; for he is a prophet, and he will pray for you." What does this show about prophets?
+Ref: Genesis 20:7, 17; 18:23–33
+- [x] Interceding for others is part of a prophet's role
+- Prophets only foretell the future
+- Prophets never make mistakes
+- Only kings can ask prophets to pray
+Why: Abraham prayed, and God healed Abimelech's household, as he had pleaded for Sodom before.
+
+### genesis-9-23 · Stage 3
+How does Paul use the casting out of Hagar and Ishmael?
+Ref: Genesis 21:10; Galatians 4:29–31
+- [x] As a picture that Christians are children of the free woman, under the New Covenant
+- As proof that Ishmael's descendants can't be saved
+- As a law that servants must be sent away
+- As a story about the Flood
+Why: "He who was born according to the flesh then persecuted him who was born according to the Spirit, even so it is now."
+
+### genesis-9-24 · Stage 3
+What kind of covenant did Abraham and Abimelech make at Beersheba?
+Ref: Genesis 21:27–32; Proverbs 16:7
+- [x] A parity covenant: a peace treaty between equals
+- A suzerain covenant from God
+- A marriage covenant
+- A covenant of circumcision
+Why: Abimelech said, "God is with you in all that you do." "When a man's ways please the LORD, He makes even his enemies to be at peace with him."
+
+### genesis-9-25 · Stage 3
+Where else does God strike His enemies with blindness?
+Ref: Acts 13:11; 2 Kings 6:18
+- [x] Elymas the sorcerer
+- [x] The Syrian army in Elisha's day
+- Pharaoh's army at the Red Sea
+- Goliath
+Why: The proconsul believed when he saw what happened to Elymas.
+
+### genesis-9-26 · Stage 4 · rep
+Lot's daughters plotted incest with their father. What lesson does Dr. Levy draw?
+Ref: Genesis 19:30–36
+- [x] We can get used to sexual immorality when it's all around us
+- Living in a cave makes people sin
+- Drinking wine is always a sin
+- Their plan was approved by God
+Why: Having lived in Sodom, they may have become used to such things. Sadly, the same can happen to us.
+
+### genesis-9-27 · Stage 4
+"Escape for your life! Do not look behind you." What does Dr. Levy draw from this?
+Ref: Genesis 19:17–22
+- [x] Coming out of this world needs a clean break, without looking back or bargaining to stay close
+- It's fine to stay near sin if you don't take part
+- God punishes everyone who asks Him for anything
+- Lot was right not to go to the mountains
+Why: Lot pleaded to go to Zoar, a little town near Sodom. It looked like an excuse.
+
+### genesis-9-28 · Stage 4
+Hagar sat a bowshot away so she wouldn't watch her son die. What does Dr. Levy draw from this scene?
+Ref: Genesis 21:14–19
+- [x] There is no monopoly of right; God heard the lad and gave hope in a desperate moment
+- Hagar got what she deserved
+- God had forgotten Ishmael
+- Abraham was right not to care
+Why: "Fear not" in the Bible means God is about to step in powerfully. He opened her eyes to a well of water.
+
+### genesis-9-29 · Stage 4
+In Gerar, Abimelech did right while Abraham did wrong. What does this show?
+Ref: Genesis 20:3–9
+- [x] God works with people outside the promised line, and even the father of the faithful made serious mistakes
+- Abimelech was the real father of the faithful
+- Abraham never sinned
+- God only speaks to Abraham's family
+Why: God knew Abimelech acted "in the integrity of his heart" and kept him from sinning against Him.
+
+### genesis-9-30 · Stage 4
+The matter of sending Ishmael away was "very displeasing" to Abraham. What does Dr. Levy observe?
+Ref: Genesis 21:11–13
+- [x] Abraham didn't want his family broken up, but he wasn't assertive enough in his family
+- Abraham was glad to see them go
+- Sarah was afraid of Ishmael
+- God was angry with Sarah
+Why: God told him to listen to Sarah: "In Isaac your seed shall be called." Yet He would make a nation of Ishmael too.
