@@ -72,7 +72,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 
 | Class | Verses | About |
 | --- | --- | --- |
-| 1 | ~Exodus 1:1–1:8 | Background: the date and route of the Exodus, where Mount Sinai was (class 2 starts at 1:9). Handout: Outline of Exodus |
+| 1 | Exodus 1:1–1:8 | Background: the date and route of the Exodus, where Mount Sinai was. Handout: Outline of Exodus (checked against the transcript, Dec 15) |
 | 2 | Exodus 1:9–3:22 | Bondage, Moses' birth, the burning bush |
 | 3 | Exodus 4:1–6:30 | Moses tries to avoid his calling; the contest begins |
 | 4 | Exodus 7:1–9:18 | The first seven plagues |
