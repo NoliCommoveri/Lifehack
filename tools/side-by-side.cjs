@@ -837,6 +837,17 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="qzeDone"]'); await check('Quizzes: a paper quiz\'s score', { shot: 'qp-score' });
   await tap('[data-act="qzDone"]'); await goWork('studyQuizzes'); await check('Quizzes: My quizzes with one on paper');
   await tap('[data-act="qzReview"]'); await tap('[data-act="qzrAll"][data-c="esther"]'); await check('Quizzes: Pick classes with Do it on paper');
+  // ---- Deuteronomy (Jen, Dec 15): its course page (14 classes, none watched), class 3's form with the
+  // verses checked against the transcript (no "Please check the verses" note), class 6's form with the
+  // video's length filled in, and Pick classes listing Deuteronomy. ----
+  await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200);
+  await tap('[data-act="fiCourse"][data-id="deuteronomy"]'); await check('Deuteronomy: course page', { shot: 'dt-course' });
+  await tap('[data-act="fiPick"][data-n="3"]'); await check('Deuteronomy: class 3 form, verses checked', { shot: 'dt-c3' });
+  await tap('[data-act="sCancel"]');
+  await goWork('studyClasses'); await tap('[data-act="fiOpen"]'); await app.waitForTimeout(1200);
+  await tap('[data-act="fiCourse"][data-id="deuteronomy"]'); await tap('[data-act="fiPick"][data-n="6"]'); await check('Deuteronomy: class 6 form with its length', { shot: 'dt-c6' });
+  await tap('[data-act="sCancel"]');
+  await goWork('studyQuizzes'); await tap('[data-act="qzReview"]'); await check('Deuteronomy: Pick classes', { shot: 'dt-pick' });
   await goWork('settings');
   // ---- Watching part of it (L1): the app gets the prototype's own Bible study sample (its entries and
   // Earlier study, read from proto.js), so Bible study, Keep watching, Where did I stop?, My plan,
