@@ -754,3 +754,276 @@ Ref: Genesis 3:13; Revelation 12:9; 1 Timothy 2:14
 - Only God, who made the tree
 - No one, since Eve was deceived
 Why: Eve was deceived, and Adam wasn't. Both still sinned. Satan is real and is behind much of history's evil, but that doesn't excuse us.
+
+## Class 4 · Cain and Abel, Seth's line, the sons of God, Genesis 4–6
+Length: 1:13:30
+
+### genesis-4-01 · Stage 1
+Eve named her first son Cain. What is his name related to?
+Ref: Genesis 4:1
+- [x] The Hebrew word for "to acquire" or "to get"
+- The Hebrew word for "anger"
+- The Hebrew word for "field"
+- The Hebrew word for "brother"
+Why: She said, "I have acquired a man from the LORD."
+
+### genesis-4-02 · Stage 1
+"Adam knew Eve his wife." The Hebrew word yada, "knew," is used again of God and Abraham. What does it mean?
+Ref: Genesis 4:1; 18:19; Jeremiah 31:34
+- [x] A deep, intimate acquaintance
+- A passing meeting
+- Learning facts from a book
+- A legal agreement
+Why: God said of Abraham, "I have known him." In the New Covenant, "they all shall know Me."
+
+### genesis-4-03 · Stage 1
+What did Abel bring as his offering?
+Ref: Genesis 4:4
+- [x] The firstborn of his flock and their fat
+- The fruit of the ground
+- Bread and wine
+- A tenth of his grain
+Why: Abel was a keeper of sheep and Cain a tiller of the ground. Siblings can be very different.
+
+### genesis-4-04 · Stage 1
+When God asked, "Where is Abel your brother?" what did Cain answer?
+Ref: Genesis 4:9
+- [x] "I do not know. Am I my brother's keeper?"
+- "He is in the field"
+- "I have sinned"
+- "Ask my father"
+Why: The answer was flippant, irreverent and evasive.
+
+### genesis-4-05 · Stage 1
+Among the sons of Lamech, who was "the father of all those who play the harp and flute"?
+Ref: Genesis 4:20–22
+- [x] Jubal
+- Jabal
+- Tubal-Cain
+- Enosh
+Why: Jabal was father of those who live in tents with livestock, and Tubal-Cain taught craftsmen in bronze and iron. People have different natural abilities.
+
+### genesis-4-06 · Stage 1
+Who lived the longest in the genealogy of Genesis 5?
+Ref: Genesis 5:27
+- [x] Methuselah, 969 years
+- Adam, 930 years
+- Enoch, 365 years
+- Noah, 950 years
+Why: Adam lived 930 years and Enoch 365 before God took him.
+
+### genesis-4-07 · Stage 1
+What does the name Noah mean?
+Ref: Genesis 5:29
+- [x] Rest or comfort
+- Righteous
+- Builder
+- Survivor
+Why: His father said, "This one will comfort us concerning our work and the toil of our hands, because of the ground which the LORD has cursed."
+
+### genesis-4-08 · Stage 1
+The ark was 300 cubits long. Taking a cubit as about 18 inches, how long is that?
+Ref: Genesis 6:15
+- [x] About 450 feet
+- About 150 feet
+- About 300 feet
+- About 900 feet
+Why: It was 50 cubits wide (about 75 feet) and 30 cubits high (about 45 feet), with three decks.
+
+### genesis-4-09 · Stage 1
+A student asked if serpents could speak. Which animals does the Bible show speaking?
+Ref: Genesis 3:1; Numbers 22:28
+- [x] The serpent in Eden
+- [x] Balaam's donkey
+- The dove from the ark
+- The ram caught in the thicket
+Why: We can say that one serpent spoke. Beyond those two, the Bible doesn't say.
+
+### genesis-4-10 · Stage 2 · rep
+Why did God respect Abel's offering but not Cain's?
+Ref: Genesis 4:3–5; Hebrews 11:4; 1 John 3:12
+- [x] Cain didn't bring firstfruits; he was careless, while Abel offered his best by faith
+- God preferred animals to crops
+- Cain was the older son
+- Abel's offering was larger
+Why: The word "firstfruits" is missing for Cain's offering. God isn't unfair: Cain's works were evil and his brother's righteous.
+
+### genesis-4-11 · Stage 2
+"The LORD set a mark on Cain." What was it for?
+Ref: Genesis 4:15
+- [x] To protect him, so no one finding him would kill him
+- To mark his descendants as an inferior race
+- To show he was forgiven
+- To make him a priest
+Why: We don't know what the mark was. It must not be read racially; it's the same word (owt) as the Sabbath sign.
+
+### genesis-4-12 · Stage 2
+"Sin lies at the door. And its desire is for you, but you should rule over it." What picture does Dr. Levy see?
+Ref: Genesis 4:7; 1 Peter 5:8
+- [x] Sin as a predator lurking at the door, trying to get its claws into Cain
+- Sin as a guest to be welcomed
+- Sin as a door that is locked for good
+- Sin as something only for Cain's family
+Why: "Desire" is the same word as in Genesis 3:16. The devil walks about like a roaring lion. Our task is to rule over sin.
+
+### genesis-4-13 · Stage 2
+Who does Dr. Levy think "the sons of God" and "the daughters of men" most likely were?
+Ref: Genesis 6:1–2; 5:1–3
+- [x] The righteous line of Seth mixing with the degenerate line of Cain
+- Angels marrying women
+- Kings marrying slaves
+- Two nations at war
+Why: Genesis 5 traces the likeness from God to Adam to Seth. Mixing with Cain's line meant losing the godly line.
+
+### genesis-4-14 · Stage 2
+Why can't the "sons of God" in Genesis 6 be angels?
+Ref: Luke 20:34–36; Matthew 22:30
+- [x] Jesus said angels don't marry
+- Angels can't come to earth
+- Job never calls angels "sons of God"
+- Angels were not created yet
+Why: Job does call angels sons of God, but angels don't marry or reproduce. Jesus may have been correcting a common first-century idea.
+
+### genesis-4-15 · Stage 2
+"Yet his days shall be one hundred and twenty years." What two explanations does Dr. Levy give?
+Ref: Genesis 6:3
+- [x] 120 years to repent before the Flood
+- [x] A shortening of human lifespans to 120 years
+- Noah's age when he built the ark
+- The years the Flood lasted
+Why: The usual explanation is the time to repent. Lifespans also slowly shrank after the Flood.
+
+### genesis-4-16 · Stage 2
+"Noah was a just man, perfect in his generations." What does "perfect" (tamiym) mean here?
+Ref: Genesis 6:9; 17:1
+- [x] Blameless, standing out among his contemporaries
+- Without any sin at all
+- Physically flawless
+- Having a perfect family record
+Why: God told Abram the same: "walk before Me and be blameless (tamiym)." "Generations" here is a different word from "genealogy."
+
+### genesis-4-17 · Stage 2
+Why might people before the Flood have lived so long, according to Dr. Levy's guess?
+Ref: Genesis 5
+- [x] The climate before the Flood
+- [x] A diet with no chemicals and air with no pollution
+- [x] Much less stress
+- They ate from the tree of life
+Why: We take the years literally. Stress is one of the main things that ages us today.
+
+### genesis-4-18 · Stage 3 · rep
+"Enoch walked with God; and he was not, for God took him." What does Dr. Levy say this means?
+Ref: Genesis 5:24; Hebrews 11:5; John 3:13
+- [x] God removed his body, so he did not see death
+- [x] He didn't go to heaven, since no one has ascended there but Christ
+- [x] Perhaps so his body couldn't be worshiped or desecrated
+- He was taken up to live in heaven with the angels
+Why: Enoch walked to the beat of a different drum. Before he was taken, he pleased God.
+
+### genesis-4-19 · Stage 3
+Lamech took two wives. What does the Bible show God wants in marriage?
+Ref: Genesis 2:24; Malachi 2:15; 1 Timothy 3:2
+- [x] Monogamy: one man and one woman
+- [x] An elder is to be "the husband of one wife"
+- Polygamy as the ideal
+- Marriage only for the line of Seth
+Why: God made them one, seeking godly offspring. Polygamy was tolerated at times in the Old Testament, when marriage was more practical.
+
+### genesis-4-20 · Stage 3
+"The voice of your brother's blood cries out to Me from the ground." Where else does the Bible speak of blood this way?
+Ref: Genesis 4:10; Revelation 6:9–10; 17:6
+- [x] The souls under the altar crying, "How long… until You avenge our blood?"
+- [x] The woman drunk with the blood of the saints
+- The blood on the doorposts at Passover
+- The water turned to blood in Egypt
+Why: It's figurative language. Blood doesn't really cry out, but God knows what happened.
+
+### genesis-4-21 · Stage 3
+Which New Testament verses does Dr. Levy tie to Cain's anger?
+Ref: Matthew 5:21–22; James 1:19–20
+- [x] "Whoever is angry with his brother without a cause"
+- [x] "Swift to hear, slow to speak, slow to wrath"
+- "Be angry, and do not sin" is a command to stay angry
+- "Love your enemies"
+Why: There is righteous anger, but human anger is usually selfish. "The wrath of man does not produce the righteousness of God."
+
+### genesis-4-22 · Stage 3
+"Then men began to call on the name of the LORD." What two readings does Dr. Levy give?
+Ref: Genesis 4:26
+- [x] Righteous people began to teach the name of the LORD
+- [x] Idolatry began, as people called lifeless things "God"
+- The first temple was built
+- People began to speak Hebrew
+Why: Ibn Ezra and Sforno read it positively; Rashi read it as the start of idolatry.
+
+### genesis-4-23 · Stage 3
+A student asked which angels the Bible calls archangels. What does Dr. Levy say?
+Ref: Jude 9; 1 Thessalonians 4:16; Revelation 12:4
+- [x] Only Michael is named one; Lucifer and Gabriel are inferred from Revelation 12:4
+- The Bible names seven archangels
+- Raphael is the chief archangel
+- The cherubim at Eden were all archangels
+Why: The word appears only twice. Seven archangels is Jewish tradition, not the Bible.
+
+### genesis-4-24 · Stage 3
+A student asked if the rebel angels will be destroyed. What does Dr. Levy answer?
+Ref: Jude 6; Matthew 8:29
+- [x] The Bible speaks of restraint and judgment for them, not destruction
+- They will die in the lake of fire like the wicked
+- They will be given eternal life
+- They have already been destroyed
+Why: They're "reserved in everlasting chains… for the judgment." The demons asked, "Have You come to torment us before the time?"
+
+### genesis-4-25 · Stage 3
+God said "everything that is on the earth shall die." What does this show about the Flood?
+Ref: Genesis 6:17
+- [x] It was universal, not local
+- It covered only Mesopotamia
+- It was a symbol, not a real flood
+- Only the animals died
+Why: God brought floodwaters "to destroy from under heaven all flesh in which is the breath of life."
+
+### genesis-4-26 · Stage 4 · rep
+"Am I my brother's keeper?" What lesson does Dr. Levy draw for God's people?
+Ref: Genesis 4:9
+- [x] Yes, we are our brother's keeper: praying for one another, visiting the sick
+- No one is responsible for anyone else
+- Only ministers are their brother's keepers
+- It only applies to brothers by birth
+Why: Cain didn't think he was. It's hard to keep up in the modern world, and we sometimes fall short.
+
+### genesis-4-27 · Stage 4
+How does Dr. Levy apply Abel's offering to us today?
+Ref: Genesis 4:4; Hebrews 11:4
+- [x] Honoring God rightly when we tithe and give offerings, as an act of worship
+- Bringing a sheep to church
+- Giving only what is left over
+- Offering only crops
+Why: Most of us don't have flocks or grain. We hope God accepts our offering and uses it for the Church's mission.
+
+### genesis-4-28 · Stage 4
+Cain would be avenged sevenfold, and Lamech boasted "seventy-sevenfold." What's the difference?
+Ref: Genesis 4:15, 23–24
+- [x] God decreed Cain's protection; Lamech was boasting and threatening violence
+- Lamech was a righteous judge
+- Both were God's commands
+- Lamech was protecting Cain
+Why: He killed a young man just for hurting him. Dr. Levy calls him an ancient-world mafioso, a hint of why the Flood came.
+
+### genesis-4-29 · Stage 4
+What word does Dr. Levy say stands out as the reason for the Flood?
+Ref: Genesis 6:5, 11, 13
+- [x] Violence
+- Hunger
+- Idleness
+- Sickness
+Why: "The earth was filled with violence," and "every intent of the thoughts of his heart was only evil continually." God was grieved in His heart.
+
+### genesis-4-30 · Stage 4
+"But Noah found grace in the eyes of the LORD." What does Dr. Levy draw from this?
+Ref: Genesis 6:8–9; Luke 12:32
+- [x] God always has a faithful few, and Noah's favor rested on how he lived
+- God's favor had nothing to do with Noah's life
+- Everyone in Noah's day was righteous
+- Grace means Noah didn't need to obey
+Why: Like a golden thread through the Bible, there's a small group who follow God: "Fear not, little flock."
