@@ -4069,3 +4069,714 @@ Ref: Genesis 42:36
 - He's never been more secure
 - He's living with Joseph in Egypt
 Why: Joseph is "no more," Simeon is held, and now they want Benjamin.
+
+## Class 17 · Benjamin goes to Egypt, the silver cup, Joseph makes himself known, Genesis 43–45
+Length: 54:36
+
+### genesis-17-01 · Stage 1
+Which brother offered to be surety for Benjamin?
+Ref: Genesis 43:8–9
+- [x] Judah
+- Reuben
+- Simeon
+- Levi
+Why: "If I do not bring him back to you … then let me bear the blame forever."
+
+### genesis-17-02 · Stage 1
+What present did Jacob send down to the man in Egypt?
+Ref: Genesis 43:11
+- [x] Balm, honey, spices, myrrh, pistachio nuts and almonds
+- Ten donkeys of grain
+- Gold and silver jewelry
+- Sheep and goats
+Why: Fine specialty items, but not enough to live on. They needed grain.
+
+### genesis-17-03 · Stage 1
+How much money did Jacob tell them to take back?
+Ref: Genesis 43:12
+- [x] Double money, including what was returned in their sacks
+- Only the money returned to them
+- Nothing; Joseph would give them grain freely
+- Half the first amount
+Why: "Perhaps it was an oversight." Jacob wasn't short of money, only of grain.
+
+### genesis-17-04 · Stage 1
+How much more food did Benjamin get than his brothers at Joseph's table?
+Ref: Genesis 43:34
+- [x] Five times as much
+- Twice as much
+- Ten times as much
+- The same
+Why: The number five keeps coming up: later Benjamin also gets five changes of clothes.
+
+### genesis-17-05 · Stage 1 · rep
+What did Joseph have hidden in Benjamin's sack?
+Ref: Genesis 44:2
+- [x] His silver cup, along with Benjamin's grain money
+- A gold ring
+- Pharaoh's signet
+- A letter
+Why: The steward searched from the oldest to the youngest, and found it in Benjamin's sack.
+
+### genesis-17-06 · Stage 1
+What did Joseph do before he made himself known to his brothers?
+Ref: Genesis 45:1
+- [x] Sent everyone else out of the room
+- Called for Pharaoh
+- Put on his Egyptian robes
+- Had them all arrested
+Why: No one stood with him. He wept so loudly the Egyptians heard it.
+
+### genesis-17-07 · Stage 1
+Where did Joseph say his family would live in Egypt?
+Ref: Genesis 45:10
+- [x] The land of Goshen
+- The city of On
+- Pharaoh's palace
+- The land of Rameses' tombs
+Why: Near to Joseph, in the northeastern Nile delta. It mattered later in the plagues of Exodus.
+
+### genesis-17-08 · Stage 1
+What did Joseph send to carry his father to Egypt?
+Ref: Genesis 45:19–21, 27
+- [x] Egyptian carts
+- Camels
+- Ships up the Nile
+- Chariots of war
+Why: When Jacob saw the carts, his spirit revived.
+
+### genesis-17-09 · Stage 2
+Why did the Egyptians eat separately from the Hebrews?
+Ref: Genesis 43:32; 46:34
+- [x] It was an abomination to Egyptians to eat with them, likely because shepherds were abhorrent to them
+- The Hebrews had different food laws
+- The brothers were prisoners
+- Joseph wanted to hide his identity
+Why: Joseph, the Egyptians, and the brothers each sat at a separate table.
+
+### genesis-17-10 · Stage 2
+What astonished the brothers about how they were seated?
+Ref: Genesis 43:33
+- [x] They were seated in birth order, from the firstborn to the youngest
+- They sat at Pharaoh's table
+- Benjamin sat next to Joseph
+- They sat on the floor
+Why: They had no idea how this Egyptian lord could know.
+
+### genesis-17-11 · Stage 2
+What did the steward tell the brothers about the money in their sacks?
+Ref: Genesis 43:23
+- [x] "Your God … has given you treasure in your sacks; I had your money"
+- "You stole it; you will be slaves"
+- "Pharaoh has forgiven your debt"
+- "That money was counterfeit"
+Why: The steward had handled it on Joseph's orders. Then he brought Simeon out.
+
+### genesis-17-12 · Stage 2 · rep
+What did Judah offer Joseph to save Benjamin?
+Ref: Genesis 44:33
+- [x] To stay as a slave in Benjamin's place
+- All of the family's money
+- His own two sons
+- To bring Jacob to Egypt
+Why: Like Moses later, who offered to be blotted out of God's book for Israel (Exodus 32:32).
+
+### genesis-17-13 · Stage 2
+What were Joseph's first words when he made himself known?
+Ref: Genesis 45:3
+- [x] "I am Joseph; does my father still live?"
+- "I forgive you all"
+- "You sold me into slavery!"
+- "Bring me Benjamin"
+Why: His brothers couldn't answer. They were dumbfounded.
+
+### genesis-17-14 · Stage 2
+How did Jacob first react to the news that Joseph was alive?
+Ref: Genesis 45:26–28
+- [x] His heart stood still and he didn't believe them, until he saw the carts
+- He ran to Egypt at once
+- He was angry with his sons
+- He fainted and died
+Why: "It is enough. Joseph my son is still alive. I will go and see him before I die."
+
+### genesis-17-15 · Stage 3
+How did Judah persuade Jacob to send Benjamin?
+Ref: Genesis 43:8
+- [x] Without grain they would all die anyway, Benjamin included; this was their only chance
+- He promised the trip was safe
+- He threatened to leave home
+- He said the man was a friend of the family
+Why: "That we may live and not die, both we and you and also our little ones."
+
+### genesis-17-16 · Stage 3
+Was bowing before Joseph an act of idolatry?
+Ref: Genesis 42:6; 43:28; Esther 3:2
+- [x] No; it was deep respect, like bowing before a monarch, not worship
+- Yes, they worshiped Joseph
+- Yes, which is why Mordecai refused to bow
+- Only when Benjamin bowed
+Why: Haman likely demanded reverence due to God; Joseph didn't.
+
+### genesis-17-17 · Stage 3
+Joseph's steward said Joseph used the cup for divination. Does Dr. Levy think Joseph practiced it?
+Ref: Genesis 44:5, 15
+- [x] No; it was part of his Egyptian role and the test, and Joseph stayed true to the one God
+- Yes, he learned it in Egypt
+- Yes, that's how he interpreted dreams
+- The Bible says he did
+Why: Joseph had always given God the credit for interpretations.
+
+### genesis-17-18 · Stage 3 · rep
+How had the brothers changed, as Judah's speech shows?
+Ref: Genesis 44:16–34
+- [x] They now protected Rachel's son and cared about their father's grief, instead of selling a brother
+- They were still jealous of the favorite son
+- They wanted Benjamin left behind
+- They blamed Benjamin for the cup
+Why: First they pleaded collective guilt; then Judah offered himself in Benjamin's place.
+
+### genesis-17-19 · Stage 3
+What did Joseph tell his brothers about why he was sent to Egypt?
+Ref: Genesis 45:5–8
+- [x] "God sent me before you to preserve life"
+- "You sent me, and you must pay"
+- "Pharaoh sent for me"
+- "I came of my own free will"
+Why: He told them not to be grieved or angry with themselves.
+
+### genesis-17-20 · Stage 3
+What did Joseph tell his brothers as they left for Canaan?
+Ref: Genesis 45:24
+- [x] "See that you do not become troubled along the way," that is, don't quarrel
+- "Hurry before Pharaoh changes his mind"
+- "Don't tell our father anything"
+- "Leave Benjamin with me"
+Why: He didn't want them blaming each other over what happened years before.
+
+### genesis-17-21 · Stage 4
+How does Joseph's understanding of his suffering connect to Romans 8:28?
+Ref: Genesis 45:7; 50:20
+- [x] God works all things together for good for those who love Him; He had a purpose in Joseph's suffering
+- Suffering always means God is angry
+- Joseph never suffered
+- Only good things come from God's hand
+Why: "You meant evil against me; but God meant it for good … to save many people alive."
+
+### genesis-17-22 · Stage 4
+What does Joseph's weeping show, according to Dr. Levy?
+Ref: Genesis 43:30; 45:1–2, 14–15
+- [x] A strong man of God isn't emotionless; Joseph, David and Jesus Christ all showed emotion
+- Joseph was weak
+- Joseph regretted forgiving them
+- Egyptians always wept in public
+Why: He wept over all his brothers and kissed them, especially Benjamin.
+
+### genesis-17-23 · Stage 4 · rep
+Why didn't Joseph seek revenge on his brothers?
+Ref: Genesis 45:4–8
+- [x] He saw God's hand in it, and he loved his brothers despite what they had done
+- He was afraid of them
+- Pharaoh forbade it
+- He had forgotten what they did
+Why: He tested them with tough love, then provided for the whole family.
+
+### genesis-17-24 · Stage 4
+How long had it been since Joseph was sold when he made himself known?
+Ref: Genesis 37:2; 41:46; 45:6
+- [x] About 22 years: 13 years of trial, 7 years of plenty and 2 of famine
+- About 7 years
+- About 13 years
+- About 40 years
+Why: He was 17 when sold and 30 before Pharaoh, and the famine was two years in.
+
+### genesis-17-25 · Stage 4
+Was Joseph free to turn down the marriage Pharaoh arranged for him?
+Ref: Genesis 41:45
+- [x] In theory perhaps, but in practice refusing would have gone against the culture and caused a great commotion
+- Yes, and he refused the first offer
+- No, the Bible says he was forced
+- He asked Pharaoh for Asenath himself
+Why: Arranged marriages were common, and this one was an honor from Pharaoh.
+
+### genesis-17-26 · Stage 4
+Why does Dr. Levy say Jacob is called both "Jacob" and "Israel" after his name was changed?
+Ref: Genesis 32:28; 42:1; 46:1
+- [x] The names seem interchangeable; Israel may supplement rather than replace Jacob
+- Jacob lost the name Israel when he sinned
+- Each name was used in a different country
+- It's a copying mistake
+Why: Dr. Levy doesn't favor explanations based on multiple authors of the Pentateuch.
+
+## Class 18 · Jacob goes to Egypt, meets Pharaoh, blesses Ephraim and Manasseh, Genesis 46–48
+Length: 1:06:51
+
+### genesis-18-01 · Stage 1
+Where did Jacob offer sacrifices on his way to Egypt?
+Ref: Genesis 46:1
+- [x] Beersheba
+- Bethel
+- Hebron
+- Shechem
+Why: He offered them to the God of his father Isaac, long before the sacrificial system at Sinai.
+
+### genesis-18-02 · Stage 1 · rep
+What did God tell Jacob in a vision before he went down to Egypt?
+Ref: Genesis 46:3–4
+- [x] "Do not fear to go down to Egypt, for I will make of you a great nation there"
+- "Do not go down to Egypt"
+- "Send only your sons to Egypt"
+- "Egypt will be your home forever"
+Why: God promised to go down with him, bring him up again, and that Joseph would close his eyes.
+
+### genesis-18-03 · Stage 1
+Who were the three sons of Levi?
+Ref: Genesis 46:11
+- [x] Gershon, Kohath and Merari
+- Perez, Zerah and Shelah
+- Ephraim, Manasseh and Benjamin
+- Hezron, Hamul and Er
+Why: Numbers 3–4 later spells out the work each group did at the tabernacle.
+
+### genesis-18-04 · Stage 1
+How many of Jacob's house went to Egypt, according to Genesis 46:27?
+Ref: Genesis 46:27; Exodus 1:5
+- [x] Seventy
+- Twelve
+- Seventy-five
+- Six hundred thousand
+Why: Genesis 46:26 gives 66, leaving out Er and Onan, who had died, and Joseph's two sons born in Egypt.
+
+### genesis-18-05 · Stage 1
+Where did Joseph meet his father?
+Ref: Genesis 46:29
+- [x] In Goshen
+- At Pharaoh's palace
+- In Canaan
+- At the border of Egypt
+Why: He fell on his neck and wept a good while.
+
+### genesis-18-06 · Stage 1
+How old did Jacob tell Pharaoh he was?
+Ref: Genesis 47:9
+- [x] 130
+- 147
+- 175
+- 110
+Why: He lived 17 more years in Egypt and died at 147.
+
+### genesis-18-07 · Stage 1
+What did Jacob ask Joseph to swear about his burial?
+Ref: Genesis 47:29–30
+- [x] Not to bury him in Egypt, but with his fathers in their burial place
+- To bury him next to Rachel
+- To bury him in Goshen
+- To build him a pyramid
+Why: He made Joseph put his hand under his thigh, a solemn oath.
+
+### genesis-18-08 · Stage 1
+On whose head did Jacob put his right hand?
+Ref: Genesis 48:14
+- [x] Ephraim's, the younger
+- Manasseh's, the firstborn
+- Joseph's
+- Benjamin's
+Why: He crossed his hands knowingly. Joseph objected.
+
+### genesis-18-09 · Stage 2
+Why did Joseph tell his family to say they were shepherds?
+Ref: Genesis 46:33–34
+- [x] So they would be given Goshen, apart from the Egyptians, who found shepherds an abomination
+- So they could look after Pharaoh's palace
+- So they could avoid paying taxes
+- Because Pharaoh needed soldiers
+Why: Joseph knew God's plan needed them geographically separate.
+
+### genesis-18-10 · Stage 2
+How did Jacob describe his life to Pharaoh?
+Ref: Genesis 47:9
+- [x] "Few and evil have been the days of the years of my life"
+- "Long and blessed"
+- "Peaceful and prosperous"
+- "Just like my fathers'"
+Why: Shorter than Abraham's and Isaac's, and troubled, partly by his own doing.
+
+### genesis-18-11 · Stage 2
+What did Jacob do for Pharaoh when they met?
+Ref: Genesis 47:7, 10
+- [x] He blessed Pharaoh
+- He bowed down and worshiped him
+- He gave him gold
+- He asked Pharaoh for a blessing
+Why: Jacob acted as a prophet, as he would with Joseph's sons and his own twelve sons.
+
+### genesis-18-12 · Stage 2
+When the people's money and livestock ran out, what did they give Pharaoh for food?
+Ref: Genesis 47:18–20
+- [x] Their land and themselves as servants
+- Their children
+- Their temples
+- Nothing; Joseph gave the grain away
+Why: Only the priests' land wasn't bought, since Pharaoh gave them rations.
+
+### genesis-18-13 · Stage 2
+What share of the harvest became Pharaoh's by law?
+Ref: Genesis 47:24, 26
+- [x] One-fifth
+- One-tenth
+- Half
+- All of it
+Why: The people kept four-fifths. "You have saved our lives," they said.
+
+### genesis-18-14 · Stage 2 · rep
+What did Joseph say when his father crossed his hands?
+Ref: Genesis 48:17–18
+- [x] "Not so, my father, for this one is the firstborn; put your right hand on his head"
+- "Thank you, my father"
+- "Bless Benjamin instead"
+- Nothing; he agreed
+Why: Jacob refused: "I know, my son, I know."
+
+### genesis-18-15 · Stage 3
+How do we know Jacob was right-handed?
+Ref: Genesis 35:18; 48:14
+- [x] He named Benjamin "son of my right hand," and used his right hand for the greater blessing
+- The Bible says so in Genesis 25
+- He wrestled with his right arm
+- He held Esau's heel with his right hand
+Why: Dr. Levy said to store this detail away back in Genesis 35.
+
+### genesis-18-16 · Stage 3
+How does Dr. Levy explain the 75 people in Acts 7:14?
+Ref: Acts 7:14; Genesis 46:20, 27
+- [x] The Greek Septuagint adds five of Joseph's descendants, making 75; or the count may include wives
+- Genesis has a mistake
+- Stephen was exaggerating
+- Five servants were added
+Why: The Church prefers the Masoretic Text, which gives 70.
+
+### genesis-18-17 · Stage 3
+How was Jacob's blessing different from Isaac's blessing of Jacob?
+Ref: Genesis 48:10, 14; 27:1, 23
+- [x] Both were blind, but Isaac was deceived while Jacob was fully in control, acting as a prophet
+- Jacob was deceived just as Isaac was
+- Isaac blessed the right son; Jacob didn't
+- Neither blessing had any meaning
+Why: Jacob guided his hands "knowingly."
+
+### genesis-18-18 · Stage 3 · rep
+What did Jacob say about the two boys becoming his?
+Ref: Genesis 48:5
+- [x] "As Reuben and Simeon, they shall be mine"
+- "They shall serve their uncles"
+- "They are Egyptians, not Israelites"
+- "Only Manasseh shall be mine"
+Why: He adopted them; Joseph's later children would be counted under them.
+
+### genesis-18-19 · Stage 3
+What did Jacob say about Manasseh and Ephraim's futures?
+Ref: Genesis 48:19
+- [x] Manasseh would be great, but Ephraim greater, and a multitude of nations
+- Manasseh would rule over Ephraim
+- Both would stay small
+- Ephraim would die young
+Why: He set Ephraim before Manasseh.
+
+### genesis-18-20 · Stage 3
+In Jacob's blessing, who is "the Angel who has redeemed me from all evil"?
+Ref: Genesis 48:15–16
+- [x] God Himself
+- Gabriel
+- Joseph
+- A guardian angel of Egypt
+Why: The Malak is used synonymously with God, as at Peniel and Bethel.
+
+### genesis-18-21 · Stage 4
+What principle of Bible prophecy does Dr. Levy stress before Genesis 48?
+Ref: Genesis 48:4; Jeremiah 30:7
+- [x] A prophecy can have one, two or more fulfillments; context shows when it applies
+- Every prophecy is fulfilled only once
+- Prophecies in Genesis were all fulfilled under David
+- Prophecy can't be understood at all
+Why: An "everlasting possession" and "a multitude of nations" reach beyond David's day.
+
+### genesis-18-22 · Stage 4
+"Let my name be named upon them." What does Dr. Levy draw from this?
+Ref: Genesis 48:16; Jeremiah 30:7
+- [x] Ephraim and Manasseh carry the name Israel and are in the forefront of end-time events, the time of Jacob's trouble
+- The other tribes are not Israel
+- Joseph's sons would be called Jacob personally
+- The boys would become priests
+Why: It doesn't mean the other tribes aren't Israel, but these two are in the forefront.
+
+### genesis-18-23 · Stage 4
+Why did Joseph do as Pharaoh expected and buy up Egypt's land and people for grain?
+Ref: Genesis 47:20–25
+- [x] He was expected to be a faithful steward of Egypt's wealth, and the people's lives were saved
+- He wanted revenge on Egypt
+- He was enriching his own family
+- God commanded him to enslave Egypt
+Why: The people said, "You have saved our lives."
+
+### genesis-18-24 · Stage 4
+How did Joseph's attitude toward his long trial differ from Jacob's at the end of life?
+Ref: Genesis 47:9; 50:26
+- [x] Joseph lived only 110 years but didn't complain; Jacob called his days "few and evil"
+- Joseph complained more than Jacob
+- Both were bitter
+- Jacob never complained
+Why: Much of Jacob's trouble was of his own making.
+
+### genesis-18-25 · Stage 4 · rep
+Why does Dr. Levy say we can't assume the Bible records everything said?
+Ref: Genesis 43:10, 14
+- [x] It records what is central to the story of God saving His people, so silences don't prove nothing was said
+- Because most of it was lost
+- Because the writers disagreed
+- Because only Judah ever spoke
+Why: Simeon is mentioned only briefly; Levi's voice isn't recorded at all.
+
+### genesis-18-26 · Stage 4
+Joseph received "one portion above your brothers." How does this show in the tribal lists?
+Ref: Genesis 48:22; 1 Chronicles 5:1–2
+- [x] When Levi is left out, Joseph counts twice, as Ephraim and Manasseh, keeping the number at twelve
+- Joseph's tribe is listed first every time
+- Joseph has no tribe in the lists
+- Ephraim and Manasseh are never named
+Why: Joseph became the birthright tribe.
+
+## Class 19 · Jacob blesses his sons, the deaths of Jacob and Joseph, Genesis 49–50
+Length: 43:39
+
+### genesis-19-01 · Stage 1
+What did Jacob say he would tell his sons when he gathered them?
+Ref: Genesis 49:1
+- [x] What would befall them in the last days
+- How to divide his flocks
+- Where to bury him
+- Who would lead the family
+Why: Jacob spoke as a prophet. Much of it reaches far beyond their own lifetimes.
+
+### genesis-19-02 · Stage 1
+Which son was called "unstable as water"?
+Ref: Genesis 49:3–4
+- [x] Reuben
+- Simeon
+- Dan
+- Issachar
+Why: "You shall not excel, because you went up to your father's bed" (Genesis 35:22).
+
+### genesis-19-03 · Stage 1 · rep
+To which son did Jacob say, "The scepter shall not depart"?
+Ref: Genesis 49:10
+- [x] Judah
+- Joseph
+- Levi
+- Benjamin
+Why: The kingly line came from Judah: David, and down to Jesus Christ.
+
+### genesis-19-04 · Stage 1
+Which son was called "a lion's whelp"?
+Ref: Genesis 49:9
+- [x] Judah
+- Benjamin
+- Gad
+- Dan
+Why: "He bows down, he lies down as a lion; and as a lion, who shall rouse him?"
+
+### genesis-19-05 · Stage 1
+Which son was called "a fruitful bough by a well," whose branches run over the wall?
+Ref: Genesis 49:22
+- [x] Joseph
+- Zebulun
+- Asher
+- Naphtali
+Why: The branches going over the wall hint at spreading influence.
+
+### genesis-19-06 · Stage 1
+Which son was called "a ravenous wolf"?
+Ref: Genesis 49:27
+- [x] Benjamin
+- Dan
+- Simeon
+- Gad
+Why: "In the morning he shall devour the prey, and at night he shall divide the spoil."
+
+### genesis-19-07 · Stage 1
+Where was Jacob buried?
+Ref: Genesis 49:29–31; 50:13
+- [x] In the cave of Machpelah, with Abraham, Sarah, Isaac, Rebekah and Leah
+- In Goshen
+- Next to Rachel near Bethlehem
+- At Bethel
+Why: The burial place Abraham bought from Ephron the Hittite (Genesis 23).
+
+### genesis-19-08 · Stage 1
+How old was Joseph when he died?
+Ref: Genesis 50:26
+- [x] 110
+- 147
+- 120
+- 130
+Why: He saw Ephraim's children to the third generation.
+
+### genesis-19-09 · Stage 2
+What did Jacob say about Simeon and Levi?
+Ref: Genesis 49:5–7
+- [x] "Cursed be their anger … I will divide them in Jacob and scatter them in Israel"
+- "They shall rule over their brothers"
+- "They shall dwell by the sea"
+- "They are a fruitful bough"
+Why: It goes back to their slaughter at Shechem. Levi later had no land but cities among the tribes.
+
+### genesis-19-10 · Stage 2
+Who is meant by "Shiloh" in Genesis 49:10?
+Ref: Genesis 49:10
+- [x] The Messiah, Jesus Christ
+- The town where the tabernacle stood
+- King David
+- Joseph
+Why: "To Him shall be the obedience of the people." The name is used this way only here.
+
+### genesis-19-11 · Stage 2
+Which son "shall dwell by the haven of the sea" and become a haven for ships?
+Ref: Genesis 49:13
+- [x] Zebulun
+- Asher
+- Issachar
+- Gad
+Why: His border would adjoin Sidon.
+
+### genesis-19-12 · Stage 2
+Which son was called "a strong donkey, lying down between two burdens"?
+Ref: Genesis 49:14–15
+- [x] Issachar
+- Naphtali
+- Benjamin
+- Dan
+Why: "He bowed his shoulder to bear a burden."
+
+### genesis-19-13 · Stage 2 · rep
+Which son was called "a serpent by the way, a viper by the path"?
+Ref: Genesis 49:16–17
+- [x] Dan
+- Gad
+- Asher
+- Reuben
+Why: Dan is the tribe left out of the list in Revelation, perhaps because it was steeped in idolatry.
+
+### genesis-19-14 · Stage 2
+How long did the Egyptians mourn for Jacob?
+Ref: Genesis 50:3
+- [x] Seventy days
+- Seven days
+- Forty days
+- Thirty days
+Why: Embalming took forty days. Joseph later mourned seven days at the threshing floor of Atad.
+
+### genesis-19-15 · Stage 2
+What did Joseph make the children of Israel swear before he died?
+Ref: Genesis 50:25; Exodus 13:19
+- [x] To carry his bones up out of Egypt
+- To stay in Egypt forever
+- To bury him in a pyramid
+- To make Ephraim their king
+Why: Moses took Joseph's bones with him at the Exodus.
+
+### genesis-19-16 · Stage 3
+"Binding his donkey to the vine … he washed his garments in wine." How does this show the way prophecy works?
+Ref: Genesis 49:11
+- [x] It joins Christ's first coming, into Jerusalem on a donkey, with His second coming as a Man of war
+- It is only about Judah's farming
+- It was all fulfilled in David's time
+- It describes the Flood
+Why: Prophecy often "telescopes" the first and second comings together.
+
+### genesis-19-17 · Stage 3
+What does the Hebrew phrase behind "the last days" in Genesis 49:1 mean, according to Dr. Levy?
+Ref: Genesis 49:1; Deuteronomy 4:30; 31:29
+- [x] "The latter of the days" — the King James tradition's "last days" is the best translation
+- Simply "someday soon"
+- "The end of Jacob's life"
+- "The days of the judges"
+Why: Newer translations softened it. Moses uses the same phrase for Israel's tribulation in the latter days.
+
+### genesis-19-18 · Stage 3 · rep
+What did Joseph's brothers fear after Jacob died?
+Ref: Genesis 50:15
+- [x] That Joseph would now repay them for the evil they had done
+- That Pharaoh would send them away
+- That the famine would return
+- That Benjamin would be taken
+Why: They sent word asking forgiveness and fell down before him: "We are your servants."
+
+### genesis-19-19 · Stage 3
+What did Joseph answer his brothers?
+Ref: Genesis 50:19–21
+- [x] "Do not be afraid, for am I in the place of God? … You meant evil against me; but God meant it for good"
+- "I will punish you now that our father is gone"
+- "Leave Egypt at once"
+- "Only Judah is forgiven"
+Why: He promised to provide for them and their little ones, and spoke kindly to them.
+
+### genesis-19-20 · Stage 3
+How does Joseph's request about his bones show his faith?
+Ref: Hebrews 11:22; Genesis 50:24
+- [x] He believed God would bring Israel out of Egypt to the land He promised
+- He believed in the Egyptian afterlife
+- He wanted a royal tomb in Egypt
+- He didn't trust his brothers
+Why: "God will surely visit you, and bring you out of this land."
+
+### genesis-19-21 · Stage 3
+How did the Canaanites describe the mourning for Jacob at the threshing floor of Atad?
+Ref: Genesis 50:11
+- [x] "This is a deep mourning of the Egyptians," so the place was named Abel Mizraim
+- "This is the funeral of a king of Canaan"
+- "These are mourners from Haran"
+- They didn't notice it
+Why: Pharaoh's servants, elders and chariots went up with Joseph to bury his father.
+
+### genesis-19-22 · Stage 4
+Why can't the blessings on Joseph in Genesis 49 be fully matched to Israel's past history?
+Ref: Genesis 49:1, 22–26
+- [x] Ephraim and Manasseh broke away from David's line after Solomon; Jacob was speaking of the last days
+- They were all fulfilled under Joseph himself
+- They were curses, not blessings
+- Joseph had no descendants
+Why: Dr. Levy says Jacob did exactly what he said he'd do: prophesy for the last days.
+
+### genesis-19-23 · Stage 4
+Dr. Levy warns that some misuse the teaching about Israel's modern descendants. How?
+Ref: Genesis 48:16; 49:1
+- [x] To claim racial superiority, which the Church emphatically rejects
+- To predict the exact date of Christ's return
+- To avoid keeping the Sabbath
+- To claim the Church must be in one country
+Why: The worst of the end-time punishment falls on them, hardly a sign of superiority. Anyone can be part of spiritual Israel.
+
+### genesis-19-24 · Stage 4 · rep
+What principle did Joseph follow in refusing revenge?
+Ref: Genesis 50:19; Romans 12:19
+- [x] "Vengeance is Mine, I will repay," says the LORD; it isn't our place to take God's role
+- Revenge is right once your father has died
+- Forgive only those who pay you back
+- Punish others to teach them a lesson
+Why: God is not vindictive, but He is just. Humans act out of pique; God doesn't.
+
+### genesis-19-25 · Stage 4
+What lesson for Christians today does Dr. Levy draw from Joseph's life?
+Ref: Genesis 50:20; Romans 8:28
+- [x] All things work together for good to those who love God, even through hard trials
+- Faithful people never suffer
+- Success always comes quickly to the righteous
+- God doesn't work through people's sins
+Why: Servants of God today face circumstances like Joseph's low moments.
+
+### genesis-19-26 · Stage 4
+Jacob was blind when he blessed his sons. How does Dr. Levy describe him?
+Ref: Genesis 48:10; 49:28
+- [x] Blind physically, but not spiritually; given insight to see down the centuries
+- Confused and unaware of what he said
+- Deceived as Isaac had been
+- Unable to speak
+Why: He blessed each son "according to his own blessing."
