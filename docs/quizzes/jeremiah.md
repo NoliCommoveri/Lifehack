@@ -2541,3 +2541,240 @@ Ref: Jeremiah 31:29; 30:24
 - God never revealed the future
 - They wrote only about their own lifetime
 Why: Dr. Levy uses cardboard tubes in class to show it. If Jeremiah could be asked what "in those days" meant, he'd probably say, "I don't know. God showed me it was in the distant future."
+
+## Class 11 · Jeremiah buys a field, the Davidic covenant, Zedekiah's fatal mistake, Jeremiah 32–34
+Length: 1:06:10
+
+### jeremiah-11-01 · Stage 1 · rep
+Babylon's army was besieging Jerusalem and Jeremiah was shut up in the court of the prison. What did God tell him to do?
+Ref: Jeremiah 32:1–9
+- [x] Buy his cousin Hanamel's field in Anathoth
+- Escape to Egypt
+- Break a yoke of iron
+- Bury a sash by the Euphrates
+Why: It was the tenth year of Zedekiah, about a year before the city fell. Buying land then looked crazy.
+
+### jeremiah-11-02 · Stage 1
+How much did Jeremiah pay for the field?
+Ref: Jeremiah 32:9; Genesis 23:15
+- [x] Seventeen shekels of silver
+- Four hundred shekels of silver
+- Thirty pieces of silver
+- Nothing: it was a gift
+Why: Abraham paid 400 shekels for his burial plot. Land may have lost value in a crisis, or the shekel may have changed.
+
+### jeremiah-11-03 · Stage 1
+What did Jeremiah tell Baruch to do with the two copies of the deed?
+Ref: Jeremiah 32:11–14
+- [x] Put them in an earthen vessel so they would last many days
+- Burn them in the king's fire
+- Send them to Babylon
+- Read them in the temple
+Why: A time capsule of sorts. "Houses and fields and vineyards shall be possessed again in this land."
+
+### jeremiah-11-04 · Stage 1
+"Behold, I am the LORD, the God of all flesh. Is there anything ___ for Me?"
+Ref: Jeremiah 32:17, 27
+- [x] Too hard
+- Too small
+- Hidden
+- Too far
+Why: Jeremiah began his prayer with "There is nothing too hard for You," then asked why he was buying land in a doomed city. God answered with the same words.
+
+### jeremiah-11-05 · Stage 1
+Who was Baruch?
+Ref: Jeremiah 32:12
+- [x] Baruch son of Neriah, Jeremiah's secretary and scribe
+- Jeremiah's cousin who sold him the field
+- The captain of the guard
+- A false prophet in Babylon
+Why: He was one of Jeremiah's few allies and wrote down much of what Jeremiah spoke.
+
+### jeremiah-11-06 · Stage 1
+What good thing did Zedekiah and the people do in Jeremiah 34?
+Ref: Jeremiah 34:8–10; Deuteronomy 15:12
+- [x] Made a covenant to set free their Hebrew slaves
+- Tore down the high places
+- Kept the Passover
+- Surrendered to Babylon
+Why: The law said a Hebrew servant was to go free in the seventh year. Dr. Levy thinks this was probably Zedekiah's best decision.
+
+### jeremiah-11-07 · Stage 1 · rep
+What did they do afterward?
+Ref: Jeremiah 34:11, 16
+- [x] Changed their minds and brought the freed men and women back into slavery
+- Freed even more slaves
+- Gave the slaves land
+- Sent the slaves to Egypt
+Why: It profaned God's name. Dr. Levy sees it as a watershed: from here, Jerusalem's fate was sealed.
+
+### jeremiah-11-08 · Stage 1
+Why did they take the slaves back?
+Ref: Jeremiah 34:21–22; 37:5
+- [x] Pharaoh's army came up and the Babylonians lifted the siege for a while, so they thought the crisis was over
+- Jeremiah told them to
+- The slaves asked to return
+- Nebuchadnezzar ordered it
+Why: Crass self-interest and political weakness. God said He'd bring the Babylonians back to take and burn the city.
+
+### jeremiah-11-09 · Stage 2
+"Behold, I proclaim liberty to you," says the LORD. Liberty to what?
+Ref: Jeremiah 34:17
+- [x] To the sword, to pestilence and to famine
+- To go home to their fields
+- To worship any god they chose
+- To leave for Egypt
+Why: They wouldn't give their brothers freedom, so God gave them a "freedom" of His own.
+
+### jeremiah-11-10 · Stage 2
+How was the covenant to free the slaves made?
+Ref: Jeremiah 34:18–19; Genesis 15:10
+- [x] They cut a calf in two and walked between the parts, in the temple
+- They signed a scroll and burned it
+- They poured water on the altar
+- They shook hands at the city gate
+Why: Abram made a covenant with God the same way. Princes, eunuchs, priests and people all passed through, then broke it.
+
+### jeremiah-11-11 · Stage 2
+What were the Lachish Letters, found around 1935?
+Ref: Jeremiah 34:7; 2 Chronicles 11:9
+- [x] Military messages on pottery from the time Babylon took Judah's fortified cities, confirming Bible history
+- Letters from Jeremiah to the exiles
+- Copies of the book of Lamentations
+- Egyptian royal records
+Why: Lachish and Azekah were the last fortified cities left. Fires on their walls showed they still stood; when the fire went out, they had fallen.
+
+### jeremiah-11-12 · Stage 2
+What did Jeremiah tell Zedekiah would happen when he met the king of Babylon?
+Ref: Jeremiah 32:4–5; 34:3–5
+- [x] He'd speak with him face to face and see him eye to eye, and be taken to Babylon
+- [x] He wouldn't die by the sword, but would die in peace
+- He'd defeat Nebuchadnezzar
+- He'd escape to Egypt
+Why: The irony: seeing Nebuchadnezzar was almost the last thing he ever saw, because he was blinded.
+
+### jeremiah-11-13 · Stage 2
+What were the "siege mounds" outside Jerusalem?
+Ref: Jeremiah 32:24; 33:4
+- [x] Ramps of earth built against the walls and gates so the attackers could batter them
+- Graves of the soldiers
+- Altars to Baal
+- Hills where shepherds kept flocks
+Why: Inside the city, people tore down houses, even kings' houses, to shore up the walls.
+
+### jeremiah-11-14 · Stage 2
+"David shall never lack a man to sit on the throne." How sure does God say this promise is?
+Ref: Jeremiah 33:17–21, 25–26; 2 Samuel 7:12–16
+- [x] As sure as His covenant with day and night
+- Only as long as the kings obey
+- Until the temple falls
+- It was cancelled in Zedekiah's day
+Why: God made the same double promise to the Levites. The promise to David was unconditional.
+
+### jeremiah-11-15 · Stage 2
+"Call to Me, and I will answer you, and show you great and ___ things, which you do not know."
+Ref: Jeremiah 33:3
+- [x] Mighty
+- Terrible
+- Hidden
+- Small
+Why: God had plans for restoration, even while Jeremiah was shut up in prison.
+
+### jeremiah-11-16 · Stage 3
+Hanamel told Jeremiah, "The right of redemption is yours." Which law was he pointing to?
+Ref: Jeremiah 32:7–8; Leviticus 25:13–28
+- [x] The land law: land couldn't be sold forever; a close relative could redeem it, and it went back to the family in the Jubilee
+- The law of the Nazirite
+- The law of tithing
+- The law of the king
+Why: Prices were set by the number of years left to the Jubilee. "You shall not oppress one another."
+
+### jeremiah-11-17 · Stage 3
+What does Dr. Levy point out about Jeremiah being imprisoned?
+Ref: Jeremiah 32:2–3
+- [x] The law God gave through Moses had no imprisonment as we know it; it's another sign they weren't following the law
+- Prison was the usual punishment in the law
+- Jeremiah asked to be imprisoned
+- Only priests could be imprisoned
+Why: There was a kind of indentured servitude, but no jails.
+
+### jeremiah-11-18 · Stage 3
+Jeremiah 33:15 says the Branch "shall execute judgment and righteousness in the earth." Why was that hard for first-century Jews?
+Ref: Jeremiah 33:14–16; 23:5–6
+- [x] They expected the Messiah to rule at once; Jesus does that at His second coming, not His first
+- The Branch was a priest, not a king
+- The Messiah was to come from Levi
+- They didn't know about David
+Why: The same name, THE LORD OUR RIGHTEOUSNESS, appears in 23:6. Jesus came from Judah and from David's line.
+
+### jeremiah-11-19 · Stage 3
+How does Dr. Levy describe Zedekiah?
+Ref: Jeremiah 34; 37:5; 38:5
+- [x] Weak and vacillating, pulled by a powerful pro-Egyptian group of advisers
+- [x] He saw Jeremiah as a prophet and didn't dare have him killed
+- Bold, like Josiah
+- Cruel, like Jehoiakim who burned the scroll
+Why: He's a study in how not to lead. Dr. Levy quotes Tony Blair: the art of leadership is saying "no."
+
+### jeremiah-11-20 · Stage 3
+Jeremiah 33:7 says God will bring back "the captives of Judah and the captives of Israel." Why does Dr. Levy see this as dual?
+Ref: Jeremiah 33:6–9; Zephaniah 3:20
+- [x] It names both Judah and Israel: partly fulfilled under Ezra and Nehemiah, more completely in the last days
+- Only Judah ever came back
+- It was all fulfilled in Jeremiah's lifetime
+- It's about Babylon
+Why: Restored and repentant, they'll be a model nation that others praise. That hasn't happened yet.
+
+### jeremiah-11-21 · Stage 4 · rep
+Why did God have Jeremiah buy a field in a city about to fall?
+Ref: Jeremiah 32:15, 37, 42–44
+- [x] As a sign of hope: God would bring them back, and fields would be bought and sold again in the land
+- To give Jeremiah a place to hide
+- To show land was worthless
+- To pay off Hanamel's debts
+Why: "Just as I have brought all this great calamity... so I will bring on them all the good that I have promised them."
+
+### jeremiah-11-22 · Stage 4
+Are children held guilty for their parents' sins?
+Ref: Jeremiah 31:29–30; Deuteronomy 24:16; 1 Samuel 2:31–33
+- [x] No: we can't inherit righteousness or guilt, though sin's consequences and example can carry on in a family
+- Yes, for three or four generations
+- Only priests' children are
+- Only if the parents were kings
+Why: Sin carries forward by contagion, not culpability. Eli's family lost the priesthood because it had gone bad.
+
+### jeremiah-11-23 · Stage 4
+What does Zedekiah's broken covenant show about how God views slavery?
+Ref: Jeremiah 34:13–16
+- [x] God wants freedom for His people; He brought them out of the house of bondage and expected them to free their brothers
+- God approves of permanent slavery
+- God doesn't care about slaves
+- Only foreign slaves matter
+Why: He made the covenant in God's house, then broke it for money.
+
+### jeremiah-11-24 · Stage 4
+Why is Daniel not among the Prophets in the Hebrew Bible?
+Ref: Matthew 24:15
+- [x] He was a prophet in a gentile court, not mainly to Israel and Judah, so his book is among the Writings
+- He wasn't a prophet at all
+- His book was lost until later
+- He was a priest
+Why: Jesus called him "Daniel the prophet." The Minor Prophets are the 12 from Hosea to Malachi.
+
+### jeremiah-11-25 · Stage 4
+Jeremiah prays, "They have turned to Me the back, and not the face; though I taught them, rising up early." What does Dr. Levy point to for the "abominations in the house called by My name"?
+Ref: Jeremiah 32:33–35; Ezekiel 8
+- [x] Ezekiel's vision of idols inside the temple itself
+- The golden calf at Sinai
+- Solomon's horses
+- Jehoiakim's palace
+Why: They also built high places of Baal in the Valley of Hinnom to pass their children through the fire to Molech.
+
+### jeremiah-11-26 · Stage 4 · rep
+What do the dancing, the voice of the bride and groom, and shepherds counting their flocks in Jeremiah 33 picture?
+Ref: Jeremiah 33:10–13
+- [x] Normal life resuming after the siege, with God's blessing
+- The fall of Babylon
+- A pagan festival
+- The last days of the siege
+Why: In a siege you can't go out to your sheep. God will restore joy, fertility and prosperity.
