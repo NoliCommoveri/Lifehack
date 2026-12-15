@@ -3480,3 +3480,231 @@ Ref: Jeremiah 42:11
 - It means they'll never face danger
 - It was only for prophets
 Why: Had they stayed in the land despite their fear, it would have gone well for them.
+
+## Class 15 · Prophecies against the nations: Egypt, Philistia, Moab, Ammon, Edom, Damascus, Kedar and Hazor, Elam, Jeremiah 46–49
+Length: 1:17:10
+
+### jeremiah-15-01 · Stage 1 · rep
+Which nation is the first in Jeremiah's prophecies against the nations?
+Ref: Jeremiah 46:1–2
+- [x] Egypt
+- Babylon
+- Edom
+- Moab
+Why: Egypt had been a false ally and a false hope for Judah. The nations run roughly from west to east, with Babylon kept for last.
+
+### jeremiah-15-02 · Stage 1
+At which battle did Nebuchadnezzar defeat Pharaoh Necho in 605 B.C.?
+Ref: Jeremiah 46:2
+- [x] Carchemish, by the Euphrates
+- Megiddo
+- Riblah
+- Lachish
+Why: It was the fourth year of Jehoiakim. Babylon took over from Egypt as the great power of the ancient Near East.
+
+### jeremiah-15-03 · Stage 1
+"Go up to Gilead and take balm, O virgin, the daughter of Egypt." What's the point?
+Ref: Jeremiah 46:11
+- [x] Even Gilead's famous healing balm wouldn't cure Egypt
+- Egypt would be healed by Gilead
+- Egypt should move to Gilead
+- Gilead would conquer Egypt
+Why: "In vain you will use many medicines; you shall not be cured."
+
+### jeremiah-15-04 · Stage 1
+From whom are the Moabites and Ammonites descended?
+Ref: Genesis 19:36–38; Jeremiah 48:36
+- [x] Lot, through his daughters in the cave
+- Esau
+- Ishmael
+- Abraham's son by Keturah
+Why: They were cousin nations to Israel. That may be why Jeremiah's heart wails for Moab "like flutes."
+
+### jeremiah-15-05 · Stage 1
+Who is Edom descended from?
+Ref: Genesis 36:1, 9; Jeremiah 49:7–10
+- [x] Esau
+- Lot
+- Ishmael
+- Nahor
+Why: The Idumean Herods of the New Testament came from Edom.
+
+### jeremiah-15-06 · Stage 1
+Which short book of the Bible closely matches Jeremiah's prophecy against Edom?
+Ref: Jeremiah 49:7–22
+- [x] Obadiah
+- Jonah
+- Nahum
+- Haggai
+Why: It's the shortest book in the Old Testament, almost identical to Jeremiah 49:7–22.
+
+### jeremiah-15-07 · Stage 1
+What was the chief god of Moab, who would "go forth into captivity"?
+Ref: Jeremiah 48:7, 13, 46
+- [x] Chemosh
+- Milcom
+- Dagon
+- Amon
+Why: "Moab shall be ashamed of Chemosh, as the house of Israel was ashamed of Bethel." Milcom (Molech) was Ammon's god.
+
+### jeremiah-15-08 · Stage 2
+"Moab has been at ease from his youth; he has settled on his dregs." What's the picture?
+Ref: Jeremiah 48:11–12; Zephaniah 1:12
+- [x] Wine left to settle on its sediment, never poured from vessel to vessel: complacent and unchanged
+- Wine poured out on the ground
+- A vineyard in bloom
+- A drunk man asleep
+Why: God would send "wine-workers" (the Babylonians) to tip Moab over and break its bottles.
+
+### jeremiah-15-09 · Stage 2
+Egypt's chief god, punished along with Pharaoh, was named where?
+Ref: Jeremiah 46:25
+- [x] "Amon of No"
+- "Baal of Peor"
+- "Chemosh of Moab"
+- "Bel of Babylon"
+Why: In the ancient world a battle was a contest between nations' gods. When Amon fell, Pharaoh, one step below him, fell too.
+
+### jeremiah-15-10 · Stage 2
+Which of these nations are promised a return "in the latter days" or "afterward"?
+Ref: Jeremiah 46:26; 48:47; 49:6, 39
+- [x] Egypt, Moab, Ammon and Elam
+- Edom alone
+- None of them
+- Only Philistia
+Why: Edom gets no such promise. These are dual prophecies, with a fulfillment in the last days.
+
+### jeremiah-15-11 · Stage 2
+What symbol stands for Nebuchadnezzar, spreading his wings over Moab and over Bozrah in Edom?
+Ref: Jeremiah 48:40; 49:22; Ezekiel 17:3
+- [x] An eagle
+- A lion
+- A serpent
+- A bull
+Why: A ferocious bird of prey. Ezekiel uses the same picture.
+
+### jeremiah-15-12 · Stage 2
+"If grape-gatherers came to you, would they not leave some gleaning grapes?" What does God say about Edom?
+Ref: Jeremiah 49:9–10
+- [x] Even grape-gatherers and thieves leave something, but God would make Esau completely bare
+- Edom would be spared
+- Edom would be given vineyards
+- Edom would be a gleaner in Israel
+Why: Edom dwelt high in the rock and thought itself safe. "Though you make your nest as high as the eagle, I will bring you down."
+
+### jeremiah-15-13 · Stage 2
+Roughly where were these ancient nations?
+Ref: Jeremiah 47–49
+- [x] Philistia in today's Gaza Strip; Moab in today's Jordan; Elam in today's Iran
+- Philistia in Egypt; Moab in Iraq; Elam in Turkey
+- All of them in Arabia
+- All of them in Babylon
+Why: Kedar and Hazor were in northern Arabia. The Church hasn't said today's people in Gaza are the Philistines, only that it's the same place.
+
+### jeremiah-15-14 · Stage 3
+Why is there no hope of restoration for Edom, as there is for Moab, Ammon and Elam?
+Ref: Jeremiah 49:7–22; Hebrews 12:15–17
+- [x] Esau became bitter, and bitterness carried on through his descendants; a bitter person can't be reached
+- Edom was too small
+- Edom never sinned
+- Edom was already destroyed
+Why: Hebrews warns against any "root of bitterness." Life is often unfair; we must never let ourselves become bitter.
+
+### jeremiah-15-15 · Stage 3
+Jeremiah 46 closes with "Do not fear, O My servant Jacob." Why is Jacob treated differently from Egypt?
+Ref: Jeremiah 46:27–28; 30:10–11
+- [x] God has a covenant with Jacob: He'll correct him but not make a complete end of him
+- Jacob was stronger than Egypt
+- Jacob never sinned
+- Egypt was God's covenant people
+Why: These verses repeat Jeremiah 30:10–11 almost word for word.
+
+### jeremiah-15-16 · Stage 3
+What does Daniel 11 add about Egypt in the last days?
+Ref: Jeremiah 46:26; Daniel 11:42–43
+- [x] The king of the North will stretch out his hand and Egypt won't escape; Nebuchadnezzar pictures him
+- Egypt will conquer the king of the North
+- Egypt will never be attacked again
+- Egypt will become part of Israel
+Why: Historically Babylon invaded Egypt around 568 B.C., after Jerusalem fell. That's the human reason Jeremiah said, "Don't rely on Egypt."
+
+### jeremiah-15-17 · Stage 3
+"Cursed is he who does the work of the LORD deceitfully, and cursed is he who keeps back his sword from blood." What does it mean in its setting?
+Ref: Jeremiah 48:10
+- [x] Babylon was being urged to do God's judgment on Moab fully, with no half measures
+- Priests must offer more sacrifices
+- Soldiers must never fight
+- It's only about church work today
+Why: Dr. Levy remembers a sermonette applying it to the Work of God. True, but the setting is Moab's judgment.
+
+### jeremiah-15-18 · Stage 3
+How long might Jeremiah have been in Egypt, by Dr. Levy's guess?
+Ref: Jeremiah 43:7; 44:30
+- [x] About three or four years after the fall of Jerusalem
+- Forty years
+- One week
+- Until 539 B.C.
+Why: The Bible doesn't say. British Israel sources suggest he went to Ireland; Dr. Levy prefers the earlier date of 583 B.C., while noting the Bible doesn't say it.
+
+### jeremiah-15-19 · Stage 3
+Were any Jews left in Judah after Johanan took the remnant to Egypt?
+Ref: Jeremiah 52:28–30; 44:28
+- [x] Yes: in Nebuchadnezzar's 23rd year, about five years after the fall, Nebuzaradan carried away another 745 Jews
+- None at all
+- Only the priests
+- Only Jeremiah
+Why: The three captivities listed total 4,600 people.
+
+### jeremiah-15-20 · Stage 4 · rep
+"Do not fear." What does Dr. Levy say about that phrase in Scripture?
+Ref: Jeremiah 46:27–28
+- [x] Whenever God tells His people not to fear, they don't have to: He'll bring them through
+- It means nothing bad will ever happen
+- It's only for prophets
+- It means they should fight
+Why: In Hebrew it's 'al tira. "I am with you."
+
+### jeremiah-15-21 · Stage 4
+Johanan said "the LORD your God" to Jeremiah, and Jeremiah answered "the LORD your God." What was going on?
+Ref: Jeremiah 42:2, 4; Exodus 32:7, 11
+- [x] Each pushed responsibility onto the other: "He's your God, you have the direct line" / "No, He's your God, you're responsible"
+- They worshipped different gods
+- It's a translation error
+- They were being polite
+Why: Like Exodus 32, where God says to Moses "your people," and Moses answers "Your people."
+
+### jeremiah-15-22 · Stage 4
+Why might Johanan have taken Jeremiah and Baruch to Egypt, though he rejected Jeremiah's message?
+Ref: Jeremiah 43:6
+- [x] Jeremiah had great symbolic value as a proven prophet, and Johanan likely wanted him under control rather than left behind
+- Jeremiah asked to go
+- Babylon ordered it
+- Baruch had family in Egypt
+Why: Dr. Levy offers this as his own take, not the last word.
+
+### jeremiah-15-23 · Stage 4
+What warning about complacency runs through the prophecies against Egypt, Moab and Ammon?
+Ref: Jeremiah 46:20; 48:11; 49:4
+- [x] Nations at ease, trusting their treasures and saying "Who will come against me?", are brought down
+- Wealth always protects a nation
+- God never judges Gentile nations
+- Only Israel can become complacent
+Why: Egypt was "a very pretty heifer"; Moab settled on its dregs; Ammon boasted in its valleys.
+
+### jeremiah-15-24 · Stage 4
+Why does the Bible focus on Israel, when God is God of all nations?
+Ref: Jeremiah 46:1, 28
+- [x] Israel had a covenant relationship with God, so it was held to its terms; other nations were judged too, under somewhat different conditions
+- God doesn't care about other nations
+- Other nations had no gods
+- Only Israel ever sinned
+Why: The Hebrew word goyim usually means nations other than Israel and Judah.
+
+### jeremiah-15-25 · Stage 4 · rep
+Moab mocked Israel when it fell. What happened to Moab?
+Ref: Jeremiah 48:26–27, 29
+- [x] It became a derision itself: proud, arrogant and haughty, it was brought down
+- It was rewarded
+- It became Israel's ally
+- Nothing
+Why: "For was not Israel a derision to you?" Pride is one reason Moab fell.
