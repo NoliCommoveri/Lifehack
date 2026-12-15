@@ -3927,3 +3927,186 @@ Ref: Jeremiah 50:1
 - Only the Latin Vulgate
 - Only the Septuagint
 Why: He cautions against spending money on the many recent translations. The NRSV is accurate but a little colorless.
+
+## Class 17 · The fall of Jerusalem revisited, and Jehoiachin set free, Jeremiah 52
+Length: 34:42
+
+### jeremiah-17-01 · Stage 1 · rep
+How old was Zedekiah when he became king, and how long did he reign?
+Ref: Jeremiah 52:1
+- [x] 21 years old; he reigned 11 years
+- 8 years old; he reigned 31 years
+- 18 years old; he reigned 3 months
+- 25 years old; he reigned 29 years
+Why: Leadership can be thrust on people before they're ready. His mother Hamutal also bore Jehoahaz.
+
+### jeremiah-17-02 · Stage 1
+Which earlier chapter does Jeremiah 52 largely repeat?
+Ref: Jeremiah 52; 39; 2 Kings 24:18–25:21
+- [x] Chapter 39, the fall of Jerusalem
+- Chapter 1, Jeremiah's call
+- Chapter 31, the New Covenant
+- Chapter 7, the Temple Sermon
+Why: 2 Kings has almost the same text. Chapter 52 adds a closing note about Jehoiachin.
+
+### jeremiah-17-03 · Stage 1
+What did Nebuzaradan, captain of the guard, do in Jerusalem in the fifth month?
+Ref: Jeremiah 52:12–14
+- [x] Burned the temple, the king's house and the great houses, and broke down the walls
+- Rebuilt the walls
+- Set Zedekiah back on the throne
+- Took only the gold and left
+Why: They had thought it was impossible. It happened.
+
+### jeremiah-17-04 · Stage 1
+What did the Babylonian king Evil-Merodach do for Jehoiachin?
+Ref: Jeremiah 52:31–34
+- [x] Brought him out of prison, spoke kindly to him, gave him a seat above the other kings, and fed him at his table all his life
+- Executed him
+- Sent him back to rule Judah
+- Blinded him
+Why: It was the 37th year of his captivity. Jehoiachin was about 55.
+
+### jeremiah-17-05 · Stage 1
+About how many people does Jeremiah 52 count as carried away in the three captivities?
+Ref: Jeremiah 52:28–30
+- [x] 4,600
+- 600,000
+- 70,000
+- 46
+Why: 3,023 in 597 B.C., 832 in 586 B.C., and 745 in 581 B.C. Compare two or three million who came out of Egypt. Sin kills.
+
+### jeremiah-17-06 · Stage 2
+Why did Zedekiah's rebellion against Babylon matter so much?
+Ref: Jeremiah 52:3
+- [x] He had promised tribute to Nebuchadnezzar and broke his word, against Jeremiah's advice
+- He had never promised anything
+- Babylon attacked for no reason
+- He rebelled against Egypt
+Why: He was a covenant breaker. It brought Babylon's wrath down on him and his people.
+
+### jeremiah-17-07 · Stage 2
+Where did Zedekiah meet Nebuchadnezzar to be judged?
+Ref: Jeremiah 52:9–11
+- [x] At Riblah in the land of Hamath, north of Jerusalem
+- In Babylon
+- In Jerusalem's temple
+- In Egypt
+Why: Dr. Levy notes the movie shown in class gets this wrong by setting it in Babylon.
+
+### jeremiah-17-08 · Stage 2
+Why is Jeremiah 52 mostly about bronze items from the temple?
+Ref: Jeremiah 52:17–20
+- [x] Much of the gold and silver had likely been taken earlier as tribute and in earlier captivities
+- The temple never had gold
+- The Babylonians didn't value gold
+- Jeremiah hid the gold
+Why: The pillars, the carts, the bronze Sea and its twelve bulls were all Solomon's work.
+
+### jeremiah-17-09 · Stage 2
+Who was Seraiah the chief priest, executed at Riblah?
+Ref: Jeremiah 52:24–27
+- [x] A grandson of Hilkiah, the high priest in Josiah's day
+- Baruch's brother
+- A Babylonian priest
+- Jeremiah's father
+Why: Another Seraiah, son of Neriah, took the scroll to Babylon in chapter 51.
+
+### jeremiah-17-10 · Stage 2
+Why does the fall of Jerusalem come at the end of the book, after Babylon's fall?
+Ref: Jeremiah 52
+- [x] The book isn't in time order; Jeremiah was mainly a prophet to the Jews, so Jerusalem's fall makes a bookend
+- Jerusalem fell after Babylon did
+- It was added by mistake
+- Babylon never fell
+Why: Jerusalem fell in 586 B.C.; Babylon in 539 B.C.
+
+### jeremiah-17-11 · Stage 3
+In the handout's possible chronological order, which passage comes last?
+Ref: Jeremiah 52:31–34; handout, Possible Chronological Order
+- [x] 52:31–34, Jehoiachin released
+- 1:1–19, Jeremiah's call
+- 31:31–34, the New Covenant
+- 45:1–5, the word to Baruch
+Why: It's just before that 40–44, the events in Egypt, come after 52:1–30.
+
+### jeremiah-17-12 · Stage 3
+Jehoiachin was told none of his descendants would sit on David's throne. How is he still linked to Jesus?
+Ref: Jeremiah 22:30; Matthew 1:12
+- [x] Matthew's genealogy runs through him: Jeconiah begot Shealtiel, Shealtiel begot Zerubbabel
+- He became king again
+- Jesus descended from Zedekiah instead
+- There is no link
+Why: None of his sons reigned, but he's a link in the line to Christ.
+
+### jeremiah-17-13 · Stage 3
+Daniel 11:41 says Edom will escape the king of the North. How does that fit with no restoration for Edom?
+Ref: Daniel 11:41; Jeremiah 49:7–22
+- [x] They're different events: a territory escapes before Christ returns, but Edom doesn't continue as a nation into the Millennium
+- Edom will be restored after all
+- Daniel was wrong
+- Edom is the king of the North
+Why: The territory then isn't called Edom.
+
+### jeremiah-17-14 · Stage 3
+"Babylon shall be inhabited no more forever." There's still a town called Babylon. How is this true?
+Ref: Jeremiah 50:39
+- [x] Babylon as a nation and empire came to an end; the prophecy is also dual, pointing to the end-time Babylon system
+- It isn't true
+- It's only about the last days
+- The town was never rebuilt
+Why: There's no nation called Babylon on the world stage today.
+
+### jeremiah-17-15 · Stage 3
+Bozrah, in the prophecy against Moab, is generally thought to be the same as which city of refuge?
+Ref: Jeremiah 48:24; Joshua 20:8
+- [x] Bezer in the wilderness
+- Hebron
+- Shechem
+- Kedesh
+Why: It was east of the Jordan, later Moabite territory.
+
+### jeremiah-17-16 · Stage 4 · rep
+Why does Jeremiah end with Jehoiachin freed from prison?
+Ref: Jeremiah 52:31–34
+- [x] It points forward to restoration and hope: God is faithful to His people and His covenant
+- To honor Jehoiachin's righteousness
+- To show Babylon was kind
+- It has no purpose
+Why: Jehoiachin wasn't righteous. It's God's hesed, His covenant love.
+
+### jeremiah-17-17 · Stage 4
+Zedekiah was about 32 when he was blinded and taken to Babylon. What does Dr. Levy ask us to consider?
+Ref: Jeremiah 52:11
+- [x] He may have lived 20 years or more, blind, in a Babylonian prison: a picture of what rejecting God's word cost him
+- He was freed soon after
+- He died the same day
+- He became Nebuchadnezzar's adviser
+Why: We're not told how long he lived, but it bears thinking about.
+
+### jeremiah-17-18 · Stage 4
+Could the end-time conquerors know they're carrying out God's will, like the Babylonians did?
+Ref: Jeremiah 50:7; 40:2–3
+- [x] Yes, at some level and up to a point, as Babylon knew Judah had sinned against its God
+- No, never
+- Only if they are righteous
+- Only the prophets knew
+Why: "We have not offended, because they have sinned against the LORD."
+
+### jeremiah-17-19 · Stage 4 · rep
+Comparing 4,600 captives with the millions who left Egypt, what lesson does Dr. Levy draw?
+Ref: Jeremiah 52:28–30; Exodus 12:37
+- [x] What sin does to a people: sin kills
+- Judah was always small
+- Egypt was a better place
+- Numbers don't matter to God
+Why: This was only Judah, not northern Israel, but the contrast is striking.
+
+### jeremiah-17-20 · Stage 4
+What does Dr. Levy say about which is the longest book in the Bible?
+Ref: Jeremiah 1:1
+- [x] Jeremiah, counting Hebrew words
+- Psalms
+- Isaiah
+- Genesis
+Why: The Psalms are five separate books. Jeremiah has more Hebrew words than any other single book.
