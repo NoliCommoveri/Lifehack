@@ -1793,3 +1793,259 @@ Ref: Jeremiah 18:19–23
 - God had told him to curse them
 - He wanted their land
 Why: Jeremiah had stood before God "to speak good for them." These enemies were trying to silence God's word.
+
+## Class 8 · False leaders, the Messiah, good and bad figs, the 70 years, Jeremiah 22–25
+Length: 1:19:07
+
+### jeremiah-8-01 · Stage 1
+Which three groups do the prophets keep naming as the ones a king must protect?
+Ref: Jeremiah 22:3
+- [x] The stranger
+- [x] The fatherless
+- [x] The widow
+- The priests
+- The soldiers
+Why: God sees a nation's character in how it treats them. The kings after Josiah failed to protect them.
+
+### jeremiah-8-02 · Stage 1
+"Weep bitterly for him who goes away, for he shall return no more." Who is Shallum in Jeremiah 22:11?
+Ref: Jeremiah 22:10–12; 2 Kings 23:31–34
+- [x] Jehoahaz, son of Josiah, taken to Egypt where he died
+- Jehoiakim, taken to Babylon
+- Zedekiah, blinded at Riblah
+- Josiah himself
+Why: "Weep not for the dead" in the same verse is Josiah, killed fighting Pharaoh Necho. Necho imprisoned Jehoahaz after three months.
+
+### jeremiah-8-03 · Stage 1 · rep
+What does Jeremiah 22 condemn King Jehoiakim for?
+Ref: Jeremiah 22:13–17
+- [x] Building himself a great house with cedar paneling by unpaid labor
+- [x] Covetousness, shedding innocent blood, oppression and violence
+- Rebuilding the walls of Jerusalem
+- Destroying the high places
+Why: He was dreadfully selfish. His father Josiah ate and drank too, but he did justice and judged the cause of the poor.
+
+### jeremiah-8-04 · Stage 1
+How was Jehoiakim to be buried?
+Ref: Jeremiah 22:18–19; 36:30
+- [x] "With the burial of a donkey," dragged out and cast beyond the gates
+- In the tombs of the kings, with great honor
+- In Babylon, beside Nebuchadnezzar
+- In Anathoth
+Why: No one would lament him. His body would be left to the heat by day and the frost by night.
+
+### jeremiah-8-05 · Stage 1
+What is a signet?
+Ref: Jeremiah 22:24; Esther 8:2
+- [x] A seal or ring pressed into wax to stamp a king's authority
+- A musical instrument
+- A crown
+- A kind of tax
+Why: Whoever held it acted in the king's name, as Haman and then Mordecai did in Esther. Even if Coniah were God's signet ring, God would pull him off.
+
+### jeremiah-8-06 · Stage 1
+What name will the Branch raised up to David be called?
+Ref: Jeremiah 23:5–6; Isaiah 4:2
+- [x] THE LORD OUR RIGHTEOUSNESS
+- The Prince of Peace
+- Immanuel
+- The Lion of Judah
+Why: It's Jesus Christ. God's names are about meaning and character more than pronunciation.
+
+### jeremiah-8-07 · Stage 1
+"Is not My word like a fire?" says the LORD, "and like ___ that breaks the rock in pieces?"
+Ref: Jeremiah 23:29
+- [x] A hammer
+- A river
+- An earthquake
+- A sword
+Why: God's word is alive and powerful. "What is the chaff to the wheat?" The false prophets' dreams are chaff.
+
+### jeremiah-8-08 · Stage 1
+What did Jeremiah see set before the temple after Jeconiah was taken to Babylon?
+Ref: Jeremiah 24:1–3
+- [x] Two baskets of figs: one very good, one so bad it couldn't be eaten
+- Two broken tablets
+- Two olive trees
+- Two boiling pots
+Why: It's the fourth of the eight prophecies about the coming exile.
+
+### jeremiah-8-09 · Stage 1
+"Sheshach" in Jeremiah 25:26 is a code name for which city?
+Ref: Jeremiah 25:26; 51:41
+- [x] Babylon
+- Jerusalem
+- Nineveh
+- Tyre
+Why: In the Hebrew word game atbash, the first letter of the alphabet swaps with the last, and so on. Babel becomes Sheshach. No one is sure why it was used.
+
+### jeremiah-8-10 · Stage 2
+What were the "good figs," and why were they good?
+Ref: Jeremiah 24:4–7
+- [x] Those carried off to Babylon early, with Jeconiah in 597 B.C.; they accepted God's word through Jeremiah, and God would bring them back
+- Those who stayed in Jerusalem to the end
+- Those who fled to Egypt
+- The priests in the temple
+Why: God said, "I will give them a heart to know Me." The ones who came back under Ezra and Nehemiah seem to come from this group.
+
+### jeremiah-8-11 · Stage 2
+Who were the "bad figs"?
+Ref: Jeremiah 24:8–10
+- [x] Zedekiah, his princes, those who held out in Jerusalem, and those who went to Egypt
+- [x] People who resisted Jeremiah's counsel and relied on Egypt and false religion
+- The craftsmen taken to Babylon
+- The Rechabites
+Why: Jeremiah had told them for decades to submit to Babylon. They walked by sight, not by faith.
+
+### jeremiah-8-12 · Stage 2
+Whom did Nebuchadnezzar take to Babylon in 597 B.C. with King Jeconiah?
+Ref: Jeremiah 24:1; 2 Kings 24:12–16
+- [x] The princes, craftsmen and smiths
+- Only the poorest people
+- Only the priests
+- Every person in Judah
+Why: That was Babylon's way: remove the king and the leading, skilled people, and put them to work beautifying Babylon.
+
+### jeremiah-8-13 · Stage 2
+"Write this man down as childless." What does it mean for Jehoiachin (Coniah)?
+Ref: Jeremiah 22:30; 1 Chronicles 3:17–18
+- [x] He had sons, but none of them would ever sit on David's throne and rule Judah
+- He never had any children
+- His children were killed at birth
+- He adopted a son who became king
+Why: Chronicles lists at least seven sons. He was to be recorded as childless for the royal line.
+
+### jeremiah-8-14 · Stage 2
+"Woe to the shepherds who destroy and scatter the sheep of My pasture!" What does God promise to do?
+Ref: Jeremiah 23:1–4
+- [x] Gather the remnant of His flock Himself, and set up shepherds who will truly feed them
+- Make the false shepherds richer
+- Leave the flock scattered forever
+- Send the flock to Egypt
+Why: "You have not attended to them; I will attend to you." It's a lesson in leadership, with a fuller fulfillment still ahead.
+
+### jeremiah-8-15 · Stage 2
+What did the false prophets say to people who despised God?
+Ref: Jeremiah 23:16–17
+- [x] "You shall have peace... No evil shall come upon you"
+- "Repent, for judgment is near"
+- "Go into captivity and live"
+- "Keep the Sabbath holy"
+Why: "They speak a vision of their own heart, not from the mouth of the LORD." They told people they didn't need to change.
+
+### jeremiah-8-16 · Stage 2
+How long would the nations serve the king of Babylon?
+Ref: Jeremiah 25:11–12; 29:10
+- [x] 70 years
+- 40 years
+- 400 years
+- 7 years
+Why: This is the first time the 70 years is mentioned. Church literature has used 609–539 B.C. or 605–535 B.C.; the dates are debated.
+
+### jeremiah-8-17 · Stage 2
+What does God call Nebuchadnezzar in Jeremiah 25:9?
+Ref: Jeremiah 25:9
+- [x] "My servant"
+- "My enemy"
+- "The beast"
+- "My son"
+Why: At that time in history, the pagan king was doing God's work: bringing judgment on Judah and the nations.
+
+### jeremiah-8-18 · Stage 3
+Jeremiah 25 is dated to the fourth year of Jehoiakim, the first year of Nebuchadnezzar. How far into his work was Jeremiah?
+Ref: Jeremiah 25:1–3
+- [x] 23 years, since the 13th year of Josiah
+- 3 years
+- 40 years
+- 70 years
+Why: The fourth year of Jehoiakim is about 605 B.C. From 627–626 B.C. to the fall of Jerusalem is 40 years, and he kept on after that.
+
+### jeremiah-8-19 · Stage 3 · rep
+Jeremiah handed God's "wine cup of fury" to the nations. Who drank first?
+Ref: Jeremiah 25:15–29
+- [x] Jerusalem and the cities of Judah, then Egypt and the other nations, and last of all Babylon
+- Babylon first, then Judah
+- Only the Philistines
+- Only Egypt
+Why: God judges His own people first, then the nations. "Should you be utterly unpunished?" No one is let off the hook.
+
+### jeremiah-8-20 · Stage 3
+Why does Dr. Levy say the Branch prophecy of Jeremiah 23:5–8 is still to be fully fulfilled?
+Ref: Jeremiah 23:5–8
+- [x] The King hasn't yet reigned and executed justice over the earth, or gathered all Israel home; that comes when Christ returns
+- It was fully fulfilled by Zerubbabel
+- It was fulfilled by Josiah
+- It never will be fulfilled
+Why: The return under Ezra and Nehemiah fulfilled it only in part. The whole section points to the end time.
+
+### jeremiah-8-21 · Stage 3
+"In the latter days you will understand it perfectly." What does Dr. Levy draw from this about false prophets?
+Ref: Jeremiah 23:19–20
+- [x] God will put an end to false religion, in the last days as well as then
+- False prophets only existed in Jeremiah's time
+- Everyone will become a prophet
+- The latter days were Jeremiah's own days
+Why: We must hold on to God's true message, especially from Jesus Christ.
+
+### jeremiah-8-22 · Stage 3
+How did the false prophets dress up their messages?
+Ref: Jeremiah 23:25–31
+- [x] "I have dreamed, I have dreamed!"
+- [x] They stole God's words from each other and said, "He says"
+- They admitted they were guessing
+- They quoted Babylonian priests
+Why: They used the true prophets' formulas. Three times God says, "I am against the prophets."
+
+### jeremiah-8-23 · Stage 3
+Matthew 6:33 says, "Seek first the kingdom of God... and all these things shall be added." How does Jeremiah 22 show it?
+Ref: Jeremiah 22:15–16; Matthew 6:33
+- [x] Josiah did justice and judged the cause of the poor, "then it was well with him"; Jehoiakim chased comfort and lost everything
+- Jehoiakim's palace proved he was blessed
+- Josiah sought riches first
+- Neither king was blessed
+Why: "Was not this knowing Me?" says the LORD. Knowing God shows in how you treat the poor.
+
+### jeremiah-8-24 · Stage 4
+Josiah was a very righteous man, yet none of his sons followed him. What does Dr. Levy say to parents in the Church who face the same?
+Ref: Jeremiah 22:15–17
+- [x] It's a sad story the Bible itself records: a good parent's example doesn't guarantee children will follow
+- It proves Josiah was a bad father
+- It never happens to faithful people
+- Children always follow their parents
+Why: Hezekiah and Manasseh were another example.
+
+### jeremiah-8-25 · Stage 4 · rep
+"If they had stood in My counsel... they would have turned them from their evil way." What does Dr. Levy point out here?
+Ref: Jeremiah 23:21–22
+- [x] Even prophets God didn't send could have done good if their message had been true
+- False prophets always do good in the end
+- God secretly sent the false prophets
+- It doesn't matter what message is preached
+Why: The problem was their message. It made it easier for people to keep sinning.
+
+### jeremiah-8-26 · Stage 4
+What caution does Dr. Levy give about people who call themselves prophets today?
+Ref: Jeremiah 23:21, 32
+- [x] Be careful: when God names true prophets, such as the two witnesses, it will be clear by their fruits, not by self-promotion
+- Believe anyone who says "Thus says the Lord"
+- There will never be any more prophets
+- Follow whoever has the most dreams
+Why: Some have named themselves prophets or read themselves into Scripture. Look carefully at the claims.
+
+### jeremiah-8-27 · Stage 4
+The good figs went into captivity as Jeremiah told them; the bad figs held out or ran to Egypt. Which New Testament principle does Dr. Levy tie to this?
+Ref: Jeremiah 24; 2 Corinthians 5:7
+- [x] "We walk by faith, not by sight"
+- "Love your enemies"
+- "Do not be unequally yoked"
+- "The love of money is a root of all evil"
+Why: Surrender looked like defeat, but those who trusted God's word were brought back to the land.
+
+### jeremiah-8-28 · Stage 4
+Is it right for a Christian to pray as Jeremiah did against his persecutors?
+Ref: Jeremiah 18:19–23; Matthew 5:44; Psalm 35:11–26
+- [x] It's right to ask God for justice, but not to be vengeful or vindictive
+- Yes, we should curse our enemies
+- No, we may never mention injustice to God
+- Only prophets may pray about enemies
+Why: Jesus said to pray for those who persecute us. Asking for justice is different from wanting revenge. Dr. Levy says it's a big subject.
