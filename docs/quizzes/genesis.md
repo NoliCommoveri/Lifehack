@@ -3559,3 +3559,513 @@ Ref: Genesis 31:19; 35:2; 24:50
 - Only Laban was idolatrous
 - Only the servants had idols
 Why: We shouldn't assume pure monotheism. Some recognized the God of Abraham while keeping pagan streaks.
+
+## Class 15 · Joseph sold, Judah and Tamar, Joseph in Potiphar's house, Genesis 37–39
+Length: 1:14:06
+
+### genesis-15-01 · Stage 1
+How old was Joseph when the story of his trials begins?
+Ref: Genesis 37:2
+- [x] 17
+- 12
+- 30
+- 20
+Why: Dr. Levy asks us to note it: the trial lasted a long time.
+
+### genesis-15-02 · Stage 1
+What did Jacob make for Joseph?
+Ref: Genesis 37:3
+- [x] A tunic of many colors
+- A golden ring
+- A shepherd's staff
+- A tent of his own
+Why: Jacob loved him more than his other sons, because he was the son of his old age.
+
+### genesis-15-03 · Stage 1 · rep
+What were Joseph's two dreams?
+Ref: Genesis 37:7, 9
+- [x] Sheaves bowing to his sheaf, and the sun, moon and eleven stars bowing to him
+- Fat cows and thin cows, and full and thin heads of grain
+- A vine with three branches, and three baskets of bread
+- A ladder to heaven, and angels going up and down
+Why: His brothers hated him even more for his dreams and his words.
+
+### genesis-15-04 · Stage 1
+Where did Joseph finally find his brothers?
+Ref: Genesis 37:17
+- [x] Dothan
+- Shechem
+- Hebron
+- Bethel
+Why: A certain unnamed man told him they had gone on from Shechem to Dothan.
+
+### genesis-15-05 · Stage 1
+Which brother said, "Let us not kill him," and planned to rescue Joseph?
+Ref: Genesis 37:21–22
+- [x] Reuben
+- Judah
+- Simeon
+- Benjamin
+Why: He suggested the pit, meaning to bring Joseph back to his father.
+
+### genesis-15-06 · Stage 1
+For how much was Joseph sold?
+Ref: Genesis 37:28
+- [x] Twenty shekels of silver
+- Thirty pieces of silver
+- Four hundred shekels
+- Ten camels
+Why: The Ishmaelite traders took him down to Egypt.
+
+### genesis-15-07 · Stage 1
+To whom was Joseph sold in Egypt?
+Ref: Genesis 37:36
+- [x] Potiphar, an officer of Pharaoh and captain of the guard
+- Pharaoh himself
+- The chief butler
+- The priest of On
+Why: It was no accident. Potiphar was close to Pharaoh.
+
+### genesis-15-08 · Stage 1
+What were the names of Tamar's twin sons?
+Ref: Genesis 38:29–30
+- [x] Perez and Zerah
+- Er and Onan
+- Ephraim and Manasseh
+- Shelah and Hirah
+Why: Zerah put out his hand first and got the scarlet thread, but Perez came out first.
+
+### genesis-15-09 · Stage 2
+Whose idea was it to sell Joseph rather than kill him?
+Ref: Genesis 37:26–27
+- [x] Judah's
+- Reuben's
+- Levi's
+- Dan's
+Why: "What profit is there if we kill our brother?" Judah's suggestion probably saved Joseph's life.
+
+### genesis-15-10 · Stage 2
+How did the brothers make Jacob think Joseph was dead?
+Ref: Genesis 37:31–33
+- [x] They dipped his tunic in a goat's blood and showed it to him
+- They brought back a bone
+- They said he drowned
+- They said he ran away to Egypt
+Why: Jacob the deceiver was cruelly deceived by his own sons.
+
+### genesis-15-11 · Stage 2
+How did Jacob respond to the news of Joseph's "death"?
+Ref: Genesis 37:34–35
+- [x] He tore his clothes, wore sackcloth, and refused to be comforted
+- He accepted it calmly
+- He blamed Reuben and sent him away
+- He went to look for Joseph
+Why: "I shall go down into the grave to my son in mourning."
+
+### genesis-15-12 · Stage 2
+What did Onan refuse to do?
+Ref: Genesis 38:8–10
+- [x] Raise up an heir for his dead brother by Tamar
+- Marry a Canaanite
+- Go to Egypt
+- Tend his father's sheep
+Why: His motive was selfish: an heir would cut his own inheritance. The LORD killed him.
+
+### genesis-15-13 · Stage 2
+What did Tamar ask Judah for as a pledge?
+Ref: Genesis 38:18
+- [x] His signet, cord and staff
+- A young goat
+- A gold ring and bracelets
+- His tunic
+Why: The young goat was to be sent later as payment. The pledge proved who the father was.
+
+### genesis-15-14 · Stage 2 · rep
+What did Joseph say when Potiphar's wife tried to seduce him?
+Ref: Genesis 39:8–9
+- [x] "How then can I do this great wickedness, and sin against God?"
+- "Wait until my master leaves"
+- "I am only a slave"
+- "Ask Pharaoh first"
+Why: Potiphar had kept nothing back from him except his wife.
+
+### genesis-15-15 · Stage 2
+How many times does Genesis 39 say "the LORD was with Joseph"?
+Ref: Genesis 39:2–3, 21, 23
+- [x] Four
+- Once
+- Twice
+- Seven
+Why: God was not hands-off with Joseph, even through a long trial.
+
+### genesis-15-16 · Stage 3
+What is the levirate marriage law behind Judah's words to Onan?
+Ref: Genesis 38:8; Deuteronomy 25:5–10
+- [x] A man's brother marries his childless widow so the dead man's name isn't blotted out
+- A widow must never remarry
+- The youngest son marries first
+- A father may marry his son's widow
+Why: The law was written later in Deuteronomy, but it was already known in Judah's day. Compare Boaz and Ruth.
+
+### genesis-15-17 · Stage 3 · rep
+What is the main point of the story of Judah and Tamar, according to Dr. Levy?
+Ref: Genesis 38:24–26; John 8:7
+- [x] God hates hypocrisy and has no double standard for men and women
+- Widows should disguise themselves
+- Judah was right to judge Tamar
+- Levirate marriage is required today
+Why: Judah ordered her burned, then had to admit, "She has been more righteous than I."
+
+### genesis-15-18 · Stage 3
+Why does Judah admit Tamar was more righteous?
+Ref: Genesis 38:26
+- [x] He hadn't given her to his son Shelah as he should have
+- She had never sinned
+- She was older than he was
+- She gave him back his staff
+Why: Judah neglected his duty, went to a prostitute, then wanted her punished for the same sin.
+
+### genesis-15-19 · Stage 3
+Was Joseph wrong to bring a bad report of his brothers to his father?
+Ref: Genesis 37:2
+- [x] Not necessarily; there are times when wrongdoing must be reported to someone in authority
+- Yes, telling on others is always wrong
+- Yes, it's why God let him be sold
+- The Bible says he lied
+Why: Dr. Levy rejects the "never tell on anyone" idea. Often the person is already in trouble.
+
+### genesis-15-20 · Stage 3
+What did Jacob do when he heard Joseph's second dream?
+Ref: Genesis 37:10–11
+- [x] He rebuked Joseph but kept the matter in mind
+- He disowned Joseph
+- He bowed down to Joseph
+- He sent Joseph to Egypt
+Why: Like Mary in Luke 2:19, who kept things and pondered them in her heart.
+
+### genesis-15-21 · Stage 3
+Why did Joseph prosper in Potiphar's house and in prison?
+Ref: Genesis 39:2–6, 21–23
+- [x] He was capable, hardworking and trustworthy, and God added His blessing
+- He flattered his masters
+- Potiphar's wife helped him
+- He had brought wealth from Canaan
+Why: Human effort and integrity, combined with God's blessing. Prepare yourself, then ask God's favor.
+
+### genesis-15-22 · Stage 3
+What did Joseph do when Potiphar's wife caught him by his garment?
+Ref: Genesis 39:12; 1 Corinthians 6:18
+- [x] He left the garment in her hand and fled outside
+- He argued with her
+- He called the other servants
+- He told Potiphar at once
+Why: "Flee sexual immorality." She then lied, accusing him of what she was guilty of.
+
+### genesis-15-23 · Stage 4
+What lesson does Joseph's long trial teach us?
+Ref: Psalm 105:17–19
+- [x] God may test our patience through a long trial, but He never abandons us
+- God forgets people in prison
+- Trials only come to the disobedient
+- We should escape trials however we can
+Why: "Until the time that his word came to pass, the word of the LORD tested him."
+
+### genesis-15-24 · Stage 4
+What caution does Dr. Levy draw from Joseph being alone in the house with Potiphar's wife?
+Ref: Genesis 39:11
+- [x] Avoid being caught in compromising situations, even if Joseph himself wasn't guilty of an indiscretion
+- Joseph should have stayed in the house
+- Servants should never work indoors
+- It shows Joseph was careless
+Why: Dr. Levy thinks Joseph had no choice; it was a chain of circumstances.
+
+### genesis-15-25 · Stage 4
+Reuben tried to save Joseph but wasn't present when he was sold. What does Dr. Levy draw from that?
+Ref: Genesis 37:21–22, 29; 49:4
+- [x] Sometimes you must take charge and do what is fully right; Reuben went only half-way
+- Reuben did everything he could
+- Reuben wanted Joseph dead
+- The firstborn has no responsibility for his brothers
+Why: Jacob later called him "unstable as water."
+
+### genesis-15-26 · Stage 4 · rep
+Potiphar put Joseph in the king's prison rather than having him killed. How does Dr. Levy see this?
+Ref: Genesis 39:20–21
+- [x] It was God's purpose; God showed Joseph hesed, covenant mercy, there too
+- Potiphar knew his wife was lying and freed Joseph
+- It was a harsher punishment than death
+- Joseph escaped from the common prison
+Why: Some suggest Potiphar had some care left for Joseph. Either way, God gave him favor with the keeper of the prison.
+
+### genesis-15-27 · Stage 4
+Why are genealogies important in the Bible?
+Ref: 1 Chronicles 5:1–2
+- [x] For worship (the Levites' roles), inheritance rights and prophecy
+- Only for historical curiosity
+- To prove who was the oldest person
+- They have no real purpose
+Why: Joseph got the birthright and Judah the scepter, down to Jesus Christ.
+
+### genesis-15-28 · Stage 4
+Why did Jacob's household give up their earrings with their foreign gods?
+Ref: Genesis 35:4; Hosea 2:13
+- [x] The earrings seem to have had pagan associations
+- Jewelry is always sinful
+- They were paying Jacob a tax
+- The earrings were stolen from Shechem
+Why: Hosea speaks of Israel decking herself with earrings as she went after the Baals.
+
+## Class 16 · The butler and the baker, Pharaoh's dreams, Joseph's brothers come to Egypt, Genesis 40–42
+Length: 1:07:45
+
+### genesis-16-01 · Stage 1
+Which two of Pharaoh's officers were put in prison with Joseph?
+Ref: Genesis 40:1–3
+- [x] The chief butler and the chief baker
+- The captain of the guard and the keeper of the prison
+- Two of Pharaoh's magicians
+- Potiphar and his steward
+Why: They offended their lord, the king of Egypt. We aren't told how.
+
+### genesis-16-02 · Stage 1
+What did the butler see in his dream?
+Ref: Genesis 40:9–11
+- [x] A vine with three branches, whose grapes he pressed into Pharaoh's cup
+- Three baskets of bread on his head
+- Seven fat cows
+- Sheaves bowing down
+Why: The three branches were three days. Then he'd be restored as Pharaoh's butler.
+
+### genesis-16-03 · Stage 1
+What happened to the baker?
+Ref: Genesis 40:19, 22
+- [x] Pharaoh hanged him, as Joseph had said
+- He was restored to his place
+- He was set free
+- He stayed in prison for years
+Why: Dr. Levy's memory aid: the butler raises a toast, the baker becomes toast.
+
+### genesis-16-04 · Stage 1
+How long did the butler forget Joseph?
+Ref: Genesis 41:1
+- [x] Two full years
+- Three days
+- Seven years
+- Thirteen years
+Why: "Yet the chief butler did not remember Joseph, but forgot him."
+
+### genesis-16-05 · Stage 1 · rep
+What were Pharaoh's two dreams?
+Ref: Genesis 41:1–7
+- [x] Seven thin cows ate seven fat cows, and seven thin heads of grain devoured seven full heads
+- A vine and three baskets of bread
+- The sun, moon and eleven stars
+- A great statue of gold, silver, bronze and iron
+Why: No magician or wise man in Egypt could interpret them.
+
+### genesis-16-06 · Stage 1
+How old was Joseph when he stood before Pharaoh?
+Ref: Genesis 41:46
+- [x] 30
+- 17
+- 20
+- 40
+Why: He was sold at 17, so his trial lasted 13 years.
+
+### genesis-16-07 · Stage 1
+What did Joseph name his two sons?
+Ref: Genesis 41:51–52
+- [x] Manasseh and Ephraim
+- Perez and Zerah
+- Er and Onan
+- Reuben and Simeon
+Why: Manasseh means "making forgetful"; Ephraim means "fruitful."
+
+### genesis-16-08 · Stage 1
+Which brother did Jacob keep at home when the ten went to Egypt?
+Ref: Genesis 42:4
+- [x] Benjamin
+- Judah
+- Reuben
+- Levi
+Why: "Lest some calamity befall him." Benjamin was Joseph's full brother.
+
+### genesis-16-09 · Stage 1
+Which brother did Joseph keep in Egypt as a hostage?
+Ref: Genesis 42:24
+- [x] Simeon
+- Reuben
+- Judah
+- Benjamin
+Why: He bound him before their eyes, and the rest went home with grain.
+
+### genesis-16-10 · Stage 2
+What did Joseph say when the officers told him no one could interpret their dreams?
+Ref: Genesis 40:8; Daniel 2:28
+- [x] "Do not interpretations belong to God? Tell them to me, please."
+- "I am the greatest interpreter in Egypt"
+- "Ask Pharaoh's magicians"
+- "Dreams mean nothing"
+Why: Daniel later said the same: "There is a God in heaven who reveals secrets."
+
+### genesis-16-11 · Stage 2
+What did Joseph ask the butler to do once he was restored?
+Ref: Genesis 40:14–15
+- [x] Remember him and mention him to Pharaoh, to get him out of prison
+- Give him a share of his wages
+- Bring him wine from Pharaoh's table
+- Tell his father where he was
+Why: "I was stolen away from the land of the Hebrews; … I have done nothing here."
+
+### genesis-16-12 · Stage 2
+Why was Pharaoh's dream given twice?
+Ref: Genesis 41:32
+- [x] Because God had established it and would shortly bring it to pass
+- Because Pharaoh forgot the first one
+- Because there were two famines
+- Because the magicians asked for it
+Why: Like establishing something by two witnesses: it was certain.
+
+### genesis-16-13 · Stage 2
+How much of the harvest did Joseph advise collecting in the plentiful years?
+Ref: Genesis 41:34
+- [x] One-fifth
+- One-tenth
+- Half
+- All of it
+Why: The grain was stored in the cities as a reserve for the seven years of famine.
+
+### genesis-16-14 · Stage 2
+What did Pharaoh give Joseph when he set him over Egypt?
+Ref: Genesis 41:42–43
+- [x] His signet ring, fine linen, a gold chain, and the second chariot
+- Half his kingdom
+- Pharaoh's own crown
+- A palace in Goshen
+Why: Whoever held the signet held great authority. They cried before him, "Bow the knee!"
+
+### genesis-16-15 · Stage 2 · rep
+Whom did Joseph marry?
+Ref: Genesis 41:45
+- [x] Asenath, daughter of Poti-Pherah, priest of On
+- Potiphar's daughter
+- A daughter of Laban
+- A Canaanite woman
+Why: A wife was expected to adopt her husband's faith, so it didn't mean Joseph turned from God.
+
+### genesis-16-16 · Stage 2
+What did Joseph accuse his brothers of?
+Ref: Genesis 42:9
+- [x] Being spies who had come to see the weak points of the land
+- Stealing Pharaoh's grain
+- Murdering their brother
+- Lying about their father
+Why: "You have come to see the nakedness of the land," that is, where Egypt was vulnerable.
+
+### genesis-16-17 · Stage 3
+What did Joseph's brothers say to one another when he demanded Benjamin?
+Ref: Genesis 42:21–22
+- [x] "We are truly guilty concerning our brother … therefore this distress has come upon us"
+- "This Egyptian is a fool"
+- "Let's run away tonight"
+- "Our father will be glad to send Benjamin"
+Why: Their consciences troubled them. Reuben reminded them he had tried to stop them.
+
+### genesis-16-18 · Stage 3
+What did Joseph do when he heard his brothers' words of guilt?
+Ref: Genesis 42:23–24
+- [x] He turned away from them and wept
+- He revealed who he was at once
+- He had them all imprisoned for good
+- He laughed at them
+Why: He understood them, though he spoke through an interpreter. Strong men aren't emotionless.
+
+### genesis-16-19 · Stage 3
+What frightened the brothers on the way home?
+Ref: Genesis 42:27–28
+- [x] They found their money back in their sacks
+- Simeon escaped and followed them
+- Robbers attacked them
+- Their donkeys died
+Why: "What is this that God has done to us?" It looked as if they had cheated the lord of Egypt.
+
+### genesis-16-20 · Stage 3 · rep
+Why does Dr. Levy disagree that Joseph was promoting himself when he advised Pharaoh to choose a wise man?
+Ref: Genesis 41:33, 38–40
+- [x] After 13 years of misery, he wasn't self-promoting; the appointment came as a surprise to him
+- Joseph was clearly asking for the job
+- Pharaoh had already promised him the job
+- Joseph wanted to go home instead
+Why: "Humble yourselves in the sight of the Lord, and He will lift you up" (James 4:10).
+
+### genesis-16-21 · Stage 3
+How did Joseph's brothers fulfill his first dream?
+Ref: Genesis 42:6; 37:7
+- [x] They came and bowed down before him with their faces to the earth
+- They gave him their sheaves of grain
+- They made him their leader in Canaan
+- They never did
+Why: Dr. Levy suggests counting how many times they bow before Joseph.
+
+### genesis-16-22 · Stage 3
+What did Reuben offer Jacob to let Benjamin go?
+Ref: Genesis 42:37–38
+- [x] "Kill my two sons if I do not bring him back to you"
+- All his flocks
+- To go to Egypt alone
+- To take Benjamin's place
+Why: Jacob refused: harm to Benjamin would "bring down my gray hair with sorrow to the grave."
+
+### genesis-16-23 · Stage 4
+What two qualities does Joseph's story show are needed to inherit the promises?
+Ref: Hebrews 6:12; Genesis 41:46
+- [x] Patience and faith
+- Wealth and power
+- Cleverness and good looks
+- Strength and courage in battle
+Why: Joseph's trial lasted 13 years, yet he never let his faith in God break.
+
+### genesis-16-24 · Stage 4
+Why might God have let the butler forget Joseph for two more years?
+Ref: Genesis 41:1, 14
+- [x] God was timing things so Joseph's rise fit His plan for the family and the famine
+- God had forgotten Joseph too
+- Joseph needed to be punished more
+- There was no reason at all
+Why: God does things on time. Sometimes He answers quickly; sometimes He wants to see our persistence.
+
+### genesis-16-25 · Stage 4
+What does God's warning through Pharaoh's dream show about God?
+Ref: Genesis 41:25–36
+- [x] He showed mercy to Egypt, a nation outside Israel, sparing many from starvation
+- He only cares about Israel
+- He wanted Egypt destroyed
+- He rewarded Egypt's magicians
+Why: The Bible is largely about Israel, but God deals with other nations too.
+
+### genesis-16-26 · Stage 4 · rep
+How does Dr. Levy describe Joseph's harsh treatment of his brothers?
+Ref: Genesis 42:7, 17–20
+- [x] Tough love: he wanted to test them and teach them a lesson, not harm them
+- Revenge for what they did to him
+- Cruelty learned in Egypt
+- A mistake he later regretted
+Why: He put them in prison three days; he himself had spent far longer there.
+
+### genesis-16-27 · Stage 4
+Pharaoh said Joseph had "the Spirit of God." What does Dr. Levy think Pharaoh had become?
+Ref: Genesis 41:38
+- [x] A henotheist: he kept many gods but saw Joseph's God as superior
+- A full worshiper of the true God
+- An atheist
+- A priest of On
+Why: Dr. Levy thinks Cyrus of Persia may have been similar.
+
+### genesis-16-28 · Stage 4
+How does Jacob's situation in Genesis 42 contrast with his earlier life?
+Ref: Genesis 42:36
+- [x] Once he pulled the strings; now he's out of control: "All these things are against me"
+- He's still manipulating everyone
+- He's never been more secure
+- He's living with Joseph in Egypt
+Why: Joseph is "no more," Simeon is held, and now they want Benjamin.
