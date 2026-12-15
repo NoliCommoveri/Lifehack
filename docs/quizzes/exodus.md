@@ -999,3 +999,1153 @@ Ref: Exodus 7:3–4
 - None at all from the start
 - The Bible doesn't mention his heart
 Why: It raises the question of free moral agency. Pharaoh was steeped in sin, and God used him to teach Egypt and Israel.
+
+## Class 5 · The last three plagues; preparing for the Passover, Exodus 9:19–12:6
+Length: 53:28
+
+### exodus-5-01 · Stage 1 · rep
+What are the last four plagues, in order?
+Ref: Exodus 9:13–12:30
+- [x] Hail, locusts, darkness, the death of the firstborn
+- Locusts, hail, the death of the firstborn, darkness
+- Darkness, hail, locusts, the death of the firstborn
+- Hail, darkness, boils, the death of the firstborn
+Why: It was death itself that finally forced Pharaoh to let them go.
+
+### exodus-5-02 · Stage 1
+Which crops did the hail strike?
+Ref: Exodus 9:31–32
+- [x] The flax
+- [x] The barley
+- The wheat
+- The spelt
+Why: The barley was in the head and the flax in bud. The wheat and spelt were late crops and weren't struck.
+
+### exodus-5-03 · Stage 1
+What happened during the plague of darkness?
+Ref: Exodus 10:21–23
+- [x] It lasted three days
+- [x] No one in Egypt rose from his place
+- [x] All the children of Israel had light in their dwellings
+- The sun was dark over Goshen too
+Why: It was "darkness which may even be felt." We don't need to know how God did it; He did it.
+
+### exodus-5-04 · Stage 1
+How did the locusts come, and how were they taken away?
+Ref: Exodus 10:13, 19
+- [x] An east wind brought them; a strong west wind blew them into the Red Sea
+- A west wind brought them; an east wind blew them into the Nile
+- They came up out of the river and died in heaps
+- Aaron struck the dust, and they flew off at night
+Why: "There remained not one locust in all the territory of Egypt."
+
+### exodus-5-05 · Stage 1
+"This month shall be your beginning of months." What is this first month called?
+Ref: Exodus 12:2; 13:4
+- [x] Abib, later called Nisan
+- Tishri
+- Sivan
+- Adar
+Why: Abib means "a young head of grain." It falls in March or April.
+
+### exodus-5-06 · Stage 1
+On which day of the first month did each household take its lamb, and until which day did they keep it?
+Ref: Exodus 12:3, 6
+- [x] Took it on the 10th, kept it until the 14th
+- Took it on the 1st, kept it until the 7th
+- Took it on the 14th, kept it until the 21st
+- Took it on the 15th, kept it until the 22nd
+Why: A lamb for each household, killed on the 14th day "at twilight."
+
+### exodus-5-07 · Stage 1
+What did Pharaoh tell Moses after the plague of darkness?
+Ref: Exodus 10:28–29
+- [x] "See my face no more! For in the day you see my face you shall die!"
+- "Go, and take everything with you"
+- "Ask your God to forgive me"
+- "Come back after three days"
+Why: Moses answered, "You have spoken well. I will never see your face again."
+
+### exodus-5-08 · Stage 2
+How do we know the hail fell in late winter?
+Ref: Exodus 9:31–32
+- [x] The barley was in the head, and barley ripens first, around the Days of Unleavened Bread
+- [x] The wheat, which ripens around Pentecost, hadn't come up yet
+- The Bible gives the exact date
+- Hail only falls in winter
+Why: So the hail came around January or February, and the locusts around March or April, leading up to the Passover.
+
+### exodus-5-09 · Stage 2 · rep
+Before the hail, God warned Egypt to bring people and animals in from the fields. What happened?
+Ref: Exodus 9:19–21
+- [x] Egyptians who feared the word of the LORD brought their servants and livestock inside
+- [x] Those who ignored it left them in the field
+- Every Egyptian ignored the warning
+- The warning was only for Israel
+Why: God showed Egypt mercy with a warning. Some heeded it; Dr. Levy thinks some Egyptians may have gone out with the mixed multitude.
+
+### exodus-5-10 · Stage 2
+The locusts "covered the face of the whole earth." Does this mean the whole planet?
+Ref: Exodus 10:15
+- [x] No; the Hebrew word erets can mean the whole land of Egypt
+- Yes, locusts covered every continent
+- Yes, but only for one day
+- It means only Pharaoh's palace
+Why: Like "tierra" in Spanish or "terre" in French, erets can mean the planet or one land. Israel's newspaper Haaretz means "The Land."
+
+### exodus-5-11 · Stage 2
+Pharaoh tried to let only some of Israel go. What were his offers?
+Ref: Exodus 10:8–11, 24–26
+- [x] Only the men could go
+- [x] Everyone could go, but the flocks and herds must stay
+- Only the women and children could go
+- Only the tribe of Levi could go
+Why: Moses held firm: "Not a hoof shall be left behind," because they didn't yet know which animals God would want for sacrifice.
+
+### exodus-5-12 · Stage 2
+Pharaoh said Moses would never see his face again, yet he called for him later. How does Dr. Levy explain it?
+Ref: Exodus 10:28; 12:31
+- [x] Pharaoh wasn't prophesying; he was angrily refusing to grant him another audience
+- Moses never did see him again
+- It was Pharaoh's son who called for Moses
+- Moses was wrong to say "I will never see your face again"
+Why: When the firstborn died, Pharaoh reversed himself and called for Moses and Aaron by night.
+
+### exodus-5-13 · Stage 2
+Why did they keep the lamb four days before the Passover?
+Ref: Exodus 12:3–6
+- [x] The text doesn't say; likely so it could be checked for any blemish
+- To fatten it
+- Because the priests had to bless it
+- Because the moon had to be full
+Why: God wouldn't accept a sacrifice with a defect (Leviticus 22:20). It had to be "without blemish."
+
+### exodus-5-14 · Stage 2
+The lamb was killed "at twilight," literally "between the two evenings." How has the Church of God usually understood that?
+Ref: Exodus 12:6
+- [x] From when the sun goes below the horizon until dark, about an hour
+- From mid-afternoon until sunset
+- Any time in a 24-hour day
+- At midnight
+Why: The Jewish view is broader, from mid-afternoon to sunset or dark. Either way, it doesn't change how we keep the Passover today.
+
+### exodus-5-15 · Stage 2
+A student asked: if all Egypt's livestock died in the fifth plague, how could Egypt be warned to bring in livestock before the hail?
+Ref: Exodus 9:3, 6, 19
+- [x] The fifth plague struck the cattle "in the field"; some animals weren't in the field
+- The hail warning was about Israel's livestock
+- The Egyptians bought new animals from Israel
+- The Bible made a mistake
+Why: The text isn't fully explicit, but Dr. Levy thinks this is the explanation.
+
+### exodus-5-16 · Stage 3
+Which plagues were aimed at which Egyptian gods?
+Ref: Exodus 12:12; Walton, page 85
+- [x] Hail: against Nut, the sky goddess
+- [x] Locusts: against Isis, goddess of life, and Seth, protector of crops
+- [x] Darkness: against Ra, the sun god
+- Locusts: against Hapi, the spirit of the Nile
+Why: Every plague was an affront to one or more of Egypt's many gods. Pagans believed in local gods; God showed "the earth is the LORD's."
+
+### exodus-5-17 · Stage 3
+Which prophet describes a locust plague in very similar words, "nor shall there be such after them"?
+Ref: Exodus 10:14; Joel 2:2
+- [x] Joel
+- Jonah
+- Amos
+- Daniel
+Why: Joel 1 and 2 describe an unprecedented locust plague in his own day.
+
+### exodus-5-18 · Stage 3
+Locusts were destructive, but were they clean or unclean to eat?
+Ref: Leviticus 11:22; Matthew 3:4
+- [x] Clean; John the Baptist ate locusts and wild honey
+- Unclean; no one in the Bible ate them
+- Clean only if covered in honey
+- The Bible doesn't say
+Why: Leviticus 11 and Deuteronomy 14 label locusts as clean. One student had eaten one, covered in chocolate.
+
+### exodus-5-19 · Stage 3
+Israel asked the Egyptians for silver and gold. Where would some of that gold end up?
+Ref: Exodus 11:2; 32:2–4
+- [x] In the golden calf
+- In Pharaoh's tomb
+- In Joseph's coffin
+- In the walls of Jericho
+Why: The spoiling of Egypt was God's gift, a kind of payment for their slavery. Achan's theft at Jericho was different: those things were under the ban.
+
+### exodus-5-20 · Stage 3
+Why do Jews call the first day of the seventh month Rosh Hashanah, "head of the year"?
+Ref: Exodus 12:2
+- [x] The seventh month began their civil, farming year; the religious year still begins in the first month
+- They don't know Nisan is the first month
+- Moses moved the new year to the seventh month
+- It's the day the Exodus happened
+Why: Josephus says Moses made Nisan first for the festivals but kept the old order for buying and selling.
+
+### exodus-5-21 · Stage 3
+The Passover lamb had to be "without blemish." Whom does that picture?
+Ref: Exodus 12:5; Leviticus 22:20–22
+- [x] Jesus Christ, who was without sin
+- Moses, who was humble
+- Aaron, the high priest
+- The firstborn of Israel
+Why: The animals had to be physically perfect; our Savior was perfect spiritually.
+
+### exodus-5-22 · Stage 4 · rep
+God made the month of the Exodus the first month of the year. What does Dr. Levy draw from that?
+Ref: Exodus 12:2
+- [x] Our spiritual life begins with our own exodus out of sin
+- The calendar doesn't matter
+- Every year should start in winter
+- Only Jews need to know the months
+Why: Religious life begins with the Exodus. The religious calendar starts in the first month, which is why we keep Passover then.
+
+### exodus-5-23 · Stage 4
+After the locusts, Pharaoh said, "I have sinned against the LORD your God and against you." Was it real repentance?
+Ref: Exodus 10:16–20
+- [x] No; it was remorse forced on him by the ruin of his country
+- Yes, and he let them go at once
+- Yes, but Moses didn't believe him
+- He never said it
+Why: As soon as the locusts were gone, his heart was hardened again.
+
+### exodus-5-24 · Stage 4 · rep
+How is our Passover different from Israel's in Exodus 12?
+Ref: 1 Corinthians 11:23–26; John 13
+- [x] We don't sacrifice lambs, because Christ, the Lamb of God, was sacrificed for us
+- [x] Baptized members take a small piece of unleavened bread and a little cup of wine
+- [x] We wash one another's feet, as Jesus did
+- We roast a lamb in the backyard
+Why: Paul "received from the Lord" what to do. We follow Christ, not Moses, in this.
+
+### exodus-5-25 · Stage 4
+Does the debate over "between the two evenings" change how we keep the Passover?
+Ref: Exodus 12:6; 1 Corinthians 11:23
+- [x] No; we keep the New Testament Passover as Jesus showed, on the night He was betrayed
+- Yes; we must keep it at 3 p.m.
+- Yes; we must choose the Jewish time
+- We can keep it on any night we like
+Why: However we read Exodus 12 here, we don't have a working Levitical system, and Christ's sacrifice made the lambs unnecessary.
+
+### exodus-5-26 · Stage 4
+Even after the hail, Pharaoh "sinned yet more." What reasons does Dr. Levy suggest?
+Ref: Exodus 9:34–35
+- [x] Pride
+- [x] Wanting to keep Egypt's empire, and its Hebrew slaves
+- He hadn't seen any miracles
+- Moses never asked him clearly
+Why: If anyone had a witness, Pharaoh did. Seeing miracles doesn't force anyone to be converted.
+
+### exodus-5-27 · Stage 4
+"Against none of the children of Israel shall a dog move its tongue." What does this picture?
+Ref: Exodus 11:7
+- [x] Israel going out under God's protection, while Egypt mourned
+- That the Israelites had no dogs
+- That dogs were sacred in Egypt
+- That Israel would leave in silence because they were afraid
+Why: "That you may know that the LORD does make a difference between the Egyptians and Israel."
+
+### exodus-5-28 · Stage 2
+If working with livestock was an abomination to the Egyptians, who looked after their animals?
+Ref: Genesis 46:34; Exodus 9:3
+- [x] People low on Egypt's social ladder, and slaves
+- No one; Egypt had no animals
+- Only the priests
+- Pharaoh himself
+Why: Egypt had something like a caste system. Jacob's family was asked to look after Pharaoh's livestock.
+
+## Class 6 · The Passover and the firstborn, Exodus 12:7–13:22
+Length: 1:00:55
+
+### exodus-6-01 · Stage 1 · rep
+Where did the Israelites put the lamb's blood, and with what?
+Ref: Exodus 12:7, 22
+- [x] On the two doorposts
+- [x] On the lintel, the beam above the door
+- [x] With a bunch of hyssop dipped in the basin
+- On the floor inside the house
+Why: "When I see the blood, I will pass over you."
+
+### exodus-6-02 · Stage 1
+How were they to eat the Passover lamb?
+Ref: Exodus 12:8–11
+- [x] Roasted in fire, with unleavened bread and bitter herbs
+- [x] Dressed to leave: belt on, sandals on, staff in hand
+- Boiled in water
+- Slowly, over seven days
+Why: "So you shall eat it in haste. It is the LORD's Passover." Nothing was to be left until morning.
+
+### exodus-6-03 · Stage 1
+How long does Exodus 12:40 say the children of Israel sojourned?
+Ref: Exodus 12:40–41
+- [x] 430 years
+- 400 years
+- 215 years
+- 40 years
+Why: Stephen rounds it to 400 in Acts 7:6. At the end of the 430 years, "on that very same day," they went out.
+
+### exodus-6-04 · Stage 1
+About how many men on foot went from Rameses to Succoth?
+Ref: Exodus 12:37
+- [x] About 600,000, besides children
+- About 70
+- About 60,000
+- About 3 million men
+Why: Men of fighting age. With everyone else, perhaps two and a half to three million people.
+
+### exodus-6-05 · Stage 1
+Whose bones did Moses take out of Egypt?
+Ref: Exodus 13:19; Genesis 50:25
+- [x] Joseph's
+- Jacob's
+- Levi's
+- Abraham's
+Why: Joseph had made Israel swear to carry his bones out. They were buried at Shechem (Joshua 24:32), an act of faith.
+
+### exodus-6-06 · Stage 1
+How did the LORD lead them, day and night?
+Ref: Exodus 13:21–22
+- [x] A pillar of cloud by day and a pillar of fire by night
+- A star by night and a bird by day
+- Moses' rod lit up
+- The Ark went first
+Why: He never took it away. All they had to do was look up.
+
+### exodus-6-07 · Stage 1
+What does Exodus 12:23 call the one who struck the firstborn of Egypt?
+Ref: Exodus 12:23
+- [x] "The destroyer"
+- "The death angel"
+- "The angel of Egypt"
+- "Pharaoh's guard"
+Why: Dr. Levy thinks it was an angel and doesn't object to "destroying angel," but the text just says "the destroyer."
+
+### exodus-6-08 · Stage 2
+Could "between the two evenings" mean any time in a 24-hour day? What does Dr. Levy say?
+Ref: Exodus 29:39, 41; 30:8
+- [x] No; the same phrase sets when Aaron lights the lamps and offers the evening lamb, so it must be a narrow time
+- Yes, any time from one evening to the next
+- Yes, but only for the Passover
+- The phrase appears only once in the Bible
+Why: If it meant any time in 24 hours, it would be far too vague for Aaron's daily duties.
+
+### exodus-6-09 · Stage 2 · rep
+"Seven days you shall eat unleavened bread." What has the Church taught that this means?
+Ref: Exodus 12:15, 19
+- [x] When you eat bread during the seven days, it is to be unleavened
+- [x] The penalty is for eating leavened bread, not for skipping unleavened bread on a day
+- It is a sin to fast during the days of Unleavened Bread
+- You must eat unleavened bread at every meal
+Why: Like putting unleaded gasoline in the car. Still, you'd lose some of the lesson if you ate none at all.
+
+### exodus-6-10 · Stage 2
+Which days of Unleavened Bread are holy convocations, with no work done?
+Ref: Exodus 12:16
+- [x] The first day
+- [x] The seventh day
+- The Passover on the 14th
+- All seven days
+Why: The Passover is a commanded assembly, but not a holy day; we work that day.
+
+### exodus-6-11 · Stage 2
+Who could eat the Passover?
+Ref: Exodus 12:43–48
+- [x] A servant bought with money, once he was circumcised
+- [x] A stranger who had all his males circumcised
+- An uncircumcised foreigner
+- A hired servant passing through
+Why: "No uncircumcised person shall eat it." One law for the native-born and the stranger.
+
+### exodus-6-12 · Stage 2
+Some newer Bibles say "a rabble" went with them. Which wording does Dr. Levy prefer, and why?
+Ref: Exodus 12:38
+- [x] "A mixed multitude": people of other nations who chose to go with Israel
+- "A rabble": troublemakers from Egypt
+- "An army": Egyptian soldiers
+- "The elders": the leaders of the tribes
+Why: Israel left as a nation, and belonging was a matter of religious commitment, not only ancestry.
+
+### exodus-6-13 · Stage 2
+What does Dr. Levy think the 430 years count from?
+Ref: Exodus 12:40; Galatians 3:17
+- [x] From the covenant of circumcision with Abraham (Genesis 17) to the Exodus
+- From Jacob going down to Egypt
+- From Joseph's death
+- From the Flood
+Why: The Septuagint says "in Egypt and in Canaan." Jacob's family was in Egypt only about 200 years.
+
+### exodus-6-14 · Stage 2
+The Passover could be "from the sheep or from the goats." Is Christ ever called a goat in the New Testament?
+Ref: Exodus 12:5; Revelation 5:6
+- [x] No; He is always "the Lamb"; goats may have been allowed for practical reasons
+- Yes, often
+- Yes, in the Gospel of John
+- No, because goats were unclean
+Why: Perhaps there weren't enough lambs for the whole nation. A goat under a year old would be meek like a lamb.
+
+### exodus-6-15 · Stage 2
+What did Pharaoh and the Egyptians say as they sent Israel out?
+Ref: Exodus 12:31–33
+- [x] Pharaoh: "Go, serve the LORD... and bless me also"
+- [x] The Egyptians: "We shall all be dead"
+- Pharaoh: "Leave your flocks behind"
+- The Egyptians: "Take Pharaoh with you"
+Why: Dr. Levy thinks the Egyptians feared the deaths would go on to the second-born and beyond.
+
+### exodus-6-16 · Stage 2
+Did the tenth plague kill firstborn sons or daughters too?
+Ref: Exodus 12:29; Luke 2:23
+- [x] Firstborn males, as Dr. Levy understands it
+- Firstborn daughters only
+- Every child
+- Only Pharaoh's son
+Why: In that society the firstborn son carried the succession and inheritance. "Every male who opens the womb shall be called holy to the Lord."
+
+### exodus-6-17 · Stage 3 · rep
+What does the blood on the doorposts picture for Christians?
+Ref: Exodus 12:13; John 1:29
+- [x] The blood of Jesus Christ, the Lamb of God, which saves us from death
+- The blood of the martyrs
+- The Egyptians' blood
+- A sign to scare enemies
+Why: The lambs point forward to the Lamb. His blood saves us from death; His life gives us eternal life.
+
+### exodus-6-18 · Stage 3
+"Nor shall you break one of its bones." Where is this fulfilled?
+Ref: Exodus 12:46; Psalm 34:20; John 19:33, 36
+- [x] When the soldiers found Jesus already dead and did not break His legs
+- [x] Psalm 34: "He guards all his bones; not one of them is broken"
+- When Joseph's bones were carried out of Egypt
+- When Isaac was offered on Mount Moriah
+Why: Christ fulfilled the Passover lamb.
+
+### exodus-6-19 · Stage 3
+In Exodus, a man had to be circumcised to eat the Passover. What is the New Testament requirement?
+Ref: Exodus 12:48; Romans 2:29
+- [x] Circumcision of the heart, so the Passover is for baptized members
+- Physical circumcision
+- Being born to members of the Church
+- Attending for one year
+Why: That's why children brought up in the Church stay home with a babysitter while Mom and Dad go to Passover.
+
+### exodus-6-20 · Stage 3
+"A sign on your hand and frontlets between your eyes." How has Judaism understood this?
+Ref: Exodus 13:9, 16
+- [x] As phylacteries (tefillin): small leather boxes bound on the forehead and the arm
+- As a tattoo
+- As a ring
+- As a mark of blood
+Why: We aren't told exactly what was meant. Dr. Levy wore them for a while after his bar mitzvah.
+
+### exodus-6-21 · Stage 3
+"Consecrate to Me all the firstborn." Which of these does Dr. Levy connect with it?
+Ref: Exodus 13:2; 4:22; Luke 2:22–23
+- [x] God called Israel "My son, My firstborn"
+- [x] Jesus, Mary's firstborn, was presented to the Lord
+- [x] The Levites later take the place of the firstborn
+- The firstborn had to leave Israel
+Why: The firstborn hold an important place in God's plan.
+
+### exodus-6-22 · Stage 3
+When did the pillar of cloud and fire stop, as Dr. Levy understands it?
+Ref: Exodus 13:22; Joshua 5:12
+- [x] When Israel entered the land and the manna stopped, in Joshua 5
+- When the tabernacle was built
+- When they crossed the Red Sea
+- When Moses died
+Why: The tabernacle moved, and the pillar showed them when to move and when to camp.
+
+### exodus-6-23 · Stage 3
+The Church has long called the night Israel left Egypt "the Night to Be Much Remembered." What does Dr. Levy say?
+Ref: Exodus 12:42
+- [x] It's not wrong, but the text says "a night of solemn observance"; "Night of Observation" or "Night of Vigil" is closer
+- It's the exact wording in Exodus
+- The night shouldn't be kept
+- It was the night of the Passover lamb
+Why: "This is that night of the LORD, a solemn observance for all the children of Israel throughout their generations."
+
+### exodus-6-24 · Stage 4 · rep
+The pillar never left them. What lesson does Dr. Levy draw?
+Ref: Exodus 13:21–22; Matthew 28:20
+- [x] God doesn't bring His people halfway and drop them
+- God only helps the strong
+- We should look for signs in the sky today
+- God leaves once the hard part is over
+Why: We can drop God, but He doesn't drop us. Jesus promised, "I am with you always."
+
+### exodus-6-25 · Stage 4
+"When your children say to you, 'What do you mean by this service?'" What were parents to do?
+Ref: Exodus 12:26–27; 13:8
+- [x] Tell the story of what the LORD did for them in bringing them out of Egypt
+- Send the children away
+- Say it's only for adults
+- Read the law of the lamb to them
+Why: On the Night to Be Observed, we love to rehearse our stories.
+
+### exodus-6-26 · Stage 4
+Some call the Church's teaching about Israel racist. What in Exodus 12 does Dr. Levy point to?
+Ref: Exodus 12:38, 44, 48
+- [x] Circumcision was about religious responsibility, not race; a mixed multitude went with Israel
+- Only Jacob's descendants ever belonged to Israel
+- The Egyptians were all left behind
+- The law forbade servants from belonging
+Why: Even from the start, Israel included people of other nations who took on its religious duties.
+
+### exodus-6-27 · Stage 4
+How should someone who never attends services approach the Passover, as Dr. Levy sees it?
+Ref: Exodus 12:43; 1 Corinthians 11:27
+- [x] Not by showing up just for the Passover; we're not to take it in an unworthy manner
+- Anyone may come once a year
+- They should bring their own lamb
+- Only on the first day of Unleavened Bread
+Why: The Church doesn't make a fuss at the door, but Dr. Levy hopes none of his students ever does that.
+
+### exodus-6-28 · Stage 4
+A student asked: if the firstborn died early on the 14th, why did Israel leave Egypt on the 15th?
+Ref: Exodus 12:31–36, 41
+- [x] Things happened during the day of the 14th: plundering the Egyptians and getting ready to leave
+- They overslept
+- Pharaoh made them wait a day
+- The Bible says they left on the 14th
+Why: The Church has a paper on this, and the New Testament is clear on our Passover.
+
+## Class 7 · The Red Sea and manna, Exodus 14:1–16:15
+Length: 52:01
+
+### exodus-7-01 · Stage 1 · rep
+What did Moses tell the frightened people at the sea?
+Ref: Exodus 14:13–14
+- [x] "Do not be afraid. Stand still, and see the salvation of the LORD"
+- [x] "The LORD will fight for you, and you shall hold your peace"
+- "Run for the mountains"
+- "Fight for your lives"
+Why: When the Bible says "do not be afraid," God is about to act.
+
+### exodus-7-02 · Stage 1
+How many choice chariots did Pharaoh take after Israel?
+Ref: Exodus 14:7
+- [x] Six hundred, and all the chariots of Egypt
+- Twelve
+- Seventy
+- Ten thousand
+Why: Egypt sent an organized army against men, women and little children who couldn't defend themselves.
+
+### exodus-7-03 · Stage 1
+How did the LORD divide the sea?
+Ref: Exodus 14:21
+- [x] With a strong east wind all that night
+- With an earthquake
+- With a west wind in the morning
+- Moses struck the water with his rod
+Why: Moses stretched out his hand, and the waters were a wall on their right and on their left.
+
+### exodus-7-04 · Stage 1
+What happened at Marah?
+Ref: Exodus 15:23–25
+- [x] The water was bitter, and Marah means "bitter"
+- [x] Moses threw a tree into the water and it became sweet
+- They found twelve wells
+- Moses struck a rock
+Why: Naomi later said, "Call me Mara," because life had been bitter.
+
+### exodus-7-05 · Stage 1
+What did they find at Elim?
+Ref: Exodus 15:27
+- [x] Twelve wells of water and seventy palm trees
+- Seven wells and twelve palm trees
+- A city with food
+- Manna on the ground
+Why: Clean, sweet water and trees after the bitter water of Marah.
+
+### exodus-7-06 · Stage 1
+What does "manna" mean?
+Ref: Exodus 16:15
+- [x] "What is it?"
+- "Bread of angels"
+- "Sweet as honey"
+- "Gift from heaven"
+Why: They didn't know what it was, so they asked, "Man hu?"
+
+### exodus-7-07 · Stage 1
+Who led the women in song with a timbrel after the crossing?
+Ref: Exodus 15:20–21
+- [x] Miriam the prophetess
+- Zipporah
+- Jochebed
+- Elisheba
+Why: "Sing to the LORD, for He has triumphed gloriously!" The women weren't left out of the rejoicing.
+
+### exodus-7-08 · Stage 2
+Where exactly did Israel cross the sea?
+Ref: Exodus 14:2; 15:4
+- [x] No one knows for sure; there are several theories
+- [x] It had to be deep enough to drown Pharaoh's whole army
+- [x] The landscape has likely changed a lot in 3,500 years of blowing sand
+- It was a shallow marsh
+Why: Yam Suf is translated "Red Sea" or "Sea of Reeds." Either way, it wasn't a knee-deep pond.
+
+### exodus-7-09 · Stage 2
+What did the pillar of cloud do when the Egyptians came near?
+Ref: Exodus 14:19–20
+- [x] It moved behind Israel: darkness to the Egyptians and light to Israel
+- It went up into heaven
+- It led the Egyptians the wrong way
+- It turned into fire and burned the chariots
+Why: The Angel of God went behind them too, so the two camps didn't come near each other all night.
+
+### exodus-7-10 · Stage 2
+What did God do to the Egyptians' chariots in the sea?
+Ref: Exodus 14:24–25
+- [x] Took off or locked their wheels, so they drove with difficulty
+- Made them sink in the sand at once
+- Turned them into snakes
+- Set them on fire
+Why: Translations differ: "took off," "bound," "locked." Now the Egyptians were the ones afraid: "The LORD fights for them."
+
+### exodus-7-11 · Stage 2 · rep
+Did Pharaoh himself drown in the sea?
+Ref: Psalm 106:11; 136:15
+- [x] Yes; "not one of them was left," and God "overthrew Pharaoh and his army in the Red Sea"
+- No; he stayed in his palace
+- No; he escaped on horseback
+- The Bible doesn't say anything about it
+Why: The Psalms indicate Pharaoh died with his army.
+
+### exodus-7-12 · Stage 2
+What did the people say to Moses when they saw the Egyptians coming?
+Ref: Exodus 14:11–12
+- [x] "Because there were no graves in Egypt, have you taken us away to die in the wilderness?"
+- [x] "It would have been better for us to serve the Egyptians"
+- "We trust you, Moses"
+- "Let us fight them"
+Why: Their faith broke down, and they turned on Moses. We can see why he didn't want the job.
+
+### exodus-7-13 · Stage 2
+"I am the LORD who heals you." What does Dr. Levy teach from this?
+Ref: Exodus 15:26
+- [x] God still heals today; when we're sick we should ask to be anointed
+- [x] If Israel heeded God, none of Egypt's diseases would come on them
+- Healing ended with Moses
+- Healing means we'll never be sick
+- Anointing makes Christ's suffering greater
+Why: Ani Adonai rof'ekha: "I am the LORD, the healing One." The name Rafael means "God heals."
+
+### exodus-7-14 · Stage 2
+How long after leaving Egypt did Israel reach the Wilderness of Sin?
+Ref: Exodus 16:1
+- [x] One month: the 15th day of the second month
+- One week
+- One year
+- Forty days
+Why: The Wilderness of Sin is between Elim and Sinai. They started out fast; things slow down a lot in Numbers.
+
+### exodus-7-15 · Stage 2
+They gathered twice as much manna on the sixth day. What does Dr. Levy say about the sixth day, "preparation day"?
+Ref: Exodus 16:5
+- [x] It's an ordinary day, not a semi-holy day, though Friday is a good day to clean
+- It's a holy day
+- No work may be done on it
+- It's a fast day
+Why: The Sabbath is the holy day. Wishing someone a happy preparation day is fine, but Friday isn't holy time.
+
+### exodus-7-16 · Stage 3
+The Song of Moses says neighboring nations would hear and tremble. Which are named?
+Ref: Exodus 15:14–15
+- [x] Philistia
+- [x] Edom
+- [x] Moab
+- Assyria
+Why: If God could break the greatest empire, what chance did they have? Later Balak, king of Moab, hired Balaam to try to curse Israel instead.
+
+### exodus-7-17 · Stage 3 · rep
+God promised "bread from heaven." Who does Jesus say is the true bread from heaven?
+Ref: Exodus 16:4; John 6:32–35
+- [x] He is: "I am the bread of life"
+- Moses
+- The manna itself
+- The Passover lamb
+Why: Manna kept Israel alive physically; Christ sustains us eternally. We read John 6 at the Passover every year.
+
+### exodus-7-18 · Stage 3
+"Stand still, and see the salvation of the LORD." Which psalm does Dr. Levy link to this?
+Ref: Exodus 14:13; Psalm 46:10
+- [x] Psalm 46: "Be still, and know that I am God"
+- Psalm 23: "The LORD is my shepherd"
+- Psalm 137: "By the rivers of Babylon"
+- Psalm 1: "Blessed is the man"
+Why: Sometimes we can't do anything, and standing still is an exercise in building faith.
+
+### exodus-7-19 · Stage 3
+Moses said, "Your complaints are not against us but against the LORD." What New Testament principle matches?
+Ref: Exodus 16:8; John 13:20
+- [x] He who receives whom God sends receives God
+- Leaders should never be questioned
+- Complaining is always allowed
+- Moses was equal to God
+Why: Moses and Aaron were God's instruments. Moses was humble: "What are we?"
+
+### exodus-7-20 · Stage 3
+"Your right hand, O LORD, has become glorious in power." How should we read poetic words like this?
+Ref: Exodus 15:6
+- [x] As a picture of God's power, not too literally and not stripped of meaning
+- As proof that God has a body like ours
+- As meaning nothing at all
+- As about Moses' right hand
+Why: The Song of Moses (Exodus 15:1–18) is poetry; the rest of the chapter is prose.
+
+### exodus-7-21 · Stage 3
+Why was the crossing of the sea so important for all of history?
+Ref: Exodus 14:29–31
+- [x] Without it, there would be no nation from which the Messiah came
+- It made Moses king
+- It's the only miracle in Exodus
+- It ended the plagues
+Why: It echoes all through the Old and New Testaments.
+
+### exodus-7-22 · Stage 4 · rep
+At the sea the people said, "It would have been better to serve the Egyptians." What does Dr. Levy see in this for Christians?
+Ref: Exodus 14:12
+- [x] Trials come after we leave "Egypt," but there's no turning back once we're baptized
+- We should go back if life gets hard
+- Christians never have trials
+- Slavery was better for Israel
+Why: In a trial we may think, "I wish I'd never been brought out of Egypt." God leads us through the wilderness.
+
+### exodus-7-23 · Stage 4
+"Why do you cry to Me? Tell the children of Israel to go forward." What does this show?
+Ref: Exodus 14:15
+- [x] There's a time to stand still and a time to move ahead and do the work
+- Moses should never pray
+- God didn't care about Moses' trouble
+- They should have gone back
+Why: The same scene says "stand still" and "go forward." Moses was crying out, and God told him there was work to do.
+
+### exodus-7-24 · Stage 4
+"When we sat by the pots of meat." What was going on in the people's minds?
+Ref: Exodus 16:3; Matthew 6:31–33
+- [x] They remembered the good and forgot the beatings; their faith was breaking down
+- They really ate well as slaves
+- They were thankful to Moses
+- They wanted to fast
+Why: Jesus said, "Do not worry, saying, 'What shall we eat?'... Seek first the kingdom of God."
+
+### exodus-7-25 · Stage 4
+"The Egyptians shall know that I am the LORD." Does Dr. Levy think any Egyptians joined Israel?
+Ref: Exodus 12:38; 14:18
+- [x] Probably a few, among the mixed multitude, though we don't know
+- None at all
+- All of Pharaoh's servants
+- Only Pharaoh's daughter
+Why: It was a tough sign for Egypt. Joseph had married an Egyptian woman, so there was already a link.
+
+### exodus-7-26 · Stage 4
+Some writers, like the historian Simon Schama, treat the Bible's miracles as imagination. How does Dr. Levy answer?
+Ref: Exodus 14:21–22
+- [x] God did work enormous miracles; this one changed history
+- The miracles were only stories
+- Only some miracles were real
+- It doesn't matter either way
+Why: Taking God out of the picture misses the point of the account.
+
+### exodus-7-27 · Stage 4
+Israel saw the sea open, yet grumbled three days later about water. What does this show?
+Ref: Exodus 15:22–24
+- [x] Seeing a great miracle doesn't keep people faithful
+- They had a good reason to doubt
+- God hadn't provided anything yet
+- Moses had misled them
+Why: Exodus and Numbers are a chronicle of breakdowns of faith. Dr. Levy has known people who saw healings and still left the Church.
+
+## Class 8 · The Sabbath law repeated, Exodus 16:16–36
+Length: 15:54
+
+### exodus-8-01 · Stage 1 · rep
+How much manna were they to gather?
+Ref: Exodus 16:16, 22
+- [x] One omer for each person each day
+- [x] Two omers each on the sixth day
+- As much as they could carry
+- Nothing on the sixth day
+Why: Every man gathered "according to each one's need."
+
+### exodus-8-02 · Stage 1
+What happened to manna kept overnight on an ordinary day?
+Ref: Exodus 16:19–20
+- [x] It bred worms and stank
+- It turned to stone
+- It tasted better
+- It doubled
+Why: Moses was angry with them. When faith fails, things go bad.
+
+### exodus-8-03 · Stage 1
+How does the Bible describe the manna?
+Ref: Exodus 16:31
+- [x] Like white coriander seed
+- [x] It tasted like wafers made with honey
+- Red like pomegranate seeds
+- It tasted like meat
+Why: Dr. Levy would like to try it someday; it sounds like a good snack between classes.
+
+### exodus-8-04 · Stage 1
+How long did Israel eat manna?
+Ref: Exodus 16:35; Joshua 5:12
+- [x] Forty years, until they came to the border of Canaan
+- One year
+- Until they reached Mount Sinai
+- Until Moses died
+Why: The manna stopped the day after they ate the produce of the land.
+
+### exodus-8-05 · Stage 2
+What was done with a jar of manna?
+Ref: Exodus 16:32–34; Hebrews 9:4
+- [x] An omer of it was kept as a reminder for later generations
+- [x] It was laid up before the Testimony, later in the ark with Aaron's rod and the tablets
+- It was eaten at the Passover
+- It was given to Jethro
+Why: A kind of time capsule: "that they may see the bread with which I fed you in the wilderness."
+
+### exodus-8-06 · Stage 2
+How much is an omer?
+Ref: Exodus 16:36; Walton, page 117
+- [x] A tenth of an ephah, about 2.2 liters: a little over half a gallon of milk
+- About a cupful
+- About five gallons
+- A full ephah
+Why: An ephah is about 22 liters, or 5.8 dry gallons.
+
+### exodus-8-07 · Stage 2
+"He who gathered much had nothing left over." Where does Paul quote this?
+Ref: Exodus 16:18; 2 Corinthians 8:15
+- [x] 2 Corinthians 8, about the offering for the saints
+- Romans 9, about Pharaoh
+- Hebrews 11, about faith
+- Galatians 3, about the law
+Why: God knows our needs, as He knew Israel's and the Corinthians'.
+
+### exodus-8-08 · Stage 2 · rep
+Some went out to gather manna on the seventh day. What happened?
+Ref: Exodus 16:27–28
+- [x] They found none, and God asked, "How long do you refuse to keep My commandments and My laws?"
+- They found a double portion
+- They found quail instead
+- Moses praised them for working hard
+Why: The text makes it very clear that breaking the Sabbath is a sin.
+
+### exodus-8-09 · Stage 3 · rep
+Israel hadn't reached Sinai yet. Where had the Bible already shown the Sabbath or God's laws?
+Ref: Genesis 2:2–3; 26:5; Exodus 16:23
+- [x] Genesis 2: God rested on the seventh day
+- [x] Genesis 26: Abraham kept God's commandments, statutes and laws
+- [x] Exodus 16: before the law was given at Sinai
+- It was first given at Sinai
+Why: Dr. Levy says Sabbath-keeping isn't tied to the Sinai covenant; it runs from Genesis to Revelation.
+
+### exodus-8-10 · Stage 3
+Manna kept over the Sabbath didn't spoil. What does Dr. Levy draw from this?
+Ref: Exodus 16:23–24
+- [x] Obedience and faith worked together
+- Manna never spoils
+- They kept it cooler on the Sabbath
+- God forgot to spoil it
+Why: "It did not stink, nor were there any worms in it."
+
+### exodus-8-11 · Stage 3
+Why does Dr. Levy say the manna had to be a miraculous food?
+Ref: Exodus 16:35
+- [x] They lived on it for 40 years, and the body needs a full range of nutrients
+- It fell from the sky
+- It was sweet
+- Only Moses could find it
+Why: Anyone lacking a vitamin or mineral for that long would become very sick.
+
+### exodus-8-12 · Stage 3
+The manna was one month into the journey (Exodus 16:1). How fast did Israel travel after that?
+Ref: Exodus 16:1, 35
+- [x] They started fast, but it took 40 years to reach the Promised Land
+- They reached Canaan in a year
+- They never left Sinai
+- They went straight to Canaan
+Why: Everything slows down a lot in the book of Numbers.
+
+### exodus-8-13 · Stage 4 · rep
+What does Dr. Levy say keeping the Sabbath requires?
+Ref: Exodus 16:5, 29
+- [x] Faith: some have lost jobs over it, including ministers in the Church's difficult time
+- [x] Trust that God can bless us for keeping His laws
+- Never working on Fridays
+- Getting permission from an employer first
+Why: A family closed their shoe shop on Saturdays, and sales of their most expensive shoes went through the roof. It doesn't always work out so dramatically.
+
+### exodus-8-14 · Stage 4
+"Let every man remain in his place... on the seventh day." What did this mean for Israel then?
+Ref: Exodus 16:29–30
+- [x] Don't go out to gather manna; God gave bread for two days on the sixth
+- Never leave home on any day
+- Stay in bed all Sabbath
+- Don't visit neighbors
+Why: "So the people rested on the seventh day."
+
+### exodus-8-15 · Stage 4
+God doesn't send manna today. What does Dr. Levy say we should take from it?
+Ref: Exodus 16:15, 18
+- [x] God still knows our needs and promises to sustain us
+- We should expect bread from the sky
+- It has no meaning now
+- We should gather food only once a week
+Why: "This is the bread which the LORD has given you to eat." If we see typology in it, we're meant to.
+
+## Class 9 · Water from the rock, Amalek, Jethro, Sinai, Exodus 17–19
+Length: 51:20
+
+### exodus-9-01 · Stage 1 · rep
+Moses struck the rock and water came out. What did he name the place?
+Ref: Exodus 17:6–7
+- [x] Massah, "testing"
+- [x] Meribah, "contention"
+- Marah, "bitter"
+- Elim, "palms"
+Why: The people tempted the LORD, saying, "Is the LORD among us or not?"
+
+### exodus-9-02 · Stage 1
+Who held up Moses' hands during the battle with Amalek?
+Ref: Exodus 17:10–12
+- [x] Aaron
+- [x] Hur
+- Joshua
+- Jethro
+Why: When Moses held up his hand, Israel prevailed. They put a stone under him and held his hands steady until sunset.
+
+### exodus-9-03 · Stage 1
+What did Moses name the altar after defeating Amalek?
+Ref: Exodus 17:15
+- [x] The-LORD-Is-My-Banner
+- The-LORD-Will-Provide
+- The-LORD-Is-Peace
+- The-LORD-Heals
+Why: Yahweh Nissi, because God had given the victory.
+
+### exodus-9-04 · Stage 1
+What were the names of Moses' two sons?
+Ref: Exodus 18:3–4
+- [x] Gershom, "a stranger there"
+- [x] Eliezer, "my God is my help"
+- Nadab
+- Phinehas
+Why: "The God of my father was my help, and delivered me from the sword of Pharaoh."
+
+### exodus-9-05 · Stage 1
+Who was Amalek descended from?
+Ref: Genesis 36:12
+- [x] Esau, through his son Eliphaz
+- Ishmael
+- Lot
+- Ham
+Why: Amalek's mother was Timna, the concubine of Esau's son Eliphaz.
+
+### exodus-9-06 · Stage 1
+When did Israel come to the Wilderness of Sinai?
+Ref: Exodus 19:1
+- [x] In the third month after leaving Egypt
+- On the day of the Passover
+- After forty years
+- In the seventh month
+Why: Nisan, Iyar, Sivan: the third month is Sivan.
+
+### exodus-9-07 · Stage 1
+Who led Israel's army against Amalek?
+Ref: Exodus 17:9–10, 13
+- [x] Joshua
+- Aaron
+- Caleb
+- Hur
+Why: This is the first mention of Joshua, also called Hoshea the son of Nun. Moses saw his leadership potential.
+
+### exodus-9-08 · Stage 2
+What kind of men did Jethro tell Moses to choose as judges?
+Ref: Exodus 18:21
+- [x] Able men who fear God
+- [x] Men of truth
+- [x] Men who hate covetousness
+- Wealthy men
+Why: Basic qualities of character. The New Testament likewise says elders aren't to be in it for money.
+
+### exodus-9-09 · Stage 2 · rep
+How did Jethro's plan share Moses' load?
+Ref: Exodus 18:21–26
+- [x] Rulers of thousands, hundreds, fifties and tens judged the small cases
+- [x] The hard cases still came to Moses
+- Moses stopped judging altogether
+- Jethro stayed to judge with him
+Why: Moses became something like a supreme court. "They will bear the burden with you."
+
+### exodus-9-10 · Stage 2
+"Now I know that the LORD is greater than all the gods," Jethro said. What did that make him, as Dr. Levy sees it?
+Ref: Exodus 18:11
+- [x] At least a henotheist: one who believes in many gods, with one greater than the rest
+- An Egyptian priest
+- A prophet of Israel
+- Someone who didn't believe in God
+Why: Jethro used God's covenant name, "Blessed be the LORD," and offered sacrifices, likely of clean animals.
+
+### exodus-9-11 · Stage 2
+Why does this chapter make Dr. Levy doubt that Mount Sinai was in Midian?
+Ref: Exodus 18:27
+- [x] Jethro, a Midianite, left Sinai "to his own land"; if Sinai were in Midian, he'd already be home
+- Midian had no mountains
+- Jethro said Sinai was in Egypt
+- Moses never went to Midian
+Why: He stresses he isn't setting Church doctrine on it.
+
+### exodus-9-12 · Stage 2
+How did the people prepare to meet God at Sinai?
+Ref: Exodus 19:10–15
+- [x] They washed their clothes
+- [x] They didn't go near the mountain, which had bounds set around it
+- [x] Husbands and wives kept apart for three days
+- They fasted for forty days
+Why: Anyone, even an animal, who touched the mountain was to be stoned or shot.
+
+### exodus-9-13 · Stage 2
+There's a tradition that the Ten Commandments were given on Pentecost. What does Dr. Levy say?
+Ref: Exodus 19:1
+- [x] The Bible doesn't say so; it comes from the Talmud, so take it with a grain of salt
+- The Bible says so in Exodus 19
+- Josephus confirms it
+- It was the Passover
+Why: It's an appealing link, with the Holy Spirit given at Pentecost centuries later, but it's speculative.
+
+### exodus-9-14 · Stage 2
+What does Dr. Levy say about theories on where the Ark of the Covenant is today?
+Ref: Revelation 11:19; 1 Kings 8:9
+- [x] He wouldn't stake his salvation on any of them or spend much on books and DVDs
+- [x] A wooden box is unlikely to last 3,500 years, and God may not want it found and worshiped
+- He knows its exact location
+- It is in Egypt
+Why: In a vision, John saw "the ark of His covenant" in God's temple in heaven.
+
+### exodus-9-15 · Stage 3 · rep
+"That Rock was Christ." Which event is Paul referring to?
+Ref: Exodus 17:6; 1 Corinthians 10:4
+- [x] Water coming from the rock Moses struck
+- The tablets of stone
+- The stone Moses sat on
+- The stones of the altar
+Why: "They drank of that spiritual Rock that followed them."
+
+### exodus-9-16 · Stage 3
+"A kingdom of priests and a holy nation." Where is this language used again?
+Ref: Exodus 19:6; 1 Peter 2:5, 9
+- [x] In 1 Peter, of the Church: "a royal priesthood, a holy nation"
+- In Genesis, of Abraham's family
+- In Daniel, of Babylon
+- In Esther, of Persia
+Why: The Church takes on some of ancient Israel's responsibilities, though it isn't a physical nation.
+
+### exodus-9-17 · Stage 3
+"I bore you on eagles' wings." Which later verse uses the same picture?
+Ref: Exodus 19:4; Revelation 12:14
+- [x] Revelation 12: the woman, the Church, is given two wings of a great eagle to flee
+- Isaiah 40, about youths growing weary
+- Psalm 23
+- Genesis 1
+Why: However it happens, it will be a miracle, as the Exodus was.
+
+### exodus-9-18 · Stage 3
+Where do the Amalekites show up again in the Bible?
+Ref: Exodus 17:14–16; 1 Samuel 15; Deuteronomy 25:17–18
+- [x] Saul was told to destroy them, including King Agag
+- [x] Moses recalls how they attacked the weak at the back
+- They helped Israel build the tabernacle
+- Jethro was an Amalekite
+Why: "The LORD will have war with Amalek from generation to generation."
+
+### exodus-9-19 · Stage 3
+How does Hebrews 12 describe Israel at Mount Sinai?
+Ref: Exodus 19:16–19; Hebrews 12:18–21
+- [x] Fire, darkness, a trumpet and a voice so terrifying they begged not to hear more
+- [x] Even Moses said, "I am exceedingly afraid and trembling"
+- The people climbed the mountain to meet God
+- It was a quiet, peaceful scene
+Why: Hebrews contrasts the people of God then with the Church now.
+
+### exodus-9-20 · Stage 3
+In the King James Version, Stephen calls Israel in the wilderness what?
+Ref: Acts 7:38
+- [x] "The church in the wilderness"
+- "The tribes of Egypt"
+- "The kingdom of Moses"
+- "The lost sheep"
+Why: There are many points of likeness between Old Testament Israel and the New Testament Church.
+
+### exodus-9-21 · Stage 3
+Eliezer means "my God is my help" (ezer). What does Dr. Levy point out about the word ezer?
+Ref: Exodus 18:4; Genesis 2:18
+- [x] It's the word for Eve, "a helper," and it usually describes God Himself
+- It means a servant of lower rank
+- It's only used for Moses
+- It means "stranger"
+Why: So a helper's role isn't a passive one. Eve was given to strengthen Adam.
+
+### exodus-9-22 · Stage 4 · rep
+Moses took Jethro's advice. What does Dr. Levy draw about leaders and suggestions?
+Ref: Exodus 18:17–24; Numbers 16
+- [x] Leaders should take input given in the right spirit; Korah's challenge came in the wrong spirit
+- Leaders should never listen to family
+- All suggestions must be followed
+- Only priests may give advice
+Why: Moses didn't tell his father-in-law to get lost. A good suggestion, offered to make things better, served Israel well.
+
+### exodus-9-23 · Stage 4
+"Is the LORD among us or not?" What does Dr. Levy say about that question?
+Ref: Exodus 17:7
+- [x] We should never ask it; we may drift from God, but He doesn't give up on His people
+- It's a good question to ask often
+- God left Israel at Rephidim
+- Only Moses could ask it
+Why: They had seen the plagues and the sea, and still doubted.
+
+### exodus-9-24 · Stage 4
+What lessons does Dr. Levy draw from Israel's thirst at Rephidim?
+Ref: Exodus 17:1–4
+- [x] Bring our needs to God rather than grumbling
+- [x] Hold on to the times God has stepped in for us
+- God doesn't care about physical needs
+- Leaders should do whatever the crowd demands
+Why: He has seen people experience healings and God's help, and then give up the faith.
+
+### exodus-9-25 · Stage 4
+"All that the LORD has spoken we will do," the people said. What does Dr. Levy notice?
+Ref: Exodus 19:5–8
+- [x] They promised before they had heard it, and may have focused more on privilege than responsibility
+- They kept the promise perfectly
+- Moses said it for them
+- They refused at first
+Why: Being a "special treasure" appealed to them; obedience came harder as time went on.
+
+### exodus-9-26 · Stage 4
+What does Jethro's advice teach about delegating?
+Ref: Exodus 18:18, 21; 1 Timothy 5:22
+- [x] Delegate, but to people who will carry the responsibility well
+- Never delegate anything
+- Delegate to anyone who volunteers
+- Delegate only to family
+Why: You can wear yourself out by doing it all. But don't lay hands on anyone too quickly.
+
+### exodus-9-27 · Stage 4
+Did the Israelites keep the Sabbath while they were slaves? How does Dr. Levy answer?
+Ref: Exodus 16:23; Psalm 137:1–6
+- [x] The Bible is silent; his best guess is some did, and Moses surely did
+- Yes, the Bible says all of them did
+- No, the Sabbath didn't exist yet
+- No, Pharaoh allowed it only once a year
+Why: Where the Bible is silent, he's careful not to fill the gap. Psalm 137 shows captives in a later slavery longing for Zion.
+
+### exodus-9-28 · Stage 3
+What makes the giving of the Ten Commandments different from almost all the rest of the law?
+Ref: Exodus 19:9, 25; 20:1
+- [x] God spoke them in the hearing of the whole nation, not through Moses
+- They were written by Aaron
+- They were given in Egypt
+- They were only for the priests
+Why: Almost all the rest of the law came through Moses, or Moses and Aaron. The Ten Words were unmediated.
