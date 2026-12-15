@@ -120,9 +120,9 @@ Why: Real repentance would show a long-term change in behavior, but the same sin
 ### joshua-and-judges-1-13 · Stage 2
 Why did God bring Israel into the Promised Land, according to the class?
 Ref: Genesis 12
+- [x] To keep His promise to Abraham
+- [x] Because His own integrity was at stake
 - To reward Israel for their excellent behavior
-- [x] To keep His promise to Abraham; His integrity was at stake
-- Because the Canaanites asked Israel to come
 - Because Joshua earned it by his victories
 Why: God was keeping the promise He made to Abraham, not rewarding Israel's behavior.
 
@@ -163,11 +163,11 @@ Ref: 1 Corinthians 10:11
 Why: That is why these history books matter so much for us today.
 
 ### joshua-and-judges-1-18 · Stage 3
-Which New Testament chapter names Rahab, the harlot of Jericho, as a woman of faith?
-Ref: Hebrews 11:31
+Where does the New Testament name Rahab, the harlot of Jericho?
+Ref: Hebrews 11:31; Matthew 1:5
+- [x] Hebrews 11, as a woman of faith
+- [x] Matthew 1, in the lineage of Jesus Christ
 - Galatians 3
-- [x] Hebrews 11
-- 1 Corinthians 10
 - Revelation 7
 Why: Mr. Giese asks: how could a liar be a woman of faith, and why is she in the lineage of Jesus Christ?
 
@@ -192,19 +192,19 @@ Why: The name Jesus comes from a Greek form of the Aramaic short form of Yehoshu
 ### joshua-and-judges-1-21 · Stage 3
 When Joshua fought the Amalekites, who held up Moses' arms so Israel would prevail?
 Ref: Exodus 17:10–12
-- Caleb and Eleazar
-- [x] Aaron and Hur
-- Joshua and Caleb
-- Nadab and Abihu
+- [x] Aaron
+- [x] Hur
+- Caleb
+- Eleazar
 Why: While Moses' arms were up, Israel prevailed. God was the one fighting the battle.
 
 ### joshua-and-judges-1-22 · Stage 3
-Who supervised the division of the land with Joshua?
+Who divided the land among the tribes?
 Ref: Numbers 34:17
-- Caleb the son of Jephunneh
 - [x] Eleazar the priest
+- [x] Joshua
+- Caleb the son of Jephunneh
 - Aaron the high priest
-- Phinehas the son of Eleazar
 Why: Eleazar the priest and Joshua, Moses' successor, divided the land among the tribes.
 
 ### joshua-and-judges-1-23 · Stage 3
@@ -255,10 +255,10 @@ Why: The longer we live, the more our faith is challenged. "Be strong and of goo
 ### joshua-and-judges-1-28 · Stage 4
 What hope does Mr. Giese hold out for the Israelites who died without ever really changing?
 Ref: Israel will be restored
+- [x] They didn't have God's Holy Spirit
+- [x] God will raise them and give them their opportunity
 - None: their chance is gone
-- [x] They didn't have God's Holy Spirit; God will raise them and give them their opportunity
 - Only the leaders will be raised
-- They were all forgiven when they cried out
 Why: Israel will be restored as a nation, not just as a figure of the Millennium.
 
 ## Class 2 · Joshua replaces Moses and crosses the Jordan, Joshua 1–4
@@ -283,12 +283,12 @@ Ref: Joshua 2:1
 Why: Acacia Grove (Shittim) is on the east side of the Jordan.
 
 ### joshua-and-judges-2-03 · Stage 1 · rep
-What sign did Rahab tie in her window so her family would be spared?
+What did Rahab and her family have to do to be spared?
 Ref: Joshua 2:18
-- A white cloth
-- An olive branch
-- [x] A line of scarlet cord
-- A lamp
+- [x] Tie a line of scarlet cord in her window
+- [x] Stay inside her house
+- Hang an olive branch on the city gate
+- Flee to the mountains
 Why: Everyone in her family had to be inside her house, or their blood would be on their own heads.
 
 ### joshua-and-judges-2-04 · Stage 1
@@ -310,13 +310,13 @@ Ref: Joshua 3:3
 Why: The people followed the ark, more like a religious procession than a military march.
 
 ### joshua-and-judges-2-06 · Stage 1
-Where did the waters of the Jordan rise up in a heap?
+What made the stopping of the Jordan so remarkable?
 Ref: Joshua 3:16
-- [x] Very far away, at Adam
-- At Jericho's walls
-- At the Sea of Galilee
-- At Gilgal
-Why: It was harvest time, near Passover, when the Jordan overflows its banks.
+- [x] The waters rose in a heap very far away, at Adam
+- [x] It was harvest time, when the Jordan overflows its banks
+- It was the dry season, and the river was low
+- The priests had built a dam
+Why: The people crossed over on dry ground, near Passover.
 
 ### joshua-and-judges-2-07 · Stage 1
 Which of these are true about the twelve stones from the Jordan?
@@ -328,20 +328,20 @@ Ref: Joshua 4:2–9, 20–22
 Why: Parents were to tell their children: "Israel crossed over this Jordan on dry land."
 
 ### joshua-and-judges-2-08 · Stage 1
-On what day did Israel come up out of the Jordan, and where did they camp?
+What do we know about the day Israel came up out of the Jordan?
 Ref: Joshua 4:19
-- The 14th of the first month, at Jericho
-- [x] The 10th of the first month, at Gilgal
-- The 1st of the seventh month, at Shiloh
-- The 15th of the first month, at Adam
-Why: The 10th of the first month is when the Passover lamb is chosen. Gilgal became their base.
+- [x] It was the 10th of the first month
+- [x] It was the day the Passover lamb is chosen
+- [x] They camped at Gilgal
+- It was the Day of Atonement
+Why: Gilgal became their base.
 
 ### joshua-and-judges-2-09 · Stage 2
 Why did Jericho have to be taken first?
 Ref: Joshua 2:1
+- [x] It guarded the main way into the land
+- [x] Left behind, its army could attack Israel from behind
 - It was the largest city in Canaan
-- [x] It guarded the main way into the land; left behind, its army could attack Israel from behind
-- Rahab asked them to take it
 - It was where Abraham was buried
 Why: Jericho sat on the route from the Jordan up into the mountains. It was the chokepoint into the Promised Land.
 
@@ -357,19 +357,19 @@ Why: A Canaanite, she showed deep faith and put her own life at risk.
 ### joshua-and-judges-2-11 · Stage 2
 How was this spies' report different from the report forty years earlier?
 Ref: Joshua 2:24; Numbers 13
-- [x] This time they said, "Truly the LORD has delivered all the land into our hands"
+- [x] They said, "Truly the LORD has delivered all the land into our hands"
+- [x] They said the people of the land were fainthearted because of Israel
 - This time they said there were giants in the land
 - This time only Joshua and Caleb went
-- This time they brought back grapes
-Why: Forty years earlier, only Joshua and Caleb wanted to go in. Now the people of the land were fainthearted.
+Why: Forty years earlier, only Joshua and Caleb wanted to go in.
 
 ### joshua-and-judges-2-12 · Stage 2
 How did Mr. Giese explain the strength and courage God asked of Joshua?
 Ref: Joshua 1:6–9
+- [x] A strength that rests on God, not on his own
+- [x] Keeping God's law faithfully, whatever happens
 - Courage from his own training as a soldier
-- [x] A strength that rests on God, shown by keeping His law faithfully whatever happens
 - Courage that comes from having a large army
-- Strength that he would earn by winning battles
 Why: He couldn't rely on his own strength. The book of the law was not to depart from his mouth.
 
 ### joshua-and-judges-2-13 · Stage 2
@@ -511,22 +511,22 @@ Why: The Hebrew word could mean innkeeper or harlot, but the Greek says only "ha
 Length: 50:25
 
 ### joshua-and-judges-3-01 · Stage 1
-Who was Canaan, the ancestor of the Canaanites?
+Which peoples came from Canaan, the son of Ham?
 Ref: Genesis 10:6, 15–16
-- [x] A son of Ham
-- A son of Shem
-- A son of Abraham by Hagar
-- A grandson of Esau
-Why: From Canaan also came the Jebusites, the Amorites and the Girgashites.
+- [x] The Jebusites
+- [x] The Amorites
+- [x] The Girgashites
+- The Israelites
+Why: Canaan was a son of Ham, and the peoples of the land Israel was to take came from him.
 
 ### joshua-and-judges-3-02 · Stage 1
-What did God tell Joshua to make to circumcise the men of Israel?
+What does the text say about the circumcision before Jericho?
 Ref: Joshua 5:2–3
-- Bronze swords
-- [x] Flint knives
-- Iron blades
-- Sharpened reeds
-Why: He circumcised them at "the hill of the foreskins," and they stayed in camp until they were healed.
+- [x] Joshua made flint knives for it
+- [x] It was done at "the hill of the foreskins"
+- [x] The men stayed in camp until they were healed
+- Only the priests were circumcised
+Why: The men born in the wilderness had not been circumcised.
 
 ### joshua-and-judges-3-03 · Stage 1
 Why did the men of Israel need to be circumcised before Jericho?
@@ -538,13 +538,13 @@ Ref: Joshua 5:4–7
 Why: The generation that came out of Egypt had been circumcised, but their children born on the way had not.
 
 ### joshua-and-judges-3-04 · Stage 1 · rep
-What happened the day after Israel ate the produce of Canaan?
+What happened at Gilgal after Israel kept the Passover?
 Ref: Joshua 5:11–12
+- [x] They ate the produce of the land of Canaan
+- [x] The manna stopped the day after
 - The walls of Jericho fell
-- [x] The manna stopped
 - Achan took the accursed things
-- The Jordan returned to its banks
-Why: After keeping Passover at Gilgal, they lived off the food of the land of Canaan that year.
+Why: From then on they lived off the food of the land of Canaan that year.
 
 ### joshua-and-judges-3-05 · Stage 1
 When Joshua asked the Man with the drawn sword, "Are You for us or for our adversaries?", what did He answer?
@@ -574,13 +574,13 @@ Ref: Joshua 6:26; 1 Kings 16:34
 Why: Joshua had cursed the man who would rebuild Jericho: "he shall lay its foundation with his firstborn, and with his youngest he shall set up its gates."
 
 ### joshua-and-judges-3-08 · Stage 1
-How many men of Israel did the men of Ai strike down in the first attack?
+What happened in Israel's first attack on Ai?
 Ref: Joshua 7:5
-- None
-- [x] About 36
-- About 300
-- About 3,000
-Why: Few, but completely unnecessary. And the hearts of the people melted and became like water.
+- [x] About 36 men of Israel were struck down
+- [x] The hearts of the people melted and became like water
+- Israel took the city
+- None of Israel's men were hurt
+Why: Few died, but it was completely unnecessary.
 
 ### joshua-and-judges-3-09 · Stage 2
 Why were the people to wash and keep apart from their spouses when they consecrated themselves?
@@ -720,11 +720,11 @@ Why: One defeat turned the tables, and the battle for the land was on.
 ### joshua-and-judges-3-24 · Stage 4
 What does Achan's sin teach about the idea "I'm not hurting anybody; it's my choice"?
 Ref: Joshua 7:1, 11
-- [x] Our sins can hurt many people; the whole nation paid, and 36 men died
+- [x] Our sins can hurt many people; 36 men died
+- [x] God said, "Israel has sinned," not only Achan
 - Only the sinner suffers for sin
 - Hidden sins don't matter to God
-- Sin only matters if a leader commits it
-Why: "Israel has sinned," God said, not only Achan. And your sin will find you out.
+Why: The whole nation paid. And your sin will find you out.
 
 ### joshua-and-judges-3-25 · Stage 4
 Joshua tore his clothes and fell on his face. Why doesn't Mr. Giese call it repentance?
@@ -766,13 +766,13 @@ Ref: Joshua 7:16–18
 Why: God took the tribe, then the family of the Zarhites, then Zabdi's household, then Achan, man by man.
 
 ### joshua-and-judges-4-03 · Stage 1
-Where were Achan and all he had stoned and burned?
+What was done to Achan and all he had?
 Ref: Joshua 7:24–26
-- [x] The Valley of Achor
-- The Valley of Aijalon
-- The waters of Merom
-- The cave at Makkedah
-Why: A great heap of stones was raised over him, and the place was called the Valley of Achor.
+- [x] They were stoned and burned in the Valley of Achor
+- [x] A great heap of stones was raised over him
+- He was sent out of the camp
+- He was forgiven once he confessed
+Why: Achan had troubled Israel, and the LORD troubled him that day.
 
 ### joshua-and-judges-4-04 · Stage 1
 What was Joshua's signal for the ambush to rise up and take Ai?
@@ -784,13 +784,13 @@ Ref: Joshua 8:18–19
 Why: He didn't draw back his hand until Ai was destroyed, like Moses' raised arms against the Amalekites.
 
 ### joshua-and-judges-4-05 · Stage 1
-Where did Joshua build an altar and read the blessings and the cursings of the law?
+What did Joshua do at Mount Ebal?
 Ref: Joshua 8:30–35; Deuteronomy 27:4–8
-- At Gilgal
-- [x] At Mount Ebal, with half the people before Mount Gerizim
-- At Shiloh, before the tabernacle
-- At Mount Sinai
-Why: Moses had commanded it. Near Shechem, all Israel heard every word, women, little ones and strangers too.
+- [x] Built an altar, as Moses had commanded
+- [x] Read all the blessings and the cursings of the law
+- [x] Had all Israel hear it, women, little ones and strangers too
+- Divided the land by lot
+Why: Half the people stood before Mount Gerizim and half before Mount Ebal, near Shechem.
 
 ### joshua-and-judges-4-06 · Stage 1 · rep
 How did the Gibeonites trick Israel?
@@ -811,12 +811,12 @@ Ref: Joshua 9:21, 27
 Why: They chose to live as Israel's servants rather than die as their enemies.
 
 ### joshua-and-judges-4-08 · Stage 1
-What killed more of the enemy than Israel's swords in the battle at Gibeon?
+What happened in the battle to save Gibeon?
 Ref: Joshua 10:11
-- An earthquake
-- [x] Large hailstones from heaven
-- A flood
-- Their own swords against each other
+- [x] Large hailstones killed more of the enemy than Israel's swords
+- [x] The sun stood still
+- An earthquake swallowed the enemy
+- The enemy turned their swords on each other
 Why: After a 20-mile march at night, climbing 3,300 feet, Israel surprised them, and God did the rest.
 
 ### joshua-and-judges-4-09 · Stage 1
@@ -859,10 +859,10 @@ Why: It wasn't an innocent mistake: he knew enough to hide the things, as Adam a
 How did Israel win at Ai the second time?
 Ref: Joshua 8:3–21
 - [x] Men hidden in ambush took the city after its army ran out after Israel
+- [x] The men of Bethel ran out after Israel too
 - Its walls fell down at a shout
-- Ai surrendered without a fight
 - Hailstones fell on Ai
-Why: The men of Ai, and of Bethel with them, thought Israel was fleeing as before. They looked back and saw their city burning.
+Why: They thought Israel was fleeing as before. They looked back and saw their city burning.
 
 ### joshua-and-judges-4-14 · Stage 2 · rep
 Which of these were Israel's mistakes in the treaty with the Gibeonites?
@@ -937,13 +937,13 @@ Ref: Joshua 11:13; Deuteronomy 6:10–11
 Why: The cities were ready for Israel to move into, and settlement of the land began.
 
 ### joshua-and-judges-4-22 · Stage 3
-Joshua wiped out the Anakim in the mountains. Why does that matter?
+What does the class say about the Anakim, whom Joshua wiped out in the mountains?
 Ref: Joshua 11:21–22; Numbers 13:33
 - [x] They were the giants that frightened the first spies forty years earlier
+- [x] Only a few remained, in Gaza, Gath and Ashdod
 - They were the kings of Jericho
 - They were Israel's allies
-- They had stolen the ark
-Why: The ones Israel feared had been no match for God. Only a few remained, in Gaza, Gath and Ashdod.
+Why: The ones Israel feared had been no match for God.
 
 ### joshua-and-judges-4-23 · Stage 4
 A student asked whether Israel sinned by killing everyone in Jericho at God's command. What did Mr. Giese answer?
@@ -1030,22 +1030,22 @@ Ref: Joshua 14:1
 Why: Cisjordan means "in front of the river Jordan." The east side is the Transjordan, "across Jordan."
 
 ### joshua-and-judges-5-05 · Stage 1 · rep
-How old was Caleb when he asked for his inheritance, and what did he receive?
+What do we know about Caleb's inheritance?
 Ref: Joshua 14:10–14
-- [x] 85, and he received Hebron
-- 85, and he received Shiloh
-- 110, and he received Timnath Serah
-- 40, and he received Jericho
-Why: He had wholly followed the LORD, and he asked for the mountain where the Anakim lived.
+- [x] He was 85 when he asked for it
+- [x] He received Hebron
+- [x] He asked for the mountain where the Anakim lived
+- He received Timnath Serah
+Why: He had wholly followed the LORD.
 
 ### joshua-and-judges-5-06 · Stage 1
-Who held Jerusalem in Joshua's day?
+What does Mr. Giese say about Jerusalem in Joshua's day?
 Ref: Joshua 15:63
-- The tribe of Judah
-- The tribe of Benjamin
-- [x] The Jebusites
-- The Philistines
-Why: Neither Judah nor Benjamin could drive them out. Jerusalem wasn't taken until King David.
+- [x] The Jebusites held it
+- [x] Neither Judah nor Benjamin could drive them out
+- [x] It wasn't taken until King David
+- The Philistines held it
+Why: It stayed a Jebusite city for centuries.
 
 ### joshua-and-judges-5-07 · Stage 1
 Where was the tabernacle moved, from Gilgal?
@@ -1057,13 +1057,13 @@ Ref: Joshua 18:1
 Why: From the edge of the land to near its center, where it stayed until the time of Eli.
 
 ### joshua-and-judges-5-08 · Stage 1
-Which city did Joshua ask for as his own inheritance?
+What do we know about Joshua's own inheritance?
 Ref: Joshua 19:49–50
-- Hebron
-- [x] Timnath Serah, in the mountains of Ephraim
-- Gilgal
-- Shechem
-Why: He received it only after all the tribes had their land, according to the word of the LORD, and he built the city and lived in it.
+- [x] It was Timnath Serah, in the mountains of Ephraim
+- [x] He received it only after all the tribes had their land
+- It was Hebron, which Caleb gave him
+- It was Gilgal
+Why: It was given according to the word of the LORD, and he built the city and lived in it.
 
 ### joshua-and-judges-5-09 · Stage 1
 What was the Hebrew "goel haddam"?
@@ -1267,11 +1267,11 @@ Ref: Joshua 21:1–2
 Why: They came to Eleazar the priest, Joshua and the heads of the tribes, and the tribes gave cities from their own inheritance.
 
 ### joshua-and-judges-6-04 · Stage 1
-What did Joshua tell the eastern tribes to do with the riches they took home?
+What did Joshua tell the eastern tribes as they went home?
 Ref: Joshua 22:8
-- Give it all to the tabernacle
-- Bury it, as Achan should have
 - [x] Divide the spoil of their enemies with their brethren
+- [x] Keep the commandment and the law Moses gave them, and love the LORD
+- Bury the spoil, as Achan should have
 - Leave it with Joshua at Shiloh
 Why: Don't go home selfish: share what God has blessed you with.
 
@@ -1497,10 +1497,10 @@ Why: A modern site claims to be his grave, but no one can be sure.
 ### joshua-and-judges-7-02 · Stage 1
 "The servant of the LORD" is a title of honor. Who does it mostly refer to in the Old Testament?
 Ref: Joshua 24:29
-- [x] Moses, and also David and, at his death, Joshua
-- Aaron and his sons
-- Every prophet
-- Only Joshua
+- [x] Moses
+- [x] David
+- [x] Joshua, at his death
+- Aaron
 Why: In the New King James it occurs 21 times: 16 for Moses, 2 for David, 2 for Joshua, once for the New Testament ministry.
 
 ### joshua-and-judges-7-03 · Stage 1 · rep
@@ -1542,20 +1542,20 @@ Why: God raised each one up when He saw the need. The office was never passed fr
 ### joshua-and-judges-7-07 · Stage 1
 What did Judah and Simeon do to Adoni-Bezek?
 Ref: Judges 1:6
-- Made him a servant at the tabernacle
-- [x] Cut off his thumbs and his big toes
+- [x] Cut off his thumbs
+- [x] Cut off his big toes
 - Hanged him on a tree
 - Let him go free
 Why: It left a conquered king unable to fight or serve as a priest, as was commonly done.
 
 ### joshua-and-judges-7-08 · Stage 1
-What does "Bochim," the place where the people wept, mean?
+What happened at Bochim?
 Ref: Judges 2:1–5
-- "House of God"
-- [x] "Weeping"
-- "Rest"
-- "The Lord sees"
-Why: The Angel of the LORD told them He would not drive the nations out, and the people wept.
+- [x] The Angel of the LORD said He would not drive the nations out
+- [x] The people wept, and the place was named "Weeping"
+- [x] They sacrificed there to the LORD
+- Joshua was buried there
+Why: "Bochim" means "weeping."
 
 ### joshua-and-judges-7-09 · Stage 1
 What does the word "baal" mean?
@@ -1630,13 +1630,13 @@ Ref: Judges 2:20–23
 Why: God is always faithful to His own character, and He does not bless disobedience.
 
 ### joshua-and-judges-7-17 · Stage 3
-How did Othniel, later a judge, get Caleb's daughter as his wife?
+What do we know about Othniel?
 Ref: Judges 1:12–13
-- [x] He took the city Caleb offered her for
-- He was chosen by lot
-- He paid a great dowry
-- He saved her from the Philistines
-Why: Othniel was Caleb's nephew, the son of his younger brother Kenaz.
+- [x] He took the city Caleb offered his daughter for, and married her
+- [x] He was Caleb's nephew, the son of his younger brother Kenaz
+- He was chosen by lot to marry her
+- He was from the tribe of Dan
+Why: He would later be Israel's first judge.
 
 ### joshua-and-judges-7-18 · Stage 3
 Which signs of the Iron Age appear in Joshua, Judges and Samuel?
@@ -1687,10 +1687,10 @@ Why: Christ is not only our Savior but our King. Without both, we don't have the
 God used Samson, Rahab and others with clear faults. What does that tell us?
 Ref: Judges 13–16
 - [x] We don't have to be perfect before God will work with us
+- [x] God can use anyone for anything; it's His call
 - God doesn't care about sin
-- Only strong people can be judges
 - God chose them by mistake
-Why: God can use anyone for anything. It's His call. Samson killed more Philistines at his death than in his life.
+Why: Samson killed more Philistines at his death than in his life.
 
 ### joshua-and-judges-7-24 · Stage 4
 Judges has been called "the Book of Failure." Why does Mr. Giese say it earns the name?
@@ -1723,13 +1723,13 @@ Why: God "sold them" into the hands of their enemies: they were so consumed by s
 Length: 53:19
 
 ### joshua-and-judges-8-01 · Stage 1
-Who was the first judge, and whom did he deliver Israel from?
+What do we know about Othniel's time as judge?
 Ref: Judges 3:8–10
-- [x] Othniel, from Cushan-Rishathaim, king of Mesopotamia
-- Ehud, from Eglon, king of Moab
-- Shamgar, from the Philistines
-- Barak, from Jabin, king of Canaan
-Why: Israel served Cushan-Rishathaim, "Kushan of double evil," for eight years. Then the land had rest forty years.
+- [x] He delivered Israel from Cushan-Rishathaim, king of Mesopotamia
+- [x] Israel had served that king eight years
+- [x] Then the land had rest forty years
+- He was the son of Ehud
+Why: Cushan-Rishathaim means "Kushan of double evil."
 
 ### joshua-and-judges-8-02 · Stage 1
 Which of these are true about Ehud?
@@ -1741,13 +1741,13 @@ Ref: Judges 3:15–16
 Why: No one would expect a left-handed man to carry a weapon on his right side.
 
 ### joshua-and-judges-8-03 · Stage 1
-Which city did Eglon king of Moab take?
+What did Eglon king of Moab do?
 Ref: Judges 3:13
-- Gilgal
-- [x] The City of Palms, probably the site of Jericho
-- Hebron
-- Shiloh
-Why: With Ammon and Amalek, he defeated Israel, and Israel served him eighteen years.
+- [x] Took the City of Palms, probably the site of Jericho
+- [x] Joined with Ammon and Amalek to defeat Israel
+- Took Hebron
+- Made peace with Israel
+Why: Israel served him eighteen years.
 
 ### joshua-and-judges-8-04 · Stage 1 · rep
 How long did the land rest after Ehud's victory over Moab?
@@ -1768,13 +1768,13 @@ Ref: Judges 3:31
 Why: That one verse is all we know of Shamgar.
 
 ### joshua-and-judges-8-06 · Stage 1
-Who oppressed Israel for twenty years before Deborah, and with how many chariots of iron?
+Who oppressed Israel for twenty years before Deborah?
 Ref: Judges 4:2–3
-- [x] Jabin king of Canaan, who reigned in Hazor, with 900 chariots
-- Eglon king of Moab, with 300 chariots
-- Sisera king of Mesopotamia, with 90 chariots
-- The Philistines, with 9,000 chariots
-Why: Sisera was the commander of Jabin's army, at Harosheth Hagoyim.
+- [x] Jabin king of Canaan, who reigned in Hazor
+- [x] Sisera, the commander of his army, with 900 chariots of iron
+- Eglon king of Moab
+- The Philistines
+Why: Sisera lived at Harosheth Hagoyim.
 
 ### joshua-and-judges-8-07 · Stage 1
 Where did Deborah sit to judge Israel?
@@ -1786,20 +1786,20 @@ Ref: Judges 4:5
 Why: The children of Israel came up to her there for judgment.
 
 ### joshua-and-judges-8-08 · Stage 1
-Where did Barak gather his 10,000 men?
+Where did Barak gather his 10,000 men, and from which tribes?
 Ref: Judges 4:6
-- Mount Ebal
-- Mount Carmel
-- [x] Mount Tabor
-- Mount Gilboa
-Why: The men were from Naphtali and Zebulun, and Sisera came out to meet them at the River Kishon.
+- [x] At Mount Tabor
+- [x] From Naphtali and Zebulun
+- At Mount Carmel
+- From Ephraim and Benjamin
+Why: Sisera came out to meet them at the River Kishon.
 
 ### joshua-and-judges-8-09 · Stage 1
 How did Jael kill Sisera?
 Ref: Judges 4:18–21
-- [x] She gave him milk and covered him, and while he slept she drove a tent peg into his temple
+- [x] She gave him milk and covered him
+- [x] While he slept, she drove a tent peg into his temple
 - She poisoned his water
-- She stabbed him with his own sword
 - She called Barak's men into the tent
 Why: Sisera had fled to her tent on foot, because Heber the Kenite's house was at peace with Jabin.
 
@@ -2005,13 +2005,13 @@ Ref: Judges 6:2–6
 Why: With the Amalekites and the people of the East, they came like locusts. Israel was greatly impoverished.
 
 ### joshua-and-judges-9-05 · Stage 1 · rep
-Where was Gideon threshing wheat when the Angel of the LORD came to him?
+What happened when the Angel of the LORD came to Gideon?
 Ref: Judges 6:11
-- On the threshing floor of Ophrah
-- [x] In a winepress, to hide it from the Midianites
-- In a cave on Mount Gilead
-- In his father's barn
-Why: The Angel greeted him, "The LORD is with you, you mighty man of valor!"
+- [x] Gideon was threshing wheat in a winepress, hiding it from the Midianites
+- [x] The Angel greeted him, "The LORD is with you, you mighty man of valor!"
+- Gideon was leading an army
+- Gideon was at the tabernacle
+Why: Gideon was hiding in fear, but God saw what he could become.
 
 ### joshua-and-judges-9-06 · Stage 1
 What does the name Gideon mean?
@@ -2050,13 +2050,13 @@ Ref: Judges 7:3–7
 Why: He began with 32,000.
 
 ### joshua-and-judges-9-10 · Stage 1
-What did the Midianite soldier dream, which Gideon overheard?
+What did Gideon overhear in the Midianite camp?
 Ref: Judges 7:13–14
-- [x] A loaf of barley bread tumbled into the camp and knocked a tent flat
-- Seven lean cows ate seven fat cows
-- A great statue fell
-- A sword hung over the camp
-Why: His companion said it was the sword of Gideon. Barley was the poor man's bread, a fit picture of Israel.
+- [x] A soldier dreamed a loaf of barley bread tumbled into the camp and knocked a tent flat
+- [x] His companion said it was the sword of Gideon
+- A soldier dreamed seven lean cows ate seven fat cows
+- The captains planning to flee
+Why: Barley was the poor man's bread, a fit picture of Israel.
 
 ### joshua-and-judges-9-11 · Stage 1
 What did Gideon give each of his 300 men?
@@ -2106,10 +2106,10 @@ Why: Israel cried out for relief, not out of repentance. When in trouble, we too
 ### joshua-and-judges-9-16 · Stage 2
 Why did Gideon tear down his father's altar of Baal at night?
 Ref: Judges 6:27
-- [x] He feared his father's household and the men of the city too much to do it by day
+- [x] He feared his father's household
+- [x] He feared the men of the city
 - God told him to do it in secret
 - He wanted to surprise the Midianites
-- His servants refused to work by day
 Why: He did exactly what God said. Don't fault him for the night: at least he did it.
 
 ### joshua-and-judges-9-17 · Stage 2
@@ -2140,13 +2140,13 @@ Ref: Judges 5:31; Daniel 12:2–3
 Why: Both point to God's plan for the future: some to life, some to contempt.
 
 ### joshua-and-judges-9-20 · Stage 3 · rep
-Where is Gideon named as a man of faith, despite his doubts?
+Hebrews 11 names Gideon as a man of faith. Which other judges does it name with him?
 Ref: Hebrews 11:32–33
-- [x] Hebrews 11, with Barak, Samson, Jephthah, David and Samuel
-- Romans 4, with Abraham
-- James 5, with Elijah
-- 1 Corinthians 10, with Moses
-Why: Before we get too hard on Gideon, we should see how brave he was.
+- [x] Barak
+- [x] Samson
+- [x] Jephthah
+- Ehud
+Why: David and Samuel are there too. Before we get too hard on Gideon, we should see how brave he was.
 
 ### joshua-and-judges-9-21 · Stage 3
 Gideon said his clan was the weakest and he the least. Which verse does Mr. Giese recall?
@@ -2244,10 +2244,10 @@ Why: Probably around 10 p.m. to midnight, when the camp was asleep and never exp
 ### joshua-and-judges-10-04 · Stage 1
 Which two princes of Midian did the men of Ephraim capture and kill?
 Ref: Judges 7:25
-- Zebah and Zalmunna
-- [x] Oreb and Zeeb
-- Jabin and Sisera
-- Gaal and Zebul
+- [x] Oreb
+- [x] Zeeb
+- Zebah
+- Zalmunna
 Why: Oreb at the rock of Oreb and Zeeb at the winepress of Zeeb.
 
 ### joshua-and-judges-10-05 · Stage 1 · rep
@@ -2497,13 +2497,13 @@ Ref: Judges 11:30–31
 Why: Some call it the most famous vow in history.
 
 ### joshua-and-judges-11-05 · Stage 1
-Who came out of Jephthah's house first to meet him?
+What happened when Jephthah came home from the battle?
 Ref: Judges 11:34
-- His servant
-- His wife
-- [x] His daughter, his only child, with timbrels and dancing
-- A lamb from his flock
-Why: When he saw her, he tore his clothes.
+- [x] His daughter, his only child, came out first with timbrels and dancing
+- [x] He tore his clothes when he saw her
+- His wife came out first
+- A lamb from his flock came out first
+Why: It was the vow he couldn't take back.
 
 ### joshua-and-judges-11-06 · Stage 1
 What word did the Gileadites use to catch the Ephraimites at the fords of the Jordan?
@@ -2524,13 +2524,13 @@ Ref: Judges 12:8–15
 Why: We know little more than their families and years. Abdon's 40 sons and 30 grandsons rode 70 donkeys.
 
 ### joshua-and-judges-11-08 · Stage 1
-Who were Samson's parents' tribe and town?
+What do we know about Samson's family?
 Ref: Judges 13:2
-- Judah, from Bethlehem
-- [x] Dan, from Zorah
-- Benjamin, from Gibeah
-- Ephraim, from Shiloh
-Why: His father was Manoah. His mother had been barren.
+- [x] They were of the tribe of Dan
+- [x] They lived in Zorah
+- [x] His father was Manoah
+- His mother had many sons before him
+Why: His mother had been barren.
 
 ### joshua-and-judges-11-09 · Stage 1
 What three things did the Nazirite vow forbid?
@@ -2743,13 +2743,13 @@ Ref: Judges 14:19
 Why: He knew how they'd found the answer: "If you had not plowed with my heifer…"
 
 ### joshua-and-judges-12-06 · Stage 1
-How did Samson burn the Philistines' fields?
+What burned when Samson let the foxes loose?
 Ref: Judges 15:4–5
-- [x] He tied 300 foxes tail to tail with a torch between each pair and let them loose
-- He set fire to them himself at night
-- He called down fire from heaven
-- He threw torches from the city wall
-Why: Their grain, vineyards and olive groves burned. The "foxes" may have been jackals, easier to catch.
+- [x] The standing grain and the shocks
+- [x] The vineyards and olive groves
+- The temple of Dagon
+- The city of Gaza
+Why: He tied 300 foxes tail to tail with a torch between each pair. They may have been jackals, easier to catch.
 
 ### joshua-and-judges-12-07 · Stage 1
 What did Samson kill a thousand Philistines with at Lehi?
@@ -2763,9 +2763,9 @@ Why: Lehi means "jawbone."
 ### joshua-and-judges-12-08 · Stage 1
 What did Samson carry from Gaza to a hilltop?
 Ref: Judges 16:3
-- [x] The doors of the city gate and its two gateposts, bar and all
+- [x] The doors of the city gate
+- [x] Its two gateposts, bar and all
 - The pillars of Dagon's temple
-- The Philistines' idol
 - A millstone
 Why: The men of Gaza had waited all night to kill him in the morning.
 
@@ -2817,9 +2817,9 @@ Why: Even clean honey that had touched the carcass was unclean. He may have push
 ### joshua-and-judges-12-14 · Stage 2
 Why did Samson's parents object to his Philistine bride?
 Ref: Judges 14:3
-- [x] God had told Israel again and again not to marry the people of the land; the Philistines were not on the same page spiritually
+- [x] God had told Israel again and again not to marry the people of the land
+- [x] The Philistines were not on the same page spiritually
 - She was too poor
-- She was older than Samson
 - She was already married
 Why: Samson answered, "Get her for me, for she pleases me well."
 
@@ -3183,10 +3183,10 @@ Length: 52:37
 ### joshua-and-judges-14-01 · Stage 1
 How did the five Danite spies describe the people of Laish?
 Ref: Judges 18:7
-- [x] Quiet and secure, with no ties to anyone
+- [x] Quiet and secure
+- [x] Far from the Sidonians, with no ties to anyone
+- [x] A large land, with no lack of anything
 - Giants who lived in walled cities
-- Allies of the Philistines
-- Worshipers of the LORD
 Why: The land looked good and easy to conquer, about 100 miles north of Dan's original inheritance.
 
 ### joshua-and-judges-14-02 · Stage 1
@@ -3235,13 +3235,13 @@ Ref: Judges 19:11–12
 Why: He thought it would be safer with Israelites, so they went on about four more miles to Gibeah of Benjamin.
 
 ### joshua-and-judges-14-07 · Stage 1
-Who took the Levite in for the night at Gibeah?
+What do we know about the old man who took the Levite in at Gibeah?
 Ref: Judges 19:16–21
-- [x] An old man from the mountains of Ephraim, coming in from his work in the field
-- The elders of the city
-- A priest of Gibeah
-- No one; they slept in the square
-Why: He told them, "Do not spend the night in the open square," which turned out to be good advice.
+- [x] He was from the mountains of Ephraim, not a native of Gibeah
+- [x] He was coming in from his work in the field
+- [x] He told them, "Do not spend the night in the open square"
+- He was a priest of Gibeah
+Why: Like Lot in Sodom, he didn't share the city's morals.
 
 ### joshua-and-judges-14-08 · Stage 1
 How many pieces did the Levite divide his concubine's body into?
@@ -3447,8 +3447,8 @@ Why: 26,700 against 400,000. The odds weren't good.
 ### joshua-and-judges-15-03 · Stage 1
 What was special about 700 of Benjamin's select men?
 Ref: Judges 20:16
-- [x] They were left-handed and could sling a stone at a hair's breadth and not miss
-- They were giants
+- [x] They were left-handed
+- [x] Every one could sling a stone at a hair's breadth and not miss
 - They rode chariots
 - They were all priests
 Why: Recall what one sling stone did to Goliath. Benjamin gave Israel a run for their money.
@@ -3472,12 +3472,12 @@ Ref: Judges 20:21, 25
 Why: About a tenth of Israel's army fell in two days.
 
 ### joshua-and-judges-15-06 · Stage 1
-How many men of Benjamin survived, and where did they flee?
+What happened to the 600 men of Benjamin who survived?
 Ref: Judges 20:47
-- [x] Six hundred, to the rock of Rimmon, where they stayed four months
-- Seven hundred, to Jabesh Gilead
-- Four hundred, to Shiloh
-- Twenty-five thousand, across the Jordan
+- [x] They fled toward the wilderness, to the rock of Rimmon
+- [x] They stayed there four months
+- [x] Israel later sent word and announced peace to them
+- They joined the Philistines
 Why: About 26,100 Benjamites died in the three days.
 
 ### joshua-and-judges-15-07 · Stage 1
@@ -3490,12 +3490,12 @@ Ref: Judges 21:1
 Why: With only 600 men left and no wives, the whole tribe would soon be gone.
 
 ### joshua-and-judges-15-08 · Stage 1
-How many young women were taken from Jabesh Gilead for the men of Benjamin?
+What happened at Jabesh Gilead?
 Ref: Judges 21:12
-- [x] Four hundred
-- Six hundred
-- Two hundred
-- Twelve thousand
+- [x] Israel sent 12,000 men against it, because no one from there came to Mizpah
+- [x] 400 young women were taken from it for the men of Benjamin
+- Its people fought on Benjamin's side
+- The ark was hidden there
 Why: It wasn't enough. They were about 200 short.
 
 ### joshua-and-judges-15-09 · Stage 2
@@ -3546,10 +3546,10 @@ Why: This is the only place in Judges where the ark is mentioned. It suggests th
 ### joshua-and-judges-15-14 · Stage 2
 How did Israel finally defeat Gibeah?
 Ref: Judges 20:29–48
-- [x] They set men in ambush around Gibeah, drew its men out with a pretend retreat, then burned the city
+- [x] They set men in ambush around Gibeah
+- [x] They drew its men out with a pretend retreat
+- [x] They set the city on fire
 - Benjamin surrendered
-- The walls fell down as at Jericho
-- A storm destroyed Benjamin's army
 Why: It was like a vise: the army in front and the ambush in the city behind.
 
 ### joshua-and-judges-15-15 · Stage 3
