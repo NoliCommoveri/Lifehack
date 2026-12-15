@@ -3708,3 +3708,222 @@ Ref: Jeremiah 48:26–27, 29
 - It became Israel's ally
 - Nothing
 Why: "For was not Israel a derision to you?" Pride is one reason Moab fell.
+
+## Class 16 · The fall of Babylon, Jeremiah 50–51
+Length: 1:13:27
+
+### jeremiah-16-01 · Stage 1 · rep
+Which great power does Jeremiah prophesy against at the close of his prophecies?
+Ref: Jeremiah 50:1; 51:64
+- [x] Babylon, the power God had used against Judah and the nations
+- Assyria
+- Egypt
+- Rome
+Why: Dr. Levy calls it in some ways the greatest prophecy in the Bible: long, colorful and dramatic.
+
+### jeremiah-16-02 · Stage 1
+"Babylon is taken, Bel is shamed. Merodach is broken in pieces." Who were Bel and Merodach?
+Ref: Jeremiah 50:2
+- [x] Gods of Babylon (Merodach is Marduk)
+- Kings of Babylon
+- Babylonian generals
+- Rivers of Babylon
+Why: A nation's gods were closely tied to the nation. Perhaps a statue of Marduk was literally broken.
+
+### jeremiah-16-03 · Stage 1
+Which peoples did God raise up against Babylon?
+Ref: Jeremiah 50:9; 51:11, 27–28
+- [x] An alliance from the north led by the Persians, with the Medes and others
+- Egypt and Ethiopia
+- Judah alone
+- The Philistines
+Why: Babylon attacked Jerusalem from the north, and was itself attacked from the north. Babylon fell to Cyrus in 539 B.C.
+
+### jeremiah-16-04 · Stage 1
+"Flee from the midst of Babylon, and every one save his life!" Which New Testament verse echoes this?
+Ref: Jeremiah 51:6, 45; Revelation 18:4
+- [x] "Come out of her, my people, lest you share in her sins, and lest you receive of her plagues"
+- "Go into all the world"
+- "Flee fornication"
+- "Do not be unequally yoked"
+Why: Ancient Babylon types the end-time Babylon system of Revelation 17 and 18.
+
+### jeremiah-16-05 · Stage 1
+What did Jeremiah tell Seraiah to do after reading the scroll against Babylon in Babylon itself?
+Ref: Jeremiah 51:59–64
+- [x] Tie a stone to it and throw it into the Euphrates: "Thus Babylon shall sink and not rise"
+- Burn it in the king's fire
+- Bury it in a clay jar
+- Bring it back to Jerusalem
+Why: Seraiah, Baruch's brother, went with Zedekiah to Babylon in his fourth year, around 593 B.C.
+
+### jeremiah-16-06 · Stage 1 · rep
+How did the Persians get into Babylon, according to Herodotus?
+Ref: Jeremiah 50:38; 51:36; Herodotus 1.190–191
+- [x] They diverted the Euphrates so the riverbed under the walls was shallow, and walked in while the city held a festival
+- They broke through the walls with battering rams
+- A traitor opened the gates
+- They starved the city for 20 years
+Why: "A drought is against her waters." The city was so big the center didn't know the outskirts had fallen.
+
+### jeremiah-16-07 · Stage 1
+"Leb Kamai" in Jeremiah 51:1 is a code name for what?
+Ref: Jeremiah 51:1, 41; 25:26
+- [x] Chaldea, by the atbash cipher
+- Jerusalem
+- Egypt
+- Persia
+Why: Atbash swaps the first letter of the alphabet with the last, and so on. Sheshach for Babel, in 51:41, is the other example.
+
+### jeremiah-16-08 · Stage 2
+What feast does Daniel 5 record on the night Babylon fell?
+Ref: Jeremiah 51:39, 57; Daniel 5
+- [x] Belshazzar's feast, when the handwriting appeared on the wall
+- Nebuchadnezzar's coronation
+- The Passover
+- Cyrus's victory feast
+Why: "I will make them drunk... that they may sleep a perpetual sleep." The watch on the walls wasn't kept.
+
+### jeremiah-16-09 · Stage 2
+Jeremiah 50:41–43 is almost word for word the same as an earlier oracle. Against whom was the earlier one?
+Ref: Jeremiah 50:41–43; 6:22–24
+- [x] Judah
+- Egypt
+- Moab
+- Assyria
+Why: Same oracle, different enemy. God's justice: what Babylon did to Judah comes back on Babylon.
+
+### jeremiah-16-10 · Stage 2
+"You are My battle-ax and weapons of war." What does that show about Babylon's power?
+Ref: Jeremiah 51:20–24; Isaiah 10:5
+- [x] God used it as His tool; Babylon didn't have complete freedom of action
+- Babylon was stronger than God
+- Babylon would never fall
+- Babylon chose its own wars freely
+Why: Isaiah says the same of Assyria. Then God repays the tool for the evil it did in Zion.
+
+### jeremiah-16-11 · Stage 2
+"Behold, I am against you, O destroying mountain." What does a mountain stand for in Bible symbolism?
+Ref: Jeremiah 51:25
+- [x] A government or political power
+- A temple
+- A single king
+- A false prophet
+Why: "I am with you" is powerful; "I am against you" is the other side of the coin. When God is against someone, they go down.
+
+### jeremiah-16-12 · Stage 2
+How does Jeremiah 51 contrast the true God with Babylon's idols?
+Ref: Jeremiah 51:15–19
+- [x] God made the earth and stretched out the heavens; idols are falsehood with no breath in them
+- The idols were stronger
+- They were the same
+- God and the idols shared power
+Why: "The Portion of Jacob is not like them, for He is the Maker of all things."
+
+### jeremiah-16-13 · Stage 2
+"Babylon was a golden cup in the LORD's hand, that made all the earth drunk." What happened to the nations?
+Ref: Jeremiah 51:7
+- [x] They drank her wine and became deranged
+- They became wealthy
+- They destroyed her at once
+- They turned to God
+Why: Her influence made the nations go crazy. Revelation 17 picks up the same picture.
+
+### jeremiah-16-14 · Stage 3
+"Babylon has suddenly fallen." Babylon hadn't fallen when Jeremiah wrote this. Why the past tense?
+Ref: Jeremiah 51:8
+- [x] The "prophetic perfect" speaks of the future as done because God's word makes it certain
+- Jeremiah was writing after 539 B.C.
+- It's a copying mistake
+- It refers to an earlier fall
+Why: Hananiah used the same tense falsely in chapter 28. Here it's God speaking.
+
+### jeremiah-16-15 · Stage 3
+Dr. Levy said "he" in Jeremiah 46:8 ("I will go up and cover the earth") was Nebuchadnezzar, then corrected himself. Who is it?
+Ref: Jeremiah 46:8–10
+- [x] Pharaoh, personifying Egypt, allied with Ethiopia; the Babylonians come in at verse 10
+- Cyrus
+- Nebuchadnezzar
+- Zedekiah
+Why: He thanked a pastor who pointed it out.
+
+### jeremiah-16-16 · Stage 3
+The Possible Chronological Order handout puts the prophecies against the nations (46–51) where in time?
+Ref: Jeremiah 25; 46–51; handout, Possible Chronological Order
+- [x] Right after chapter 25, in Jehoiakim's reign around 605 B.C.
+- After the fall of Jerusalem
+- While Jeremiah was in Egypt
+- Before Jeremiah's call
+Why: It follows the Septuagint order in part. So the prophecy against Egypt wasn't given in Egypt.
+
+### jeremiah-16-17 · Stage 3
+In the handout's possible order, which chapter follows the scroll burning of 36:1–8?
+Ref: Jeremiah 36; 45; handout, Possible Chronological Order
+- [x] Chapter 45, the word to Baruch, then the rest of 36
+- Chapter 52
+- Chapter 1
+- Chapter 30
+Why: The handout runs 36:1–8; 45; 36:9–32. Dr. Levy calls it a little speculative, since not every oracle has a date.
+
+### jeremiah-16-18 · Stage 3
+"I will set My throne in Elam." What does it mean?
+Ref: Jeremiah 49:38
+- [x] God sits in judgment on the nation; widespread destruction shows He alone is King
+- God moved His temple to Elam
+- Elam's king becomes God's servant
+- Nothing: it's poetry only
+Why: Dr. Levy compares it to a police station in the middle of a high-crime area.
+
+### jeremiah-16-19 · Stage 3
+After Babylon fell to Persia, what was life like for God's people there?
+Ref: Jeremiah 51:45, 50; Ezra 1
+- [x] Persia was more benign: religious freedom and cultural autonomy, and some went home, as Ezra and Nehemiah record
+- All the Jews were killed
+- Everyone was forced to return at once
+- They were enslaved more harshly
+Why: Not all of them got out. Some stayed in Babylon.
+
+### jeremiah-16-20 · Stage 4 · rep
+What does ancient Babylon foreshadow in the last days?
+Ref: Jeremiah 50–51; Revelation 17–18
+- [x] A Babylon system based in Europe: religious, economic, political and military, which will threaten God's people and fall before Christ returns
+- Nothing: it's only history
+- The Church
+- The United Nations of Jeremiah's day
+Why: Revelation 18 borrows wording from Jeremiah 50–51. Its fall comes before Christ's return in Revelation 19.
+
+### jeremiah-16-21 · Stage 4
+What does the prophecy against Babylon prove about Jeremiah himself?
+Ref: Jeremiah 39:11–12; 50:1
+- [x] He wasn't a politician on Babylon's side, but a prophet of God: he prophesied against the very power that had protected him
+- He was secretly pro-Persian
+- He changed sides at the end
+- He feared Babylon
+Why: It took courage. Nobody could stand against Babylon except God Himself.
+
+### jeremiah-16-22 · Stage 4
+Why might it be hard for God's people to "come out of" Babylon in the end time?
+Ref: Jeremiah 51:45, 50; Revelation 18:4
+- [x] It will go against the grain; we may feel we're putting ourselves and our families at risk
+- It will be easy and obvious
+- There will be no Babylon to leave
+- Only Jews need to leave
+Why: God exhorts us to do it anyway. "Remember the LORD afar off."
+
+### jeremiah-16-23 · Stage 4
+"For the LORD is the God of recompense, He will surely repay." What theme runs through Jeremiah 50–51?
+Ref: Jeremiah 50:15, 29; 51:6, 11, 56
+- [x] God's justice and vengeance: as Babylon did to others, so it is done to her
+- God overlooks evil
+- Babylon is rewarded
+- Only Judah is judged
+Why: "Vengeance is Mine, I will repay." Dr. Levy suggests a concordance study of "vengeance" in Jeremiah.
+
+### jeremiah-16-24 · Stage 4
+Which Bible translations does Dr. Levy recommend?
+Ref: Jeremiah 50:1
+- [x] The New King James as the main one; the Jewish Tanakh is very good; the NIV study notes are useful
+- Any new evangelical translation
+- Only the Latin Vulgate
+- Only the Septuagint
+Why: He cautions against spending money on the many recent translations. The NRSV is accurate but a little colorless.
