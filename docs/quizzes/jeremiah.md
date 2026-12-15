@@ -3243,3 +3243,240 @@ Ref: Jeremiah 38:7–10; 39:17–18
 - Foreigners can't serve God
 - God rewards only Israelites
 Why: God looked down and saw his act of faith. "Your life shall be as a prize to you."
+
+## Class 14 · Dragged off to Egypt; the queen of heaven; a word to Baruch, Jeremiah 42–45
+Length: 56:20
+
+### jeremiah-14-01 · Stage 1
+What did Johanan and the remnant ask Jeremiah to do in chapter 42?
+Ref: Jeremiah 42:1–3
+- [x] Pray to the LORD and tell them the way they should walk and what they should do
+- Lead them to Babylon
+- Anoint a new king
+- Rebuild the temple
+Why: "We are left but a few of many." They promised to obey, pleasing or displeasing.
+
+### jeremiah-14-02 · Stage 1
+How long did Jeremiah wait before God's answer came?
+Ref: Jeremiah 42:7
+- [x] Ten days
+- Forty days
+- Seven years
+- One night
+Why: He seems to have received it privately, then brought it back to Johanan and the people.
+
+### jeremiah-14-03 · Stage 1 · rep
+What was God's answer to the remnant?
+Ref: Jeremiah 42:10–16
+- [x] Stay in the land and don't fear the king of Babylon; if you go to Egypt, the sword and famine you fear will overtake you there
+- Go to Egypt, where you'll be safe
+- Go to Babylon and join the exiles
+- Scatter to Moab and Ammon
+Why: "I am with you, to save you." Staying looked dangerous and Egypt looked safe. It was the other way round.
+
+### jeremiah-14-04 · Stage 1
+Whom did Azariah, Johanan and "all the proud men" blame for God's message?
+Ref: Jeremiah 43:2–3
+- [x] Baruch, saying he'd set Jeremiah against them
+- Gedaliah
+- Ebed-Melech
+- Nebuzaradan
+Why: "You speak falsely!" They rejected the whole message and blamed poor Baruch to justify themselves.
+
+### jeremiah-14-05 · Stage 1
+Where in Egypt did the remnant go, taking Jeremiah and Baruch with them?
+Ref: Jeremiah 43:5–7; handout, Chaotic Fall of Judah
+- [x] Tahpanhes, in the eastern Nile Delta
+- Thebes in the far south
+- Alexandria
+- Babylon
+Why: Near the old land of Goshen. Jeremiah had warned for about 40 years not to rely on Egypt, and now he was dragged there.
+
+### jeremiah-14-06 · Stage 1
+What sign did Jeremiah act out at Tahpanhes?
+Ref: Jeremiah 43:8–13
+- [x] Hid large stones in the brick courtyard at Pharaoh's house: Nebuchadnezzar would set his throne over them
+- Broke a clay flask
+- Wore a wooden yoke
+- Bought a field
+Why: Nebuchadnezzar would wrap Egypt around himself as a shepherd puts on his garment, and burn the houses of Egypt's gods.
+
+### jeremiah-14-07 · Stage 1 · rep
+To whom did the Jews in Egypt insist on burning incense?
+Ref: Jeremiah 44:17–18
+- [x] The queen of heaven
+- The LORD of hosts
+- Pharaoh
+- Nebuchadnezzar
+Why: They claimed that when they served her, they had plenty of food and saw no trouble. A badly mistaken analysis.
+
+### jeremiah-14-08 · Stage 1
+"Do you seek great things for yourself? Do not seek them." To whom was this said?
+Ref: Jeremiah 45:1–5
+- [x] Baruch, Jeremiah's scribe
+- Zedekiah
+- Johanan
+- Ebed-Melech
+Why: "But I will give your life to you as a prize in all places, wherever you go."
+
+### jeremiah-14-09 · Stage 2
+What did the people promise Jeremiah before he prayed?
+Ref: Jeremiah 42:5–6
+- [x] Whether pleasing or displeasing, they would obey the voice of the LORD
+- They would only obey if it suited them
+- They would do whatever Johanan decided
+- Nothing
+Why: Talk is cheap. Never make a commitment to God you don't intend to keep.
+
+### jeremiah-14-10 · Stage 2
+"You were hypocrites in your hearts when you sent me to the LORD." What had they done?
+Ref: Jeremiah 42:20–22
+- [x] Asked God's will while already set on going to Egypt
+- Refused to ask God anything
+- Gone to Babylon instead
+- Sent a false prophet
+Why: The Tanakh translation says "you were deceitful at heart"; the NIV, "you made a fatal mistake."
+
+### jeremiah-14-11 · Stage 2
+How did the women defend their offerings to the queen of heaven?
+Ref: Jeremiah 44:19; Numbers 30:10–15
+- [x] Their husbands knew of their vows and didn't overrule them
+- The priests told them to
+- Jeremiah approved it
+- They did it without anyone knowing
+Why: Under the law, a husband could cancel his wife's vow the day he heard it. By saying nothing, the men confirmed them.
+
+### jeremiah-14-12 · Stage 2
+What does God answer the Jews who were set on serving the queen of heaven?
+Ref: Jeremiah 44:25–27
+- [x] "You will surely keep your vows!" And He swears His name will no more be named by any man of Judah in Egypt
+- He gives them one more year
+- He blesses them for their honesty
+- He sends them back to Judah
+Why: You've made your bed, now sleep in it. God would watch over them for harm, not for good.
+
+### jeremiah-14-13 · Stage 2
+Would any of those who went to Egypt return to Judah?
+Ref: Jeremiah 44:14, 28
+- [x] Only a small number who escaped the sword, and they'd know whose words would stand, God's or theirs
+- All of them
+- None at all
+- Only the leaders
+Why: Probably as a witness to what happened to the renegades.
+
+### jeremiah-14-14 · Stage 2
+Which Pharaoh did God say He'd give into the hand of his enemies, as He gave Zedekiah to Nebuchadnezzar?
+Ref: Jeremiah 44:30
+- [x] Pharaoh Hophra
+- Pharaoh Necho
+- The Pharaoh of the Exodus
+- Pharaoh Shishak
+Why: Hophra (Apries) ruled 589–570 B.C. and briefly lifted the siege of Jerusalem. Herodotus says the Egyptians strangled him. Necho was the earlier Pharaoh who killed Josiah.
+
+### jeremiah-14-15 · Stage 3
+"Beth Shemesh," whose sacred pillars Nebuchadnezzar would break, means "house of the sun." Why did that matter?
+Ref: Jeremiah 43:13
+- [x] Destroying a people's leading god's temple meant they were truly conquered; the sun god Ra headed Egypt's gods
+- It was Judah's temple
+- It was Nebuchadnezzar's palace
+- It had no meaning
+Why: The Jews found it unthinkable that God's temple could be destroyed. The Egyptians would find the same about Ra's.
+
+### jeremiah-14-16 · Stage 3
+Why does Dr. Levy think Johanan was afraid of the Babylonians, though he had avenged Gedaliah?
+Ref: Jeremiah 41:18; 42:11
+- [x] Babylon was angry at all the chaos in its troublesome vassal and likely to come down hard on everyone
+- He had helped kill Gedaliah
+- He was a Babylonian spy
+- Jeremiah told him to fear them
+Why: Johanan didn't know where he stood, politically or spiritually. He yielded to popular pressure.
+
+### jeremiah-14-17 · Stage 3
+How did the people explain their troubles in Egypt?
+Ref: Jeremiah 44:17–18, 21–23
+- [x] Things went badly since they stopped serving the queen of heaven
+- God had punished their idolatry
+- Babylon's army was too strong
+- Jeremiah had cursed them
+Why: Jeremiah answered that it was their incense and sin that brought the calamity. It was the true God who had blessed them.
+
+### jeremiah-14-18 · Stage 3
+Who is the "queen of heaven" linked to?
+Ref: Jeremiah 7:18; 44:17
+- [x] The Phoenician Ashtoreth, the Assyrian Astarte, the Babylonian Ishtar
+- Sarah, Abraham's wife
+- The Queen of Sheba
+- Jezebel
+Why: Dr. Levy says the same female image shows up in modern religion, from the same spiritual root.
+
+### jeremiah-14-19 · Stage 3
+Zedekiah was told he'd "die in peace," but he was blinded and died a captive. How was that fulfilled?
+Ref: Jeremiah 34:5; 39:7
+- [x] "In peace" means no one killed him: he died a natural death, though in misery, and his death was mourned
+- It wasn't fulfilled
+- He escaped and lived well
+- He died fighting
+Why: His death was lamented because it seemed to be the end of David's dynasty.
+
+### jeremiah-14-20 · Stage 3
+Why would the pilgrims from Shechem, Shiloh and Samaria bring offerings to a temple that had been destroyed?
+Ref: Jeremiah 41:4–5
+- [x] News traveled slowly; they hadn't heard yet
+- They planned to rebuild it themselves
+- They were going to Egypt
+- They worshipped at Mizpah
+Why: They may have set out some time before. Gedaliah seems to have ruled only a short time.
+
+### jeremiah-14-21 · Stage 4 · rep
+What lesson does Dr. Levy draw from the remnant choosing Egypt?
+Ref: Jeremiah 42:13–17; 2 Corinthians 5:7
+- [x] We walk by faith, not by sight: obey God even when His way looks more dangerous
+- Always choose the place with the most food
+- Never ask God for guidance
+- Follow the majority
+Why: Egypt fell to the Babylonians soon after Jerusalem did.
+
+### jeremiah-14-22 · Stage 4
+Even after Jerusalem burned, the Jews in Egypt went back to idolatry. What does that show?
+Ref: Jeremiah 44:7–10
+- [x] Paganism was so deeply rooted that even the trauma of losing Jerusalem didn't change them; they hadn't been humbled
+- They had never heard Jeremiah
+- Egypt forced them
+- They thought God approved
+Why: "Why do you commit this great evil against yourselves?" Sin destroys.
+
+### jeremiah-14-23 · Stage 4
+What does Dr. Levy take from God's word to Baruch for us?
+Ref: Jeremiah 45:4–5
+- [x] Don't seek great things for yourself or let personal agendas rule; if God brings you through with your life, be content
+- Ask God for a great reward
+- Give up when your work is destroyed
+- Avoid serving others
+Why: Baruch was low after his scroll was burned. God was tearing down a nation; Baruch's prize was his life.
+
+### jeremiah-14-24 · Stage 4
+Why do the king's daughters keep being mentioned (Jeremiah 41:10; 43:6)?
+Ref: Jeremiah 43:6
+- [x] Dr. Levy believes one branch of David's line was preserved through them, as they later married in another land, though doctrine isn't based on legends
+- To show they became queens of Egypt
+- They have no meaning
+- To prove Zedekiah had no daughters
+Why: The mentions are specific and there for a reason. The rest of the story goes beyond the Bible.
+
+### jeremiah-14-25 · Stage 4
+Ishmael's name seems odd for a Jew. What does it mean?
+Ref: Jeremiah 40:8; Genesis 16:11
+- [x] "God hears"
+- "Gift of God"
+- "Son of the right hand"
+- "Prince of peace"
+Why: Later, Rabbi Ishmael, a priest martyred around A.D. 70, made the name acceptable among priests.
+
+### jeremiah-14-26 · Stage 4 · rep
+"Do not be afraid of the king of Babylon... for I am with you." What does Dr. Levy say about God telling people "I am with you"?
+Ref: Jeremiah 42:11
+- [x] Whenever God says it in Scripture, things go well for those people, if they trust Him
+- It's only a figure of speech
+- It means they'll never face danger
+- It was only for prophets
+Why: Had they stayed in the land despite their fear, it would have gone well for them.
