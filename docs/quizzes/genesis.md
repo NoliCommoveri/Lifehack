@@ -1792,3 +1792,276 @@ Ref: Genesis 15:7–8; Philippians 1:6
 - Yes; God was angry with him
 - No; because Abram already had the land
 Why: God reminded him He had brought him out of Ur. "He who has begun a good work in you will complete it."
+
+## Class 8 · Hagar and Ishmael, Abraham, circumcision, the plea for Sodom, Genesis 16–18
+Length: 1:09:11
+
+### genesis-8-01 · Stage 1
+Who was Sarai's maidservant, whom she gave to Abram?
+Ref: Genesis 16:1–3
+- [x] Hagar, an Egyptian
+- Milcah, from Haran
+- Keturah, from Canaan
+- Rebekah, from Nahor
+Why: "Perhaps I shall be built up by her," Sarai said, a Hebrew play on ben (son) and banah (to build).
+
+### genesis-8-02 · Stage 1
+What does the name Ishmael mean?
+Ref: Genesis 16:11
+- [x] God hears
+- God sees
+- Wild man
+- Son of my house
+Why: It shares a root with the Shema ("Hear, O Israel"). "The LORD has heard your affliction."
+
+### genesis-8-03 · Stage 1
+What name did Hagar give the LORD who spoke to her?
+Ref: Genesis 16:13–14
+- [x] You-Are-the-God-Who-Sees
+- The LORD Will Provide
+- God Most High
+- I AM WHO I AM
+Why: The well was called Beer Lahai Roi, "the well of Him who lives and sees me."
+
+### genesis-8-04 · Stage 1
+How old was Abram when Ishmael was born?
+Ref: Genesis 16:16
+- [x] 86
+- 75
+- 99
+- 100
+Why: Abraham was 100 when Isaac was born, so Ishmael was about 14 years older.
+
+### genesis-8-05 · Stage 1 · rep
+Abram became Abraham. What does each name mean?
+Ref: Genesis 17:5
+- [x] Abram, "exalted father"; Abraham, "father of a multitude"
+- Abram, "father of many"; Abraham, "friend of God"
+- Abram, "from Ur"; Abraham, "from Canaan"
+- Both mean "prince"
+Why: "I have made you a father of many nations." Sarai's name was changed to Sarah too.
+
+### genesis-8-06 · Stage 1
+What was the sign of the covenant in Genesis 17?
+Ref: Genesis 17:10–12
+- [x] Circumcision of every male at eight days old
+- The rainbow
+- The Sabbath
+- A pillar of stone
+Why: It included servants born in the house or bought from foreigners.
+
+### genesis-8-07 · Stage 1
+What is the name Isaac associated with?
+Ref: Genesis 17:17–19; 18:12
+- [x] Laughter
+- Hearing
+- Princes
+- Blessing
+Why: Abraham laughed, and Sarah laughed. Then came "laughing boy," the son of promise. Maybe God has a sense of humor.
+
+### genesis-8-08 · Stage 1
+What did God promise for Ishmael?
+Ref: Genesis 17:20; 25:12–16
+- [x] He would beget twelve princes and become a great nation
+- He would inherit the covenant
+- He would have no children
+- He would become a priest
+Why: "As for Ishmael, I have heard you." His future wasn't unguided by God, but the covenant would be with Isaac.
+
+### genesis-8-09 · Stage 1
+What did Abraham serve the three visitors at Mamre?
+Ref: Genesis 18:6–8
+- [x] Cakes of fine meal, a tender calf, butter and milk
+- Only a morsel of bread
+- Lentil stew
+- Fish and bread
+Why: "A morsel of bread" was an understatement. It was true Middle Eastern hospitality, with water to wash their feet.
+
+### genesis-8-10 · Stage 2 · rep
+How can we tell when "the Angel of the LORD" is God Himself, not just a messenger?
+Ref: Genesis 16:7–10
+- [x] When He gives instructions with God's authority, as He did to Hagar
+- When He has wings
+- When He appears at night
+- When the word is in capital letters in Hebrew
+Why: Malach can mean "messenger" or "angel," and Hebrew has no capital letters. Here it seems to be the One who became Jesus Christ.
+
+### genesis-8-11 · Stage 2
+Are Genesis 15 and 17 two separate covenants?
+Ref: Genesis 15:18; 17:7
+- [x] No; Genesis 17 says God will "establish" (maintain) the covenant, not "cut" a new one, and adds the sign
+- Yes; one for Abram and one for Abraham
+- Yes; Genesis 17 replaces Genesis 15
+- No; Genesis 17 is about Noah
+Why: The Tanakh translation has "maintain My covenant." It was proposed in chapter 15 and caused to stand in chapter 17.
+
+### genesis-8-12 · Stage 2
+What was circumcision a token of for Abraham's household?
+Ref: Genesis 17:12–13
+- [x] Spiritual responsibility before God within the covenant community
+- Belonging to a superior race
+- Being Jewish
+- Being wealthy
+Why: Even servants bought from foreigners were circumcised. Later Paul spoke of "circumcision of the heart."
+
+### genesis-8-13 · Stage 2
+Abraham fell on his face and laughed at God's promise. What does Dr. Levy think was going on?
+Ref: Genesis 17:17; Hebrews 11:11
+- [x] People of faith can struggle between faith and doubt when circumstances look impossible
+- He was mocking God
+- He had lost his faith completely
+- He thought God was joking
+Why: It may have been a release of tension. Sarah laughed too, yet "by faith Sarah… received strength to conceive."
+
+### genesis-8-14 · Stage 2
+"Sarah shall bear to you at this set time next year." What is the word for "set time"?
+Ref: Genesis 17:21; Leviticus 23
+- [x] Moed, the same word used for God's holy days
+- Toledoth, "generations"
+- Tamiym, "blameless"
+- Owt, "sign"
+Why: God set even the time Isaac would be born. When God makes up His mind, no one talks Him out of it.
+
+### genesis-8-15 · Stage 2
+A student asked if God has a single sacred name we must say. What was the answer?
+Ref: Romans 10:13; Exodus 3:14; Zechariah 14:9
+- [x] No; God's name is about meaning, not a particular sound in Hebrew
+- Yes; we must pray in Hebrew
+- Yes; we'll learn the one sound in the Millennium
+- No; God has no names at all
+Why: "His name one" means no other gods will be worshiped. Romans 10:13 is in Greek; we can pray in English.
+
+### genesis-8-16 · Stage 2
+What does taking God's name in vain include?
+Ref: Exodus 20:7
+- [x] Using it as an exclamation, like after stubbing a toe
+- [x] Using it to fill gaps in speech or prayer
+- [x] Swearing by it to something false
+- Saying "God" instead of a Hebrew name
+Why: To take it up on one's lips "in vain" means to misuse it. It isn't about a particular sound.
+
+### genesis-8-17 · Stage 2
+Israel was enslaved about 200 years, yet Genesis 15 says 400. How does Dr. Levy explain it?
+Ref: Genesis 15:13; Exodus 12:40–41
+- [x] The 400 (430) years cover the whole sojourn, from the covenant with Abraham to the Exodus
+- The Bible is wrong about one of them
+- They were slaves in Canaan for 200 years first
+- The 400 years haven't started yet
+Why: One reckoning runs from about 1873 B.C. to the Exodus in about 1443 B.C.
+
+### genesis-8-18 · Stage 3 · rep
+Abraham is "father of many nations." What does Romans 4 add?
+Ref: Genesis 17:4–5; Romans 4:11–16
+- [x] He is the father of all who believe, circumcised or not
+- [x] He was counted righteous by faith before he was circumcised
+- [x] The promise is sure to all who share his faith
+- He is the father of Israel only
+Why: Abraham was not a Jew or an Israelite; neither existed yet. He is "the father of us all."
+
+### genesis-8-19 · Stage 3
+How does the New Testament use Isaac and Ishmael?
+Ref: Galatians 4:28; Romans 9:7
+- [x] Isaac pictures the children of promise; Hagar and Ishmael picture the Old Covenant
+- Ishmael pictures the Church
+- Both picture the angels
+- Neither is mentioned in the New Testament
+Why: "We, brethren, as Isaac was, are children of promise." "In Isaac your seed shall be called."
+
+### genesis-8-20 · Stage 3
+God chose Abraham to "do righteousness and justice." Where else are those two words used together?
+Ref: Genesis 18:19; 2 Samuel 8:15; Isaiah 9:7
+- [x] David's administration over Israel
+- [x] Christ's rule on the throne of David forever
+- Pharaoh's rule in Egypt
+- Nimrod's kingdom at Babel
+Why: There's a line of continuity from Abraham through David to the millennial rule of Christ.
+
+### genesis-8-21 · Stage 3
+What were Sodom's sins, according to the Bible?
+Ref: Jude 7; Ezekiel 16:49–50
+- [x] Sexual immorality, going after strange flesh
+- [x] Pride, fullness of food and abundance of idleness
+- [x] Not helping the poor and needy
+- Building a tower to heaven
+Why: Wealth, plenty and pride gave rise to the immorality. These are very serious in God's sight.
+
+### genesis-8-22 · Stage 3
+"Do not forget to entertain strangers, for by so doing some have unwittingly entertained angels." Who does this recall?
+Ref: Hebrews 13:2; Genesis 18:1–8
+- [x] Abraham welcoming three visitors at Mamre
+- Lot in the city gate only
+- Pharaoh welcoming Abram
+- The king of Sodom meeting Abram
+Why: Abraham called one of them "my Lord," in the singular: someone greater than an angel.
+
+### genesis-8-23 · Stage 3
+Abraham served meat with milk and butter. What does Dr. Levy say about the Jewish rule against eating them together?
+Ref: Genesis 18:8; Exodus 23:19
+- [x] It isn't in the Bible; rabbis built it from "you shall not boil a kid in its mother's milk"
+- Abraham broke God's law
+- It started with Abraham
+- It's one of the Ten Commandments
+Why: By that later Jewish definition, Abraham's meal wouldn't be kosher.
+
+### genesis-8-24 · Stage 3
+Jesus said circumcision is "not that it is from Moses, but from the fathers." What does that show?
+Ref: John 7:22; Leviticus 12:3
+- [x] Circumcision came before Moses, from the patriarchs
+- Moses invented circumcision
+- Circumcision began with the Church
+- Jesus did away with Moses
+Why: Moses repeated it in the law, but it began with Abraham in Genesis 17.
+
+### genesis-8-25 · Stage 4 · rep
+Abraham pleaded with God for Sodom. What does this teach about praying for the world?
+Ref: Genesis 18:23–33
+- [x] Part of our job is to intercede for our nations and communities, that people would repent
+- There's no point praying, since destruction must come
+- Only prophets may pray for others
+- We should bargain with God for what we want
+Why: He grew bolder, from fifty down to ten, appealing to God's justice: "Shall not the Judge of all the earth do right?"
+
+### genesis-8-26 · Stage 4
+What does Dr. Levy draw from Sarai giving Hagar to Abram?
+Ref: Genesis 16:2–6
+- [x] It was a sad sequence where no one had a monopoly on being right, and Abram should have stood his ground
+- Sarai was entirely right
+- Hagar was entirely to blame
+- It was God's plan from the start
+Why: Hagar despised Sarai, Sarai blamed Abram and dealt harshly with Hagar, and Hagar fled.
+
+### genesis-8-27 · Stage 4
+"Is anything too hard for the LORD?" What does Dr. Levy say faith sometimes needs?
+Ref: Genesis 18:11–14
+- [x] Patience to wait on God's timing
+- Proof before believing
+- Taking matters into our own hands
+- Never asking any questions
+Why: Sarah was past childbearing, but God had set the time and kept it.
+
+### genesis-8-28 · Stage 4
+God said, "I will go down now and see." What lesson does Dr. Levy draw?
+Ref: Genesis 18:21
+- [x] We should be people who establish facts carefully before we act
+- God didn't know what was happening
+- We should believe every report we hear
+- Facts don't matter in spiritual things
+Why: God confirmed it, as at Babel. Today people call true things "false news" when they don't like them.
+
+### genesis-8-29 · Stage 4
+Abraham was circumcised at 99, with his whole household, that very day. What does it show?
+Ref: Genesis 17:23–27
+- [x] How seriously he took his responsibilities before God
+- That he wanted to be like the Egyptians
+- That he waited until it was convenient
+- That only Abraham had to obey
+Why: It would have been very painful at his age. Ishmael, 13, and all the men of his house were circumcised with him.
+
+### genesis-8-30 · Stage 4
+The Angel told Hagar to go back and promised her many descendants. What does this show about God?
+Ref: Genesis 16:9–13
+- [x] He hears and sees the afflicted, even someone outside the promised line
+- He only cares about Abraham's family
+- He sided with Hagar against Sarai
+- He wanted Hagar to stay in the wilderness
+Why: She was amazed: "Have I also here seen Him who sees me?"
