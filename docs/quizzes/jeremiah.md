@@ -2535,9 +2535,9 @@ Why: The same formula appears with the New Covenant. In 31:1 God begins to broad
 
 ### jeremiah-10-27 · Stage 4
 Why are ancient Bible prophecies hard to time, even for the prophets themselves?
-Ref: Jeremiah 31:29; 1 Peter 1:10–12
+Ref: Jeremiah 31:29; 30:24
 - [x] Prophets often didn't know how far ahead "in those days" reached; they saw it was the distant future
 - They always gave exact dates
 - God never revealed the future
 - They wrote only about their own lifetime
-Why: Dr. Levy uses cardboard tubes in class to show it: a prophet looks through a narrow view and can't see the distances between events.
+Why: Dr. Levy uses cardboard tubes in class to show it. If Jeremiah could be asked what "in those days" meant, he'd probably say, "I don't know. God showed me it was in the distant future."
