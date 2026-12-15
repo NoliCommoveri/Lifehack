@@ -1299,3 +1299,497 @@ Ref: Jeremiah 13:22, 25
 - Babylon was simply stronger
 - It was Jeremiah's fault
 Why: They were good at playing the innocent. Their own sin had brought it on them.
+
+## Class 6 · Drought, famine and sword; keep the Sabbath holy, Jeremiah 14–17
+Length: 1:05:27
+
+### jeremiah-6-01 · Stage 1
+When the Bible prints LORD in capitals, what Hebrew name is behind it, and why does Dr. Levy often read it "the Eternal"?
+Ref: Jeremiah 14:7
+- [x] YHVH (perhaps Yahweh), from a verb meaning "to be": the self-existent One
+- Adonai, meaning "my master"
+- Elohim, meaning "the mighty ones"
+- El Shaddai, meaning "God Almighty"
+Why: No one knows exactly how it was said. "The Eternal" comes closer to its meaning than "Lord."
+
+### jeremiah-6-02 · Stage 1
+What does Jeremiah 14 describe?
+Ref: Jeremiah 14:1–6
+- [x] A severe drought: empty cisterns, cracked ground, deer leaving their newborn fawns for lack of grass
+- A flood that destroyed the harvest
+- A plague of locusts
+- An earthquake in Jerusalem
+Why: In the covenant blessings, obedience brought rain in its season. Without it, everyone was in misery.
+
+### jeremiah-6-03 · Stage 1
+"Even if Moses and Samuel stood before Me, My mind would not be favorable toward this people." Why those two?
+Ref: Jeremiah 15:1; Exodus 32:31–32; 1 Samuel 7:5–9
+- [x] Both were famous for interceding for the people
+- Both were kings
+- Both were from Anathoth
+- Both had refused to be prophets
+Why: Moses even offered to be blotted out of God's book after the golden calf. Even they couldn't have turned God back now.
+
+### jeremiah-6-04 · Stage 1
+God said He would hand Judah over to trouble "because of" which king?
+Ref: Jeremiah 15:4; 2 Chronicles 33:1–9
+- [x] Manasseh, son of good King Hezekiah
+- Josiah
+- Jehoiakim
+- Solomon
+Why: Manasseh reigned 55 years and was the worst: pagan altars in the temple, children burned in the fire, prophets killed. He repented at the end, but the damage was done.
+
+### jeremiah-6-05 · Stage 1 · rep
+"Woe is me, my mother, that you have borne me, a man of strife and a man of contention to the whole earth!" Which of Jeremiah's six "confessions" is this?
+Ref: Jeremiah 15:10–21; handout, Jeremiah's "Confessions"
+- [x] The third, Jeremiah 15:10–21
+- The first, Jeremiah 11:18–23
+- The last, Jeremiah 20:7–18
+- It isn't one of them
+Why: It's Jeremiah at his lowest point. Class 6 also covers the fourth, Jeremiah 17:14–18.
+
+### jeremiah-6-06 · Stage 1
+"The sin of Judah is written with a pen of iron; with the point of a diamond it is engraved on the tablet of their heart." Why a diamond?
+Ref: Jeremiah 17:1
+- [x] A diamond cuts deeper than anything; their sin was etched deep inside them
+- Diamonds were used to write scripture
+- Judah's wealth was in diamonds
+- It was the high priest's stone
+Why: Sinning had become part of who they were, likely since Manasseh's day.
+
+### jeremiah-6-07 · Stage 1
+"The heart is deceitful above all things, and desperately wicked; who can know it?" What does Dr. Levy say this verse answers?
+Ref: Jeremiah 17:9–10; 10:23
+- [x] Humanism, the belief that people are good inside and can solve their own problems
+- The question of who wrote Jeremiah
+- Whether the Sabbath was still in force
+- How the temple was built
+Why: He suggests marking it in your Bible. God searches the heart; people can't get it right on their own.
+
+### jeremiah-6-08 · Stage 2
+Jeremiah prayed for his people in the drought. What did God answer?
+Ref: Jeremiah 14:10–12
+- [x] "Do not pray for this people. When they fast, I will not hear their cry."
+- "I will send rain tomorrow."
+- "Ask the priests to pray instead."
+- "Go to Egypt for water."
+Why: Dr. Levy notes how often, even this early in the book, God turned down Jeremiah's pleading. Their lack of character was set.
+
+### jeremiah-6-09 · Stage 2
+"The prophets prophesy lies in My name. I have not sent them." What happened to false prophecy after the exile?
+Ref: Jeremiah 14:13–16
+- [x] It largely disappeared, because events proved them wrong and Jeremiah right
+- It grew even stronger
+- The false prophets went to Babylon and ruled there
+- Jeremiah became a false prophet
+Why: They had promised no sword and no famine. When Babylon came, their message was shown up as phony.
+
+### jeremiah-6-10 · Stage 2
+What does the winnowing in Jeremiah 15:7 hint at?
+Ref: Jeremiah 15:7
+- [x] God separating the righteous from the wicked, as wind separates grain from chaff
+- A good harvest coming
+- The Feast of Tabernacles
+- Babylon's farming methods
+Why: Grain was tossed up on the threshing floor so the wind blew the chaff away. The theme of each person's own responsibility begins to grow here.
+
+### jeremiah-6-11 · Stage 2
+In Jeremiah 15:18 Jeremiah said to God, "Will You surely be to me like an unreliable stream?" How does Dr. Levy see this?
+Ref: Jeremiah 15:18–19
+- [x] Jeremiah went too far, and God told him to repent: "If you return, then I will bring you back"
+- It was a fair complaint, and God agreed
+- God punished him with prison
+- It was a prayer for rain
+Why: God is never unreliable. Once he repented, Jeremiah would be "as My mouth," and God promised again to deliver him.
+
+### jeremiah-6-12 · Stage 2
+"Your words were found, and I ate them, and Your word was to me the joy and rejoicing of my heart." Who else in the Bible "ate" God's word?
+Ref: Jeremiah 15:16; Ezekiel 3:1–3; Revelation 10:9–10
+- [x] Ezekiel
+- [x] John in Revelation
+- Moses at the burning bush
+- Daniel in the lions' den
+Why: Jeremiah took God's word into himself, even though serving Him left him sitting alone.
+
+### jeremiah-6-13 · Stage 2
+Which of these did God forbid Jeremiah?
+Ref: Jeremiah 16:1–9
+- [x] Marrying and having children
+- [x] Going into a house of mourning to grieve with them
+- [x] Going into a house of feasting to eat and drink with them
+- Going to the temple
+- Speaking to the king
+Why: The normal cycle of life, weddings and mourning alike, would come to an end in his lifetime.
+
+### jeremiah-6-14 · Stage 2
+"It shall no more be said, 'The LORD lives who brought up Israel from Egypt,' but, 'from the land of the north.'" What's being promised?
+Ref: Jeremiah 16:14–15
+- [x] A new exodus: God would bring them back from the lands He had driven them to
+- A second trip to Egypt
+- That they'd never leave Babylon
+- That Egypt would be destroyed
+Why: First would come the "fishermen" and "hunters," the conquerors. Then a return greater than the Exodus.
+
+### jeremiah-6-15 · Stage 2 · rep
+What did Jeremiah tell the kings and people at the gates of Jerusalem about the Sabbath?
+Ref: Jeremiah 17:19–27
+- [x] Carry no burden through the gates on the Sabbath, and do no work
+- [x] If they kept it, David's line would go on and the city would remain
+- [x] If not, God would kindle a fire in its gates
+- The Sabbath was only for priests
+- Trading was fine if it was outside the walls
+Why: Sabbath-breaking was one of Judah's two great sins, with idolatry. The fire came when Babylon set the city ablaze.
+
+### jeremiah-6-16 · Stage 3
+How was being a prophet hard on other prophets' family lives?
+Ref: Isaiah 8:3; Ezekiel 24:15–18; Hosea 1:2
+- [x] Isaiah had to give his children names that were signs to the nation
+- [x] Ezekiel's wife died, and he was told not to mourn
+- [x] Hosea was told to marry a prostitute
+- Daniel was forbidden to pray
+Why: Jeremiah wasn't alone: being God's prophet played havoc with a man's private life.
+
+### jeremiah-6-17 · Stage 3
+"You shall serve other gods day and night" in a land you don't know. Where had Moses warned of exactly this?
+Ref: Jeremiah 16:13; Deuteronomy 28:36
+- [x] In the curses of the covenant, Deuteronomy 28
+- In the Ten Commandments
+- In the Song of Moses
+- In Genesis 12
+Why: They wanted foreign gods at home. In Babylon they'd have to serve them, with no favor from God.
+
+### jeremiah-6-18 · Stage 3
+"Cursed is the man who trusts in man... Blessed is the man who trusts in the LORD; he shall be like a tree planted by the waters." Which psalm is this like?
+Ref: Jeremiah 17:5–8; Psalm 1
+- [x] Psalm 1
+- Psalm 23
+- Psalm 119
+- Psalm 150
+Why: Judah was trusting in Egypt to save it from Babylon. The principle is timeless: our ultimate trust goes in God.
+
+### jeremiah-6-19 · Stage 3
+People sneered at Jeremiah, "Where is the word of the LORD? Let it come now!" What were they really saying?
+Ref: Jeremiah 17:15
+- [x] That he was a false prophet, because what he foretold hadn't happened yet
+- That they wanted to repent
+- That they wanted him to pray for rain
+- That they couldn't hear him
+Why: That's the fourth "confession." Jeremiah answered that he had never wanted the day of disaster, just as Amos warned against desiring the day of the LORD.
+
+### jeremiah-6-20 · Stage 3
+When Nehemiah later found traders selling goods in Jerusalem on the Sabbath, what did he do?
+Ref: Nehemiah 13:15–21
+- [x] Shut the gates before the Sabbath and warned the traders camped outside the wall
+- Taxed the traders
+- Allowed it outside the temple
+- Moved the Sabbath to another day
+Why: Judah had fallen back into the very sin Jeremiah warned about. Dr. Levy says Nehemiah's threat isn't an example for us to copy.
+
+### jeremiah-6-21 · Stage 3
+Dr. Levy points out that Hezekiah was very righteous, yet his son Manasseh was the worst king of all. What lesson does he draw?
+Ref: Jeremiah 15:4; 2 Chronicles 33:1–9
+- [x] Dedicated parents can have children who reject their way of life
+- Good kings always have good sons
+- Manasseh was punished for Hezekiah's sins
+- Children should never be kings
+Why: Manasseh reigned 55 years, and his ways became ingrained in Judah.
+
+### jeremiah-6-22 · Stage 4 · rep
+Dr. Levy says "character" means engraving. What does Jeremiah 17:1 show, and what's God's purpose for us?
+Ref: Jeremiah 17:1; 31:33
+- [x] Judah's sin was engraved on their hearts; God wants to engrave His law on ours
+- Character is something we're born with
+- Only kings need character
+- Engraving was forbidden in the law
+Why: Character is etched in over time. The New Covenant in Jeremiah 31 promises God's law written on the heart.
+
+### jeremiah-6-23 · Stage 4
+"As a partridge that broods but does not hatch, so is he who gets riches, but not by right." What's the point?
+Ref: Jeremiah 17:11
+- [x] Wealth gained wrongly won't last; in the end the man is a fool
+- Partridges are lazy birds
+- Being rich is always wrong
+- Farmers should raise partridges
+Why: It may grow out of verse 9: a deceitful heart leads people to get rich the wrong way.
+
+### jeremiah-6-24 · Stage 4
+In his drought prayer, Jeremiah pleaded, "Remember, do not break Your covenant with us." What was he appealing to?
+Ref: Jeremiah 14:21–22
+- [x] God's hesed, His covenant loyalty, and His power: no idol can send rain
+- The people's good works
+- The king's power
+- The temple's beauty
+Why: He spoke for the people, maybe for a small remnant, but the nation as a whole didn't repent.
+
+### jeremiah-6-25 · Stage 4
+How did God answer Jeremiah's complaint, according to Dr. Levy?
+Ref: Jeremiah 15:19–21
+- [x] He reassured him He'd bring him through, but in effect told him not to ask too much for himself
+- He promised him a life with no suffering
+- He made him king
+- He let him stop being a prophet
+Why: Jeremiah suffered a great deal, but he came through with his life, as God promised: "a fortified bronze wall."
+
+### jeremiah-6-26 · Stage 4
+Why does Dr. Levy say the Sabbath lesson of Jeremiah 17 still matters to us?
+Ref: Jeremiah 17:21–27; Exodus 20:8–11
+- [x] The fourth commandment is still in force, and breaking it was one of the great sins that brought Judah down
+- It doesn't matter today
+- Only the temple Sabbath mattered
+- Because Jerusalem still has gates
+Why: They were more concerned with making money than keeping the Sabbath. Jesus, like Jeremiah, taught about the Sabbath.
+
+### jeremiah-6-27 · Stage 4
+After decades of Jeremiah's warnings, the people asked, "What is our iniquity?" What does this show about human nature?
+Ref: Jeremiah 16:10–12
+- [x] People often play the innocent, even after being told plainly
+- They really hadn't heard
+- They had already repented
+- Jeremiah had been unclear
+Why: God answered that their fathers forsook Him, and they had done even worse.
+
+## Class 7 · The potter, Pashhur, early dealings with Zedekiah, Jeremiah 18–21
+Length: 54:53
+
+### jeremiah-7-01 · Stage 1
+What did Jeremiah see at the potter's house?
+Ref: Jeremiah 18:3–4
+- [x] A vessel was marred in the potter's hand, so he made it again into another vessel
+- The potter smashing all his pots
+- A finished jar being sold
+- Clay drying in the sun
+Why: The clay was still soft and damp, so the potter could reshape it.
+
+### jeremiah-7-02 · Stage 1
+What did Jeremiah do with the potter's earthen flask in chapter 19?
+Ref: Jeremiah 19:1–2, 10–11
+- [x] He broke it in front of elders of the people and of the priests, by the Valley of the Son of Hinnom
+- He filled it with water from the Euphrates
+- He buried it in Anathoth
+- He gave it to the king
+Why: A hardened vessel can't be made whole again: so God would break the people and the city.
+
+### jeremiah-7-03 · Stage 1
+Who struck Jeremiah and put him in the stocks at the gate of Benjamin?
+Ref: Jeremiah 20:1–2
+- [x] Pashhur son of Immer, the priest in charge of the temple
+- King Jehoiakim
+- Hananiah the false prophet
+- The men of Anathoth
+Why: It's the first act of violence against Jeremiah recorded in the book, and the first time the text calls him "Jeremiah the prophet."
+
+### jeremiah-7-04 · Stage 1
+What new name did Jeremiah give Pashhur, and what does it mean?
+Ref: Jeremiah 20:3–4, 10
+- [x] Magor-Missabib: "terror on every side"
+- Ichabod: "the glory has departed"
+- Lo-Ammi: "not My people"
+- Mara: "bitter"
+Why: Pashhur would be a terror to himself and his friends, and would die in Babylon. Later Jeremiah's enemies mocked him with the same words.
+
+### jeremiah-7-05 · Stage 1
+Which of Jeremiah's "confessions" fall in this class?
+Ref: Jeremiah 18:19–23; 20:7–18; handout, Jeremiah's "Confessions"
+- [x] The fifth, Jeremiah 18:19–23
+- [x] The sixth and last, Jeremiah 20:7–18
+- The first, Jeremiah 11:18–23
+- The third, Jeremiah 15:10–21
+Why: The sixth is the longest, and Jeremiah's lowest point.
+
+### jeremiah-7-06 · Stage 1
+King Zedekiah sent Pashhur son of Melchiah to Jeremiah. Is this the same Pashhur who put him in the stocks?
+Ref: Jeremiah 20:1; 21:1; 38:1–6
+- [x] No: that was Pashhur son of Immer; this one would later help throw Jeremiah into the dungeon
+- Yes, he had repented
+- Yes, he had been promoted
+- No, this one was Jeremiah's brother
+Why: Two different men named Pashhur, neither of them Jeremiah's friend.
+
+### jeremiah-7-07 · Stage 1
+According to the handout, what are the first five of the eight parts of the prophecies about the coming exile, starting at chapter 21?
+Ref: Jeremiah 21–25; handout, Jeremiah 21–29: Prophecies Concerning the Approaching Exile
+- [x] Messages to kings, prophets and people; against evil kings; against false prophets; two baskets of figs; 70 years of captivity
+- The potter; the flask; Pashhur; the stocks; the confessions
+- The temple sermon; the drought; the linen sash; the almond tree; the boiling pot
+- Egypt; Philistia; Moab; Ammon; Edom
+Why: Chapters 21 to 25 in order. The rest are the Temple Sermon (26), the yoke of Babylon (27–28) and the letter to the captives (29).
+
+### jeremiah-7-08 · Stage 2 · rep
+"The instant I speak concerning a nation... to pluck up, to pull down... if that nation turns from its evil, I will relent." What does the potter's lesson teach?
+Ref: Jeremiah 18:6–10
+- [x] History isn't fixed: a nation that repents can turn aside disaster, and one that turns to evil can lose its blessing
+- Everything is predestined and can't change
+- God never changes His mind about anything
+- Only Israel can repent
+Why: We're not puppets on a string. Nineveh repented at Jonah's preaching and changed history.
+
+### jeremiah-7-09 · Stage 2
+When God called them to return, what did the people answer?
+Ref: Jeremiah 18:11–12
+- [x] "That is hopeless! So we will walk according to our own plans."
+- "We will return to the Lord."
+- "Ask the king first."
+- "We will go to Egypt for help."
+Why: They didn't believe they could change their future, and so they wouldn't.
+
+### jeremiah-7-10 · Stage 2
+"Will a man leave the snow water of Lebanon... will the cold flowing waters be forsaken for strange waters?" What's God comparing Himself to?
+Ref: Jeremiah 18:14–15; 2:13
+- [x] The cold, clean, life-giving water that flows from the snows of the north
+- A dangerous flood
+- The waters of the Nile
+- The Dead Sea
+Why: Why would anyone give up pure water for muddy, polluted water? So why trade God for idols?
+
+### jeremiah-7-11 · Stage 2
+Why did Jeremiah's enemies say, "The law shall not perish from the priest... let us attack him with the tongue"?
+Ref: Jeremiah 18:18
+- [x] They were sure they had all the priests, wise men and prophets they needed, and could ignore Jeremiah
+- They wanted to make him high priest
+- They were asking him to teach them
+- They planned to write down his words
+Why: They seemed almost proud of being stubborn. Their attack was still in words, not yet violence.
+
+### jeremiah-7-12 · Stage 2
+What was Tophet, in the Valley of Hinnom by the Potsherd Gate?
+Ref: Jeremiah 19:2–6; 7:31
+- [x] A place where children were burned in the fire to Baal and Molech
+- The city's grain store
+- A burial place for kings
+- A pool for washing pottery
+Why: The valley is linked with "Gehenna" elsewhere. God said it never came into His mind, and it would be called the Valley of Slaughter.
+
+### jeremiah-7-13 · Stage 2
+In his last "confession," Jeremiah said he would stop speaking in God's name. Why couldn't he?
+Ref: Jeremiah 20:9
+- [x] God's word was "in my heart like a burning fire shut up in my bones"
+- The king ordered him to keep preaching
+- Baruch kept reading his scrolls aloud
+- The people begged him to go on
+Why: He tried to hold it in, but he was weary of holding it back, and he could not.
+
+### jeremiah-7-14 · Stage 2
+Zedekiah asked Jeremiah whether God would make Nebuchadnezzar go away. What did God answer?
+Ref: Jeremiah 21:3–7
+- [x] God Himself would fight against Jerusalem, and hand Zedekiah over to Nebuchadnezzar
+- He would send an angel to save them, as in Hezekiah's day
+- Egypt would rescue them
+- Nebuchadnezzar would die before the siege
+Why: Zedekiah hoped for a repeat of 701 B.C., when God saved Jerusalem from Sennacherib. This time God would fight against them.
+
+### jeremiah-7-15 · Stage 2
+"Behold, I set before you the way of life and the way of death." What did Jeremiah advise the people of besieged Jerusalem to do?
+Ref: Jeremiah 21:8–9
+- [x] Go out and surrender to the Babylonians, and they would live
+- Stay inside the walls and fight
+- Flee to Egypt
+- Hide in the temple
+Why: They couldn't hold out against Babylon. Those who went over would survive. It echoes Deuteronomy 30:15: choose life.
+
+### jeremiah-7-16 · Stage 3
+How did Zedekiah's end come, as 2 Kings 25 tells it?
+Ref: 2 Kings 25:3–7; Jeremiah 21:7
+- [x] He slipped out of the city by night toward Jericho, but was caught on the plains of Jericho
+- [x] At Riblah, his sons were killed before his eyes, then his eyes were put out
+- [x] He was taken to Babylon in bronze fetters
+- He escaped to Egypt
+Why: It came just as God had said through Jeremiah. The famine in the city had become severe.
+
+### jeremiah-7-17 · Stage 3
+Jeremiah wrote, "Cursed be the day in which I was born!" Which other servants of God reached such a low point that they wished to die?
+Ref: Jeremiah 20:14–18; Job 3:3; 1 Kings 19:4; Jonah 4:3
+- [x] Job
+- [x] Elijah, fleeing Jezebel
+- [x] Jonah, after Nineveh repented
+- Daniel in Babylon
+Why: Jeremiah was isolated, mocked and beaten. He knew God had promised he would live, yet he wished he'd never been born.
+
+### jeremiah-7-18 · Stage 3
+"I will cause them to eat the flesh of their sons and their daughters... in the siege." Where had this been warned of, and where is it described?
+Ref: Jeremiah 19:9; Deuteronomy 28:53; Lamentations 4:10
+- [x] Warned in the covenant curses, Deuteronomy 28; described in Lamentations
+- In Genesis; described in Exodus
+- Only in Jeremiah
+- In Leviticus; described in Judges
+Why: It happened in the famine of the siege, just as the covenant had warned.
+
+### jeremiah-7-19 · Stage 3
+Pashhur, a priest, struck Jeremiah for his prophecies. Which other prophet clashed with a priest the same way?
+Ref: Jeremiah 20:1–2; Amos 7:10–17
+- [x] Amos, with Amaziah the priest of Bethel
+- Elijah, with Jezebel
+- Nathan, with King David
+- Jonah, with the sailors
+Why: Religious leaders were upset when a true prophet "caused waves."
+
+### jeremiah-7-20 · Stage 3
+"Everyone who passes by it will be astonished and hiss." What's the irony?
+Ref: Jeremiah 18:16; 19:8
+- [x] Judah was meant to be a model nation, and became a model of what happens when a nation rebels against God
+- Snakes would fill Jerusalem
+- The nations would praise Judah
+- Only Babylon would see it
+Why: People passing the ruins would be shocked and ask what happened there.
+
+### jeremiah-7-21 · Stage 4 · rep
+In his sixth "confession," Jeremiah swings from "Everyone mocks me" to "Sing to the LORD! Praise the LORD!" and then curses the day he was born. What does Dr. Levy draw from this?
+Ref: Jeremiah 20:7–18
+- [x] It was a complaint, not a broken relationship: a very human servant of God with real ups and downs
+- Jeremiah had stopped believing in God
+- He was a false prophet
+- He was only acting
+Why: Even faithful people go through deep lows. Jeremiah kept speaking God's word.
+
+### jeremiah-7-22 · Stage 4
+What does the potter's clay teach about us, according to Dr. Levy?
+Ref: Jeremiah 18:4–6
+- [x] God can reshape us if we stay soft and yielding; hardened clay can't be reworked
+- God throws away anyone who makes a mistake
+- Only kings are in God's hands
+- Clay was a sacred material
+Why: "As the clay is in the potter's hand, so are you in My hand." The flask in chapter 19, once hardened, could only be broken.
+
+### jeremiah-7-23 · Stage 4
+God says "I will relent" when a nation turns from evil. Does God repent the way people do?
+Ref: Jeremiah 18:8, 10
+- [x] No; He doesn't repent of sin, but His plans can change when people change
+- Yes, God sins and repents
+- No; God never changes anything
+- Only when a prophet asks Him to
+Why: The old King James says "repent" here. History isn't fixed; people's choices make a difference.
+
+### jeremiah-7-24 · Stage 4
+How does Dr. Levy see Zedekiah as he first sends to Jeremiah?
+Ref: Jeremiah 21:1–2
+- [x] Weak, timid and wavering; perhaps he never wanted to be king, as Jeremiah never wanted to be a prophet
+- A bold and righteous king
+- A cruel king who hated Jeremiah
+- A foreigner placed on the throne
+Why: The throne had passed to his nephew Jehoiachin, then came back to him. Their dealings grow as Jerusalem's fall draws near, around 588 B.C.
+
+### jeremiah-7-25 · Stage 4
+"Execute judgment in the morning; and deliver him who is plundered out of the hand of the oppressor." What sin is God pointing at?
+Ref: Jeremiah 21:12
+- [x] A lack of justice: greed and mistreatment of the weak
+- Not offering morning sacrifices
+- Waking up late
+- Not paying soldiers
+Why: Dr. Levy sees a parallel for us today: take care of the weak.
+
+### jeremiah-7-26 · Stage 4
+"Who shall come down against us? Or who shall enter our dwellings?" Why did Jerusalem feel so safe?
+Ref: Jeremiah 21:13–14
+- [x] Its strong position, and the memory of God saving it from Sennacherib
+- Babylon had signed a treaty
+- Egypt's army was camped nearby
+- Jeremiah had promised it
+Why: Complacency again. God said He'd kindle a fire in its forest.
+
+### jeremiah-7-27 · Stage 4
+Jeremiah prayed, "Provide no atonement for their iniquity." Why did he pray so harshly?
+Ref: Jeremiah 18:19–23
+- [x] They had dug a pit to kill him, though he had pleaded for them; it's a cry for justice, like David's in the Psalms
+- He hated his people
+- God had told him to curse them
+- He wanted their land
+Why: Jeremiah had stood before God "to speak good for them." These enemies were trying to silence God's word.
