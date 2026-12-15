@@ -2295,3 +2295,249 @@ Ref: Jeremiah 26:20–24
 - To show Jehoiakim was righteous
 - Scripture states the reason plainly
 Why: The Bible doesn't give a definite answer. The New Testament also tells of those who gave their lives in God's service.
+
+## Class 10 · The time of Jacob's trouble and the New Covenant, Jeremiah 30–31
+Length: 1:12:30
+
+### jeremiah-10-01 · Stage 1
+What does God tell Jeremiah to do at the start of chapter 30?
+Ref: Jeremiah 30:2
+- [x] Write in a book all the words God had spoken to him
+- Break a clay jar
+- Buy a linen sash
+- Stay silent for seven days
+Why: It's part of how we got our Bible. Later we read of Baruch, his scribe, writing down what Jeremiah spoke.
+
+### jeremiah-10-02 · Stage 1 · rep
+"Alas! For that day is great, so that none is like it; and it is the time of ___ trouble, but he shall be saved out of it."
+Ref: Jeremiah 30:7
+- [x] Jacob's
+- Judah's
+- Babylon's
+- Egypt's
+Why: It doesn't say Judah's or Israel's trouble. It reaches beyond Nebuchadnezzar's siege to a tribulation on all the peoples descended from Jacob.
+
+### jeremiah-10-03 · Stage 1
+In Jeremiah 30:9, whom will Israel serve when God breaks the yoke from their neck?
+Ref: Jeremiah 30:8–9
+- [x] The LORD their God, and David their king, whom He will raise up
+- The king of Babylon
+- Pharaoh
+- Zedekiah
+Why: David will be resurrected to rule over Israel in the Millennium. That tells us when this prophecy is fulfilled.
+
+### jeremiah-10-04 · Stage 1
+"I have loved you with an everlasting love; therefore with ___ I have drawn you."
+Ref: Jeremiah 31:3
+- [x] Lovingkindness
+- Judgment
+- A strong arm
+- Fire
+Why: The Hebrew is hesed: God's covenant love and loyalty. It's Dr. Levy's favorite Hebrew word.
+
+### jeremiah-10-05 · Stage 1
+"A voice was heard in Ramah... Rachel weeping for her children." When does Matthew say this was fulfilled?
+Ref: Jeremiah 31:15; Matthew 2:16–18
+- [x] When Herod killed the boys of Bethlehem two years old and under, trying to kill the child Jesus
+- When Rachel died giving birth to Benjamin
+- When Jerusalem fell in 586 B.C.
+- At the Exodus
+Why: Revelation 12:4 shows it was Satan behind Herod's attempt. It failed.
+
+### jeremiah-10-06 · Stage 1 · rep
+How many times does the phrase "new covenant" appear in the Old Testament?
+Ref: Jeremiah 31:31
+- [x] Once, in Jeremiah 31:31
+- Never
+- Twelve times
+- Once in every prophet
+Why: There are allusions elsewhere, but only one use of the words. Yet how influential it is! Hebrews quotes it twice.
+
+### jeremiah-10-07 · Stage 1
+Under the New Covenant, where does God say He will write His law?
+Ref: Jeremiah 31:33; Hebrews 8:10
+- [x] In their minds and on their hearts
+- On tablets of stone
+- On the temple doors
+- Nowhere: the law is done away
+Why: The law isn't removed; it's written within. "If it's righteousness, it's what we want."
+
+### jeremiah-10-08 · Stage 1
+What proverb would people no longer say?
+Ref: Jeremiah 31:29–30; Ezekiel 18:2–3
+- [x] "The fathers have eaten sour grapes, and the children's teeth are set on edge"
+- "Pride goes before destruction"
+- "Like mother, like daughter"
+- "As a dog returns to his vomit"
+Why: Every one shall die for his own iniquity. The proverb blamed earlier generations for their trouble.
+
+### jeremiah-10-09 · Stage 2
+What does "redeem" mean, as in "the LORD has redeemed Jacob"?
+Ref: Jeremiah 31:11
+- [x] To buy back
+- To destroy
+- To forget
+- To judge
+Why: God ransomed Jacob "from the hand of one stronger than he": Babylon then, the beast power in the last days.
+
+### jeremiah-10-10 · Stage 2
+What did the "sour grapes" proverb show about the people's attitude?
+Ref: Jeremiah 31:29; Exodus 20:5; Ezekiel 18
+- [x] They felt cynical and fatalistic, as if they were punished for earlier generations' sins and could do nothing
+- They were grateful to their fathers
+- They were eager to repent
+- They thought grapes were unclean
+Why: It may have come from misreading the second commandment. God doesn't punish children for their parents' sins, though a family weakness can take three or four generations to filter out.
+
+### jeremiah-10-11 · Stage 2
+In Jeremiah 31:32 God says He took the fathers "by the hand" and was "a husband to them." Which two pictures of the covenant are these?
+Ref: Jeremiah 31:32
+- [x] A father leading his child by the hand
+- [x] A husband and his wife
+- A king and his soldiers
+- A shepherd and his dog
+Why: The word for husband is ba'al. Some ancient versions, including the Septuagint, avoided it because of the pagan god.
+
+### jeremiah-10-12 · Stage 2
+"I will cut a new covenant." What does the Hebrew word for "new" imply?
+Ref: Jeremiah 31:31
+- [x] A renewal that continues from the past, an updated version, not a complete break
+- Something with no link to anything before
+- A covenant only for Gentiles
+- A temporary covenant
+Why: "Cut a covenant" was the Hebrew phrase for making one. It also recalls circumcision.
+
+### jeremiah-10-13 · Stage 2
+How does God show that He'll never cast off the seed of Israel?
+Ref: Jeremiah 31:35–37
+- [x] Only if the sun, moon and stars left their ordinances, or heaven could be measured, would Israel cease as a nation
+- He promises they'll never be punished
+- He makes them stronger than Babylon
+- He says Israel will always live in Jerusalem
+Why: God has an enduring purpose for His physical people Israel and won't give up on it.
+
+### jeremiah-10-14 · Stage 2
+"For the LORD has created a new thing in the earth: a woman shall encompass a man." What does Dr. Levy think it pictures?
+Ref: Jeremiah 31:21–22
+- [x] The wife who jilted her husband coming back and embracing him: Israel returning to God
+- A woman becoming king
+- The birth of twins
+- Rachel's grave
+Why: The covenant is pictured as a marriage. Israel is to set up signposts and find the way back.
+
+### jeremiah-10-15 · Stage 2
+How did Jeremiah receive the vision of chapters 30 and 31?
+Ref: Jeremiah 31:26
+- [x] In his sleep: "After this I awoke... and my sleep was sweet to me"
+- On the road to Babylon
+- In the stocks
+- By reading a scroll
+Why: God used that moment of sleep to give him prophecies about restoring His people.
+
+### jeremiah-10-16 · Stage 3
+Why does Dr. Levy apply "the time of Jacob's trouble" mainly to the English-speaking nations?
+Ref: Jeremiah 30:7; Genesis 48:16
+- [x] Jacob put his name on Joseph's sons, Ephraim and Manasseh, whose descendants he understands to be those nations
+- Because Jeremiah names them
+- Because Jacob lived in England
+- It doesn't apply to any modern nation
+Why: Other nations from Jacob would feel it too, but the brunt falls on Ephraim and Manasseh.
+
+### jeremiah-10-17 · Stage 3
+"I will correct you in justice, and will not let you go altogether unpunished." Why does God treat Israel differently from Edom?
+Ref: Jeremiah 30:11; Obadiah
+- [x] Israel has a covenant relationship with God; Edom doesn't, and its sins against Israel were deep and bitter
+- Edom was never punished
+- Israel had never sinned
+- God prefers one people for no reason
+Why: God is no respecter of persons, but He expects certain things of those He has a covenant with.
+
+### jeremiah-10-18 · Stage 3
+How can we tell whether a prophecy in Jeremiah is for his day, for Ezra's day, or for the end time?
+Ref: Jeremiah 30:3, 9, 24
+- [x] Sometimes the text says so: "in the latter days you will consider it"
+- [x] Sometimes the context demands it, for example both Israel and Judah restored, or David raised up
+- The prophet always knew the exact date
+- Every prophecy is only for Jeremiah's lifetime
+Why: Much in these chapters is dual. The siege of 586 B.C. pictures the Great Tribulation.
+
+### jeremiah-10-19 · Stage 3
+Jeremiah 31 pictures watchmen on Mount Ephraim calling, "Let us go up to Zion." Why is that remarkable?
+Ref: Jeremiah 31:6
+- [x] After the kingdom split, Jeroboam set a border to stop people going south to worship; in the future, streams of people from the north will go
+- Mount Ephraim is in Babylon
+- Watchmen weren't allowed in Ephraim
+- It was fulfilled by the Zionist movement
+Why: Dr. Levy says these prophecies weren't fulfilled in the 20th century. They await the future.
+
+### jeremiah-10-20 · Stage 3
+Jeremiah 31:33 says "the house of Israel" and leaves out Judah. Does that mean Judah is left out of the New Covenant?
+Ref: Jeremiah 31:31, 33
+- [x] No: verse 31 names both houses; verse 33 is just a shorter way of saying it
+- Yes, Judah is excluded
+- Yes, Judah gets a different covenant
+- Only Judah is included
+Why: Jeremiah prophesied it for all Israel. The Church is under it too, as the New Testament shows.
+
+### jeremiah-10-21 · Stage 3
+"As I have watched over them to pluck up... so I will watch over them to build and to plant." Which earlier passage does this reverse?
+Ref: Jeremiah 31:28; 1:10–12
+- [x] Jeremiah's commission: to root out and pull down, to destroy and throw down, to build and to plant
+- The temple sermon
+- The linen sash
+- The broken flask
+Why: God watched over His word to bring them down, and He will watch over it to rebuild.
+
+### jeremiah-10-22 · Stage 4 · rep
+Jeremiah prophesied the New Covenant "with the house of Israel and the house of Judah." Why couldn't it be a new covenant for the other nations?
+Ref: Jeremiah 31:31–32
+- [x] They were never under the Old Covenant in the first place
+- Because they had no law
+- Because God never calls Gentiles
+- Because they lived too far away
+Why: Today you become part of the Israel of God by a calling, not by birth, so it no longer matters which nation you were born into.
+
+### jeremiah-10-23 · Stage 4
+"No more shall every man teach his neighbor... 'Know the LORD,' for they all shall know Me." Does this mean there are no teachers under the New Covenant?
+Ref: Jeremiah 31:34; Ephesians 4:11
+- [x] No: the New Testament Church has teachers and pastors; the point is that everyone has direct access to God
+- Yes, teaching ends
+- Yes, only prophets may teach
+- It means only the greatest will know God
+Why: From the least to the greatest, all have a personal relationship with God through Jesus Christ.
+
+### jeremiah-10-24 · Stage 4
+Jeremiah 31:34 ends, "I will forgive their iniquity, and their sin I will remember no more." What does Dr. Levy say the New Covenant brings together?
+Ref: Jeremiah 31:33–34
+- [x] Both law and grace: God's law in the heart, and sins forgiven
+- Grace in place of law
+- Law without forgiveness
+- Neither law nor grace
+Why: Those who have God's law in their hearts have their iniquity forgiven.
+
+### jeremiah-10-25 · Stage 4
+God's restoration of Israel in chapters 30–31 isn't automatic. What has to happen first?
+Ref: Jeremiah 31:18–20; Hosea 11:8–9
+- [x] Israel repents: Ephraim bemoans himself, is ashamed and says, "Restore me, and I will return"
+- Israel defeats Babylon by force
+- Israel builds a new temple
+- Nothing: it happens anyway
+Why: Then God's heart yearns for Ephraim. Hosea 11 shows the same deep love: "How can I give you up, Ephraim?"
+
+### jeremiah-10-26 · Stage 4 · rep
+What is the purpose of a covenant, in the words "You shall be My people, and I will be your God"?
+Ref: Jeremiah 30:22; 31:1, 33
+- [x] To restore an intimate relationship between God and His people
+- To set up a trading agreement
+- To give Israel military power
+- To replace prayer with ritual
+Why: The same formula appears with the New Covenant. In 31:1 God begins to broaden it to all the families of Israel.
+
+### jeremiah-10-27 · Stage 4
+Why are ancient Bible prophecies hard to time, even for the prophets themselves?
+Ref: Jeremiah 31:29; 1 Peter 1:10–12
+- [x] Prophets often didn't know how far ahead "in those days" reached; they saw it was the distant future
+- They always gave exact dates
+- God never revealed the future
+- They wrote only about their own lifetime
+Why: Dr. Levy uses cardboard tubes in class to show it: a prophet looks through a narrow view and can't see the distances between events.
