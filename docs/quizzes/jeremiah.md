@@ -398,9 +398,10 @@ Ref: Jeremiah 2:2; 3:14, 20
 Why: Judah ran after other gods and other nations like an unfaithful wife. God stayed faithful no matter what.
 
 ### jeremiah-2-13 · Stage 2
-What does Dr. Levy say was the number one sin of Israel and Judah before their captivities?
+What does Dr. Levy say were the two greatest sins of Israel and Judah before their captivities?
 Ref: Jeremiah 1:16
-- [x] Idolatry, with Sabbath-breaking a close second
+- [x] Idolatry
+- [x] Sabbath-breaking
 - Not paying tithes
 - Marrying foreigners
 - Gluttony
@@ -490,10 +491,10 @@ Why: Something like "Turn, you turncoat." It's the prophet's call to action: com
 ### jeremiah-2-23 · Stage 3
 "Also you shall be ashamed of Egypt as you were ashamed of Assyria... you will go forth with your hands on your head." What's the warning?
 Ref: Jeremiah 2:36–37
-- [x] Alliances with other nations won't save them; they'll be led off as captives with their wrists tied above their heads
+- [x] Alliances with Egypt and Assyria wouldn't save them
+- [x] They'd be led off as captives with their hands on their heads
 - Egypt and Assyria would make Judah rich
 - They should pray with their hands raised
-- Egypt would conquer Assyria for them
 Why: Leaning on Egypt instead of God was like turning away from one's spouse.
 
 ### jeremiah-2-24 · Stage 3
@@ -535,10 +536,10 @@ Why: The nation wasn't all one unrepentant block. God always holds out the hope 
 ### jeremiah-2-28 · Stage 4 · rep
 God told Jeremiah, "Do not be afraid of their faces, for I am with you," and made him "an iron pillar, and bronze walls." What does this show about where Jeremiah's courage came from?
 Ref: Jeremiah 1:8, 17–19
-- [x] He was a sensitive man, and God gave him courage that didn't come naturally
+- [x] He was a sensitive man, and courage didn't come naturally to him
+- [x] God gave him courage: "I am with you"
 - He was bold by nature and needed no help
 - He was trained as a soldier
-- The king protected him
 Why: Kings, princes, priests and people would fight him, but they would not prevail. He suffered much, but he came through with his life.
 
 ## Class 3 · A call to repentance, and impending doom, Jeremiah 4–6
@@ -675,9 +676,9 @@ Why: A gentle wind can winnow grain. This one was too strong: the whole society 
 ### jeremiah-3-15 · Stage 2 · rep
 God sent Jeremiah through Jerusalem's streets to look for one man who does justice. What did he find?
 Ref: Jeremiah 5:1–5
-- [x] Neither the poor nor the great men would listen; the great had "broken the yoke" too
-- The poor refused, but the rich repented
-- The rich refused, but the poor repented
+- [x] The poor didn't know the way of the LORD
+- [x] The great men had "broken the yoke" too
+- The rich repented
 - He found ten righteous men
 Why: Like Abraham bargaining for Sodom, he searched. Human nature is the same among rich and poor; that's why Dr. Levy calls Marx's class theory false.
 
@@ -720,13 +721,13 @@ Why: The Bible doesn't condemn wealth, but it does condemn greed that doesn't ca
 ### jeremiah-3-20 · Stage 3
 "The prophets prophesy falsely, and the priests rule by their own power; and My people love to have it so. But what will you do in the end?" What's the point of the closing question?
 Ref: Jeremiah 5:30–31
-- [x] Leaders who never tell you to change will fail you; only changing your ways helps when disaster comes
-- The people would rule themselves in the end
-- God would replace the priests with kings
-- The end of the world was that year
+- [x] Leaders who never tell you to change will fail you
+- [x] Only changing your ways helps when disaster comes
+- The people would rule themselves
+- The priests would save them in the end
 Why: The people loved the comfortable message. It wouldn't save them.
 
-### jeremiah-3-21 · Stage 3
+### jeremiah-3-21 · Stage 3 · rep
 "They were not at all ashamed; nor did they know how to blush." What does the New Testament say happens in the same way?
 Ref: Jeremiah 6:15; 1 Timothy 4:2
 - [x] Consciences become "seared with a hot iron"
@@ -738,18 +739,18 @@ Why: Sin is insidious: people lose their innocence and their ability to feel sha
 ### jeremiah-3-22 · Stage 3
 "Stand in the ways and see, and ask for the old paths." What were the old paths, and how did the people answer?
 Ref: Jeremiah 6:16–17
-- [x] The tried-and-true ways of their godly ancestors; they said, "We will not walk in it"
-- The roads to Egypt; they said, "Let us go"
-- The ways of the Canaanites; they agreed to follow them
-- The trade routes to Babylon; they closed them
+- [x] The tried-and-true ways of their godly ancestors
+- [x] They answered, "We will not walk in it"
+- The roads to Egypt
+- They answered, "We will walk in them"
 Why: They also wouldn't listen to the watchmen's trumpet. Ezekiel too was made a watchman for Israel.
 
 ### jeremiah-3-23 · Stage 3
 "Frankincense from Sheba... your burnt offerings are not acceptable." What's being condemned?
 Ref: Jeremiah 6:19–20
-- [x] Formalism: going through the motions of worship without the heart
+- [x] Going through the motions of worship without the heart
+- [x] Costly offerings from people who wouldn't heed God's words
 - Buying incense from foreign traders
-- Offering too few sacrifices
 - Sacrificing on the wrong day
 Why: If you're going to worship, do it with your heart.
 
@@ -847,12 +848,12 @@ Ref: Jeremiah 7:18; 44:17–18
 Why: She was a false goddess, like Babylon's Ishtar, whose name comes down to us in Easter. They thought their prosperity came from her.
 
 ### jeremiah-4-06 · Stage 1
-What was Tophet, in the Valley of the Son of Hinnom?
+What do we know about Tophet?
 Ref: Jeremiah 7:31–32
-- [x] A high place where children were burned in the fire to pagan gods
-- The king's garden
-- A place for storing grain
-- The city's main gate
+- [x] It was in the Valley of the Son of Hinnom
+- [x] Children were burned there in the fire to pagan gods
+- It was the king's garden
+- Grain was stored there
 Why: God said it never entered His mind. It would be renamed the Valley of Slaughter.
 
 ### jeremiah-4-07 · Stage 1
@@ -895,9 +896,9 @@ Why: Their protection lay in a changed way of life, not in a building.
 ### jeremiah-4-11 · Stage 2
 Why did the people think Jerusalem could never fall?
 Ref: Jeremiah 7:4, 14; Isaiah 37:33–37
-- [x] God's house was there, and Jerusalem had been miraculously spared when Sennacherib's Assyrians surrounded it in Hezekiah's day
+- [x] God's house was there
+- [x] Jerusalem had been spared when Sennacherib's Assyrians surrounded it in Hezekiah's day
 - Babylon had promised to protect them
-- Their walls were too high to climb
 - Egypt had sworn to defend them
 Why: Jeremiah said Shiloh was the right example, not Sennacherib. The temple would be destroyed, as it was in 586 B.C.
 
@@ -919,7 +920,7 @@ Ref: Jeremiah 7:13, 25
 - That He was angry with lazy people
 Why: He'd been sending His servants the prophets since they came out of Egypt, starting with Moses.
 
-### jeremiah-4-14 · Stage 2
+### jeremiah-4-14 · Stage 2 · rep
 "Even the stork in the heavens knows her appointed times." Why compare Judah with birds?
 Ref: Jeremiah 8:7
 - [x] Birds know by instinct where to go; Judah should have known to come back to God
@@ -940,9 +941,9 @@ Why: They couldn't go out to work the land, and the food supply broke down.
 ### jeremiah-4-16 · Stage 2
 Why does God call for the "skillful wailing women"?
 Ref: Jeremiah 9:17–21
-- [x] What was coming deserved mourning, and death would be so common that daughters had to learn to wail
+- [x] What was coming deserved mourning
+- [x] Death would be so common that daughters had to learn to wail
 - To sing at a wedding
-- To lead the people in praise
 - To frighten the Babylonians away
 Why: There seem to have been professional mourners at funerals then. Death would come in through the windows.
 
@@ -967,9 +968,9 @@ Why: Wisdom, might and riches are false defenses. Knowing the true God is what t
 ### jeremiah-4-19 · Stage 3 · rep
 "I will punish all who are circumcised with the uncircumcised." Why was this shocking?
 Ref: Jeremiah 9:25–26
-- [x] They trusted their circumcision to make them better than other nations, but they were "uncircumcised in the heart"
+- [x] They trusted their circumcision to make them better than other nations
+- [x] They were "uncircumcised in the heart"
 - Circumcision had been forbidden
-- Egypt had invaded them
 - It meant Jeremiah himself would be punished
 Why: Judah is listed along with Egypt, Edom, Ammon and Moab. It was another false security knocked away, like the temple.
 
@@ -1012,10 +1013,10 @@ Why: Watch the pronouns. Jeremiah, "the weeping prophet," was very human, and hi
 ### jeremiah-4-24 · Stage 4 · rep
 "O LORD, I know the way of man is not in himself; it is not in man who walks to direct his own steps. O LORD, correct me, but with justice." What lesson does Dr. Levy draw?
 Ref: Jeremiah 10:23–24
-- [x] We need to ask God to guide our lives, and to correct us gently
+- [x] We need to ask God to guide our lives
+- [x] We can ask Him to correct us, but with justice, not in anger
 - We should plan our lives without God
 - God never corrects His people
-- Only prophets need guidance
 Why: People don't have the insight to run their own lives. It takes courage to pray, "Correct me, but not in Your anger."
 
 ### jeremiah-4-25 · Stage 4
@@ -1030,9 +1031,9 @@ Why: God's presence was there at one time, but He isn't limited to any one build
 ### jeremiah-4-26 · Stage 4
 "Has this house, which is called by My name, become a den of thieves in your eyes?" What were they doing?
 Ref: Jeremiah 7:9–11
-- [x] Stealing, murdering, committing adultery and worshiping Baal, then coming to the temple to say, "We are delivered"
+- [x] Stealing, murdering, committing adultery and burning incense to Baal
+- [x] Then standing in the temple to say, "We are delivered"
 - Selling animals in the temple court
-- Robbing the temple treasury
 - Hiding from the Babylonians in the temple
 Why: They thought belonging to God's house let them go on sinning. Jesus later quoted these words.
 
@@ -1096,7 +1097,8 @@ Why: They said, "Do not prophesy in the name of the LORD, lest you die by our ha
 ### jeremiah-5-05 · Stage 1
 What did God tell Jeremiah to do with the linen sash (ezor in Hebrew)?
 Ref: Jeremiah 13:1–7
-- [x] Wear it without washing it, then hide it in a hole in the rock by the Euphrates, and later dig it up
+- [x] Wear it without washing it
+- [x] Hide it in a hole in the rock by the Euphrates, and later dig it up
 - Give it to the king
 - Burn it in the temple
 - Tear it into twelve pieces
@@ -1123,10 +1125,10 @@ Why: Habits of sin go deep. They never really changed, even at the end of the bo
 ### jeremiah-5-08 · Stage 2
 What was the "conspiracy" God found among the men of Judah?
 Ref: Jeremiah 11:9–10
-- [x] A turning back to other gods, undermining Josiah's reforms and breaking the covenant
+- [x] A turning back to the iniquities of their forefathers, going after other gods
+- [x] Breaking the covenant, undermining Josiah's reforms
 - A plot to kill King Josiah
 - A secret treaty with Babylon
-- A plan to rebuild the temple
 Why: Josiah's reforms didn't go deep. The people went back to their forefathers' sins, maybe as far back as Manasseh's day.
 
 ### jeremiah-5-09 · Stage 2
@@ -1168,9 +1170,9 @@ Why: It wasn't the answer Jeremiah wanted. Even his own family had turned on him
 ### jeremiah-5-13 · Stage 2
 Why is a linen undergarment such a fitting picture of God's relationship with His people?
 Ref: Jeremiah 13:11
-- [x] It's worn close to the skin; God wanted His people to cling to Him that closely
-- Linen was the priests' cloth
-- It was the cheapest garment
+- [x] It's worn close to the body
+- [x] God caused His people to cling to Him that closely, to be His people and His glory
+- Linen was the cheapest cloth
 - It could be easily washed
 Why: The Hebrew word for "cling" is the same one used of a husband cleaving to his wife in Genesis: glued together.
 
@@ -1219,13 +1221,13 @@ Ref: Jeremiah 11:22–23; Ezra 2:23
 - They were the same men who plotted
 Why: The punishment fell on the plotters. Anathoth itself wasn't left empty for good.
 
-### jeremiah-5-19 · Stage 3
+### jeremiah-5-19 · Stage 3 · rep
 "My heritage is to Me like a speckled vulture; the vultures all around are against her." What's the picture?
 Ref: Jeremiah 12:9
-- [x] A bird that looks different gets attacked by the rest; Judah would get no favors from the nations, and needed God's protection
+- [x] A bird that looks different gets attacked by the rest
+- [x] Judah would get no favors from the nations and needed God's protection
 - Judah would become a great empire
 - Vultures would carry Judah to safety
-- Birds were sacred to Judah
 Why: Dr. Levy says birds will sometimes turn on one that looks different and attack it until it dies.
 
 ### jeremiah-5-20 · Stage 3
@@ -1249,8 +1251,8 @@ Why: For a woman to be uncovered was the deepest disgrace. Judah, like Babylon l
 ### jeremiah-5-22 · Stage 4 · rep
 God promises to pluck Judah's evil neighbors out of their land too. What principle does Dr. Levy draw?
 Ref: Jeremiah 12:14–17
-- [x] God deals with Israel first, then the other nations: not favoritism, but because Israel had the covenant
-- God only cares about Israel
+- [x] God deals with Israel first, then the other nations
+- [x] It isn't favoritism: Israel had the covenant
 - God never judges other nations
 - Other nations are judged first
 Why: There's no respect of persons with God. The other nations too can be built up if they learn His ways.
@@ -1258,10 +1260,10 @@ Why: There's no respect of persons with God. The other nations too can be built 
 ### jeremiah-5-23 · Stage 4
 God called Judah a "Green Olive Tree, lovely and of good fruit," yet set fire to it. What's the lesson?
 Ref: Jeremiah 11:16–17
-- [x] God planted them to be lovely and fruitful, but their Baal worship brought the fire on them
+- [x] God planted them to be lovely and fruitful
+- [x] Their Baal worship brought the fire on them
 - Olive trees burn easily
 - God doesn't care for His people
-- The fire was set by Babylon alone
 Why: One commentator pictures a tree struck by lightning. The disaster came from their own turning to Baal.
 
 ### jeremiah-5-24 · Stage 4
@@ -1294,7 +1296,8 @@ Why: It's hard to read silence. Job, David and Daniel knew about the resurrectio
 ### jeremiah-5-27 · Stage 4
 Judah kept acting as though they didn't know why trouble came: "Why have these things come upon me?" What was God's answer?
 Ref: Jeremiah 13:22, 25
-- [x] "For the greatness of your iniquity... because you have forgotten Me and trusted in falsehood"
+- [x] "For the greatness of your iniquity"
+- [x] "Because you have forgotten Me and trusted in falsehood"
 - It was bad luck
 - Babylon was simply stronger
 - It was Jeremiah's fault
@@ -1313,12 +1316,12 @@ Ref: Jeremiah 14:7
 Why: No one knows exactly how it was said. "The Eternal" comes closer to its meaning than "Lord."
 
 ### jeremiah-6-02 · Stage 1
-What does Jeremiah 14 describe?
+What signs of drought does Jeremiah 14 describe?
 Ref: Jeremiah 14:1–6
-- [x] A severe drought: empty cisterns, cracked ground, deer leaving their newborn fawns for lack of grass
+- [x] Empty cisterns and cracked ground
+- [x] Deer leaving their newborn fawns for lack of grass
 - A flood that destroyed the harvest
 - A plague of locusts
-- An earthquake in Jerusalem
 Why: In the covenant blessings, obedience brought rain in its season. Without it, everyone was in misery.
 
 ### jeremiah-6-03 · Stage 1
@@ -1369,10 +1372,10 @@ Why: He suggests marking it in your Bible. God searches the heart; people can't 
 ### jeremiah-6-08 · Stage 2
 Jeremiah prayed for his people in the drought. What did God answer?
 Ref: Jeremiah 14:10–12
-- [x] "Do not pray for this people. When they fast, I will not hear their cry."
-- "I will send rain tomorrow."
-- "Ask the priests to pray instead."
-- "Go to Egypt for water."
+- [x] "Do not pray for this people"
+- [x] "When they fast, I will not hear their cry"
+- "I will send rain tomorrow"
+- "Ask the priests to pray instead"
 Why: Dr. Levy notes how often, even this early in the book, God turned down Jeremiah's pleading. Their lack of character was set.
 
 ### jeremiah-6-09 · Stage 2
@@ -1424,10 +1427,10 @@ Why: The normal cycle of life, weddings and mourning alike, would come to an end
 ### jeremiah-6-14 · Stage 2
 "It shall no more be said, 'The LORD lives who brought up Israel from Egypt,' but, 'from the land of the north.'" What's being promised?
 Ref: Jeremiah 16:14–15
-- [x] A new exodus: God would bring them back from the lands He had driven them to
+- [x] A new exodus, greater than the one from Egypt
+- [x] God would bring them back from the north and all the lands He had driven them to
 - A second trip to Egypt
 - That they'd never leave Babylon
-- That Egypt would be destroyed
 Why: First would come the "fishermen" and "hunters," the conquerors. Then a return greater than the Exodus.
 
 ### jeremiah-6-15 · Stage 2 · rep
@@ -1467,7 +1470,7 @@ Ref: Jeremiah 17:5–8; Psalm 1
 - Psalm 150
 Why: Judah was trusting in Egypt to save it from Babylon. The principle is timeless: our ultimate trust goes in God.
 
-### jeremiah-6-19 · Stage 3
+### jeremiah-6-19 · Stage 3 · rep
 People sneered at Jeremiah, "Where is the word of the LORD? Let it come now!" What were they really saying?
 Ref: Jeremiah 17:15
 - [x] That he was a false prophet, because what he foretold hadn't happened yet
@@ -1497,9 +1500,9 @@ Why: Manasseh reigned 55 years, and his ways became ingrained in Judah.
 ### jeremiah-6-22 · Stage 4 · rep
 Dr. Levy says "character" means engraving. What does Jeremiah 17:1 show, and what's God's purpose for us?
 Ref: Jeremiah 17:1; 31:33
-- [x] Judah's sin was engraved on their hearts; God wants to engrave His law on ours
+- [x] Judah's sin was engraved on their hearts
+- [x] God wants to engrave His law on ours
 - Character is something we're born with
-- Only kings need character
 - Engraving was forbidden in the law
 Why: Character is etched in over time. The New Covenant in Jeremiah 31 promises God's law written on the heart.
 
@@ -1515,7 +1518,8 @@ Why: It may grow out of verse 9: a deceitful heart leads people to get rich the 
 ### jeremiah-6-24 · Stage 4
 In his drought prayer, Jeremiah pleaded, "Remember, do not break Your covenant with us." What was he appealing to?
 Ref: Jeremiah 14:21–22
-- [x] God's hesed, His covenant loyalty, and His power: no idol can send rain
+- [x] God's hesed, His covenant loyalty
+- [x] His power: no idol can send rain
 - The people's good works
 - The king's power
 - The temple's beauty
@@ -1561,12 +1565,12 @@ Ref: Jeremiah 18:3–4
 Why: The clay was still soft and damp, so the potter could reshape it.
 
 ### jeremiah-7-02 · Stage 1
-What did Jeremiah do with the potter's earthen flask in chapter 19?
+What did Jeremiah do with the potter's earthen flask in chapter 19, and where?
 Ref: Jeremiah 19:1–2, 10–11
-- [x] He broke it in front of elders of the people and of the priests, by the Valley of the Son of Hinnom
+- [x] He broke it in front of elders of the people and of the priests
+- [x] He did it in the Valley of the Son of Hinnom, by the Potsherd Gate
 - He filled it with water from the Euphrates
 - He buried it in Anathoth
-- He gave it to the king
 Why: A hardened vessel can't be made whole again: so God would break the people and the city.
 
 ### jeremiah-7-03 · Stage 1
@@ -1578,7 +1582,7 @@ Ref: Jeremiah 20:1–2
 - The men of Anathoth
 Why: It's the first act of violence against Jeremiah recorded in the book, and the first time the text calls him "Jeremiah the prophet."
 
-### jeremiah-7-04 · Stage 1
+### jeremiah-7-04 · Stage 1 · rep
 What new name did Jeremiah give Pashhur, and what does it mean?
 Ref: Jeremiah 20:3–4, 10
 - [x] Magor-Missabib: "terror on every side"
@@ -1617,10 +1621,10 @@ Why: Chapters 21 to 25 in order. The rest are the Temple Sermon (26), the yoke o
 ### jeremiah-7-08 · Stage 2 · rep
 "The instant I speak concerning a nation... to pluck up, to pull down... if that nation turns from its evil, I will relent." What does the potter's lesson teach?
 Ref: Jeremiah 18:6–10
-- [x] History isn't fixed: a nation that repents can turn aside disaster, and one that turns to evil can lose its blessing
+- [x] A nation that repents can turn aside disaster
+- [x] A nation that turns to evil can lose the good God promised
 - Everything is predestined and can't change
-- God never changes His mind about anything
-- Only Israel can repent
+- Only kings can change history
 Why: We're not puppets on a string. Nineveh repented at Jonah's preaching and changed history.
 
 ### jeremiah-7-09 · Stage 2
@@ -1653,10 +1657,10 @@ Why: They seemed almost proud of being stubborn. Their attack was still in words
 ### jeremiah-7-12 · Stage 2
 What was Tophet, in the Valley of Hinnom by the Potsherd Gate?
 Ref: Jeremiah 19:2–6; 7:31
-- [x] A place where children were burned in the fire to Baal and Molech
-- The city's grain store
-- A burial place for kings
-- A pool for washing pottery
+- [x] Children were burned there in the fire to Baal and Molech
+- [x] It would be called "the Valley of Slaughter"
+- It was the city's grain store
+- It was a pool for washing pottery
 Why: The valley is linked with "Gehenna" elsewhere. God said it never came into His mind, and it would be called the Valley of Slaughter.
 
 ### jeremiah-7-13 · Stage 2
@@ -1671,10 +1675,10 @@ Why: He tried to hold it in, but he was weary of holding it back, and he could n
 ### jeremiah-7-14 · Stage 2
 Zedekiah asked Jeremiah whether God would make Nebuchadnezzar go away. What did God answer?
 Ref: Jeremiah 21:3–7
-- [x] God Himself would fight against Jerusalem, and hand Zedekiah over to Nebuchadnezzar
+- [x] God Himself would fight against Jerusalem
+- [x] He would hand Zedekiah over to Nebuchadnezzar
 - He would send an angel to save them, as in Hezekiah's day
 - Egypt would rescue them
-- Nebuchadnezzar would die before the siege
 Why: Zedekiah hoped for a repeat of 701 B.C., when God saved Jerusalem from Sennacherib. This time God would fight against them.
 
 ### jeremiah-7-15 · Stage 2
@@ -1704,13 +1708,13 @@ Ref: Jeremiah 20:14–18; Job 3:3; 1 Kings 19:4; Jonah 4:3
 - Daniel in Babylon
 Why: Jeremiah was isolated, mocked and beaten. He knew God had promised he would live, yet he wished he'd never been born.
 
-### jeremiah-7-18 · Stage 3
+### jeremiah-7-18 · Stage 3 · rep
 "I will cause them to eat the flesh of their sons and their daughters... in the siege." Where had this been warned of, and where is it described?
 Ref: Jeremiah 19:9; Deuteronomy 28:53; Lamentations 4:10
-- [x] Warned in the covenant curses, Deuteronomy 28; described in Lamentations
-- In Genesis; described in Exodus
-- Only in Jeremiah
-- In Leviticus; described in Judges
+- [x] Warned of in the covenant curses, Deuteronomy 28
+- [x] Described in Lamentations, during the siege
+- Warned of in Genesis
+- Described in the book of Judges
 Why: It happened in the famine of the siege, just as the covenant had warned.
 
 ### jeremiah-7-19 · Stage 3
@@ -1725,10 +1729,10 @@ Why: Religious leaders were upset when a true prophet "caused waves."
 ### jeremiah-7-20 · Stage 3
 "Everyone who passes by it will be astonished and hiss." What's the irony?
 Ref: Jeremiah 18:16; 19:8
-- [x] Judah was meant to be a model nation, and became a model of what happens when a nation rebels against God
+- [x] Judah was meant to be a model nation
+- [x] It became a model of what happens when a nation rebels against God
 - Snakes would fill Jerusalem
 - The nations would praise Judah
-- Only Babylon would see it
 Why: People passing the ruins would be shocked and ask what happened there.
 
 ### jeremiah-7-21 · Stage 4 · rep
@@ -1828,10 +1832,10 @@ Why: He was dreadfully selfish. His father Josiah ate and drank too, but he did 
 ### jeremiah-8-04 · Stage 1
 How was Jehoiakim to be buried?
 Ref: Jeremiah 22:18–19; 36:30
-- [x] "With the burial of a donkey," dragged out and cast beyond the gates
+- [x] "With the burial of a donkey"
+- [x] Dragged out and cast beyond the gates of Jerusalem
 - In the tombs of the kings, with great honor
 - In Babylon, beside Nebuchadnezzar
-- In Anathoth
 Why: No one would lament him. His body would be left to the heat by day and the frost by night.
 
 ### jeremiah-8-05 · Stage 1
@@ -1882,10 +1886,10 @@ Why: In the Hebrew word game atbash, the first letter of the alphabet swaps with
 ### jeremiah-8-10 · Stage 2
 What were the "good figs," and why were they good?
 Ref: Jeremiah 24:4–7
-- [x] Those carried off to Babylon early, with Jeconiah in 597 B.C.; they accepted God's word through Jeremiah, and God would bring them back
+- [x] Those carried off to Babylon early, with Jeconiah in 597 B.C.
+- [x] God would bring them back and give them a heart to know Him
 - Those who stayed in Jerusalem to the end
 - Those who fled to Egypt
-- The priests in the temple
 Why: God said, "I will give them a heart to know Me." The ones who came back under Ezra and Nehemiah seem to come from this group.
 
 ### jeremiah-8-11 · Stage 2
@@ -1909,19 +1913,19 @@ Why: That was Babylon's way: remove the king and the leading, skilled people, an
 ### jeremiah-8-13 · Stage 2
 "Write this man down as childless." What does it mean for Jehoiachin (Coniah)?
 Ref: Jeremiah 22:30; 1 Chronicles 3:17–18
-- [x] He had sons, but none of them would ever sit on David's throne and rule Judah
+- [x] He had sons, but none of them would sit on David's throne and rule Judah
+- [x] Chronicles lists at least seven sons
 - He never had any children
-- His children were killed at birth
 - He adopted a son who became king
 Why: Chronicles lists at least seven sons. He was to be recorded as childless for the royal line.
 
-### jeremiah-8-14 · Stage 2
+### jeremiah-8-14 · Stage 2 · rep
 "Woe to the shepherds who destroy and scatter the sheep of My pasture!" What does God promise to do?
 Ref: Jeremiah 23:1–4
-- [x] Gather the remnant of His flock Himself, and set up shepherds who will truly feed them
+- [x] Gather the remnant of His flock Himself
+- [x] Set up shepherds who will truly feed them
 - Make the false shepherds richer
 - Leave the flock scattered forever
-- Send the flock to Egypt
 Why: "You have not attended to them; I will attend to you." It's a lesson in leadership, with a fuller fulfillment still ahead.
 
 ### jeremiah-8-15 · Stage 2
@@ -2026,9 +2030,9 @@ Why: The problem was their message. It made it easier for people to keep sinning
 ### jeremiah-8-26 · Stage 4
 What caution does Dr. Levy give about people who call themselves prophets today?
 Ref: Jeremiah 23:21, 32
-- [x] Be careful: when God names true prophets, such as the two witnesses, it will be clear by their fruits, not by self-promotion
+- [x] Be careful of people who name themselves prophets
+- [x] When God names true prophets, such as the two witnesses, it will be clear by their fruits
 - Believe anyone who says "Thus says the Lord"
-- There will never be any more prophets
 - Follow whoever has the most dreams
 Why: Some have named themselves prophets or read themselves into Scripture. Look carefully at the claims.
 
@@ -2146,9 +2150,9 @@ Why: The wording is the same. He says he wouldn't hang his salvation on it.
 ### jeremiah-9-11 · Stage 2
 Jeremiah was spared. What happened to Urijah son of Shemaiah, another true prophet who spoke the same words?
 Ref: Jeremiah 26:20–23
-- [x] He fled to Egypt, but Jehoiakim had him brought back and killed him with the sword
+- [x] He fled to Egypt
+- [x] Jehoiakim had him brought back and killed him with the sword
 - He was made high priest
-- He went to Babylon with Daniel
 - He was released by the princes
 Why: Jehoiakim sent Elnathan son of Achbor to fetch him. Urijah isn't mentioned anywhere else in the Bible.
 
@@ -2173,28 +2177,28 @@ Why: God put an iron yoke on all these nations to serve Nebuchadnezzar. You can 
 ### jeremiah-9-14 · Stage 2
 How did Jeremiah first answer Hananiah in front of everyone?
 Ref: Jeremiah 28:5–9
-- [x] "Amen! The LORD do so!" Then: the prophet who prophesies peace will be known as sent by God when his word comes to pass
+- [x] "Amen! The LORD do so!"
+- [x] A prophet who prophesies peace is known as sent by God when his word comes to pass
 - He struck Hananiah
-- He stayed silent and left the city
 - He agreed and broke his own yoke
 Why: Dr. Levy thinks Jeremiah was poking fun at him. Then he pointed to the test of Deuteronomy 18.
 
 ### jeremiah-9-15 · Stage 2
 Who were Ahab son of Kolaiah and Zedekiah son of Maaseiah?
 Ref: Jeremiah 29:21–23
-- [x] False prophets in Babylon whom Nebuchadnezzar roasted in the fire
+- [x] False prophets in Babylon
+- [x] Nebuchadnezzar roasted them in the fire
 - Princes who protected Jeremiah
-- Scribes who carried the letter
 - Kings of Moab and Edom
 Why: They prophesied lies in God's name and committed adultery with their neighbors' wives. Their end became a curse among the captives.
 
 ### jeremiah-9-16 · Stage 2
-What did Shemaiah the Nehelamite do from Babylon?
+What did Shemaiah the Nehelamite do from Babylon, and what did God say would happen to him?
 Ref: Jeremiah 29:24–32
-- [x] Wrote to the priest Zephaniah in Jerusalem, demanding he put Jeremiah in prison and the stocks
-- Wrote a letter supporting Jeremiah
-- Returned the temple vessels
-- Became governor of Judah
+- [x] He wrote to the priest Zephaniah demanding that Jeremiah be put in prison and the stocks
+- [x] Neither he nor his family would see the good God would do for His people
+- He wrote a letter supporting Jeremiah
+- He became governor of Judah
 Why: He was upset by Jeremiah's "this captivity is long" letter. God said neither he nor his family would see the good He'd do for His people.
 
 ### jeremiah-9-17 · Stage 3
@@ -2320,10 +2324,10 @@ Why: It doesn't say Judah's or Israel's trouble. It reaches beyond Nebuchadnezza
 ### jeremiah-10-03 · Stage 1
 In Jeremiah 30:9, whom will Israel serve when God breaks the yoke from their neck?
 Ref: Jeremiah 30:8–9
-- [x] The LORD their God, and David their king, whom He will raise up
+- [x] The LORD their God
+- [x] David their king, whom He will raise up
 - The king of Babylon
 - Pharaoh
-- Zedekiah
 Why: David will be resurrected to rule over Israel in the Millennium. That tells us when this prophecy is fulfilled.
 
 ### jeremiah-10-04 · Stage 1
@@ -2356,9 +2360,9 @@ Why: There are allusions elsewhere, but only one use of the words. Yet how influ
 ### jeremiah-10-07 · Stage 1
 Under the New Covenant, where does God say He will write His law?
 Ref: Jeremiah 31:33; Hebrews 8:10
-- [x] In their minds and on their hearts
+- [x] In their minds
+- [x] On their hearts
 - On tablets of stone
-- On the temple doors
 - Nowhere: the law is done away
 Why: The law isn't removed; it's written within. "If it's righteousness, it's what we want."
 
@@ -2383,10 +2387,10 @@ Why: God ransomed Jacob "from the hand of one stronger than he": Babylon then, t
 ### jeremiah-10-10 · Stage 2
 What did the "sour grapes" proverb show about the people's attitude?
 Ref: Jeremiah 31:29; Exodus 20:5; Ezekiel 18
-- [x] They felt cynical and fatalistic, as if they were punished for earlier generations' sins and could do nothing
+- [x] They felt cynical and fatalistic
+- [x] They thought they were punished for earlier generations' sins and could do nothing
 - They were grateful to their fathers
 - They were eager to repent
-- They thought grapes were unclean
 Why: It may have come from misreading the second commandment. God doesn't punish children for their parents' sins, though a family weakness can take three or four generations to filter out.
 
 ### jeremiah-10-11 · Stage 2
@@ -2410,10 +2414,10 @@ Why: "Cut a covenant" was the Hebrew phrase for making one. It also recalls circ
 ### jeremiah-10-13 · Stage 2
 How does God show that He'll never cast off the seed of Israel?
 Ref: Jeremiah 31:35–37
-- [x] Only if the sun, moon and stars left their ordinances, or heaven could be measured, would Israel cease as a nation
+- [x] Only if the sun, moon and stars left their ordinances
+- [x] Only if heaven above could be measured
 - He promises they'll never be punished
 - He makes them stronger than Babylon
-- He says Israel will always live in Jerusalem
 Why: God has an enduring purpose for His physical people Israel and won't give up on it.
 
 ### jeremiah-10-14 · Stage 2
@@ -2446,10 +2450,10 @@ Why: Other nations from Jacob would feel it too, but the brunt falls on Ephraim 
 ### jeremiah-10-17 · Stage 3
 "I will correct you in justice, and will not let you go altogether unpunished." Why does God treat Israel differently from Edom?
 Ref: Jeremiah 30:11; Obadiah
-- [x] Israel has a covenant relationship with God; Edom doesn't, and its sins against Israel were deep and bitter
+- [x] Israel has a covenant relationship with God
+- [x] Edom's sins against Israel were deep and bitter
 - Edom was never punished
 - Israel had never sinned
-- God prefers one people for no reason
 Why: God is no respecter of persons, but He expects certain things of those He has a covenant with.
 
 ### jeremiah-10-18 · Stage 3
@@ -2464,9 +2468,9 @@ Why: Much in these chapters is dual. The siege of 586 B.C. pictures the Great Tr
 ### jeremiah-10-19 · Stage 3
 Jeremiah 31 pictures watchmen on Mount Ephraim calling, "Let us go up to Zion." Why is that remarkable?
 Ref: Jeremiah 31:6
-- [x] After the kingdom split, Jeroboam set a border to stop people going south to worship; in the future, streams of people from the north will go
+- [x] After the kingdom split, Jeroboam set a border to stop people going south to worship
+- [x] In the future, streams of people from the north will go up to Zion
 - Mount Ephraim is in Babylon
-- Watchmen weren't allowed in Ephraim
 - It was fulfilled by the Zionist movement
 Why: Dr. Levy says these prophecies weren't fulfilled in the 20th century. They await the future.
 
@@ -2518,10 +2522,10 @@ Why: Those who have God's law in their hearts have their iniquity forgiven.
 ### jeremiah-10-25 · Stage 4
 God's restoration of Israel in chapters 30–31 isn't automatic. What has to happen first?
 Ref: Jeremiah 31:18–20; Hosea 11:8–9
-- [x] Israel repents: Ephraim bemoans himself, is ashamed and says, "Restore me, and I will return"
+- [x] Ephraim bemoans himself and is ashamed
+- [x] He says, "Restore me, and I will return"
 - Israel defeats Babylon by force
 - Israel builds a new temple
-- Nothing: it happens anyway
 Why: Then God's heart yearns for Ephraim. Hosea 11 shows the same deep love: "How can I give you up, Ephraim?"
 
 ### jeremiah-10-26 · Stage 4 · rep
@@ -2611,10 +2615,10 @@ Why: It profaned God's name. Dr. Levy sees it as a watershed: from here, Jerusal
 ### jeremiah-11-08 · Stage 1
 Why did they take the slaves back?
 Ref: Jeremiah 34:21–22; 37:5
-- [x] Pharaoh's army came up and the Babylonians lifted the siege for a while, so they thought the crisis was over
+- [x] Pharaoh's army came up from Egypt
+- [x] The Babylonians lifted the siege for a while, so they thought the crisis was over
 - Jeremiah told them to
 - The slaves asked to return
-- Nebuchadnezzar ordered it
 Why: Crass self-interest and political weakness. God said He'd bring the Babylonians back to take and burn the city.
 
 ### jeremiah-11-09 · Stage 2
@@ -2629,19 +2633,19 @@ Why: They wouldn't give their brothers freedom, so God gave them a "freedom" of 
 ### jeremiah-11-10 · Stage 2
 How was the covenant to free the slaves made?
 Ref: Jeremiah 34:18–19; Genesis 15:10
-- [x] They cut a calf in two and walked between the parts, in the temple
+- [x] They cut a calf in two and walked between the parts
+- [x] They made it in the temple, before God
 - They signed a scroll and burned it
-- They poured water on the altar
 - They shook hands at the city gate
 Why: Abram made a covenant with God the same way. Princes, eunuchs, priests and people all passed through, then broke it.
 
 ### jeremiah-11-11 · Stage 2
 What were the Lachish Letters, found around 1935?
 Ref: Jeremiah 34:7; 2 Chronicles 11:9
-- [x] Military messages on pottery from the time Babylon took Judah's fortified cities, confirming Bible history
+- [x] Military messages written on pottery
+- [x] They confirm the Bible's history of Babylon taking Judah's fortified cities
 - Letters from Jeremiah to the exiles
 - Copies of the book of Lamentations
-- Egyptian royal records
 Why: Lachish and Azekah were the last fortified cities left. Fires on their walls showed they still stood; when the fire went out, they had fallen.
 
 ### jeremiah-11-12 · Stage 2
@@ -2654,20 +2658,20 @@ Ref: Jeremiah 32:4–5; 34:3–5
 Why: The irony: seeing Nebuchadnezzar was almost the last thing he ever saw, because he was blinded.
 
 ### jeremiah-11-13 · Stage 2
-What were the "siege mounds" outside Jerusalem?
+What happened at the siege mounds, outside and inside Jerusalem?
 Ref: Jeremiah 32:24; 33:4
-- [x] Ramps of earth built against the walls and gates so the attackers could batter them
-- Graves of the soldiers
-- Altars to Baal
-- Hills where shepherds kept flocks
+- [x] Outside, the Babylonians built ramps of earth to batter the walls and gates
+- [x] Inside, people tore down houses, even kings' houses, to shore up the walls
+- They were altars to Baal
+- They were graves of the soldiers
 Why: Inside the city, people tore down houses, even kings' houses, to shore up the walls.
 
 ### jeremiah-11-14 · Stage 2
-"David shall never lack a man to sit on the throne." How sure does God say this promise is?
+What does God say about His promise that David shall never lack a man to sit on the throne?
 Ref: Jeremiah 33:17–21, 25–26; 2 Samuel 7:12–16
-- [x] As sure as His covenant with day and night
-- Only as long as the kings obey
-- Until the temple falls
+- [x] It's as sure as His covenant with day and night
+- [x] He makes the same promise to the Levites, the priests
+- It lasts only as long as the kings obey
 - It was cancelled in Zedekiah's day
 Why: God made the same double promise to the Levites. The promise to David was unconditional.
 
@@ -2683,10 +2687,10 @@ Why: God had plans for restoration, even while Jeremiah was shut up in prison.
 ### jeremiah-11-16 · Stage 3
 Hanamel told Jeremiah, "The right of redemption is yours." Which law was he pointing to?
 Ref: Jeremiah 32:7–8; Leviticus 25:13–28
-- [x] The land law: land couldn't be sold forever; a close relative could redeem it, and it went back to the family in the Jubilee
+- [x] Land couldn't be sold forever
+- [x] A close relative could buy it back, and in the Jubilee it went back to the family
 - The law of the Nazirite
 - The law of tithing
-- The law of the king
 Why: Prices were set by the number of years left to the Jubilee. "You shall not oppress one another."
 
 ### jeremiah-11-17 · Stage 3
@@ -2728,10 +2732,10 @@ Why: Restored and repentant, they'll be a model nation that others praise. That 
 ### jeremiah-11-21 · Stage 4 · rep
 Why did God have Jeremiah buy a field in a city about to fall?
 Ref: Jeremiah 32:15, 37, 42–44
-- [x] As a sign of hope: God would bring them back, and fields would be bought and sold again in the land
+- [x] As a sign of hope: God would bring them back
+- [x] Fields would be bought and sold again in the land
 - To give Jeremiah a place to hide
 - To show land was worthless
-- To pay off Hanamel's debts
 Why: "Just as I have brought all this great calamity... so I will bring on them all the good that I have promised them."
 
 ### jeremiah-11-22 · Stage 4
@@ -2794,19 +2798,20 @@ Why: They had kept that command for generations. God used them as an example to 
 ### jeremiah-12-02 · Stage 1
 Besides no wine, what else had Jonadab commanded the Rechabites?
 Ref: Jeremiah 35:7–10
-- [x] Not to build houses, sow seed or plant vineyards, but to live in tents
+- [x] Not to build houses
+- [x] Not to sow seed or plant vineyards
+- [x] To live in tents all their days
 - To live only in Jerusalem
 - To become priests
-- To fast every Sabbath
 Why: They were a nomadic, tent-dwelling people. They had only come into Jerusalem for fear of the Babylonian and Syrian armies.
 
 ### jeremiah-12-03 · Stage 1 · rep
 What did King Jehoiakim do with Jeremiah's scroll?
 Ref: Jeremiah 36:22–23
-- [x] Cut it with a scribe's knife, three or four columns at a time, and threw it into the fire
+- [x] Cut it with a scribe's knife, three or four columns at a time
+- [x] Threw it into the fire on the hearth
 - Had it read in the temple
 - Sent it to Babylon
-- Kept it in his treasury
 Why: He was sitting in his winter house by the fire, in the ninth month. Neither he nor his servants were afraid or tore their clothes.
 
 ### jeremiah-12-04 · Stage 1
@@ -2819,12 +2824,12 @@ Ref: Jeremiah 36:4–8
 Why: Jeremiah spoke and Baruch wrote by hand. Jeremiah couldn't go into the temple himself.
 
 ### jeremiah-12-05 · Stage 1
-What did God tell Jeremiah to do after the scroll was burned?
+What happened after Jehoiakim burned the scroll?
 Ref: Jeremiah 36:27–28, 32
-- [x] Take another scroll and write all the same words again; many similar words were added
-- Give up writing
-- Go to Babylon
-- Read the ashes to the people
+- [x] God told Jeremiah to write all the same words on another scroll
+- [x] Many similar words were added to it
+- Jeremiah gave up writing
+- Baruch read the ashes to the people
 Why: A second edition. Imagine how Baruch felt after days of writing it out by hand.
 
 ### jeremiah-12-06 · Stage 1 · rep
@@ -2837,12 +2842,12 @@ Ref: Jeremiah 38:7–13
 Why: A foreigner, not a Jew, he risked his life to speak to the king. He let down old rags so the ropes wouldn't hurt Jeremiah's arms.
 
 ### jeremiah-12-07 · Stage 1
-What was at the bottom of the dungeon of Malchiah where Jeremiah was let down?
+What was the dungeon of Malchiah like?
 Ref: Jeremiah 38:6
-- [x] No water, but mire; Jeremiah sank in it
-- A lion
-- Deep water
-- Gold from the treasury
+- [x] There was no water in it
+- [x] There was mire, and Jeremiah sank in it
+- There was a lion in it
+- It was full of deep water
 Why: It was a bell-shaped cistern. The idea was that he would die there, a little like Joseph in the pit.
 
 ### jeremiah-12-08 · Stage 1
@@ -2884,19 +2889,20 @@ Why: Jehu asked, "Is your heart right?" and took him into his chariot. The Recha
 ### jeremiah-12-12 · Stage 2
 Why was Baruch to read the scroll on a day of fasting?
 Ref: Jeremiah 36:6–7, 9
-- [x] People fasting and praying might be more open to God's message and turn from their evil way
-- Because the temple was empty that day
-- Because the king fasted too
-- It was the only day scrolls could be read
+- [x] People fasting and praying might be more open to God's message
+- [x] They might turn from their evil way, so God could forgive them
+- The temple was empty that day
+- The king fasted too
 Why: Dr. Levy notes you can fast and not change your way of life. It was the fifth year of Jehoiakim, ninth month.
 
 ### jeremiah-12-13 · Stage 2
 How did the princes react when Baruch read the scroll to them?
 Ref: Jeremiah 36:16–20
-- [x] They looked at each other in fear, said they must tell the king, and told Baruch and Jeremiah to hide
+- [x] They looked at each other in fear and said they must tell the king
+- [x] They told Baruch and Jeremiah to hide
+- [x] They stored the scroll safely before telling the king
 - They burned it at once
 - They arrested Baruch
-- They laughed at it
 Why: They stored the scroll safely and told the king its words first. Elnathan, Delaiah and Gemariah begged the king not to burn it.
 
 ### jeremiah-12-14 · Stage 2
@@ -2929,19 +2935,19 @@ Why: Ironically, it was the Babylonians who gave him his freedom back.
 ### jeremiah-12-17 · Stage 3
 After Jeremiah asked not to be sent back to Jonathan's house, how did Zedekiah provide for him?
 Ref: Jeremiah 37:20–21
-- [x] He kept him in the court of the prison and gave him a piece of bread daily from the bakers' street, until the bread ran out
+- [x] He kept him in the court of the prison
+- [x] He gave him a piece of bread daily from the bakers' street, until the bread ran out
 - He set him free
 - He sent him to Anathoth
-- He made him a royal adviser
 Why: One step up in prison accommodation. Note how respectfully Jeremiah spoke to the king: "O my lord the king."
 
 ### jeremiah-12-18 · Stage 3
 After the scroll burning, what did God say about Jehoiakim?
 Ref: Jeremiah 36:29–31
-- [x] He'd have no one to sit on David's throne, and his body would be cast out to the heat by day and the frost by night
+- [x] He'd have no one to sit on David's throne
+- [x] His body would be cast out to the heat by day and the frost by night
 - He'd reign forty more years
 - He'd repent and be forgiven
-- His son would rule for a long time
 Why: His son Jehoiachin barely warmed the throne: three months, then exile.
 
 ### jeremiah-12-19 · Stage 3
@@ -2963,12 +2969,12 @@ Ref: Jeremiah 37:3
 Why: Nebuchadnezzar's name has Nebo, a Babylonian god, in it.
 
 ### jeremiah-12-21 · Stage 4 · rep
-Compare Josiah and his son Jehoiakim when each heard God's word read.
+Which are true of Josiah and his son Jehoiakim when each heard God's word read?
 Ref: Jeremiah 36:23–24; 2 Kings 22:11
-- [x] Josiah tore his clothes and acted; Jehoiakim cut up the scroll and burned it, unafraid
+- [x] Josiah tore his clothes and acted
+- [x] Jehoiakim cut up the scroll and burned it, unafraid
 - Both tore their clothes
-- Both burned the scroll
-- Josiah ignored it; Jehoiakim repented
+- Josiah ignored it
 Why: You can't force righteousness from one generation to the next.
 
 ### jeremiah-12-22 · Stage 4
@@ -3022,10 +3028,11 @@ Length: 1:02:37
 ### jeremiah-13-01 · Stage 1 · rep
 What happened to Zedekiah after he fled Jerusalem by night?
 Ref: Jeremiah 39:4–7
-- [x] He was caught in the plains of Jericho, saw his sons killed at Riblah, was blinded and taken to Babylon in bronze fetters
+- [x] He was caught in the plains of Jericho
+- [x] He saw his sons killed at Riblah
+- [x] He was blinded and taken to Babylon in bronze fetters
 - He escaped to Egypt
 - He was made governor of Judah
-- He died fighting at the gate
 Why: To the last he was concerned about himself. He lived out his days in Babylon, and we hear no more of him.
 
 ### jeremiah-13-02 · Stage 1
@@ -3040,18 +3047,18 @@ Why: It began in Zedekiah's ninth year, tenth month. The city was broken into in
 ### jeremiah-13-03 · Stage 1
 How did the Babylonians treat Jeremiah when the city fell?
 Ref: Jeremiah 39:11–14
-- [x] Nebuchadnezzar ordered him looked after and not harmed, and he was handed to Gedaliah to take home
+- [x] Nebuchadnezzar ordered him looked after and not harmed
+- [x] He was handed to Gedaliah to take home
 - They threw him into a dungeon
 - They took him to Babylon in chains to stand trial
-- They ignored him
 Why: The irony: the enemy treated him far better than his own people did. "A prophet is not without honor except in his own country."
 
 ### jeremiah-13-04 · Stage 1
 What did God promise Ebed-Melech the Ethiopian?
 Ref: Jeremiah 39:15–18
-- [x] He would be delivered and not fall by the sword, "because you have put your trust in Me"
+- [x] He would be delivered and not fall by the sword
+- [x] His life would be a prize to him
 - He would become king
-- He would be taken to Babylon in honor
 - He would die with Zedekiah
 Why: He was afraid of the Babylonians, yet did what was right. God rewards His servants.
 
@@ -3067,27 +3074,27 @@ Why: His name means "God is great." He ruled from Mizpah, not Jerusalem.
 ### jeremiah-13-06 · Stage 1 · rep
 Who murdered Gedaliah, and how?
 Ref: Jeremiah 41:1–3; handout, Chaotic Fall of Judah
-- [x] Ishmael son of Nethaniah, of the royal family, who struck him down while they ate bread together at Mizpah
+- [x] Ishmael son of Nethaniah, of the royal family
+- [x] He struck him down after they ate bread together at Mizpah
 - Johanan son of Kareah, in battle
 - Nebuzaradan, at Ramah
-- Baalis king of Ammon, in person
 Why: Eating together implied a truce. Ishmael also killed the Jews and Babylonian soldiers with Gedaliah.
 
 ### jeremiah-13-07 · Stage 1
 Who warned Gedaliah of the plot, and how did Gedaliah respond?
 Ref: Jeremiah 40:13–16
-- [x] Johanan son of Kareah; Gedaliah didn't believe him and forbade him to kill Ishmael
-- Jeremiah; Gedaliah fled
-- Baruch; Gedaliah arrested Ishmael
-- No one warned him
+- [x] Johanan son of Kareah warned him
+- [x] Gedaliah didn't believe him
+- Jeremiah warned him, and Gedaliah fled
+- Baruch warned him, and Gedaliah arrested Ishmael
 Why: Johanan offered to kill Ishmael secretly. Dr. Levy notes righteous people can be a bit naive.
 
 ### jeremiah-13-08 · Stage 1
 What did Nebuzaradan, captain of Babylon's guard, offer Jeremiah at Ramah?
 Ref: Jeremiah 40:1–5
-- [x] Freedom from his chains, and the choice to come to Babylon under his care or stay in the land
+- [x] Freedom from his chains
+- [x] The choice to come to Babylon under his care or stay in the land
 - A place in Nebuchadnezzar's court only
-- Death or exile
 - Command of the army
 Why: He nudged Jeremiah toward Gedaliah, and gave him food and a gift.
 
@@ -3112,10 +3119,10 @@ Why: Dr. Levy guesses perhaps a few hundred. Gedaliah became governor over them.
 ### jeremiah-13-11 · Stage 2
 What advice did Gedaliah give the people left in the land?
 Ref: Jeremiah 40:9–10
-- [x] Don't be afraid to serve the Chaldeans; dwell in the land, gather wine, summer fruit and oil, and live in your cities
+- [x] Don't be afraid to serve the Chaldeans
+- [x] Gather wine, summer fruit and oil, and live in your cities
 - Rebel against Babylon
 - Flee to Egypt
-- Rebuild the walls at once
 Why: The same advice Jeremiah gave. For a moment, refugees came back from Moab, Ammon and Edom and things looked better.
 
 ### jeremiah-13-12 · Stage 2
@@ -3130,10 +3137,11 @@ Why: Ammon had been part of the anti-Babylonian alliance. Ishmael fled back ther
 ### jeremiah-13-13 · Stage 2
 What did Ishmael do to the eighty mourning pilgrims from Shechem, Shiloh and Samaria?
 Ref: Jeremiah 41:4–9
-- [x] Came out weeping, lured them into Mizpah, killed them and threw them into Asa's pit, sparing ten who offered hidden food stores
-- Welcomed them to Gedaliah
-- Sent them on to Jerusalem
-- Took them to Egypt
+- [x] He came out weeping and lured them into Mizpah
+- [x] He killed them and threw them into Asa's pit
+- [x] He spared ten who offered hidden stores of food
+- He welcomed them to Gedaliah
+- He sent them on to Jerusalem
 Why: He was brutal, wily and driven by money. Asa had made that pit for fear of Baasha king of Israel.
 
 ### jeremiah-13-14 · Stage 2
@@ -3172,7 +3180,7 @@ Ref: Jeremiah 41:10; 43:6
 - They're there by accident
 Why: He admits it's a leap that goes beyond the Bible into history, and the Church has written on it.
 
-### jeremiah-13-18 · Stage 3
+### jeremiah-13-18 · Stage 3 · rep
 The eighty pilgrims came with shaved beards, torn clothes and cuts on their bodies. What was wrong with the cuts?
 Ref: Jeremiah 41:5; Deuteronomy 14:1
 - [x] Cutting yourself for the dead was a pagan practice God's law forbade
@@ -3250,10 +3258,10 @@ Length: 56:20
 ### jeremiah-14-01 · Stage 1
 What did Johanan and the remnant ask Jeremiah to do in chapter 42?
 Ref: Jeremiah 42:1–3
-- [x] Pray to the LORD and tell them the way they should walk and what they should do
+- [x] Pray to the LORD for them
+- [x] Tell them the way they should walk and what they should do
 - Lead them to Babylon
 - Anoint a new king
-- Rebuild the temple
 Why: "We are left but a few of many." They promised to obey, pleasing or displeasing.
 
 ### jeremiah-14-02 · Stage 1
@@ -3268,10 +3276,10 @@ Why: He seems to have received it privately, then brought it back to Johanan and
 ### jeremiah-14-03 · Stage 1 · rep
 What was God's answer to the remnant?
 Ref: Jeremiah 42:10–16
-- [x] Stay in the land and don't fear the king of Babylon; if you go to Egypt, the sword and famine you fear will overtake you there
+- [x] Stay in the land and don't fear the king of Babylon
+- [x] If you go to Egypt, the sword and famine you fear will overtake you there
 - Go to Egypt, where you'll be safe
 - Go to Babylon and join the exiles
-- Scatter to Moab and Ammon
 Why: "I am with you, to save you." Staying looked dangerous and Egypt looked safe. It was the other way round.
 
 ### jeremiah-14-04 · Stage 1
@@ -3295,10 +3303,10 @@ Why: Near the old land of Goshen. Jeremiah had warned for about 40 years not to 
 ### jeremiah-14-06 · Stage 1
 What sign did Jeremiah act out at Tahpanhes?
 Ref: Jeremiah 43:8–13
-- [x] Hid large stones in the brick courtyard at Pharaoh's house: Nebuchadnezzar would set his throne over them
-- Broke a clay flask
-- Wore a wooden yoke
-- Bought a field
+- [x] He hid large stones in the brick courtyard at Pharaoh's house
+- [x] Nebuchadnezzar would set his throne over them
+- He broke a clay flask
+- He wore a wooden yoke
 Why: Nebuchadnezzar would wrap Egypt around himself as a shepherd puts on his garment, and burn the houses of Egypt's gods.
 
 ### jeremiah-14-07 · Stage 1 · rep
@@ -3349,10 +3357,10 @@ Why: Under the law, a husband could cancel his wife's vow the day he heard it. B
 ### jeremiah-14-12 · Stage 2
 What does God answer the Jews who were set on serving the queen of heaven?
 Ref: Jeremiah 44:25–27
-- [x] "You will surely keep your vows!" And He swears His name will no more be named by any man of Judah in Egypt
-- He gives them one more year
-- He blesses them for their honesty
-- He sends them back to Judah
+- [x] "You will surely keep your vows!"
+- [x] God swore His name would no more be named by any man of Judah in Egypt
+- He gave them one more year
+- He blessed them for their honesty
 Why: You've made your bed, now sleep in it. God would watch over them for harm, not for good.
 
 ### jeremiah-14-13 · Stage 2
@@ -3376,19 +3384,19 @@ Why: Hophra (Apries) ruled 589–570 B.C. and briefly lifted the siege of Jerusa
 ### jeremiah-14-15 · Stage 3
 "Beth Shemesh," whose sacred pillars Nebuchadnezzar would break, means "house of the sun." Why did that matter?
 Ref: Jeremiah 43:13
-- [x] Destroying a people's leading god's temple meant they were truly conquered; the sun god Ra headed Egypt's gods
+- [x] It was a temple of Ra, the sun god, head of Egypt's gods
+- [x] Destroying a people's leading god's temple meant they were truly conquered
 - It was Judah's temple
 - It was Nebuchadnezzar's palace
-- It had no meaning
 Why: The Jews found it unthinkable that God's temple could be destroyed. The Egyptians would find the same about Ra's.
 
 ### jeremiah-14-16 · Stage 3
 Why does Dr. Levy think Johanan was afraid of the Babylonians, though he had avenged Gedaliah?
 Ref: Jeremiah 41:18; 42:11
-- [x] Babylon was angry at all the chaos in its troublesome vassal and likely to come down hard on everyone
+- [x] Babylon was angry at all the chaos in its troublesome vassal
+- [x] Babylon was likely to come down hard on everyone after Gedaliah's murder
 - He had helped kill Gedaliah
 - He was a Babylonian spy
-- Jeremiah told him to fear them
 Why: Johanan didn't know where he stood, politically or spiritually. He yielded to popular pressure.
 
 ### jeremiah-14-17 · Stage 3
@@ -3412,10 +3420,10 @@ Why: Dr. Levy says the same female image shows up in modern religion, from the s
 ### jeremiah-14-19 · Stage 3
 Zedekiah was told he'd "die in peace," but he was blinded and died a captive. How was that fulfilled?
 Ref: Jeremiah 34:5; 39:7
-- [x] "In peace" means no one killed him: he died a natural death, though in misery, and his death was mourned
+- [x] No one killed him: he died a natural death, though in misery
+- [x] His death was mourned
 - It wasn't fulfilled
 - He escaped and lived well
-- He died fighting
 Why: His death was lamented because it seemed to be the end of David's dynasty.
 
 ### jeremiah-14-20 · Stage 3
@@ -3439,19 +3447,19 @@ Why: Egypt fell to the Babylonians soon after Jerusalem did.
 ### jeremiah-14-22 · Stage 4
 Even after Jerusalem burned, the Jews in Egypt went back to idolatry. What does that show?
 Ref: Jeremiah 44:7–10
-- [x] Paganism was so deeply rooted that even the trauma of losing Jerusalem didn't change them; they hadn't been humbled
+- [x] Paganism was deeply rooted in them
+- [x] They hadn't been humbled, even by losing Jerusalem
 - They had never heard Jeremiah
 - Egypt forced them
-- They thought God approved
 Why: "Why do you commit this great evil against yourselves?" Sin destroys.
 
 ### jeremiah-14-23 · Stage 4
 What does Dr. Levy take from God's word to Baruch for us?
 Ref: Jeremiah 45:4–5
-- [x] Don't seek great things for yourself or let personal agendas rule; if God brings you through with your life, be content
+- [x] Don't seek great things for yourself or let personal agendas rule
+- [x] If God brings you through with your life, be content
 - Ask God for a great reward
 - Give up when your work is destroyed
-- Avoid serving others
 Why: Baruch was low after his scroll was burned. God was tearing down a nation; Baruch's prize was his life.
 
 ### jeremiah-14-24 · Stage 4
@@ -3550,10 +3558,10 @@ Why: "Moab shall be ashamed of Chemosh, as the house of Israel was ashamed of Be
 ### jeremiah-15-08 · Stage 2
 "Moab has been at ease from his youth; he has settled on his dregs." What's the picture?
 Ref: Jeremiah 48:11–12; Zephaniah 1:12
-- [x] Wine left to settle on its sediment, never poured from vessel to vessel: complacent and unchanged
+- [x] Wine left to settle on its sediment, never poured from vessel to vessel
+- [x] Moab was complacent and unchanged
 - Wine poured out on the ground
 - A vineyard in bloom
-- A drunk man asleep
 Why: God would send "wine-workers" (the Babylonians) to tip Moab over and break its bottles.
 
 ### jeremiah-15-09 · Stage 2
@@ -3568,10 +3576,11 @@ Why: In the ancient world a battle was a contest between nations' gods. When Amo
 ### jeremiah-15-10 · Stage 2
 Which of these nations are promised a return "in the latter days" or "afterward"?
 Ref: Jeremiah 46:26; 48:47; 49:6, 39
-- [x] Egypt, Moab, Ammon and Elam
-- Edom alone
-- None of them
-- Only Philistia
+- [x] Egypt
+- [x] Moab
+- [x] Ammon
+- [x] Elam
+- Edom
 Why: Edom gets no such promise. These are dual prophecies, with a fulfillment in the last days.
 
 ### jeremiah-15-11 · Stage 2
@@ -3586,36 +3595,37 @@ Why: A ferocious bird of prey. Ezekiel uses the same picture.
 ### jeremiah-15-12 · Stage 2
 "If grape-gatherers came to you, would they not leave some gleaning grapes?" What does God say about Edom?
 Ref: Jeremiah 49:9–10
-- [x] Even grape-gatherers and thieves leave something, but God would make Esau completely bare
+- [x] Even grape-gatherers and thieves leave something behind
+- [x] God would make Esau completely bare
 - Edom would be spared
 - Edom would be given vineyards
-- Edom would be a gleaner in Israel
 Why: Edom dwelt high in the rock and thought itself safe. "Though you make your nest as high as the eagle, I will bring you down."
 
 ### jeremiah-15-13 · Stage 2
 Roughly where were these ancient nations?
 Ref: Jeremiah 47–49
-- [x] Philistia in today's Gaza Strip; Moab in today's Jordan; Elam in today's Iran
-- Philistia in Egypt; Moab in Iraq; Elam in Turkey
-- All of them in Arabia
-- All of them in Babylon
+- [x] Philistia: today's Gaza Strip
+- [x] Moab: today's Jordan
+- [x] Elam: today's Iran
+- Edom: today's Egypt
+- Kedar: today's Greece
 Why: Kedar and Hazor were in northern Arabia. The Church hasn't said today's people in Gaza are the Philistines, only that it's the same place.
 
 ### jeremiah-15-14 · Stage 3
 Why is there no hope of restoration for Edom, as there is for Moab, Ammon and Elam?
 Ref: Jeremiah 49:7–22; Hebrews 12:15–17
-- [x] Esau became bitter, and bitterness carried on through his descendants; a bitter person can't be reached
+- [x] Esau became bitter, and bitterness carried on through his descendants
+- [x] A bitter person can't be reached
 - Edom was too small
 - Edom never sinned
-- Edom was already destroyed
 Why: Hebrews warns against any "root of bitterness." Life is often unfair; we must never let ourselves become bitter.
 
 ### jeremiah-15-15 · Stage 3
 Jeremiah 46 closes with "Do not fear, O My servant Jacob." Why is Jacob treated differently from Egypt?
 Ref: Jeremiah 46:27–28; 30:10–11
-- [x] God has a covenant with Jacob: He'll correct him but not make a complete end of him
+- [x] God has a covenant with Jacob
+- [x] He'll correct Jacob, but not make a complete end of him
 - Jacob was stronger than Egypt
-- Jacob never sinned
 - Egypt was God's covenant people
 Why: These verses repeat Jeremiah 30:10–11 almost word for word.
 
@@ -3628,7 +3638,7 @@ Ref: Jeremiah 46:26; Daniel 11:42–43
 - Egypt will become part of Israel
 Why: Historically Babylon invaded Egypt around 568 B.C., after Jerusalem fell. That's the human reason Jeremiah said, "Don't rely on Egypt."
 
-### jeremiah-15-17 · Stage 3
+### jeremiah-15-17 · Stage 3 · rep
 "Cursed is he who does the work of the LORD deceitfully, and cursed is he who keeps back his sword from blood." What does it mean in its setting?
 Ref: Jeremiah 48:10
 - [x] Babylon was being urged to do God's judgment on Moab fully, with no half measures
@@ -3676,10 +3686,10 @@ Why: Like Exodus 32, where God says to Moses "your people," and Moses answers "Y
 ### jeremiah-15-22 · Stage 4
 Why might Johanan have taken Jeremiah and Baruch to Egypt, though he rejected Jeremiah's message?
 Ref: Jeremiah 43:6
-- [x] Jeremiah had great symbolic value as a proven prophet, and Johanan likely wanted him under control rather than left behind
+- [x] Jeremiah had great symbolic value as a proven prophet
+- [x] Johanan likely wanted him under control rather than left behind
 - Jeremiah asked to go
 - Babylon ordered it
-- Baruch had family in Egypt
 Why: Dr. Levy offers this as his own take, not the last word.
 
 ### jeremiah-15-23 · Stage 4
@@ -3694,9 +3704,9 @@ Why: Egypt was "a very pretty heifer"; Moab settled on its dregs; Ammon boasted 
 ### jeremiah-15-24 · Stage 4
 Why does the Bible focus on Israel, when God is God of all nations?
 Ref: Jeremiah 46:1, 28
-- [x] Israel had a covenant relationship with God, so it was held to its terms; other nations were judged too, under somewhat different conditions
+- [x] Israel had a covenant with God, so it was held to its terms
+- [x] Other nations were judged too, under somewhat different conditions
 - God doesn't care about other nations
-- Other nations had no gods
 - Only Israel ever sinned
 Why: The Hebrew word goyim usually means nations other than Israel and Judah.
 
@@ -3733,9 +3743,10 @@ Why: A nation's gods were closely tied to the nation. Perhaps a statue of Marduk
 ### jeremiah-16-03 · Stage 1
 Which peoples did God raise up against Babylon?
 Ref: Jeremiah 50:9; 51:11, 27–28
-- [x] An alliance from the north led by the Persians, with the Medes and others
+- [x] The Persians
+- [x] The Medes
+- [x] Kingdoms such as Ararat, Minni and Ashkenaz
 - Egypt and Ethiopia
-- Judah alone
 - The Philistines
 Why: Babylon attacked Jerusalem from the north, and was itself attacked from the north. Babylon fell to Cyrus in 539 B.C.
 
@@ -3751,19 +3762,19 @@ Why: Ancient Babylon types the end-time Babylon system of Revelation 17 and 18.
 ### jeremiah-16-05 · Stage 1
 What did Jeremiah tell Seraiah to do after reading the scroll against Babylon in Babylon itself?
 Ref: Jeremiah 51:59–64
-- [x] Tie a stone to it and throw it into the Euphrates: "Thus Babylon shall sink and not rise"
+- [x] Tie a stone to it and throw it into the Euphrates
+- [x] Say, "Thus Babylon shall sink and not rise"
 - Burn it in the king's fire
 - Bury it in a clay jar
-- Bring it back to Jerusalem
 Why: Seraiah, Baruch's brother, went with Zedekiah to Babylon in his fourth year, around 593 B.C.
 
 ### jeremiah-16-06 · Stage 1 · rep
 How did the Persians get into Babylon, according to Herodotus?
 Ref: Jeremiah 50:38; 51:36; Herodotus 1.190–191
-- [x] They diverted the Euphrates so the riverbed under the walls was shallow, and walked in while the city held a festival
+- [x] They diverted the Euphrates so the riverbed under the walls was shallow
+- [x] They walked in while the city held a festival
 - They broke through the walls with battering rams
 - A traitor opened the gates
-- They starved the city for 20 years
 Why: "A drought is against her waters." The city was so big the center didn't know the outskirts had fallen.
 
 ### jeremiah-16-07 · Stage 1
@@ -3796,10 +3807,10 @@ Why: Same oracle, different enemy. God's justice: what Babylon did to Judah come
 ### jeremiah-16-10 · Stage 2
 "You are My battle-ax and weapons of war." What does that show about Babylon's power?
 Ref: Jeremiah 51:20–24; Isaiah 10:5
-- [x] God used it as His tool; Babylon didn't have complete freedom of action
+- [x] God used Babylon as His tool
+- [x] Babylon didn't have complete freedom of action
 - Babylon was stronger than God
 - Babylon would never fall
-- Babylon chose its own wars freely
 Why: Isaiah says the same of Assyria. Then God repays the tool for the evil it did in Zion.
 
 ### jeremiah-16-11 · Stage 2
@@ -3814,10 +3825,10 @@ Why: "I am with you" is powerful; "I am against you" is the other side of the co
 ### jeremiah-16-12 · Stage 2
 How does Jeremiah 51 contrast the true God with Babylon's idols?
 Ref: Jeremiah 51:15–19
-- [x] God made the earth and stretched out the heavens; idols are falsehood with no breath in them
+- [x] God made the earth and stretched out the heavens
+- [x] Idols are falsehood, with no breath in them
 - The idols were stronger
-- They were the same
-- God and the idols shared power
+- They shared power
 Why: "The Portion of Jacob is not like them, for He is the Maker of all things."
 
 ### jeremiah-16-13 · Stage 2
@@ -3856,7 +3867,7 @@ Ref: Jeremiah 25; 46–51; handout, Possible Chronological Order
 - Before Jeremiah's call
 Why: It follows the Septuagint order in part. So the prophecy against Egypt wasn't given in Egypt.
 
-### jeremiah-16-17 · Stage 3
+### jeremiah-16-17 · Stage 3 · rep
 In the handout's possible order, which chapter follows the scroll burning of 36:1–8?
 Ref: Jeremiah 36; 45; handout, Possible Chronological Order
 - [x] Chapter 45, the word to Baruch, then the rest of 36
@@ -3877,9 +3888,9 @@ Why: Dr. Levy compares it to a police station in the middle of a high-crime area
 ### jeremiah-16-19 · Stage 3
 After Babylon fell to Persia, what was life like for God's people there?
 Ref: Jeremiah 51:45, 50; Ezra 1
-- [x] Persia was more benign: religious freedom and cultural autonomy, and some went home, as Ezra and Nehemiah record
+- [x] Persia was more benign, allowing religious freedom and cultural autonomy
+- [x] Some went home, as Ezra and Nehemiah record
 - All the Jews were killed
-- Everyone was forced to return at once
 - They were enslaved more harshly
 Why: Not all of them got out. Some stayed in Babylon.
 
@@ -3895,10 +3906,10 @@ Why: Revelation 18 borrows wording from Jeremiah 50–51. Its fall comes before 
 ### jeremiah-16-21 · Stage 4
 What does the prophecy against Babylon prove about Jeremiah himself?
 Ref: Jeremiah 39:11–12; 50:1
-- [x] He wasn't a politician on Babylon's side, but a prophet of God: he prophesied against the very power that had protected him
+- [x] He wasn't a politician on Babylon's side
+- [x] He was a prophet of God, prophesying against the very power that had protected him
 - He was secretly pro-Persian
 - He changed sides at the end
-- He feared Babylon
 Why: It took courage. Nobody could stand against Babylon except God Himself.
 
 ### jeremiah-16-22 · Stage 4
@@ -3922,10 +3933,11 @@ Why: "Vengeance is Mine, I will repay." Dr. Levy suggests a concordance study of
 ### jeremiah-16-24 · Stage 4
 Which Bible translations does Dr. Levy recommend?
 Ref: Jeremiah 50:1
-- [x] The New King James as the main one; the Jewish Tanakh is very good; the NIV study notes are useful
+- [x] The New King James, as the main one
+- [x] The Jewish Tanakh
+- [x] The NIV study notes
 - Any new evangelical translation
 - Only the Latin Vulgate
-- Only the Septuagint
 Why: He cautions against spending money on the many recent translations. The NRSV is accurate but a little colorless.
 
 ## Class 17 · The fall of Jerusalem revisited, and Jehoiachin set free, Jeremiah 52
@@ -3934,10 +3946,10 @@ Length: 34:42
 ### jeremiah-17-01 · Stage 1 · rep
 How old was Zedekiah when he became king, and how long did he reign?
 Ref: Jeremiah 52:1
-- [x] 21 years old; he reigned 11 years
-- 8 years old; he reigned 31 years
-- 18 years old; he reigned 3 months
-- 25 years old; he reigned 29 years
+- [x] He was 21 when he became king
+- [x] He reigned 11 years
+- He was 8 when he became king
+- He reigned 3 months
 Why: Leadership can be thrust on people before they're ready. His mother Hamutal also bore Jehoahaz.
 
 ### jeremiah-17-02 · Stage 1
@@ -3952,19 +3964,20 @@ Why: 2 Kings has almost the same text. Chapter 52 adds a closing note about Jeho
 ### jeremiah-17-03 · Stage 1
 What did Nebuzaradan, captain of the guard, do in Jerusalem in the fifth month?
 Ref: Jeremiah 52:12–14
-- [x] Burned the temple, the king's house and the great houses, and broke down the walls
+- [x] Burned the temple, the king's house and the great houses
+- [x] Broke down the walls of Jerusalem
 - Rebuilt the walls
 - Set Zedekiah back on the throne
-- Took only the gold and left
 Why: They had thought it was impossible. It happened.
 
 ### jeremiah-17-04 · Stage 1
 What did the Babylonian king Evil-Merodach do for Jehoiachin?
 Ref: Jeremiah 52:31–34
-- [x] Brought him out of prison, spoke kindly to him, gave him a seat above the other kings, and fed him at his table all his life
+- [x] Brought him out of prison and spoke kindly to him
+- [x] Gave him a seat above the other kings
+- [x] Fed him at his table all his life
 - Executed him
 - Sent him back to rule Judah
-- Blinded him
 Why: It was the 37th year of his captivity. Jehoiachin was about 55.
 
 ### jeremiah-17-05 · Stage 1
@@ -3979,9 +3992,9 @@ Why: 3,023 in 597 B.C., 832 in 586 B.C., and 745 in 581 B.C. Compare two or thre
 ### jeremiah-17-06 · Stage 2
 Why did Zedekiah's rebellion against Babylon matter so much?
 Ref: Jeremiah 52:3
-- [x] He had promised tribute to Nebuchadnezzar and broke his word, against Jeremiah's advice
+- [x] He had promised tribute to Nebuchadnezzar, then broke his word
+- [x] He did it against Jeremiah's advice
 - He had never promised anything
-- Babylon attacked for no reason
 - He rebelled against Egypt
 Why: He was a covenant breaker. It brought Babylon's wrath down on him and his people.
 
@@ -4015,10 +4028,10 @@ Why: Another Seraiah, son of Neriah, took the scroll to Babylon in chapter 51.
 ### jeremiah-17-10 · Stage 2
 Why does the fall of Jerusalem come at the end of the book, after Babylon's fall?
 Ref: Jeremiah 52
-- [x] The book isn't in time order; Jeremiah was mainly a prophet to the Jews, so Jerusalem's fall makes a bookend
+- [x] The book isn't in time order
+- [x] Jeremiah was mainly a prophet to the Jews, so Jerusalem's fall makes a bookend
 - Jerusalem fell after Babylon did
 - It was added by mistake
-- Babylon never fell
 Why: Jerusalem fell in 586 B.C.; Babylon in 539 B.C.
 
 ### jeremiah-17-11 · Stage 3
@@ -4039,7 +4052,7 @@ Ref: Jeremiah 22:30; Matthew 1:12
 - There is no link
 Why: None of his sons reigned, but he's a link in the line to Christ.
 
-### jeremiah-17-13 · Stage 3
+### jeremiah-17-13 · Stage 3 · rep
 Daniel 11:41 says Edom will escape the king of the North. How does that fit with no restoration for Edom?
 Ref: Daniel 11:41; Jeremiah 49:7–22
 - [x] They're different events: a territory escapes before Christ returns, but Edom doesn't continue as a nation into the Millennium
@@ -4051,9 +4064,9 @@ Why: The territory then isn't called Edom.
 ### jeremiah-17-14 · Stage 3
 "Babylon shall be inhabited no more forever." There's still a town called Babylon. How is this true?
 Ref: Jeremiah 50:39
-- [x] Babylon as a nation and empire came to an end; the prophecy is also dual, pointing to the end-time Babylon system
+- [x] Babylon as a nation and empire came to an end
+- [x] The prophecy is dual, pointing to the end-time Babylon system
 - It isn't true
-- It's only about the last days
 - The town was never rebuilt
 Why: There's no nation called Babylon on the world stage today.
 
@@ -4069,10 +4082,10 @@ Why: It was east of the Jordan, later Moabite territory.
 ### jeremiah-17-16 · Stage 4 · rep
 Why does Jeremiah end with Jehoiachin freed from prison?
 Ref: Jeremiah 52:31–34
-- [x] It points forward to restoration and hope: God is faithful to His people and His covenant
-- To honor Jehoiachin's righteousness
-- To show Babylon was kind
-- It has no purpose
+- [x] It points forward to restoration and hope
+- [x] God is faithful to His people and His covenant
+- It honors Jehoiachin's righteousness
+- It shows Babylon was kind
 Why: Jehoiachin wasn't righteous. It's God's hesed, His covenant love.
 
 ### jeremiah-17-17 · Stage 4
