@@ -172,7 +172,7 @@ How to read the ranges: **plain** means the site gives them (a site that gives o
 | 5 | Jeremiah 11:1–13:27 | Covenant and conspiracy; the linen undergarment. Handout: Jeremiah's Confessions and Exile Prophecies |
 | 6 | Jeremiah 14:1–17:27 | Drought, famine and sword; keep the Sabbath holy. Handout: Jeremiah's Confessions and Exile Prophecies |
 | 7 | Jeremiah 18:1–21:14 | The potter, Pashhur, early dealings with Zedekiah |
-| 8 | ~Jeremiah 22:1–25:38 | False leaders, the Messiah, good and bad figs, the 70-year captivity (no chapters given; class 7 ends at 21 and class 9 starts at 26) |
+| 8 | Jeremiah 22:1–25:38 | False leaders, the Messiah, good and bad figs, the 70-year captivity (checked against the transcript, Dec 16) |
 | 9 | Jeremiah 26:1–29:32 | Jeremiah's life saved, a false prophet, the letter to the exiles |
 | 10 | Jeremiah 30:1–31:40 | Israel restored; the New Covenant |
 | 11 | Jeremiah 32:1–34:22 | Jeremiah buys a field, restoration promised, Zedekiah's mistake |
