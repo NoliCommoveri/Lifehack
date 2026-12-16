@@ -10,6 +10,7 @@ import { built, parseCourse } from '../tools/build-quiz.mjs';
 import { QUIZ_ESTHER } from '../public/js/quiz/esther.js';
 import { QUIZ_DEUTERONOMY } from '../public/js/quiz/deuteronomy.js';
 import { QUIZ_JOSHUA_AND_JUDGES } from '../public/js/quiz/joshua-and-judges.js';
+import { QUIZ_JEREMIAH } from '../public/js/quiz/jeremiah.js';
 import { QUIZ_INDEX } from '../public/js/quiz/index.js';
 import { merge3 } from '../public/js/core/merge.js';
 // Esther's entry in the shared index (other courses sort ahead of it).
@@ -90,6 +91,27 @@ test('Joshua and Judges classes 1 to 15 (Jen, Dec 15): 26 to 28 questions each, 
   const d = qz.newCourseQuiz(QUIZ_JOSHUA_AND_JUDGES, 15, 0, [], 1, seeded());
   assert.ok(d.items.length >= 30, `${d.items.length} questions`);
   for (let n = 1; n <= 15; n++) assert.ok(d.items.some((it) => it.id.startsWith(`joshua-and-judges-${n}-`)), `class ${n}`);
+});
+
+test('Jeremiah classes 1 to 17 (Jen, Dec 16): 20 to 30 questions each, 4 representative, about a third choose-all, lengths from the transcripts', () => {
+  for (let n = 1; n <= 17; n++) {
+    const qs = QUIZ_JEREMIAH.classes[n].qs;
+    assert.ok(qs.length >= 20 && qs.length <= 30, `class ${n}: ${qs.length}`);
+    assert.ok([1, 2, 3, 4].every((s) => qs.filter((q) => q.s === s).length >= 4), `class ${n}`);
+    assert.equal(qs.filter((q) => q.rep).length, 4, `class ${n}`);
+    const many = qs.filter((q) => q.a.length > 1).length;
+    assert.ok(many >= 7 && many <= 9 && many * 3.5 >= qs.length, `class ${n}: ${many} choose-all`);
+    assert.ok(qs.every((q) => q.a.length === 1 ? q.o.length === 4 : q.o.length >= 3 && q.o.length <= 5 && q.a.length < q.o.length), `class ${n}`);
+  }
+  // 1:05:10, 1:06:44, 1:23:11, 1:05:00, 57:51, 1:05:27, 54:53, 1:19:07, 1:10:24, 1:12:30, 1:06:10, 1:04:28, 1:02:37, 56:20, 1:17:10, 1:13:27 and 34:42, in minutes.
+  assert.deepEqual(QUIZ_INDEX.find((c) => c.id === 'jeremiah'), { id: 'jeremiah', title: 'Jeremiah', total: 17, classes: Array.from({ length: 17 }, (_, k) => k + 1), len: { 1: 65, 2: 67, 3: 83, 4: 65, 5: 58, 6: 65, 7: 55, 8: 79, 9: 70, 10: 73, 11: 66, 12: 64, 13: 63, 14: 56, 15: 77, 16: 73, 17: 35 } });
+  // 17 classes is more than 15, so the course quiz comes in two parts: classes 1 to 9, then 10 to 17.
+  assert.deepEqual(qz.partsOf(17), [{ from: 1, to: 9 }, { from: 10, to: 17 }]);
+  [[0, 1, 9], [1, 10, 17]].forEach(([i, from, to]) => {
+    const d = qz.newCourseQuiz(QUIZ_JEREMIAH, 17, i, [], 1, seeded());
+    assert.deepEqual(d.part, { from, to, i, of: 2 });
+    for (let n = 1; n <= 17; n++) assert.equal(d.items.some((it) => it.id.startsWith(`jeremiah-${n}-`)), n >= from && n <= to, `part ${i + 1}, class ${n}`);
+  });
 });
 
 test('a bank that breaks a rule is refused', () => {

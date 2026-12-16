@@ -203,9 +203,10 @@ Ref: Matthew 13:57; Jeremiah 11:21; 12:6
 Why: God told him not to trust even his own kin, though they spoke smooth words. His own government later jailed him as a traitor.
 
 ### jeremiah-1-22 · Stage 3
-"Oh, that my head were waters, and my eyes a fountain of tears." What does this show about Jeremiah?
+"Oh, that my head were waters, and my eyes a fountain of tears." Which does Dr. Levy say this shows about Jeremiah?
 Ref: Jeremiah 9:1
 - [x] He was a man of deep feeling, who wept for his people
+- [x] He was very dedicated to God, though emotionally driven
 - He was cold and emotionless
 - He was glad Jerusalem would be punished
 - He was praying for rain
