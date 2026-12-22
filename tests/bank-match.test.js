@@ -74,6 +74,7 @@ const ui = await import('../public/js/screens/ui.js');
 const { st, today, router } = ui;
 const moneyS = await import('../public/js/screens/money.js');
 const placesS = await import('../public/js/screens/places.js');
+const balS = await import('../public/js/screens/balances.js');
 const storeM = await import('../public/js/core/store.js');
 const { newHouseholdKey } = await import('../public/js/core/crypto.js');
 const { createClock } = await import('../public/js/core/hlc.js');
@@ -251,4 +252,44 @@ test('Money: a card with no live balance and nothing owed: Owed nothing moves it
   assert.ok(kc.data.nextDue > due);
   assert.deepEqual(kc.data.payments || [], [], 'no $0 payment kept');
   assert.equal(st.screen, 'money');
+});
+
+test('a card payment stays off "to spend" until her checking shows it, and is never logged twice (Jen, Dec 22)', async () => {
+  const dc = { id: 'c1', table: 'accounts', data: { ...card(), nextDue: addDays(D, 2) } };
+  reset({ cards: [dc] });
+  const linked = Object.entries(st.bankLinks).find(([, l]) => l.to?.startsWith('dep:'));
+  const dep = linked[1].to.slice(4), chk = st.bankSnap.accounts.find((a) => a.id === linked[0]);
+  chk.tx = [];
+  st.bankSnap.accounts.push(A('dc', 'Discover ••4417', -900, [tx('p', 310, 'INTERNET PAYMENT THANK YOU', addDays(D, -1))]));
+  st.bankLinks.dc = { acct: 'dc', to: 'card:c1' };
+  await moneyS.autoCardPayments();
+  const pay = () => [{ id: 'c1', name: 'Discover', card: true, record: dc.data, payments: dc.data.payments, nextDue: dc.data.nextDue }];
+  const off = () => balS.spendFor({ d: { id: dep }, rows: [] }, pay()).lines.filter((l) => l.online).map((l) => l.amount);
+  assert.deepEqual(off(), [-310], 'Discover shows it, checking doesn\'t yet');
+  chk.tx = [tx('out', -310, 'DISCOVER E-PAYMENT', D)];
+  assert.deepEqual(off(), [], 'checking shows it');
+  // Find it on a payment that has the card's row: the checking charge is kept beside it.
+  const out = { key: chk.id + '|out', acct: chk.id, amount: -310, day: D }, p0 = dc.data.payments[0];
+  const m = money.matchPayment(dc.data, { due: p0.due, paidOn: p0.paidOn }, out, 'DISCOVER', 'dc');
+  assert.deepEqual([m.payments[0].tx.acct, m.payments[0].out.key], ['dc', out.key]);
+  assert.equal(money.paymentCharges([{ data: m }]).length, 2, 'both charges are used');
+  // Matched to checking first; the card's row comes later: the same payment, not a second one.
+  const first = { ...card({ nextDue: '2027-01-02' }), payments: [{ due: '2026-12-02', paidOn: '2026-12-01', amount: 200, tx: { key: 'chk|z', acct: 'chk', amount: -200, day: '2026-12-01' } }] };
+  const later = money.logCardPayment(first, RULE(first), row('2026-12-03', 200));
+  assert.equal(later.payments.length, 1);
+  assert.deepEqual([later.payments[0].tx.acct, later.payments[0].out.acct, later.nextDue], ['dc', 'chk', '2027-01-02']);
+  // Paid by a check: off once, as the outstanding check.
+  dc.data.payments = [{ due: p0.due, paidOn: p0.paidOn, amount: 310, check: 'k9' }, { ...p0 }];
+  chk.tx = [];
+  assert.deepEqual(off(), []);
+});
+
+test('a card shows her name for it, its bank and its last 4 numbers (Jen, Dec 22)', () => {
+  const n = (name, last4, bankName, org = '') => bank.cardName({ name, last4 }, bankName ? { name: bankName, org } : null);
+  assert.equal(n('Visa card', '7721', 'Citi ••7721'), 'Visa card · Citi ••7721');
+  assert.equal(n('Visa card', '', 'Double Cash (7721)', 'Citi'), 'Visa card · Citi Double Cash ••7721');
+  assert.equal(n('Discover card', '4417', 'Discover ••4417'), 'Discover card ••4417');
+  assert.equal(n('Discover card', '4417', 'Discover It (4417)', 'Discover'), 'Discover It ••4417');
+  assert.equal(n("Kohl's card", '2210', 'Kohl’s ••2210'), "Kohl's card ••2210");
+  assert.equal(n('Visa card', '7721'), 'Visa card ••7721', 'not connected to a bank');
 });

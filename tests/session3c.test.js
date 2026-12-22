@@ -37,7 +37,14 @@ test('paid online: seen once the bank shows it, by amount or statement name, eve
   assert.deepEqual(seen(snap([tx('a', -64.5, 'VERIZON WIRELESS', '2026-12-02', { pending: true })]), [p({ name: 'VERIZON' })]), ['ph'], 'by statement name, pending too');
   assert.deepEqual(seen(snap([tx('a', -65, 'VERIZON', '2026-12-02')]), [p()], new Set(['chk|a'])), [], 'a charge used by a check or a move');
   assert.deepEqual(seen(snap([tx('a', -65, 'X', '2026-12-02')]), [p(), p({ id: 'two' })]), ['ph'], 'each charge once');
-  assert.deepEqual(seen(snap([], [tx('c', 35, 'PAYMENT THANK YOU', '2026-12-02')]), [p({ id: 'dc1', amount: 35, card: true, cardAcct: 'dc' })]), ['dc1'], 'a card: its own account shows the payment');
+  // Jen, Dec 22: the card's own account shows it first; it isn't gone until her checking shows it.
+  const dc1 = (x = {}) => [p({ id: 'dc1', amount: 35, exact: true, name: 'DISCOVER', others: ['sav'], ...x })], shows = [tx('c', 35, 'PAYMENT THANK YOU', '2026-12-02')];
+  assert.deepEqual(seen(snap([], shows), dc1()), [], 'a card: its own account showing it is not enough');
+  assert.deepEqual(seen(snap([tx('a', -35, 'DISCOVER E-PAYMENT', '2026-12-03')], shows), dc1()), ['dc1'], 'her checking shows it');
+  assert.deepEqual(seen(snap([tx('a', -80, 'DISCOVER E-PAYMENT', '2026-12-03')], shows), dc1()), [], 'another Discover card\'s payment');
+  const sav = (desc) => ({ accounts: [{ id: 'chk', tx: [] }, { id: 'sav', tx: [tx('s', -35, desc, '2026-12-02')] }] });
+  assert.deepEqual(seen(sav('DISCOVER E-PAYMENT'), dc1()), ['dc1'], 'paid from another of her accounts');
+  assert.deepEqual(seen(sav('KROGER'), dc1()), [], 'the same amount spent there is not a payment');
   assert.deepEqual(seen({ accounts: [{ id: 'other', tx: [tx('a', -65, 'X', '2026-12-02')] }] }), [], 'only out of this account');
 });
 

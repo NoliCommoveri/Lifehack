@@ -8,6 +8,7 @@
 // the one saved answer, and all three show it.
 import { depositsOf, depositFor } from '../core/pay.js';
 import { usd, usd2, rateText, everyText } from '../core/money.js';
+import { cardName } from '../core/bank.js';
 import * as cash from '../core/cash.js';
 import * as checks from '../core/checks.js';
 import { icon } from '../icons.js';
@@ -74,7 +75,7 @@ export function placesHtml() {
   // then the cards her bank found that she hasn't added yet: to her it's one list of cards.
   const many = deps().length > 1;
   const cardRows = cards.map((r) => { const c = r.data, x = bankCardRow(r.id);
-    return row(`data-act="cardPage" data-id="${esc(r.id)}" data-back="places"`, c.name + (c.last4 ? ` ••${c.last4}` : ''),
+    return row(`data-act="cardPage" data-id="${esc(r.id)}" data-back="places"`, cardName(c, x?.a),
       (many ? pill(`Paid from ${depositFor(pay(), c.accountId).name}`) : '') + (v && !x ? pill('No live balance linked', true) : ''),
       x ? `${esc(usd2(Math.max(0, x.balance)))}<div class="muted small" style="font-weight:400">owed</div>` : '', x ? '' : `${esc(rateText(c))} · due on the ${esc(c.dueDay === -1 ? 'last day' : ordinal(c.dueDay))}`);
   }).join('');

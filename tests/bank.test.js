@@ -47,7 +47,7 @@ test('cards show what she owes; hidden accounts leave the totals; new ones are a
   assert.equal(v.problems, 1);
   // Matching a card to one of hers uses her card's name.
   const v2 = bank.viewOf(SNAP, { 'A-dc': { acct: 'A-dc', to: 'card:c1' } }, { cards: [{ id: 'c1', data: { name: 'Discover', last4: '4417' } }] });
-  assert.equal(v2.cards[0].label, 'Discover ••4417');
+  assert.equal(v2.cards[0].label, 'Discover it Card ••4417');
 });
 
 test('a card or bank is told apart by its link first, then by its name and balance', () => {

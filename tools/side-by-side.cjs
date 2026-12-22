@@ -236,6 +236,17 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
+  // Card names with their bank and last 4, and a card payment her checking doesn't show yet (Jen, Dec 22).
+  await tap('[data-act="spendOpen"][data-id="b"]');
+  { const lines = (p) => p.evaluate(() => document.querySelector('#app main [data-act="spendOpen"][data-id="b"]').parentElement.innerText.replace(/\s+/g, ' ').trim());
+    const a = await lines(app), q = await lines(pr); checked++; const ok = a === q && /Discover card, paid online, not at the bank yet/.test(a); console.log(ok ? `✓ To spend, opened: ${a.slice(0, 260)}` : `✗ To spend, opened\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/spend-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/spend-proto.png`, fullPage: true });
+  await both(async (p) => { await p.evaluate(() => [...document.querySelectorAll('#app main [data-act="txFind"]')].at(-1).click()); }); await app.waitForTimeout(300);
+  await checkShown('Money: Find it for the Discover payment', 'findit');
+  for (const [to, name] of [['bills', 'Bills and cards'], ['places', 'My money places']]) { await goWork(to);
+    const names = (p) => p.evaluate(() => [...document.querySelectorAll('#app main [data-act="cardPage"], #app main [data-act="cardFromBank"]')].map((x) => x.innerText.split('\n')[0].trim()).join(' | '));
+    const a = await names(app), q = await names(pr); checked++; const ok = a && a === q && /Visa card · Citi ••7721/.test(a); console.log(ok ? `✓ ${name}, card names: ${a}` : `✗ ${name}, card names\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/names-${to}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/names-${to}-proto.png`, fullPage: true }); }
   await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
   await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
   for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
