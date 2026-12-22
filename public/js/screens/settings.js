@@ -7,7 +7,7 @@ import { bytesText } from '../core/datause.js';
 import { phoneTimeZone, US_ZONES, zoneName, APP_VERSION } from '../config.js';
 import { icon } from '../icons.js';
 import * as store from '../core/store.js';
-import { buildReminders } from '../core/reminders.js';
+import { buildReminders, reminderList, reminderProblem } from '../core/reminders.js';
 import * as meds from '../core/meds.js';
 import { carPushes, carTile } from './car.js';
 import { holyTile } from './feast.js';
@@ -149,10 +149,12 @@ export async function uploadReminders(force = false) {
   // opened after a month must not send what it had then (Jen, Dec 1).
   if (!pushReady() || !store.isUnlocked() || !store.hasPulled()) return;
   const tz = st.settings.home.timeZone;
-  const list = [...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...annivs.annivReminders(st.annivs || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz), ...feastPushes(tz)].sort((a, b) => a.at - b.at).slice(0, 300);
+  const list = reminderList([...buildReminders(st.events, today(), tz), ...meds.buildRefillReminders(st.meds || [], today(), tz), ...birthdays.birthdayReminders(st.bdays || [], today(), tz), ...annivs.annivReminders(st.annivs || [], today(), tz), ...carPushes(tz), ...buyPushes(tz), ...feelPushes(tz), ...feastPushes(tz)]);
   const sig = JSON.stringify(list);
   if (!force && sig === (await store.getMeta('remindersSent'))) return;
-  await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list, appVersion: APP_VERSION } });
+  // A refused list goes in the problem log, so a helper sees it under Her phones (0.70.2).
+  try { await account.api('/api/reminders', { method: 'POST', token: await store.getMeta('token'), body: { reminders: list, appVersion: APP_VERSION } }); }
+  catch (e) { if (reminderProblem(e)) logProblem('Reminders: ' + (e.code || e.message)); throw e; }
   await store.setMeta('remindersSent', sig);
 }
 const b64uToBytes = (t) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));

@@ -844,13 +844,13 @@ export function svcForLine(f, trip, recs, x) {
 
 // ---- The night before (0.61.0) ----
 // "Your plan for tomorrow", at her time ('HH:MM', '' for off), each evening from the night before
-// Leaving home to the night before Back home. t: tripDays(). Never says what's planned.
-export function planPushes(t, time, today, timeZone, now = Date.now()) {
+// Leaving home to the night before Back home, for the next `days` days. t: tripDays(). Never says what's planned.
+export function planPushes(t, time, today, timeZone, now = Date.now(), days = 30) {
   if (!t || !fTime(time)) return [];
   const out = [];
   for (const d of t.days) {
     const eve = addDays(d, -1);
-    if (eve < today) continue;
+    if (eve < today || eve > addDays(today, days)) continue;
     const at = localToUtc(eve, time, timeZone);
     if (at >= now) out.push({ at, text: 'Your plan for tomorrow', tag: `feastplan-${d.replace(/-/g, '')}` });
   }

@@ -52,7 +52,7 @@ Jen's asks (Dec 2): "If Feast, have a tile/page for services too. Actually for S
 
 Order (question 5): S1 is next (README, "Still to come").
 
-### Step 0: fix the reminder list first (found Dec 22, live since 0.61.0)
+### Step 0: fix the reminder list first (found Dec 22, live since 0.61.0; built Dec 22 as its own update, 0.70.2)
 
 The Worker refuses the whole reminder list if any one is more than 40 days out (`remindersReplace`, `bad_reminder`). The Feast's night-before reminders (`planPushes`) have no 30-day limit, unlike every other kind, and they exist even with no trip saved. So since 0.61.0 every upload has failed, and `remindersChanged` hides the error: new, moved and cancelled items never reach the queue. Confirmed by sending the app's own list to the Worker's code: an appointment alone is accepted (200), the same one with the Feast's is refused (400).
 
