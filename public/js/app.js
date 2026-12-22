@@ -24,6 +24,8 @@ import { section as car } from './screens/car.js';
 import { carTyped } from './screens/car.js';
 import { section as feast } from './screens/feast.js';
 import { feastTyped } from './screens/feast.js';
+import { section as services } from './screens/services.js';
+import { svcTyped } from './screens/services.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
@@ -60,7 +62,7 @@ import { bankKindPicked, bankTagPicked } from './screens/balances.js';
 
 // Every section, in the order their information loads. Each file under screens/ has its
 // screens, its taps and (most of them) how it loads her information; see screens/ui.js.
-const sections = [setup, settings, today, work, calendar, contacts, people, health, wellness, money, balances, cash, places, collection, car, purchases, feast, tithes, records, study, food, files, install];
+const sections = [setup, settings, today, work, calendar, contacts, people, health, wellness, money, balances, cash, places, collection, car, purchases, feast, services, tithes, records, study, food, files, install];
 const screens = Object.assign({}, ...sections.map((s) => s.screens));
 const taps = Object.assign({}, ...sections.map((s) => s.taps || {}));
 const edits = new Set(sections.flatMap((s) => s.edits || []));
@@ -127,10 +129,10 @@ document.addEventListener('visibilitychange', () => {
 // While she's using it, sync once a minute too, so her other phones keep up.
 setInterval(() => { if (!document.hidden) { syncNow(); noteHere(); } }, 60 * 1000);
 // Her phone's Back button (Jen, Dec 2): back a screen, never out of Lifehack from Today.
-// A night-before reminder opens its day with …/#plan= (session.js): that isn't Back.
+// A night-before reminder opens its day with …/#plan= or #svc= (session.js): that isn't Back.
 window.addEventListener('popstate', () => {
   if (!store.isUnlocked()) return; // locked: Back closes Lifehack, as before
-  if (/plan=\d/.test(location.hash)) return; // a reminder opening a day
+  if (/(plan|svc)=\d/.test(location.hash)) return; // a reminder opening a day
   backTap(root, st.screen)?.click();
   holdBack();
 });
@@ -163,6 +165,7 @@ root.addEventListener('pointercancel', dragEnd);
 root.addEventListener('input', (e) => {
   if (studyTyped(e)) return; // Bible study: a sermon, a speaker, a congregation, Speakers' search
   if (carTyped(e)) return; // Car: its details, Log service, a reminder
+  if (svcTyped(e)) return; // Services: her usual times, Add a service
   if (feastTyped(e)) return; // Holy Days: the Feast trip's forms
   if (contactViewInput(e, contactIo)) return; // Contacts: the search, the contact form and the family form
   if (peopleTyped(e)) return; // People: Find someone, and a person's form

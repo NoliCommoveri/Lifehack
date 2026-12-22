@@ -57,6 +57,11 @@ export const feastIo = {
   loadCogwa: () => import('../core/cogwa.js'),
   now: () => new Intl.DateTimeFormat('en-GB', { timeZone: zone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
   svcRemind: () => svcRemindTime(),
+  // Services all year (0.71.0): her usual times, and Bible study's congregations.
+  svcUsual: () => st.settings?.svcUsual || [],
+  async setSvcUsual(v) { if (!st.settings) return; st.settings.svcUsual = v; await store.saveSettings(st.settings); remindersChanged(); },
+  myCongs: () => st.myCongs || {},
+  name: () => st.settings?.name || '',
   async setSvcRemind(v) { if (!st.settings) return; st.settings.svcRemind = v; await store.saveSettings(st.settings); remindersChanged(); },
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => feastCatsOf(year),
@@ -80,10 +85,10 @@ export const feastIo = {
     const key = TABLE_KEY[table];
     id = await store.put(table, data, id ? { id } : {});
     st[key] = [...(st[key] || []).filter((r) => r.id !== id), { id, table, data }];
-    if (table === 'feast_trips' || table === 'feast_stays') remindersChanged(); // the night-before reminders follow the trip's days
+    if (['feast_trips', 'feast_stays', 'services'].includes(table)) remindersChanged(); // the night-before reminders follow the trip's days and the services
     return id;
   },
-  async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
+  async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); if (table === 'services') remindersChanged(); },
   // Someone new is a person in People, not a contact (People P2, as a family's Add someone new).
   addPerson: (name) => addPersonOnly(ppl.personRecord(name)),
   go: (screen) => set({ screen, msg: '' }),
@@ -122,12 +127,11 @@ function photoUrl(file) {
   return '';
 }
 // The night before a Feast day (0.61.0): '19:00' unless she changed it, '' when off.
-const svcRemindTime = () => (st.settings?.svcRemind ?? '19:00');
+export const svcRemindTime = () => (st.settings?.svcRemind ?? '19:00');
 // Its pushes, for settings.js's list: the coming (or current) Feast trip's evenings.
-export function feastPushes(tz) {
-  const y = fcore.feastYearNow(today()), t = fcore.tripDays(y, fcore.tripOf(st.feastTrips || [], y), st.feastStays || [], feastIo.timeOff(y));
-  return fcore.planPushes(t, svcRemindTime(), today(), tz);
-}
+const tripNow = () => { const y = fcore.feastYearNow(today()); return fcore.tripDays(y, fcore.tripOf(st.feastTrips || [], y), st.feastStays || [], feastIo.timeOff(y)); };
+export const feastPushes = (tz) => fcore.planPushes(tripNow(), svcRemindTime(), today(), tz);
+export const tripDaysNow = () => tripNow()?.days || []; // the days that reminder covers (services.js)
 // A night-before reminder tapped (…/#plan=2027-10-18): that day on the planner.
 export function openPlanDay(iso) {
   st.feastYear = Number(iso.slice(0, 4)); st.fDay = iso; st.fCard = { year: st.feastYear, day: iso };

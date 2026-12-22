@@ -50,6 +50,13 @@ Jen's asks (Dec 2): "If Feast, have a tile/page for services too. Actually for S
 
 ## S1 build plan (Dec 22, version 0.71.0)
 
+**Built Dec 22 (version 0.71.0).** As planned, with these details:
+- The screens are `screens/svcview.js` (shared with the prototype) and `screens/services.js` (the app's wiring). A service's own page and marks are still `feastview.js`'s.
+- **Add an earlier service** is called **Add a service**: the last three Saturdays as one tap, or any Sabbath or holy day by date. It can add a second service to a day too.
+- `kind` is also `passover`. A service not marked yet follows a change to the usual time or place; a marked one keeps its own.
+- Today's card says "Services today" and "Tomorrow", and shows the Feast's services too.
+- The side-by-side steps are written, not run yet: Jen asks for that check.
+
 Order (question 5): S1 is next (README, "Still to come").
 
 ### Step 0: fix the reminder list first (found Dec 22, live since 0.61.0; built Dec 22 as its own update, 0.70.2)
@@ -105,6 +112,7 @@ Tests: each kind of day in 2026 to 2028, a holy day on a Saturday, Passover's ev
 
 Pasting the congregation's speaker schedule (S2's paste is for the Feast's list), and anything from Feast Planner's catalog.
 
-## Still open
+## Jen's answers (Dec 22)
 
-6. **Fridays in winter:** 7:00 pm is after sunset, so the reminder comes once the Sabbath has begun. Keep 7:00 pm (the plan), or send Friday's before sunset?
+6. **Fridays in winter:** the reminder stays at 7:00 pm all year, Fridays too.
+7. **One merge:** the reminder fix (0.70.2) and S1 go in the same pull request.

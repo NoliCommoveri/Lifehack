@@ -479,6 +479,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const { id, ...e } of sample.texp || []) await store.put('tithe_expenses', e, { id, date: e.date });
       await (await import('/js/screens/cash.js')).loadCash(); await (await import('/js/screens/tithes.js')).loadTithes();
       await feast.loadFeast();
+      ui.st.settings.svcUsual = sample.svcUsual || []; await store.saveSettings(ui.st.settings); // her usual service times (0.71.0)
     }, sample);
     await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="holy"], [data-to="holy"]')?.innerText.replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ More: the Holy Days tile, "${a}"` : `✗ More's Holy Days tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
     await goWork('holy'); await check('Holy Days: the coming Feast and holy days', { shot: 'holy' });
@@ -697,8 +698,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="svMark"][data-v="went"]'); await check('Services: Went in one tap', { undo: true });
     await tap('[data-act="svSermon"]'); await check('Services: Add the sermon to Bible study, the day filled in', { shot: 'sv-sermon' });
     await fill('[data-sf="title"]', 'Living in booths'); await tap('[data-act="sSave"]'); await check('Services: Sermon in Bible study, back on the day', { undo: true, shot: 'sv-sermon-done' });
-    { const card = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.textContent.includes('night before a Feast day'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || '');
-      await goWork('reminders'); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services: Settings → Reminders, the night before a Feast day' : `✗ Reminders card: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
+    { const card = (p) => p.evaluate(() => [...document.querySelectorAll('section.card')].find((x) => x.textContent.includes('night before a service or Feast day'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || '');
+      await goWork('reminders'); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services: Settings → Reminders, the night before a service or Feast day' : `✗ Reminders card: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
     await goWork('feast');
     // ---- The journal and the print (0.62.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P3) ----
     // Photos are left out: the app's come from her phone's camera, the prototype's are samples.
@@ -714,6 +715,35 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="undo"]'); await dayOpen('2026', '2026-09-28'); await check('Journal: on Mon 09/28 of the planner, two entries', { shot: 'jr-day' });
     await tap('[data-act="fBack"]'); await tap('[data-act="fPrint"]'); await check('Print: the whole Feast, a page a day, the money last', { shot: 'jr-print' });
     await tap('[data-act="fprWhat"][data-v="carry"]'); await check('Print: the plan to carry', { shot: 'jr-carry' });
+    // ---- Sabbath and holy day services all year (S1, 0.71.0, docs/SERVICES-PLAN.md) ----
+    // The clock is still held at Fri 12/04, 8:30 am. Today's card is compared by itself: the cards around it come from other steps.
+    { const svcCard = async (name) => { if (!want(name)) return; const card = (p) => p.evaluate(() => [...document.querySelectorAll('#app main section.card')].find((x) => x.querySelector('[data-act="svOpen"]'))?.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ') || ''); const a = await card(app), q = await card(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}` : `✗ ${name}: app "${a.slice(0, 400)}" / prototype "${q.slice(0, 400)}"`); if (!ok) diffs++; };
+      await goWork('more'); { const t = (p) => p.evaluate(() => document.querySelector('[data-go="services"], [data-to="services"]')?.outerHTML.replace(/data-act="go" data-to=|data-go=/, 'to=').replace(/\s+/g, ' ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services all year: More’s tile' : `✗ Services tile: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+      await goWork('services'); await check('Services all year: usual times, the next 8, This year', { shot: 'sy-home' });
+      await tap('[data-act="svUsual"]'); await check('Services all year: Service times', { shot: 'sy-usual' });
+      await tap('[data-act="svUsCgClear"]'); await fill('[data-ff="svUsCg"]', 'akron'); await check('Services all year: finding the congregation');
+      await tap('[data-act="svUsCgPick"]'); await fill('[data-ff="svUsSab"]', ''); await tap('[data-act="svUsSave"]'); await check('Services all year: no Sabbath time');
+      await fill('[data-ff="svUsSab"]', '13:30'); await tap('[data-act="svUsSave"]'); await check('Services all year: times changed from today', { undo: true });
+      await tap('[data-act="undo"]'); await check('Services all year: times put back');
+      await tap('[data-act="svOpen"][data-id="svc-2026-12-12-1"]'); await check('Services all year: a service, the congregation’s speakers first', { shot: 'sy-form' });
+      await tap('[data-act="svSpPick"]'); await tap('[data-act="svSave"]'); await check('Services all year: a speaker saved', { undo: true });
+      await tap('[data-act="svOpen"][data-id="svc-2026-12-19-1"]'); await tap('[data-act="svOff"]'); await check('Services all year: No service', { undo: true });
+      await tap('[data-act="undo"]');
+      await tap('[data-act="svAddNew"]'); await check('Services all year: Add a service, which day?', { shot: 'sy-add' });
+      await fill('[data-ff="svAddDate"]', '2026-12-02'); await tap('[data-act="svAddGo"]'); await check('Services all year: not a Sabbath');
+      await tap('[data-act="svAddDay"][data-d="2026-11-28"]'); await tap('[data-act="svAddGo"]'); await check('Services all year: an earlier Sabbath');
+      await tap('[data-act="svCancel"]'); await tap('[data-act="svYearOpen"][data-v="missed"]'); await check('Services all year: the year’s missed', { shot: 'sy-year' });
+      await tap('[data-act="svListPick"][data-v="all"]'); await check('Services all year: the whole year');
+      await tap('[data-act="svPrintOpen"]'); await check('Services all year: the print', { shot: 'sy-print' });
+      await goWork('today'); await svcCard('Services all year: Today, tomorrow’s service');
+      await goWork('calendar'); await both(async (p) => { const el = await p.$('[data-d="2026-12-05"]'); if (el) await el.dispatchEvent('click'); });
+      { const rows = (p) => p.evaluate(() => [...document.querySelectorAll('#app main [data-act="svOpen"]')].map((x) => x.outerHTML.replace(/>\s+</g, '><').replace(/\s+/g, ' ')).join('')); const a = await rows(app), q = await rows(pr); checked++; const ok = a && a === q; console.log(ok ? '✓ Services all year: the calendar’s rows' : `✗ Services on the calendar: app "${a.slice(0, 300)}" / prototype "${q.slice(0, 300)}"`); if (!ok) diffs++; }
+      // Saturday 4:00 pm on both, then back to Friday.
+      await app.clock.setFixedTime(new Date('2026-12-05T21:00:00Z')); await goWork('today'); await (await pr.$('[data-act="dayFlip"]')).dispatchEvent('click'); await pr.waitForTimeout(350);
+      await svcCard('Services all year: Today on the Sabbath, Went, Watched online or Missed');
+      await tap('[data-act="svMark"][data-id="svc-2026-12-05-1"][data-v="went"]'); await svcCard('Services all year: Went in one tap, Add the sermon');
+      await tap('[data-act="svSermon"]'); await check('Services all year: the sermon’s form, day, speaker and congregation filled in', { shot: 'sy-sermon' });
+      await goWork('today'); await (await pr.$('[data-act="dayFlip"]')).dispatchEvent('click'); await pr.waitForTimeout(350); }
     await app.clock.setSystemTime(new Date(appNow)); await app.clock.resume();
     await goWork('feast');
     await goWork('titheHistory');

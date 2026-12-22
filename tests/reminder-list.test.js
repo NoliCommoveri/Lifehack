@@ -15,6 +15,7 @@ import { carReminderPushes } from '../public/js/core/car.js';
 import { warrantyPushes } from '../public/js/core/purchases.js';
 import { flPushes } from '../public/js/core/feel.js';
 import { feastYearNow, planPushes, tripDays } from '../public/js/core/feast.js';
+import { svcEvePushes } from '../public/js/core/services.js';
 
 const NY = 'America/New_York', ORIGIN = 'https://lifehack.immotus.app';
 async function phone() {
@@ -43,6 +44,7 @@ function everyKind(today) {
     warranty: warrantyPushes([r('purchase0001', { name: 'Fridge', plans: [{ id: 'p1', ends: soon(35) }] })], today, NY),
     feel: flPushes('20:00', today, NY),
     feast: planPushes(tripDays(y, null, [], []), '19:00', today, NY),
+    services: svcEvePushes({ trips: [], recs: [], usual: [{ from: '2026-01-01', sabbath: '14:00', holy: '', holy2: '', passover: '' }] }, [], '19:00', today, NY),
   };
 }
 

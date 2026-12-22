@@ -338,6 +338,7 @@ function itemsOn(iso) {
   for (const h of holyOnP(iso)) out.push({ time: '', title: h.title, sub: h.sub, kind: 'holy', hid: h.id, iso });
   { const cx = carCx(carIo); for (const x of carDueOn(cx, iso)) out.push({ time: '', title: `${x.rem.what} due`, sub: carById(cx, x.rem.car)?.data.name || 'Car', kind: 'car', carRow: carEvRowHtml(cx, x) }); }
   for (const html of feastRowsOn(feastIo, iso)) out.push({ time: '', title: 'Feast', sub: '', kind: 'car', carRow: html });
+  svcOnDay(feastIo, iso).forEach((v, i) => out.push({ time: '', title: v.name, sub: '', kind: 'svc', carRow: svcCalRows(feastIo, iso)[i], comingRow: (day) => svcCalRows(feastIo, iso, day)[i] }));
   return out.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
 }
 
@@ -442,6 +443,7 @@ S.today = () => {
     ${depositPrompts()}
     ${winterAsk()}
     ${workCard(TODAY)}
+    ${svcTodayHtml({ ...feastIo, today: () => TODAY })}
     ${comingUp()}
     <div class="grid2">
       <button class="icard" data-go="calendar" data-sel="${nextEv.date}">${icon('calendar', 28)}<div class="title">Next up</div><div>${esc(nextTitle)}</div><div class="muted">${esc(dayName(nextEv.date))} · ${esc(nextEv.time ? t12(nextEv.time) : 'All day')}</div></button>
@@ -699,7 +701,10 @@ Object.assign(st, {
     { id: 'pl0', data: { year: 2026, date: '2026-09-28', slot: 'church', at: 'words', place: '', stay: '', friend: '', recipe: '', words: 'Teen beach day', time: '', until: '', who: ['me'], cost: null, where: '', note: '' } },
   ],
   // The Feast's services (0.61.0): 2026's, marked (2027 has no times yet, so the planner asks for them).
+  // Services all year (0.71.0): her usual times since November, and the Sabbaths marked since then.
+  svcUsual: [{ from: '2026-11-01', sabbath: '14:00', holy: '10:00', holy2: '14:30', passover: '19:30', place: { id: 'c-akron-canton-oh', city: 'Akron-Canton', state: 'OH', country: 'US' }, placeText: '' }],
   feastSvcs: [
+    ...[['2026-11-07', 'went', ''], ['2026-11-14', 'online', ''], ['2026-11-21', 'missed', 'sick'], ['2026-12-05', '', '']].map(([date, status, why]) => ({ id: `svc-${date}-1`, data: { date, slot: 1, kind: 'sabbath', time: status ? '14:00' : '', speaker: { id: 'cogwa-21795', title: 'Mr.', first: 'Chad', last: 'Messerly' }, speakerText: '', status, why, whyText: '', note: '', feel: null, off: false, place: null, placeText: '' } })),
     { id: 'svc-2026-09-26-1', data: { date: '2026-09-26', slot: 1, kind: 'feast', time: '', speaker: { id: 'cogwa-21653', title: 'Mr.', first: 'Gary', last: 'Black' }, speakerText: '', status: 'went', why: '', whyText: '', note: '', feel: null, off: false } },
     { id: 'svc-2026-09-26-2', data: { date: '2026-09-26', slot: 2, kind: 'feast', time: '', speaker: { id: 'cogwa-21631', title: 'Mr.', first: 'Justin', last: 'Adkins' }, speakerText: '', status: 'went', why: '', whyText: '', note: '', feel: null, off: false } },
     { id: 'svc-2026-09-27-1', data: { date: '2026-09-27', slot: 1, kind: 'feast', time: '', speaker: null, speakerText: 'Mr. Dan Rivers', status: 'online', why: '', whyText: '', note: 'Watched from the hotel.', feel: null, off: false } },
@@ -724,7 +729,9 @@ const feastIo = {
   // The Feast's services (0.61.0): How I feel, Bible study and COGWA's ministers are the prototype's own.
   services: () => st.feastSvcs, checkIns: () => st.pFeel, saveFeel: (data) => hvIoP.save('feel', null, data), removeFeel: (id) => hvIoP.remove('feel', id),
   studyEntries: () => st.study, mySpeakers: () => st.mySpeakers, saveSpeaker: (id, data) => studyIo.save('speakers', id, data), loadCogwa: async () => ({ CONGS, SPEAKERS }),
-  now: () => '08:30', svcRemind: () => st.svcRemind, setSvcRemind: async (v) => { st.svcRemind = v; },
+  now: () => (TODAY === FRIDAY ? '08:30' : '16:00'), // See Saturday is after services
+  // Services all year (0.71.0).
+  svcUsual: () => st.svcUsual, setSvcUsual: async (v) => { st.svcUsual = v; }, myCongs: () => st.myCongs, name: () => st.name, svcRemind: () => st.svcRemind, setSvcRemind: async (v) => { st.svcRemind = v; },
   titheReady: () => !!st.titheSetup,
   feastCats: (year) => tCats(year),
   titheCash: () => st.cash.filter((e) => e.tithe).map((e) => ({ id: e.id, name: e.name })),
@@ -800,6 +807,12 @@ S.feastTripEdit = () => shell('Leaving and back home', 'sunset', tripEditHtml(fe
 // The Feast's services (0.61.0): the Services tile, a service, the times and Paste the speaker list.
 S.feastSvcs = () => shell(svcsTitle(feastIo), 'sunset', svcsHtml(feastIo), 'feast');
 S.feastSvc = () => shell(svcTitle(feastIo), 'sunset', svcHtml(feastIo), st.fSvc?.back || 'feastSvcs');
+// Services all year (0.71.0): More → Services, her usual times, Add a service, a year and its print.
+S.services = () => shell('Services', 'mic', servicesHtml(feastIo), 'more');
+S.svcUsual = () => shell('Service times', 'mic', svcUsualHtml(feastIo), 'services');
+S.svcAdd = () => shell('Add a service', 'mic', svcAddHtml(feastIo), 'services');
+S.svcYear = () => shell(svcYearTitle(feastIo), 'mic', svcYearHtml(feastIo), 'services');
+S.svcPrint = () => shell('Print services', 'mic', svcPrintHtml(feastIo), st.svPrintBack || 'services');
 S.feastSvcTimes = () => shell('Service times', 'sunset', svcTimesHtml(feastIo), st.fSvcT?.back || 'feastSvcs');
 S.feastSvcPaste = () => shell('Paste the speaker list', 'sunset', svcPasteHtml(feastIo), 'feastSvcs');
 // The journal and the print (0.62.0).
@@ -1005,13 +1018,13 @@ function comingUp() {
   for (let i = 0; i < 7; i++) {
     const iso = addDays(TODAY, i);
     // As the app: bills due and holy days count too (Jen, Dec 1).
-    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'remember', 'anniv', 'car', 'bill', 'holy'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
+    for (const it of itemsOn(iso)) if (['event', 'own', 'bday', 'remember', 'anniv', 'car', 'bill', 'holy', 'svc'].includes(it.kind) && it.status !== 'cancelled') rows.push({ iso, it });
   }
   const label = (iso) => (iso === TODAY ? 'Today' : iso === addDays(TODAY, 1) ? 'Tomorrow' : dayName(iso));
   const count = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} over the next seven days` : 'Nothing over the next seven days';
   const head = `<button class="foldrow" data-act="comingToggle" aria-expanded="${st.comingOpen}"><span><span class="label" style="display:block;margin:0">Coming up</span><strong>${count}</strong></span><span class="chev ${st.comingOpen ? 'up' : ''}">${icon('chevron')}</span></button>`;
   if (!st.comingOpen) return `<section class="card">${head}</section>`;
-  return `<section class="card">${head}${rows.slice(0, 8).map(({ iso, it }) => `<button class="evrow ${it.status || ''}" data-go="calendar" data-sel="${iso}">
+  return `<section class="card">${head}${rows.slice(0, 8).map(({ iso, it }) => it.comingRow ? it.comingRow(label(iso)) : `<button class="evrow ${it.status || ''}" data-go="calendar" data-sel="${iso}">
       <span class="when">${esc(label(iso))}<br>${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(it.title)}<div class="muted small" style="font-weight:400">${esc(it.sub)}</div></span>${it.status === 'done' ? '<span class="pill paid">Done</span>' : ''}<span class="chev">${icon('chevron')}</span></button>`).join('')}
     ${rows.length > 8 ? `<p class="muted small">And ${rows.length - 8} more on the calendar.</p>` : ''}
     <div class="row" style="margin-top:0.6rem"><button class="btn2" data-go="calendar">See the month</button><button class="btn2" data-go="add">Add</button></div></section>`;
@@ -1070,7 +1083,7 @@ function itemHtml(it) {
   }
   if (it.kind === 'work') return workItemHtml(it);
   if (it.kind === 'own') return ownItemHtml(it);
-  if (it.kind === 'car') return it.carRow;
+  if (it.kind === 'car' || it.kind === 'svc') return it.carRow;
   if (it.kind === 'holy') return `<div class="item"><div class="when">Holy day</div><div class="what">${esc(it.title)}</div><div class="muted">${esc(it.sub)}</div>${/-(tabernacles|lgd)$/.test(it.hid) ? `<button class="btn2" style="margin-top:0.4rem" data-act="feastLog" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}" data-back="calendar">+ Log Feast expense</button><button class="btn2" style="margin-top:0.4rem" data-act="fDayOpen" data-y="${esc(it.hid.slice(0, 4))}" data-d="${esc(it.iso)}">Open this day’s plan</button>` : `<button class="btn2" style="margin-top:0.4rem" data-act="texpOpen" data-h="${esc(it.hid)}">+ Second tithe expense</button>`}</div>`;
   // Nothing on the calendar she can't change (Jen, Nov 29): bills, birthdays and desserts too.
   const more = it.ev && !it.rem ? `<button class="link" style="align-self:flex-start;min-height:2.6rem" data-act="expense" data-id="${it.ev.id}">+ Add an expense</button>`
@@ -1119,7 +1132,7 @@ function weekHtml() {
     const under = (it) => (it.kind === 'own' ? 'Repeats' : it.kind === 'event' ? '' : it.sub);
     return `<section class="card ${iso === TODAY ? 'weekday today' : 'weekday'}"><div class="wkhead"><div><strong>${esc(lbl ? lbl + ' · ' + dayName(iso) : dayName(iso))}</strong>
         ${work ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(workLine)}</button>` : ''}</div><button class="btn2 wkadd" data-go="add" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button></div>
-      ${rest.length ? rest.map((it) => `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(what(it))}${under(it) ? `<div class="muted small" style="font-weight:400">${esc(under(it))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+      ${rest.length ? rest.map((it) => it.kind === 'svc' ? it.carRow : `<button class="evrow ${it.status || ''}" data-act="weekOpen" data-d="${iso}"><span class="when">${esc(it.time ? t12(it.time) : 'All day')}</span><span class="what">${esc(what(it))}${under(it) ? `<div class="muted small" style="font-weight:400">${esc(under(it))}</div>` : ''}</span><span class="chev">${icon('chevron')}</span></button>`).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return shell('Calendar', 'calendar', `<main class="screen">${viewToggle()}
     <section class="card"><div class="monthnav"><button class="btn2" data-act="weekNav" data-d="-7" aria-label="Previous week">${icon('back')}</button><h2>${esc(dayName(days[0]).slice(4, 9))} – ${esc(dayName(days[6]).slice(4, 9))}</h2><button class="btn2" data-act="weekNav" data-d="7" aria-label="Next week">${icon('chevron')}</button></div>
@@ -1129,10 +1142,10 @@ function weekHtml() {
 
 // Month dots, coloured by kind. A day shows one dot for each kind it has.
 // Remembering (Jen, Dec 3) is a soft gray dot, and in the key only once someone has passed away.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'anniv', label: 'Anniversary' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }];
-const DOT_OF = { car: 'rem', event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', anniv: 'anniv', remember: 'remember', holy: 'holy' };
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'anniv', label: 'Anniversary' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }, { id: 'svc', label: 'Service' }];
+const DOT_OF = { car: 'rem', event: 'appt', own: 'rem', dessert: 'appt', bill: 'bill', bday: 'bday', anniv: 'anniv', remember: 'remember', holy: 'holy', svc: 'svc' };
 // Anniversary (M2) is in the key once she has one.
-const dotKeyKinds = () => DOT_KINDS.filter((k) => (k.id !== 'remember' || st.birthdays.some((b) => b.died)) && (k.id !== 'anniv' || st.anniversaries.length));
+const dotKeyKinds = () => DOT_KINDS.filter((k) => (k.id !== 'remember' || st.birthdays.some((b) => b.died)) && (k.id !== 'anniv' || st.anniversaries.length) && (k.id !== 'svc' || anySvcs(feastIo)));
 S.calendar = () => {
   if (st.calView === 'week') return weekHtml();
   const [y, m] = st.calMonth.split('-').map(Number);
@@ -3223,6 +3236,7 @@ S.more = () => shell('More', 'grid', `<main class="screen">
       ['tithes', 'tithe', 'Tithes', 't-green'], ['bible', 'book', 'Bible study', 't-purple'], ['desserts', 'cake', 'Desserts for next door', 't-purple'], ['own', 'home', 'Things I Own', 't-green']]
     .map(([to, ic, t, tint]) => `<button class="tile ${tint}" data-go="${to}">${icon(ic, 34)}${t}</button>`).join('')}
     <button class="tile t-purple" data-go="holy">${icon('sunset', 34)}Holy Days<span class="small" style="font-weight:400">${esc(holyTileText(feastIo))}</span></button>
+    <button class="tile t-teal" data-go="services">${icon('mic', 34)}Services<span class="small" style="font-weight:400">${esc(svcMoreText(feastIo))}</span></button>
   </div>
   <button class="tile settingstile" data-go="settings">${icon('gear', 30)}Settings</button>
 </main>`);
@@ -4199,7 +4213,7 @@ S.herPhones = () => shell('Her phones', 'phone', `${st.helperEditing ? `<div cla
   <section class="card"><p class="label">Holy days</p><p class="small" style="margin:0">Lifehack has COGWA's published dates through ${PUBLISHED_THROUGH}. Later years are worked out and marked "estimated". When COGWA publishes ${PUBLISHED_THROUGH + 1}, ask Claude to copy them in.</p></section>
 </main>`, 'settings');
 
-const PARENT = { own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', studyHistory: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', studyQuizzes: 'more', studyQuiz: 'more', studyQuizPast: 'more', studyQuizPick: 'more', studyQuizPrint: 'more', studyQuizPrintout: 'more', studyQuizPaper: 'more', studyQuizPaperOut: 'more', studyQuizEnter: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
+const PARENT = { services: 'more', svcUsual: 'more', svcAdd: 'more', svcYear: 'more', svcPrint: 'more', own: 'more', collGift: 'more', collGL: 'more', medEdit: 'health', healthSetup: 'health', evEdit: 'calendar', addDevice: 'more', invite: 'more', testSheet: 'more', tz: 'more', devices: 'more', car: 'more', carAbout: 'more', carEdit: 'more', carHistory: 'more', carSpent: 'more', carSvc: 'more', carRem: 'more', carRemEdit: 'more', carBills: 'more', payEdit: 'more', atm: 'more', collWish: 'more', collScan: 'more', bday: 'more', bdayEdit: 'more', anniv: 'more', annivEdit: 'more', coll: 'more', collBucket: 'more', collItem: 'more', collPhotos: 'more', collBucketEdit: 'more', collTags: 'more', collPrint: 'more', collImport: 'more', collSnap: 'more', labAdd: 'health', labDoc: 'health', procEdit: 'health', expAdd: 'calendar', spending: 'more', receipt: 'more', bible: 'more', bibleBooks: 'more', bibleBook: 'more', studyList: 'more', studySermons: 'more', studyClasses: 'more', studyPlan: 'more', studyBatch: 'more', studyFi: 'more', studyFiCourse: 'more', studyHistory: 'more', bibleProgress: 'more', studyPrint: 'more', studyBooklet: 'more', studyEdit: 'more', studyPick: 'more', studySpeaker: 'more', studyCong: 'more', studySpeakers: 'more', studyQuizzes: 'more', studyQuiz: 'more', studyQuizPast: 'more', studyQuizPick: 'more', studyQuizPrint: 'more', studyQuizPrintout: 'more', studyQuizPaper: 'more', studyQuizPaperOut: 'more', studyQuizEnter: 'more', food: 'more', gItem: 'more', gStore: 'more', gAddStore: 'more', recipe: 'more', recipeList: 'more', recipeAdd: 'more', contacts: 'more', contact: 'more', contactEdit: 'more', family: 'more', familyEdit: 'more', settings: 'more', reminders: 'more', herPhones: 'more', activity: 'more', work: 'more', timeoff: 'more', ptoSetup: 'more', ptoAdd: 'more', money: 'more', bills: 'more', payoff: 'more', whichCard: 'more', nextPeriod: 'more', balances: 'more', envPage: 'more', envMove: 'more', envCount: 'more', envLine: 'more', ckAdd: 'more', ckPage: 'more', checks: 'more', tithes: 'more', titheExp: 'more', titheHistory: 'more', tithePlan: 'more', feastPlan: 'more', titheAmt: 'more', catEdit: 'more', birthdays: 'more', desserts: 'more', paycheck: 'more', billPay: 'more', billEdit: 'more', cardEdit: 'more', txPick: 'more', paySetup: 'more', reading: 'health', preset: 'more', workBreaks: 'more', workWeek: 'more', workSun: 'more', workPresets: 'more' };
 function render() {
   st.parent = PARENT[st.screen];
   const focusKey = document.activeElement?.dataset?.act;
@@ -4221,6 +4235,7 @@ root.addEventListener('input', (e) => {
   if (studyInput(e, studyIo)) return;
   if (quizInput(e, studyIo)) return;
   if (carInput(e, carIo)) return;
+  if (yearSvcInput(e, feastIo)) return;
   if (feastInput(e, feastIo)) return;
   if (contactViewInput(e, contactIoP)) return;
   if (hvInput(e, hvIoP)) return;
@@ -4293,6 +4308,7 @@ root.addEventListener('click', (e) => {
   if (feastTapNames.includes(d.act)) { feastAct(d.act, d, feastIo); return; }
   if (feastMoneyTapNames.includes(d.act)) { feastMoneyAct(d.act, d, feastIo); return; }
   if (plannerTapNames.includes(d.act)) { plannerAct(d.act, d, feastIo); return; }
+  if (yearSvcTapNames.includes(d.act)) { yearSvcAct(d.act, d, feastIo); return; }
   if (svcTapNames.includes(d.act)) { svcAct(d.act, d, feastIo); return; }
   if (journalTapNames.includes(d.act)) { journalAct(d.act, d, feastIo); return; }
   if (contactViewTaps.includes(d.act)) { contactViewAct(d.act, d, contactIoP); return; }
@@ -5118,4 +5134,4 @@ root.addEventListener('click', (e) => {
   });
 });
 // For tools/side-by-side.cjs: the same sample collection goes into the app.
-globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, feastJournal: st.feastJournal, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays, anniversaries: st.anniversaries, people: st.people } });
+globalThis.protoSample = () => ({ tags: st.cTags, buckets: st.cBuckets, items: st.cItems, list: SAMPLE_IMPORT, books: SAMPLE_BOOKS, products: SAMPLE_PRODUCTS, feast: { trips: st.feastTrips, stays: st.feastStays, places: st.feastPlaces, friends: st.feastFriends, shared: st.feastShared, backs: st.feastBacks, gifts: st.feastGifts, feastPlans: st.feastPlans, feastSvcs: st.feastSvcs, svcUsual: st.svcUsual, feastJournal: st.feastJournal, cash: st.cash, cashMoves: st.cashMoves, titheSetup: st.titheSetup, plans: st.plans, texp: st.texpList, contacts: cRecsP(), families: st.families, birthdays: st.birthdays, anniversaries: st.anniversaries, people: st.people } });
