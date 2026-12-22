@@ -17,9 +17,9 @@
 //   io.birthdays()  [{ data: { date, personId, contactId } }]
 // Shared costs (H2): io.st also has fGiftPay (Paid them back).
 //   io.shared(), io.backs(), io.gifts()   records [{ id, data }]
-//   io.titheReady()       Tithes is started      io.feastCats(year) → [{ id, name }]   the Feast plan's categories
+//   io.titheReady()       Tithes is started      io.feastCats(year) → [{ id, name }]   the Feast budget's categories, then Uncategorized
 //   io.titheCash()        her second tithe envelopes [{ id, name }]
-//   io.addTitheExpense({ date, holyDayId, catId, amount, note, env }) → { id } | { error }   through Tithes' own code
+//   io.addTitheExpense({ date, holyDayId, catId, hd, amount, note, env }) → { id } | { error }   through Tithes' own code
 //   io.titheExpense(id) → { amount, catName } | null     io.removeTitheExpense(id) → an undo function, or null
 //   io.cashIn(envId, { date, amount, note }, id)   a put-in line      io.cashDrop(id) → an undo function, or null
 // The prototype builds this file in (prototype/build.mjs), so names here must not clash.
@@ -28,6 +28,8 @@ import * as famv from '../core/families.js';
 import * as sdF from '../core/study.js';
 import { FL_FACES, FL_SYMPTOMS, flClean, flDaySymptoms } from '../core/feel.js';
 import { newForm } from './studyview.js';
+import { feastBudget, isOffering, offeringDay, offeringId, withDay } from '../core/tithes.js';
+import { expenseCat, offeringHtml, ownPartText, ownSavedText } from './budgetview.js';
 import { formatTime, mdy, shortDate } from '../core/dates.js';
 import { icon } from '../icons.js';
 
@@ -398,7 +400,7 @@ export function sharedEditHtml(io) {
   const tithe = exp ? `<p style="margin:0">Saved as a second tithe expense: ${escF(exp.catName)}, ${escF(usdF(exp.amount))}.</p><p class="muted small" style="margin:0">To change it, delete it in Tithes, then pick Yes here again.</p>`
     : !io.titheReady() ? '<p class="muted small" style="margin:0">Once you start Tithes, you can save it as a second tithe expense here too.</p>'
     : `${d.titheExpense ? '<p class="muted small" style="margin:0">It’s no longer a second tithe expense.</p>' : ''}<div class="chips">${chipF('fsTithe', '', !d.tithe, 'No')}${chipF('fsTithe', '1', d.tithe, 'Yes, add it as a Feast expense')}</div>
-      ${d.tithe ? `<div><span class="label">Which part of the Feast plan?</span><div class="chips">${cats.map((c) => chipF('fsCat', c.id, d.catId === c.id, c.name)).join('')}</div></div>
+      ${d.tithe ? `<div><span class="label">Which part of the Feast budget?</span><div class="chips">${cats.map((c) => chipF('fsCat', c.id, d.catId === c.id, c.name)).join('')}</div></div>${offeringHtml(cats, d.catId, d.hd, 'fsHd')}
         ${envs.length ? `<div><span class="label">Paid with</span><div class="chips">${chipF('fsEnv', '', !d.env, 'Not cash')}${envs.map((e) => chipF('fsEnv', e.id, d.env === e.id, e.name)).join('')}</div></div>` : ''}` : ''}`;
   return `<main class="screen">
     <section class="card stack">
@@ -470,7 +472,7 @@ export function giftPayHtml(io) {
     <section class="card stack"><span class="label">Was this from your second tithe?</span>
       ${!io.titheReady() ? '<p class="muted small" style="margin:0">Once you start Tithes, you can count it as a second tithe expense here too.</p>'
         : `<div class="chips">${chipF('fpTithe', '', !d.tithe, 'No')}${chipF('fpTithe', '1', d.tithe, 'Yes, add it as a Feast expense')}</div>
-      ${d.tithe ? `<div><span class="label">Which part of the Feast plan?</span><div class="chips">${cats.map((c) => chipF('fpCat', c.id, d.catId === c.id, c.name)).join('')}</div></div>
+      ${d.tithe ? `<div><span class="label">Which part of the Feast budget?</span><div class="chips">${cats.map((c) => chipF('fpCat', c.id, d.catId === c.id, c.name)).join('')}</div></div>${offeringHtml(cats, d.catId, d.hd, 'fpHd')}
         ${envs.length ? `<div><span class="label">Paid with</span><div class="chips">${chipF('fpEnv', '', !d.env, 'Not cash')}${envs.map((e) => chipF('fpEnv', e.id, d.env === e.id, e.name)).join('')}</div></div>` : ''}` : ''}`}
       ${msgF(s.fMsg)}</section>
     <button class="btn main" data-act="fgPaySave">Save</button>
@@ -525,8 +527,8 @@ export function feastInput(e, io) {
 export const feastTapNames = ['holyDay', 'feastOpen', 'feastMoney', 'feastPast', 'fBack', 'fSite', 'fSiteSave', 'fSiteClear', 'fStays', 'fStayNew', 'fStayOpen', 'fStayBooked', 'fStayCal', 'fStaySave', 'fStayRemove',
   'fEat', 'fDo', 'fPlaceNew', 'fPlaceOpen', 'fPlaceDay', 'fPlaceWent', 'fPlaceSave', 'fPlaceBack', 'fPlaceRemove', 'fWent', 'fWentSave', 'fWentNo', 'fWentFold', 'fCopyLast',
   'fPlaceCat', 'fStarsThem', 'fStarsUs', 'fAteAdd', 'fAteRemove', 'fItemAdd', 'fItemRemove', 'fItemDay', 'fFilter', 'fFilterClear', 'fSort', 'fGoing', 'fAteFam', 'fFriendFam',
-  'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsSplit', 'fsKids', 'fsTithe', 'fsCat', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
-  'fbNew', 'fbTo', 'fbSave', 'fbCover', 'fbSome', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fpTithe', 'fpCat', 'fpEnv', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
+  'fShared', 'fsNew', 'fsOpen', 'fsMe', 'fsPerson', 'fsSomeone', 'fsWho', 'fsWhoNew', 'fsSplit', 'fsKids', 'fsTithe', 'fsCat', 'fsHd', 'fsEnv', 'fsSave', 'fsRemove', 'fsRemoveDo', 'fsRemoveNo', 'fsFold',
+  'fbNew', 'fbTo', 'fbSave', 'fbCover', 'fbSome', 'fbCoverSome', 'fbUndo', 'fgRepay', 'fgPay', 'fpTithe', 'fpCat', 'fpHd', 'fpEnv', 'fgPaySave', 'fgUnpay', 'fgNew', 'fgOpen', 'fgPerson', 'fgSomeone', 'fgWho', 'fgWhoNew', 'fgSave', 'fgRemove',
   'fFriends', 'fFriendNew', 'fFriendOpen', 'fWho', 'fWhoNew', 'fWhoClear', 'fFriendSite', 'fFriendSave', 'fFriendRemove', 'fAddYear'];
 // The taps that change her information (a helper's phone that's only looking can't).
 export const feastEditTaps = ['fSite', 'fSiteSave', 'fSiteClear', 'fStayNew', 'fStayOpen', 'fStaySave', 'fStayRemove', 'fPlaceNew', 'fPlaceSave', 'fPlaceRemove', 'fWent', 'fWentSave', 'fCopyLast', 'fFriendNew', 'fFriendSave', 'fFriendRemove', 'fWhoNew', 'fAddYear', 'fGoing', 'fFriendFam',
@@ -729,6 +731,7 @@ export async function feastAct(act, d, io) {
         f.catId = (lodging && cats.find((c) => c.id === 'lodging')?.id) || cats[0]?.id || ''; }
       io.render(); return true; }
     case 'fsCat': s.fShared.catId = d.v; io.render(); return true;
+    case 'fsHd': s.fShared.hd = d.v; io.render(); return true;
     case 'fsEnv': s.fShared.env = d.v; io.render(); return true;
     case 'fsSave': {
       const f = s.fShared, r = fc.cleanShared(f, f.year, io.today(), (k) => headsF(io, k, f.year));
@@ -736,7 +739,7 @@ export async function feastAct(act, d, io) {
       const linked = f.titheExpense && io.titheExpense(f.titheExpense);
       let expId = linked ? f.titheExpense : null;
       if (!linked && f.tithe) {
-        const e = await io.addTitheExpense({ date: r.data.paidOn, holyDayId: `${f.year}-tabernacles`, catId: f.catId, amount: String(r.data.amount), note: r.data.what, env: f.env || '', place: f.place || null, plan: f.plan || null });
+        const e = await io.addTitheExpense({ date: r.data.paidOn, holyDayId: `${f.year}-tabernacles`, catId: f.catId, hd: f.hd, amount: String(r.data.amount), note: r.data.what, env: f.env || '', place: f.place || null, plan: f.plan || null });
         if (e.error) return msg(e.error);
         expId = e.id;
       }
@@ -832,6 +835,7 @@ export async function feastAct(act, d, io) {
       s.fMsg = ''; io.go('feastGiftPay'); return true; }
     case 'fpTithe': s.fGiftPay.tithe = !!d.v; io.render(); return true;
     case 'fpCat': s.fGiftPay.catId = d.v; io.render(); return true;
+    case 'fpHd': s.fGiftPay.hd = d.v; io.render(); return true;
     case 'fpEnv': s.fGiftPay.env = d.v; io.render(); return true;
     case 'fgPaySave': {
       const p = s.fGiftPay, r = recOf(io.gifts(), p.id), ok = fc.cleanGiftPaid(p, io.today());
@@ -839,7 +843,7 @@ export async function feastAct(act, d, io) {
       if (ok.error) return msg(ok.error);
       let expId = null;
       if (p.tithe && io.titheReady()) {
-        const e = await io.addTitheExpense({ date: ok.on, holyDayId: `${p.year}-tabernacles`, catId: p.catId, amount: String(p.amount), note: `Paid ${p.name} back: ${p.what}`.slice(0, 80), env: p.env || '' });
+        const e = await io.addTitheExpense({ date: ok.on, holyDayId: `${p.year}-tabernacles`, catId: p.catId, hd: p.hd, amount: String(p.amount), note: `Paid ${p.name} back: ${p.what}`.slice(0, 80), env: p.env || '' });
         if (e.error) return msg(e.error);
         expId = e.id;
       }
@@ -884,20 +888,23 @@ const addDayF = (iso, n = 1) => { const t = new Date(iso + 'T12:00:00Z'); t.setU
 //   io.openAccount(id)  io.openEnvelope(id)  io.openFeastPlan(year)  io.openTithes()
 const moneyTileLine = (io, cx, m) => {
   if (!m.ready) return 'Start Tithes to see it here';
-  const b = fc.feastBars(m.plan.feast, m.counted, cx.year), past = cx.today > cx.f.end;
+  const b = feastBudget(m.plan.feast, m.counted, cx.year), past = cx.today > cx.f.end;
   if (past) return b.planned ? `Spent ${usdF(b.spent)} of ${usdF(b.planned)}` : `Spent ${usdF(b.spent)}`;
   if (fc.feastSeason(cx.year, cx.today)) return `${usdF(Math.round(m.balance))} left${cx.today >= cx.f.start ? ` · day ${fc.dayBudget(m.plan.feast, m.counted, cx.year, cx.today)?.day || fc.feastWhenText(cx.f, cx.today).replace(/^Day (\d+).*/, '$1')}` : ''}`;
   return `Second tithe ${usdF(Math.round(m.balance))} · ${usdF(b.spent)} of ${usdF(b.planned)} spent`;
 };
-const barF = (label, spent, planned, over, pct) => `<div class="stack" style="gap:0.3rem;padding:0.4rem 0"><div class="kv" style="border:0;padding:0"><span>${escF(label)}</span><span class="money">${escF(usdF(spent))} of ${escF(usdF(planned))}</span></div>
-  <div class="progress${over ? ' over' : ''}"><span style="width:${pct.toFixed(1)}%"></span></div>${over ? `<span class="small" style="color:var(--amber)">${escF(usdF(over))} over</span>` : ''}</div>`;
+// The categories with no budget that something was spent in: they count in Uncategorized.
+const noBudgetF = (b) => { const on = b.none.filter((c) => c.spent); return on.length ? `<p class="muted small" style="margin:0 0 0.4rem">No budget: ${escF(on.map((c) => `${c.name} ${usdF(c.spent)}`).join(' · '))}</p>` : ''; };
+// red: past it, with its words somewhere else on the page.
+const barF = (label, spent, planned, over, pct, red = over) => `<div class="stack" style="gap:0.3rem;padding:0.4rem 0"><div class="kv" style="border:0;padding:0"><span>${escF(label)}</span><span class="money">${escF(usdF(spent))} of ${escF(usdF(planned))}</span></div>
+  <div class="progress${red ? ' over' : ''}"><span style="width:${pct.toFixed(1)}%"></span></div>${over ? `<span class="small" style="color:var(--danger)">Over by ${escF(usdF(over))}</span>` : ''}</div>`;
 export const feastMoneyTitle = (io) => `Feast money ${io.st.feastYear || fc.feastYearNow(io.today())}`;
 export function feastMoneyHtml(io) {
   const cx = feastCx(io), f = cx.f, m = io.money(cx.year), s = io.st;
   if (!f) return '<main class="screen"><section class="card"><p style="margin:0">That Feast isn’t on the calendar.</p></section></main>';
-  if (!m.ready) return `<main class="screen"><section class="card stack"><p style="margin:0">Your Feast money shows here once Tithes is started: your second tithe, your Feast plan and what you spend.</p>
+  if (!m.ready) return `<main class="screen"><section class="card stack"><p style="margin:0">Your Feast money shows here once Tithes is started: your second tithe, your Feast budget and what you spend.</p>
     <button class="btn main" data-act="fmTithes">${icon('tithe', 24)} Go to Tithes</button></section></main>`;
-  const now = cx.year === cx.nowYear, b = fc.feastBars(m.plan.feast, m.counted, cx.year), day = fc.dayBudget(m.plan.feast, m.counted, cx.year, cx.today);
+  const now = cx.year === cx.nowYear, b = feastBudget(m.plan.feast, m.counted, cx.year), day = fc.dayBudget(m.plan.feast, m.counted, cx.year, cx.today);
   const h = m.held, cats = io.feastCats(cx.year);
   const second = now ? `<section class="card"><p class="label">Second tithe</p>
       <div class="amount money" style="text-align:left">${escF(usdF(m.balance))}</div>
@@ -905,18 +912,18 @@ export function feastMoneyHtml(io) {
         ...h.cash.map((e) => `<button class="evrow" data-act="fmEnv" data-id="${escF(e.id)}"><span class="what">${escF(e.name)}<div class="muted small" style="font-weight:400">Second tithe cash</div></span><span class="money">${escF(usdF(e.amount))}</span>${chevF()}</button>`)].join('')
       : '<p class="muted small" style="margin:0">About this much, from what’s recorded.</p>'}</section>` : '';
   const ahead = cx.today < f.start && m.have != null ? ` · about ${usdF(Math.round(m.have))} you’ll have by then` : '';
-  const plan = `<section class="card"><p class="label">Feast plan · ${escF(fc.feastDatesText(f))}</p>
+  const plan = `<section class="card"><p class="label">Feast budget · ${escF(fc.feastDatesText(f))}</p>
       ${day ? `<p style="margin:0 0 0.3rem"><strong>Day ${day.day} of ${day.of}</strong> · ${escF(usdF(day.perDay))} a day left for the rest</p>
         <p class="small" style="margin:0 0 0.3rem;${day.over ? 'color:var(--amber)' : ''}">Food and Entertainment today: ${escF(usdF(day.spent))}${day.over ? `, ${escF(usdF(fromCentsF(day.spent - day.perDay)))} past it` : ` · ${escF(usdF(day.left))} left for today`}</p>` : ''}
-      ${b.planned || b.spent ? barF('Whole Feast', b.spent, b.planned, b.over, b.pct) : '<p class="muted" style="margin:0">No Feast plan yet. Tap Change the plan to set how much for lodging, food and the rest.</p>'}
-      ${b.planned ? `<p class="muted small" style="margin:0 0 0.4rem">${escF(usdF(b.left))} left to spend${escF(ahead)}</p>` : ''}
+      ${b.planned || b.spent ? barF('Whole Feast', b.spent, b.planned, 0, b.pct, b.over) : '<p class="muted" style="margin:0">No Feast budget yet. Tap Change the budget to set how much for lodging, food and the rest.</p>'}
+      ${b.over ? `<p class="small" style="margin:0 0 0.4rem;font-weight:700;color:var(--danger)">Over budget by ${escF(usdF(b.over))}</p>` : b.planned ? `<p class="muted small" style="margin:0 0 0.4rem">${Math.round(b.pct)}% used · ${escF(usdF(b.left))} left to spend${escF(ahead)}</p>` : ''}
       ${b.cats.map((c) => barF(c.name, c.spent, c.planned, c.over, c.pct)).join('')}
-      ${cx.canEdit ? `<button class="btn2" data-act="fmPlan" style="margin-top:0.4rem">Change the plan</button>` : ''}</section>`;
+      ${b.uncat.planned || b.uncat.spent ? barF(b.uncat.name, b.uncat.spent, b.uncat.planned, b.uncat.over, b.uncat.pct) + noBudgetF(b) : ''}
+      ${cx.canEdit ? `<button class="btn2" data-act="fmPlan" style="margin-top:0.4rem">Change the budget</button>` : ''}</section>`;
   const owed = cx.owed.total ? `<button class="card evrow" data-act="fShared" style="width:100%"><span class="what"><span class="label" style="display:block;margin:0">Owed to you</span>${escF(usdF(cx.owed.total))} <span class="muted small" style="font-weight:400">(${escF(fc.owedWho(cx.owed))})</span></span>${chevF()}</button>` : '';
   const list = fc.feastExpenses(m.expenses, cx.year), placeName = (id) => { const p = io.places().find((r) => r.id === id); return p ? p.data.name : 'A place (removed)'; };
   const stayName = (id) => io.stays().find((r) => r.id === id)?.data.name || 'Where you stayed (removed)';
-  const catOf = (id) => cats.find((c) => c.id === id)?.name || 'Other';
-  const rows = list.map((r) => { const e = r.data, what = [e.place ? placeName(e.place) : e.stay ? stayName(e.stay) : '', catOf(e.catId), fc.paidText(e, m.accounts, m.envs), e.note].filter(Boolean).join(' · ');
+  const rows = list.map((r) => { const e = r.data, what = [e.place ? placeName(e.place) : e.stay ? stayName(e.stay) : '', expenseCat(cats, e), fc.paidText(e, m.accounts, m.envs), e.note].filter(Boolean).join(' · ');
     return `<div class="stack" style="gap:0.15rem;padding:0.5rem 0;border-top:1px solid var(--line)"><div class="kv" style="border:0;padding:0"><strong>${escF(shortDate(e.date).slice(0, 9))}</strong><span class="money">${escF(usdF(e.amount))}</span></div>
       <span class="muted small">${escF(what)}</span>${cx.canEdit ? `<button class="link" style="min-height:0;padding:0;align-self:flex-start" data-act="fmDelete" data-id="${escF(r.id)}">Delete</button>` : ''}</div>`; }).join('');
   return `<main class="screen">
@@ -928,9 +935,10 @@ export function feastMoneyHtml(io) {
 const fromCentsF = (v) => Math.round(v * 100) / 100;
 
 // ---- Log Feast expense: how much, paid with, what it was for, then save ----
-// io.st.fLog: { year, step, pad, paidKey, kind ('eat' | 'do' | 'stay' | 'none'), place, isNew, newName, newCat, stay, catId, date, note, back }
+// io.st.fLog: { year, step, pad, paidKey, kind ('eat' | 'do' | 'stay' | 'none'), place, isNew, newName, newCat, stay, catId, hd (an Offering's holy day), offer (from a service's Offering button), date, note, back }
 // From the planner (0.60.0): Who paid? first, and nothing to pick for what it was for.
-const logSteps = (x) => (x.plan ? ['who', 'amount', 'paid', 'save'] : x.stay ? ['amount', 'paid', 'save'] : ['amount', 'paid', 'what', 'save']);
+// An Offering from a service (0.70.0) has nothing to pick either.
+const logSteps = (x) => (x.offer ? ['amount', 'paid', 'save'] : x.plan ? ['who', 'amount', 'paid', 'save'] : x.stay ? ['amount', 'paid', 'save'] : ['amount', 'paid', 'what', 'save']);
 const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 export const feastLogTitle = (io) => (io.st.fLog?.stay ? 'Paid for it' : 'Log Feast expense');
 export function feastLogHtml(io) {
@@ -938,7 +946,7 @@ export function feastLogHtml(io) {
   if (!x) return '<main class="screen"></main>';
   const m = io.money(x.year), steps = logSteps(x), n = steps.indexOf(x.step) + 1, amt = Number(x.pad || 0);
   const choices = fc.paidChoices(m.accounts, m.envs), pick = choices.find((c) => c.key === x.paidKey) || null;
-  const head = `<p class="muted" style="margin:0">Step ${n} of ${steps.length}${x.stay ? ` · ${escF(io.stays().find((r) => r.id === x.stay)?.data.name || '')}` : ''}</p>`;
+  const head = `<p class="muted" style="margin:0">Step ${n} of ${steps.length}${x.stay ? ` · ${escF(io.stays().find((r) => r.id === x.stay)?.data.name || '')}` : x.offer ? ` · ${escF(withDay('Offering', x.hd))}` : ''}</p>`;
   const back = n > 1 ? '<button class="btn2" data-act="fmStepBack">Back</button>' : `<button class="btn2" data-act="fmCancel">Cancel</button>`;
   const own = x.paidKey === 'own', over = !own && amt > Math.max(0, m.balance) + 0.004 ? fromCentsF(amt - Math.max(0, m.balance)) : 0;
   const env = x.paidKey?.startsWith('env:') ? m.envs.find((e) => 'env:' + e.id === x.paidKey) : null;
@@ -955,7 +963,7 @@ export function feastLogHtml(io) {
   if (x.step === 'amount') return `<main class="screen">${head}
     <section class="card stack"><p class="label" style="margin:0">How much?</p><div class="amount money" aria-live="polite">${escF(usdF(amt).replace(/^(\$[\d,]+)$/, '$1.00'))}</div>
       <div class="numpad">${PAD_KEYS.map((k) => `<button data-act="fmPad" data-k="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-      ${amt && !own ? (over ? `<p class="note" style="margin:0;color:var(--amber)">This is ${escF(usdF(over))} more than your second tithe left. That ${escF(usdF(over))} is saved as from your own money.</p>` : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${escF(usdF(fromCentsF(m.balance - amt)))}</span></p>`) : ''}</section>
+      ${amt && !own ? (over ? `<p class="note" style="margin:0;color:var(--amber)">${escF(ownPartText(over))}</p>` : `<p class="muted small" style="margin:0">Second tithe left after this: <span class="money">${escF(usdF(fromCentsF(m.balance - amt)))}</span></p>`) : ''}</section>
     <button class="btn main" data-act="fmNext" ${amt > 0 ? '' : 'disabled'}>Next</button>${back}</main>`;
   if (x.step === 'paid') return `<main class="screen">${head}
     <section class="card"><p class="label">Paid with</p>${choices.map((c) => `<button class="evrow" data-act="fmPaid" data-v="${escF(c.key)}" aria-pressed="${c.key === x.paidKey}"><span class="what">${escF(c.label)}<div class="muted small" style="font-weight:400">${escF(c.sub)}</div></span>${c.key === x.paidKey ? '<span class="pill ok">Picked</span>' : chevF()}</button>`).join('')}</section>
@@ -983,11 +991,11 @@ export function feastLogHtml(io) {
       <div class="kv"><span>Paid with</span><span>${escF(pick?.label || '')}</span></div>
       ${forText ? `<div class="kv"><span>For</span><span>${escF(forText)}</span></div>` : ''}
       ${env && amt > env.amount + 0.004 ? `<p class="small" style="margin:0.4rem 0 0;color:var(--amber)">That’s ${escF(usdF(fromCentsF(amt - env.amount)))} more than is in ${escF(env.name)}.</p>` : ''}
-      ${over ? `<p class="small" style="margin:0.4rem 0 0;color:var(--amber)">${escF(usdF(over))} of it is more than your second tithe left, so it’s saved as from your own money.</p>` : ''}</section>
+      ${over ? `<p class="small" style="margin:0.4rem 0 0;color:var(--amber)">${escF(ownPartText(over))}</p>` : ''}</section>
     ${x.isNew ? `<section class="card stack">${fieldF(x.kind === 'do' ? 'What it is' : 'The place', 'newName', x.newName, ` placeholder="${x.kind === 'do' ? 'For example Dino Mini Golf' : 'For example The Crab Shack'}" maxlength="80"`)}
       ${fieldF(x.kind === 'do' ? 'Category (optional)' : 'Cuisine (optional)', 'newCat', x.newCat, ' maxlength="40"')}
       <span class="muted small">It’s added to your ${x.kind === 'do' ? 'Things to do' : 'Places to eat'}.</span></section>` : ''}
-    ${own ? '' : `<section class="card stack"><span class="label" style="margin:0">Category</span><div class="chips">${cats.map((c) => chipF('fmCat', c.id, x.catId === c.id, c.name)).join('')}</div></section>`}
+    ${own && !isOffering(x.catId, cats) ? '' : `<section class="card stack"><span class="label" style="margin:0">Category</span><div class="chips">${cats.map((c) => chipF('fmCat', c.id, x.catId === c.id, c.name)).join('')}</div>${offeringHtml(cats, x.catId, x.hd, 'fmHd')}</section>`}
     <section class="card stack"><label class="stack"><span class="label">Day</span><input class="input" type="date" data-ff="flDate" value="${escF(x.date)}" max="${escF(io.today())}"></label>
       ${fieldF('Note (optional)', 'flNote', x.note, ' maxlength="120" placeholder="For example Dinner with Jen"')}</section>
     ${msgF(x.msg)}
@@ -1034,10 +1042,10 @@ export function feastReportHtml(io) {
 // Planned and spent, paid back by others, from her own money and second tithe left: the Feast
 // report's money, and the last page of the Feast print (0.62.0).
 function moneyCardF(io, cx, m, cls = '') {
-  const b = fc.feastBars(m.plan.feast, m.counted, cx.year);
+  const b = feastBudget(m.plan.feast, m.counted, cx.year);
   const back = fc.backsTotal(io.shared(), io.backs(), cx.year), own = fc.feastExpenses(m.expenses, cx.year).reduce((t, r) => t + (r.data.over || 0), 0);
   return `<section class="card${cls}"><p class="label">Planned and spent</p>
-      ${b.cats.map((c) => `<div class="kv"><span>${escF(c.name)}</span><span class="money">${escF(usdF(c.spent))} of ${escF(usdF(c.planned))}</span></div>`).join('')}
+      ${[...b.cats, ...(b.uncat.planned || b.uncat.spent ? [b.uncat] : [])].map((c) => `<div class="kv"><span>${escF(c.name)}</span><span class="money">${escF(usdF(c.spent))} of ${escF(usdF(c.planned))}</span></div>`).join('')}${noBudgetF(b)}
       <div class="kv total"><span>Feast</span><span class="money">${escF(usdF(b.spent))} of ${escF(usdF(b.planned))}</span></div>
       ${back ? `<div class="kv"><span>Paid back by others</span><span class="money">${escF(usdF(back))}</span></div>` : ''}
       ${own ? `<div class="kv"><span>From my own money</span><span class="money">${escF(usdF(fromCentsF(own)))}</span></div>` : ''}
@@ -1045,7 +1053,7 @@ function moneyCardF(io, cx, m, cls = '') {
 }
 
 // ---- Feast money's taps ----
-export const feastMoneyTapNames = ['fMoney', 'fmBack', 'fmTithes', 'fmAcct', 'fmEnv', 'fmPlan', 'fmDelete', 'fmReport', 'feastLog', 'fmPad', 'fmNext', 'fmStepBack', 'fmCancel', 'fmPaid', 'fmPlace', 'fmNew', 'fmNone', 'fmCat', 'fmSave',
+export const feastMoneyTapNames = ['fMoney', 'fmBack', 'fmTithes', 'fmAcct', 'fmEnv', 'fmPlan', 'fmDelete', 'fmReport', 'feastLog', 'fmPad', 'fmNext', 'fmStepBack', 'fmCancel', 'fmPaid', 'fmPlace', 'fmNew', 'fmNone', 'fmCat', 'fmHd', 'fmSave',
   'fStayPay', 'fStayRemoveBoth', 'fStayRemoveKeep', 'fHowOpen', 'fHowNo', 'fhAgain', 'fhSave', 'fhLater'];
 export const feastMoneyEditTaps = ['fmDelete', 'feastLog', 'fmSave', 'fStayPay', 'fStayRemoveBoth', 'fStayRemoveKeep', 'fHowOpen', 'fHowNo', 'fhSave', 'fhLater'];
 export async function feastMoneyAct(act, d, io) {
@@ -1069,8 +1077,9 @@ export async function feastMoneyAct(act, d, io) {
     case 'feastLog': {
       const y = d.y ? Number(d.y) : year(), f = fc.feastDays(y), m = io.money(y), keys = fc.paidChoices(m.accounts, m.envs).map((c) => c.key);
       if (d.y) s.feastYear = y;
-      const day = d.d || (f && io.today() >= f.start && io.today() <= f.end ? io.today() : io.today());
-      s.fLog = { year: y, step: 'amount', pad: '', paidKey: keys.includes(s.fLastPaid) ? s.fLastPaid : keys[0], kind: 'none', place: null, isNew: false, newName: '', newCat: '', stay: null, catId: '', date: day, note: '', back: d.back || s.screen || 'feastMoney', msg: '' };
+      // From a service (0.70.0): an Offering for that holy day, on its day once it's here.
+      const offer = !!d.hd, day = offer ? (d.d <= io.today() ? d.d : io.today()) : d.d || io.today();
+      s.fLog = { year: y, step: 'amount', pad: '', paidKey: keys.includes(s.fLastPaid) ? s.fLastPaid : keys[0], kind: 'none', place: null, isNew: false, newName: '', newCat: '', stay: null, catId: offer ? offeringId(io.feastCats(y)) : '', hd: d.hd || '', offer, date: day, note: '', back: d.back || s.screen || 'feastMoney', msg: '' };
       io.go('feastLog'); return true;
     }
     case 'fStayPay': {
@@ -1090,11 +1099,12 @@ export async function feastMoneyAct(act, d, io) {
     case 'fmNext': { const st2 = logSteps(x); x.step = st2[st2.indexOf(x.step) + 1] || 'save'; x.msg = ''; io.render(); return true; }
     case 'fmStepBack': { const st2 = logSteps(x), i = st2.indexOf(x.step); x.step = st2[Math.max(0, i - 1)]; x.msg = ''; io.render(); return true; }
     case 'fmCancel': { const b = x?.back || 'feastMoney'; s.fLog = null; io.go(b); return true; }
-    case 'fmPaid': x.paidKey = d.v; x.step = x.stay || x.plan ? 'save' : 'what'; io.render(); return true;
+    case 'fmPaid': x.paidKey = d.v; x.step = x.stay || x.plan || x.offer ? 'save' : 'what'; io.render(); return true;
     case 'fmPlace': { const r = io.places().find((e) => e.id === d.id); if (!r) return true; Object.assign(x, { place: r.id, kind: r.data.kind, isNew: false, catId: fc.catForPick(r.data.kind, io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true; }
     case 'fmNew': Object.assign(x, { place: null, kind: d.v === 'do' ? 'do' : 'eat', isNew: true, catId: fc.catForPick(d.v === 'do' ? 'do' : 'eat', io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true;
     case 'fmNone': Object.assign(x, { place: null, kind: 'none', isNew: false, catId: x.catId || fc.catForPick('none', io.feastCats(x.year), s.lastCat), step: 'save' }); io.render(); return true;
-    case 'fmCat': x.catId = d.v; io.render(); return true;
+    case 'fmCat': x.catId = d.v; x.msg = ''; io.render(); return true;
+    case 'fmHd': x.hd = d.v; x.msg = ''; io.render(); return true;
     case 'fmSave': {
       const err = (t) => { x.msg = t; io.render(); return true; };
       if (!(Number(x.pad) > 0)) return err('Type how much it was first.');
@@ -1106,15 +1116,15 @@ export async function feastMoneyAct(act, d, io) {
         placeId = made = await io.save('feast_places', null, r.data);
       }
       const pf = fc.paidFields(x.paidKey);
-      const res = await io.addTitheExpense({ date: x.date, holyDayId: fc.feastHolyId(x.year), catId: x.catId, amount: x.pad, note: x.note, env: pf.env, place: placeId || null, stay: x.stay || null, paid: pf.paid, acct: pf.acct, plan: x.plan || null });
+      const res = await io.addTitheExpense({ date: x.date, holyDayId: fc.feastHolyId(x.year), catId: x.catId, hd: x.hd, amount: x.pad, note: x.note, env: pf.env, place: placeId || null, stay: x.stay || null, paid: pf.paid, acct: pf.acct, plan: x.plan || null });
       if (res.error) { if (made) await io.remove('feast_places', made); return err(res.error); }
-      s.fLastPaid = x.paidKey; if (x.catId && pf.paid !== 'own') s.lastCat = x.catId;
-      const m = io.money(x.year), cat = io.feastCats(x.year).find((c) => c.id === x.catId)?.name, place = placeId ? io.places().find((r) => r.id === placeId) : null;
+      s.fLastPaid = x.paidKey; if (x.catId && pf.paid !== 'own' && !isOffering(x.catId, io.feastCats(x.year))) s.lastCat = x.catId;
+      const m = io.money(x.year), cat = x.catId ? expenseCat(io.feastCats(x.year), { catId: x.catId, hd: isOffering(x.catId, io.feastCats(x.year)) ? x.hd : '' }) : '', place = placeId ? io.places().find((r) => r.id === placeId) : null;
       const stay = x.stay ? io.stays().find((r) => r.id === x.stay) : null, paidName = fc.paidChoices(m.accounts, m.envs).find((c) => c.key === x.paidKey)?.label;
       const rec = m.expenses.find((r) => r.id === res.id)?.data;
       const where = place ? ` at ${place.data.name}` : stay ? ` at ${stay.data.name}` : '';
-      const text = pf.paid === 'own' ? `Saved ${usdF(Number(x.pad))}${where} from your own money.`
-        : `Saved ${usdF(Number(x.pad))}${cat ? ' for ' + cat : ''}${where}${pf.paid === 'env' || pf.paid === 'acct' ? ' from ' + paidName : ''}.${rec?.over ? ` ${usdF(rec.over)} is from your own money.` : ` Second tithe left: ${usdF(m.balance)}.`}`;
+      const text = pf.paid !== 'own' && rec?.over ? ownSavedText(rec.over) : pf.paid === 'own' ? `Saved ${usdF(Number(x.pad))}${where} from your own money.`
+        : `Saved ${usdF(Number(x.pad))}${cat ? ' for ' + cat : ''}${where}${pf.paid === 'env' || pf.paid === 'acct' ? ' from ' + paidName : ''}. Second tithe left: ${usdF(m.balance)}.`;
       const back = x.back; s.fLog = null;
       io.undo(text, async () => { const u = await io.removeTitheExpense(res.id); if (made) await io.remove('feast_places', made); io.render(); return u; });
       if (place) {
@@ -1622,6 +1632,7 @@ export function svcHtml(io) {
       : '<p class="muted small" style="margin:0">Once it starts: Went, Watched online or Missed.</p>'}
       ${noteF(x.note)}
       ${msgF(s.fMsg)}</section>
+    ${offeringDay(x.date) && io.canEdit() && fc.canLogFeast(Number(x.date.slice(0, 4)), today) ? `<button class="btn2" data-act="feastLog" data-y="${x.date.slice(0, 4)}" data-d="${escF(x.date)}" data-hd="${offeringDay(x.date)}" data-back="feastSvc">${icon('tithe', 20)} Offering</button>` : ''}
     <button class="btn main" data-act="svSave">Save</button>
     <button class="btn2" data-act="svCancel">Cancel</button>
     ${x.own || x.base ? '<button class="btn2" data-act="svOff">No service this day</button>' : ''}</main>`;

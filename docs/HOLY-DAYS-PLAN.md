@@ -1,5 +1,7 @@
 # Holy Days: the Feast trip (plan, Nov 30)
 
+**Dec 22 (Jen): Find places with AI and H3 won't be built. Feast Planner's catalog replaces both (its `docs/plan/17-lifehack-build-list.md`, part 2). Their sections below are kept only for reference.**
+
 Jen's asks (Nov 30), planned here. **H1 built Dec 2 (version 0.49.0). More for places to eat and things to do built Dec 2 (version 0.50.0, see "Places to eat and things to do, more"). H2 built Dec 2 (version 0.51.0, see "H2 as built"). Find places with AI planned Dec 2 (see that section), to be version 0.63.0 (after the Feast daily planner, `FEAST-PLANNER-PLAN.md`, Jen, Dec 3), after Feast money (built Dec 3, 0.59.0, `TITHES-OVERVIEW-PLAN.md`). H3 not built yet. Families and relationships (`FAMILIES-PLAN.md`) and Sabbath and Feast services (`SERVICES-PLAN.md`) planned Dec 2; families F1 built Dec 2 (version 0.52.0), so shared costs split by family or by people.** Phase 13 in the roadmap (`PROPOSED-FIXES.md`, Fix 14), after Car and big purchases (`CAR-AND-PURCHASES-PLAN.md`; Jen moved that ahead, Nov 30). Each session goes into the prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" date can be set to an earlier day, everything can be changed or removed, and tithes are never policed (Jen, Nov 30: Lifehack records what she did; it never decides what she owes).
 
 Feast **money** stays where it is, in Tithes (the Feast plan, second tithe expenses, Second tithe left at the Feast). This plan adds everything else about the trip.
@@ -105,8 +107,8 @@ Encrypted and synced, one record per item so two phones never clash: `feastTrip`
 | --- | --- | --- |
 | **H1** (built, 0.49.0) | Open **Holy Days** on More, see this year's holy days, and plan her Feast trip: a typed site, where she's staying (and on her calendar if she likes), places to eat and things to do with **We went**, and friends going. See past years. | Links with Tithes' Feast plan |
 | **H2** (built Dec 2, 0.51.0) | Keep shared costs: what Jen and her sister owe her, **Paid me back** with the second-tithe choice, and what they paid for her. | Uses the second tithe expense and cash envelope from Tithes |
-| **Find places with AI** (Jen, Dec 2; planned, see that section) | Type what they're after ("restaurants with painkillers") and get places near her Feast site with most things filled in, clean food only. | The Worker's first Haiku web search for the Feast; H3 reuses it |
-| **H3** | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0013`, the Worker's Haiku check, `/ops` line |
+| **Find places with AI** (replaced by Feast Planner's catalog, Dec 22) | Type what they're after ("restaurants with painkillers") and get places near her Feast site with most things filled in, clean food only. | The Worker's first Haiku web search for the Feast; H3 reuses it |
+| **H3** (replaced by Feast Planner's catalog, Dec 22) | Pick her Feast site from COGWA's list for the year, found by itself once COGWA posts it. | Migration `0013`, the Worker's Haiku check, `/ops` line |
 
 Nothing for Jen to do but merge each pull request: the migration applies itself, and the AI secret is already there for groceries.
 
@@ -126,7 +128,7 @@ Jen's asks (Dec 2): "Cuisine or category (like breakfast or Thai or outdoors), e
 - **Records:** `feast_places` gains `cat`, `costAdult`, `costKid`, `items` `[{ name, days }]`, `starsThem` (to the tenth, as review sites show it), `starsUs` (whole stars) and `ate` `[{ who, what }]` (only once they went; never on things to do). Older places read as empty. No Worker change, no migration.
 - Checked side by side with the prototype: 176 checks, no differences.
 
-## Find places with AI (planned Dec 2, version 0.63.0)
+## Find places with AI (planned Dec 2; replaced by Feast Planner's catalog, Dec 22)
 
 Jen (Dec 2): "I def want to bring an AI search in where we can list the things we want to do and eat. Like hit a button searching for 'restaurants with painkillers' and get most of that stuff filled in." And: "We also don't eat pork or shellfish. So when we do the search it needs to be looking for available clean food options, like turkey or beef bacon on breakfast foods."
 

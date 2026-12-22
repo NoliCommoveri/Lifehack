@@ -596,6 +596,15 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('feast'); await tap('[data-act="fStays"]'); await check('Feast money: Where you’re staying, Paid $400 of $1,400 and Paid for it', { shot: 'fm-stays' });
     await tap('[data-act="fStayPay"][data-id="fs2"]'); await check('Feast money: Paid for it, $1,000 still to pay', { shot: 'fm-staypay' });
     await tap('[data-act="fmCancel"]'); await tap('[data-act="fStayOpen"][data-id="fs2"]'); await tap('[data-act="fStayRemove"]'); await check('Feast money: removing the hotel asks about its deposit', { shot: 'fm-stayremove' });
+    // ---- The Feast budget and Offering (0.70.0, Jen, Dec 22) ----
+    await goWork('feastPlan'); await check('Feast budget: the slider and each category', { shot: 'fb-page' });
+    await tap('[data-act="tNoBudget"]'); await check('Feast budget: No budget open, Offering and Donate', { shot: 'fb-none' });
+    await tap('[data-act="tCatOpen"][data-c="food"]'); await check('Feast budget: Food by dollar amount', { shot: 'fb-cat' });
+    await tap('[data-act="tCatBy"][data-v="pct"]'); await check('Feast budget: Food by percentage', { shot: 'fb-cat-pct' });
+    await goWork('feastPlan'); await tap('[data-act="tNoBudget"]');
+    await goWork('feastMoney'); await tap('[data-act="feastLog"]'); for (const k of ['9', '0', '0', '0']) await tap(`[data-act="fmPad"][data-k="${k}"]`); await check('Log Feast expense: more than her second tithe', { shot: 'fb-over' });
+    await tap('[data-act="fmNext"]'); await tap('[data-act="fmPaid"][data-v="card"]'); await tap('[data-act="fmNone"]'); await tap('[data-act="fmCat"][data-v="offering"]'); await check('Log Feast expense: Offering for', { shot: 'fb-offering' });
+    await tap('[data-act="fmSave"]'); await check('Log Feast expense: Offering asks which holy day'); await goWork('feast');
     await goWork('feastMoney'); await tap('[data-act="fmReport"]'); await check('Feast money: the Feast report', { shot: 'fm-report' });
     await goWork('feast');
     // ---- The daily planner (0.60.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P1) ----

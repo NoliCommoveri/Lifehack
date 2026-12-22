@@ -29,6 +29,7 @@ import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
 import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText, giftRowsNow as collGiftRows, whoListNow as collWhoList } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
+import { budgetPicked, budgetTyped } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
 import { section as people } from './screens/people.js';
 import * as ppl from './core/people.js';
@@ -167,6 +168,7 @@ root.addEventListener('input', (e) => {
   if (peopleTyped(e)) return; // People: Find someone, and a person's form
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
+  if (budgetTyped(e)) return; // Tithes: the Feast budget's sliders and boxes
   if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due
@@ -270,6 +272,7 @@ root.addEventListener('keydown', (e) => {
 });
 // Time pickers (selects) report through 'change'.
 root.addEventListener('change', async (e) => {
+  if (budgetPicked(e)) return;
   const id = e.target.id;
   if (st.draft && (id === 'evdate' || id === 'evtime' || id === 'evremind')) {
     if (id === 'evdate') st.draft.date = e.target.value;
