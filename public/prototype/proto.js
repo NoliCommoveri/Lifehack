@@ -1455,7 +1455,7 @@ function spendP(v) {
   const bills = v.rows.filter((r) => r.state !== 'paid' && !billHint(r.b)).map((r) => ({ name: r.b.name, amount: r.b.amt, date: shortDate(r.b.due).slice(0, 9) }));
   for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && !x.tx && x.paid >= addDays(TODAY, -5))) {
     const own = b.card ? cardBank(b) : null, days = daysBetween(b.paid, TODAY);
-    const seen = (own && own.tx.some((x) => x[1] > 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && nameMatchP(b.stmt, x[2]))));
+    const seen = (own && own.tx.some((x) => x[1] < 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && nameMatchP(b.stmt, x[2]))));
     if (!seen) bills.push({ name: b.name, amount: b.amt, online: true, ref: { id: b.id } });
   }
   const last = Object.values(st.titheMoves).filter((m) => m.from).sort((x, y) => y.on.localeCompare(x.on))[0];
@@ -1809,7 +1809,7 @@ const BANK_TIME = '7:02 am';
 const BANKS = [
   { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
   // stale: SimpleFIN hasn't sent new numbers for 4 days; Chime is OK there, so no Reconnect (Jen, Dec 4).
-  { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
+  { id: 'ch', name: 'Chime', kind: 'bank', bal: 545.08, posted: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
   { id: 'rs', name: 'Regions savings', kind: 'bank', bal: 0, tx: [] },
@@ -1817,7 +1817,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, -35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   // retry: SimpleFIN couldn't read it this time; it clears by itself, so no Reconnect (Jen, Dec 4).
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, retry: true, tx: [[1, 18.22, 'Walgreens']] },
   // signIn: SimpleFIN's own words when a bank wants her to sign in again; only these say Reconnect.
