@@ -12,6 +12,7 @@ import { BAD_INVITE, openHelpAsk, showJoinWait } from './setup.js';
 import { flushProblems, forgetActivity, loadHerPhones, logActivity, logProblem, noteHeld, uploadReminders } from './settings.js';
 import { sendFilesNow } from './files.js';
 import { openPlanDay } from './feast.js';
+import { openSvcDay } from './services.js';
 import { tidyPeople } from './records.js';
 import { startInstall, needsUpdate, getUpdate, forceUpdate } from './install.js';
 import { router } from './ui.js';
@@ -26,8 +27,9 @@ export async function start() {
   // A helper's request link (Jen, Dec 2) opens here as …/#help=CODE.FINGERPRINT. Shown once
   // she's in, or straight away if Lifehack is already open.
   takeHelpLink();
-  addEventListener('hashchange', () => { if (takeHelpLink() && st.key) { const l = helpLink; helpLink = null; openHelpAsk(l); } if (takePlanLink() && st.key) { const d = planLink; planLink = null; openPlanDay(d); } });
-  // A night-before reminder (0.61.0) opens here as …/#plan=2027-10-18: that day on the Feast planner, once she's in.
+  addEventListener('hashchange', () => { if (takeHelpLink() && st.key) { const l = helpLink; helpLink = null; openHelpAsk(l); } if (takePlanLink() && st.key) { openDayLink(); } });
+  // A night-before reminder opens here as …/#plan=2027-10-18 (0.61.0: that day on the Feast planner) or
+  // …/#svc=2027-01-09 (0.71.0: that day's service), once she's in.
   takePlanLink();
   st.homeTz = await store.getMeta('homeTz');
   if (await store.getMeta('setupDone')) {
@@ -55,12 +57,13 @@ export async function start() {
 }
 let helpLink = null, planLink = null;
 function takePlanLink() {
-  const m = /plan=(\d{4}-\d{2}-\d{2})/.exec(location.hash || '');
+  const m = /(plan|svc)=(\d{4}-\d{2}-\d{2})/.exec(location.hash || '');
   if (!m) return false;
   history.replaceState(history.state, '', location.pathname);
-  planLink = m[1];
+  planLink = { kind: m[1], day: m[2] };
   return true;
 }
+function openDayLink() { const l = planLink; planLink = null; if (l.kind === 'svc') openSvcDay(l.day); else openPlanDay(l.day); }
 function takeHelpLink() {
   const l = account.helpFromLink(location.hash);
   if (!l) return false;
@@ -95,7 +98,7 @@ export async function afterUnlock(key) {
     set({ key, settings, screen: left === 'pay' || left === 'tz' ? left : 'today', firstRun: !!left, payDraft: null, pin: '', msg: '' });
   }
   if (helpLink) { const l = helpLink; helpLink = null; openHelpAsk(l); }
-  else if (planLink && !sheet && !st.helper) { const d = planLink; planLink = null; openPlanDay(d); }
+  else if (planLink && !sheet && !st.helper) openDayLink();
   // Check your recovery sheet once (Jen, Dec 1): Today asks until any of her phones has.
   if (!st.helper) account.sheetNeedsCheck(key).then((v) => { if (v && !st.sheetCheck) { st.sheetCheck = true; if (st.screen === 'today') render(); } }).catch(() => {});
   // Photos of something deleted while an Undo showed, if the phone closed before it went.

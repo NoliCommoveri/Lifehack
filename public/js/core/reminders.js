@@ -6,6 +6,15 @@ import { addDays, localToUtc, formatTime } from './dates.js';
 
 const WORD = { appointment: 'Appointment', event: 'Event', item: 'Reminder' };
 
+// Every kind of reminder as the one list her phone sends: soonest first, at most 300. The server
+// refuses the whole list if any reminder is more than 40 days out, so one that far ahead is left
+// out here; it joins the list as its day gets closer (0.70.2).
+const REMIND_AHEAD = 32 * 86400000; // each kind looks 30 or 31 days ahead
+export const reminderList = (all, now = Date.now()) => all.filter((r) => r.at <= now + REMIND_AHEAD).sort((a, b) => a.at - b.at).slice(0, 300);
+// Is a list that wasn't sent worth the problem log? Not with no signal, during an update of the
+// server, or on a phone about to update itself.
+export const reminderProblem = (e) => !['offline', 'maintenance', 'update_needed'].includes(e?.code);
+
 export function buildReminders(events, today, timeZone, now = Date.now(), days = 30) {
   const out = [];
   for (const o of expand(events, today, addDays(today, days))) {

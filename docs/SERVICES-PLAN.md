@@ -48,6 +48,71 @@ Jen's asks (Dec 2): "If Feast, have a tile/page for services too. Actually for S
 3. **Watched online:** doesn't count as went; it's its own choice.
 4. **Reminders:** yes, a reminder the night before.
 
-## Still open
+## S1 build plan (Dec 22, version 0.71.0)
 
-5. **Order:** where does this go: after families and Find places with AI (planned), or sooner?
+**Built Dec 22 (version 0.71.0).** As planned, with these details:
+- The screens are `screens/svcview.js` (shared with the prototype) and `screens/services.js` (the app's wiring). A service's own page and marks are still `feastview.js`'s.
+- **Add an earlier service** is called **Add a service**: the last three Saturdays as one tap, or any Sabbath or holy day by date. It can add a second service to a day too.
+- `kind` is also `passover`. A service not marked yet follows a change to the usual time or place; a marked one keeps its own.
+- Today's card says "Services today" and "Tomorrow", and shows the Feast's services too.
+- The side-by-side steps are written, not run yet: Jen asks for that check.
+
+Order (question 5): S1 is next (README, "Still to come").
+
+### Step 0: fix the reminder list first (found Dec 22, live since 0.61.0; built Dec 22 as its own update, 0.70.2)
+
+The Worker refuses the whole reminder list if any one is more than 40 days out (`remindersReplace`, `bad_reminder`). The Feast's night-before reminders (`planPushes`) have no 30-day limit, unlike every other kind, and they exist even with no trip saved. So since 0.61.0 every upload has failed, and `remindersChanged` hides the error: new, moved and cancelled items never reach the queue. Confirmed by sending the app's own list to the Worker's code: an appointment alone is accepted (200), the same one with the Feast's is refused (400).
+
+- `planPushes` gets the same `days = 30` limit as the others.
+- `uploadReminders` drops anything past 30 days, so one kind can't break the rest again, and logs a refused upload as a problem (`logProblem`).
+- A test sends the full list of every kind to the Worker's own check, in December and in October.
+- Until it ships: Settings → Reminders → The night before a Feast day → **Turn it off** on her phone makes the list go through.
+
+### What S2 already gives us
+
+The `services` records and ids, Went / Watched online / Missed and Why, sick tied to How I feel, the speaker box, the counts, and the service form. S1 adds the days, the usual times, the congregation, and the places they show.
+
+### The days (`core/services.js`, new; plain rules, tested first)
+
+- `servicesOnDay(iso)` is the one answer to "what services are on this day", for Today, the calendar, the Services page and the reminder:
+  - **A Feast day:** the Feast's own times (S2), never the usual ones. No times typed yet means none.
+  - **A holy day:** the usual holy day time, and the second one if she has one. A holy day on a Saturday (Trumpets, 10/02/2027) is that holy day, not also a Sabbath.
+  - **Passover:** one service, on the evening before its date (04/20/2027 for Passover 04/21), with its own time.
+  - **Any other Saturday:** the usual Sabbath time.
+- **Usual times** (`svcUsual` in her settings): a list of `{ from, sabbath, holy, holy2, passover, place }`. Changing them adds a line from that day on, so past services keep the time they had.
+- Services begin the day she first sets the times. Nothing before that shows as unmarked; **Add an earlier service** covers one she wants to keep.
+- Records gain `place` (Bible study's congregation reference) and `placeText`; `kind` is `sabbath`, `holy` or `feast`. A marked service keeps its own time and place. No Worker change, no migration.
+
+### The screens (prototype first, then the app, same pull request)
+
+1. **More → Services** (tile: "Sat 2:00 pm · Mr. Smith", or "Add the service times"). Top: the usual times and congregation, with **Change**. Then the next 8 services with speakers, then **This year**: Went, Watched online, Missed (with why), Not marked, each opening its list. **Print this year**.
+2. **Usual times:** Sabbath time, holy day time, second holy day service (optional), Passover time (optional), congregation (Bible study's box).
+3. **A service:** S2's form with **Where** added. The speaker box lists that congregation's speakers first. "Sick that day (from How I feel)" shows when it applies.
+4. **Today:** the day before, "Tomorrow: Sabbath service · 2:00 pm · Mr. Smith". On the day, the service, with **Went**, **Watched online** and **Missed** from its start. It sits under Happy Sabbath on Saturdays. Before times are set, nothing shows on Today.
+5. **Calendar:** a row on its day with its mark afterwards, a **Service** dot in the month, and in Coming up. The Feast's services show here too.
+6. **Add the sermon to Bible study** after Went or Watched online, with the day, speaker and congregation filled in.
+7. **Settings → Reminders:** "The night before a Feast day" becomes **The night before a service or Feast day**, with the same time and **Turn it off**.
+
+### The reminder
+
+"A service is tomorrow", at her time (7:00 pm), for the next 30 days, tag `svc-20270109`. Not sent on an evening that already has "Your plan for tomorrow". Tapping it opens that day's service (`/#svc=2027-01-09`: `sw.js`, `session.js`, and `app.js`'s Back check beside `#plan=`). Changing a time, a day or **No service this day** sends the list again.
+
+### Watch for
+
+- `cleanFeastSvc`, `svcFind`, `svcForm`'s way back and the note box all assume the Feast; each needs the general day. S2's tests must pass unchanged.
+- The prototype build puts every file in one scope and drops `export { … }` lines, so S2's rules stay in `core/feast.js` and `core/services.js` imports them.
+- The same record opens from the Feast page, the planner, Today, the calendar and Services; Back returns to where she came from.
+- Everything works on a helper's phone too (CLAUDE.md 1b). The phone reminder itself goes to her phones, as all her reminders do today.
+
+### Checks
+
+Tests: each kind of day in 2026 to 2028, a holy day on a Saturday, Passover's evening, a changed usual time leaving the past alone, a Feast Sabbath counted once, two phones marking one service, and the reminder list. Prototype sample: a speaker for Sat 12/05 and a few marked Sabbaths, so **See Saturday** shows the day. Side-by-side steps are written now and run when Jen asks for the pull request.
+
+### Not in S1
+
+Pasting the congregation's speaker schedule (S2's paste is for the Feast's list), and anything from Feast Planner's catalog.
+
+## Jen's answers (Dec 22)
+
+6. **Fridays in winter:** the reminder stays at 7:00 pm all year, Fridays too.
+7. **One merge:** the reminder fix (0.70.2) and S1 go in the same pull request.

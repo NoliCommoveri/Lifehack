@@ -9,6 +9,7 @@ import { hrs } from '../core/pto.js';
 import { workDays, daysText, dayBlocks, barPosition, weekStart, winterCheck } from '../core/work.js';
 import { esc, st, today } from './ui.js';
 import { herSummaryHtml } from './settings.js';
+import { svcToday } from './services.js';
 import { holyEveQuestion, newTitheYearHtml, titheCardHtml } from './tithes.js';
 import { askHtml, comingUpHtml, nextUpHtml } from './calendar.js';
 import { billsCardHtml, depositPromptsHtml } from './money.js';
@@ -43,6 +44,7 @@ export function todayHtml() {
     ${depositPromptsHtml()}
     ${holyEveQuestion()}
     ${workCardHtml(iso)}
+    ${svcToday()}
     ${comingUpHtml(iso)}
     <div class="grid2">
       ${nextUpHtml(iso)}

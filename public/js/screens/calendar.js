@@ -19,6 +19,7 @@ import { holyEvRow, holyOn } from './tithes.js';
 import { anyAnniv, anyPassed, bdayEvRow, bdaysOn, eventExpensesHtml } from './records.js';
 import { carApptDone, carCountOn, carForLine, carLinkAsk, carLinkFor, carRowsOn } from './car.js';
 import { feastCount, feastRows } from './feast.js';
+import { svcAny, svcCount, svcRows } from './services.js';
 import * as expenses from '../core/expenses.js';
 import { fileBtn } from './files.js';
 import { holidayOn, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
@@ -137,7 +138,7 @@ export function nextUpHtml(iso) {
 export function comingUpHtml(iso) {
   const bills = billsOn(iso, addDays(iso, 6));
   const holy = [];
-  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) { for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' }); for (const b of bdaysOn(d)) holy.push({ bday: b, date: d, time: '' }); for (const html of carRowsOn(d, true)) holy.push({ car: html, date: d, time: '' }); for (const html of feastRows(d, true)) holy.push({ car: html, date: d, time: '' }); }
+  for (let d = iso; d <= addDays(iso, 6); d = addDays(d, 1)) { for (const h of holyOn(d)) holy.push({ holy: h, date: d, time: '' }); for (const b of bdaysOn(d)) holy.push({ bday: b, date: d, time: '' }); for (const html of carRowsOn(d, true)) holy.push({ car: html, date: d, time: '' }); for (const html of [...feastRows(d, true), ...svcRows(d, true)]) holy.push({ car: html, date: d, time: '' }); }
   const all = [...holy, ...expand(st.events, iso, addDays(iso, 6)).filter((o) => o.status !== 'cancelled'),
     ...Object.entries(bills).flatMap(([date, ps]) => ps.map((p) => ({ bill: p, date, time: '' })))]
     .sort((a, b) => a.date.localeCompare(b.date) || ((a.holy || a.bill || a.bday || a.car) ? -1 : 0) || ((b.holy || b.bill || b.bday || b.car) ? 1 : 0));
@@ -166,7 +167,7 @@ function weekHtml() {
       <div class="wkhead"><div><strong>${esc(dayLabel(iso) === shortDay(iso) ? shortDay(iso) : dayLabel(iso) + ' · ' + shortDay(iso))}</strong>
         ${workLine ? `<button class="link muted small" style="min-height:0;padding:0;text-align:left" data-act="weekWork" data-d="${iso}">${esc(workLine)}</button>` : ''}</div>
         ${!canEdit() ? '' : `<button class="btn2 wkadd" data-act="calDayAdd" data-d="${iso}" aria-label="Add on ${esc(longDate(iso))}">${icon('plus', 22)}</button>`}</div>
-      ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length || carCountOn(iso) || feastCount(iso) ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + carRowsOn(iso).join('') + feastRows(iso).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
+      ${list.length || bills[iso] || holyOn(iso).length || bdaysOn(iso).length || carCountOn(iso) || feastCount(iso) || svcCount(iso) ? holyOn(iso).map((h) => holyEvRow(iso, h)).join('') + bdaysOn(iso).map((x) => bdayEvRow(iso, x)).join('') + carRowsOn(iso).join('') + feastRows(iso).join('') + svcRows(iso).join('') + (bills[iso] || []).map((p) => billEvRow(iso, p)).join('') + list.map((o) => evRow(o)).join('') : '<p class="muted small" style="margin:0.3rem 0 0">Nothing</p>'}</section>`;
   }).join('');
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calWeek" data-n="-1" aria-label="Previous week">${icon('back')}</button><h2>${esc(mdyShort(days[0]))} – ${esc(mdyShort(days[6]))}</h2><button class="btn2" data-act="calWeek" data-n="1" aria-label="Next week">${icon('chevron')}</button></div>
@@ -178,7 +179,7 @@ export const mdyShort = (iso) => shortDay(iso).slice(4, 9);
 // The month's dots, coloured by kind, with a key under the month.
 // Remembering (Jen, Dec 3) is a soft gray dot, and in the key only once someone has passed away;
 // Anniversary (M2) is in the key once she has one.
-const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'anniv', label: 'Anniversary' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }];
+const DOT_KINDS = [{ id: 'appt', label: 'Appointment' }, { id: 'rem', label: 'Reminder' }, { id: 'bill', label: 'Bill' }, { id: 'bday', label: 'Birthday' }, { id: 'anniv', label: 'Anniversary' }, { id: 'remember', label: 'Remembering' }, { id: 'holy', label: 'Holy day' }, { id: 'svc', label: 'Service' }];
 export function calendarHtml() {
   if (st.calView === 'week') return weekHtml();
   const t = today(), m = st.calMonth || t.slice(0, 7), sel = st.calDay || t;
@@ -189,7 +190,7 @@ export function calendarHtml() {
   const add = (iso, k, n = 1) => { count[iso] = (count[iso] || 0) + n; (kinds[iso] ||= new Set()).add(k); };
   for (const o of expand(st.events, first, last)) if (o.status !== 'cancelled') add(o.date, atHome(o.ev) ? 'rem' : 'appt');
   for (const [iso, ps] of Object.entries(billsOn(first, last))) add(iso, 'bill', ps.length);
-  for (let d = first; d <= last; d = addDays(d, 1)) { for (const b of bdaysOn(d)) add(d, b.kind === 'bday' ? 'bday' : b.kind); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (feastCount(d)) add(d, 'rem', feastCount(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
+  for (let d = first; d <= last; d = addDays(d, 1)) { for (const b of bdaysOn(d)) add(d, b.kind === 'bday' ? 'bday' : b.kind); if (carCountOn(d)) add(d, 'rem', carCountOn(d)); if (feastCount(d)) add(d, 'rem', feastCount(d)); if (svcCount(d)) add(d, 'svc', svcCount(d)); if (holyOn(d).length) add(d, 'holy', holyOn(d).length); }
   const DOW = [['Su', 'Sunday'], ['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday']];
   let cells = DOW.map(([a, l]) => `<div class="dow" aria-label="${l}">${a}</div>`).join('');
   cells += '<span class="blank"></span>'.repeat(weekday(first));
@@ -201,7 +202,7 @@ export function calendarHtml() {
   return `<main class="screen">${viewToggle()}
     <section class="card stack"><div class="monthnav"><button class="btn2" data-act="calMonth" data-n="-1" aria-label="Previous month">${icon('back')}</button><h2>${esc(monthTitle(m))}</h2><button class="btn2" data-act="calMonth" data-n="1" aria-label="Next month">${icon('chevron')}</button></div>
       <div class="month">${cells}</div>
-      <div class="dotkey">${DOT_KINDS.filter((k) => (k.id !== 'remember' || anyPassed()) && (k.id !== 'anniv' || anyAnniv())).map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
+      <div class="dotkey">${DOT_KINDS.filter((k) => (k.id !== 'remember' || anyPassed()) && (k.id !== 'anniv' || anyAnniv()) && (k.id !== 'svc' || svcAny())).map((k) => `<span><span class="dot ${k.id}"></span>${esc(k.label)}</span>`).join('')}</div>
       </section>
     <section class="card" id="dayList"><div class="row" style="align-items:center;flex-wrap:nowrap"><h2 style="margin:0">${esc(longDate(sel))}</h2>${canEdit() && !st.dayNoteOpen ? `<button class="btn2" style="flex:0;white-space:nowrap" data-act="dayNoteOpen">${dayNoteOf(sel) ? 'Change note' : '+ Day note'}</button>` : ''}</div>
       ${dayNoteHtml(sel)}${dayListHtml(sel)}</section>
@@ -213,7 +214,7 @@ function dayListHtml(sel) {
   const day = expand(st.events, sel, sel).filter((o) => o.status !== 'cancelled'), dayBills = billsOn(sel, sel)[sel] || [];
   const timed = [{ time: workOn(sel)?.start || '', html: workItemHtml(sel) }, ...day.map((o) => ({ time: o.time || '', html: itemBlockHtml(o) }))]
     .filter((x) => x.html).sort((a, b) => a.time.localeCompare(b.time)).map((x) => x.html).join('');
-  const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + carRowsOn(sel).join('') + feastRows(sel).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
+  const html = holyOn(sel).map((h) => holyEvRow(sel, h)).join('') + bdaysOn(sel).map((x) => bdayEvRow(sel, x)).join('') + carRowsOn(sel).join('') + feastRows(sel).join('') + svcRows(sel).join('') + dayBills.map((p) => billEvRow(sel, p)).join('') + timed;
   return html || '<p class="muted">Nothing on this day.</p>';
 }
 // Add, one question at a time (Jen, Dec 1, as the prototype): what kind of thing, who, what for,
