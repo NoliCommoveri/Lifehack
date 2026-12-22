@@ -18502,7 +18502,7 @@ S.titheExp = () => {
   const envs = st.cash.filter((e) => e.tithe);
   const picker = x.picking ? `<section class="card stack"><p class="label">Which holy day?</p>${expenseChoices(tToday()).map((g) => `<button class="chip" data-act="texpDay" data-h="${esc(g.id)}" aria-pressed="${g.id === x.holyDayId}">${esc(g.name)} · ${esc(mdyShort(g.date))}</button>`).join('')}</section>` : '';
   return shell('Second tithe expense', 'tithe', `<main class="screen">
-    <section class="card"><button class="foldrow" data-act="texpPick"><span><span class="label" style="display:block;margin:0">For</span><strong>${esc(tHolyName(x.holyDayId))}</strong> <span class="muted">${esc(h ? mdyShort(h.date) + ' ' + h.year : '')}</span></span><span class="muted">Change</span></button></section>
+    <section class="card"><button class="foldrow" data-act="texpPick" aria-expanded="${!!x.picking}"><span><span class="label" style="display:block;margin:0">For</span><strong>${esc(tHolyName(x.holyDayId))}</strong> <span class="muted">${esc(h ? mdyShort(h.date) + ' ' + h.year : '')}</span></span><span class="muted">Change</span></button></section>
     ${picker}
     ${feast ? `<div class="chips" role="group" aria-label="What for">${cats.map((c) => `<button class="chip" data-act="texpCat" data-c="${esc(c.id)}" aria-pressed="${x.catId === c.id}">${esc(c.name)}</button>`).join('')}</div>${offeringHtml(cats, x.catId, x.hd, 'texpHd')}` : ''}
     ${paidWithP(envs, x.env, amt, 'texpEnv')}
@@ -18554,13 +18554,13 @@ S.titheStart = () => {
 
 S.tithePlan = () => {
   const sum = tSum(), plan = tPlan(sum.year), pr = tProj(sum, plan), f = pr.feast;
-  const rows = pr.rows.map((r) => `<button class="evrow" ${r.key === 'tabernacles' ? 'data-go="feastPlan"' : `data-act="tAmtOpen" data-k="${r.key}"`}><span class="what">${esc(r.name)}<div class="muted small" style="font-weight:400">${esc(shortDate(r.date))}${r.spent ? ` · spent ${esc(usd(r.spent))}` : ''}${!r.past && r.have != null && r.key !== 'tabernacles' ? ` · about ${esc(usd(r.have))} by then` : ''}</div></span><span class="money">${esc(usd(r.planned))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
+  const rows = pr.rows.map((r) => `<button class="evrow" ${r.key === 'tabernacles' ? 'data-go="feastPlan"' : `data-act="tAmtOpen" data-k="${r.key}"`}><span class="what">${esc(r.name)}<div class="muted small" style="font-weight:400">${esc(shortDate(r.date))}${r.spent ? ` · spent ${esc(usd(r.spent))}` : ''}${!r.past && r.have != null && r.key !== 'tabernacles' ? ` · about ${esc(usd(r.have))} by then` : ''}${r.short ? ` · <span style="color:var(--amber)">${esc(usd(r.short))} short</span>` : ''}</div></span><span class="money">${esc(usd(r.planned))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return shell('Holy day plan', 'tithe', `<main class="screen"><p class="muted" style="margin:0">${esc(titheYearName(sum.year))} tithe year. Tap one to change what you plan to spend.</p>
     ${plan.copied ? '<p class="note" style="margin:0">Copied from last year. Change anything.</p>' : ''}
     <section class="card">${rows}<div class="kv total"><span>Planned</span><span class="money">${esc(usd(holyPlanTotal(plan)))}</span></div>
       ${f && !f.past ? `<div class="kv"><span>About by the Feast</span><span class="money">${esc(usd(f.have + f.earlier))}</span></div>
       <div class="kv total" style="${pr.notPlanned < 0 ? 'color:var(--amber)' : ''}"><span>${pr.notPlanned < 0 ? 'More than you’ll have' : 'Not planned yet'}</span><span class="money">${esc(usd(Math.abs(pr.notPlanned)))}</span></div>` : ''}</section>
-    ${f && pr.notPlanned < 0 ? `<p class="note" style="color:var(--amber);margin:0">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be. You can still keep it.</p>` : ''}
+    ${f && !f.past && pr.notPlanned < 0 ? `<p class="note" style="color:var(--amber);margin:0">Your plan is ${esc(usd(-pr.notPlanned))} more than your second tithe will be. You can still keep it.</p>` : ''}
     <p class="muted small">“By then” counts about ${esc(usd(pr.usual || 0))} from each paycheck still to come, and what’s planned for the holy days before it.</p></main>`, 'tithes');
 };
 
