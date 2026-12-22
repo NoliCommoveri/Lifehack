@@ -11,7 +11,7 @@ import * as store from '../core/store.js';
 import * as account from '../core/account.js';
 import { openBankSnapshot, sealBankSnapshot } from '../core/crypto.js';
 import { depositsOf } from '../core/pay.js';
-import { addDays } from '../core/dates.js';
+import { addDays, daysBetween } from '../core/dates.js';
 import * as money from '../core/money.js';
 import * as moves from '../core/moves.js';
 import { keptKeys, keptOf } from '../core/keep.js';
@@ -315,11 +315,17 @@ export function spendFor(x, list, tithe = null) {
   const acct = bankForDeposit(x.d.id), b = acct && view().banks.find((y) => y.a.id === acct);
   if (!b) return { none: true };
   const hints = st.billHints || {};
-  const due = x.rows.filter((r) => r.state !== 'paid' && !(hints[r.p.id] && r.date === r.p.nextDue));
+  // Money in on a card's own account doesn't take the card off: only money leaving her bank does (Jen, Dec 22).
+  const cardOf = (p) => (p.card ? bank.bankCardOf(st.bankLinks, p.id) || '' : '');
+  const found = (p) => hints[p.id] && (!cardOf(p) || hints[p.id].tx?.acct !== cardOf(p));
+  const due = x.rows.filter((r) => r.state !== 'paid' && !(found(r.p) && r.date === r.p.nextDue));
   const since = addDays(today(), -money.ONLINE_DAYS);
   // A payment that kept its bank charge (session 6b) is matched already: never searched for again.
-  const online = list.flatMap((p) => p.payments.filter((pay) => !pay.check && !pay.tx && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
-  const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.amount, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), card: !!o.p.card, cardAcct: o.p.card ? bank.bankCardOf(st.bankLinks, o.p.id) : '', accts: [acct] })), { tz: zone(), skip: held() });
+  // One that keeps only the card's own row still waits for the money to leave her bank (Jen, Dec 22),
+  // unless it's the check she wrote for it: that's off as an outstanding check.
+  const byCheck = (p, pay) => pay.auto && p.payments.some((o) => o.check && Math.abs(o.amount - pay.amount) < 0.01 && Math.abs(daysBetween(o.paidOn, pay.paidOn)) <= 30);
+  const online = list.flatMap((p) => p.payments.filter((pay) => money.awaitsBank(pay, cardOf(p)) && !byCheck(p, pay) && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
+  const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.tx ? Math.abs(o.pay.tx.amount) : o.pay.amount, exact: !!o.pay.tx, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), accts: [acct], others: o.p.card ? view().banks.map((y) => y.a.id).filter((id) => id !== acct) : [] })), { tz: zone(), skip: held() });
   const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true, ref: { id: o.p.id, due: o.pay.due, on: o.pay.paidOn } }))];
   const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
   return { ...s, label: b.label, lost: checks.lostChecks(st.checks || [], bankChoices().map((c) => c.id)).length, titheNote: tithe && !tithe.acct && tithe.amount >= 0.01 ? tithe.amount : 0 };

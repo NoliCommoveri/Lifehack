@@ -10,7 +10,7 @@ import { wcAct, wcDetailLines, wcFormHtml, wcInput, wcLinkHtml, wcPageHtml, wcTa
 import { addDays, daysBetween } from '../core/dates.js';
 import { icon } from '../icons.js';
 import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when, zone } from './ui.js';
-import { txText, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows } from '../core/bank.js';
+import { txText, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows, cardName } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
@@ -183,7 +183,7 @@ export function billsHtml() {
   const billRows = [...(st.bills || [])].sort(by).map((r) => { const d = r.data;
     return `<button class="evrow" data-act="billEdit" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}<div class="muted small" style="font-weight:400">${esc(d.varies ? 'About ' + usd(d.amount) : usd(d.amount))} · ${esc(money.everyText(d.every))}${who(d)}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('');
   const cardRows = [...(st.cards || [])].sort(by).map((r) => { const d = r.data, row = bankCardRow(r.id);
-    return `<button class="evrow" data-act="cardPage" data-id="${esc(r.id)}"><span class="what">${esc(d.name)}${d.last4 ? ` ···${esc(d.last4)}` : ''}<div class="muted small" style="font-weight:400">${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}${who(d)}</div>${bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('');
+    return `<button class="evrow" data-act="cardPage" data-id="${esc(r.id)}"><span class="what">${esc(cardName(d, row?.a))}<div class="muted small" style="font-weight:400">${esc(money.rateText(d))}${row ? ` · <span class="money">${esc(usd(Math.max(0, row.balance)))}</span> owed` : ` · due on the ${esc(d.dueDay === -1 ? 'last day' : ordinal(d.dueDay))}`}${who(d)}</div>${bankHere() && st.bankSnap && !row ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`; }).join('');
   const needRows = needsDetailsCards().map((x) => `<button class="evrow" data-act="cardFromBank" data-id="${esc(x.id)}" data-back="bills"><span class="what">${esc(x.label)}<div class="small" style="color:var(--amber);font-weight:400">Needs credit limit and due date</div></span><span class="money">${esc(usd(Math.max(0, x.balance)))}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
   return `<main class="screen">
     <section class="card"><p class="label">Bills</p>${billRows || '<p class="muted" style="margin:0">No bills yet.</p>'}
@@ -525,7 +525,7 @@ function pickTarget() {
   const x = st.tpick;
   if (!x) return null;
   if (x.form) { const d = x.form === 'k' ? st.kdraft : st.bdraft; return d ? { name: d.name || (x.form === 'k' ? 'this card' : 'this bill'), back: x.form === 'k' ? 'cardEdit' : 'billEdit' } : null; }
-  const p = payById(x.id), pay = p?.payments.find((y) => y.due === x.due && y.paidOn === x.on && !y.tx && !y.check);
+  const p = payById(x.id), pay = p?.payments.find((y) => y.due === x.due && y.paidOn === x.on && money.awaitsBank(y, p.card ? bankCardOf(st.bankLinks, p.id) : ''));
   return pay ? { name: p.name, back: 'money', p, pay } : null;
 }
 export function txPickHtml() {
@@ -732,7 +732,7 @@ export async function moneyAction(act, b) {
       const words = statementGuess(c.desc);
       if (x.form) { (x.form === 'k' ? st.kdraft : st.bdraft).statementName = words; st.tpick = null; set({ screen: t.back }); return true; }
       const r = (t.p.card ? st.cards : st.bills).find((y) => y.id === t.p.id), before = r.data;
-      const after = money.matchPayment(before, { due: x.due, paidOn: x.on }, { key: c.key, acct: c.acct, amount: -c.amount, day: c.day, pending: c.pending }, words);
+      const after = money.matchPayment(before, { due: x.due, paidOn: x.on }, { key: c.key, acct: c.acct, amount: -c.amount, day: c.day, pending: c.pending }, words, t.p.card ? bankCardOf(st.bankLinks, t.p.id) : '');
       await store.put(t.p.table, after, { id: r.id }); r.data = after;
       st.tpick = null;
       offerUndo(`${t.name} matched to ${c.name}.${before.statementName ? '' : ` From now on Lifehack looks for “${words}”.`}`, async () => { await store.put(t.p.table, before, { id: r.id }); r.data = before; });

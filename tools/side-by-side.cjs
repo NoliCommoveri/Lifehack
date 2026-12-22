@@ -191,7 +191,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       ['Water', 40, '2027-03-03', { accountId: 'b', every: 3, payments: [{ due: '2026-12-03', paidOn: '2026-12-03', amount: 40 }] }], ['Car insurance', 412, '2027-02-14', { accountId: 'b', every: 6, statementName: 'GEICO' }]];
     for (const [n, a, d, x] of bills) { const r = bill(n, a, d, x); r.accountId = x.accountId; await store.put('bills', r, { id: 'bill-' + n }); }
     const card = (id, x) => { const r = money.cleanCard({ minPayment: '25', ...x }, '2026-12-04').record; r.accountId = 'b'; return store.put('accounts', r, { id }); };
-    await card('b4', { name: 'Discover card', last4: '4417', apr: '24.99', dueDay: 2, nextDue: '2027-01-02', minPayment: '35', limit: '3000', cashBack: '1', closeDay: '7', payments: [{ due: '2026-12-02', paidOn: '2026-12-02', amount: 35 }] });
+    // Not marked paid here: the app logs it from Discover's own payment row, as it does for her.
+    await card('b4', { name: 'Discover card', last4: '4417', apr: '24.99', dueDay: 2, nextDue: '2026-12-02', minPayment: '35', limit: '3000', cashBack: '1', closeDay: '7' });
     await card('b6', { name: 'Visa card', last4: '7721', apr: '19.99', dueDay: 21, nextDue: '2026-12-21', minPayment: '40', limit: '2500' });
     await card('b7', { name: "Kohl's card", last4: '2210', apr: '29.99', promoApr: '0', promoEnds: '2027-03-31', promoKind: 'deferred', promoFor: 'purchases', dueDay: 18, nextDue: '2026-12-18', minPayment: '25', limit: '800', storeName: 'Kohl’s', storePct: '15' });
     for (const c of [{ id: 'k1', data: { acct: 'wf', amount: 120, to: 'Church', checkNo: '1042', written: '2026-11-30', note: '', status: 'pending', clearedOn: '', auto: false, tx: null, notTx: [] } },
@@ -205,7 +206,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       tx: a.tx.map((t, i) => ({ id: String(i), amount: a.kind === 'card' ? -t[1] : t[1], desc: t[2], posted: at(t[0]), ...(t[3] ? { pending: true } : {}) })) }));
     ui.st.bankSnap = { v: 1, fetchedAt: Date.UTC(2026, 11, 4, 12, 2), errors: [...BANKS.filter((a) => a.retry).map((a) => ({ code: 'act.failed', msg: 'Failed to get account information. Try again later.', conn: '', acct: a.id })), ...BANKS.filter((a) => a.signIn).map((a) => ({ code: 'con.auth', msg: a.signIn, conn: 'C' + a.id, acct: '' }))], accounts }; // 7:02 am, the prototype's last check
     ui.st.bankState = { connected: true, ready: true, status: 'ok' }; ui.st.bankAt = Date.now(); ui.st.synced = true;
-    await ms.loadMoney(); await bal.loadLinks();
+    await ms.loadMoney(); await bal.loadLinks(); await ms.autoCardPayments();
     // The prototype's sample second tithe move (titheMoves in proto.js): $120 into Truist on 11/14,
     // for the 11/13 paycheck. The app finds the Wells Fargo money out itself, as it does for her.
     const tr = accounts.find((a) => a.id === 'tr'), into = tr.tx.find((t) => t.amount === 120 && new Date(t.posted).toISOString().slice(0, 10) === '2026-11-14');
@@ -224,6 +225,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await goWork('money');
   const glanceLine = (p, label) => p.evaluate((label) => [...document.querySelectorAll('#app main .kv')].find((b) => b.querySelector('span')?.innerText === label)?.innerText || '', label);
   for (const label of ['In the bank', 'Regular spending accounts', 'Outstanding checks', 'Retirement']) { const a = await glanceLine(app, label), q = await glanceLine(pr, label); checked++; const ok = a && a === q; console.log(ok ? `✓ Money at a glance: "${a.replace('\n', ' ')}"` : `✗ Money at a glance ${label}: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+  // Each paycheck account's "About $X to spend until …" line (Chime's pending deposit counted; the Discover payment not taken off twice).
+  { const spend = (p) => p.evaluate(() => [...document.querySelectorAll('#app main [data-act="spendOpen"]')].map((x) => x.innerText.replace(/\s+/g, ' ').trim()).join(' | '));
+    const a = await spend(app), q = await spend(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ To spend: ${a}` : `✗ To spend: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
   { const order = (p) => p.evaluate(() => [...document.querySelectorAll('#app main .kv > span:first-child')].map((x) => x.innerText).filter((t) => /^(In the bank|Regular spending accounts|Outstanding checks)$/.test(t)).join(' > '));
     const a = await order(app), q = await order(pr); checked++; const ok = a === 'In the bank > Regular spending accounts > Outstanding checks' && a === q; console.log(ok ? `✓ Order: ${a}` : `✗ Order: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
   { const afterGone = !(await glanceLine(app, 'After outstanding checks')) && !(await glanceLine(pr, 'After outstanding checks')); checked++; console.log(afterGone ? '✓ No "After outstanding checks" line' : '✗ "After outstanding checks" still shows'); if (!afterGone) diffs++; }
@@ -232,6 +236,17 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
+  // Card names with their bank and last 4, and a card payment her checking doesn't show yet (Jen, Dec 22).
+  await tap('[data-act="spendOpen"][data-id="b"]');
+  { const lines = (p) => p.evaluate(() => document.querySelector('#app main [data-act="spendOpen"][data-id="b"]').parentElement.innerText.replace(/\s+/g, ' ').trim());
+    const a = await lines(app), q = await lines(pr); checked++; const ok = a === q && /Discover card, paid online, not at the bank yet/.test(a); console.log(ok ? `✓ To spend, opened: ${a.slice(0, 260)}` : `✗ To spend, opened\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++; }
+  await app.screenshot({ path: `${SHOTS}/spend-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/spend-proto.png`, fullPage: true });
+  await both(async (p) => { await p.evaluate(() => [...document.querySelectorAll('#app main [data-act="txFind"]')].at(-1).click()); }); await app.waitForTimeout(300);
+  await checkShown('Money: Find it for the Discover payment', 'findit');
+  for (const [to, name] of [['bills', 'Bills and cards'], ['places', 'My money places']]) { await goWork(to);
+    const names = (p) => p.evaluate(() => [...document.querySelectorAll('#app main [data-act="cardPage"], #app main [data-act="cardFromBank"]')].map((x) => x.innerText.split('\n')[0].trim()).join(' | '));
+    const a = await names(app), q = await names(pr); checked++; const ok = a && a === q && /Visa card · Citi ••7721/.test(a); console.log(ok ? `✓ ${name}, card names: ${a}` : `✗ ${name}, card names\n   app:   ${a}\n   proto: ${q}`); if (!ok) diffs++;
+    await app.screenshot({ path: `${SHOTS}/names-${to}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/names-${to}-proto.png`, fullPage: true }); }
   await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
   await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
   for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);

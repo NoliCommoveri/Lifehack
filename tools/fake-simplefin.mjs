@@ -5,17 +5,17 @@ export const SAMPLE_TOKEN = btoa('https://beta-bridge.simplefin.org/simplefin/cl
 export const ACCESS = 'https://user:secret@beta-bridge.simplefin.org/simplefin';
 // FAKE_BANK=proto: the clickable prototype's sample banks (public/prototype/proto.js BANKS), so
 // the app and the prototype can be compared with the same data. Each: days ago, amount (a card's
-// charges are positive there), description, pending.
+// charges are positive there, its payments negative), description, pending.
 const PROTO_BANKS = [
   { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
-  { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
+  { id: 'ch', name: 'Chime', kind: 'bank', bal: 545.08, posted: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
   { id: 'rs', name: 'Regions savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ws', name: 'Wells Fargo savings', kind: 'bank', bal: 0, tx: [] },
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, -35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel']] },
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, tx: [[1, 18.22, 'Walgreens']] },
   { id: 'ax', name: 'American Express ••1008', kind: 'card', bal: 912.6, tx: [[2, 54.1, 'Amazon']] },
   { id: 'ci', name: 'Citi ••7721', kind: 'card', bal: 1317.03, tx: [[5, 12.49, 'Spotify']] },
@@ -26,10 +26,10 @@ function protoAccounts(sec) {
   return PROTO_BANKS.map((a) => {
     const card = a.kind === 'card', last4 = (/(\d{4})$/.exec(a.name) || [])[1];
     const name = last4 ? `${a.name.replace(/\s*••\d{4}$/, '')} (${last4})` : a.name;
-    const amt = (v, d) => (card ? (/payment/i.test(d) ? v : -v) : v);
+    const amt = (v) => (card ? -v : v);
     return { id: 'ACT-' + a.id, name, conn_id: 'CON-' + a.id, currency: 'USD', balance: String(card ? -(a.posted ?? a.bal) : a.posted ?? a.bal),
       ...(a.posted != null && !card ? { 'available-balance': String(a.bal) } : {}), 'balance-date': sec(a.stale || 0),
-      transactions: a.tx.map(([ago, v, d, pending], k) => ({ id: `${a.id}-${k}`, posted: pending ? 0 : sec(ago), ...(pending ? { transacted_at: sec(ago), pending: true } : {}), amount: String(amt(v, d)), description: d })) };
+      transactions: a.tx.map(([ago, v, d, pending], k) => ({ id: `${a.id}-${k}`, posted: pending ? 0 : sec(ago), ...(pending ? { transacted_at: sec(ago), pending: true } : {}), amount: String(amt(v)), description: d })) };
   });
 }
 export function fakeSimplefin({ now = () => Date.now(), savings = false, proto = false } = {}) {

@@ -121,12 +121,22 @@ export function bankLabel(acct) {
   if (l4 && TAIL4.exec(name)?.[1] === l4) name = name.replace(TAIL4, '');
   return (org + name).trim() + (l4 ? ` ••${l4}` : '');
 }
+// One of her cards by name, bank and last 4 numbers: "Visa card · Citi ••7721" (Jen, Dec 22: she has
+// several cards from the same bank). When one name already says the other ("Discover card" and
+// "Discover It"), only the fuller one shows. card: { name, last4 }; acct: its bank card, if linked.
+export function cardName(card, acct = null) {
+  const mine = String(card.name || ''), l4 = card.last4 || last4Of(acct?.name);
+  const issuer = acct ? bankLabel(acct).replace(/\s*••\d{4}$/, '') : '';
+  const words = (v) => v.toUpperCase().replace(/['’®™]/g, '').split(/[^A-Z0-9]+/).filter((w) => w && w !== 'CARD');
+  const a = words(mine), b = words(issuer), within = (x, y) => x.every((w) => y.includes(w));
+  const name = within(b, a) ? mine : within(a, b) ? issuer : `${mine} · ${issuer}`;
+  return name + (l4 ? ` ••${l4}` : '');
+}
 // The name she sees: her own account's name if she matched it, else the bank's.
 // A bank account her paycheck goes into shows the bank's own name, not the one she typed
 // ("Account 1", "My account") (Jen, Nov 29); Balances says "Paycheck goes here" under it.
 export function labelOf(acct, link, { cards = [] } = {}) {
-  const l4 = last4Of(acct.name);
-  if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return c.data.name + (c.data.last4 ? ` ••${c.data.last4}` : l4 ? ` ••${l4}` : ''); }
+  if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return cardName(c.data, acct); }
   return bankLabel(acct);
 }
 // The bank account matched to one of her paycheck accounts, if any.
@@ -390,10 +400,14 @@ export function titheEvent(snap, links, payday, { tz, today, key = null, used = 
 // ---- bills paid online, not at the bank yet (session 3c) ----
 // A payment she marked paid with no check counts in "to spend" until her bank shows money going
 // out for it, on or after the day she marked it (the same day counts, for autopay), or for 5 days
-// at most: out of one of `accts` by the amount within a cent or the statement name, or, for a
-// card, a payment on the card's own account. Each charge is used once; `skip` holds charges
-// already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), card,
-// cardAcct, accts }]. Returns the ids the bank shows.
+// at most: out of one of `accts` by the amount within a cent or the statement name. A card's own
+// account showing the payment isn't enough (Jen, Dec 22): the card company often shows it before
+// the money leaves her checking, and until then it isn't hers to spend. `exact`: the amount is the
+// card company's own, so only that amount counts (another card's payment can have the same words).
+// `others`: her other bank accounts, in case the card was paid from one of them: a charge there
+// counts when it's that amount and called a payment. Each charge is used once; `skip` holds charges
+// already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), exact,
+// accts, others }]. Returns the ids the bank shows.
 // A payment she marks paid after the bank already took it out (catching up, or a "Looks paid" she
 // tapped later) is found too: charges from up to PAID_BACK days before the day she marked it, the
 // bank's whole list. Ones on or after that day are tried first (Jen, Nov 30: on first use, bills
@@ -409,9 +423,10 @@ export function paymentsSeen(snap, list, { tz, skip = new Set() } = {}) {
     const tx = [...all.filter((x) => x.day >= p.paidOn), ...all.filter((x) => x.day < p.paidOn).sort((x, y) => y.day.localeCompare(x.day))];
     const hit = tx.find((x) => {
       if (used.has(x.key) || x.day < from) return false;
-      if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
-      if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
-      return nameMatches(name, x.t.desc) || Math.abs(-x.t.amount - p.amount) < 0.01;
+      if (x.t.amount >= 0) return false;
+      const same = Math.abs(-x.t.amount - p.amount) < 0.01;
+      if (p.accts.includes(x.a.id)) return same || (!p.exact && nameMatches(name, x.t.desc));
+      return !!p.others?.includes(x.a.id) && same && isCardPayment(x.t.desc);
     });
     if (hit) { used.add(hit.key); seen.add(p.id); }
   }

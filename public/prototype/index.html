@@ -768,7 +768,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.70.0';
+const APP_VERSION = '0.70.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -4564,7 +4564,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
   ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
+  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(cleanTx(p.out).tx ? { out: cleanTx(p.out).tx } : {}), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
 
 function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -4695,6 +4695,8 @@ function markPaid(record, rule, paidOn, amount, extra = {}) {
 // - a pending row kept before, now posted (same account, within $1, within 10 days): the payment
 //   keeps the posted row instead, and the bank's amount when Lifehack logged it;
 // - a payment she marked with no bank row, within 10 days: it keeps this row, and her amount;
+// - a payment matched to the money leaving her checking, the same amount within $1 and 10 days: it
+//   keeps this row as tx and the checking charge as `out`, so one payment is never logged twice;
 // - a row more than 10 days before her latest payment: nothing (it's an older payment);
 // - otherwise it's logged, marked auto. Paid on or before the due date her latest payment was for,
 //   it's more toward that bill and the due date stays; after it, it pays the next bill.
@@ -4707,6 +4709,8 @@ function logCardPayment(record, rule, { day, amount, tx }) {
   if (wasPending >= 0) return set(wasPending, { ...cleanTx(tx), ...(list[wasPending].auto ? { amount: round2(amount) } : {}) });
   const hers = list.findIndex((p) => !p.tx && !p.check && near(p));
   if (hers >= 0) return set(hers, cleanTx(tx));
+  const left = list.findIndex((p) => p.tx && !p.out && !p.check && p.tx.acct !== tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  if (left >= 0) return set(left, { ...cleanTx(tx), out: list[left].tx });
   const latest = list.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
   if (latest && day < addDays(latest, -CARD_MATCH_DAYS)) return null;
   // On or before the due date her latest payment was for: more toward that bill. After it: the next bill.
@@ -4719,11 +4723,13 @@ function logCardPayment(record, rule, { day, amount, tx }) {
 // Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
 const PICK_BACK = 10;
 // The charge she picked for a payment marked paid online: kept on that payment, so it's never
-// looked for again. The bill gets `words` as its statement name when it has none.
-function matchPayment(record, { due, paidOn }, tx, words = '') {
-  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && !p.check && !p.tx);
+// looked for again. The bill gets `words` as its statement name when it has none. A card payment
+// that already keeps its row on the card's own account (cardAcct) keeps this charge as `out`.
+const awaitsBank = (p, cardAcct = '') => !p.check && !p.out && (!p.tx || (!!cardAcct && p.tx.acct === cardAcct));
+function matchPayment(record, { due, paidOn }, tx, words = '', cardAcct = '') {
+  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && awaitsBank(p, cardAcct));
   if (i < 0) return record;
-  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...cleanTx(tx) } : p));
+  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...(p.tx ? { out: cleanTx(tx).tx } : cleanTx(tx)) } : p));
   return { ...record, payments, ...(record.statementName ? {} : { statementName: text(words, 40) }) };
 }
 // A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
@@ -4749,7 +4755,7 @@ function changePayment(record, i, { amount, paidOn }, today) {
   return { record: { ...record, payments: list.map((p, j) => (j === i ? { ...p, amount: a, paidOn } : p)) } };
 }
 // The charges her bill and card payments keep (session 6b), for findSaved in core/moves.js.
-const paymentCharges = (records = []) => records.flatMap((r) => (r.data?.payments || []).map((p) => p.tx).filter(Boolean));
+const paymentCharges = (records = []) => records.flatMap((r) => (r.data?.payments || []).flatMap((p) => [p.tx, p.out]).filter(Boolean));
 
 // One pay period: from `from` through `end` (the day before the next payday).
 // The current period (current: true) also lists bills past due, first, and what she paid
@@ -15607,12 +15613,22 @@ const bankCore = (() => {
     if (l4 && TAIL4.exec(name)?.[1] === l4) name = name.replace(TAIL4, '');
     return (org + name).trim() + (l4 ? ` ••${l4}` : '');
   }
+  // One of her cards by name, bank and last 4 numbers: "Visa card · Citi ••7721" (Jen, Dec 22: she has
+  // several cards from the same bank). When one name already says the other ("Discover card" and
+  // "Discover It"), only the fuller one shows. card: { name, last4 }; acct: its bank card, if linked.
+  function cardName(card, acct = null) {
+    const mine = String(card.name || ''), l4 = card.last4 || last4Of(acct?.name);
+    const issuer = acct ? bankLabel(acct).replace(/\s*••\d{4}$/, '') : '';
+    const words = (v) => v.toUpperCase().replace(/['’®™]/g, '').split(/[^A-Z0-9]+/).filter((w) => w && w !== 'CARD');
+    const a = words(mine), b = words(issuer), within = (x, y) => x.every((w) => y.includes(w));
+    const name = within(b, a) ? mine : within(a, b) ? issuer : `${mine} · ${issuer}`;
+    return name + (l4 ? ` ••${l4}` : '');
+  }
   // The name she sees: her own account's name if she matched it, else the bank's.
   // A bank account her paycheck goes into shows the bank's own name, not the one she typed
   // ("Account 1", "My account") (Jen, Nov 29); Balances says "Paycheck goes here" under it.
   function labelOf(acct, link, { cards = [] } = {}) {
-    const l4 = last4Of(acct.name);
-    if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return c.data.name + (c.data.last4 ? ` ••${c.data.last4}` : l4 ? ` ••${l4}` : ''); }
+    if (link?.to?.startsWith('card:')) { const c = cards.find((x) => 'card:' + x.id === link.to); if (c) return cardName(c.data, acct); }
     return bankLabel(acct);
   }
   // The bank account matched to one of her paycheck accounts, if any.
@@ -15876,10 +15892,14 @@ const bankCore = (() => {
   // ---- bills paid online, not at the bank yet (session 3c) ----
   // A payment she marked paid with no check counts in "to spend" until her bank shows money going
   // out for it, on or after the day she marked it (the same day counts, for autopay), or for 5 days
-  // at most: out of one of `accts` by the amount within a cent or the statement name, or, for a
-  // card, a payment on the card's own account. Each charge is used once; `skip` holds charges
-  // already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), card,
-  // cardAcct, accts }]. Returns the ids the bank shows.
+  // at most: out of one of `accts` by the amount within a cent or the statement name. A card's own
+  // account showing the payment isn't enough (Jen, Dec 22): the card company often shows it before
+  // the money leaves her checking, and until then it isn't hers to spend. `exact`: the amount is the
+  // card company's own, so only that amount counts (another card's payment can have the same words).
+  // `others`: her other bank accounts, in case the card was paid from one of them: a charge there
+  // counts when it's that amount and called a payment. Each charge is used once; `skip` holds charges
+  // already used ('account|charge'). list: [{ id, amount, paidOn, name (statement name), exact,
+  // accts, others }]. Returns the ids the bank shows.
   // A payment she marks paid after the bank already took it out (catching up, or a "Looks paid" she
   // tapped later) is found too: charges from up to PAID_BACK days before the day she marked it, the
   // bank's whole list. Ones on or after that day are tried first (Jen, Nov 30: on first use, bills
@@ -15895,9 +15915,10 @@ const bankCore = (() => {
       const tx = [...all.filter((x) => x.day >= p.paidOn), ...all.filter((x) => x.day < p.paidOn).sort((x, y) => y.day.localeCompare(x.day))];
       const hit = tx.find((x) => {
         if (used.has(x.key) || x.day < from) return false;
-        if (p.card && p.cardAcct && x.a.id === p.cardAcct) return x.t.amount > 0;
-        if (!p.accts.includes(x.a.id) || x.t.amount >= 0) return false;
-        return nameMatches(name, x.t.desc) || Math.abs(-x.t.amount - p.amount) < 0.01;
+        if (x.t.amount >= 0) return false;
+        const same = Math.abs(-x.t.amount - p.amount) < 0.01;
+        if (p.accts.includes(x.a.id)) return same || (!p.exact && nameMatches(name, x.t.desc));
+        return !!p.others?.includes(x.a.id) && same && isCardPayment(x.t.desc);
       });
       if (hit) { used.add(hit.key); seen.add(p.id); }
     }
@@ -15994,7 +16015,7 @@ const bankCore = (() => {
     return 'banklink-' + Array.from(h.subarray(0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
   }
   
-  return { STALE_MS, LOOK_BACK, RECENT_SHOWN, isPaycheckIn, cleanDescription, nameMatches, isCardPayment, cardPaymentRows, statementGuess, chargesOut, kindOf, last4Of, bankLabel, labelOf, accountForDeposit, balanceParts, shownBalance, chargesOf, txDay, txText, isSignInError, problemOf, KEEP_MS, keepMissing, GROUPS, isZero, groupsOf, cleanGroup, cleanLimit, viewOf, cardMatches, bankCardOf, moveLimits, cardDraftOf, billHints, depositHints, paydayEvents, titheEvent, PAID_BACK, paymentsSeen, MOVE_DAYS, moveOutFor, moveCharges, onItsWay, titheMoveHints, linkId };
+  return { STALE_MS, LOOK_BACK, RECENT_SHOWN, isPaycheckIn, cleanDescription, nameMatches, isCardPayment, cardPaymentRows, statementGuess, chargesOut, kindOf, last4Of, bankLabel, cardName, labelOf, accountForDeposit, balanceParts, shownBalance, chargesOf, txDay, txText, isSignInError, problemOf, KEEP_MS, keepMissing, GROUPS, isZero, groupsOf, cleanGroup, cleanLimit, viewOf, cardMatches, bankCardOf, moveLimits, cardDraftOf, billHints, depositHints, paydayEvents, titheEvent, PAID_BACK, paymentsSeen, MOVE_DAYS, moveOutFor, moveCharges, onItsWay, titheMoveHints, linkId };
 })();
 // Lifehack clickable prototype. Sample data only; nothing is saved.
 // Uses the app's real core logic (sunset, schedules, repeats, calendar items, contacts, bill math) via build.mjs.
@@ -17451,10 +17472,12 @@ function spendP(v) {
   const a = st.bankOn ? BANKS.find((x) => x.id === v.d.acct && !st.bankHidden[x.id]) : null;
   if (!a) return null;
   const bills = v.rows.filter((r) => r.state !== 'paid' && !billHint(r.b)).map((r) => ({ name: r.b.name, amount: r.b.amt, date: shortDate(r.b.due).slice(0, 9) }));
-  for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && !x.tx && x.paid >= addDays(TODAY, -5))) {
-    const own = b.card ? cardBank(b) : null, days = daysBetween(b.paid, TODAY);
-    const seen = (own && own.tx.some((x) => x[1] > 0 && x[0] <= days)) || a.tx.some((x) => x[1] < 0 && x[0] <= days && (-x[1] === b.amt || (b.stmt && nameMatchP(b.stmt, x[2]))));
-    if (!seen) bills.push({ name: b.name, amount: b.amt, online: true, ref: { id: b.id } });
+  for (const b of st.bills.filter((x) => x.acct === v.d.id && x.paid && !x.check && !x.tx && x.paid >= addDays(TODAY, -5)).sort((x, y) => !!x.card - !!y.card)) { // bills, then cards, as the app
+    // The card's own account showing it isn't enough: the money has to leave her bank (Jen, Dec 22).
+    const days = daysBetween(b.paid, TODAY), amt = b.paidAmt ?? b.amt;
+    const seen = a.tx.some((x) => x[1] < 0 && x[0] <= days + 10 && (-x[1] === amt || (!b.auto && b.stmt && nameMatchP(b.stmt, x[2]))))
+      || (b.card && bankShown().some((o) => o.kind === 'bank' && o.id !== a.id && o.tx.some((x) => -x[1] === amt && x[0] <= days + 10 && bankCore.isCardPayment(x[2]))));
+    if (!seen) bills.push({ name: b.name, amount: amt, online: true, ref: { id: b.id } });
   }
   const last = Object.values(st.titheMoves).filter((m) => m.from).sort((x, y) => y.on.localeCompare(x.on))[0];
   const tithe = last?.from === a.id ? titheOwed().filter((p) => !onItsWay(p)).reduce((t, p) => t + p.amount, 0) : 0;
@@ -17570,7 +17593,7 @@ S.places = () => {
   // Cards: hers, with what she owes from her bank (her phone) or what she typed (Jen's phone).
   const many = st.deposits.length > 1;
   const cardRows = st.bills.filter((b) => b.card).sort((x, y) => x.name.localeCompare(y.name)).map((b) => { const a = bankOn ? cardBank(b) : null;
-    return placeRow(`data-act="cardPage" data-id="${b.id}" data-back="places"`, b.name + (b.last4 ? ` ••${b.last4}` : ''),
+    return placeRow(`data-act="cardPage" data-id="${b.id}" data-back="places"`, b.card ? cardNameP(b) : b.name,
       (many ? placePill(`Paid from ${st.deposits.find((d) => d.id === b.acct)?.name || ''}`) : '') + (bankOn && !a ? placePill('No live balance linked', true) : ''),
       a ? `${usd2(a.bal)}<div class="muted small" style="font-weight:400">owed</div>` : '', a ? '' : `${esc(cardRate(b))} · due on the ${ordP(Number(b.due.slice(8)))}`);
   }).join('');
@@ -17651,7 +17674,7 @@ S.nextPeriod = () => {
 S.bills = () => {
   // Bills and cards in two lists (Jen, Nov 30). Cards her bank found that she hasn't added are with
   // the cards, needing a credit limit and due date.
-  const row = (b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.name)}${b.last4 ? ` ···${esc(b.last4)}` : ''}<div class="muted small" style="font-weight:400">${b.card ? `${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
+  const row = (b) => `<button class="evrow" data-act="${b.card ? 'cardPage' : 'billEdit'}" data-id="${b.id}"><span class="what">${esc(b.card ? cardNameP(b) : b.name)}<div class="muted small" style="font-weight:400">${b.card ? `${esc(cardRate(b))}${cardBank(b) ? ` · <span class="money">${usd(cardBank(b).bal)}</span> owed` : ''}` : `${b.varies ? 'About ' : ''}${usd0(b.amt)} · ${esc(b.every)}`} · ${esc(st.deposits.find((d) => d.id === b.acct).name)}</div>${b.card && st.bankOn && !cardBank(b) ? '<div class="small" style="color:var(--amber);font-weight:400">No live balance linked</div>' : ''}</span><span class="chev">${icon('chevron')}</span></button>`;
   const by = (x, y) => x.name.localeCompare(y.name);
   const need = st.bankOn ? bankShown().filter((a) => a.kind === 'card' && !herCard(a)).sort((x, y) => y.bal - x.bal) : [];
   const needRows = need.map((a) => `<button class="evrow" data-act="cardFromBank" data-id="${a.id}" data-back="bills"><span class="what">${esc(a.name)}<div class="small" style="color:var(--amber);font-weight:400">Needs credit limit and due date</div></span><span class="money">${usd(a.bal)}</span><span class="chev">${icon('chevron')}</span></button>`).join('');
@@ -17765,15 +17788,16 @@ S.cardPage = () => {
 // Pick the charge (Jen, Dec 1): her bank's money out, to fill in a statement name from the bill or
 // card form, or to match a bill paid online that Lifehack couldn't find (Find it on Money).
 S.txPick = () => {
+  const dayP = (n) => (n === 0 ? 'today' : n === 1 ? 'yesterday' : shortDate(addDays(TODAY, -n))); // as the app's dayInText
   const x = st.tpick, form = x?.form, b = !form && st.bills.find((y) => y.id === x?.id);
   const back = form === 'k' ? 'cardEdit' : form ? 'billEdit' : 'money';
   const name = form ? ((form === 'k' ? st.kdraft : st.bdraft)?.name || (form === 'k' ? 'this card' : 'this bill')) : b?.name;
   const max = form ? 30 : daysBetween(b.paid, TODAY) + 10, used = new Set([...protoUsed(), ...matchedTx()]);
   const list = BANKS.filter((a) => a.kind === 'bank' && !st.bankHidden[a.id]).flatMap((a) => a.tx.map((t, i) => ({ a, t, key: `${a.id}|${i}` })))
-    .filter(({ t, key }) => t[1] < 0 && t[0] <= max && !used.has(key)).sort((p, q) => p.t[0] - q.t[0]);
-  const rows = list.map(({ a, t, key }) => `<button class="evrow" data-act="tpickUse" data-k="${key}"><span class="what">${esc(t[2])}<div class="muted small" style="font-weight:400;word-break:break-word">${esc(t[2].toUpperCase())}</div><div class="muted small" style="font-weight:400">${esc(bankLabel(a))} · ${esc(t[0] === 0 ? 'today' : shortDate(addDays(TODAY, -t[0])).slice(0, 9))}${t[3] ? ' (pending)' : ''}</div></span><span class="money">${usd2(-t[1])}</span></button>`).join('');
+    .filter(({ t, key }) => t[1] < 0 && t[0] <= max && !used.has(key)).sort((p, q) => p.t[0] - q.t[0] || p.t[1] - q.t[1]);
+  const rows = list.map(({ a, t, key }) => `<button class="evrow" data-act="tpickUse" data-k="${key}"><span class="what">${esc(bankCore.cleanDescription(t[2]))}<div class="muted small" style="font-weight:400;word-break:break-word">${esc(t[2])}</div><div class="muted small" style="font-weight:400">${esc(bankLabel(a))} · ${esc(dayP(t[0]))}${t[3] ? ' (pending)' : ''}</div></span><span class="money">${usd2(-t[1])}</span></button>`).join('');
   return shell('Pick the charge', 'bill', `<main class="screen">
-    <p>${form ? `Tap the charge that paid ${esc(name)}. Lifehack looks for its words on your bank statement from then on.` : `Tap the charge that paid ${esc(name)} (${usd2(b.amt)}, marked paid ${esc(shortDate(b.paid).slice(0, 9))}).`}</p>
+    <p>${form ? `Tap the charge that paid ${esc(name)}. Lifehack looks for its words on your bank statement from then on.` : `Tap the charge that paid ${esc(name)} (${usd2(b.paidAmt ?? b.amt)}, marked paid ${esc(dayP(daysBetween(b.paid, TODAY)))}).`}</p>
     <section class="card">${rows || '<p class="muted" style="margin:0">No money out of your bank that isn\'t matched already.</p>'}</section>
     <p class="muted small">Lifehack sees the last 30 days of your bank's charges.</p>
     <button class="btn2" data-go="${back}">Cancel</button></main>`, back);
@@ -17807,7 +17831,7 @@ const BANK_TIME = '7:02 am';
 const BANKS = [
   { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
   // stale: SimpleFIN hasn't sent new numbers for 4 days; Chime is OK there, so no Reconnect (Jen, Dec 4).
-  { id: 'ch', name: 'Chime', kind: 'bank', bal: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
+  { id: 'ch', name: 'Chime', kind: 'bank', bal: 545.08, posted: 145.08, stale: 4, tx: [[0, 400, 'Direct deposit', true], [4, -9.99, 'Netflix']] },
   { id: 'tr', name: 'Truist savings', kind: 'bank', bal: 610, tx: [[20, 120, 'Transfer from Wells Fargo']] },
   { id: 'al', name: 'Ally savings', kind: 'bank', bal: 250, tx: [[3, -200, 'Transfer to Wells Fargo checking'], [6, 0.21, 'Interest']] },
   { id: 'rs', name: 'Regions savings', kind: 'bank', bal: 0, tx: [] },
@@ -17815,7 +17839,7 @@ const BANKS = [
   { id: 'ft', name: 'Fifth Third checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'pn', name: 'PNC checking', kind: 'bank', bal: 0, tx: [] },
   { id: 'fd', name: 'Fidelity 401(k)', kind: 'bank', bal: 18450.22, tx: [] },
-  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, 35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
+  { id: 'dc', name: 'Discover ••4417', kind: 'card', bal: 1210.4, posted: 1147, tx: [[0, 63.4, 'Publix', true], [2, -35, 'Payment, thank you'], [2, 18.75, 'Cracker Barrel'], [3, 64.98, 'Jiffy Lube'], [3, 849, 'LOWES #01907 OOLTEWAH TN']] },
   // retry: SimpleFIN couldn't read it this time; it clears by itself, so no Reconnect (Jen, Dec 4).
   { id: 'co', name: 'Capital One ••0932', kind: 'card', bal: 480.15, retry: true, tx: [[1, 18.22, 'Walgreens']] },
   // signIn: SimpleFIN's own words when a bank wants her to sign in again; only these say Reconnect.
@@ -17860,7 +17884,9 @@ const BANK_GROUPS = ['Savings', 'Not in use', 'Retirement']; // Retirement: Jen,
 const bankGroups = () => [...BANK_GROUPS, ...[...new Set(Object.values(st.bankLink).map((l) => l.group).filter((g) => g && !BANK_GROUPS.includes(g)))].sort()];
 const linkTo = (a) => st.bankLink[a.id]?.to || '';
 // The bank's own name. A paycheck account takes it too, so it never shows "Account 1" (Jen, Nov 29).
-const bankLabel = (a) => { const l = linkTo(a); return !l || ['bank', 'card', 'tithe'].includes(l) || st.deposits.some((d) => d.name === l) ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`; };
+// A card shows her name for it, its bank and its last 4 numbers (Jen, Dec 22), as the app's cardName.
+const cardNameP = (b) => bankCore.cardName(b, cardBank(b));
+const bankLabel = (a) => { const l = linkTo(a), c = a.kind === 'card' && st.bills.find((b) => b.card && b.name === l); if (c) return bankCore.cardName(c, a); return !l || ['bank', 'card', 'tithe'].includes(l) || st.deposits.some((d) => d.name === l) ? a.name : `${l} · ${a.name.replace(/ ••\d+$/, '')}`; };
 const bankRole = (a) => (st.deposits.some((d) => d.name === linkTo(a)) ? 'pay' : linkTo(a) === 'tithe' ? 'tithe' : '');
 const titheAcct = () => BANKS.find((a) => linkTo(a) === 'tithe' && !st.bankHidden[a.id]);
 // Session 3a: her card for a bank card, and the bank card for one of hers (matched by their last 4
