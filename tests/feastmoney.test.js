@@ -9,13 +9,6 @@ import * as tithes from '../public/js/core/tithes.js';
 const plan = { mode: 'dollars', total: 0, cats: [['lodging', 'Lodging', 1400], ['food', 'Food', 800], ['fun', 'Entertainment', 200], ['other', 'Other', 0]].map(([id, name, amount]) => ({ id, name, amount, percent: 0 })) };
 const exp = (date, catId, amount, more = {}) => ({ date, holyDayId: '2027-tabernacles', catId, amount, over: 0, ...more });
 
-test('the Feast plan bars: spent of planned per category, over in amber, own money and other holy days left out', () => {
-  const b = fc.feastBars(plan, [exp('2026-11-20', 'lodging', 1240), exp('2027-10-17', 'fun', 240), exp('2027-10-17', 'food', 30, { over: 30, paid: 'own' }), { date: '2027-04-21', holyDayId: '2027-passover', catId: '', amount: 50, over: 0 }, exp('2027-10-18', 'gone', 20)], 2027);
-  assert.deepEqual([b.planned, b.spent, b.left], [2400, 1500, 900]);
-  assert.deepEqual(b.cats.map((c) => [c.id, c.spent, c.planned, c.over]), [['lodging', 1240, 1400, 0], ['food', 0, 800, 0], ['fun', 240, 200, 40], ['other', 20, 0, 20]]);
-  assert.equal(b.cats.find((c) => c.id === 'fun').pct, 100);
-});
-
 test('a day’s budget at the Feast: Food and Entertainment left when today began, over the days left', () => {
   const list = [exp('2027-10-16', 'food', 100), exp('2027-10-17', 'food', 100), exp('2027-10-18', 'fun', 90), exp('2027-10-18', 'lodging', 500)];
   const d = fc.dayBudget(plan, list, 2027, '2027-10-18');
@@ -58,7 +51,7 @@ test('the category a pick fills in, what a place and a stay show, and the tile g
 
 // ---- the screens, with the real section file and store ----
 globalThis.Dexie = FakeDexie;
-const fakeRoot = { innerHTML: '', insertAdjacentHTML() {}, querySelector: () => null };
+const fakeRoot = { innerHTML: '', style: {}, insertAdjacentHTML() {}, querySelector: () => null };
 globalThis.document ||= { getElementById: () => fakeRoot, querySelectorAll: () => [], activeElement: null, createElement: () => ({ setAttribute() {}, remove() {}, style: {}, classList: { add() {} } }), body: { appendChild() {} } };
 globalThis.window ||= { scrollTo() {} };
 const ui = await import('../public/js/screens/ui.js');
@@ -115,7 +108,8 @@ test('Feast money: a tile on the Feast trip page, its own page, and Log Feast ex
   assert.equal(st.feastPlaces[0].data.howAsk, true);
   html = view.feastMoneyHtml(feast.feastIo);
   assert.match(html, /The Crab Shack · Food · Card or another account/);
-  assert.match(html, /\$64 of \$0/); // no plan yet: Other and Food show what's spent
+  assert.match(html, /Uncategorized[\s\S]*No budget: Food \$64/); // no budget yet
+  assert.doesNotMatch(html, /Over budget/);
   st.feastKind = 'eat';
   html = view.placesHtml(feast.feastIo);
   assert.match(html, /How was it\?[\s\S]*No thanks/);
@@ -166,4 +160,72 @@ test('a helper phone that’s only looking sees Feast money but can’t log anyt
   assert.doesNotMatch(html, /Log Feast expense/);
   assert.match(html, /Second tithe/);
   assert.ok(feast.section.edits.includes('fmSave') && feast.section.edits.includes('feastLog'));
+});
+
+test('Offering: from a service on a holy day, which day is picked; from the categories, it asks', async () => {
+  reset();
+  const y = fc.feastYearNow(ui.today()), f = fc.feastDays(y);
+  const svc = (date) => ({ id: `svc-${date}-1`, date, slot: 1, time: '10:00', base: '10:00', status: '', speaker: null, speakerText: '', note: '', back: 'feastDay', ui: { spText: '', feel: { mood: 0, symptoms: [] } } });
+  st.fSvc = svc(f.days[2]);
+  assert.doesNotMatch(view.svcHtml(feast.feastIo), /Offering/);
+  st.fSvc = svc(f.end);
+  assert.match(view.svcHtml(feast.feastIo), /data-hd="lgd"[^>]*>.*Offering<\/button>/);
+  await tap('feastLog', { y: String(y), d: f.end, hd: 'lgd', back: 'feastSvc' });
+  assert.match(view.feastLogHtml(feast.feastIo), /Step 1 of 3 · Offering · Last Great Day/);
+  for (const k of ['5', '0']) await tap('fmPad', { k });
+  await tap('fmNext'); await tap('fmPaid', { v: 'card' });
+  assert.equal(st.fLog.step, 'save'); // no place to pick
+  await tap('fmSave');
+  assert.deepEqual([st.titheExp[0].data.catId, st.titheExp[0].data.hd, st.screen], ['offering', 'lgd', 'feastSvc']);
+  assert.match(view.feastMoneyHtml(feast.feastIo), /Offering · Last Great Day · Card/);
+  // Picked by hand: nothing saves until she says which.
+  await tap('feastLog'); await tap('fmPad', { k: '9' }); await tap('fmNext'); await tap('fmPaid', { v: 'own' }); await tap('fmNone');
+  assert.notEqual(st.fLog.catId, 'offering'); // the last Offering isn't picked again by itself
+  await tap('fmCat', { v: 'offering' });
+  assert.match(view.feastLogHtml(feast.feastIo), /Offering for/);
+  await tap('fmSave');
+  assert.match(st.fLog.msg, /First holy day or Last Great Day/);
+  await tap('fmHd', { v: 'first' }); await tap('fmSave');
+  assert.equal(st.titheExp[1].data.hd, 'first');
+});
+
+test('more than her second tithe: the extra is her own money, in the new words; over budget in red', async () => {
+  reset({ plans: { [tithes.titheYearOf(ui.today()).year]: tithes.setTotal(tithes.emptyPlan(tithes.titheYearOf(ui.today()).year), 500).plan } });
+  await tap('feastLog');
+  for (const k of ['1', '0', '4', '0']) await tap('fmPad', { k });
+  let html = view.feastLogHtml(feast.feastIo);
+  assert.match(html, /\$40 of this will be from your own money\./); assert.doesNotMatch(html, /more than your second tithe/);
+  await tap('fmNext'); await tap('fmPaid', { v: 'card' }); await tap('fmNone'); await tap('fmCat', { v: tithes.UNCAT }); await tap('fmSave');
+  assert.equal(st.titheExp[0].data.over, 40);
+  assert.equal(st.undo.text, 'Expense saved. $40 from your own money.');
+  html = view.feastMoneyHtml(feast.feastIo);
+  assert.match(html, /Over budget by \$500/); assert.doesNotMatch(html, /% used/);
+});
+
+test('the Feast budget page: the slider and boxes, a category by percentage or dollars, removing one', async () => {
+  const T = await import('../public/js/screens/tithes.js'), act = (a, d = {}) => T.section.act(a, { dataset: d });
+  const input = (d, value) => T.budgetTyped({ target: { dataset: d, value, style: { setProperty() {} } } });
+  const y = tithes.titheYearOf(ui.today()).year;
+  reset(); globalThis.confirm = () => true;
+  assert.equal(input({ budbox: 'total' }, '2,000'), true);
+  T.budgetPicked({ target: { dataset: { budbox: 'total' } } });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await storeM.get('holy-plan-' + y)).data.feast.total, 2000);
+  await act('tCatOpen', { c: '' });
+  st.tcat.name = 'Souvenirs';
+  input({ budbox: 'pct' }, '10');
+  assert.match(T.catEditHtml(), /value="200"[\s\S]*Uncategorized: \$1,800/);
+  await act('tCatBy', { v: 'amt' });
+  assert.deepEqual([st.tcat.by, st.tcat.v], ['amt', 200]);
+  input({ budbox: 'amt' }, '2300');
+  assert.match(T.catEditHtml(), /\$300 over your Feast budget/);
+  await act('tCatSave');
+  assert.match(T.feastPlanHtml(), /Your categories are \$300 over your Feast budget/);
+  // Removing it moves its expenses to Uncategorized; Undo puts them back.
+  const id = st.plans[y].feast.cats.find((c) => c.name === 'Souvenirs').id;
+  await feast.feastIo.addTitheExpense({ date: ui.today(), holyDayId: `${y}-tabernacles`, catId: id, amount: 30 });
+  await act('tCatOpen', { c: id }); await act('tCatRemove');
+  assert.equal(st.titheExp[0].data.catId, tithes.UNCAT);
+  await st.undo.fn();
+  assert.equal(st.titheExp[0].data.catId, id);
 });

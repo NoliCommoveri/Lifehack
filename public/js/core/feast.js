@@ -22,14 +22,14 @@
 //                 'covered': she'll pay a family's share herself (I'll cover it, Jen, Dec 2): no longer owed, no money came back.
 //                 one per payback, so two phones marking paybacks at once both keep theirs
 //   feast_gifts   { year, key, who, name, what, amount | null, on, note }   what someone paid for her
-// Feast money stays in Tithes (Feast plan, second tithe expenses). A shared cost can save a second
+// Feast money stays in Tithes (Feast budget, second tithe expenses). A shared cost can save a second
 // tithe expense through Tithes' own code, and a payback put back with her second tithe comes off what
-// the Feast plan counts as spent (Jen's question 2, Dec 2: her share).
+// the Feast budget counts as spent (Jen's question 2, Dec 2: her share).
 import { addDays, daysBetween, formatTime, localToUtc, mdy, shortDate, weekday } from './dates.js';
 import { findSpeakers, passagesText, speakerName, splitName } from './study.js';
 import { comingFeast, holyDaysOf } from './holydays.js';
 import * as famc from './families.js';
-import { catDollars, spentBy } from './tithes.js';
+import { catDollars, isOffering } from './tithes.js';
 import { flDayMood, flDaySymptoms, flFace } from './feel.js';
 
 export const feastTripId = (year) => `feasttrip-${year}`;
@@ -468,7 +468,7 @@ export const PICK_CAT = { eat: 'food', do: 'fun', stay: 'lodging' };
 export function catForPick(kind, cats, last = '') {
   const ids = cats.map((c) => c.id), want = PICK_CAT[kind];
   if (want && ids.includes(want)) return want;
-  if (last && ids.includes(last)) return last;
+  if (last && ids.includes(last) && !isOffering(last, cats)) return last; // an Offering is picked each time
   return ids.includes('other') ? 'other' : ids[0] || '';
 }
 // Paid with: each second tithe account, each second tithe envelope, then Card or another account
@@ -489,17 +489,6 @@ export function paidText(e, accounts = [], envs = []) {
   if (e.env) return envs.find((x) => x.id === e.env)?.name || 'Second tithe cash';
   if (e.paid === 'acct') return accounts.find((x) => x.id === e.acct)?.name || 'Your second tithe account';
   return e.paid === 'card' ? 'Card or another account' : '';
-}
-// The Feast plan's bars. expenses: as Tithes counts them (paybacks into second tithe taken off).
-// → { planned, spent, left, over, pct, cats: [{ id, name, planned, spent, over, pct }] }, only
-// categories with something planned or spent. Spending in a category no longer in the plan shows under Other.
-export function feastBars(feastPlan, expenses, year) {
-  const d = catDollars(feastPlan), { byCat } = spentBy(expenses, year), ids = new Set(d.map((c) => c.id)), by = {};
-  for (const [k, v] of Object.entries(byCat)) { const id = ids.has(k) ? k : 'other'; by[id] = fromCents(cents(by[id] || 0) + cents(v)); }
-  const bar = (planned, spent) => ({ planned, spent, left: Math.max(0, fromCents(cents(planned) - cents(spent))), over: spent > planned ? fromCents(cents(spent) - cents(planned)) : 0, pct: planned > 0 ? Math.min(100, (spent / planned) * 100) : spent > 0 ? 100 : 0 });
-  const cats = d.map((c) => ({ id: c.id, name: c.name, ...bar(c.dollars, by[c.id] || 0) })).filter((c) => c.planned > 0 || c.spent > 0);
-  const planned = fromCents(d.reduce((t, c) => t + cents(c.dollars), 0)), spent = fromCents(Object.values(by).reduce((t, v) => t + cents(v), 0));
-  return { ...bar(planned, spent), cats };
 }
 // A day's budget at the Feast (Jen, Dec 3): what was left in Food and Entertainment when today
 // began, shared over the days left (today counts). null outside the Feast or with nothing planned there.

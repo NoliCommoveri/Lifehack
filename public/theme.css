@@ -589,8 +589,20 @@ button.flrow { cursor: pointer; }
 /* A popup asking one thing (Labs' Compare: Two dates or Two tests; Jen, Dec 1). */
 .popwrap { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .popwrap > .card { width: 100%; max-width: 30rem; margin: 0; }
-/* Feast money (0.59.0): a category past its plan shows its bar full in amber. */
-.progress.over span { background: var(--amber); }
+/* Feast money (0.59.0): a category past its budget shows its bar full in red (Jen, Dec 22). */
+.progress.over span { background: var(--danger); }
+
+/* The Feast budget (0.70.0): a slider with number boxes under it. --p is how much of it is filled. */
+.range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: var(--tap); margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.range::-webkit-slider-runnable-track { height: 0.9rem; border-radius: 0.45rem; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line-strong) var(--p, 0%)); }
+.range::-moz-range-track { height: 0.9rem; border-radius: 0.45rem; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line-strong) var(--p, 0%)); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 1.3rem; height: 2.4rem; margin-top: -0.75rem; border-radius: 0.55rem; background: var(--accent-deep); border: 0.25rem solid var(--surface); box-shadow: 0 0 0 1px var(--muted); }
+.range::-moz-range-thumb { width: 0.8rem; height: 1.9rem; border-radius: 0.55rem; background: var(--accent-deep); border: 0.25rem solid var(--surface); box-shadow: 0 0 0 1px var(--muted); }
+.range:disabled { opacity: 0.6; cursor: default; }
+.rangeends { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--text-sm); margin-top: -0.6rem; }
+.twoboxes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
+.affix { display: block; position: relative; } .affix > b { position: absolute; top: 50%; transform: translateY(-50%); left: 0.9rem; color: var(--muted); }
+.affix > .input { padding-left: 1.9rem; } .affix.end > b { left: auto; right: 0.9rem; } .affix.end > .input { padding-left: 0.8rem; padding-right: 2.2rem; }
 
 /* The Feast journal (0.62.0): photos three across, square; in the Feast print each day starts a page. */
 .jpics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.4rem; }

@@ -2,7 +2,7 @@
 
 Jen's asks (Dec 3): "Feast plans. Gonna do a daily planner page. It's gonna be a printable report after and gonna have a journal section. 1) breakfast, lunch, dinner 2) church speaker for services and time 3) church activity for the day 4) other activity. Gonna connect into things to do and places to eat, and it's gonna have an in to log expenses against everything inside the planner. It's going to be the top card of the Feast page with other tiles beneath it." Then: "I don't think calendar would be the right place for this, right? It's less about work and appointments (except service times) and more about open time." And: "Make sure you look for opportunities to tie into other tables and info we keep to reduce typing."
 
-**Status: Jen answered every question on Dec 3 (part 6). P1 built Dec 3 (version 0.60.0, see "P1 as built" at the end); P2 built Dec 3 (version 0.61.0, "P2 as built"); P3 built Dec 3 (version 0.62.0, "P3 as built"); Find places with AI next. Dec 3 (Jen): the journal is a tile as well as Log journal entry on the planner, several entries a day (part 3, Journal).** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
+**Status: Jen answered every question on Dec 3 (part 6). P1 built Dec 3 (version 0.60.0, see "P1 as built" at the end); P2 built Dec 3 (version 0.61.0, "P2 as built"); P3 built Dec 3 (version 0.62.0, "P3 as built"); Find places with AI is replaced by Feast Planner's catalog (Jen, Dec 22). Dec 3 (Jen): the journal is a tile as well as Log journal entry on the planner, several entries a day (part 3, Journal).** Then prototype first, then the app, in the same pull request (CLAUDE.md rule 3). Jen's standing rules hold: nothing feels required, every "done" day can be set to an earlier day, everything can be changed or removed, tiles rather than long pages, and tithes are never policed.
 
 ---
 
@@ -186,7 +186,7 @@ From the evening before Leaving home through the evening before Back home, one r
 | **P2** (0.61.0) | The Feast's services (`SERVICES-PLAN.md` S2): the **Services** tile for the whole Feast and the services on each day's page (the same records), times typed once, speakers from COGWA's list and a pasted speaker list, Went, Watched online or Missed, sick tied to How I feel, Add the sermon to Bible study, and the night-before reminder "your plan for tomorrow". |
 | **P3** (0.62.0) | The journal: a **Journal** tile on the Feast page and **Log journal entry** on each day of the planner, as many entries a day as she likes (Jen, Dec 3), with what's already known shown above them and up to 6 photos an entry; the plan to carry, and the Feast print afterwards (cover, a page per day with all its journal entries, the money page). |
 
-Then Find places with AI (0.63.0), whose **Find with AI** also shows on an open meal. Sabbath and holy-day services all year (S1) come after, on the same records P2 makes.
+Find places with AI is replaced by Feast Planner's catalog (Jen, Dec 22). Sabbath and holy-day services all year (S1) come next, on the same records P2 makes.
 
 ## 8. Build and check
 

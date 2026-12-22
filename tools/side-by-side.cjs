@@ -5,6 +5,7 @@
 //   NODE_PATH=$(npm root -g) node tools/side-by-side.cjs [folder for screenshots]
 //   ONLY="Feast,Birthdays" ...   compares only the steps whose names have one of those words (the
 //   screens the session touched, CLAUDE.md rule 3); the rest are still tapped through, not compared.
+//   FEAST=1 ...   starts at Holy Days and the Feast trip (STUDY=1: at Bible study).
 // It opens the prototype and the real app at phone width on the same day with the same sample
 // data, taps the same things on both, and compares each screen: its title, the page's HTML (only
 // the spacing between tags ignored), the Undo bar and messages, and that nothing is wider than the
@@ -39,7 +40,8 @@ const FEEL = [c('f1', 0, '08:15', 4, [], 'Slept well.'), c('f2', 1, '08:05', 3, 
 // New records get random ids on each side; those are left out.
 // A tap written as data-go="x" (prototype) or data-act="go" data-to="x" (app) is the same tap; the
 // prototype's data-what only words its "In the app, this prints" toast, so it's left out too.
-const norm = (h) => h.replace(/data-sit="w[a-z0-9]{8,}"/g, 'data-sit="new"').replace(/data-r="(?!rv\d)[^"]*"/g, 'data-r="new"').replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+// Ids made on each side (a new place in a chip) are random too.
+const norm = (h) => h.replace(/data-v="(?:f\d{13}[a-z0-9]*|(?=[\w-]*[A-Z\d])[\w-]{16})"/g, 'data-v="new"').replace(/data-sit="w[a-z0-9]{8,}"/g, 'data-sit="new"').replace(/data-r="(?!rv\d)[^"]*"/g, 'data-r="new"').replace(/data-go="([^"]*)"/g, 'data-act="go" data-to="$1"').replace(/ data-what="[^"]*"/g, '').replace(/data-id="(?![wf]\d{1,3}")[^"]*"/g, 'data-id="new"').replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 async function snap(p) {
   return p.evaluate(() => {
     const main = document.querySelector('#app main');
@@ -153,7 +155,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   const goWork = (to) => both(async (p, who) => { await p.evaluate(({ who, to }) => { const el = document.createElement('button'); if (who === 'app') { el.dataset.act = 'go'; el.dataset.to = to; } else el.dataset.go = to; document.querySelector('#app').append(el); el.click(); }, { who, to }); });
   // STUDY=1: only the Bible study screens (Quizzes to Every date, then the rest of Bible study):
   // the steps before them are skipped, not tapped through.
-  if (!process.env.STUDY) {
+  // FEAST=1: starts at Holy Days and the Feast trip (with the bank, bills and cards put in first).
+  if (!process.env.STUDY && !process.env.FEAST) {
   await goWork('workWeek'); await check("This week's times", { shot: 'week' });
   await tap('[data-act="wkMove"][data-n="1"]'); await check("Next week's times (not set: usual)", { shot: 'week2' });
   await tap('[data-act="pickWeek"][data-id="B"]'); await check('Next week set to B');
@@ -170,6 +173,8 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await tap('[data-act="wkMove"][data-n="1"]'); await check('Next week with Winter Fridays');
   await goWork('workBreaks'); await check('Breaks and lunch, next week', { shot: 'breaks2' });
   await tap('[data-act="wkMove"][data-n="-1"]'); await check('Breaks and lunch, this week');
+  }
+  if (!process.env.STUDY) {
   // ---- Money: Which card should I use? (Phase 15) ----
   // The app gets the prototype's sample: its bank (BANKS, read from proto.js), its cards, bills,
   // pay schedule with two accounts, last paycheck and checks.
@@ -212,6 +217,9 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     }
     ui.render();
   }, { BANKS });
+  const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
+  const checkShown = async (name, shot) => { if (!want(name)) return; const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
+  if (!process.env.FEAST) {
   // ---- Money: Outstanding checks, the purple My money places tile, an account's big number (Jen, Dec 1) ----
   await goWork('money');
   const glanceLine = (p, label) => p.evaluate((label) => [...document.querySelectorAll('#app main .kv')].find((b) => b.querySelector('span')?.innerText === label)?.innerText || '', label);
@@ -224,8 +232,6 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
   await app.screenshot({ path: `${SHOTS}/money-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/money-proto.png`, fullPage: true });
   // Balances, an account's page and the check form name some buttons and boxes differently inside (bankSite/bankFix, bankMatch/placeFor, ckTo/data-ckf):
   // what each shows, word for word, and each button's look, is compared instead.
-  const shown = (p) => p.evaluate(() => { const m = document.querySelector('#app main'); return m.innerText + '\n' + [...m.querySelectorAll('button, select')].map((x) => x.className + '|' + (x.getAttribute('style') || '') + '|' + (x.getAttribute('aria-pressed') || '')).join('\n'); });
-  const checkShown = async (name, shot) => { if (!want(name)) return; const a = await shown(app), q = await shown(pr); checked++; const ok = a === q; let i = 0; while (i < a.length && a[i] === q[i]) i++; console.log(ok ? `✓ ${name}` : `✗ ${name}\n   app:   …${a.slice(Math.max(0, i - 80), i + 160)}\n   proto: …${q.slice(Math.max(0, i - 80), i + 160)}`); if (!ok) diffs++; await app.screenshot({ path: `${SHOTS}/${shot}-app.png`, fullPage: true }); await pr.screenshot({ path: `${SHOTS}/${shot}-proto.png`, fullPage: true }); };
   await goWork('checks'); await check('Outstanding checks', { shot: 'checks' });
   await tap('[data-act="ckAdd"][data-back="checks"]'); await checkShown('Write a new check from Outstanding checks (no account yet)', 'ckadd');
   for (const k of ['2', '5']) await tap(`[data-act="ckPad"][data-k="${k}"]`);
@@ -438,6 +444,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Bubble Wand is in Toys', { shot: 'toys-after' });
     await goWork('coll'); await tap('[data-act="cBucketNew"]'); await check('Toys: New bucket, Toys is a kind', { shot: 'toys-bucketkind' });
     await goWork('settings'); }
+  }
   // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);
     await app.evaluate(async (sample) => {
@@ -504,7 +511,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await fill('[data-ff="amount"]', '200'); await tap('[data-act="fbTo"][data-v="cash:c1"]'); await tap('[data-act="fbSave"]'); await check('Ashley paid back $200 into Feast cash, still owes the rest', { toast: true, shot: 'feast-shared-part' });
     await tap('[data-act="fsNew"]'); await check('I paid for something shared: Me, Jen and Ashley picked', { shot: 'feast-sharedform' });
     await fill('[data-ff="what"]', 'Condo deposit'); await fill('[data-ff="amount"]', '300'); await check('Split evenly: $100 each');
-    await tap('[data-act="fsSplit"][data-v="amounts"]'); await fill('[data-ff="share"][data-k="c:Jen"]', '150'); await check('Different amounts: $50 too much');
+    await tap('[data-act="fsSplit"][data-v="amounts"]'); await fill('[data-ff="share"][data-k="pc-c:Jen"]', '150'); await check('Different amounts: $50 too much');
     await tap('[data-act="fsSplit"][data-v="even"]'); await tap('[data-act="fsTithe"][data-v="1"]'); await check('Second tithe: the Feast plan’s parts and Paid with', { shot: 'feast-sharedtithe' });
     await tap('[data-act="fsSave"]'); await check('Saved Condo deposit, added to second tithe', { toast: true });
     await tap('[data-act="fsOpen"]'); await check('Change a shared cost: saved as a second tithe expense');
@@ -513,7 +520,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fgNew"]'); await check('Someone paid for something: Jen picked', { shot: 'feast-gift' });
     await fill('[data-ff="what"]', 'Mini golf for the kids'); await fill('[data-ff="amount"]', '48'); await tap('[data-act="fgSave"]'); await check('Paid for you: 2 things', { toast: true });
     // Families (F1): a whole family as one line, split evenly or by people with kids at half
-    await tap('[data-act="fsNew"]'); await tap('[data-act="fsPerson"][data-v="c:Jen"]'); await tap('[data-act="fsPerson"][data-v="c:Ashley"]'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
+    await tap('[data-act="fsNew"]'); await tap('[data-act="fsPerson"][data-v="pc-c:Jen"]'); await tap('[data-act="fsPerson"][data-v="pc-c:Ashley"]'); await tap('[data-act="fsPerson"][data-v="f:fam-jen"]'); await tap('[data-act="fsPerson"][data-v="f:fam-ashley"]');
     await fill('[data-ff="what"]', 'Beach house, 8 nights'); await fill('[data-ff="amount"]', '2400'); await check('Split with the two families: $800 each', { shot: 'fam-split-even' });
     await tap('[data-act="fsSplit"][data-v="people"]'); await check('Split by people: kids full', { shot: 'fam-split-people' });
     await tap('[data-act="fsKids"][data-v="0.5"]'); await check('Split by people: kids at half', { shot: 'fam-split-half' });
@@ -526,12 +533,12 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fsFold"]'); await check('All paid back (1): the beach house, with You’re covering $900 for Jen’s family', { shot: 'fam-covered-fold' });
     await tap('[data-act="fbUndo"][data-cover="1"]'); await check('They’ll pay me back: Jen’s family owes again', { undo: true });
     // Cover just some of a family; the rest still pay theirs (Jen, Dec 2)
-    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tap('[data-act="fbSome"][data-v="c:Emma"]'); await tap('[data-act="fbSome"][data-v="c:Noah"]'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
+    await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await tap('[data-act="fbSome"][data-v="pc-c:Emma"]'); await tap('[data-act="fbSome"][data-v="pc-c:Noah"]'); await check('Just some of them: Emma and Noah, $300', { shot: 'fam-cover-some' });
     await tap('[data-act="fbCoverSome"]'); await check('Covering Emma and Noah; Jen’s family still owes $600', { toast: true, undo: true, shot: 'fam-covered-some' });
     await tap('[data-act="fbNew"][data-k="f:fam-jen"]'); await check('Paid me back: Jen’s family $600, Emma and Noah already covered');
     await tap('[data-act="fShared"]');
     // I'll cover it for one person too
-    await tap('[data-act="fbNew"][data-k="c:Ashley"]'); await check('Paid me back for one person: I’ll cover it, no some of them');
+    await tap('[data-act="fbNew"][data-k="pc-c:Ashley"]'); await check('Paid me back for one person: I’ll cover it, no some of them');
     await tap('[data-act="fbCover"]'); await check('Covering Ashley’s share', { toast: true, undo: true });
     // Paid for her: a gift, or she'll pay them back, changed on the list (Jen, Dec 2)
     await tap('[data-act="fgRepay"][data-id="fg1"][data-v="1"]'); await check('Dinner at the Crab Shack: I’ll pay them back, You owe Jen $64', { shot: 'gift-owe' });
@@ -596,6 +603,34 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('feast'); await tap('[data-act="fStays"]'); await check('Feast money: Where you’re staying, Paid $400 of $1,400 and Paid for it', { shot: 'fm-stays' });
     await tap('[data-act="fStayPay"][data-id="fs2"]'); await check('Feast money: Paid for it, $1,000 still to pay', { shot: 'fm-staypay' });
     await tap('[data-act="fmCancel"]'); await tap('[data-act="fStayOpen"][data-id="fs2"]'); await tap('[data-act="fStayRemove"]'); await check('Feast money: removing the hotel asks about its deposit', { shot: 'fm-stayremove' });
+    // ---- The Feast budget and Offering (0.70.0, Jen, Dec 22) ----
+    await goWork('feastPlan'); await check('Feast budget: the slider and each category', { shot: 'fb-page' });
+    await tap('[data-act="tNoBudget"]'); await check('Feast budget: No budget open, Offering and Donate', { shot: 'fb-none' });
+    await tap('[data-act="tCatOpen"][data-c="food"]'); await check('Feast budget: Food by dollar amount', { shot: 'fb-cat' });
+    await tap('[data-act="tCatBy"][data-v="pct"]'); await check('Feast budget: Food by percentage', { shot: 'fb-cat-pct' });
+    await fill('[data-budbox="total"], [data-budbox="pct"]', '100'); await check('Feast budget: Food at 100 percent, the dollars in step', { shot: 'fb-cat-100' });
+    await tap('[data-act="tCatSave"]'); await check('Feast budget: more than the total, said in red and saved', { undo: true, shot: 'fb-short' });
+    await tap('[data-act="tCatOpen"][data-c="donate"]'); await check('Feast budget: Donate open', { shot: 'fb-donate' });
+    await both(async (p) => { await p.evaluate(() => { window.wasConfirm = window.confirm; window.asked = ''; window.confirm = (t) => { window.asked = t; return true; }; }); });
+    await tap('[data-act="tCatRemove"]');
+    { const q = (p) => p.evaluate(() => { window.confirm = window.wasConfirm; return window.asked; }); const a = await q(app), b2 = await q(pr); checked++; const ok = a && a === b2; console.log(ok ? `✓ Feast budget: "${a}"` : `✗ Feast budget, Remove asks: app "${a}" / prototype "${b2}"`); if (!ok) diffs++; }
+    await check('Feast budget: Donate removed', { undo: true, shot: 'fb-removed' });
+    await fill('[data-budbox="total"]', '6000'); await app.waitForTimeout(1200); await check('Feast budget: the total typed as $6,000', { shot: 'fb-6000' });
+    await goWork('feastMoney'); await tap('[data-act="feastLog"]'); for (const k of ['9', '0', '0', '0']) await tap(`[data-act="fmPad"][data-k="${k}"]`); await check('Log Feast expense: more than her second tithe', { shot: 'fb-over' });
+    await tap('[data-act="fmNext"]'); await tap('[data-act="fmPaid"][data-v="card"]'); await tap('[data-act="fmNone"]'); await tap('[data-act="fmCat"][data-v="offering"]'); await check('Log Feast expense: Offering for', { shot: 'fb-offering' });
+    await tap('[data-act="fmSave"]'); await check('Log Feast expense: Offering asks which holy day');
+    await tap('[data-act="fmHd"][data-v="lgd"]'); await check('Log Feast expense: Last Great Day picked');
+    await tap('[data-act="fmSave"]'); await check('Log Feast expense: an Offering past her second tithe saved, from her own money', { toast: true, undo: true, shot: 'fb-own' });
+    await goWork('feastMoney'); await check('Feast money: over budget, Offering · Last Great Day in the list', { shot: 'fb-money' });
+    // Tithes itself: the prototype has its two demo buttons and its own paycheck there, so the tiles this reaches are compared.
+    const titheShown = async (name) => { const t = (p) => p.evaluate(() => [...document.querySelectorAll('#app main .tile')].map((x) => x.innerText.replace(/\s+/g, ' ')).filter((x) => /^(Second tithe|Holy day plan|Feast of)/.test(x)).join(' / ')); const a = await t(app), q = await t(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ ${name}: "${a}"` : `✗ ${name}: app "${a}" / prototype "${q}"`); if (!ok) diffs++; };
+    await goWork('tithes'); await titheShown('Tithes: the Holy day plan tile');
+    await goWork('tithePlan'); await checkShown('Tithes: the plan by holy day, Feast budget', 'fb-tplan');
+    await goWork('tithes'); await tap('[data-act="texpOpen"]'); await checkShown('Second tithe expense: the form', 'fb-texp');
+    await tap('[data-act="texpPick"]'); await tap('[data-act="texpDay"][data-h="2027-tabernacles"]'); await checkShown('Second tithe expense: the Feast, each category', 'fb-texp-feast');
+    await tap('[data-act="texpCat"][data-c="offering"]'); await tap('[data-act="texpPad"][data-k="5"]'); await tap('[data-act="texpSave"]'); await checkShown('Second tithe expense: Offering asks which holy day', 'fb-texp-off');
+    await tap('[data-act="texpHd"][data-v="first"]'); await tap('[data-act="texpSave"]'); { const u = (p) => p.evaluate(() => document.querySelector('.undo span')?.innerText || ''); const a = await u(app), q = await u(pr); checked++; const ok = a && a === q; console.log(ok ? `✓ Second tithe expense: Offering saved, "${a}"` : `✗ Second tithe expense saved: app "${a}" / prototype "${q}"`); if (!ok) diffs++; }
+    await titheShown('Tithes after the Offering');
     await goWork('feastMoney'); await tap('[data-act="fmReport"]'); await check('Feast money: the Feast report', { shot: 'fm-report' });
     await goWork('feast');
     // ---- The daily planner (0.60.0, Jen, Dec 3, docs/FEAST-PLANNER-PLAN.md P1) ----
@@ -623,6 +658,10 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="fSvcs"]'); await check('Services: the whole Feast, no times yet', { shot: 'sv-tile-empty' });
     await tap('[data-act="svTimes"]'); await check('Services: the times, typed once', { shot: 'sv-times' });
     await tap('[data-act="svTimesSave"]'); await check('Services: every day 10:00, and 2:00 on the holy days', { undo: true, shot: 'sv-tile' });
+    await tap('[data-act="svOpen"][data-id="svc-2027-10-23-1"]'); await check('Services: the Last Great Day has an Offering button', { shot: 'fb-svc' });
+    await tap('[data-act="feastLog"][data-hd]'); await check('Services: Offering from the service, how much', { shot: 'fb-svc-log' });
+    await tap('[data-act="fmCancel"]'); await check('Services: back on the service after Cancel');
+    await tap('[data-act="svCancel"]');
     await tap('[data-act="svOpen"][data-id="svc-2027-10-16-1"]'); await check('Services: a service before it starts', { shot: 'sv-form' });
     await app.waitForTimeout(800); await fill('[data-ff="svSp"]', 'gary'); await check('Services: typing finds Mr. Gary Black', { shot: 'sv-find' });
     await tap('[data-act="svSpPick"][data-id="cogwa-21653"]'); await check('Services: Mr. Gary Black picked');
