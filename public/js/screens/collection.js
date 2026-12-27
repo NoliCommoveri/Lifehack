@@ -192,7 +192,7 @@ export function itemHtml() {
       ${d.done ? `<label class="stack"><span class="label">Completed (optional)</span><input class="input" type="date" data-itf="doneOn" value="${esc(/^\d{4}-/.test(d.done) ? d.done : '')}" max="${esc(today())}"></label>` : ''}</section>` : ''}
     ${wish ? '' : `<section class="card stack"><p class="label" style="margin:0">Given away?</p><div class="chips"><button class="chip" data-act="cGiven" data-v="" aria-pressed="${!d.given}">Not given</button><button class="chip" data-act="cGiven" data-v="1" aria-pressed="${!!d.given}">Given</button></div>
       ${d.given ? `${whoHtml('given')}
-      <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${esc(today())}"></label>
+      <label class="stack"><span class="label">The day you gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${esc(today())}"></label>
       <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
     ${cvLentHtml(d, d.lent ? whoHtml('lent') : '', today())}
     ${cvMoreHtml(d, st.cDetails)}
