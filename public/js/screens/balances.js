@@ -1,5 +1,5 @@
 // Balances (Phase 9, docs/BANK-BALANCES-PLAN.md): every bank balance and what she owes on each
-// card, with the last charge, checked by the Worker about 4 times a day through SimpleFIN.
+// card, with the last charge, checked by the Worker every hour from 7 am to 11 pm through SimpleFIN.
 // Part of the screens (public/js/app.js is the router).
 //
 // Her own phones only (Jen, Nov 29): a helper's phone has no Balances, the Worker turns it away,
@@ -568,7 +568,7 @@ async function unpayFor(c) {
 function connectHtml(s) {
   if (s && !s.ready) return `<main class="screen"><p>Bank balances aren't set up yet. Jen needs to add the bank key first.</p><button class="btn2" data-act="go" data-to="money">Back</button></main>`;
   return `<main class="screen">
-    <p>Lifehack can show every bank balance and what you owe on each card, with the last charge, and check them by itself about 4 times a day.</p>
+    <p>Lifehack can show every bank balance and what you owe on each card, with the last charge, and check them by itself every hour from 7 am to 11 pm.</p>
     <section class="card stack"><p class="label">1. On SimpleFIN</p><p style="margin:0">Sign in at <strong>bridge.simplefin.org</strong>, make a <strong>setup token</strong> for a new app (for Lifehack), and copy it.</p>
       <button class="btn2" data-act="bankSite">Open SimpleFIN</button></section>
     <section class="card stack"><p class="label">2. Here</p><label class="stack"><span>Paste the setup token</span><textarea class="input" id="bankToken" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="A long line of letters and numbers">${esc(st.bankToken || '')}</textarea></label>
@@ -602,7 +602,7 @@ export function balancesHtml() {
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(v.owed)}</span></div>${v.owing.map(rowHtml).join('')}${v.noBalance.length ? foldHtml('zero', 'No balance', v.noBalance, 0, 'card') : ''}${v.cards.length ? '' : '<p class="muted">No cards.</p>'}</section>`}
     ${v.general.map((m) => `<p class="note">${esc(m)}</p>`).join('')}
     ${v.hidden.filter(mine).length ? `<section class="card stack"><p class="label">Hidden</p>${v.hidden.filter(mine).map((x) => `<div class="kv"><span>${esc(x.label)}</span><button class="btn2" data-act="bankShow" data-id="${esc(x.a.id)}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Not counted in totals.</p></section>` : ''}` : ''}
-    <p class="muted small" style="margin:0">Updated about 4 times a day.</p>
+    <p class="muted small" style="margin:0">Updated every hour from 7 am to 11 pm.</p>
     <button class="btn main" data-act="bankCheck" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Checking…' : 'Check now'}</button>
     <button class="btn2" data-act="bankStop">Stop checking my banks</button>
   </main>`;

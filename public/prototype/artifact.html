@@ -18160,7 +18160,7 @@ S.cardEdit = () => {
     <button class="btn main" data-act="kSave">Save</button>${c.id ? '<button class="btn2" data-act="kSave">Delete</button>' : ''}<button class="btn2" data-go="${c.id ? 'cardPage' : c.back || (c.fromBank ? 'balances' : 'bills')}">Cancel</button></main>`, c.id ? 'cardPage' : 'bills');
 };
 
-// Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked by SimpleFIN about 4 times a day.
+// Bank and card balances (Phase 9, docs/BANK-BALANCES-PLAN.md): sample data, checked through SimpleFIN every hour from 7 am to 11 pm.
 const BANK_TIME = '7:02 am';
 const BANKS = [
   { id: 'wf', name: 'Wells Fargo checking', kind: 'bank', bal: 1307.39, posted: 1427.39, tx: [[0, -120, 'Online transfer to Truist', true], [0, -42.17, 'Kroger'], [1, -41.12, 'City of Chatt Wtr Web Pmt'], [1, -70, 'Comcast'], [1, -60, 'AT&T'], [1, -100, 'ATM withdrawal 1234 Main St'], [2, -45, 'Check 1041'], [3, 800, 'Direct deposit'], [3, 200, 'Transfer from Ally savings'], [4, -23.5, 'Shell'], [20, -120, 'Online transfer to Truist']] },
@@ -18347,7 +18347,7 @@ S.balances = () => {
   // Not connected yet: paste the setup token from SimpleFIN. On her phone only; a helper's
   // phone has no Balances at all (Jen, Nov 29), so Money there shows bills only.
   if (!st.bankOn) return shell('Connect my banks', 'money', `<main class="screen">
-    <p>Lifehack can show every bank balance and what you owe on each card, with the last charge, and check them by itself about 4 times a day.</p>
+    <p>Lifehack can show every bank balance and what you owe on each card, with the last charge, and check them by itself every hour from 7 am to 11 pm.</p>
     <section class="card stack"><p class="label">1. On SimpleFIN</p><p style="margin:0">Sign in at <strong>bridge.simplefin.org</strong>, make a <strong>setup token</strong> for a new app (for Lifehack), and copy it.</p>
       <button class="btn2" data-act="bankSite">Open SimpleFIN</button></section>
     <section class="card stack"><p class="label">2. Here</p><label class="stack"><span>Paste the setup token</span><textarea class="input" id="bankToken" rows="3" placeholder="A long line of letters and numbers">${esc(st.bankToken)}</textarea></label>
@@ -18400,7 +18400,7 @@ S.balances = () => {
     ${tab === 'bank' ? `<section class="card"><div class="kv total"><span>In the bank</span><span class="money">${usd2(bk.bank)}</span></div>${ckLineP()}${topBanks.map(row).join('')}${groupRows}</section>`
     : `<section class="card"><div class="kv total"><span>Owed on cards</span><span class="money">${usd2(bk.owed)}</span></div>${cardsShown.filter((a) => a.bal).map(row).join('')}${zero.length ? foldRow('zero', 'No balance', zero, 'card') : ''}</section>`}
     ${hidden.length ? `<section class="card stack"><p class="label">Hidden</p>${hidden.map((a) => `<div class="kv"><span>${esc(a.name)}</span><button class="btn2" data-act="bankShow" data-id="${a.id}">Show it</button></div>`).join('')}<p class="muted small" style="margin:0">Not counted in totals.</p></section>` : ''}
-    <p class="muted small" style="margin:0">Updated about 4 times a day.</p>
+    <p class="muted small" style="margin:0">Updated every hour from 7 am to 11 pm.</p>
     <button class="btn main" data-act="bankCheck">Check now</button>
     <button class="btn2" data-act="bankStop">Stop checking my banks</button>
   </main>`, 'money');
