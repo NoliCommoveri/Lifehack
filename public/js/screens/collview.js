@@ -22,11 +22,11 @@ export const cvNameExample = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.ite
 // The photo boxes: a book or movie has a cover, a game a box photo; everything else keeps both.
 export const cvPhotoSlots = (d) => (ccol.itemType(d) === 'toy' ? [['box', 'Photo'], ...(d.photos?.finished ? [['finished', 'Finished photo']] : [])] : ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
 
-// Category (Genre for movies): typed, with the ones she's used before to tap.
+// Category (Genre for movies): typed, with every one she's used before to tap, A to Z (Jen, Dec 13).
 function categoryV(d, past) {
   const w = ccol.TYPE_WORDS[ccol.itemType(d)];
   const have = String(d.category || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const sug = past.slice(0, 8);
+  const sug = past;
   return `<label class="stack"><span class="label">${w.category} (optional)</span><input class="input" data-itf="category" value="${escV(d.category)}" placeholder="${ccol.itemType(d) === 'movie' ? 'For example Comedy' : 'For example Mystery'}" autocomplete="off"></label>
     ${sug.length ? `<div class="chips">${sug.map((k) => `<button class="chip" data-act="cCat" data-v="${escV(k)}" aria-pressed="${have.includes(k.toLowerCase())}">${escV(k)}</button>`).join('')}</div>` : ''}`;
 }
