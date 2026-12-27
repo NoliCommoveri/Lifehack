@@ -67,7 +67,7 @@ Claude will confirm the exact button names on SimpleFIN's site when this phase i
 > Capital One · $480 owed · Last: $18.22 Walgreens, Mon
 > … (each card)
 >
-> *Lifehack checks your banks about 4 times a day.*
+> *Lifehack checks your banks every hour from 7 am to 11 pm.*
 > **[ Check now ]**
 
 - **Last charge** is the most recent charge or deposit: amount, the bank's description (cleaned up, for example "KROGER #123 OOLTEWAH TN" becomes "Kroger"), and the day. Tap an account to see its last 10.
@@ -88,11 +88,11 @@ Claude will confirm the exact button names on SimpleFIN's site when this phase i
 
 **Connecting (one time).** On her phone (built Nov 29: her phones only, since a helper's phone can't see what it would connect), **Money → Connect my banks** asks for the **setup token** from SimpleFIN (the box accepts a paste). The phone sends it to `POST /api/bank/connect`. The Worker claims it (one POST to the claim address inside the token), which returns the **access address**. The Worker stores that address in D1 for this household, encrypted with the `BANK_KEY` secret (AES-GCM), and never sends it back to any phone. A setup token works only once.
 
-**Checking.** The existing 5-minute cron (`wrangler.jsonc`) gets one more job. For each household with a bank connection, it fetches at about **6 am, 11 am, 4 pm and 9 pm her time**, plus any **Check now** taps (at most one per 15 minutes):
+**Checking.** The existing 5-minute cron (`wrangler.jsonc`) gets one more job. For each household with a bank connection, it fetches **every hour from 7 am to 11 pm her time** (Jen, Dec 26), plus any **Check now** taps (at most one per 15 minutes):
 
 `GET {access address}/accounts?version=2&start-date={7 days ago}&pending=1`
 
-That's at most about 10 requests a day, under SimpleFIN's limit of 24. Going over gets warnings first and then gets the access disabled, so the Worker keeps a per-household daily count and refuses anything past 20.
+That's 17 requests a day plus up to 3 **Check now** taps, under SimpleFIN's limit of 24. Going over gets warnings first and then gets the access disabled, so the Worker keeps a per-household daily count and refuses anything past 20.
 
 **What's kept, and how it's locked.** The Worker reads the answer for an instant only. From each account it keeps the name, the last 4 digits if the name has them, balance, available balance, balance date, and the last 10 transactions (date, amount, description, pending). It adds any `errlist` messages, then **encrypts the whole snapshot to the household's inbox public key** and stores only that ciphertext, replacing the previous snapshot. Nothing readable is written to D1, logs or `/ops`.
 
