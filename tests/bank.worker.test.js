@@ -129,12 +129,13 @@ test('Check now: once every 15 minutes, and never more than 20 checks a day', as
   assert.ok((await bank.refresh(env, dev, { now: t0 + 86400000, fetchFn: sf.fn })).state);
 });
 
-test('the 5-minute run checks at about 6 am, 11 am, 4 pm and 9 pm her time', async () => {
+test('the 5-minute run checks every hour from 7 am to 11 pm her time', async () => {
   // 10:00 am in New York is 15:00 UTC on Dec 2; minute 0 for the test.
   const ten = Date.UTC(2026, 11, 2, 15, 0);
   assert.equal(bank.nextCheck(ten, 'America/New_York', 0), Date.UTC(2026, 11, 2, 16, 0)); // 11 am
-  assert.equal(bank.nextCheck(ten, 'America/New_York', 17), Date.UTC(2026, 11, 2, 16, 17));
-  assert.equal(bank.nextCheck(Date.UTC(2026, 11, 3, 2, 30), 'America/New_York', 0), Date.UTC(2026, 11, 3, 11, 0)); // 9:30 pm → 6 am
+  assert.equal(bank.nextCheck(ten, 'America/New_York', 17), Date.UTC(2026, 11, 2, 15, 17));
+  assert.equal(bank.nextCheck(Date.UTC(2026, 11, 3, 4, 30), 'America/New_York', 0), Date.UTC(2026, 11, 3, 12, 0)); // 11:30 pm → 7 am
+  assert.equal(bank.DAY_CAP - bank.CHECK_HOURS.length, 3, 'room for Check now');
   const { env, hh, sf } = await setup();
   const dev = { household_id: hh.householdId, id: hh.deviceId };
   await bank.connect(env, dev, { token: SAMPLE_TOKEN, tz: 'America/New_York' }, { now: ten, fetchFn: sf.fn });
@@ -145,7 +146,7 @@ test('the 5-minute run checks at about 6 am, 11 am, 4 pm and 9 pm her time', asy
   assert.deepEqual(await bank.runBankChecks(env, { now: Date.UTC(2026, 11, 2, 16, 0), fetchFn: sf.fn }), ['ok']);
   assert.equal(asked(), before + 1);
   const row = await env.DB.prepare('SELECT next_check_at FROM bank_connections').first();
-  assert.equal(row.next_check_at, Date.UTC(2026, 11, 2, 21, 0)); // 4 pm
+  assert.equal(row.next_check_at, Date.UTC(2026, 11, 2, 17, 0)); // noon
 });
 
 test("SimpleFIN's problems: renew, access turned off, a bank asking her to sign in again", async () => {

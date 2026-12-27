@@ -4,7 +4,7 @@
 // claims it (one POST to the address inside it) and gets the access address, which it keeps
 // locked with the BANK_KEY secret and never sends to any phone.
 //
-// Checking: about 6 am, 11 am, 4 pm and 9 pm her time (the 5-minute run), plus Check now taps
+// Checking: every hour from 7 am to 11 pm her time (the 5-minute run), plus Check now taps
 // (at most one every 15 minutes), and never more than 20 a day (SimpleFIN allows 24). The answer
 // is read only long enough to lock it: a copy for each of HER phones, with that phone's own
 // public key, so only that phone can open it. Helper phones get no copy and can't ask for one
@@ -12,7 +12,7 @@
 import { MIN, HOUR, DAY, b64u, unb64u } from './lib/util.js';
 import { pushHelpers } from './alerts.js';
 
-export const CHECK_HOURS = [6, 11, 16, 21];
+export const CHECK_HOURS = Array.from({ length: 17 }, (_, i) => i + 7); // every hour from 7 am to 11 pm (Jen, Dec 26)
 export const NOW_GAP = 15 * MIN;       // Check now: once every 15 minutes
 export const DAY_CAP = 20;             // checks a day (SimpleFIN's limit is 24; past it they turn the access off)
 export const TX_DAYS = 30;             // how far back to ask for charges (SimpleFIN goes to 90, but warns past 45)
@@ -152,7 +152,7 @@ function localHM(now, tz) {
   return h * 60 + m;
 }
 export const validZone = (tz) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return typeof tz === 'string' && tz.length <= 64; } catch { return false; } };
-// The next of 6 am, 11 am, 4 pm or 9 pm her time (at her connection's own minute) after now.
+// The next of CHECK_HOURS her time (at her connection's own minute) after now.
 export function nextCheck(now, tz, minute = 0) {
   const cur = localHM(now, tz);
   const waits = CHECK_HOURS.map((h) => { let w = h * 60 + minute - cur; if (w <= 0) w += 24 * 60; return w; });
