@@ -468,7 +468,6 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Bubble Wand is in Toys', { shot: 'toys-after' });
     await goWork('coll'); await tap('[data-act="cBucketNew"]'); await check('Toys: New bucket, Toys is a kind', { shot: 'toys-bucketkind' });
     // Every genre she's used, A to Z, not just 8, "horror" and "Horror" as one; and "The day you gave it" (Jen, Dec 13 and 27).
-    await app.waitForTimeout(7500); // the last Undo bar runs out first: when it goes, the screen is drawn again and typing is lost
     await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="movie"]'); await fill('[data-itf="name"]', 'Genre Sampler');
     await fill('[data-itf="category"]', 'Western, Action, Drama, horror, Romance, War, Mystery, Sci-fi, Anime, Horror'); await tap('[data-act="cSave"]');
     await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="movie"]'); await check('Genres: a new movie, every genre A to Z', { shot: 'genres' });

@@ -21379,7 +21379,7 @@ root.addEventListener('change', (e) => {
 });
 
 function undoBar(text, fn) {
-  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
+  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; root.querySelector('.undo')?.remove(); }, 7000); // as the app (offerUndo): only the bar goes
 }
 
 async function saveContact() {
