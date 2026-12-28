@@ -31,7 +31,7 @@ export function cleanMed(m) {
   if (!name) return { error: 'Type the name of the medicine first.' };
   const asNeeded = !!m.asNeeded;
   const perDay = Number(m.perDay);
-  if (!asNeeded && !(perDay > 0 && perDay <= 24)) return { error: 'Pick how many she takes a day.' };
+  if (!asNeeded && !(perDay > 0 && perDay <= 24)) return { error: 'Pick how many you take a day.' };
   const supply = Math.round(Number(m.supply));
   if (!(supply > 0 && supply <= 1000)) return { error: 'Type how many come in a fill.' };
   const fills = (m.fills || []).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.qty > 0)

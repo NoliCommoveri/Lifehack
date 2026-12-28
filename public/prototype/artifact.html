@@ -762,7 +762,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.71.0';
+const APP_VERSION = '0.71.1';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -5803,11 +5803,13 @@ function detailLine(d) {
   if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
-// Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
+// Categories (or genres) she's used for this type, for one-tap suggestions: every one, A to Z
+// (Jen, Dec 13: only the 8 most used showed, so a new genre never appeared). "comedy" and
+// "Comedy" are one, with its capital letter if she ever typed one.
 function pastCategories(items, type) {
   const n = new Map();
-  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) n.set(k, (n.get(k) || 0) + 1);
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) { const was = n.get(k.toLowerCase()); if (!was || (was === was.toLowerCase() && k !== k.toLowerCase())) n.set(k.toLowerCase(), k); }
+  return [...n.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 // Adds or takes off one category in a comma-separated list.
 function toggleCategory(list, k) {
@@ -6111,8 +6113,8 @@ function cleanCollItem(d, today) {
   if (!name) return { error: 'Type a name first, like Raptor Roar.' };
   const wish = !!d.wish;
   const bought = wish ? '' : isDay(d.bought) ? d.bought : today;
-  if (bought > today) return { error: 'The day she bought it can’t be after today.' };
-  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day she completed it can’t be after today.' };
+  if (bought > today) return { error: 'The day you bought it can’t be after today.' };
+  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day you completed it can’t be after today.' };
   const p = String(d.price ?? '').trim().replace(/[$,\s]/g, '');
   const price = p === '' ? null : Number(p);
   if (price != null && !(Number.isFinite(price) && price >= 0 && price < 1e6)) return { error: 'Type the price in dollars, like 24.99, or leave it empty.' };
@@ -6120,13 +6122,13 @@ function cleanCollItem(d, today) {
   let given = null;
   if (d.given && !wish) {
     const on = isDay(d.given.on) ? d.given.on : today;
-    if (on > today) return { error: 'The day she gave it can’t be after today.' };
+    if (on > today) return { error: 'The day you gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
   }
   let lent = null;
   if (d.lent && !wish && !d.given) {
     const on = isDay(d.lent.on) ? d.lent.on : today;
-    if (on > today) return { error: 'The day she lent it can’t be after today.' };
+    if (on > today) return { error: 'The day you lent it can’t be after today.' };
     lent = { to: String(d.lent.to || ''), on };
   }
   const type = ITEM_KINDS.includes(d.type) ? d.type : '';
@@ -9195,7 +9197,7 @@ function fiCourseHtml(v, cx) {
   return `<main class="screen">
     ${cx.offerH}
     <section class="card stack"><div><strong>${escH(c.title)}</strong><div class="muted small">${escH(sd.speakerName(c.instructor))} · ${c.classes.length} classes</div>${courseDaysH(cx, c)}</div>
-      ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched, started or planned`} into My plan, in order.</span>` : ''}
+      ${cx.canEdit && left.length ? `<button class="btn main" data-act="fiPlanAll" data-id="${escH(c.id)}">${icon('plus', 22)} Plan the whole course</button><span class="muted small">Puts the ${left.length === c.classes.length ? `${left.length} classes` : `${left.length} classes you haven’t watched, started or planned`} into My plan, first to last.</span>` : ''}
       ${!left.length ? '<span class="muted small">Every class is watched, started or in your plan.</span>' : ''}
       ${cx.canEdit ? fiLogAllH(v, c, cx) : ''}</section>
     ${courseQuizzesHtml(cx, c.id)}
@@ -9548,7 +9550,7 @@ function progressHtml(cx, v = {}) {
 // Print on Bible study asks What would you like to print? and (optional) which days, then opens
 // the booklet: a cover, one section per part of the Bible with a square per chapter, and a last
 // page of FI classes and speakers. Android's print screen prints it or saves it as a PDF.
-const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, in order'], ['both', 'Both', 'Everything, with what’s left in each part']];
+const PRINT_WHAT = [['done', 'Completed', 'What you’ve watched and studied'], ['planned', 'Planned', 'Your plan, class by class'], ['both', 'Both', 'Everything, with what’s left in each part']];
 function printChoiceHtml(p, cx) {
   const what = p.what || 'done';
   return `<main class="screen">
@@ -12174,11 +12176,11 @@ const cvNameExample = (d) => (ccol.itemType(d) ? ccol.TYPE_WORDS[ccol.itemType(d
 // The photo boxes: a book or movie has a cover, a game a box photo; everything else keeps both.
 const cvPhotoSlots = (d) => (ccol.itemType(d) === 'toy' ? [['box', 'Photo'], ...(d.photos?.finished ? [['finished', 'Finished photo']] : [])] : ccol.itemType(d) ? [['box', ccol.TYPE_WORDS[ccol.itemType(d)].photo]] : [['finished', 'Finished photo'], ['box', 'In the box photo']]);
 
-// Category (Genre for movies): typed, with the ones she's used before to tap.
+// Category (Genre for movies): typed, with every one she's used before to tap, A to Z (Jen, Dec 13).
 function categoryV(d, past) {
   const w = ccol.TYPE_WORDS[ccol.itemType(d)];
   const have = String(d.category || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const sug = past.slice(0, 8);
+  const sug = past;
   return `<label class="stack"><span class="label">${w.category} (optional)</span><input class="input" data-itf="category" value="${escV(d.category)}" placeholder="${ccol.itemType(d) === 'movie' ? 'For example Comedy' : 'For example Mystery'}" autocomplete="off"></label>
     ${sug.length ? `<div class="chips">${sug.map((k) => `<button class="chip" data-act="cCat" data-v="${escV(k)}" aria-pressed="${have.includes(k.toLowerCase())}">${escV(k)}</button>`).join('')}</div>` : ''}`;
 }
@@ -12244,7 +12246,7 @@ function cvLentHtml(d, whoHtml, todayIso) {
   const l = d.lent;
   return `<section class="card stack"><p class="label" style="margin:0">Lent to someone?</p><div class="chips"><button class="chip" data-act="cLent" data-v="" aria-pressed="${!l}">Not lent</button><button class="chip" data-act="cLent" data-v="1" aria-pressed="${!!l}">Lent</button></div>
     ${l ? `${whoHtml}
-    <label class="stack"><span class="label">The day she lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
+    <label class="stack"><span class="label">The day you lent it</span><input class="input" type="date" data-itf="lentOn" value="${escV(l.on)}" max="${escV(todayIso)}"></label>
     <span class="muted small">When you get it back, tap Not lent.</span>` : ''}</section>`;
 }
 // "Lent to Cousin Beth 12/02" (the year only when it isn't this year).
@@ -19807,7 +19809,7 @@ S.collItem = () => {
       ${d.done ? `<label class="stack"><span class="label">Completed (optional)</span><input class="input" type="date" data-itf="doneOn" value="${esc(/^\d{4}-/.test(d.done) ? d.done : '')}" max="${TODAY}"></label>` : ''}</section>` : ''}
     ${wish ? '' : `<section class="card stack"><p class="label" style="margin:0">Given away?</p><div class="chips"><button class="chip" data-act="cGiven" data-v="" aria-pressed="${!d.given}">Not given</button><button class="chip" data-act="cGiven" data-v="1" aria-pressed="${!!d.given}">Given</button></div>
       ${d.given ? `${cWhoHtmlP('given')}
-      <label class="stack"><span class="label">The day she gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${TODAY}"></label>
+      <label class="stack"><span class="label">The day you gave it</span><input class="input" type="date" data-itf="givenOn" value="${esc(d.given.on)}" max="${TODAY}"></label>
       <span class="muted small">It stays in your collection, marked given, so you never buy it again.</span>` : ''}</section>`}
     ${cvLentHtml(d, d.lent ? cWhoHtmlP('lent') : '', TODAY)}
     ${cvMoreHtml(d, st.cDetails)}
@@ -21377,7 +21379,7 @@ root.addEventListener('change', (e) => {
 });
 
 function undoBar(text, fn) {
-  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; render(); }, 7000); // as the app (offerUndo)
+  st.undo = { text, fn }; clearTimeout(st.undoT); st.undoT = setTimeout(() => { st.undo = null; root.querySelector('.undo')?.remove(); }, 7000); // as the app (offerUndo): only the bar goes
 }
 
 async function saveContact() {

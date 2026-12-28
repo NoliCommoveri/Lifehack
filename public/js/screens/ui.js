@@ -110,7 +110,8 @@ export function offerUndo(text, fn, { files = [] } = {}) {
   dropUndo();
   st.undo = { text, fn, files };
   if (files.length) store.holdFiles(files);
-  st.undoT = setTimeout(() => { dropUndo(); render(); }, 7000);
+  // Only the bar goes: drawing the screen again would lose what she's typing (Jen, Dec 27).
+  st.undoT = setTimeout(() => { dropUndo(); root.querySelector('.undo')?.remove(); }, 7000);
   render();
 }
 // The Undo bar goes without being used: its photos are removed.

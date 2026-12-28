@@ -105,11 +105,13 @@ export function detailLine(d) {
   if (t === 'game') { const v = videoGame(d) || d; return [v.gameKind === 'Video game' ? ['Video game', shortConsole(v.format)].filter(Boolean).join(' · ') : d.gameKind, d.players ? `${d.players} players` : ''].filter(Boolean).join(' · '); }
   return '';
 }
-// Categories (or genres) she's used for this type, most used first, for one-tap suggestions.
+// Categories (or genres) she's used for this type, for one-tap suggestions: every one, A to Z
+// (Jen, Dec 13: only the 8 most used showed, so a new genre never appeared). "comedy" and
+// "Comedy" are one, with its capital letter if she ever typed one.
 export function pastCategories(items, type) {
   const n = new Map();
-  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) n.set(k, (n.get(k) || 0) + 1);
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+  for (const i of items) if (itemType(i.data) === type) for (const k of String(i.data.category || '').split(',').map((x) => x.trim()).filter(Boolean)) { const was = n.get(k.toLowerCase()); if (!was || (was === was.toLowerCase() && k !== k.toLowerCase())) n.set(k.toLowerCase(), k); }
+  return [...n.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 // Adds or takes off one category in a comma-separated list.
 export function toggleCategory(list, k) {
@@ -413,8 +415,8 @@ export function cleanCollItem(d, today) {
   if (!name) return { error: 'Type a name first, like Raptor Roar.' };
   const wish = !!d.wish;
   const bought = wish ? '' : isDay(d.bought) ? d.bought : today;
-  if (bought > today) return { error: 'The day she bought it can’t be after today.' };
-  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day she completed it can’t be after today.' };
+  if (bought > today) return { error: 'The day you bought it can’t be after today.' };
+  if (!wish && isDay(d.done) && d.done > today) return { error: 'The day you completed it can’t be after today.' };
   const p = String(d.price ?? '').trim().replace(/[$,\s]/g, '');
   const price = p === '' ? null : Number(p);
   if (price != null && !(Number.isFinite(price) && price >= 0 && price < 1e6)) return { error: 'Type the price in dollars, like 24.99, or leave it empty.' };
@@ -422,13 +424,13 @@ export function cleanCollItem(d, today) {
   let given = null;
   if (d.given && !wish) {
     const on = isDay(d.given.on) ? d.given.on : today;
-    if (on > today) return { error: 'The day she gave it can’t be after today.' };
+    if (on > today) return { error: 'The day you gave it can’t be after today.' };
     given = { to: String(d.given.to || ''), on };
   }
   let lent = null;
   if (d.lent && !wish && !d.given) {
     const on = isDay(d.lent.on) ? d.lent.on : today;
-    if (on > today) return { error: 'The day she lent it can’t be after today.' };
+    if (on > today) return { error: 'The day you lent it can’t be after today.' };
     lent = { to: String(d.lent.to || ''), on };
   }
   const type = ITEM_KINDS.includes(d.type) ? d.type : '';

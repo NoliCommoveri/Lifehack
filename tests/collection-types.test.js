@@ -50,9 +50,12 @@ test('Books, Movies and Games buckets show every item of their type, plus their 
   assert.deepEqual(c.typeBucketChanges([...mine.map((b) => ({ ...b, data: { ...b.data, kind: 'book' } })), ...ch.slice(1)], ['ctag-book']), []);
 });
 
-test('categories she has used, most used first, and tapping one adds or takes it off', () => {
+test('categories she has used, all of them A to Z, and tapping one adds or takes it off', () => {
   const items = [rec('1', { type: 'book', category: 'Mystery, Family' }), rec('2', { type: 'book', category: 'Mystery' }), rec('3', { type: 'movie', category: 'Comedy' })];
-  assert.deepEqual(c.pastCategories(items, 'book'), ['Mystery', 'Family']);
+  assert.deepEqual(c.pastCategories(items, 'book'), ['Family', 'Mystery']);
+  // No limit (Jen, Dec 13): a genre used once shows with the rest; "mystery" is the same as "Mystery".
+  const many = ['Western', 'Action', 'Drama', 'Horror', 'Comedy', 'Family', 'Musical', 'Sci-fi', 'Romance', 'Anime', 'Documentary', 'mystery', 'Mystery'].map((g, i) => rec('m' + i, { type: 'movie', category: g }));
+  assert.deepEqual(c.pastCategories(many, 'movie'), ['Action', 'Anime', 'Comedy', 'Documentary', 'Drama', 'Family', 'Horror', 'Musical', 'Mystery', 'Romance', 'Sci-fi', 'Western']);
   assert.equal(c.toggleCategory('Mystery', 'Family'), 'Mystery, Family');
   assert.equal(c.toggleCategory('Mystery, Family', 'mystery'), 'Family');
 });

@@ -6,6 +6,8 @@
 //   ONLY="Feast,Birthdays" ...   compares only the steps whose names have one of those words (the
 //   screens the session touched, CLAUDE.md rule 3); the rest are still tapped through, not compared.
 //   FEAST=1 ...   starts at Holy Days and the Feast trip (STUDY=1: at Bible study).
+//   UNTIL=collection ...   stops after My Collection. PORT=8788 uses a dev server on that port, so
+//   two parts can run at once, each with its own server.
 // It opens the prototype and the real app at phone width on the same day with the same sample
 // data, taps the same things on both, and compares each screen: its title, the page's HTML (only
 // the spacing between tags ignored), the Undo bar and messages, and that nothing is wider than the
@@ -21,7 +23,7 @@ async function openApp(b) {
   const p = await b.newPage({ viewport: { width: 360, height: 860 } });
   await p.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
   p.on('pageerror', (e) => console.log('APP ERR', e.message));
-  await p.goto('http://localhost:8787/#invite=dev'); await p.waitForTimeout(800);
+  await p.goto(`http://localhost:${process.env.PORT || 8787}/#invite=dev`); await p.waitForTimeout(800);
   await p.click('[data-act="setupNew"]'); await p.waitForTimeout(300);
   for (let r = 0; r < 2; r++) { for (let i = 0; i < 6; i++) { await p.click('[data-act="key"][data-k="1"]'); await p.waitForTimeout(80); } await p.waitForTimeout(700); }
   await p.waitForTimeout(2500);
@@ -375,6 +377,13 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
       for (const t of sample.tags) await store.put('collection_tags', t.data, { id: t.id });
       for (const b of sample.buckets) await store.put('collection_buckets', b.data, { id: b.id });
       for (const i of sample.items) await store.put('collection', i.data, { id: i.id });
+      // Lent to and Given to offer her people, so the sample's go in first (the Feast steps put the same ones in again).
+      for (const r of sample.feast.contacts) await store.put('contacts', r.data, { id: r.id });
+      for (const r of sample.feast.families) await store.put('families', r.data, { id: r.id });
+      for (const [i, b] of sample.feast.birthdays.entries()) await store.put('birthdays', { ...b, remind: { week: true, day: true, morning: true } }, { id: 'bday-' + i });
+      for (const [i, a] of (sample.feast.anniversaries || []).entries()) await store.put('anniversaries', a, { id: 'anniv-' + i });
+      for (const r of sample.feast.people || []) await store.put('people', r.data, { id: r.id });
+      await (await import('/js/screens/contacts.js')).loadContacts(); await (await import('/js/screens/records.js')).loadRecords();
       await coll.loadCollection();
     }, sample);
     const part = async (name, sel, shot) => { const get = (p) => p.evaluate((sel) => document.querySelector(sel)?.outerHTML || '', sel); const a = norm(await get(app)), q = norm(await get(pr)); checked++; const ok = a && a === q;
@@ -458,8 +467,16 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     await tap('[data-act="cShowIn"][data-id="cb-dinos"]'); await fill('[data-itf="name"]', 'Bubble Wand'); await tap('[data-act="cSave"]'); await check('Show in: saved Bubble Wand, a toy', { toast: true, shot: 'showin-saved' });
     await goWork('coll'); await tap('[data-act="cBucket"][data-id="cbucket-toys"]'); await check('Toys: Bubble Wand is in Toys', { shot: 'toys-after' });
     await goWork('coll'); await tap('[data-act="cBucketNew"]'); await check('Toys: New bucket, Toys is a kind', { shot: 'toys-bucketkind' });
+    // Every genre she's used, A to Z, not just 8, "horror" and "Horror" as one; and "The day you gave it" (Jen, Dec 13 and 27).
+    await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="movie"]'); await fill('[data-itf="name"]', 'Genre Sampler');
+    await fill('[data-itf="category"]', 'Western, Action, Drama, horror, Romance, War, Mystery, Sci-fi, Anime, Horror'); await tap('[data-act="cSave"]');
+    await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="movie"]'); await check('Genres: a new movie, every genre A to Z', { shot: 'genres' });
+    { const list = (p) => p.evaluate(() => [...document.querySelectorAll('#app main [data-act="cCat"]')].map((x) => x.innerText.trim()).join(', ')); const x = await list(app), y = await list(pr), n = x.split(', ').length; checked++; const ok = x === y && n > 8 && x.includes('Horror') && !x.includes('horror'); console.log(ok ? `✓ Genres, ${n} of them: ${x}` : `✗ Genres: app "${x}" / prototype "${y}"`); if (!ok) diffs++; }
+    await tap('[data-act="cGiven"][data-v="1"]'); await check('Given: The day you gave it', { shot: 'given' });
+    await tap('[data-act="cGiven"][data-v=""]'); await tap('[data-act="cLent"][data-v="1"]'); await check('Lent: The day you lent it', { shot: 'lent' });
     await goWork('settings'); }
   }
+  if (process.env.UNTIL === 'collection') { console.log(`\n${checked} checks, ${diffs} with differences`); await b.close(); return; }
   // ---- Holy Days and the Feast trip (H1): the prototype's sample trip, its contacts, families and birthdays go into the app ----
   { const sample = await pr.evaluate(() => protoSample().feast);
     await app.evaluate(async (sample) => {
@@ -839,7 +856,7 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
     const ctx = await b.newContext({ viewport: { width: 360, height: 860 } });
     const jen = await ctx.newPage(); await jen.clock.install({ time: new Date('2026-12-04T13:30:00Z') });
     jen.on('pageerror', (e) => console.log('JEN ERR', e.message));
-    await jen.goto('http://localhost:8787/'); await jen.waitForTimeout(800);
+    await jen.goto(`http://localhost:${process.env.PORT || 8787}/`); await jen.waitForTimeout(800);
     await goWork('settings'); await (await pr.$('[data-act="setupStart"]')).dispatchEvent('click'); await pr.waitForTimeout(300);
     const LINK = /https?:\/\/[^<\s"]*#help=[A-Za-z0-9._-]+/g;
     const pair = async (name, shot) => {
