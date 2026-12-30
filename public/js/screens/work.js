@@ -392,7 +392,7 @@ export async function workAction(act, b) {
       offerUndo(d.id ? `${shortDay(iso)} changed.` : `${shortDay(iso)} uses the week’s schedule again.`, () => changeDay(iso, before));
       render(); return true;
     }
-    case 'ptoSetupOpen': st.ptoDraft = freshDraft(st.pto.setup); st.holDraft = null; st.ptoBack = d.back || (st.pto.setup ? 'timeoff' : 'work'); set({ screen: 'ptoSetup', msg: '' }); return true;
+    case 'ptoSetupOpen': st.ptoDraft = store.startFrom(freshDraft(st.pto.setup), PTO_ID); st.holDraft = null; st.ptoBack = d.back || (st.pto.setup ? 'timeoff' : 'work'); set({ screen: 'ptoSetup', msg: '' }); return true;
     case 'ptoSet': st.ptoDraft[d.k] = d.v; render(); return true;
     case 'ptoSave': {
       const dr = st.ptoDraft, tx = dr.text;
@@ -401,7 +401,7 @@ export async function workAction(act, b) {
       if (cap && !(max > 0)) return set({ msg: 'Type how many hours can carry over, like 40.' }), true;
       const r = saveSetup(st.pto.setup, { method: dr.method, monthDay: dr.monthDay ?? 1, hoursEach: each, from: tx.from, nowHours: now, nowWas: dr.nowWas == null ? null : parseHours(dr.nowWas), fullDayHours: full, yearEnd: dr.carry === 'reset' ? 'reset' : 'carry', carryMax: cap ? max : null }, t);
       if (r.error) return set({ msg: r.error }), true;
-      await store.put('pto', r.setup, { id: PTO_ID });
+      await store.put('pto', r.setup, { id: PTO_ID, from: dr });
       st.pto.setup = r.setup; st.ptoDraft = null;
       toast(r.restart ? 'Saved. Your hours count from today.' : 'Saved.');
       set({ screen: st.ptoBack === 'settings' ? 'settings' : 'timeoff', msg: '' }); return true;

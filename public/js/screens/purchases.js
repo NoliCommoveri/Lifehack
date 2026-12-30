@@ -54,8 +54,9 @@ export const buyIo = {
   expenses: () => st.expenses || [],
   envelopes: () => allEnvelopes(),
   payWith: () => [...(st.cards || []).map((r) => r.data.name), ...(st.settings?.pay ? depositsOf(st.settings.pay).map((d) => d.name) : [])].filter(Boolean),
-  async save(id, data) {
-    id = await store.put('purchases', data, id ? { id } : {});
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async save(id, data, from) {
+    id = await store.put('purchases', data, id ? { id, from } : {});
     st.purchases = [...(st.purchases || []).filter((r) => r.id !== id), { id, table: 'purchases', data }];
     return id;
   },

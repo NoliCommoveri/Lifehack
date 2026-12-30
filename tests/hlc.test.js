@@ -18,3 +18,10 @@ test('receive: later local edits win over what was seen', () => {
   assert.equal(newer(seen, mine), mine);
   assert.equal(decode(mine).deviceId, 'slow');
 });
+
+test('a full counter carries into the milliseconds: five digits always, each stamp after the last', () => {
+  const c = createClock('A', () => 1000);
+  let last = '0000000005000-99999-B';
+  c.receive(last);
+  for (let n = 0; n < 3; n++) { const s = c.now(); assert.match(s, /^\d{13}-\d{5}-A$/); assert.ok(s > last, s); last = s; }
+});

@@ -32,8 +32,9 @@ export const studyIo = {
   myCongs: () => st.myCongs || {},
   quizzes: () => st.quizzes || [],
   reviews: () => st.reviews || [],
-  async save(table, id, data) {
-    id = await store.put(table, data, id ? { id } : {});
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async save(table, id, data, from) {
+    id = await store.put(table, data, id ? { id, from } : {});
     if (table === 'study') { const list = (st.study ||= []), e = list.find((x) => x.id === id); if (e) e.data = data; else list.push({ id, data }); }
     if (table === 'speakers') (st.mySpeakers ||= {})[id] = data;
     if (table === 'congs') (st.myCongs ||= {})[id] = data;

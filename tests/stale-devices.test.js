@@ -88,7 +88,7 @@ test('a change from an older version keeps the fields it did not know, and her c
   await h.oldSave(tablet, 'bills', { name: 'Electric', amount: 125, payments: [{ due: '2026-11-07', paidOn: '2026-11-07', amount: 118 }] }, 'bill-electric1');
   await h.sync(tablet); // after its update
   await h.sync(phoneA);
-  assert.deepEqual((await phoneA.get('bill-electric1')).data, { name: 'Electric', amount: 125, accountId: 'b', payments: [{ due: '2026-11-07', paidOn: '2026-11-07', amount: 118, tx: 'wf|9' }] });
+  assert.deepEqual((await phoneA.get('bill-electric1')).data, { name: 'Electric', amount: 125, accountId: 'b', payments: [{ id: 'due:2026-11-07', due: '2026-11-07', paidOn: '2026-11-07', amount: 118, tx: 'wf|9' }] });
   assert.deepEqual((await tablet.get('bill-electric1')).data, (await phoneA.get('bill-electric1')).data, 'the same on both');
 });
 

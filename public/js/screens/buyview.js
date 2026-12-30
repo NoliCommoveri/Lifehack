@@ -280,7 +280,7 @@ export async function buyAct(act, d, io) {
     case 'buyOpen': s.buyId = d.id; s.buyGone = null; io.go('buyItem'); return true;
     case 'buyGoneFold': s.buyGoneOpen = !s.buyGoneOpen; io.render(); return true;
     case 'buyCopy': io.copy(d.v); return true;
-    case 'buyChange': { const r = rec(); if (!r) return true; s.buyForm = buyFormFrom(r, 'buyItem'); s.buyMsg = ''; io.go('buyEdit'); return true; }
+    case 'buyChange': { const r = rec(); if (!r) return true; s.buyForm = buyFormFrom(r, 'buyItem'); io.started?.(s.buyForm); s.buyMsg = ''; io.go('buyEdit'); return true; }
     case 'buyTold': {
       const r = buyById(io, d.id); if (!r) return true;
       const before = r.data;
@@ -392,7 +392,7 @@ export async function buyAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? buyById(io, f.id) : null;
       if (was) { purchase.gone = was.data.gone; purchase.goneHow = was.data.goneHow; purchase.told = was.data.told || []; }
-      const id = await io.save(f.id, purchase);
+      const id = await io.save(f.id, purchase, f);
       const had = !!io.expenses().find((x) => x.id === pc.buyExpenseId(id));
       const putBack = await io.setExpense(id, pc.purchaseExpense(id, purchase, t, had));
       // Photos or a manual taken off: kept until the Undo is gone, then removed.

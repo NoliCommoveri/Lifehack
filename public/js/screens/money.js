@@ -57,7 +57,7 @@ const stillDue = (periods) => periods.reduce((t, x) => t + x.still, 0);
 function billRowHtml(r, { ahead = false } = {}) {
   const p = r.p, late = r.state === 'late';
   const amt = `${r.about ? 'about ' : ''}${usd(r.amount)}${p.card && !p.planned && r.state !== 'paid' ? ' minimum' : ''}`;
-  const lastPay = r.state === 'paid' ? money.lastPayment(p) : null;
+  const lastPay = r.state === 'paid' ? r.pay : null;
   const pill = r.state === 'paid' ? `<span class="pill paid">Paid ${esc(mdyShort(r.date))}</span> <span class="muted small">next due ${esc(mdyShort(p.nextDue))}</span>${lastPay?.auto ? `<div class="muted small">${esc(usd2(lastPay.amount))} from your bank</div>` : ''}`
     : `<span class="pill ${late ? 'late' : 'due'}">${late ? 'Was due' : 'Due'} ${esc(mdyShort(r.date))}</span>`;
   const canPay = !ahead && r.state !== 'paid' && r.date === p.nextDue && canEdit();
@@ -66,7 +66,7 @@ function billRowHtml(r, { ahead = false } = {}) {
   return `<div class="billrow"><div class="body"><div class="title">${esc(p.name)}</div><div class="muted money">${esc(amt)}</div><div>${pill}</div>
     ${h ? `<div class="small" style="margin-top:0.3rem"><strong>Payment found:</strong> ${esc(usd2(h.amount))} ${esc(h.desc)}${h.pending ? ' (pending)' : ''}, ${esc(dayInText(h.day))}.</div>` : ''}</div>
     ${canPay ? `<button class="btn" data-act="billPaid" data-id="${esc(p.id)}" ${h ? `data-amt="${h.amount}"` : ''}>Mark paid</button>` : ''}
-    ${r.state === 'paid' && !ahead && canEdit() ? `<button class="btn2" data-act="payChange" data-id="${esc(p.id)}" data-on="${esc(r.date)}" data-due="${esc(r.due)}">Change</button>` : ''}</div>`;
+    ${r.state === 'paid' && !ahead && canEdit() ? `<button class="btn2" data-act="payChange" data-id="${esc(p.id)}" data-pid="${esc(r.pay.id)}" data-on="${esc(r.date)}" data-due="${esc(r.due)}">Change</button>` : ''}</div>`;
 }
 function periodTitle(x, ahead) {
   if (!x.d) return 'Next 2 weeks';
@@ -92,7 +92,7 @@ function spendHtml(x, s) {
   if (s.none) return '<p class="muted small" style="margin:0">Match this account on Balances to see what you can spend.</p>';
   const key = x.d.id, open = st.spendOpen?.[key], until = shortDay(x.arrive.day).slice(0, 9);
   // A bill paid online the bank doesn't show yet: Find it, to pick the charge that paid it (Jen, Dec 1).
-  const find = (l) => (l.ref && canEdit() ? `<button class="link small" data-act="txFind" data-id="${esc(l.ref.id)}" data-due="${esc(l.ref.due)}" data-on="${esc(l.ref.on)}" style="display:block;padding:0">Find it</button>` : '');
+  const find = (l) => (l.ref && canEdit() ? `<button class="link small" data-act="txFind" data-id="${esc(l.ref.id)}" data-pid="${esc(l.ref.pid)}" data-due="${esc(l.ref.due)}" data-on="${esc(l.ref.on)}" style="display:block;padding:0">Find it</button>` : '');
   const rows = s.lines.map((l) => `<div class="kv small"${find(l) ? ' style="align-items:flex-start;flex-wrap:nowrap"' : ''}><span>${l.text === 'In the bank' ? `In ${esc(s.label)}` : esc(l.text)}${find(l)}</span><span class="money">${l.amount < 0 ? '−' : ''}${esc(usd2(Math.abs(l.amount)))}</span></div>`).join('');
   return `<button class="foldrow" data-act="spendOpen" data-id="${esc(key)}" aria-expanded="${!!open}"><span><strong class="big money">${s.short ? dollars(s.short) : 'About ' + dollars(s.left)}</strong> ${s.short ? 'short' : 'to spend'} until ${esc(until)}</span><span class="chev ${open ? 'up' : ''}">${icon('chevron')}</span></button>
     ${open ? `<div>${rows}<div class="kv total"><span>${s.short ? 'Short' : 'To spend'}</span><span class="money">${esc(usd2(s.short || s.left))}</span></div>
@@ -359,8 +359,8 @@ function cardAmountsHtml(p, bp) {
 // Change a payment (session 6b): its amount and Paid on, or Remove this payment. One paid by check
 // is changed from the check on Balances, where cancelling it already takes the payment off.
 export function payEditHtml() {
-  const e = st.payEdit, p = e && payById(e.id), pay = p?.payments?.[e.i];
-  if (!pay || pay.due !== e.due) return '<main class="screen"><p>This payment was removed.</p><button class="btn2" data-act="go" data-to="money">Back to Money</button></main>';
+  const e = st.payEdit, p = e && payById(e.id), pay = p?.payments.find((x) => x.id === e.pid);
+  if (!pay) return '<main class="screen"><p>This payment was removed.</p><button class="btn2" data-act="go" data-to="money">Back to Money</button></main>';
   const head = `<section class="card stack"><p class="label" style="margin:0">${esc(p.name)} · due ${esc(shortDay(pay.due))}</p><div class="kv"><span>Paid ${esc(shortDay(pay.paidOn))}</span><strong class="money">${esc(usd2(pay.amount))}</strong></div>
     ${pay.tx ? `<p class="muted small" style="margin:0">Matched to your bank: ${esc(usd2(Math.abs(pay.tx.amount)))}, ${esc(dayInText(pay.tx.day))}.</p>` : ''}</section>`;
   if (pay.check) {
@@ -525,7 +525,7 @@ function pickTarget() {
   const x = st.tpick;
   if (!x) return null;
   if (x.form) { const d = x.form === 'k' ? st.kdraft : st.bdraft; return d ? { name: d.name || (x.form === 'k' ? 'this card' : 'this bill'), back: x.form === 'k' ? 'cardEdit' : 'billEdit' } : null; }
-  const p = payById(x.id), pay = p?.payments.find((y) => y.due === x.due && y.paidOn === x.on && money.awaitsBank(y, p.card ? bankCardOf(st.bankLinks, p.id) : ''));
+  const p = payById(x.id), pay = p?.payments.find((y) => money.isPayment(y, { pid: x.pid, due: x.due, paidOn: x.on }) && money.awaitsBank(y, p.card ? bankCardOf(st.bankLinks, p.id) : ''));
   return pay ? { name: p.name, back: 'money', p, pay } : null;
 }
 export function txPickHtml() {
@@ -589,17 +589,19 @@ export async function moneyAction(act, b) {
     }
     // Change or remove a payment (session 6b, "everything changeable").
     case 'payChange': {
-      const p = payById(d.id), i = p ? p.payments.findIndex((x) => x.paidOn === d.on && x.due === d.due) : -1;
-      if (i < 0) return true;
-      st.payEdit = { id: p.id, i, due: d.due, amount: String(p.payments[i].amount), on: p.payments[i].paidOn };
+      const p = payById(d.id), pay = p?.payments.find((x) => money.isPayment(x, { pid: d.pid, due: d.due, paidOn: d.on }));
+      if (!pay) return true;
+      st.payEdit = store.startFrom({ id: p.id, pid: pay.id, due: pay.due, amount: String(pay.amount), on: pay.paidOn }, p.id);
       set({ screen: 'payEdit', msg: '' }); return true;
     }
     case 'payEditSave': case 'payRemove': {
       const e = st.payEdit, p = e && payById(e.id), r = p && (p.card ? st.cards : st.bills).find((x) => x.id === p.id);
-      if (!r || r.data.payments?.[e.i]?.due !== e.due) { st.payEdit = null; set({ screen: 'money' }); return true; }
-      const before = r.data, res = act === 'payRemove' ? { record: money.removePayment(before, e.i) } : money.changePayment(before, e.i, { amount: e.amount, paidOn: e.on }, today());
+      // The payment she opened, wherever it is in the list now; gone if another phone removed it.
+      const i = r ? p.payments.findIndex((x) => x.id === e.pid) : -1;
+      if (i < 0) { st.payEdit = null; set({ screen: 'money' }); return true; }
+      const before = r.data, res = act === 'payRemove' ? { record: money.removePayment(before, i) } : money.changePayment(before, i, { amount: e.amount, paidOn: e.on }, today());
       if (res.error) { set({ msg: res.error }); return true; }
-      await store.put(p.table, res.record, { id: r.id }); r.data = res.record;
+      await store.put(p.table, res.record, { id: r.id, from: act === 'payRemove' ? null : e }); r.data = res.record;
       offerUndo(act === 'payRemove' ? `Removed. ${p.name} is due ${shortDay(res.record.nextDue)}.` : `${p.name}: payment changed.`, async () => { await store.put(p.table, before, { id: r.id }); r.data = before; });
       st.payEdit = null; set({ screen: 'money', msg: '' }); return true;
     }
@@ -725,21 +727,21 @@ export async function moneyAction(act, b) {
       return true;
     }
     case 'stmtPick': st.tpick = { form: d.f === 'k' ? 'k' : 'b' }; set({ screen: 'txPick', msg: '' }); return true;
-    case 'txFind': st.tpick = { id: d.id, due: d.due, on: d.on }; set({ screen: 'txPick', msg: '' }); return true;
+    case 'txFind': st.tpick = { id: d.id, pid: d.pid, due: d.due, on: d.on }; set({ screen: 'txPick', msg: '' }); return true;
     case 'tpickUse': {
       const x = st.tpick, t = pickTarget(), c = t && chargesToPick('0000-00-00').find((y) => y.key === d.k);
       if (!c) { set({ screen: t?.back || 'money' }); return true; }
       const words = statementGuess(c.desc);
       if (x.form) { (x.form === 'k' ? st.kdraft : st.bdraft).statementName = words; st.tpick = null; set({ screen: t.back }); return true; }
       const r = (t.p.card ? st.cards : st.bills).find((y) => y.id === t.p.id), before = r.data;
-      const after = money.matchPayment(before, { due: x.due, paidOn: x.on }, { key: c.key, acct: c.acct, amount: -c.amount, day: c.day, pending: c.pending }, words, t.p.card ? bankCardOf(st.bankLinks, t.p.id) : '');
+      const after = money.matchPayment(before, { pid: x.pid, due: x.due, paidOn: x.on }, { key: c.key, acct: c.acct, amount: -c.amount, day: c.day, pending: c.pending }, words, t.p.card ? bankCardOf(st.bankLinks, t.p.id) : '');
       await store.put(t.p.table, after, { id: r.id }); r.data = after;
       st.tpick = null;
       offerUndo(`${t.name} matched to ${c.name}.${before.statementName ? '' : ` From now on Lifehack looks for “${words}”.`}`, async () => { await store.put(t.p.table, before, { id: r.id }); r.data = before; });
       set({ screen: 'money', msg: '' }); return true;
     }
     case 'billNew': st.bdraft = { ...money.emptyBill(today()), id: null, accountId: '', back: d.back || 'bills' }; set({ screen: 'billEdit', msg: '' }); return true;
-    case 'billEdit': { const r = st.bills.find((x) => x.id === d.id); if (!r) return true; st.bdraft = { ...r.data, amount: String(r.data.amount), id: r.id, accountId: r.data.accountId || '', back: d.back || 'bills' }; set({ screen: 'billEdit', msg: '' }); return true; }
+    case 'billEdit': { const r = st.bills.find((x) => x.id === d.id); if (!r) return true; st.bdraft = store.startFrom({ ...r.data, amount: String(r.data.amount), id: r.id, accountId: r.data.accountId || '', back: d.back || 'bills' }, r.id); set({ screen: 'billEdit', msg: '' }); return true; }
     case 'bEvery': st.bdraft.every = Number(d.v); render(); return true;
     case 'bAcct': st.bdraft.accountId = d.v; render(); return true;
     case 'kAcct': st.kdraft.accountId = d.v; render(); return true;
@@ -751,7 +753,7 @@ export async function moneyAction(act, b) {
       // Keep the series where it was unless the next due date changed.
       if (prev && prev.nextDue === record.nextDue && prev.every === record.every && prev.rule) record.rule = prev.rule;
       if (multiAccounts()) record.accountId = m.accountId || '';
-      const id = await store.put('bills', record, m.id ? { id: m.id } : {});
+      const id = await store.put('bills', record, m.id ? { id: m.id, from: m } : {});
       const i = st.bills.findIndex((x) => x.id === id);
       if (i >= 0) st.bills[i] = { ...st.bills[i], data: record }; else st.bills.push({ id, table: 'bills', data: record });
       if (m.forCar && !m.id) await billForCar(m.forCar, id); // "+ Car insurance" on the car: comes back ticked
@@ -765,12 +767,12 @@ export async function moneyAction(act, b) {
       set({ screen: back, msg: '' }); return true;
     }
     case 'cardNew': st.kdraft = { ...money.emptyCard(today()), id: null, accountId: '', back: d.back || 'bills' }; set({ screen: 'cardEdit', msg: '' }); return true;
-    case 'cardEdit': { const r = st.cards.find((x) => x.id === d.id); if (!r) return true; const c = r.data; st.kdraft = { ...c, id: r.id, apr: String(c.apr), promoApr: c.promoApr == null ? '' : String(c.promoApr), minPayment: String(c.minPayment), plannedPayment: c.plannedPayment == null ? '' : String(c.plannedPayment), limit: c.limit == null ? '' : String(c.limit), cashBack: c.cashBack == null ? '' : String(c.cashBack), storeName: c.storeName || '', storePct: c.storePct == null ? '' : String(c.storePct), closeDay: c.closeDay == null ? '' : String(c.closeDay), accountId: c.accountId || '' }; set({ screen: 'cardEdit', msg: '' }); return true; }
+    case 'cardEdit': { const r = st.cards.find((x) => x.id === d.id); if (!r) return true; const c = r.data; st.kdraft = { ...c, id: r.id, apr: String(c.apr), promoApr: c.promoApr == null ? '' : String(c.promoApr), minPayment: String(c.minPayment), plannedPayment: c.plannedPayment == null ? '' : String(c.plannedPayment), limit: c.limit == null ? '' : String(c.limit), cashBack: c.cashBack == null ? '' : String(c.cashBack), storeName: c.storeName || '', storePct: c.storePct == null ? '' : String(c.storePct), closeDay: c.closeDay == null ? '' : String(c.closeDay), accountId: c.accountId || '' }; store.startFrom(st.kdraft, r.id); set({ screen: 'cardEdit', msg: '' }); return true; }
     case 'cardSave': {
       const m = st.kdraft, { record, error } = money.cleanCard(m, today());
       if (error) { set({ msg: error }); return true; }
       if (multiAccounts()) record.accountId = m.accountId || '';
-      const id = await store.put('accounts', record, m.id ? { id: m.id } : {});
+      const id = await store.put('accounts', record, m.id ? { id: m.id, from: m } : {});
       const i = st.cards.findIndex((x) => x.id === id);
       if (i >= 0) st.cards[i] = { ...st.cards[i], data: record }; else st.cards.push({ id, table: 'accounts', data: record });
       // Added from a bank card: the two are linked. Otherwise its last 4 may match one by itself.

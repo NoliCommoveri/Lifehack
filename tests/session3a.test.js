@@ -14,12 +14,12 @@ const rule = (b) => b.rule;
 
 test('a payment by check keeps its check, and saving the bill again keeps it', () => {
   const paid = money.markPaid(elec(), rule(elec()), T, 118, { check: 'ck1' });
-  assert.deepEqual(paid.payments, [{ due: '2026-12-07', paidOn: T, amount: 118, check: 'ck1' }]);
+  assert.deepEqual(paid.payments, [{ id: 'due:2026-12-07', due: '2026-12-07', paidOn: T, amount: 118, check: 'ck1' }]);
   assert.equal(paid.nextDue, '2027-01-07');
   const again = money.cleanBill({ ...paid, amount: String(paid.amount) }).record;
   assert.equal(again.payments[0].check, 'ck1', 'the bill form keeps which check paid it');
-  // Online payments look as they did before.
-  assert.deepEqual(money.markPaid(elec(), rule(elec()), T, 118).payments[0], { due: '2026-12-07', paidOn: T, amount: 118 });
+  // An online payment keeps nothing about a check.
+  assert.deepEqual(money.markPaid(elec(), rule(elec()), T, 118).payments[0], { id: 'due:2026-12-07', due: '2026-12-07', paidOn: T, amount: 118 });
 });
 
 test('cancelling the check puts the bill back to Due (Jen, Nov 29)', () => {

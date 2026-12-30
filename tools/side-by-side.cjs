@@ -436,6 +436,15 @@ const SHOTS = process.argv[2] || require('node:os').tmpdir();
         await picPart(`Scan ${what}`, 'main > section.card', shot);
         await tap('[data-act="cScanAdd"]'); await both((p) => p.waitForSelector('[data-act="cDetails"]', { timeout: 15000 })); await tap('[data-act="cDetails"]'); await picPart(`Add it: ${what.split(':')[0].replace('a new ', 'the ')}'s form filled in, More details open`, 'main', shot + '-form');
       }
+      // A possible match (the Dec 29 review, C3 and C5): a book saved by title alone, then its number
+      // scanned; then typed in again with the author, which asks too.
+      await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="book"]'); await fill('[data-itf="name"]', 'Nineteen Eighty-Four'); await tap('[data-act="cSave"]');
+      await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', '9780141036144'); await tap('[data-act="cScanType"]');
+      await picPart('Scan: Possible match, no author saved on hers', 'main', 'coll-scanmaybe');
+      await goWork('coll'); await tap('[data-act="cNew"]'); await tap('[data-act="cType"][data-v="book"]'); await fill('[data-itf="name"]', 'Nineteen Eighty-Four'); await fill('[data-itf="author"]', 'George Orwell'); await tap('[data-act="cSave"]');
+      await picPart('Add something: Possible match, asks first', 'main', 'coll-dupmaybe');
+      await goWork('coll'); await tap('[data-act="cScan"]'); await fill('#cScanText', '9780141036144'); await tap('[data-act="cScanType"]'); await tap('main [data-act="cScanKeep"]');
+      await picPart("It's the same one: You already bought it", 'main', 'coll-scankept');
       // Find covers for books, movies and games (Jen, Dec 2: "she isn't scanning any barcodes"). The
       // app's Worker answers every title with a picture here, as the prototype's sample covers do.
       await app.route('**/api/item/cover', async (r) => { await r.fulfill({ contentType: 'application/json', body: JSON.stringify({ found: true, cover: jpeg }) }); });

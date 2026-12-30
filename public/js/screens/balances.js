@@ -326,7 +326,7 @@ export function spendFor(x, list, tithe = null) {
   const byCheck = (p, pay) => pay.auto && p.payments.some((o) => o.check && Math.abs(o.amount - pay.amount) < 0.01 && Math.abs(daysBetween(o.paidOn, pay.paidOn)) <= 30);
   const online = list.flatMap((p) => p.payments.filter((pay) => money.awaitsBank(pay, cardOf(p)) && !byCheck(p, pay) && pay.paidOn >= since && pay.paidOn <= today()).map((pay, i) => ({ id: p.id + '|' + pay.paidOn + '|' + i, p, pay })));
   const seen = bank.paymentsSeen(st.bankSnap, online.map((o) => ({ id: o.id, amount: o.pay.tx ? Math.abs(o.pay.tx.amount) : o.pay.amount, exact: !!o.pay.tx, paidOn: o.pay.paidOn, name: o.p.record.statementName || (o.p.card ? o.p.record.name : ''), accts: [acct], others: o.p.card ? view().banks.map((y) => y.a.id).filter((id) => id !== acct) : [] })), { tz: zone(), skip: held() });
-  const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true, ref: { id: o.p.id, due: o.pay.due, on: o.pay.paidOn } }))];
+  const bills = [...due.map((r) => ({ name: r.p.name, amount: r.amount, date: shortDay(r.date).slice(0, 9) })), ...online.filter((o) => !seen.has(o.id)).map((o) => ({ name: o.p.name, amount: o.pay.amount, online: true, ref: { id: o.p.id, pid: o.pay.id, due: o.pay.due, on: o.pay.paidOn } }))];
   const s = money.spendUntil({ inBank: b.balance, checks: pendingOn(acct), bills, tithe: tithe?.acct === acct ? tithe.amount : 0 });
   return { ...s, label: b.label, lost: checks.lostChecks(st.checks || [], bankChoices().map((c) => c.id)).length, titheNote: tithe && !tithe.acct && tithe.amount >= 0.01 ? tithe.amount : 0 };
 }

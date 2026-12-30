@@ -12,6 +12,7 @@
 // the check is never typed twice, and cancelling the check puts the bill back to Due.
 // A payment marked paid from "Payment found" (session 6b) keeps `tx`: the bank charge it was
 // ({ key, acct, amount, day, pending }), so that charge is never offered for anything else.
+// Each payment has an `id` (core/payments.js), so two for the same due date are never mixed up.
 // statementName (Phase 9, optional): how the bill shows on her bank statement, like DUKE ENERGY,
 // so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
@@ -19,6 +20,7 @@
 import { addDays, daysBetween, parseISO, toISO, daysInMonth } from './dates.js';
 import { nextAfter } from './recurrence.js';
 import { cleanRewards } from './whichcard.js';
+import { withIds, addPayment, herPayment, nearDay, sameCharge, CARD_MATCH_DAYS } from './payments.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
 const USD0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -55,7 +57,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
   ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(cleanTx(p.out).tx ? { out: cleanTx(p.out).tx } : {}), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
+  .map((p) => ({ ...(typeof p.id === 'string' && p.id ? { id: p.id.slice(0, 260) } : {}), due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(cleanTx(p.out).tx ? { out: cleanTx(p.out).tx } : {}), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
 
 export function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -125,14 +127,14 @@ export function payables(bills, cards, owed = {}) {
   const out = [];
   for (const r of bills) {
     const b = r.data;
-    out.push({ id: r.id, table: 'bills', card: false, name: b.name, amount: b.amount, varies: b.varies, nextDue: b.nextDue, rule: b.rule || { freq: 'monthly', interval: b.every || 1, anchor: b.nextDue }, payments: b.payments || [], record: b });
+    out.push({ id: r.id, table: 'bills', card: false, name: b.name, amount: b.amount, varies: b.varies, nextDue: b.nextDue, rule: b.rule || { freq: 'monthly', interval: b.every || 1, anchor: b.nextDue }, payments: withIds(b.payments || []), record: b });
   }
   for (const r of cards) {
     const c = r.data;
     if (c.kind !== 'card' || !c.nextDue) continue;
     const pay = c.plannedPayment ?? c.minPayment, o = owed[r.id];
     const known = typeof o === 'number', nothing = known && o < 0.01;
-    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: known && !nothing ? Math.min(pay, round2(o)) : pay, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: c.payments || [], record: c, ...(nothing ? { owesNothing: true } : {}) });
+    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: known && !nothing ? Math.min(pay, round2(o)) : pay, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: withIds(c.payments || []), record: c, ...(nothing ? { owesNothing: true } : {}) });
   }
   return out;
 }
@@ -175,8 +177,8 @@ export function skipDue(record, rule) {
 // extra.check: the check it was paid with (its record id in 'checks'). extra.tx: the bank charge
 // it was (session 6b), kept only when it wasn't paid by check.
 export function markPaid(record, rule, paidOn, amount, extra = {}) {
-  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : cleanTx(extra.tx)) };
-  return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : cleanTx(extra.tx)), ...(extra.auto ? { auto: true } : {}) };
+  return { ...record, payments: addPayment(record.payments, pay).slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
 // A card payment her card's own bank account shows (Jen, Dec 1: "if she doesn't mark it through
@@ -185,31 +187,31 @@ export function markPaid(record, rule, paidOn, amount, extra = {}) {
 // - a row already kept on a payment: nothing;
 // - a pending row kept before, now posted (same account, within $1, within 10 days): the payment
 //   keeps the posted row instead, and the bank's amount when Lifehack logged it;
-// - a payment she marked with no bank row, within 10 days: it keeps this row, and her amount;
+// - a payment she marked with no bank row, within 10 days and about the same amount ($1, or 5% if
+//   she rounded it; the Dec 29 review, M3): it keeps this row, and her amount. A different amount
+//   is another payment;
 // - a payment matched to the money leaving her checking, the same amount within $1 and 10 days: it
 //   keeps this row as tx and the checking charge as `out`, so one payment is never logged twice;
 // - a row more than 10 days before her latest payment: nothing (it's an older payment);
 // - otherwise it's logged, marked auto. Paid on or before the due date her latest payment was for,
 //   it's more toward that bill and the due date stays; after it, it pays the next bill.
-export const CARD_MATCH_DAYS = 10;
+export { CARD_MATCH_DAYS };
 export function logCardPayment(record, rule, { day, amount, tx }) {
-  const list = record.payments || [], near = (p) => Math.abs(daysBetween(p.paidOn, day)) <= CARD_MATCH_DAYS;
+  const list = withIds(record.payments || []), near = (p) => nearDay(p.paidOn, day);
   if (list.some((p) => p.tx?.key === tx.key)) return null;
   const set = (i, patch) => ({ ...record, payments: list.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
-  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && sameCharge(p.tx.amount, amount) && near(p));
   if (wasPending >= 0) return set(wasPending, { ...cleanTx(tx), ...(list[wasPending].auto ? { amount: round2(amount) } : {}) });
-  const hers = list.findIndex((p) => !p.tx && !p.check && near(p));
+  const hers = herPayment(list, day, amount);
   if (hers >= 0) return set(hers, cleanTx(tx));
-  const left = list.findIndex((p) => p.tx && !p.out && !p.check && p.tx.acct !== tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  const left = list.findIndex((p) => p.tx && !p.out && !p.check && p.tx.acct !== tx.acct && sameCharge(p.tx.amount, amount) && near(p));
   if (left >= 0) return set(left, { ...cleanTx(tx), out: list[left].tx });
   const latest = list.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
   if (latest && day < addDays(latest, -CARD_MATCH_DAYS)) return null;
   // On or before the due date her latest payment was for: more toward that bill. After it: the next bill.
   const lastDue = list.reduce((m, p) => (p.due > m ? p.due : m), '');
-  if (lastDue && day <= lastDue) return { ...record, payments: [...list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }].slice(-36) };
-  const r = markPaid(record, rule, day, amount, { tx });
-  r.payments[r.payments.length - 1].auto = true;
-  return r;
+  if (lastDue && day <= lastDue) return { ...record, payments: addPayment(list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }).slice(-36) };
+  return markPaid(record, rule, day, amount, { tx, auto: true });
 }
 // Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
 export const PICK_BACK = 10;
@@ -217,10 +219,12 @@ export const PICK_BACK = 10;
 // looked for again. The bill gets `words` as its statement name when it has none. A card payment
 // that already keeps its row on the card's own account (cardAcct) keeps this charge as `out`.
 export const awaitsBank = (p, cardAcct = '') => !p.check && !p.out && (!p.tx || (!!cardAcct && p.tx.acct === cardAcct));
-export function matchPayment(record, { due, paidOn }, tx, words = '', cardAcct = '') {
-  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && awaitsBank(p, cardAcct));
+// pid: which payment, when she tapped one (two can have the same due date and day).
+export const isPayment = (p, { pid, due, paidOn }) => (pid ? p.id === pid : p.due === due && p.paidOn === paidOn);
+export function matchPayment(record, which, tx, words = '', cardAcct = '') {
+  const list = withIds(record.payments || []), i = list.findIndex((p) => isPayment(p, which) && awaitsBank(p, cardAcct));
   if (i < 0) return record;
-  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...(p.tx ? { out: cleanTx(tx).tx } : cleanTx(tx)) } : p));
+  const payments = list.map((p, j) => (j === i ? { ...p, ...(p.tx ? { out: cleanTx(tx).tx } : cleanTx(tx)) } : p));
   return { ...record, payments, ...(record.statementName ? {} : { statementName: text(words, 40) }) };
 }
 // A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
@@ -230,16 +234,19 @@ export function unpay(record, checkId) {
   const i = (record.payments || []).findIndex((p) => p.check === checkId);
   return i < 0 ? null : removePayment(record, i);
 }
-// Remove this payment (session 6b, "everything changeable"): it comes off, and when it was the
-// latest one, the bill goes back to Due on its date. Its bank charge is free again.
+// Remove this payment (session 6b, "everything changeable"): it comes off, and the bill goes back
+// to Due on its date when that was the latest date paid and nothing else is paid toward it (the
+// Dec 29 review, M2: any payment moves the bill on, so one that's left keeps it there). Its bank
+// charge is free again.
 export function removePayment(record, i) {
-  const list = record.payments || [], pay = list[i];
+  const list = withIds(record.payments || []), pay = list[i];
   if (!pay) return null;
-  return { ...record, payments: list.filter((_, j) => j !== i), ...(i === list.length - 1 ? { nextDue: pay.due } : {}) };
+  const left = list.filter((_, j) => j !== i);
+  return { ...record, payments: left, ...(left.every((p) => p.due < pay.due) ? { nextDue: pay.due } : {}) };
 }
 // Change a payment: its amount and the day she paid it (never after today). It keeps its charge.
 export function changePayment(record, i, { amount, paidOn }, today) {
-  const list = record.payments || [], pay = list[i], a = money(amount);
+  const list = withIds(record.payments || []), pay = list[i], a = money(amount);
   if (!pay) return { error: 'This payment was removed.' };
   if (!(a >= 0 && a < 1e7)) return { error: 'Type how much you paid.' };
   if (!isDate(paidOn) || paidOn > today) return { error: "Pick the day you paid it. It can't be after today." };
@@ -255,7 +262,7 @@ export const paymentCharges = (records = []) => records.flatMap((r) => (r.data?.
 export function period(list, { from, end, paidSince = from, current = true }) {
   const rows = [];
   for (const p of list) {
-    if (current) for (const pay of p.payments) if (pay.paidOn >= paidSince && pay.paidOn <= end) rows.push({ p, state: 'paid', date: pay.paidOn, due: pay.due, amount: pay.amount, about: false });
+    if (current) for (const pay of p.payments) if (pay.paidOn >= paidSince && pay.paidOn <= end) rows.push({ p, state: 'paid', date: pay.paidOn, due: pay.due, amount: pay.amount, about: false, pay });
     const e = expected(p);
     for (const d of dueDates(p, end)) {
       if (d < from && !current) continue;

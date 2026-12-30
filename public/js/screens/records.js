@@ -30,8 +30,8 @@ import { carNameOf } from './car.js';
 // Birthdays, Bible study, medical history (doctors, past surgeries, visits), lab results,
 // expenses on calendar items with receipt photos, Money → Spending by event, and desserts.
 export async function loadRecords() {
-  st.bdays = await store.all('birthdays');
-  st.annivs = await store.all('anniversaries');
+  st.bdays = await store.allWith('birthdays', 'date');
+  st.annivs = await store.allWith('anniversaries', 'date');
   st.people = await store.all('people');
   relinkPeople();
   st.expenses = await store.all('expenses');
@@ -66,37 +66,40 @@ export function relinkPeople() {
 }
 // Every save of a person, a contact or a birthday comes through these, so what's written never has
 // a name its person has.
-export async function putPerson(id, data) {
-  await store.put('people', ppl.personStored(data), { id });
-  st.people = upsertR(st.people, { id, table: 'people', data });
+export async function putPerson(id, data, from = null) {
+  const saved = ppl.personStored(data);
+  await store.put('people', saved, { id, from });
+  st.people = upsertR(st.people, { id, table: 'people', data: { ...data, ...saved } });
   relinkPeople();
 }
-export async function putContact(data, id = null) {
+export async function putContact(data, id = null, from = null) {
   const p = data.kind === 'person' && id ? ppl.personOfContact(st.people, id) : null;
-  id = await store.put('contacts', ppl.contactStored(data, p?.data), id ? { id } : {});
-  st.contacts = upsertR(st.contacts, { id, table: 'contacts', data });
+  const saved = ppl.contactStored(data, p?.data);
+  id = await store.put('contacts', saved, id ? { id, from } : {});
+  st.contacts = upsertR(st.contacts, { id, table: 'contacts', data: { ...data, ...saved } });
   relinkPeople();
   return id;
 }
-export async function putBday(data, id) {
-  await store.put('birthdays', ppl.bdayStored(data, personR(data.personId)?.data), { id });
-  st.bdays = upsertR(st.bdays, { id, table: 'birthdays', data });
+export async function putBday(data, id, from = null) {
+  const saved = ppl.bdayStored(data, personR(data.personId)?.data);
+  await store.put('birthdays', saved, { id, from });
+  st.bdays = upsertR(st.bdays, { id, table: 'birthdays', data: { ...data, ...saved } });
   relinkPeople();
 }
 // A contact saved anywhere (the contact form, a family's Add someone new, the Feast): a Person is a
 // person too, made first, with the name (names: { first, middle, last, also } from the form, or the
 // name split carefully), Relationship to you and Kid or adult. forPerson: the person she added a
 // phone number for (People). Returns the contact's id.
-export async function saveContact(contact, { id = null, names = null, forPerson = null } = {}) {
+export async function saveContact(contact, { id = null, names = null, forPerson = null, from = null } = {}) {
   const cid = id || store.newRecordId();
   if (contact.kind === 'person') {
     const p = (forPerson && personR(forPerson)) || ppl.personOfContact(st.people, cid);
     const base = p?.data || ppl.personRecord(contact.name, cid);
     const typed = String(contact.name || '').trim().replace(/\s+/g, ' ');
     const n = names || (ppl.pName(base) === typed ? {} : { ...ppl.splitPersonName(typed), middle: '' });
-    await putPerson(p?.id || ppl.personForContactId(cid), { ...base, ...n, relation: famc.cleanRelation(contact.relation ?? base.relation), kidAdult: famc.cleanKidAdult(contact.kidAdult ?? base.kidAdult), contactId: cid });
+    await putPerson(p?.id || ppl.personForContactId(cid), { ...base, ...n, relation: famc.cleanRelation(contact.relation ?? base.relation), kidAdult: famc.cleanKidAdult(contact.kidAdult ?? base.kidAdult), contactId: cid }, from);
   }
-  return putContact(contact, cid);
+  return putContact(contact, cid, from);
 }
 // Someone new in People, not a contact (People P2: a family's Add someone new, the Feast). person:
 // { first, last, also, relation, kidAdult } (people.cleanPerson). Returns their id.
@@ -334,6 +337,7 @@ export async function recordsAction(act, b) {
       const r = (st.annivs || []).find((x) => x.id === st.annivId);
       if (!r) return true;
       st.anniv = { ...newAnniv('anniv'), id: r.id, what: r.data.what, own: !anv.ANNIV_KINDS.some((k) => k.id === r.data.what), people: [...r.data.people], date: r.data.date, remind: { ...anv.ANNIV_REMIND, ...r.data.remind } };
+      store.startFrom(st.anniv, r.id);
       set({ screen: 'annivEdit' }); return true;
     }
     case 'annivWhat': if (d.v === '+') { if (!st.anniv.own) Object.assign(st.anniv, { own: true, what: '' }); } else Object.assign(st.anniv, { own: false, what: d.v }); render(); return true;
@@ -352,7 +356,7 @@ export async function recordsAction(act, b) {
       // Someone new is a person of their own, not a contact.
       if (typed) { const pid = store.newRecordId(); await putPerson(pid, ppl.personRecord(typed)); anniversary.people = anniversary.people.map((p) => (p === NEW ? pid : p)); }
       for (const [i, p] of anniversary.people.entries()) anniversary.people[i] = await personFor(p);
-      const id = await store.put('anniversaries', anniversary, x.id ? { id: x.id } : {});
+      const id = await store.put('anniversaries', anniversary, x.id ? { id: x.id, from: x } : {});
       st.annivs = [...(st.annivs || []).filter((r) => r.id !== id), { id, table: 'anniversaries', data: anniversary }];
       remindersChanged();
       toast(annivSavedB(msCx(), anniversary));
@@ -380,6 +384,7 @@ export async function recordsAction(act, b) {
       const ownPid = r.data.personId || ppl.personOfContact(st.people, r.data.contactId)?.id || null, p = personR(ownPid)?.data || ppl.personRecord(r.data.name);
       st.bday = { id: r.id, ...bdayNames(p), date: r.data.date, remind: { ...birthdays.DEFAULT_REMIND, ...r.data.remind }, pick: personR(ownPid) ? ownPid : r.data.contactId || null, ownPid,
         died: r.data.died || '', diedOpen: !!r.data.died, rememberRemind: { ...birthdays.REMEMBER_REMIND, ...r.data.rememberRemind }, back: 'bday' };
+      store.startFrom(store.startFrom(st.bday, r.id), ownPid);
       set({ screen: 'bdayEdit', msg: '' }); return true;
     }
     case 'bdayWho': {
@@ -403,9 +408,9 @@ export async function recordsAction(act, b) {
       const own = personR(x.ownPid), pid = x.pick ? await personFor(x.pick) : own && !own.data.contactId && x.id ? own.id : ppl.personForBdayId(id), was = personR(pid);
       // The boxes are their name, kept on the person (one place, Jen, Dec 4).
       const next = ppl.withNames(was?.data || ppl.personRecord(''), names);
-      if (!was || ['first', 'middle', 'last'].some((k) => (was.data[k] || '') !== next[k])) await putPerson(pid, next);
+      if (!was || ['first', 'middle', 'last'].some((k) => (was.data[k] || '') !== next[k])) await putPerson(pid, next, x);
       birthday.personId = pid;
-      await putBday(birthday, id);
+      await putBday(birthday, id, x);
       remindersChanged();
       toast(bdaySavedB({ ...birthday, name: ppl.pName(next) }, today()));
       if (act === 'bdaySaveMore') { st.bday = newBday(x.back); set({ screen: 'bdayEdit', msg: '' }); return true; }
@@ -434,6 +439,7 @@ export async function recordsAction(act, b) {
       const r = st.expenses.find((x) => x.id === d.id);
       if (!r) return true;
       st.exp = { id: r.id, eventId: r.data.eventId, date: r.data.date, title: r.data.title, kind: r.data.kind, pad: String(r.data.amount), note: r.data.note || '', file: r.data.file || null, origFile: r.data.file?.id || null, env: r.data.env || '' };
+      store.startFrom(st.exp, r.id);
       set({ screen: 'expAdd', msg: '' }); return true;
     }
     case 'expPad': {
@@ -453,7 +459,7 @@ export async function recordsAction(act, b) {
       const was = x.id ? st.expenses.find((r) => r.id === x.id) : null;
       // Changing one: its envelope line comes off first, then goes back as the new one says.
       const oldLine = was ? await removeMove(expenses.expMoveId(was.id)) : null;
-      const id = await store.put('expenses', data, { id: was?.id, date: x.date });
+      const id = await store.put('expenses', data, { id: was?.id, date: x.date, from: x });
       st.expenses = [...st.expenses.filter((r) => r.id !== id), { id, table: 'expenses', date: x.date, data }];
       await expLine(id, data);
       st.exp = null; set({ screen: 'calendar', msg: '' });

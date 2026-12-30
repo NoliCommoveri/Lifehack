@@ -114,7 +114,7 @@ export async function afterUnlock(key) {
 // saves something there.
 // Every section's information, at unlock and after a sync brings changes (Session 1 step 1).
 // The list is the router's (app.js), so a section can't be left out.
-export async function loadAll() { for (const s of router.sections) if (s.load) await s.load(); }
+export const loadAll = () => store.reload(async () => { for (const s of router.sections) if (s.load) await s.load(); });
 // Locking forgets everything of hers that this screen code holds (Session 3 step 16): every
 // field of st goes, and st is back as the app opens (ST_START), keeping only what the lock
 // screen itself reads, so a section added later can't be left in memory. Unlocking loads it
@@ -169,7 +169,7 @@ async function syncOnce() {
   uploadReminders().catch(() => {}); // sends only when the list changed
   await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
   // Redraw what's on screen, never while she's typing (Session 1 step 6).
-  if (shouldRedraw({ screen: st.screen, pulled, typing: typing(), moving: !!st.moving })) render();
+  if (shouldRedraw({ screen: st.screen, pulled, typing: typing(), moving: !!st.movingKey && ['calendar', 'event'].includes(st.screen) })) render();
 }
 // Is she typing in a box on this screen right now?
 export function typing() {

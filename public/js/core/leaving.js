@@ -24,6 +24,8 @@ export const lockChoice = (v) => (LOCK_CHOICES.some(([c]) => c === v) ? v : LOCK
 // Has she been away long enough that it locks? `leftAt` (ms) and `leftDay` (her date) say when she left.
 export function lockDue({ after, leftAt, leftDay, now, today }) {
   after = lockChoice(after);
+  // The phone's clock was set back to before she left: how long she's been away can't be known.
+  if (now < leftAt - 60 * 1000) return true;
   if (after === 'day') return today !== leftDay;
   return now - leftAt > after * 60 * 1000;
 }

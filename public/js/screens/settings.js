@@ -40,7 +40,7 @@ import { ptoSettingsLine } from './work.js';
 // She picks how often and which day, and taps her last paycheck date. Paydays are worked out.
 export function payHtml() {
   const base = st.settings.pay || { frequency: 'biweekly', weekend: 'before', days: [1, 15], day: 1 };
-  const d = st.payDraft || (st.payDraft = { ...base, days: [...(base.days || [1, 15])], day: base.day ?? 1, weekend: base.weekend || 'before', deposits: (base.deposits || []).map((x) => ({ ...x, acct: bankForDeposit(x.id) || x.acct || '' })) });
+  const d = st.payDraft || (st.payDraft = store.startSetting({ ...base, days: [...(base.days || [1, 15])], day: base.day ?? 1, weekend: base.weekend || 'before', deposits: (base.deposits || []).map((x) => ({ ...x, acct: bankForDeposit(x.id) || x.acct || '' })) }, 'pay'));
   if (bankHere()) fetchBank(); // her bank accounts, for Which bank account?
   const freq = FREQUENCIES.map((f) => `<button class="chip" data-act="payFreq" data-f="${f.id}" aria-pressed="${d.frequency === f.id}">${f.label}</button>`).join('');
   let detail = '';
@@ -503,7 +503,7 @@ const taps = {
       // Save's problem shows in Where it goes, where she's looking, and the page scrolls to it.
       if (dep.error) { set({ msg: dep.error, depErr: true }); toast(dep.error); document.getElementById('deperr')?.scrollIntoView({ block: 'center' }); return; }
       const was = st.settings.pay, same = was && JSON.stringify(was.deposits || []) === JSON.stringify(dep.deposits) && was.frequency === frequency && was.lastPaid === lastPaid;
-      st.settings.pay = { frequency, lastPaid, days, day, weekend, deposits: dep.deposits, since: same ? was.since || today() : today() }; await store.saveSettings(st.settings); toast('Pay schedule saved.');
+      st.settings.pay = { frequency, lastPaid, days, day, weekend, deposits: dep.deposits, since: same ? was.since || today() : today() }; await store.saveSettings(st.settings, { from: st.payDraft }); toast('Pay schedule saved.');
       if (bankHere()) for (const x of dep.deposits) if (x.acct) await matchDeposit(x.acct, x.id);
       st.depErr = false;
     }

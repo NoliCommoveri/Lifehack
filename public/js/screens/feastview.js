@@ -560,13 +560,13 @@ export async function feastAct(act, d, io) {
     // ---- where she's staying ----
     case 'fStays': if (d.y) s.feastYear = Number(d.y); s.fStay = null; s.fMsg = ''; io.go('feastStays'); return true;
     case 'fStayNew': { const f = fc.feastDays(year()); s.fStay = { id: null, name: '', address: '', phone: '', checkIn: f?.start || '', checkOut: f ? addDayF(f.end) : '', confirm: '', cost: '', booked: false, note: '', onCal: false }; s.fMsg = ''; io.go('feastStay'); return true; }
-    case 'fStayOpen': { const r = recOf(io.stays(), d.id); if (!r) return true; s.fStayAsk = false; s.fStay = { ...r.data, id: r.id, cost: r.data.cost ?? '' }; s.fMsg = ''; io.go('feastStay'); return true; }
+    case 'fStayOpen': { const r = recOf(io.stays(), d.id); if (!r) return true; s.fStayAsk = false; s.fStay = { ...r.data, id: r.id, cost: r.data.cost ?? '' }; io.started?.(s.fStay); s.fMsg = ''; io.go('feastStay'); return true; }
     case 'fStayBooked': s.fStay.booked = !!d.v; io.render(); return true;
     case 'fStayCal': s.fStay.onCal = !!d.v; io.render(); return true;
     case 'fStaySave': {
       const f = s.fStay, r = fc.cleanStay(f, f.year || year());
       if (r.error) return msg(r.error);
-      await io.save('feast_stays', f.id, r.data);
+      await io.save('feast_stays', f.id, r.data, f);
       s.fStay = null; s.fMsg = ''; io.go('feastStays'); io.toast(`Saved ${r.data.name}.`); return true;
     }
     case 'fStayRemove': {
@@ -582,7 +582,7 @@ export async function feastAct(act, d, io) {
     // ---- places to eat and things to do ----
     case 'fEat': case 'fDo': s.feastKind = act === 'fDo' ? 'do' : 'eat'; s.fWent = null; s.fShowWent = false; s.fFilter = null; io.go('feastPlaces'); return true;
     case 'fPlaceNew': s.fPlace = { id: null, year: year(), kind: s.feastKind === 'do' ? 'do' : 'eat', name: '', cat: '', costAdult: '', costKid: '', items: [], starsThem: null, starsUs: null, ate: [], where: '', link: '', note: '', day: '', went: '' }; s.fMsg = ''; io.go('feastPlace'); return true;
-    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id, cat: r.data.cat || '', costAdult: r.data.costAdult ?? '', costKid: r.data.costKid ?? '', items: (r.data.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: r.data.starsThem ?? null, starsUs: r.data.starsUs ?? null, ate: (r.data.ate || []).map((a) => ({ ...a })) }; s.fMsg = ''; io.go('feastPlace'); return true; }
+    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id, cat: r.data.cat || '', costAdult: r.data.costAdult ?? '', costKid: r.data.costKid ?? '', items: (r.data.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: r.data.starsThem ?? null, starsUs: r.data.starsUs ?? null, ate: (r.data.ate || []).map((a) => ({ ...a })) }; io.started?.(s.fPlace); s.fMsg = ''; io.go('feastPlace'); return true; }
     case 'fPlaceCat': s.fPlace.cat = String(s.fPlace.cat || '').trim().toLowerCase() === d.v.toLowerCase() ? '' : d.v; io.render(); return true;
     case 'fItemAdd': {
       const items = (s.fPlace.items ||= []);
@@ -627,7 +627,7 @@ export async function feastAct(act, d, io) {
     case 'fPlaceSave': {
       const f = s.fPlace, r = fc.cleanPlace(f, f.year, io.today());
       if (r.error) return msg(r.error);
-      await io.save('feast_places', f.id, r.data);
+      await io.save('feast_places', f.id, r.data, f);
       s.fPlace = null; s.fMsg = ''; io.go('feastPlaces'); io.toast(`Saved ${r.data.name}.`); return true;
     }
     case 'fPlaceRemove': {
@@ -672,7 +672,7 @@ export async function feastAct(act, d, io) {
       io.render(); return true;
     }
     case 'fFriendNew': s.fFriend = { id: null, year: year(), personId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true;
-    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, personId: fc.friendRef(r.data), id: r.id, sameSite: !r.data.site }; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
+    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, personId: fc.friendRef(r.data), id: r.id, sameSite: !r.data.site }; io.started?.(s.fFriend); s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
     case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { personId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }
     case 'fWhoNew': {
       const name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -687,7 +687,7 @@ export async function feastAct(act, d, io) {
       const f = s.fFriend, r = fc.cleanFriend(f, f.year);
       if (r.error) return msg(r.error);
       if (f.sameSite === false && !r.data.site) return msg('Type their site, or pick Same as me.');
-      await io.save('feast_friends', f.id, r.data);
+      await io.save('feast_friends', f.id, r.data, f);
       s.fFriend = null; s.fMsg = ''; io.go('feastFriends'); return true;
     }
     case 'fFriendRemove': {
@@ -706,7 +706,7 @@ export async function feastAct(act, d, io) {
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsOpen': { const r = recOf(io.shared(), d.id); if (!r) return true; const x = r.data;
       s.fShared = { id: r.id, year: x.year, what: x.what, amount: String(x.amount), paidOn: x.paidOn, people: x.shares.filter((p) => !p.me).map((p) => ({ key: p.key, who: p.who, name: p.name })), me: x.shares.some((p) => p.me), split: fc.splitOf(x), kidShare: x.kidShare ?? 1,
-        amounts: Object.fromEntries(x.shares.map((p) => [p.key, String(p.amount)])), tithe: false, catId: '', env: '', titheExpense: x.titheExpense || null };
+        amounts: Object.fromEntries(x.shares.map((p) => [p.key, String(p.amount)])), tithe: false, catId: '', env: '', titheExpense: x.titheExpense || null }; io.started?.(s.fShared);
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsMe': s.fShared.me = s.fShared.me === false; io.render(); return true;
     case 'fsPerson': { const f = s.fShared, has = f.people.some((p) => fc.personKey(p) === d.v);
@@ -746,7 +746,7 @@ export async function feastAct(act, d, io) {
       }
       r.data.titheExpense = expId;
       const was = f.id && recOf(io.shared(), f.id);
-      const id = await io.save('feast_shared', f.id, r.data);
+      const id = await io.save('feast_shared', f.id, r.data, f);
       // Her Feast people for the year: whoever she splits with, remembered for next year.
       const trip = fc.tripOf(io.trips(), f.year), had = fc.feastPeople(io.trips(), f.year), keys = r.data.shares.filter((x) => !x.me).map((x) => x.key);
       const people = [...had, ...keys.filter((k) => !had.includes(k))];
@@ -820,12 +820,12 @@ export async function feastAct(act, d, io) {
     case 'fgNew': { const y = year(), first = fc.feastPeople(io.trips(), y)[0];
       s.fGift = { id: null, year: y, key: first || '', who: first && !first.startsWith('n:') ? first : null, name: first ? nameOfF(io, first) : '', what: '', amount: '', on: io.today(), note: '', finding: false };
       s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
-    case 'fgOpen': { const r = recOf(io.gifts(), d.id); if (!r) return true; s.fGift = { ...r.data, id: r.id, amount: r.data.amount ?? '', finding: false }; s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
+    case 'fgOpen': { const r = recOf(io.gifts(), d.id); if (!r) return true; s.fGift = { ...r.data, id: r.id, amount: r.data.amount ?? '', finding: false }; io.started?.(s.fGift); s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
     case 'fgPerson': Object.assign(s.fGift, { key: d.v, who: fc.keyWho(d.v), name: nameOfF(io, d.v) }); io.render(); return true;
     case 'fgSave': {
       const g = s.fGift, r = fc.cleanGift(g, g.year, io.today());
       if (r.error) return msg(r.error);
-      await io.save('feast_gifts', g.id, r.data);
+      await io.save('feast_gifts', g.id, r.data, g);
       s.fGift = null; s.fMsg = ''; io.go(g.back || 'feastShared'); io.toast(`Saved: ${nameOfF(io, r.data.key, r.data.name)} paid for ${r.data.what}.`); return true;
     }
     case 'fgRepay': { const r = recOf(io.gifts(), d.id); if (!r || r.data.paid) return true;
@@ -1131,7 +1131,7 @@ export async function feastMoneyAct(act, d, io) {
       if (place) {
         const p = place.data;
         s.fPlace = { ...p, id: place.id, cat: p.cat || '', costAdult: p.costAdult ?? '', costKid: p.costKid ?? '', items: (p.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: p.starsThem ?? null, starsUs: p.starsUs ?? null, ate: (p.ate || []).map((a) => ({ ...a })), went: p.went || rec?.date || io.today(), did: p.did || '', again: p.again ?? null };
-        s.fHowBack = back; s.fMsg = ''; io.go('feastHow');
+        io.started?.(s.fPlace); s.fHowBack = back; s.fMsg = ''; io.go('feastHow');
       } else io.go(back);
       return true;
     }
@@ -1141,7 +1141,7 @@ export async function feastMoneyAct(act, d, io) {
       if (!r) return true;
       const p = r.data, ps = fc.placeSpent(io.money(p.year).expenses, r.id);
       s.fPlace = { ...p, id: r.id, cat: p.cat || '', costAdult: p.costAdult ?? '', costKid: p.costKid ?? '', items: (p.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: p.starsThem ?? null, starsUs: p.starsUs ?? null, ate: (p.ate || []).map((a) => ({ ...a })), went: p.went || ps.last || io.today(), did: p.did || '', again: p.again ?? null };
-      s.fHowBack = 'feastPlaces'; s.fMsg = ''; io.go('feastHow'); return true;
+      io.started?.(s.fPlace); s.fHowBack = 'feastPlaces'; s.fMsg = ''; io.go('feastHow'); return true;
     }
     case 'fHowNo': {
       const r = io.places().find((e) => e.id === d.id);
@@ -1155,7 +1155,7 @@ export async function feastMoneyAct(act, d, io) {
       const f = s.fPlace, later = act === 'fhLater';
       const r = fc.cleanPlace(later ? { ...(io.places().find((e) => e.id === f.id)?.data || f), howAsk: true } : { ...f, howAsk: false }, f.year, io.today());
       if (r.error) { s.fMsg = r.error; io.render(); return true; }
-      await io.save('feast_places', f.id, r.data);
+      await io.save('feast_places', f.id, r.data, f);
       const back = s.fHowBack || 'feastPlaces';
       s.fPlace = null; s.fMsg = ''; io.go(back);
       if (!later) io.toast(`Saved ${r.data.name}.`);
@@ -1404,7 +1404,7 @@ export async function plannerAct(act, d, io) {
       if (d.place) { const r = io.places().find((x) => x.id === d.place); if (r) Object.assign(s.fPlanF, { at: 'place', place: r.id, slot: r.data.kind === 'do' ? 'other' : s.fPlanF.slot }); }
       s.fPlanBack = d.place ? 'feastPlace' : s.screen === 'feast' ? 'feast' : 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true;
     }
-    case 'fPlanOpen': { const r = plansF(io).find((x) => x.id === d.id); if (!r) return true; s.fPlanF = { ...blankPlan(io, r.data.year, r.data.date, r.data.slot), ...r.data, id: r.id, cost: r.data.cost ?? '', who: [...(r.data.who || [])], also: [] }; s.fPlanBack = 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true; }
+    case 'fPlanOpen': { const r = plansF(io).find((x) => x.id === d.id); if (!r) return true; s.fPlanF = { ...blankPlan(io, r.data.year, r.data.date, r.data.slot), ...r.data, id: r.id, cost: r.data.cost ?? '', who: [...(r.data.who || [])], also: [] }; io.started?.(s.fPlanF); s.fPlanBack = 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true; }
     case 'fpDay': p.date = d.v; if (p.slot === 'church') { const t = tripF(io, p.year); if (!fc.isFeastDay(t.feast, d.v)) p.slot = 'other'; } p.also = (p.also || []).filter((x) => x !== d.v); io.render(); return true;
     case 'fpSlot': { const wasMeal = fc.slotOf(p.slot).meal, meal = fc.slotOf(d.v).meal; p.slot = d.v; if (wasMeal !== meal || d.v === 'church') Object.assign(p, { at: d.v === 'church' ? 'words' : '', place: '', stay: '', friend: '', recipe: '' }); io.render(); return true; }
     case 'fpPlace': Object.assign(p, p.at === 'place' && p.place === d.v ? { at: '', place: '' } : { at: 'place', place: d.v, stay: '', friend: '', words: '' }); io.render(); return true;
@@ -1429,7 +1429,7 @@ export async function plannerAct(act, d, io) {
       const r = fc.cleanPlan(form, p.year, t.days);
       if (r.error) return msg(r.error);
       if (p.at === 'new') { made = await io.save('feast_places', null, fc.cleanPlace({ kind: fc.planKind(p), name: p.newName, cat: p.newCat }, p.year, io.today()).data); r.data.place = made; }
-      const was = p.id && plansF(io).find((x) => x.id === p.id), id = await io.save('feast_plans', p.id, r.data), more = [];
+      const was = p.id && plansF(io).find((x) => x.id === p.id), id = await io.save('feast_plans', p.id, r.data, p), more = [];
       if (!p.id && p.slot === 'church') for (const dd of (p.also || []).filter((x) => t.days.includes(x))) more.push(await io.save('feast_plans', null, { ...r.data, date: dd }));
       // A place picked the older way for this day is in a meal now: its one-day pick is done with.
       const pl = r.data.at === 'place' && io.places().find((x) => x.id === r.data.place), oldDay = pl && pl.data.day === r.data.date ? pl.data : null;
@@ -1754,23 +1754,23 @@ export async function svcAct(act, d, io) {
       io.undo(`Services: ${fc.svcTimesText(r.svc).toLowerCase()}.`, async () => { await io.save('feast_trips', fc.feastTripId(y), was || { year: y, site: '' }); io.render(); });
       return true;
     }
-    case 'svOpen': { const v = svcFind(io, d.id); if (!v) return true; s.feastYear = Number(v.date.slice(0, 4)); s.fSvc = svcForm(v, back()); s.fMsg = ''; io.go('feastSvc'); return true; }
+    case 'svOpen': { const v = svcFind(io, d.id); if (!v) return true; s.feastYear = Number(v.date.slice(0, 4)); s.fSvc = svcForm(v, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true; }
     case 'svNew': {
       const day = d.d || s.fDay, y = Number(day.slice(0, 4)), { t, trip } = svcF(io, y);
       if (!t || !fc.isFeastDay(t.feast, day)) { // the rest of the year (0.71.0)
         const have = ysF.servicesOnDay(svcCxF(io), day).map((v) => v.slot), slot = [1, 2].find((n) => !have.includes(n)), v = slot && svcFind(io, fc.svcId(day, slot));
-        if (v) { s.fSvc = svcForm({ ...v, time: v.time || (slot === 1 ? ysF.usualTimeNow(svcCxF(io), day, io.today()) : '') }, back()); s.fMsg = ''; io.go('feastSvc'); }
+        if (v) { s.fSvc = svcForm({ ...v, time: v.time || (slot === 1 ? ysF.usualTimeNow(svcCxF(io), day, io.today()) : '') }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); }
         return true;
       }
       const have = fc.servicesOn(t.feast, trip, svcRecsF(io), day).map((v) => v.slot), slot = [1, 2].find((n) => !have.includes(n));
       if (!slot) return true;
-      const v = svcFind(io, fc.svcId(day, slot)); s.fSvc = svcForm({ ...v, time: v.base || '' }, back()); s.fMsg = ''; io.go('feastSvc'); return true;
+      const v = svcFind(io, fc.svcId(day, slot)); s.fSvc = svcForm({ ...v, time: v.base || '' }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true;
     }
     // Went and Watched online in one tap (Undo); Missed opens the service to ask why.
     case 'svMark': {
       const v = svcFind(io, d.id);
       if (!v) return true;
-      if (d.v === 'missed') { s.fSvc = svcForm({ ...v, status: 'missed' }, back()); s.fMsg = ''; io.go('feastSvc'); return true; }
+      if (d.v === 'missed') { s.fSvc = svcForm({ ...v, status: 'missed' }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true; }
       const r = ysF.cleanSvc({ ...v, status: d.v, why: '', whyText: '' });
       if (r.error) return msg(r.error);
       const was = svcRecOf(io, v.id);
@@ -1814,7 +1814,7 @@ export async function svcAct(act, d, io) {
       const data = r.data, b = x.back || 'feastDay';
       if (!off && !was && !data.time && !data.speaker && !data.speakerText && !data.status && !data.note && !data.place && !data.placeText) { s.fSvc = null; s.fMsg = ''; s.fDay = x.date; io.go(b); return true; }
       if (!data.time && !off) data.time = '';
-      await io.save('services', x.id, data);
+      await io.save('services', x.id, data, x);
       s.fSvc = null; s.fMsg = ''; s.fDay = x.date; s.fCard = { year: Number(x.date.slice(0, 4)), day: x.date }; io.go(b);
       io.undo(off ? `No service: ${svcWhenF(x)}.` : `Saved the ${svcWhenF({ ...x, time: data.time || x.base || x.time })}.`, async () => {
         if (was) await io.save('services', was.id, was.data); else await io.remove('services', x.id);
@@ -2016,7 +2016,7 @@ export async function journalAct(act, d, io) {
     case 'fjOpen': {
       const r = journalF(io).find((q) => q.id === d.id);
       if (!r) return true;
-      s.fJour = { ...r.data, id: r.id, photos: (r.data.photos || []).map((p) => ({ ...p })), orig: (r.data.photos || []).map((p) => p.id), back: backOf() }; s.fMsg = ''; io.go('feastJournalEdit'); return true;
+      s.fJour = { ...r.data, id: r.id, photos: (r.data.photos || []).map((p) => ({ ...p })), orig: (r.data.photos || []).map((p) => p.id), back: backOf() }; io.started?.(s.fJour); s.fMsg = ''; io.go('feastJournalEdit'); return true;
     }
     case 'fjDay': x.date = d.v; io.render(); return true;
     case 'fjPhoto': {
@@ -2030,7 +2030,7 @@ export async function journalAct(act, d, io) {
     case 'fjSave': {
       const t = tripF(io, x.year), r = fc.cleanJournal(x, x.year, t ? t.days : [], io.today());
       if (r.error) return msg(r.error);
-      const was = x.id ? journalF(io).find((q) => q.id === x.id) : null, id = await io.save('feast_journal', x.id, r.data);
+      const was = x.id ? journalF(io).find((q) => q.id === x.id) : null, id = await io.save('feast_journal', x.id, r.data, x);
       const kept = new Set(r.data.photos.map((p) => p.id)), dropped = x.orig.filter((p) => !kept.has(p)), added = r.data.photos.filter((p) => !x.orig.includes(p.id));
       s.fCard = { year: x.year, day: r.data.date }; leave(x.back, r.data.date);
       // Photos taken off stay until the Undo is gone, so Undo brings them back.

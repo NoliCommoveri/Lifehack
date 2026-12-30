@@ -762,7 +762,7 @@ const zoneName = (tz) => US_ZONES.find(([z]) => z === tz)?.[1] ?? tz.replace(/_/
 // Sunset buffer until she tells us hers (open question, Phase 2).
 const DEFAULT_SUNSET_BUFFER = 20;
 
-const APP_VERSION = '0.71.1';
+const APP_VERSION = '0.71.2';
 
 // ---- js/core/dates.js ----
 // Local calendar dates as 'YYYY-MM-DD' strings and times as 'HH:MM'.
@@ -3536,9 +3536,15 @@ function move(ev, date, newDate, newTime, newId) {
     return { updated: { ...ev, date: newDate, time: newTime, marks, movedFrom: ev.movedFrom || date }, created: null };
   }
   const exceptions = [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'override', overrideRecordId: newId }];
-  const created = { kind: ev.kind, title: ev.title, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date, ...(ev.car ? { car: ev.car, carReminder: ev.carReminder || '' } : {}) };
+  // Everything about it comes along (where it is, who it's with, its car); only what makes it a
+  // series doesn't (the Dec 29 review, A1).
+  const created = { ...ev, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
   return { updated: { ...ev, exceptions }, created };
 }
+
+// The record a moved day becomes: the same one on every phone, so moving the same day on two phones
+// makes one item, not two (the Dec 29 review, A2).
+const movedId = (seriesId, date) => `${seriesId.slice(0, 50)}-m${date.replace(/-/g, '')}`;
 
 // "Delete just this one" on a repeating item.
 function skip(ev, date) {
@@ -4503,6 +4509,83 @@ function planDeletePerson({ bdays = [], annivs = [], families = [], tags = [], f
   return out;
 }
 
+// ---- js/core/payments.js ----
+// Telling a bill's or card's payments apart (the Dec 29 review, M1 to M4). Two payments can be for
+// the same due date, on the same day, even for the same amount, so each has an id, given when it's
+// first kept and never changed after:
+//   'tx:' + the bank's charge, for one Lifehack logged from her bank (auto), so the same charge
+//          seen on two phones is one payment;
+//   'due:' + the due date, for one she marked paid: marking a bill paid moves it to its next due
+//          date, so two phones marking the same due date mean the same payment.
+// Payments kept before this have no id saved. They get the same one on every phone, because it
+// comes only from what's in them; it's saved the next time their bill or card is.
+
+const CARD_MATCH_DAYS = 10;
+const ownId = (p) => (p.auto && p.tx?.key ? 'tx:' + p.tx.key : 'due:' + p.due);
+function withIds(list = []) {
+  const used = new Set();
+  // The ids already saved keep their names; the others go round them.
+  const saved = new Set(list.map((p) => p.id).filter(Boolean));
+  return list.map((p) => {
+    let id = p.id || ownId(p);
+    if (used.has(id) || (!p.id && saved.has(id))) { let n = 2; while (used.has(`${id}#${n}`) || saved.has(`${id}#${n}`)) n++; id = `${id}#${n}`; }
+    used.add(id);
+    return p.id === id ? p : { ...p, id };
+  });
+}
+// The list with one more payment, with its id.
+const addPayment = (list, pay) => withIds([...withIds(list), pay]);
+
+const nearDay = (a, b) => Math.abs(daysBetween(a, b)) <= CARD_MATCH_DAYS;
+// The same bank payment, seen pending and then posted: within $1.
+const sameCharge = (a, b) => Math.abs(Math.abs(a) - Math.abs(b)) <= 1;
+// What she typed and what the bank shows can be one payment: within $1, or 5% if she rounded it.
+// A $25 payment is never her $100 one.
+const sameAmount = (typed, bank) => Math.abs(typed - bank) <= Math.max(1, 0.05 * Math.max(typed, bank));
+// Which of the payments she marked with no bank row is this one: the closest amount, then day. -1: none.
+function herPayment(list, day, amount) {
+  let best = -1;
+  const off = (p) => [Math.abs(p.amount - amount), Math.abs(daysBetween(p.paidOn, day))];
+  list.forEach((p, i) => {
+    if (p.tx || p.check || !nearDay(p.paidOn, day) || !sameAmount(p.amount, amount)) return;
+    if (best < 0) { best = i; return; }
+    const [a, d] = off(p), [ba, bd] = off(list[best]);
+    if (a < ba || (a === ba && d < bd)) best = i;
+  });
+  return best;
+}
+
+// Two phones' payments put together: one payment each phone kept in its own way becomes one again.
+// Only a payment new on this phone and one new on the other are ever joined (`ours` and `theirs`:
+// their ids), or two that keep the very same bank charge.
+function joinPayments(list, ours, theirs) {
+  const out = [...list];
+  const join = (i, j, p) => { out[i] = p; out.splice(j, 1); };
+  const across = (p, q) => (ours.has(p.id) && theirs.has(q.id)) || (ours.has(q.id) && theirs.has(p.id));
+  const keys = (p) => [p.tx?.key, p.out?.key].filter(Boolean);
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const p = out[i], q = out[j];
+      if (keys(p).some((k) => keys(q).includes(k))) {
+        const [hers, other] = p.auto && !q.auto ? [q, p] : [p, q]; // what she typed is kept
+        join(i, j--, { ...other, ...hers, ...(hers.auto ? {} : { auto: undefined }) });
+      } else if (across(p, q) && p.tx && q.tx && p.tx.acct === q.tx.acct && !!p.tx.pending !== !!q.tx.pending && sameCharge(p.tx.amount, q.tx.amount) && nearDay(p.paidOn, q.paidOn)) {
+        const [pend, post] = p.tx.pending ? [p, q] : [q, p];
+        join(i, j--, { ...pend, tx: post.tx, ...(pend.auto ? { amount: post.amount } : {}) });
+      }
+    }
+  }
+  for (let j = 0; j < out.length; j++) {
+    const row = out[j];
+    if (!row.auto || !row.tx || row.out || (!ours.has(row.id) && !theirs.has(row.id))) continue;
+    const can = out.map((p) => (across(p, row) ? p : { ...p, check: 'no' }));
+    const i = herPayment(can, row.paidOn, row.amount);
+    if (i >= 0) { out[i] = { ...out[i], tx: row.tx }; out.splice(j--, 1); }
+  }
+  return out.map((p) => { if (p.auto !== undefined) return p; const { auto, ...rest } = p; return rest; })
+    .sort((a, b) => a.due.localeCompare(b.due) || a.paidOn.localeCompare(b.paidOn));
+}
+
 // ---- js/core/money.js ----
 // Money math (Phase 4). These are estimates to help her plan, not advice.
 //
@@ -4518,6 +4601,7 @@ function planDeletePerson({ bdays = [], annivs = [], families = [], tags = [], f
 // the check is never typed twice, and cancelling the check puts the bill back to Due.
 // A payment marked paid from "Payment found" (session 6b) keeps `tx`: the bank charge it was
 // ({ key, acct, amount, day, pending }), so that charge is never offered for anything else.
+// Each payment has an `id` (core/payments.js), so two for the same due date are never mixed up.
 // statementName (Phase 9, optional): how the bill shows on her bank statement, like DUKE ENERGY,
 // so a matching charge in her bank balances can say "Looks paid". Still only her tap marks it paid.
 // Every bill is marked paid by hand: no autopay, no reminders. Paid or Due is worked out from
@@ -4558,7 +4642,7 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
 const cleanTx = (t) => (t && typeof t.key === 'string' && typeof t.acct === 'string' && typeof t.amount === 'number' && isDate(t.day)
   ? { tx: { key: t.key.slice(0, 200), acct: t.acct.slice(0, 120), amount: round2(t.amount), day: t.day, ...(t.pending ? { pending: true } : {}) } } : {});
 const cleanPayments = (list) => (list || []).filter((p) => isDate(p.due) && isDate(p.paidOn) && p.amount >= 0)
-  .map((p) => ({ due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(cleanTx(p.out).tx ? { out: cleanTx(p.out).tx } : {}), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
+  .map((p) => ({ ...(typeof p.id === 'string' && p.id ? { id: p.id.slice(0, 260) } : {}), due: p.due, paidOn: p.paidOn, amount: round2(p.amount), ...(typeof p.check === 'string' && p.check ? { check: p.check } : {}), ...cleanTx(p.tx), ...(cleanTx(p.out).tx ? { out: cleanTx(p.out).tx } : {}), ...(p.auto === true ? { auto: true } : {}) })).slice(-36);
 
 function emptyBill(today) {
   return { name: '', amount: '', varies: false, every: 1, nextDue: today, payeeId: '', notes: '', statementName: '', payments: [] };
@@ -4628,14 +4712,14 @@ function payables(bills, cards, owed = {}) {
   const out = [];
   for (const r of bills) {
     const b = r.data;
-    out.push({ id: r.id, table: 'bills', card: false, name: b.name, amount: b.amount, varies: b.varies, nextDue: b.nextDue, rule: b.rule || { freq: 'monthly', interval: b.every || 1, anchor: b.nextDue }, payments: b.payments || [], record: b });
+    out.push({ id: r.id, table: 'bills', card: false, name: b.name, amount: b.amount, varies: b.varies, nextDue: b.nextDue, rule: b.rule || { freq: 'monthly', interval: b.every || 1, anchor: b.nextDue }, payments: withIds(b.payments || []), record: b });
   }
   for (const r of cards) {
     const c = r.data;
     if (c.kind !== 'card' || !c.nextDue) continue;
     const pay = c.plannedPayment ?? c.minPayment, o = owed[r.id];
     const known = typeof o === 'number', nothing = known && o < 0.01;
-    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: known && !nothing ? Math.min(pay, round2(o)) : pay, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: c.payments || [], record: c, ...(nothing ? { owesNothing: true } : {}) });
+    out.push({ id: r.id, table: 'accounts', card: true, name: c.name + (/card$/i.test(c.name) ? '' : ' card'), amount: known && !nothing ? Math.min(pay, round2(o)) : pay, varies: false, planned: c.plannedPayment != null, nextDue: c.nextDue, rule: { freq: 'monthly', byMonthDay: c.dueDay, anchor: c.nextDue }, payments: withIds(c.payments || []), record: c, ...(nothing ? { owesNothing: true } : {}) });
   }
   return out;
 }
@@ -4678,8 +4762,8 @@ function skipDue(record, rule) {
 // extra.check: the check it was paid with (its record id in 'checks'). extra.tx: the bank charge
 // it was (session 6b), kept only when it wasn't paid by check.
 function markPaid(record, rule, paidOn, amount, extra = {}) {
-  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : cleanTx(extra.tx)) };
-  return { ...record, payments: [...(record.payments || []), pay].slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
+  const pay = { due: record.nextDue, paidOn, amount: round2(amount), ...(extra.check ? { check: extra.check } : cleanTx(extra.tx)), ...(extra.auto ? { auto: true } : {}) };
+  return { ...record, payments: addPayment(record.payments, pay).slice(-36), nextDue: nextAfter(rule, record.nextDue) || addMonths(record.nextDue, 1) };
 }
 
 // A card payment her card's own bank account shows (Jen, Dec 1: "if she doesn't mark it through
@@ -4688,31 +4772,30 @@ function markPaid(record, rule, paidOn, amount, extra = {}) {
 // - a row already kept on a payment: nothing;
 // - a pending row kept before, now posted (same account, within $1, within 10 days): the payment
 //   keeps the posted row instead, and the bank's amount when Lifehack logged it;
-// - a payment she marked with no bank row, within 10 days: it keeps this row, and her amount;
+// - a payment she marked with no bank row, within 10 days and about the same amount ($1, or 5% if
+//   she rounded it; the Dec 29 review, M3): it keeps this row, and her amount. A different amount
+//   is another payment;
 // - a payment matched to the money leaving her checking, the same amount within $1 and 10 days: it
 //   keeps this row as tx and the checking charge as `out`, so one payment is never logged twice;
 // - a row more than 10 days before her latest payment: nothing (it's an older payment);
 // - otherwise it's logged, marked auto. Paid on or before the due date her latest payment was for,
 //   it's more toward that bill and the due date stays; after it, it pays the next bill.
-const CARD_MATCH_DAYS = 10;
 function logCardPayment(record, rule, { day, amount, tx }) {
-  const list = record.payments || [], near = (p) => Math.abs(daysBetween(p.paidOn, day)) <= CARD_MATCH_DAYS;
+  const list = withIds(record.payments || []), near = (p) => nearDay(p.paidOn, day);
   if (list.some((p) => p.tx?.key === tx.key)) return null;
   const set = (i, patch) => ({ ...record, payments: list.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
-  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  const wasPending = tx.pending ? -1 : list.findIndex((p) => p.tx?.pending && p.tx.acct === tx.acct && sameCharge(p.tx.amount, amount) && near(p));
   if (wasPending >= 0) return set(wasPending, { ...cleanTx(tx), ...(list[wasPending].auto ? { amount: round2(amount) } : {}) });
-  const hers = list.findIndex((p) => !p.tx && !p.check && near(p));
+  const hers = herPayment(list, day, amount);
   if (hers >= 0) return set(hers, cleanTx(tx));
-  const left = list.findIndex((p) => p.tx && !p.out && !p.check && p.tx.acct !== tx.acct && Math.abs(Math.abs(p.tx.amount) - amount) <= 1 && near(p));
+  const left = list.findIndex((p) => p.tx && !p.out && !p.check && p.tx.acct !== tx.acct && sameCharge(p.tx.amount, amount) && near(p));
   if (left >= 0) return set(left, { ...cleanTx(tx), out: list[left].tx });
   const latest = list.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
   if (latest && day < addDays(latest, -CARD_MATCH_DAYS)) return null;
   // On or before the due date her latest payment was for: more toward that bill. After it: the next bill.
   const lastDue = list.reduce((m, p) => (p.due > m ? p.due : m), '');
-  if (lastDue && day <= lastDue) return { ...record, payments: [...list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }].slice(-36) };
-  const r = markPaid(record, rule, day, amount, { tx });
-  r.payments[r.payments.length - 1].auto = true;
-  return r;
+  if (lastDue && day <= lastDue) return { ...record, payments: addPayment(list, { due: lastDue, paidOn: day, amount: round2(amount), ...cleanTx(tx), auto: true }).slice(-36) };
+  return markPaid(record, rule, day, amount, { tx, auto: true });
 }
 // Find it (Jen, Dec 1): how many days before the day she marked it paid a charge can be.
 const PICK_BACK = 10;
@@ -4720,10 +4803,12 @@ const PICK_BACK = 10;
 // looked for again. The bill gets `words` as its statement name when it has none. A card payment
 // that already keeps its row on the card's own account (cardAcct) keeps this charge as `out`.
 const awaitsBank = (p, cardAcct = '') => !p.check && !p.out && (!p.tx || (!!cardAcct && p.tx.acct === cardAcct));
-function matchPayment(record, { due, paidOn }, tx, words = '', cardAcct = '') {
-  const i = (record.payments || []).findIndex((p) => p.due === due && p.paidOn === paidOn && awaitsBank(p, cardAcct));
+// pid: which payment, when she tapped one (two can have the same due date and day).
+const isPayment = (p, { pid, due, paidOn }) => (pid ? p.id === pid : p.due === due && p.paidOn === paidOn);
+function matchPayment(record, which, tx, words = '', cardAcct = '') {
+  const list = withIds(record.payments || []), i = list.findIndex((p) => isPayment(p, which) && awaitsBank(p, cardAcct));
   if (i < 0) return record;
-  const payments = record.payments.map((p, j) => (j === i ? { ...p, ...(p.tx ? { out: cleanTx(tx).tx } : cleanTx(tx)) } : p));
+  const payments = list.map((p, j) => (j === i ? { ...p, ...(p.tx ? { out: cleanTx(tx).tx } : cleanTx(tx)) } : p));
   return { ...record, payments, ...(record.statementName ? {} : { statementName: text(words, 40) }) };
 }
 // A check for a bill was cancelled (Jen, Nov 29): its payment comes off, and when it was the
@@ -4733,16 +4818,19 @@ function unpay(record, checkId) {
   const i = (record.payments || []).findIndex((p) => p.check === checkId);
   return i < 0 ? null : removePayment(record, i);
 }
-// Remove this payment (session 6b, "everything changeable"): it comes off, and when it was the
-// latest one, the bill goes back to Due on its date. Its bank charge is free again.
+// Remove this payment (session 6b, "everything changeable"): it comes off, and the bill goes back
+// to Due on its date when that was the latest date paid and nothing else is paid toward it (the
+// Dec 29 review, M2: any payment moves the bill on, so one that's left keeps it there). Its bank
+// charge is free again.
 function removePayment(record, i) {
-  const list = record.payments || [], pay = list[i];
+  const list = withIds(record.payments || []), pay = list[i];
   if (!pay) return null;
-  return { ...record, payments: list.filter((_, j) => j !== i), ...(i === list.length - 1 ? { nextDue: pay.due } : {}) };
+  const left = list.filter((_, j) => j !== i);
+  return { ...record, payments: left, ...(left.every((p) => p.due < pay.due) ? { nextDue: pay.due } : {}) };
 }
 // Change a payment: its amount and the day she paid it (never after today). It keeps its charge.
 function changePayment(record, i, { amount, paidOn }, today) {
-  const list = record.payments || [], pay = list[i], a = money(amount);
+  const list = withIds(record.payments || []), pay = list[i], a = money(amount);
   if (!pay) return { error: 'This payment was removed.' };
   if (!(a >= 0 && a < 1e7)) return { error: 'Type how much you paid.' };
   if (!isDate(paidOn) || paidOn > today) return { error: "Pick the day you paid it. It can't be after today." };
@@ -4758,7 +4846,7 @@ const paymentCharges = (records = []) => records.flatMap((r) => (r.data?.payment
 function period(list, { from, end, paidSince = from, current = true }) {
   const rows = [];
   for (const p of list) {
-    if (current) for (const pay of p.payments) if (pay.paidOn >= paidSince && pay.paidOn <= end) rows.push({ p, state: 'paid', date: pay.paidOn, due: pay.due, amount: pay.amount, about: false });
+    if (current) for (const pay of p.payments) if (pay.paidOn >= paidSince && pay.paidOn <= end) rows.push({ p, state: 'paid', date: pay.paidOn, due: pay.due, amount: pay.amount, about: false, pay });
     const e = expected(p);
     for (const d of dueDates(p, end)) {
       if (d < from && !current) continue;
@@ -6100,6 +6188,64 @@ function alreadyHave(items, cand, exceptId = null) {
   return out;
 }
 
+// ---- is it the same one? (the Dec 29 review, C3 to C5) ----
+// One rule for a scan, one she types in, and a list: 'same' when there's nothing to doubt, 'maybe'
+// when something is missing or doesn't agree, '' when it's another thing. A code that matches is
+// always the same one, and is checked before this. A movie or game from another year may be a
+// remake; a book needs its author to be sure.
+function sameAuthor(a, b) {
+  const x = core(a), y = core(b);
+  if (!x || !y) return '';
+  const wx = x.split(' '), wy = y.split(' '), tight = (w) => w.join('');
+  if (tight(wx) === tight(wy) || tight([...wx].sort()) === tight([...wy].sort())) return 'yes';
+  const [few, many] = wx.length < wy.length ? [wx, wy] : [wy, wx];
+  return wx[wx.length - 1] === wy[wy.length - 1] || few.every((w) => many.includes(w)) || oneEdit(x, y) ? 'part' : 'no';
+}
+const otherYear = (a, b) => !!a.year && !!b.year && Number(a.year) !== Number(b.year);
+function matchOf(have, cand) {
+  if (!closeEnough(have.name, cand.name)) return '';
+  const a = itemType(have), b = itemType(cand), exact = core(have.name) === core(cand.name);
+  if (a && b && a !== b) return '';
+  if (a === 'book' || b === 'book') {
+    const who = sameAuthor(have.author, cand.author);
+    return who === 'no' ? '' : exact && who === 'yes' ? 'same' : 'maybe';
+  }
+  return exact && a === b && !otherYear(have, cand) ? 'same' : 'maybe';
+}
+// Why it's only a possible match, in her words: what's missing on hers, or what doesn't agree.
+function whyMaybe(have, cand) {
+  const a = itemType(have), b = itemType(cand), out = [];
+  if (have.wish) out.push('On your Wish list.');
+  if (core(have.name) !== core(cand.name)) out.push('The name is a little different.');
+  if (a === 'book' || b === 'book') {
+    const who = sameAuthor(have.author, cand.author);
+    if (!have.author) out.push('Yours has no author saved.');
+    else if (!cand.author) out.push('This one has no author.');
+    else if (who === 'part') out.push(`Yours is by ${have.author}. This one is by ${cand.author}.`);
+  } else if (otherYear(have, cand)) out.push(`Yours is from ${have.year}. This one is from ${cand.year}.`);
+  else if (a !== b) out.push(a ? 'The barcode doesn’t say what kind of thing this is.' : `Yours isn’t marked as a ${b}.`);
+  return out.join(' ');
+}
+// What a scan's looked-up title is, against everything she has: { status: 'have' | 'wish' |
+// 'maybe' | '', have: her items to show, noCode: the ones its barcode can be saved on }.
+function scanMatches(items, looked) {
+  if (!looked?.title) return { status: '', have: [], noCode: [] };
+  const cand = { ...looked, name: looked.title }, by = { same: [], maybe: [] };
+  // With no kind (a barcode site's plain name), a name alone is never sure.
+  for (const i of items) { const m = matchOf(i.data, cand); if (m) by[m === 'same' && itemType(cand) ? 'same' : 'maybe'].push(i); }
+  const mine = (l) => l.filter((i) => !i.data.wish), wish = (l) => l.filter((i) => i.data.wish);
+  const [status, have] = mine(by.same).length ? ['have', mine(by.same)]
+    : mine(by.maybe).length ? ['maybe', [...mine(by.maybe), ...wish(by.same)]]
+      : by.same.length ? ['wish', by.same] : by.maybe.length ? ['maybe', by.maybe] : ['', []];
+  return { status, have, noCode: withoutCode(have) };
+}
+// One she's typing in that she may have already: { item, sure } or null, the surest first.
+function dupOf(items, data, exceptId = null) {
+  const found = alreadyHave(items, data, exceptId).map((x) => ({ item: x.item, m: x.why === 'isbn' || x.why === 'barcode' ? 'same' : matchOf(x.item.data, data) })).filter((x) => x.m);
+  const best = found.find((x) => x.m === 'same') || found[0];
+  return best ? { item: best.item, sure: best.m === 'same' } : null;
+}
+
 // ---- an item ----
 function emptyItem(today, tags = []) {
   return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
@@ -6205,8 +6351,6 @@ function findByCode(items, code) {
   const k = codeKey(code.isbn || code.barcode);
   return k ? items.filter((i) => codeKeys(i.data).includes(k)) : [];
 }
-// A book she added by hand (no code yet) with the same title and author as one just looked up.
-const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).length && book.author && core(i.data.name) === core(book.title) && core(i.data.author) === core(book.author));
 // The name an item gets when she saves a book by its ISBN with no signal.
 const pendingName = (isbn) => `Book ${isbn}`;
 
@@ -6231,9 +6375,7 @@ function lookedLine(l) {
   if (l.type === 'game') return [l.category || (l.gameKind && l.gameKind !== 'Other' ? `${l.gameKind} game` : ''), l.year, l.publisher].filter(Boolean).join(' · ');
   return [l.year, l.pages ? `${l.pages} pages` : ''].filter(Boolean).join(' · ');
 }
-// A movie or game she typed in by hand (same type, a close name) that a scan just named: hers already.
-const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(l.type) ? items.filter((i) => itemType(i.data) === l.type && closeEnough(i.data.name, l.title)) : []);
-// Of those, the ones with no barcode yet, so Scan can offer to save it on them.
+// The ones with no barcode yet, so Scan can offer to save it on them.
 const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
 
 // ---- gifts for a person (Birthdays, session 5) ----
@@ -6319,7 +6461,9 @@ const boughtNow = (data, today) => ({ ...data, wish: false, bought: today });
 // list pasted twice is all hers already, but a second DVD of something she has one of is a copy.
 // A remake (the same title, another year) is never hers already. One on her Wish list is marked
 // and stays ticked; Add moves it into her collection, bought today (importFound).
-// { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
+// A book by another author is never hers already; one whose author is only partly the same is a
+// possible match (`maybe`), left unticked with its box, so she decides (the Dec 29 review, C4).
+// { rows: [{ data, have: item | null, copy: bool, wish: item | null, maybe: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated', 'toyKind', 'batteries'];
 // alreadyHave for many candidates at once (Add many at once, a shelf of 800, Jen, Dec 2): the same
 // answers in the same order, with each name worked out once and looked up by its length, so a
@@ -6367,8 +6511,8 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
     const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
-    const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
-    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const who = (x) => (r.data.type === 'book' ? sameAuthor(x.item.data.author, r.data.author) : '');
+    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item.data, r.data) && !['no', 'part'].includes(who(x))));
     const mine = like(ownedHave);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
     const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
@@ -6380,7 +6524,8 @@ function readImport(text, items, today, { liveTagIds = [] } = {}) {
     // what she already added). Only when it's the same thing, never a name that's merely close.
     const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
     const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
-    rows.push({ data: r.data, have, copy, wish, fill, replace });
+    const maybe = !have && !wish && !copy ? ownedHave(r.data).find((x) => itemType(x.item.data) === r.data.type && who(x) === 'part')?.item || null : null;
+    rows.push({ data: r.data, have, copy, wish, maybe, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
@@ -6409,7 +6554,7 @@ function changeWords(d, fields) {
   return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }
 // Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
-const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
+const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : !r.maybe);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 function importFound(wishData, listData, today) {
@@ -8075,6 +8220,8 @@ const lockChoice = (v) => (LOCK_CHOICES.some(([c]) => c === v) ? v : LOCK_DEFAUL
 // Has she been away long enough that it locks? `leftAt` (ms) and `leftDay` (her date) say when she left.
 function lockDue({ after, leftAt, leftDay, now, today }) {
   after = lockChoice(after);
+  // The phone's clock was set back to before she left: how long she's been away can't be known.
+  if (now < leftAt - 60 * 1000) return true;
   if (after === 'day') return today !== leftDay;
   return now - leftAt > after * 60 * 1000;
 }
@@ -10089,11 +10236,11 @@ async function studyAct(act, d, io) {
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible', batch: s.screen === 'studyBatch' && !!s.batch }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible', batch: s.screen === 'studyBatch' && !!s.batch }; io.started?.(s.sForm); s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
     }
     // I watched it (Next up, or a planned entry's form): Check it and save, When? on today.
     case 'sWatch': case 'sCheck': {
-      if (act === 'sWatch') { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; }
+      if (act === 'sWatch') { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; io.started?.(s.sForm); }
       Object.assign(s.sForm, { status: 'done', done: io.today() }); s.sForm.ui.check = true; s.sMsg = ''; io.go('studyEdit'); return true;
     }
     case 'sStatus': f.status = ['planned', 'started'].includes(d.v) ? d.v : 'done'; f.ui.endAsk = null; if (f.status === 'done' && !f.done) f.done = io.today(); if (f.status === 'started') startForm(f, io.today()); io.render(); return true;
@@ -10104,7 +10251,7 @@ async function studyAct(act, d, io) {
       const was = e.data, { order, ...rest } = was, data = { ...rest, status: 'started', done: null, at: Date.now() };
       if (!data.len && fiLenOf(data.fi)) data.len = fiLenOf(data.fi);
       await io.save('study', e.id, data);
-      if (s.screen === 'studyEdit' && s.sForm?.id === e.id) s.sForm = { ...formFromEntry({ id: e.id, data }), back: s.sForm.back };
+      if (s.screen === 'studyEdit' && s.sForm?.id === e.id) { s.sForm = { ...formFromEntry({ id: e.id, data }), back: s.sForm.back }; io.started?.(s.sForm); }
       io.render();
       io.undo(`Started: ${sd.entryTitle(data)}.`, async () => { await io.save('study', e.id, was); io.render(); });
       return true;
@@ -10192,7 +10339,7 @@ async function studyAct(act, d, io) {
     case 'rvOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
       const r = d.r ? (io.reviews?.() || []).find((x) => x.id === d.r) : null;
-      s.rvp = null; s.rv = { id: e.id, rid: r?.id || null, screen: s.screen, ...sd.reviewForm(r, io.today()), msg: '' };
+      s.rvp = null; s.rv = { id: e.id, rid: r?.id || null, screen: s.screen, ...sd.reviewForm(r, io.today()), msg: '' }; io.started?.(s.rv, s.rv.rid);
       io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     }
     case 'rvClose': s.rv = null; s.rvp = null; io.render(); return true;
@@ -10203,7 +10350,7 @@ async function studyAct(act, d, io) {
       const c = sd.cleanReview(w, e, io.today());
       if (c.msg) { w.msg = c.msg; io.render(); return true; }
       const was = w.rid ? (io.reviews?.() || []).find((x) => x.id === w.rid)?.data : null;
-      const id = await io.save('studyReview', w.rid, c.data);
+      const id = await io.save('studyReview', w.rid, c.data, w);
       s.rv = null; io.render();
       io.undo(`Saved ${sd.minsText(c.data.mins)} of review.`, async () => { if (was) await io.save('studyReview', id, was); else await io.remove('studyReview', id); io.render(); });
       return true;
@@ -10291,7 +10438,7 @@ async function studyAct(act, d, io) {
       // A new independent study with no topic or note joins that day's taps (one entry a day).
       if (!before && data.kind === 'own' && !data.topic && !data.note) ({ id, data } = sd.joinDay(io.entries(), data));
       const existed = id ? io.entries().find((x) => x.id === id)?.data : null;
-      id = await io.save('study', id, data);
+      id = await io.save('study', id, data, f);
       const back = f.back || 'bible', was = before || existed;
       // Add several: remembered in the sitting (before the page is drawn), a short note, no Undo.
       const inBatch = f.batch && s.batch;
@@ -10424,7 +10571,7 @@ async function studyAct(act, d, io) {
     case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;
     case 'spOpen': {
       const sp = speakerById(cx(), d.id); if (!sp) return true;
-      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) };
+      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) }; io.started?.(s.sSpk);
       s.sMsg = ''; io.go('studySpeaker'); return true;
     }
     case 'spRole': {
@@ -10440,7 +10587,7 @@ async function studyAct(act, d, io) {
       const role = (r) => (r === '\u0000' ? '' : clean(r));
       const data = { title: clean(a.title), first: sd.tidyName(a.first), last: sd.tidyName(a.last), congs: a.congs.map((c) => ({ id: c.id, role: role(c.role) })), role: a.congs.length ? '' : role(a.role), mine: true };
       const taken = new Set(cx().speakers.map((x) => x.id));
-      const id = await io.save('speakers', a.id || sd.newSpeakerId(data.first, data.last, taken), data);
+      const id = await io.save('speakers', a.id || sd.newSpeakerId(data.first, data.last, taken), data, a);
       s.sSpk = null; s.sMsg = '';
       if (a.back === 'studyEdit' && s.sForm) { s.sForm.speaker = sd.speakerRef({ id, ...data }); s.sForm.ui.spText = ''; if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length === 1) s.sForm.cong = sd.congRef(congById(cx(), data.congs[0].id)); else if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length > 1) s.sForm.ui.askCong = true; }
       io.go(a.back || 'studySpeakers'); io.toast(`Saved ${sd.speakerName(data)}.`);
@@ -10457,7 +10604,7 @@ async function studyAct(act, d, io) {
     case 'cgNew': s.sCong = newCongForm('', 'studySpeakers'); s.sMsg = ''; io.go('studyCong'); return true;
     case 'cgOpen': {
       const c = congById(cx(), d.id); if (!c) return true;
-      s.sCong = { id: c.id, mine: !!io.myCongs()[c.id] && !sd.allCongs().some((x) => x.id === c.id), city: c.city, state: c.state, country: c.country, back: 'studySpeakers' };
+      s.sCong = { id: c.id, mine: !!io.myCongs()[c.id] && !sd.allCongs().some((x) => x.id === c.id), city: c.city, state: c.state, country: c.country, back: 'studySpeakers' }; io.started?.(s.sCong);
       s.sMsg = ''; io.go('studyCong'); return true;
     }
     case 'cgSave': {
@@ -10466,7 +10613,7 @@ async function studyAct(act, d, io) {
       if (!city && (!country || country === 'US')) { s.sMsg = 'Type the city or area.'; io.render(); return true; }
       if (country === 'US' && !c.state) { s.sMsg = 'Pick the state, or Outside the US.'; io.render(); return true; }
       const data = { city, state: c.state || '', country, mine: true };
-      const id = await io.save('congs', c.id || sd.newCongId(city, data.state, country, new Set(cx().congs.map((x) => x.id))), data);
+      const id = await io.save('congs', c.id || sd.newCongId(city, data.state, country, new Set(cx().congs.map((x) => x.id))), data, c);
       s.sCong = null; s.sMsg = '';
       if (c.back === 'studyEdit' && s.sForm) { s.sForm.cong = sd.congRef({ id, ...data }); s.sForm.ui.congText = ''; }
       if (c.back === 'studySpeaker' && s.sSpk) { s.sSpk.congs.push({ id, role: '' }); s.sSpk.ui.congText = ''; }
@@ -10763,14 +10910,14 @@ async function hvAct(act, d, io) {
     case 'wtRange': s.wtRange = d.k; io.render(); return true;
     case 'wtMore': s.wtMore = !s.wtMore; io.render(); return true;
     case 'wtAdd': s.wForm = { id: null, lb: '', date: today, note: '' }; s.hvMsg = ''; io.go('weightEdit'); return true;
-    case 'wtOpen': { const w = io.weights().find((x) => x.id === d.id); if (!w) return true; s.wForm = { id: w.id, lb: wtLb(w.lb), date: w.date, note: w.note || '' }; s.hvMsg = ''; io.go('weightEdit'); return true; }
+    case 'wtOpen': { const w = io.weights().find((x) => x.id === d.id); if (!w) return true; s.wForm = { id: w.id, lb: wtLb(w.lb), date: w.date, note: w.note || '' }; io.started?.(s.wForm); s.hvMsg = ''; io.go('weightEdit'); return true; }
     case 'wtSave': {
       const f = s.wForm || {};
       f.lb = hvVal('wtLb', f.lb); f.date = hvVal('wtDate', f.date) || today; f.note = hvVal('wtNote', f.note);
       const { weighIn, error } = wtClean(f, today);
       if (error) return msg(error);
       const was = f.id ? io.weights().find((x) => x.id === f.id) : null;
-      const id = await io.save('weight', f.id, weighIn);
+      const id = await io.save('weight', f.id, weighIn, f);
       s.wForm = null; s.hvMsg = ''; s.htab = 'weight'; io.go('health');
       if (was) { const { id: _i, ...old } = was; io.undo(`Changed to ${wtLb(weighIn.lb)} lb.`, async () => { await io.save('weight', id, old); }); }
       else io.undo(`Saved ${wtLb(weighIn.lb)} lb.`, async () => { await io.remove('weight', id); });
@@ -10798,7 +10945,7 @@ async function hvAct(act, d, io) {
     case 'flOpen': {
       const c = io.checkIns().find((x) => x.id === d.id);
       if (!c) return true;
-      s.flForm = { id: c.id, mood: c.mood, sick: !!c.sick, symptoms: [...(c.symptoms || [])], other: c.other || '', note: c.note || '', date: c.date, time: c.time, back: io.st.screen === 'feelDay' ? 'feelDay' : 'health' };
+      s.flForm = { id: c.id, mood: c.mood, sick: !!c.sick, symptoms: [...(c.symptoms || [])], other: c.other || '', note: c.note || '', date: c.date, time: c.time, back: io.st.screen === 'feelDay' ? 'feelDay' : 'health' }; io.started?.(s.flForm);
       s.hvMsg = ''; io.go('feelEdit'); return true;
     }
     case 'flMood': flKeep(s); s.flForm.mood = Number(d.n); s.hvMsg = ''; io.render(); return true;
@@ -10816,7 +10963,7 @@ async function hvAct(act, d, io) {
       const { checkIn, error } = flClean(f, today);
       if (error) return msg(error);
       const was = f.id ? io.checkIns().find((x) => x.id === f.id) : null;
-      const id = await io.save('feel', f.id, checkIn);
+      const id = await io.save('feel', f.id, checkIn, f);
       const back = f.back === 'feelDay' && io.checkIns().some((x) => x.date === s.flDay) ? 'feelDay' : 'health';
       s.flForm = null; s.hvMsg = ''; s.htab = 'feel'; io.go(back);
       const day = flDays(io.checkIns(), checkIn.date, checkIn.date)[0];
@@ -11322,7 +11469,7 @@ async function carAct(act, d, io) {
     case 'carOpen': s.carId = d.id; s.carAsk = s.carAsk?.car === d.id ? s.carAsk : null; io.go('car'); return true;
     case 'carNew': s.carForm = newCarForm('car'); s.carMsg = ''; io.go('carEdit'); return true;
     case 'carAbout': io.go('carAbout'); return true;
-    case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); s.carMsg = ''; io.go('carEdit'); return true; }
+    case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); io.started?.(s.carForm); s.carMsg = ''; io.go('carEdit'); return true; }
     case 'carMore': s.carForm.more = true; io.render(); return true;
     case 'carPaidOff': s.carForm.paidOff = !s.carForm.paidOff; io.render(); return true;
     case 'carPaid': s.carForm.paidWith = s.carForm.paidWith === d.v ? '' : d.v; io.render(); return true;
@@ -11332,7 +11479,7 @@ async function carAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? carById(cx(), f.id) : null;
       if (was) { car.billIds = was.data.billIds; car.gone = was.data.gone; } // ticked on the Bills page; Sold or gone on About
-      const id = await io.save('cars', f.id, car);
+      const id = await io.save('cars', f.id, car, f);
       s.carId = id; s.carForm = null; s.carMsg = '';
       io.go(was ? 'carAbout' : 'car');
       if (was) io.undo(`Saved ${car.name}.`, async () => { await io.save('cars', id, was.data); io.render(); });
@@ -11382,7 +11529,7 @@ async function carAct(act, d, io) {
       s.carId = r.id; s.svcForm = newSvcForm(r.id, io.today(), [], 'add'); s.carMsg = ''; io.go('carSvc'); return true;
     }
     case 'svcNew': s.carId = d.car || s.carId; s.svcForm = newSvcForm(d.car || s.carId, io.today(), [], s.screen === 'carHistory' ? 'carHistory' : 'car'); s.carMsg = ''; io.go('carSvc'); return true;
-    case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); s.carMsg = ''; io.go('carSvc'); return true; }
+    case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); io.started?.(s.svcForm); s.carMsg = ''; io.go('carSvc'); return true; }
     case 'svcWhat': { const f = s.svcForm; f.what = f.what.includes(d.v) ? f.what.filter((w) => w !== d.v) : [...f.what, d.v]; io.render(); return true; }
     case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; f.ownOpen = false; io.render(); return true; }
     case 'svcShop': { const f = s.svcForm; f.where = f.where?.contactId === d.id ? null : { contactId: d.id }; if (f.where) f.whereText = ''; io.render(); return true; }
@@ -11409,7 +11556,7 @@ async function carAct(act, d, io) {
       // "Also add … to my contacts": a Business contact, and the service points at it.
       if (!f.where && typed && f.keepShop) service.where = { contactId: await io.addContact(typed.slice(0, 60)) };
       const was = f.id ? io.services().find((x) => x.id === f.id) : null;
-      const id = await io.save('car_service', f.id, service);
+      const id = await io.save('car_service', f.id, service, f);
       const car = carById(cx(), service.car);
       const putBack = await io.setExpense(id, cc.serviceExpense(id, service, car?.data.name || 'Car'));
       // A photo taken off or replaced: kept until the Undo is gone, then removed.
@@ -11463,7 +11610,7 @@ async function carAct(act, d, io) {
       io.undo(`${r.data.what}: asks again ${mdy(to)}.`, async () => { await io.save('car_reminders', r.id, r.data); io.changed(); io.render(); });
       return true;
     }
-    case 'remChange': { const r = io.reminders().find((x) => x.id === d.id); if (!r) return true; s.remForm = { ...cc.emptyReminder(r.data.car, io.today()), ...r.data, id: r.id, own: '', back: 'carRem' }; s.carMsg = ''; io.go('carRemEdit'); return true; }
+    case 'remChange': { const r = io.reminders().find((x) => x.id === d.id); if (!r) return true; s.remForm = { ...cc.emptyReminder(r.data.car, io.today()), ...r.data, id: r.id, own: '', back: 'carRem' }; io.started?.(s.remForm); s.carMsg = ''; io.go('carRemEdit'); return true; }
     case 'remStop': {
       const r = io.reminders().find((x) => x.id === d.id); if (!r) return true;
       await io.save('car_reminders', r.id, { ...r.data, stopped: true });
@@ -11482,7 +11629,7 @@ async function carAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? io.reminders().find((x) => x.id === f.id) : null;
       if (was) reminder.snoozedTo = was.data.snoozedTo && was.data.from === reminder.from && was.data.months === reminder.months ? was.data.snoozedTo : '';
-      const id = await io.save('car_reminders', f.id, reminder);
+      const id = await io.save('car_reminders', f.id, reminder, f);
       s.remForm = null; s.carMsg = ''; s.remId = id;
       io.changed(); io.go(was ? 'carRem' : 'car');
       const due = mdy(cc.dueOn(reminder, io.services()));
@@ -11851,7 +11998,7 @@ async function buyAct(act, d, io) {
     case 'buyOpen': s.buyId = d.id; s.buyGone = null; io.go('buyItem'); return true;
     case 'buyGoneFold': s.buyGoneOpen = !s.buyGoneOpen; io.render(); return true;
     case 'buyCopy': io.copy(d.v); return true;
-    case 'buyChange': { const r = rec(); if (!r) return true; s.buyForm = buyFormFrom(r, 'buyItem'); s.buyMsg = ''; io.go('buyEdit'); return true; }
+    case 'buyChange': { const r = rec(); if (!r) return true; s.buyForm = buyFormFrom(r, 'buyItem'); io.started?.(s.buyForm); s.buyMsg = ''; io.go('buyEdit'); return true; }
     case 'buyTold': {
       const r = buyById(io, d.id); if (!r) return true;
       const before = r.data;
@@ -11963,7 +12110,7 @@ async function buyAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? buyById(io, f.id) : null;
       if (was) { purchase.gone = was.data.gone; purchase.goneHow = was.data.goneHow; purchase.told = was.data.told || []; }
-      const id = await io.save(f.id, purchase);
+      const id = await io.save(f.id, purchase, f);
       const had = !!io.expenses().find((x) => x.id === pc.buyExpenseId(id));
       const putBack = await io.setExpense(id, pc.purchaseExpense(id, purchase, t, had));
       // Photos or a manual taken off: kept until the Undo is gone, then removed.
@@ -12153,7 +12300,7 @@ function wcInput(e, io) {
 }
 
 // ---- js/screens/collview.js ----
-const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_KINDS, ITEM_TYPES, BUCKET_KINDS, TOY_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, TOY_SORTS, toyChoices, toyFilter, toySort, toyChanges, showIn, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, sameBookNoCode, pendingName, applyLooked, lookedLine, sameLooked, withoutCode, personTag, giftsFor, givenOnes, lentOnes, givenLentGroups, giftChoices, lentTo, lendChoices, asLent, asGift, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
+const ccol = { MAX_NAME, COLORS, STARTING_TAGS, TYPE_BUCKETS, typeBucketChanges, STARTING_BUCKETS, ITEM_KINDS, ITEM_TYPES, BUCKET_KINDS, TOY_KINDS, FORMATS, RATINGS, BOOK_FORMATS, GAME_KINDS, CONSOLES, videoGame, SHORT_CONSOLES, shortConsole, TYPE_WORDS, itemType, detailLine, pastCategories, toggleCategory, plain, closeEnough, sortName, letterOf, byName, sameThing, groupCopies, copiesOf, copyLine, byLetter, animatedFilter, gameKindsIn, consolesIn, gameFilter, bucketFilter, filterWords, TOY_SORTS, toyChoices, toyFilter, toySort, toyChanges, showIn, tagRoot, liveTags, tagRef, tagName, itemTagIds, cleanTag, contactSuggestions, mergeTag, dropTag, sortBuckets, inBucket, isKit, newestFirst, bucketItems, cleanBucket, searchItems, alreadyHave, matchOf, whyMaybe, scanMatches, dupOf, emptyItem, cleanCollItem, pastStores, isbn10to13, readCode, codeKey, findByCode, pendingName, applyLooked, lookedLine, withoutCode, personTag, giftsFor, givenOnes, lentOnes, givenLentGroups, giftChoices, lentTo, lendChoices, asLent, asGift, contactsNamed, wishList, boughtNow, haveIndex, readImport, importChanges, changeWords, importStartsOn, importFound };
 // My Collection's Books, Movies and Games (Jen, Dec 2): the pieces of the item form, the list row
 // and the print page that depend on an item's type, its Lent to, Add many at once, and Scan's
 // "Is it one you already have?". Shared by the app (screens/collection.js) and the prototype
@@ -12302,10 +12449,11 @@ function cvImportHtml(imp, canAdd) {
   const box = (r) => !r.have || changes(r).length > 0;
   const tag = (r) => {
     if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
-    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>'
+      : r.maybe ? `<span class="ctag todo">Possible match: ${escV([r.maybe.data.name, r.maybe.data.author].filter(Boolean).join(', '))}</span>` : '';
   };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.rows.some((r) => r.maybe) ? ' Tick a possible match only if it’s a different one.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
       <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
@@ -12385,6 +12533,21 @@ function cvLookedCardHtml(l, coverSrc) {
 }
 const keepCodeV = (s, canEdit) => (s.noCode?.length && canEdit ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">Save it on ${escV(r.data.name)}</button>`).join('')}</section>` : '');
 const SAVED_V = 'The barcode is saved, so next time a scan says you already bought it.';
+// Nothing says what it is, so nothing can say she doesn't have it (the Dec 29 review, C5).
+const NO_MATCH_V = '<strong>Barcode not found. Search by title.</strong>';
+// Saving something she may have already: dup is { id, name, bought, wish, why } (cvDupOf).
+// adding to the Wish list: `wish`. dayText(iso): a date in words.
+const cvDupOf = (found, data) => (found ? { id: found.item.id, name: found.item.data.name, bought: found.item.data.bought, wish: !!found.item.data.wish, why: found.sure ? '' : ccol.whyMaybe({ ...found.item.data, wish: false }, data) || 'The name is the same.' } : null);
+function cvDupHtml(dup, wish, dayText) {
+  if (!dup) return '';
+  if (dup.wish && !wish) {
+    return `<section class="card note stack"><strong>${escV(dup.name)} is on your Wish list. Did you find it?</strong>
+      <div class="row"><button class="btn" data-act="cBought" data-id="${escV(dup.id)}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`;
+  }
+  const where = dup.wish ? 'already on your Wish list' : `${dup.why ? '' : 'already '}in your collection (bought ${escV(dayText(dup.bought))})`;
+  return `<section class="card note stack"><strong>${dup.why ? 'Possible match: ' : ''}${escV(dup.name)} is ${where}. ${dup.why ? `${escV(dup.why)} Add this one anyway?` : 'Add another anyway?'}</strong>
+      <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${escV(dup.id)}" data-back="collItem">See photos</button></div></section>`;
+}
 function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
   const card = cvLookedCardHtml(s.looked, coverSrc);
   const add = (label) => (canEdit ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${escV(label)}</button>` : '');
@@ -12393,17 +12556,18 @@ function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
     case 'looking': return '<section class="card"><p style="margin:0">Looking it up…</p></section>';
     case 'have': return `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
     case 'wish': return `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'maybe': return `<section class="card stack chave"><h2 style="margin:0">Possible match</h2><p style="margin:0">You may have this one already. Check before you buy it.</p>${card}${s.have.map((r) => `<div>${haveHtml([r])}<p class="muted small" style="margin:0 0 0.4rem">${escV(ccol.whyMaybe(r.data, { ...s.looked, name: s.looked.title }))}</p>${canEdit && s.noCode.some((x) => x.id === r.id) ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">It’s the same one, save the barcode on it</button>` : ''}</div>`).join('')}</section>${add('Add it')}`;
     case 'book': case 'found': return `<section class="card stack">${card}<p style="margin:0"><strong>Not in your collection yet.</strong></p>${tmdb}</section>${add('Add it')}`;
-    case 'none': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+    case 'none': return `<section class="card stack"><p style="margin:0">${NO_MATCH_V} Neither book site knows this number. If it isn’t one of yours, add it: type its name and take a photo.</p></section>${add('Add it')}`;
     case 'toy': {
       const why = s.why === 'other' && s.looked?.title ? `It looks like ${escV(s.looked.title)}. Check its name and take a photo.`
         : s.why === 'busy' ? 'The barcode site is busy today, so name it yourself and take a photo.'
           : s.why === 'offline' ? 'No signal, so it can’t be looked up now. Name it and take a photo.'
             : s.why === 'down' ? 'The barcode site didn’t answer, so name it yourself and take a photo.'
               : 'Name it and take a photo.';
-      return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${why} ${SAVED_V}</p></section>${add('Add it')}`;
+      return `<section class="card stack"><p style="margin:0">${s.why === 'other' ? '<strong>Not in your collection yet.</strong>' : NO_MATCH_V} ${why} ${SAVED_V}</p></section>${add('Add it')}`;
     }
-    case 'offline': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+    case 'offline': return `<section class="card stack"><p style="margin:0">${NO_MATCH_V} ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
     default: return '';
   }
 }
@@ -13317,13 +13481,13 @@ async function feastAct(act, d, io) {
     // ---- where she's staying ----
     case 'fStays': if (d.y) s.feastYear = Number(d.y); s.fStay = null; s.fMsg = ''; io.go('feastStays'); return true;
     case 'fStayNew': { const f = fc.feastDays(year()); s.fStay = { id: null, name: '', address: '', phone: '', checkIn: f?.start || '', checkOut: f ? addDayF(f.end) : '', confirm: '', cost: '', booked: false, note: '', onCal: false }; s.fMsg = ''; io.go('feastStay'); return true; }
-    case 'fStayOpen': { const r = recOf(io.stays(), d.id); if (!r) return true; s.fStayAsk = false; s.fStay = { ...r.data, id: r.id, cost: r.data.cost ?? '' }; s.fMsg = ''; io.go('feastStay'); return true; }
+    case 'fStayOpen': { const r = recOf(io.stays(), d.id); if (!r) return true; s.fStayAsk = false; s.fStay = { ...r.data, id: r.id, cost: r.data.cost ?? '' }; io.started?.(s.fStay); s.fMsg = ''; io.go('feastStay'); return true; }
     case 'fStayBooked': s.fStay.booked = !!d.v; io.render(); return true;
     case 'fStayCal': s.fStay.onCal = !!d.v; io.render(); return true;
     case 'fStaySave': {
       const f = s.fStay, r = fc.cleanStay(f, f.year || year());
       if (r.error) return msg(r.error);
-      await io.save('feast_stays', f.id, r.data);
+      await io.save('feast_stays', f.id, r.data, f);
       s.fStay = null; s.fMsg = ''; io.go('feastStays'); io.toast(`Saved ${r.data.name}.`); return true;
     }
     case 'fStayRemove': {
@@ -13339,7 +13503,7 @@ async function feastAct(act, d, io) {
     // ---- places to eat and things to do ----
     case 'fEat': case 'fDo': s.feastKind = act === 'fDo' ? 'do' : 'eat'; s.fWent = null; s.fShowWent = false; s.fFilter = null; io.go('feastPlaces'); return true;
     case 'fPlaceNew': s.fPlace = { id: null, year: year(), kind: s.feastKind === 'do' ? 'do' : 'eat', name: '', cat: '', costAdult: '', costKid: '', items: [], starsThem: null, starsUs: null, ate: [], where: '', link: '', note: '', day: '', went: '' }; s.fMsg = ''; io.go('feastPlace'); return true;
-    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id, cat: r.data.cat || '', costAdult: r.data.costAdult ?? '', costKid: r.data.costKid ?? '', items: (r.data.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: r.data.starsThem ?? null, starsUs: r.data.starsUs ?? null, ate: (r.data.ate || []).map((a) => ({ ...a })) }; s.fMsg = ''; io.go('feastPlace'); return true; }
+    case 'fPlaceOpen': { const r = recOf(io.places(), d.id); if (!r) return true; s.fPlace = { ...r.data, id: r.id, cat: r.data.cat || '', costAdult: r.data.costAdult ?? '', costKid: r.data.costKid ?? '', items: (r.data.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: r.data.starsThem ?? null, starsUs: r.data.starsUs ?? null, ate: (r.data.ate || []).map((a) => ({ ...a })) }; io.started?.(s.fPlace); s.fMsg = ''; io.go('feastPlace'); return true; }
     case 'fPlaceCat': s.fPlace.cat = String(s.fPlace.cat || '').trim().toLowerCase() === d.v.toLowerCase() ? '' : d.v; io.render(); return true;
     case 'fItemAdd': {
       const items = (s.fPlace.items ||= []);
@@ -13384,7 +13548,7 @@ async function feastAct(act, d, io) {
     case 'fPlaceSave': {
       const f = s.fPlace, r = fc.cleanPlace(f, f.year, io.today());
       if (r.error) return msg(r.error);
-      await io.save('feast_places', f.id, r.data);
+      await io.save('feast_places', f.id, r.data, f);
       s.fPlace = null; s.fMsg = ''; io.go('feastPlaces'); io.toast(`Saved ${r.data.name}.`); return true;
     }
     case 'fPlaceRemove': {
@@ -13429,7 +13593,7 @@ async function feastAct(act, d, io) {
       io.render(); return true;
     }
     case 'fFriendNew': s.fFriend = { id: null, year: year(), personId: null, name: '', sameSite: true, site: '', note: '' }; s.fFind = ''; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true;
-    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, personId: fc.friendRef(r.data), id: r.id, sameSite: !r.data.site }; s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
+    case 'fFriendOpen': { const r = recOf(io.friends(), d.id); if (!r) return true; s.fFriend = { ...r.data, personId: fc.friendRef(r.data), id: r.id, sameSite: !r.data.site }; io.started?.(s.fFriend); s.fWhoFor = 'friend'; s.fMsg = ''; io.go('feastFriend'); return true; }
     case 'fWho': { const p = io.people().find((x) => x.id === d.id); if (!p) return true; Object.assign(s.fFriend, { personId: p.id, name: p.name }); s.fFind = ''; s.fMsg = ''; io.render(); return true; }
     case 'fWhoNew': {
       const name = String(s.fFind || '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -13444,7 +13608,7 @@ async function feastAct(act, d, io) {
       const f = s.fFriend, r = fc.cleanFriend(f, f.year);
       if (r.error) return msg(r.error);
       if (f.sameSite === false && !r.data.site) return msg('Type their site, or pick Same as me.');
-      await io.save('feast_friends', f.id, r.data);
+      await io.save('feast_friends', f.id, r.data, f);
       s.fFriend = null; s.fMsg = ''; io.go('feastFriends'); return true;
     }
     case 'fFriendRemove': {
@@ -13463,7 +13627,7 @@ async function feastAct(act, d, io) {
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsOpen': { const r = recOf(io.shared(), d.id); if (!r) return true; const x = r.data;
       s.fShared = { id: r.id, year: x.year, what: x.what, amount: String(x.amount), paidOn: x.paidOn, people: x.shares.filter((p) => !p.me).map((p) => ({ key: p.key, who: p.who, name: p.name })), me: x.shares.some((p) => p.me), split: fc.splitOf(x), kidShare: x.kidShare ?? 1,
-        amounts: Object.fromEntries(x.shares.map((p) => [p.key, String(p.amount)])), tithe: false, catId: '', env: '', titheExpense: x.titheExpense || null };
+        amounts: Object.fromEntries(x.shares.map((p) => [p.key, String(p.amount)])), tithe: false, catId: '', env: '', titheExpense: x.titheExpense || null }; io.started?.(s.fShared);
       s.fFind = ''; s.fWhoFor = 'shared'; s.fMsg = ''; io.go('feastSharedEdit'); return true; }
     case 'fsMe': s.fShared.me = s.fShared.me === false; io.render(); return true;
     case 'fsPerson': { const f = s.fShared, has = f.people.some((p) => fc.personKey(p) === d.v);
@@ -13503,7 +13667,7 @@ async function feastAct(act, d, io) {
       }
       r.data.titheExpense = expId;
       const was = f.id && recOf(io.shared(), f.id);
-      const id = await io.save('feast_shared', f.id, r.data);
+      const id = await io.save('feast_shared', f.id, r.data, f);
       // Her Feast people for the year: whoever she splits with, remembered for next year.
       const trip = fc.tripOf(io.trips(), f.year), had = fc.feastPeople(io.trips(), f.year), keys = r.data.shares.filter((x) => !x.me).map((x) => x.key);
       const people = [...had, ...keys.filter((k) => !had.includes(k))];
@@ -13577,12 +13741,12 @@ async function feastAct(act, d, io) {
     case 'fgNew': { const y = year(), first = fc.feastPeople(io.trips(), y)[0];
       s.fGift = { id: null, year: y, key: first || '', who: first && !first.startsWith('n:') ? first : null, name: first ? nameOfF(io, first) : '', what: '', amount: '', on: io.today(), note: '', finding: false };
       s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
-    case 'fgOpen': { const r = recOf(io.gifts(), d.id); if (!r) return true; s.fGift = { ...r.data, id: r.id, amount: r.data.amount ?? '', finding: false }; s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
+    case 'fgOpen': { const r = recOf(io.gifts(), d.id); if (!r) return true; s.fGift = { ...r.data, id: r.id, amount: r.data.amount ?? '', finding: false }; io.started?.(s.fGift); s.fFind = ''; s.fWhoFor = 'gift'; s.fMsg = ''; io.go('feastGift'); return true; }
     case 'fgPerson': Object.assign(s.fGift, { key: d.v, who: fc.keyWho(d.v), name: nameOfF(io, d.v) }); io.render(); return true;
     case 'fgSave': {
       const g = s.fGift, r = fc.cleanGift(g, g.year, io.today());
       if (r.error) return msg(r.error);
-      await io.save('feast_gifts', g.id, r.data);
+      await io.save('feast_gifts', g.id, r.data, g);
       s.fGift = null; s.fMsg = ''; io.go(g.back || 'feastShared'); io.toast(`Saved: ${nameOfF(io, r.data.key, r.data.name)} paid for ${r.data.what}.`); return true;
     }
     case 'fgRepay': { const r = recOf(io.gifts(), d.id); if (!r || r.data.paid) return true;
@@ -13888,7 +14052,7 @@ async function feastMoneyAct(act, d, io) {
       if (place) {
         const p = place.data;
         s.fPlace = { ...p, id: place.id, cat: p.cat || '', costAdult: p.costAdult ?? '', costKid: p.costKid ?? '', items: (p.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: p.starsThem ?? null, starsUs: p.starsUs ?? null, ate: (p.ate || []).map((a) => ({ ...a })), went: p.went || rec?.date || io.today(), did: p.did || '', again: p.again ?? null };
-        s.fHowBack = back; s.fMsg = ''; io.go('feastHow');
+        io.started?.(s.fPlace); s.fHowBack = back; s.fMsg = ''; io.go('feastHow');
       } else io.go(back);
       return true;
     }
@@ -13898,7 +14062,7 @@ async function feastMoneyAct(act, d, io) {
       if (!r) return true;
       const p = r.data, ps = fc.placeSpent(io.money(p.year).expenses, r.id);
       s.fPlace = { ...p, id: r.id, cat: p.cat || '', costAdult: p.costAdult ?? '', costKid: p.costKid ?? '', items: (p.items || []).map((it) => ({ name: it.name, days: [...(it.days || [])] })), starsThem: p.starsThem ?? null, starsUs: p.starsUs ?? null, ate: (p.ate || []).map((a) => ({ ...a })), went: p.went || ps.last || io.today(), did: p.did || '', again: p.again ?? null };
-      s.fHowBack = 'feastPlaces'; s.fMsg = ''; io.go('feastHow'); return true;
+      io.started?.(s.fPlace); s.fHowBack = 'feastPlaces'; s.fMsg = ''; io.go('feastHow'); return true;
     }
     case 'fHowNo': {
       const r = io.places().find((e) => e.id === d.id);
@@ -13912,7 +14076,7 @@ async function feastMoneyAct(act, d, io) {
       const f = s.fPlace, later = act === 'fhLater';
       const r = fc.cleanPlace(later ? { ...(io.places().find((e) => e.id === f.id)?.data || f), howAsk: true } : { ...f, howAsk: false }, f.year, io.today());
       if (r.error) { s.fMsg = r.error; io.render(); return true; }
-      await io.save('feast_places', f.id, r.data);
+      await io.save('feast_places', f.id, r.data, f);
       const back = s.fHowBack || 'feastPlaces';
       s.fPlace = null; s.fMsg = ''; io.go(back);
       if (!later) io.toast(`Saved ${r.data.name}.`);
@@ -14161,7 +14325,7 @@ async function plannerAct(act, d, io) {
       if (d.place) { const r = io.places().find((x) => x.id === d.place); if (r) Object.assign(s.fPlanF, { at: 'place', place: r.id, slot: r.data.kind === 'do' ? 'other' : s.fPlanF.slot }); }
       s.fPlanBack = d.place ? 'feastPlace' : s.screen === 'feast' ? 'feast' : 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true;
     }
-    case 'fPlanOpen': { const r = plansF(io).find((x) => x.id === d.id); if (!r) return true; s.fPlanF = { ...blankPlan(io, r.data.year, r.data.date, r.data.slot), ...r.data, id: r.id, cost: r.data.cost ?? '', who: [...(r.data.who || [])], also: [] }; s.fPlanBack = 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true; }
+    case 'fPlanOpen': { const r = plansF(io).find((x) => x.id === d.id); if (!r) return true; s.fPlanF = { ...blankPlan(io, r.data.year, r.data.date, r.data.slot), ...r.data, id: r.id, cost: r.data.cost ?? '', who: [...(r.data.who || [])], also: [] }; io.started?.(s.fPlanF); s.fPlanBack = 'feastDay'; s.fMsg = ''; io.go('feastPlanEdit'); return true; }
     case 'fpDay': p.date = d.v; if (p.slot === 'church') { const t = tripF(io, p.year); if (!fc.isFeastDay(t.feast, d.v)) p.slot = 'other'; } p.also = (p.also || []).filter((x) => x !== d.v); io.render(); return true;
     case 'fpSlot': { const wasMeal = fc.slotOf(p.slot).meal, meal = fc.slotOf(d.v).meal; p.slot = d.v; if (wasMeal !== meal || d.v === 'church') Object.assign(p, { at: d.v === 'church' ? 'words' : '', place: '', stay: '', friend: '', recipe: '' }); io.render(); return true; }
     case 'fpPlace': Object.assign(p, p.at === 'place' && p.place === d.v ? { at: '', place: '' } : { at: 'place', place: d.v, stay: '', friend: '', words: '' }); io.render(); return true;
@@ -14186,7 +14350,7 @@ async function plannerAct(act, d, io) {
       const r = fc.cleanPlan(form, p.year, t.days);
       if (r.error) return msg(r.error);
       if (p.at === 'new') { made = await io.save('feast_places', null, fc.cleanPlace({ kind: fc.planKind(p), name: p.newName, cat: p.newCat }, p.year, io.today()).data); r.data.place = made; }
-      const was = p.id && plansF(io).find((x) => x.id === p.id), id = await io.save('feast_plans', p.id, r.data), more = [];
+      const was = p.id && plansF(io).find((x) => x.id === p.id), id = await io.save('feast_plans', p.id, r.data, p), more = [];
       if (!p.id && p.slot === 'church') for (const dd of (p.also || []).filter((x) => t.days.includes(x))) more.push(await io.save('feast_plans', null, { ...r.data, date: dd }));
       // A place picked the older way for this day is in a meal now: its one-day pick is done with.
       const pl = r.data.at === 'place' && io.places().find((x) => x.id === r.data.place), oldDay = pl && pl.data.day === r.data.date ? pl.data : null;
@@ -14511,23 +14675,23 @@ async function svcAct(act, d, io) {
       io.undo(`Services: ${fc.svcTimesText(r.svc).toLowerCase()}.`, async () => { await io.save('feast_trips', fc.feastTripId(y), was || { year: y, site: '' }); io.render(); });
       return true;
     }
-    case 'svOpen': { const v = svcFind(io, d.id); if (!v) return true; s.feastYear = Number(v.date.slice(0, 4)); s.fSvc = svcForm(v, back()); s.fMsg = ''; io.go('feastSvc'); return true; }
+    case 'svOpen': { const v = svcFind(io, d.id); if (!v) return true; s.feastYear = Number(v.date.slice(0, 4)); s.fSvc = svcForm(v, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true; }
     case 'svNew': {
       const day = d.d || s.fDay, y = Number(day.slice(0, 4)), { t, trip } = svcF(io, y);
       if (!t || !fc.isFeastDay(t.feast, day)) { // the rest of the year (0.71.0)
         const have = ysF.servicesOnDay(svcCxF(io), day).map((v) => v.slot), slot = [1, 2].find((n) => !have.includes(n)), v = slot && svcFind(io, fc.svcId(day, slot));
-        if (v) { s.fSvc = svcForm({ ...v, time: v.time || (slot === 1 ? ysF.usualTimeNow(svcCxF(io), day, io.today()) : '') }, back()); s.fMsg = ''; io.go('feastSvc'); }
+        if (v) { s.fSvc = svcForm({ ...v, time: v.time || (slot === 1 ? ysF.usualTimeNow(svcCxF(io), day, io.today()) : '') }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); }
         return true;
       }
       const have = fc.servicesOn(t.feast, trip, svcRecsF(io), day).map((v) => v.slot), slot = [1, 2].find((n) => !have.includes(n));
       if (!slot) return true;
-      const v = svcFind(io, fc.svcId(day, slot)); s.fSvc = svcForm({ ...v, time: v.base || '' }, back()); s.fMsg = ''; io.go('feastSvc'); return true;
+      const v = svcFind(io, fc.svcId(day, slot)); s.fSvc = svcForm({ ...v, time: v.base || '' }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true;
     }
     // Went and Watched online in one tap (Undo); Missed opens the service to ask why.
     case 'svMark': {
       const v = svcFind(io, d.id);
       if (!v) return true;
-      if (d.v === 'missed') { s.fSvc = svcForm({ ...v, status: 'missed' }, back()); s.fMsg = ''; io.go('feastSvc'); return true; }
+      if (d.v === 'missed') { s.fSvc = svcForm({ ...v, status: 'missed' }, back()); io.started?.(s.fSvc); s.fMsg = ''; io.go('feastSvc'); return true; }
       const r = ysF.cleanSvc({ ...v, status: d.v, why: '', whyText: '' });
       if (r.error) return msg(r.error);
       const was = svcRecOf(io, v.id);
@@ -14571,7 +14735,7 @@ async function svcAct(act, d, io) {
       const data = r.data, b = x.back || 'feastDay';
       if (!off && !was && !data.time && !data.speaker && !data.speakerText && !data.status && !data.note && !data.place && !data.placeText) { s.fSvc = null; s.fMsg = ''; s.fDay = x.date; io.go(b); return true; }
       if (!data.time && !off) data.time = '';
-      await io.save('services', x.id, data);
+      await io.save('services', x.id, data, x);
       s.fSvc = null; s.fMsg = ''; s.fDay = x.date; s.fCard = { year: Number(x.date.slice(0, 4)), day: x.date }; io.go(b);
       io.undo(off ? `No service: ${svcWhenF(x)}.` : `Saved the ${svcWhenF({ ...x, time: data.time || x.base || x.time })}.`, async () => {
         if (was) await io.save('services', was.id, was.data); else await io.remove('services', x.id);
@@ -14773,7 +14937,7 @@ async function journalAct(act, d, io) {
     case 'fjOpen': {
       const r = journalF(io).find((q) => q.id === d.id);
       if (!r) return true;
-      s.fJour = { ...r.data, id: r.id, photos: (r.data.photos || []).map((p) => ({ ...p })), orig: (r.data.photos || []).map((p) => p.id), back: backOf() }; s.fMsg = ''; io.go('feastJournalEdit'); return true;
+      s.fJour = { ...r.data, id: r.id, photos: (r.data.photos || []).map((p) => ({ ...p })), orig: (r.data.photos || []).map((p) => p.id), back: backOf() }; io.started?.(s.fJour); s.fMsg = ''; io.go('feastJournalEdit'); return true;
     }
     case 'fjDay': x.date = d.v; io.render(); return true;
     case 'fjPhoto': {
@@ -14787,7 +14951,7 @@ async function journalAct(act, d, io) {
     case 'fjSave': {
       const t = tripF(io, x.year), r = fc.cleanJournal(x, x.year, t ? t.days : [], io.today());
       if (r.error) return msg(r.error);
-      const was = x.id ? journalF(io).find((q) => q.id === x.id) : null, id = await io.save('feast_journal', x.id, r.data);
+      const was = x.id ? journalF(io).find((q) => q.id === x.id) : null, id = await io.save('feast_journal', x.id, r.data, x);
       const kept = new Set(r.data.photos.map((p) => p.id)), dropped = x.orig.filter((p) => !kept.has(p)), added = r.data.photos.filter((p) => !x.orig.includes(p.id));
       s.fCard = { year: x.year, day: r.data.date }; leave(x.back, r.data.date);
       // Photos taken off stay until the Undo is gone, so Undo brings them back.
@@ -15312,7 +15476,7 @@ async function contactViewAct(act, ds, io) {
     case 'famFold': { const o = s.famsOpen || []; s.famsOpen = o.includes(ds.id) ? o.filter((x) => x !== ds.id) : [...o, ds.id]; return io.render(); }
     case 'famOpen': s.famId = ds.id; return io.go('family');
     case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'families' }; s.famMsg = ''; return io.go('familyEdit');
-    case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }
+    case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; io.started?.(s.famDraft); s.famMsg = ''; return io.go('familyEdit'); }
     // Make a family (People P2): the first one ticked ticks everyone with their last name too.
     case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : d.id ? [...d.members, ds.id] : fam.tickSameLast(d.members, ds.id, io.people(), io.families(), d.id); return io.render(); }
     case 'famNewOne': s.famDraft.newOne = { first: '', last: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newFirst"]')?.focus();
@@ -15328,7 +15492,7 @@ async function contactViewAct(act, ds, io) {
     case 'famSave': {
       const d = s.famDraft, { data, error } = fam.cleanFamily(d, io.people());
       if (error) { s.famMsg = error; return io.render(); }
-      const id = await io.saveFamily(d.id, data);
+      const id = await io.saveFamily(d.id, data, d);
       for (const o of fam.takeOutOfOthers(io.families(), id, data.members)) await io.saveFamily(o.id, o.data);
       s.famDraft = null; s.famMsg = ''; s.famId = id;
       io.toast(d.id ? 'Saved.' : `Made ${data.name}.`); return io.go('family');
@@ -19817,10 +19981,7 @@ S.collItem = () => {
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${tags.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${t.id}" aria-pressed="${d.forWho === t.id}">${esc(tagName(t, cContacts()))}</button>`).join('')}</div>
       <label class="stack"><span class="label">Price (optional)</span><input class="input" data-itf="price" inputmode="decimal" value="${esc(d.price ?? '')}" placeholder="For example 24.99"></label>
       <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2" maxlength="500">${esc(d.note)}</textarea></label></section>` : ''}
-    ${dup?.wish && !wish ? `<section class="card note stack"><strong>${esc(dup.name)} is on your Wish list. Did you find it?</strong>
-      <div class="row"><button class="btn" data-act="cBought" data-id="${dup.id}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`
-    : dup ? `<section class="card note stack"><strong>${esc(dup.name)} is ${dup.wish ? 'already on your Wish list' : `already in your collection (bought ${esc(cDay(dup.bought))})`}. Add another anyway?</strong>
-      <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${dup.id}" data-back="collItem">See photos</button></div></section>` : ''}
+    ${cvDupHtml(dup, wish, cDay)}
     ${st.cMsg ? `<p class="bad" role="alert">${esc(st.cMsg)}</p>` : ''}
     <button class="btn main" data-act="cSave">Save</button>
     ${d.id ? '<button class="btn2" data-act="cDelete">Delete</button>' : ''}
@@ -19910,6 +20071,7 @@ Object.assign(SAMPLE_BOOKS['9780141036144'], { publisher: 'Penguin', category: '
 Object.assign(SAMPLE_BOOKS['9780545582889'], { publisher: 'Scholastic', category: 'Juvenile Fiction', series: 'Harry Potter', volume: '1', summary: 'Harry Potter learns on his eleventh birthday that he is a wizard.' });
 const SAMPLE_PRODUCTS = {
   '0786936735390': { type: 'movie', title: 'Toy Story 3', year: 2010, publisher: 'Pixar', minutes: 103, category: 'Animation', format: 'DVD', rating: 'G', summary: 'Woody, Buzz and the rest of the toys are dumped in a daycare after Andy leaves for college.', cover: samplePic('TS3', 30) },
+  '0786936867152': { type: 'movie', title: 'The Lion King', year: 2019, publisher: 'Disney', minutes: 118, category: 'Family', format: 'Blu-ray', rating: 'PG', summary: 'Simba, a young lion, grows up to take his place as king.', cover: samplePic('LK', 40) },
   '0045496900434': { type: 'game', title: 'Wii Fit', publisher: 'Nintendo', category: 'Video game · Wii', gameKind: 'Other', summary: 'Yoga, strength, aerobics and balance games with the Wii Balance Board.', cover: samplePic('Wii', 120) },
 };
 // ---- Add many at once (Jen, Dec 2) ----
@@ -19945,7 +20107,7 @@ S.collScan = () => {
     ${findIt}
     ${s.code ? `<button class="btn2" data-act="cScan">${icon('camera', 20)} Scan another</button>` : ''}
     <section class="card stack"><p class="label" style="margin:0">Try a sample scan</p><p class="muted small" style="margin:0">In the app, Scan opens the camera and reads the barcode on the back.</p>
-      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button><button class="chip" data-act="cScanCam" data-v="blocked">Camera not allowed</button><button class="chip" data-act="cScanCam" data-v="reader">Reader didn’t load, no signal</button></div></section>
+      <div class="chips"><button class="chip" data-act="cScanTry" data-v="9780375869020">A book you have</button><button class="chip" data-act="cScanTry" data-v="9780141036144">A new book</button><button class="chip" data-act="cScanTry" data-v="036000291452">A Book Nook box you have</button><button class="chip" data-act="cScanTry" data-v="786936735390">A new movie</button><button class="chip" data-act="cScanTry" data-v="045496900434">A new video game</button><button class="chip" data-act="cScanTry" data-v="4006381333931">A new toy</button><button class="chip" data-act="cScanTry" data-v="088671010603">A game you have (barcode not saved)</button><button class="chip" data-act="cScanTry" data-v="786936867152">A movie you have from another year</button><button class="chip" data-act="cScanTry" data-v="9780545582889" data-off="1">A new book, no signal</button><button class="chip" data-act="cScanCam" data-v="blocked">Camera not allowed</button><button class="chip" data-act="cScanCam" data-v="reader">Reader didn’t load, no signal</button></div></section>
     <section class="card stack"><label class="stack"><span class="label">Or type the numbers under the barcode</span><input id="cScanText" class="input" inputmode="numeric" autocomplete="off" placeholder="For example 9780141036144" value="${esc(s.typed || '')}"></label>
       ${s.error ? `<p class="bad" role="alert" style="margin:0">${esc(s.error)}</p>` : ''}
       <button class="btn2" data-act="cScanType">Check it</button></section>
@@ -19965,16 +20127,15 @@ function cCheckCode(raw, offline) {
     const p = SAMPLE_PRODUCTS[code.barcode];
     if (!p) { s.status = 'toy'; return render(); }
     s.looked = p;
-    const same = sameLooked(st.cItems, p);
-    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = withoutCode(s.have); return render(); }
+    const m = scanMatches(st.cItems, p); if (m.status) { Object.assign(s, m); return render(); }
+    if (!p.type) { s.status = 'toy'; s.why = 'other'; return render(); }
     s.status = 'found'; return render();
   }
   if (offline) { s.status = 'offline'; return render(); }
   const b = SAMPLE_BOOKS[code.isbn];
   if (!b) { s.status = 'none'; return render(); }
   s.book = b; s.looked = { ...b, type: 'book' };
-  const same = alreadyHave(st.cItems, { name: b.title, author: b.author }).filter((x) => x.why === 'title').map((x) => x.item);
-  if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = s.status === 'have' ? sameBookNoCode(s.have, b) : []; return render(); }
+  const m = scanMatches(st.cItems, s.looked); if (m.status) { Object.assign(s, m); return render(); }
   s.status = 'book'; render();
 }
 // ---- gifts on a birthday (session 5) ----
@@ -20128,11 +20289,11 @@ function collAct(act, d) {
     case 'cScanType': cCheckCode(document.getElementById('cScanText')?.value || ''); return true;
     case 'cScanAdd': {
       const s = st.cScan, x = { ...emptyItem(TODAY, s.code.isbn ? ['ctag-book'] : []), id: null, back: 'coll', type: s.code.isbn ? 'book' : '' };
-      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.status === 'book') { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
+      if (s.code.isbn) { x.isbn = s.code.isbn; if (s.looked) { applyLooked(x, s.looked); x.preview = s.book.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.book.cover }; } else if (s.status === 'offline') { x.name = pendingName(s.code.isbn); x.lookup = 'pending'; } }
       else { x.barcode = s.code.barcode; if (s.looked) { applyLooked(x, s.looked); if (s.looked.cover) { x.preview = s.looked.cover; x.photos.box = { id: 'p' + Date.now(), kind: 'photo', pic: s.looked.cover }; } } }
       st.cDraft = x; st.cMsg = ''; st.cDup = null; st.cMore = false; st.cDetails = false; st.cTagNew = null; st.cScan = null; go('collItem'); return true;
     }
-    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; }); render(); return true; }
+    case 'cScanKeep': { const s = st.cScan, r = st.cItems.find((y) => y.id === d.id); const was = structuredClone(r.data); Object.assign(r.data, { isbn: s.code.isbn || r.data.isbn, barcode: s.code.barcode || r.data.barcode }); applyLooked(r.data, s.looked ? { ...s.looked, title: '' } : null); const before = { status: s.status, have: s.have, noCode: s.noCode }; s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = ''; if (s.status === 'maybe') Object.assign(s, { status: r.data.wish ? 'wish' : 'have', have: [r], noCode: [] }); undoBar(`Saved the barcode on ${r.data.name}.`, () => { r.data = was; Object.assign(s, before); }); render(); return true; }
     case 'cGift': {
       const p = personP(d.contact); if (!p) return true;
       const t = personTag(st.cTags, p.id, p.data.contactId)?.id || cAddTag(personName(st.people, cRecsP(), p.id), p.id);
@@ -20169,12 +20330,13 @@ function collAct(act, d) {
       const x = st.cDraft, { data, error } = cleanCollItem(x, TODAY);
       if (error) { st.cMsg = error; render(); return true; }
       data.photos = x.photos; // the prototype keeps its sample pictures
-      const dup = alreadyHave(st.cItems, data, x.id)[0];
-      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; st.cMsg = ''; render(); return true; }
+      const dup = cvDupOf(dupOf(st.cItems, data, x.id), data);
+      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = dup; st.cMsg = ''; render(); return true; }
       const was = x.id ? st.cItems.find((r) => r.id === x.id) : null, id = x.id || 'ci' + Date.now();
+      const before = was?.data;
       if (was) was.data = data; else st.cItems.push({ id, data });
       st.cDup = null; st.cDraft = null;
-      undoBar(`Saved ${data.name}.`, () => { if (was) { st.cItems = st.cItems.map((r) => (r.id === id ? { id, data: structuredClone(was.data) } : r)); } else st.cItems = st.cItems.filter((r) => r.id !== id); });
+      undoBar(`Saved ${data.name}.`, () => { if (was) { st.cItems = st.cItems.map((r) => (r.id === id ? { id, data: before } : r)); } else st.cItems = st.cItems.filter((r) => r.id !== id); });
       go(x.back || 'coll'); return true;
     }
     case 'cDelete': {

@@ -195,7 +195,7 @@ async function openRecipe(id) {
   const r = recipeById(id);
   if (!r) return;
   if (st.recipePic?.url) URL.revokeObjectURL(st.recipePic.url);
-  st.recipeId = id; st.recipePic = null;
+  st.recipeId = id; st.recipePic = null; st.recipeFrom = store.startFrom({}, id); // for My notes, typed on the recipe's page
   set({ screen: 'recipe', msg: '' });
   const pic = r.data.picture;
   if (pic) {
@@ -379,7 +379,7 @@ export async function foodAction(act, b) {
     }
     case 'rNotesSave': {
       const r = recipeById(st.recipeId), notes = (document.getElementById('rNotes')?.value || '').trim().slice(0, 1000);
-      const data = { ...r.data, notes }; await store.put('recipe', data, { id: r.id }); r.data = data; toast('Saved.'); render(); return true;
+      const data = { ...r.data, notes }; await store.put('recipe', data, { id: r.id, from: st.recipeFrom }); r.data = data; st.recipeFrom = store.startFrom({}, r.id); toast('Saved.'); render(); return true;
     }
     case 'rAdd': st.rDraft = emptyRecipeDraft(d.m); set({ screen: 'recipeEdit', msg: '' }); return true;
     case 'rRead': {
@@ -417,6 +417,7 @@ export async function foodAction(act, b) {
       st.rDraft = { ...emptyRecipeDraft(r.source.kind === 'link' ? 'link' : r.source.kind === 'photo' ? 'photo' : 'type'), id: st.recipeId, read: true, url: r.source.url, title: r.title,
         ingredients: r.ingredients.map((i) => i.text).join('\n'), steps: r.steps.join('\n'), servings: r.servings, time: r.time, tags: r.tags.join(', '), notes: r.notes,
         photoOnly: r.photoOnly && !r.ingredients.length && !r.steps.length, photoFileIds: r.photoFileIds || [], picture: r.picture || null };
+      store.startFrom(st.rDraft, st.recipeId);
       set({ screen: 'recipeEdit', msg: '' }); return true;
     }
     case 'rSave': {
@@ -424,7 +425,7 @@ export async function foodAction(act, b) {
       const { recipe, error } = recipes.cleanRecipe({ ...x, source: { kind: x.mode === 'type' ? 'typed' : x.mode, url: x.url } });
       if (error) { set({ msg: error }); return true; }
       const before = x.id ? recipeById(x.id)?.data : null;
-      const id = await store.put('recipe', recipe, x.id ? { id: x.id } : {});
+      const id = await store.put('recipe', recipe, x.id ? { id: x.id, from: x } : {});
       // A photo the recipe no longer uses (replaced by a new one) is removed.
       for (const f of photos.droppedFiles('recipe', before, recipe)) await store.removeFile(f);
       st.recipes = [...st.recipes.filter((r) => r.id !== id), { id, table: 'recipe', data: recipe }];

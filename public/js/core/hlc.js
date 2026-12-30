@@ -2,13 +2,18 @@
 // clock is off. Encoded as a fixed-width string so plain string comparison
 // sorts correctly: 13-digit ms · 5-digit counter · deviceId.
 
+const MAX_COUNTER = 99999;
+
 export function createClock(deviceId, nowFn = () => Date.now()) {
   let last = 0, counter = 0;
+  // The counter has five digits. A full one carries into the milliseconds: a sixth digit would sort wrongly.
+  const carry = () => { if (counter > MAX_COUNTER) { last++; counter = 0; } };
   return {
     // Stamp a local edit.
     now() {
       const wall = nowFn();
       if (wall > last) { last = wall; counter = 0; } else { counter++; }
+      carry();
       return encode(last, counter, deviceId);
     },
     // Fold in a stamp received from another device so later local edits sort after it.
@@ -20,6 +25,7 @@ export function createClock(deviceId, nowFn = () => Date.now()) {
       else if (max === r.ms) counter = r.counter + 1;
       else counter = 0;
       last = max;
+      carry();
     },
   };
 }
