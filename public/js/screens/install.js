@@ -1,5 +1,5 @@
 // The install (Fix 16, 18): the copy of Lifehack on her phone (public/sw.js), the
-// "New version ready · Update" bar on Today, and Add to home screen (Today, once, and Settings).
+// update she can't skip, and Add to home screen (Today, once, and Settings).
 // Part of the screens (public/js/app.js is the router).
 //
 // Nothing here is kept in `st`: locking clears that, and a new version that's ready, or Chrome's
@@ -51,9 +51,6 @@ export function startInstall() {
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); offer = e; redraw(); });
   window.addEventListener('appinstalled', () => { offer = null; added = true; redraw(); });
 }
-
-// Before Dec 1, a "New version ready" bar on Today she could leave. Now nothing: the popup below.
-export const updateBarHtml = () => '';
 
 // ---------- the update she can't skip (Jen, Dec 1) ----------
 // A Lifehack older than the newest may not know what a newer one saved, so it never keeps

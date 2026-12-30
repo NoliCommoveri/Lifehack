@@ -5,6 +5,7 @@
 // Part of the screens (public/js/app.js is the router). The math is in core/cash.js.
 import * as store from '../core/store.js';
 import * as cash from '../core/cash.js';
+import { expMoveId, lineNote } from '../core/expenses.js';
 import { padPress, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
 import { canEdit, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, withMenu } from './ui.js';
@@ -66,6 +67,31 @@ export async function restoreMove(m) {
   keep(m);
   const r = (st.cash || []).find((x) => x.id === m.data.env);
   if (r) await syncAmount(r);
+}
+
+// The expense of a car service or a big purchase (its own record, `id`): saved with the line it takes
+// out of its envelope, or taken off with it (data: null). Returns a function that puts back what was
+// there before, for Undo. Which cost may be an expense at all is each one's own rule (core/car.js,
+// core/purchases.js).
+export async function saveExpense(id, data) {
+  const was = (st.expenses ||= []).find((r) => r.id === id) || null;
+  const oldLine = was ? await removeMove(expMoveId(id)) : null;
+  if (data) {
+    await store.put('expenses', data, { id, date: data.date });
+    st.expenses = [...st.expenses.filter((r) => r.id !== id), { id, table: 'expenses', date: data.date, data }];
+    const env = data.env ? (st.cash || []).find((r) => r.id === data.env) : null;
+    const used = env ? cash.spendFrom({ amount: envAmount(env) }, data.amount).used : 0;
+    if (used) await addMove(env, { env: env.id, date: data.date, at: Date.now(), amount: -used, note: lineNote(data.title, ''), from: { expense: id } }, { id: expMoveId(id) });
+  } else if (was) {
+    await store.remove(id);
+    st.expenses = st.expenses.filter((r) => r.id !== id);
+  }
+  return async () => {
+    await removeMove(expMoveId(id));
+    if (was) { await store.put('expenses', was.data, { id, date: was.data.date }); st.expenses = [...st.expenses.filter((r) => r.id !== id), was]; }
+    else if ((st.expenses || []).some((r) => r.id === id)) { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); }
+    if (oldLine) await restoreMove(oldLine);
+  };
 }
 
 // Money's Cash tile (Jen, Nov 29): the total and how many envelopes, or "Add your cash".

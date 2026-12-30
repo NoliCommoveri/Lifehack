@@ -25,6 +25,40 @@ export function withIds(list = []) {
 // The list with one more payment, with its id.
 export const addPayment = (list, pay) => withIds([...withIds(list), pay]);
 
+// Which payment each of `list` was in the version it started from: [{ pay, was }] (was: null when it's
+// new, or there's no telling). `list` was saved by an older Lifehack, which drops what it doesn't know,
+// ids included, so a payment with no id is found by its bank charge or check; then by its due date, day
+// and amount; then, when it's the only one for its due date in both, by that. One of several that can't
+// be told apart is left as it is: a missing bank link is found again, a wrong one isn't noticed.
+// Each payment gets an id no other one here has.
+export function startedAs(list, base) {
+  const from = withIds(base), left = new Set(from), found = list.map(() => null);
+  const charges = (p) => [p.tx?.key, p.out?.key, p.check].filter(Boolean);
+  const differ = (p, b) => ['tx', 'out'].some((k) => p[k]?.key && b[k]?.key && p[k].key !== b[k].key) || (p.check && b.check && p.check !== b.check) || (p.auto && !b.auto);
+  const take = (i, b) => { found[i] = b; left.delete(b); };
+  const open = () => list.map((p, i) => i).filter((i) => !found[i] && !list[i].id);
+  list.forEach((p, i) => { const b = p.id && [...left].find((x) => x.id === p.id); if (b) take(i, b); });
+  for (const i of open()) { const b = [...left].filter((x) => charges(x).some((k) => charges(list[i]).includes(k))); if (b.length === 1) take(i, b[0]); }
+  const like = (p) => `${p.due} ${p.paidOn} ${p.amount}`;
+  for (const k of new Set(open().map((i) => like(list[i])))) {
+    const mine = open().filter((i) => like(list[i]) === k), was = [...left].filter((b) => like(b) === k);
+    if (mine.length === was.length && !mine.some((i) => was.some((b) => differ(list[i], b)))) mine.forEach((i, n) => take(i, was[n]));
+  }
+  const only = (l, due) => l.filter((p) => p.due === due).length === 1;
+  for (const i of open()) {
+    const p = list[i], b = [...left].find((x) => x.due === p.due);
+    if (b && only(list, p.due) && only(from, p.due) && !differ(p, b) && !!p.auto === !!b.auto) take(i, b);
+  }
+  const used = new Set([...from, ...list].map((p) => p.id).filter(Boolean));
+  return list.map((p, i) => {
+    if (p.id || found[i]) return { pay: p, was: found[i] };
+    let id = ownId(p), n = 2;
+    while (used.has(id)) id = `${ownId(p)}#${n++}`;
+    used.add(id);
+    return { pay: { ...p, id }, was: null };
+  });
+}
+
 export const nearDay = (a, b) => Math.abs(daysBetween(a, b)) <= CARD_MATCH_DAYS;
 // The same bank payment, seen pending and then posted: within $1.
 export const sameCharge = (a, b) => Math.abs(Math.abs(a) - Math.abs(b)) <= 1;
@@ -46,16 +80,18 @@ export function herPayment(list, day, amount) {
 
 // Two phones' payments put together: one payment each phone kept in its own way becomes one again.
 // Only a payment new on this phone and one new on the other are ever joined (`ours` and `theirs`:
-// their ids), or two that keep the very same bank charge.
-export function joinPayments(list, ours, theirs) {
+// their ids), or two that keep the very same bank charge. Two that already kept the same one before
+// either phone changed anything (`base`) stay two: which is wrong is hers to say.
+export function joinPayments(list, ours, theirs, base = []) {
   const out = [...list];
   const join = (i, j, p) => { out[i] = p; out.splice(j, 1); };
   const across = (p, q) => (ours.has(p.id) && theirs.has(q.id)) || (ours.has(q.id) && theirs.has(p.id));
   const keys = (p) => [p.tx?.key, p.out?.key].filter(Boolean);
+  const had = (p, k) => base.some((b) => b.id === p.id && keys(b).includes(k));
   for (let i = 0; i < out.length; i++) {
     for (let j = i + 1; j < out.length; j++) {
       const p = out[i], q = out[j];
-      if (keys(p).some((k) => keys(q).includes(k))) {
+      if (keys(p).some((k) => keys(q).includes(k) && !(had(p, k) && had(q, k)))) {
         const [hers, other] = p.auto && !q.auto ? [q, p] : [p, q]; // what she typed is kept
         join(i, j--, { ...other, ...hers, ...(hers.auto ? {} : { auto: undefined }) });
       } else if (across(p, q) && p.tx && q.tx && p.tx.acct === q.tx.acct && !!p.tx.pending !== !!q.tx.pending && sameCharge(p.tx.amount, q.tx.amount) && nearDay(p.paidOn, q.paidOn)) {

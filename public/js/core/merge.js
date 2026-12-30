@@ -1,21 +1,14 @@
 // Two phones changing the same record at once (Session 1 step 7). A bill, a card and the work
 // setup are each one record, so the later of two saves used to replace the earlier one in
 // full: a payment marked on one phone was lost when the other phone changed the amount.
-// These records now carry the version they were changed from (base). When the server turns a
-// save down because another phone saved first, this phone merges its change with that one:
-// whatever only one side changed is kept, payments from both phones are kept, and the
-// merged record is saved again.
+// Every record now carries the version it was changed from (base; bills, cards and work first, every
+// record since Dec 1). When the server turns a save down because another phone saved first, this
+// phone merges its change with that one: whatever only one side changed is kept, and the merged
+// record is saved again. Lists whose items can be told apart (keyOf, below) are merged item by item:
+// payments, an event's moved days, a medicine's fills, a day's chapters, anything with an id. Any
+// other list is one value: if both phones changed it, this phone's is kept.
 
-import { withIds, joinPayments } from './payments.js';
-
-// Records merged this way. Everything else keeps "the newer edit wins".
-// Bible study (B1): a day's quick taps and a book's Phase 6 marks can be changed on two phones
-// at once, so chapters are merged book by book: one phone's added chapter and the other's
-// taken-off chapter are both kept.
-// A big purchase (C2): its photos and plans (each with an id) from both phones are kept.
-// A knowledge check (Q1): answers given on either phone are kept, question by question.
-export const MERGED = new Set(['bills', 'accounts', 'work', 'study', 'bible', 'speakers', 'purchases', 'quiz']);
-export const isMerged = (table) => MERGED.has(table);
+import { withIds, joinPayments, startedAs } from './payments.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -91,7 +84,7 @@ export function merge3(base, ours, theirs, path = [], known = base !== undefined
       }
       if (pays) {
         const only = (m, other) => new Set([...m.keys()].filter((k) => !mb.has(k) && !other.has(k)));
-        return joinPayments(out, only(mo, mt), only(mt, mo));
+        return joinPayments(out, only(mo, mt), only(mt, mo), b);
       }
       if (isDated(path, out)) out.sort((x, y) => x.date.localeCompare(y.date));
       return out;
@@ -119,7 +112,8 @@ export function fillMissing(ours, base, path = []) {
     return out;
   }
   if (Array.isArray(ours) && Array.isArray(base)) {
-    if (isPayments(path, [...ours, ...base])) { ours = withIds(ours); base = withIds(base); }
+    // Payments: only from the same payment, never another one toward the same due date (P02-003).
+    if (isPayments(path, [...ours, ...base])) return startedAs(ours, base).map(({ pay, was }) => (was ? fillMissing(pay, was, [...path, was.id]) : pay));
     const key = keyOf(path, [...ours, ...base]);
     if (!key) return ours;
     const was = keyed(key, base);

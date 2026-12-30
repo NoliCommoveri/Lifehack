@@ -102,6 +102,32 @@ export function render() {
   if (st.undo && store.isUnlocked()) root.insertAdjacentHTML('beforeend', `<div class="undo" role="status"><span>${esc(st.undo.text)}</span><button data-act="undo">Undo</button></div>`);
   if (focusAct) root.querySelector(`[data-act="${focusAct}"]`)?.focus();
 }
+// Is she typing in a box on this screen right now?
+export function typing() {
+  const a = document.activeElement;
+  return !!a && a !== document.body && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+}
+// Something came in by itself (a bank check): the screen is drawn again, but never while she's
+// typing. Then it's owed, and drawn after a later sync (session.js), if she's still on that screen.
+let owed = '';
+export function renderLate() { if (typing()) owe(); else render(); }
+export const owe = () => { owed = st.screen; };
+export const takeOwed = () => { const mine = owed === st.screen; owed = ''; return mine; };
+// Draws a screen's page again around one part of it (`keep`, a search box and what's typed in it),
+// which is never touched, so what she typed, her cursor and her place all stay. False: it can't
+// (that part is gone, or she's typing in another box on the page), and nothing changed.
+export function drawAround(html, keep) {
+  const page = root.querySelector('main.screen'), stay = page?.querySelector(keep), a = document.activeElement;
+  if (!stay || (typing() && !stay.contains(a))) return false;
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const next = t.content.querySelector('main.screen'), spot = next?.querySelector(keep);
+  if (!spot || stay.parentNode !== page || spot.parentNode !== next) return false;
+  const nodes = [...next.childNodes], i = nodes.indexOf(spot);
+  for (const n of [...page.childNodes]) if (n !== stay) n.remove();
+  stay.before(...nodes.slice(0, i)); stay.after(...nodes.slice(i + 1));
+  return true;
+}
 // A short "Undo" bar after done, cancelled, moved and deleted, instead of "Are you sure?"
 // `files`: photos or reports of something deleted. They stay until the Undo is gone (it times
 // out, another Undo replaces it, or the phone locks), then they're removed (Session 3 step 13).

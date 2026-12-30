@@ -8,7 +8,7 @@ import { icon } from '../icons.js';
 import { holyEveCheck } from '../core/work.js';
 import * as money from '../core/money.js';
 import * as photos from '../core/photos.js';
-import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, set, shortDay, st, toast, today, zone } from './ui.js';
+import { VIEW_ONLY, canEdit, dayInText, dayLabel, esc, offerUndo, render, renderLate, set, shortDay, st, toast, today, zone } from './ui.js';
 import { payKeysUsed, usd, usd2 } from './money.js';
 import * as bank from '../core/bank.js';
 import { depositsOf, depositDay, latestPayday, paycheckTotal } from '../core/pay.js';
@@ -16,7 +16,7 @@ import { changeDay, holidayOn, ptoOn, readyPresets, shiftOn } from './work.js';
 import { range12, t12 } from './today.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
-import { afterSnapshot, bankChoices, bankHere, bankName, fetchBank, moveOutFor, onItsWayFor, putCheck, titheAccount, titheAccounts, titheMoveHintsFor } from './balances.js';
+import { bankChoices, bankHere, bankName, fetchBank, moveOutFor, onItsWayFor, putCheck, titheAccount, titheAccounts, titheMoveHintsFor } from './balances.js';
 import * as checks from '../core/checks.js';
 import { addMove, envAmount, removeMove, restoreMove, titheEnvelopes, paidWithHtml } from './cash.js';
 import * as cash from '../core/cash.js';
@@ -69,9 +69,8 @@ export async function autoMarkMoves() {
       if (next.txOut) { await saveMove(m.payday, next); changed = true; }
     }
   } finally { marking = false; }
-  if (changed) render();
+  if (changed) renderLate();
 }
-afterSnapshot.push(autoMarkMoves);
 // Second tithe still to move (session 3c), for Money's "to spend": what's owed and hasn't left
 // yet, and the bank account the last move came out of ('' before Lifehack has seen one: then it
 // isn't taken off any account). Nothing is fixed as the account it comes from (Jen, Nov 29).
@@ -782,6 +781,7 @@ export async function titheAction(act, b) {
 }
 
 export const section = {
+  afterBank: [autoMarkMoves], // after each new bank check (balances.js)
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadTithes,
   screens: {

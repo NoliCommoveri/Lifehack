@@ -12,7 +12,7 @@ import * as ppl from '../core/people.js';
 import * as photos from '../core/photos.js';
 import { usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
-import { canEdit, esc, offerUndo, render, set, st, toast, today, VIEW_ONLY, withMenu } from './ui.js';
+import { canEdit, drawAround, esc, offerUndo, render, root, set, st, toast, today, typing, VIEW_ONLY, withMenu } from './ui.js';
 import { longDate } from '../core/dates.js';
 import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
@@ -64,7 +64,7 @@ async function start() {
     for (const t of c.STARTING_TAGS) st.cTags = await saveRec('collection_tags', tags(), t.id, t.data);
     for (const x of c.STARTING_BUCKETS) st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, x.data);
     if (st.settings) { st.settings.collectionStarted = true; await store.saveSettings(st.settings); }
-    render();
+    showNew();
   }
   await addTypeBuckets();
   await addToys();
@@ -78,7 +78,7 @@ async function addTypeBuckets() {
   typeBucketsAsked = true;
   for (const x of c.typeBucketChanges(buckets(), c.liveTags(tags()).map((t) => t.id))) st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, x.data);
   st.settings.collectionTypes = true; await store.saveSettings(st.settings);
-  if (st.screen === 'coll') render();
+  showNew();
 }
 // Toys (Jen, Dec 4): the Toys bucket once, and everything she'd tagged Toy becomes a toy.
 let toysRunning = false;
@@ -90,7 +90,33 @@ async function addToys() {
     for (const x of c.toyChanges(items(), tags())) st.cItems = await saveRec('collection', items(), x.id, x.data);
     st.settings.collectionToys = true; await store.saveSettings(st.settings);
   } finally { toysRunning = false; }
-  if (['coll', 'collBucket'].includes(st.screen)) render();
+  showNew();
+}
+
+// ---------- what comes in by itself (the Dec 29 review, P02-001 and P02-002) ----------
+// Another phone's change, or a book's title that was being looked up. These screens say whether she
+// has something, so they follow at once, around what she's typing; no other screen is touched, so
+// nothing she's typing anywhere is lost. False: it can't be shown yet.
+const redrawn = () => { if (typing()) return false; render(); return true; };
+const FOLLOW = {
+  coll: () => drawAround(collPage(), '.searchrow') || redrawn(),
+  collBucket: () => drawAround(bucketHtml(), '.searchrow') || redrawn(),
+  collWish: redrawn, collGL: redrawn,
+  collScan: followScan,
+};
+function showNew() { FOLLOW[st.screen]?.(); }
+// Add something, drawn again when a photo or a title comes in: what she's typing, the box she's in
+// and her cursor all stay.
+function redrawForm() {
+  if (st.screen !== 'collItem' || !st.cDraft) return;
+  const a = typeof document === 'undefined' ? null : document.activeElement, box = !a ? '' : a.id ? '#' + a.id : a.dataset?.itf ? `[data-itf="${a.dataset.itf}"]` : '';
+  let at = null;
+  try { at = [a.selectionStart, a.selectionEnd]; } catch { /* a date box has no cursor */ }
+  render(); // the draft already has everything typed (collTyped)
+  const el = box && root.querySelector(box);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  try { if (at?.[0] != null) el.setSelectionRange(...at); } catch { /* the same */ }
 }
 
 // ---------- the screens ----------
@@ -115,6 +141,9 @@ export function foundHtml() {
 export function collHtml() {
   start().catch(() => {});
   fillPending().catch(() => {});
+  return collPage();
+}
+function collPage() {
   const tiles = c.sortBuckets(buckets()).map((b) => {
     const n = c.bucketItems(items(), b, tags(), { notDone: false }).length, todo = b.data.kind === 'kit' ? c.bucketItems(items(), b, tags(), { notDone: true }).length : 0;
     return `<button class="tile ${esc(b.data.color)}" data-act="cBucket" data-id="${esc(b.id)}">${icon(cvBucketIcon(b.data.kind), 28)}<span class="tt">${esc(b.data.name)}</span><span class="small">${n}${todo ? ` · ${todo} not done` : ''}</span></button>`;
@@ -235,7 +264,7 @@ async function loadPics(list) {
       if (bytes) st.cPics[f.id] = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); else st.cPicsMissing[f.id] = true;
     } catch { st.cPicsMissing[f.id] = true; }
   }
-  render();
+  if (st.screen === 'collPhotos') render(); else redrawForm();
 }
 // A bucket: its name, Plain or Kit, its tags, its color, its place on the page.
 export function bucketEditHtml() {
@@ -352,15 +381,42 @@ function setMatches(s) {
   if (m.status) Object.assign(s, m);
   return !!m.status;
 }
+// What she has for a scanned code: { status, have, noCode }, or null when it's nothing of hers.
+function hersNow(s) {
+  const all = c.findByCode(items(), s.code), have = all.filter((i) => !i.data.wish);
+  if (have.length) return { status: 'have', have, noCode: [] };
+  if (all.length) return { status: 'wish', have: all, noCode: [] };
+  const m = c.scanMatches(items(), s.looked);
+  return m.status ? m : null;
+}
+// Scan's answer, once another phone's change is in: worked out again from what was already looked up,
+// asking no site. One she no longer has, that was never looked up, goes back to the empty Scan page.
+function followScan() {
+  const s = st.cScan;
+  if (!s?.code || s.status === 'looking') return true; // nothing answered yet
+  if (s.status) {
+    if (typing()) {
+      const box = document.getElementById('cScanFound');
+      if (box) box.innerHTML = scanFoundNow();
+      return false; // the answer above it waits until she's done typing
+    }
+    const now = hersNow(s);
+    if (now) Object.assign(s, now);
+    else if (['have', 'wish', 'maybe'].includes(s.status)) {
+      if (s.looked) Object.assign(s, { status: !s.looked.type ? 'toy' : s.code.isbn ? 'book' : 'found', why: s.looked.type ? '' : 'other', have: [], noCode: [] });
+      else st.cScan = { typed: s.typed, code: null, status: '', error: '' };
+    }
+  }
+  return redrawn();
+}
 // A scanned or typed code: already hers, or looked up.
 async function checkCode(raw) {
   st.cScanFind = '';
   const code = c.readCode(raw);
   if (code.error) { st.cScan = { ...st.cScan, error: code.error, status: '' }; return render(); }
   const s = st.cScan = { typed: st.cScan?.typed || '', code, status: '', error: '' };
-  const all = c.findByCode(items(), code), have = all.filter((i) => !i.data.wish);
-  if (have.length) { s.status = 'have'; s.have = have; return render(); }
-  if (all.length) { s.status = 'wish'; s.have = all; return render(); }
+  const now = hersNow(s);
+  if (now) { Object.assign(s, now); return render(); }
   s.status = 'looking'; render();
   if (!code.isbn) {
     // A movie, game or toy: its barcode looked up. Anything else is named by hand, as before.
@@ -403,15 +459,24 @@ async function fillPending() {
   for (const r of items().filter((i) => i.data.lookup === 'pending' && i.data.isbn && !st.cLookTried.has(i.id))) {
     st.cLookTried.add(r.id);
     const got = await lookup(r.data.isbn);
-    if (!got.ok) return;
+    if (!got.ok || !store.isUnlocked()) return;
     const cur = items().find((i) => i.id === r.id);
     if (!cur || cur.data.lookup !== 'pending') continue;
-    const x = structuredClone(cur.data);
+    const from = store.startFrom({}, r.id), x = structuredClone(cur.data);
     if (got.found) await applyBook(x, got); else x.lookup = '';
+    const added = x.added || [];
     delete x.added;
-    st.cItems = await saveRec('collection', items(), r.id, x);
+    // Changed while its cover was being made: that change is kept, and the title is looked up again
+    // the next time My Collection opens.
+    if (items().find((i) => i.id === r.id) !== cur) {
+      for (const f of added) await store.removeFile(f).catch(() => {});
+      st.cLookTried?.delete(r.id); continue;
+    }
+    await store.put('collection', x, { id: r.id, from });
+    if (!store.isUnlocked()) return;
+    st.cItems = items().map((i) => (i.id === r.id ? { ...i, data: x } : i));
     if (got.found) toast(`The title came in: ${x.name}.`);
-    render();
+    showNew();
   }
   sendFilesNow(await store.getMeta('token'));
 }
@@ -462,16 +527,23 @@ async function previewOf(bytes) {
 }
 
 // ---------- taps ----------
-const keepItem = () => {
-  if (typeof document === 'undefined') return;
-  for (const el of document.querySelectorAll('[data-itf]')) {
-    if (el.dataset.itf === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; }
-    else if (el.dataset.itf === 'lentOn') { if (st.cDraft.lent) st.cDraft.lent.on = el.value; }
-    else if (el.dataset.itf === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; }
-    else st.cDraft[el.dataset.itf] = el.value;
-  }
-};
+function keepField(el) {
+  const f = el.dataset.itf;
+  if (f === 'givenOn') { if (st.cDraft.given) st.cDraft.given.on = el.value; }
+  else if (f === 'lentOn') { if (st.cDraft.lent) st.cDraft.lent.on = el.value; }
+  else if (f === 'doneOn') { if (st.cDraft.done) st.cDraft.done = el.value || 'yes'; }
+  else st.cDraft[f] = el.value;
+}
+const keepItem = () => { if (typeof document === 'undefined') return; for (const el of document.querySelectorAll('[data-itf]')) keepField(el); };
 const keepBucket = () => { if (typeof document === 'undefined') return; for (const el of document.querySelectorAll('[data-bkf]')) st.cbDraft[el.dataset.bkf] = el.value; };
+// Every box on Add something and Change bucket, and Scan's typed numbers, are kept as she types
+// (app.js's input listener), so drawing the screen again never empties one. True if it was one.
+export function collTyped(e) {
+  if (e.target.dataset?.itf && st.cDraft) { keepField(e.target); return true; }
+  if (e.target.dataset?.bkf && st.cbDraft) { st.cbDraft[e.target.dataset.bkf] = e.target.value; return true; }
+  if (e.target.id === 'cScanText' && st.cScan) { st.cScan.typed = e.target.value; return true; }
+  return false;
+}
 const keepAny = () => { if (st.screen === 'collItem' && st.cDraft) keepItem(); if (st.screen === 'collBucketEdit' && st.cbDraft) keepBucket(); };
 // ref: the person (or doctor or business) a name tag is for: a person's id or a contact's.
 async function addTag(name, ref) {
@@ -717,10 +789,12 @@ export async function collAction(act, b) {
     case 'cLookNow': {
       keepItem();
       const x = st.cDraft, r = await lookup(x.isbn);
+      if (st.cDraft !== x) return true; // she left this form: nothing is put into another one
       if (!r.ok) { toast(r.offline ? 'No signal yet. It fills in by itself later.' : 'The book sites didn’t answer. It tries again later.'); return true; }
-      if (!r.found) { x.lookup = ''; toast('Neither book site knows that number. Type the name yourself.'); if (x.name === c.pendingName(x.isbn)) x.name = ''; render(); return true; }
+      if (!r.found) { x.lookup = ''; toast('Neither book site knows that number. Type the name yourself.'); if (x.name === c.pendingName(x.isbn)) x.name = ''; redrawForm(); return true; }
       await applyBook(x, r);
-      toast(`Found it: ${r.book.title}.`); render(); return true;
+      if (st.cDraft !== x) return true;
+      toast(`Found it: ${r.book.title}.`); redrawForm(); return true;
     }
     case 'cScan': {
       st.cScan = { typed: '', status: '', error: '' }; set({ screen: 'collScan', msg: '' });
@@ -920,15 +994,15 @@ export async function collMergePicked(from, into) {
 export const section = {
   load: loadCollection,
   screens: {
-    coll: { tab: 'more', draw: () => withMenu('My Collection', 'box', collHtml(), 'own') },
-    collBucket: { tab: 'more', draw: () => withMenu(bucket()?.data.name || 'Bucket', 'box', bucketHtml(), 'coll') },
+    coll: { tab: 'more', refresh: FOLLOW.coll, draw: () => withMenu('My Collection', 'box', collHtml(), 'own') },
+    collBucket: { tab: 'more', refresh: FOLLOW.collBucket, draw: () => withMenu(bucket()?.data.name || 'Bucket', 'box', bucketHtml(), 'coll') },
     collItem: { tab: 'more', draw: () => withMenu(st.cDraft?.id ? 'Change' : 'Add something', 'box', itemHtml(), st.cDraft?.back || 'coll') },
     collPhotos: { tab: 'more', draw: () => withMenu(items().find((x) => x.id === st.cPhotoId)?.data.name || 'Photos', 'camera', photosHtml(), st.cPhotoBack || 'coll') },
     collBucketEdit: { tab: 'more', draw: () => withMenu(st.cbDraft?.id ? 'Change bucket' : 'New bucket', 'box', bucketEditHtml(), st.cbDraft?.id ? 'collBucket' : 'coll') },
     collTags: { tab: 'more', draw: () => withMenu('Tags', 'tag', tagsHtml(), 'coll') },
     collPrint: { tab: 'more', draw: () => withMenu('Print ' + (bucket()?.data.name || ''), 'print', printHtml(), 'collBucket') },
     collWish: { tab: 'more', draw: () => withMenu('Wish list', 'list', wishHtml(), 'coll') },
-    collScan: { tab: 'more', draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
+    collScan: { tab: 'more', refresh: FOLLOW.collScan, draw: () => withMenu('Scan', 'camera', scanHtml(), 'coll') },
     collImport: { tab: 'more', draw: () => withMenu('Add many at once', 'list', importHtml(), 'coll') },
     collSnap: { tab: 'more', draw: () => withMenu('Add photos', 'camera', snapHtml(), snapBack()[0]) },
     collGL: { tab: 'more', draw: () => withMenu(GL_TITLE[st.cGL] || 'Gifts given', st.cGL === 'lent' ? 'list' : 'gift', cvGivenLentPage(st.cGL, c.givenLentGroups(items(), buckets(), tags(), st.cGL, glName), (r) => row(r, 'collGL')), 'coll') },

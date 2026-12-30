@@ -21,7 +21,7 @@ import { wtTodayLine } from './healthview.js';
 import { hvIo } from './wellness.js';
 import { breaksOn, holidayOn, presetText, ptoHours, ptoOn, readyPresets, shiftOn, weekFor } from './work.js';
 import { render, withMenu } from './ui.js';
-import { installCardHtml, updateBarHtml } from './install.js';
+import { installCardHtml } from './install.js';
 function greeting() {
   const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: st.settings.home.timeZone, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
   return h < 12 ? 'Good morning!' : h < 17 ? 'Good afternoon!' : 'Good evening!';
@@ -30,7 +30,6 @@ export function todayHtml() {
   const s = st.settings, h = s.home, iso = today();
   const sun = sunsetLocal(iso, h.lat, h.lng, h.timeZone);
   return `<main class="screen">
-    ${updateBarHtml()}
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(iso))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(formatTime(sun))}</span></div></section>
     ${installCardHtml()}

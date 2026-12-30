@@ -5,7 +5,8 @@
 //
 // VERSION is the app's version (public/js/config.js) plus a fingerprint of every file, so any
 // change to any file makes a new service worker, which Chrome finds and installs in the
-// background; Today then shows "New version ready · Update".
+// background; then Lifehack updates before the lock screen, or "Lifehack needs to update" covers
+// whatever she's on until she taps Update now (Jen, Dec 1; screens/install.js).
 //
 // FILES is copied onto her phone at install, so Lifehack opens with no signal.
 // BIG are the photo and PDF readers (about 15 MB) and the FI and COGWA lists: copied the first time she uses them, and kept
