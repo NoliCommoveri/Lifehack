@@ -199,5 +199,5 @@ test('the reminder upload and the automatic bank matching wait for a pull (scree
   const balances = readFileSync(new URL('../public/js/screens/balances.js', import.meta.url), 'utf8');
   assert.match(settings, /!store\.hasPulled\(\)\) return;/);
   assert.match(settings, /appVersion: APP_VERSION/);
-  assert.match(balances, /for \(const f of afterSnapshot\) store\.afterFirstPull\(\)\.then\(f\)/);
+  assert.match(balances, /for \(const f of afterSnapshot\(\)\) store\.afterFirstPull\(\)\.then\(f\)/);
 });

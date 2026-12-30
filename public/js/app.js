@@ -29,7 +29,7 @@ import { svcTyped } from './screens/services.js';
 import { section as purchases } from './screens/purchases.js';
 import { buyTyped } from './screens/purchases.js';
 import { wcTyped } from './screens/money.js';
-import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, scanFoundNow as collScanFound, importText as collImportText, giftRowsNow as collGiftRows, whoListNow as collWhoList } from './screens/collection.js';
+import { foundHtml as collFoundHtml, bucketListNow as collBucketList, tagSugHtml as collTagSug, collMergePicked, collTyped, scanFoundNow as collScanFound, importText as collImportText, giftRowsNow as collGiftRows, whoListNow as collWhoList } from './screens/collection.js';
 import { section as tithes } from './screens/tithes.js';
 import { budgetPicked, budgetTyped } from './screens/tithes.js';
 import { section as records } from './screens/records.js';
@@ -172,6 +172,7 @@ root.addEventListener('input', (e) => {
   if (hvTyped(e)) return; // Health: a check-in's note and time, the print's days
   if (buyTyped(e)) return; // Big purchases: the form and its search
   if (budgetTyped(e)) return; // Tithes: the Feast budget's sliders and boxes
+  if (collTyped(e)) return; // My Collection: Add something, Change bucket, and Scan's numbers
   if (wcTyped(e)) return; // Which card should I use?: the amount and everyday spending
   if (e.target.id === 'rk') st.rkText = e.target.value;
   if (e.target.id === 'tcDue') (st.tcalc ||= {})[e.target.dataset.p] = e.target.value; // Tithes calculator: her own tithe due

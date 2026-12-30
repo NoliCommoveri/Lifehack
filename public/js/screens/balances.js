@@ -17,7 +17,7 @@ import * as moves from '../core/moves.js';
 import { keptKeys, keptOf } from '../core/keep.js';
 import { padPress, unpay, usd, usd2 } from '../core/money.js';
 import { icon } from '../icons.js';
-import { busy, canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
+import { busy, canEdit, dayInText, esc, offerUndo, render, renderLate, router, set, shortDay, st, toast, today, VIEW_ONLY, when, withMenu, zone } from './ui.js';
 
 const FRESH_MS = 60 * 60 * 1000;   // asks the Worker again when what it has is over an hour old
 export const SIMPLEFIN = 'https://bridge.simplefin.org/';
@@ -68,9 +68,6 @@ export function heldNow() {
   for (const m of Object.values(st.titheMoves || {})) { if (m?.tx) out.add(m.tx); if (m?.txOut?.key) out.add(m.txOut.key); }
   return out;
 }
-// More to say under a charge on Balances (C3, screens/purchases.js adds Keep as big purchase):
-// each is (account id) → (charge) → html.
-export const chargeExtras = [];
 // What a charge on Balances says it was (session 6b): "Moved to Truist savings" (a move between
 // her accounts, or second tithe's), with Not a move for one Lifehack paired by itself.
 function moveLabels() {
@@ -112,25 +109,24 @@ async function autoClear() {
       undone++;
     }
   }
-  if (!(st.checks || []).some((c) => c.data.status === 'pending')) { if (undone) render(); return; }
+  if (!(st.checks || []).some((c) => c.data.status === 'pending')) { if (undone) renderLate(); return; }
   const found = checks.matchChecks(st.checks, charges(), held());
   for (const [id, m] of Object.entries(found)) {
     const c = st.checks.find((x) => x.id === id);
     await putCheck(id, { ...c.data, status: 'cleared', clearedOn: m.day, auto: true, tx: { key: m.key, day: m.day, pending: m.pending } });
   }
-  if (Object.keys(found).length || undone) render();
+  if (Object.keys(found).length || undone) renderLate();
 }
-// Run after each new snapshot opens (Tithes uses it to mark a second tithe move paid).
-export const afterSnapshot = [];
-afterSnapshot.push(() => autoClear());
-afterSnapshot.push(() => matchCards());
-afterSnapshot.push(() => skipPaidOffCards());
+// Run after each new snapshot opens: these, then what other sections give as `afterBank` (Tithes
+// marks a second tithe move paid, Money marks card payments), read here as it's used, never added
+// while the files load (P02-006, as `chargeExtra` below).
+const afterSnapshot = () => [autoClear, matchCards, skipPaidOffCards, startOffers, ...router.sections.flatMap((s) => s.afterBank || [])];
 // Today's $300 offer (C3) starts the day her phone first has her bank after C3, so charges from
 // before then are never offered (her first morning isn't a pile of cards).
-afterSnapshot.push(async () => {
+async function startOffers() {
   if (!bankHere() || !st.bankSnap || st.settings?.purchaseOfferSince) return;
   st.settings.purchaseOfferSince = today(); await store.saveSettings(st.settings);
-});
+}
 // ---------- her cards and the bank's cards (session 3a) ----------
 // Cards whose last 4 numbers match are linked with no question, and a limit typed on Balances
 // before moves onto her card (it lives on the card now). Her phones only, after each new
@@ -144,7 +140,7 @@ export async function matchCards() {
     if (m.limit && c) { c.data = { ...c.data, limit: m.limit }; await store.put('accounts', c.data, { id: c.id }); }
     await saveLink(m.acct, { limit: null }); changed = true;
   }
-  if (changed) render();
+  if (changed) renderLate();
 }
 // What her bank says she owes on each of her linked cards now: { card id: dollars }. Her phones
 // only, and only from a bank that's up to date, so an old balance never hides a payment.
@@ -165,7 +161,7 @@ async function skipPaidOffCards() {
     const next = money.skipPastDue(c.data, { freq: 'monthly', byMonthDay: c.data.dueDay, anchor: c.data.nextDue }, today());
     if (next) { c.data = next; await store.put('accounts', next, { id: c.id }); changed = true; }
   }
-  if (changed) render();
+  if (changed) renderLate();
 }
 // The bank's side of one of her cards, read from the latest check (never copied onto the card):
 // Balances' row for it, or null (not matched, a helper's phone, or not checked yet).
@@ -210,7 +206,7 @@ async function takeState(state) {
   } catch { /* the kept copy is only a help */ }
   // Each one may save; they wait until this phone has pulled what changed since it was last
   // opened, so a phone opened after a month never saves from what it had then (Jen, Dec 1).
-  for (const f of afterSnapshot) store.afterFirstPull().then(f).catch(() => {});
+  for (const f of afterSnapshot()) store.afterFirstPull().then(f).catch(() => {});
 }
 let asking = null;
 // What the Worker has for this phone. Money and Balances call it as they draw; it asks at most
@@ -411,7 +407,10 @@ export const RETRY_NOTE = 'Couldn’t update this time. Lifehack tries again at 
 export const OLD_NOTE = 'Your bank hasn’t sent new numbers yet.';
 function rowHtml(x) {
   const open = st.bankOpen === x.a.id, p = x.problem, owe = x.kind === 'bank' ? pendingOn(x.a.id) : 0;
-  const extras = open ? chargeExtras.map((f) => f(x.a.id)) : [];
+  // More to say under a charge (C3: Big purchases adds Keep as big purchase). A section that has
+  // some gives `chargeExtra`, (account id) → (charge) → html, read here as it's drawn: these two
+  // files need each other, so neither may use the other while they're still loading (P02-006).
+  const extras = open ? router.sections.filter((s) => s.chargeExtra).map((s) => s.chargeExtra(x.a.id)) : [];
   return `<div class="billrow" style="flex-direction:column;align-items:stretch"><button data-act="bankOpen" data-id="${esc(x.a.id)}" style="all:unset;cursor:pointer;display:block;min-height:56px" aria-expanded="${open}">
     <div class="kv" style="border:0;padding:0"><span class="title">${esc(x.label)}${roleText(x) ? `<div class="muted small" style="font-weight:400">${roleText(x)}</div>` : ''}</span><strong class="money">${x.kind === 'card' && x.balance < 0 ? `${esc(usd2(-x.balance))} credit` : owe >= 0.01 ? `${esc(usd2(checks.toSpend(x.balance, owe)))}<div class="muted small" style="font-weight:400;text-align:right">to spend</div>` : `${esc(usd2(x.balance))}${x.kind === 'card' ? ' owed' : ''}`}</strong></div>
     ${owe >= 0.01 ? `<div class="muted small">${esc(usd2(x.balance))} available · ${esc(usd2(owe))} in checks written</div>` : ''}

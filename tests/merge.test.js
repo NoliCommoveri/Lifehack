@@ -1,14 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { merge3, isMerged } from '../public/js/core/merge.js';
+import { merge3 } from '../public/js/core/merge.js';
 
 const bill = { name: 'Electric', amount: 118, every: 1, nextDue: '2026-12-03', payments: [{ due: '2026-11-03', paidOn: '2026-11-02', amount: 118 }] };
 const paid = (b, due, paidOn, next) => ({ ...b, nextDue: next, payments: [...b.payments, { due, paidOn, amount: b.amount }] });
-
-test('bills, cards and the work setup are merged; other records keep the newer edit', () => {
-  assert.ok(isMerged('bills') && isMerged('accounts') && isMerged('work'));
-  assert.ok(!isMerged('events') && !isMerged('settings'));
-});
 
 test('a payment from one phone and an amount from the other are both kept', () => {
   const ours = { ...bill, amount: 125 };

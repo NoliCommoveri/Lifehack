@@ -5,7 +5,7 @@ import * as account from '../core/account.js';
 import { createClock } from '../core/hlc.js';
 import { API_URL, APP_VERSION } from '../config.js';
 import { shouldRedraw } from '../core/redraw.js';
-import { ST_START, dropUndo, render, root, serverError, set, st, today } from './ui.js';
+import { ST_START, dropUndo, owe, render, root, serverError, set, st, takeOwed, today, typing } from './ui.js';
 import * as unlock from '../core/unlock.js';
 import { lockChoice, lockDue } from '../core/leaving.js';
 import { BAD_INVITE, openHelpAsk, showJoinWait } from './setup.js';
@@ -168,11 +168,15 @@ async function syncOnce() {
   if (!store.isUnlocked()) return;
   uploadReminders().catch(() => {}); // sends only when the list changed
   await sendFilesNow(token); // receipt photos and lab reports waiting on this phone
-  // Redraw what's on screen, never while she's typing (Session 1 step 6).
-  if (shouldRedraw({ screen: st.screen, pulled, typing: typing(), moving: !!st.movingKey && ['calendar', 'event'].includes(st.screen) })) render();
+  showChanges(pulled);
 }
-// Is she typing in a box on this screen right now?
-export function typing() {
-  const a = document.activeElement;
-  return !!a && a !== document.body && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+// What came in shows on the screen she's on, never while she's typing (Session 1 step 6). A screen
+// with its own `refresh` (My Collection's search) puts it in around what she's typing. What can't be
+// shown yet is owed, and shown after the next sync (the Dec 29 review, P02-002).
+export function showChanges(pulled) {
+  const due = takeOwed() || pulled > 0, now = { screen: st.screen, pulled: due ? 1 : 0 };
+  const refresh = router.sections.map((s) => s.screens?.[st.screen]?.refresh).find(Boolean);
+  if (refresh) { if (due && !refresh()) owe(); return; }
+  if (shouldRedraw({ ...now, typing: typing(), moving: !!st.movingKey && ['calendar', 'event'].includes(st.screen) })) render();
+  else if (due && shouldRedraw(now)) owe();
 }

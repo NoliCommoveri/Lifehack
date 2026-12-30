@@ -431,7 +431,6 @@ S.today = () => {
   const refill = st.meds.map((m) => ({ m, left: daysBetween(TODAY, runsOut(m)) })).sort((x, y) => x.left - y.left).find((x) => x.left <= 7);
   const last = st.readings[st.readings.length - 1];
   return shell('Lifehack', 'home', `<main class="screen">
-    ${updateBar()}
     <section class="greet"><div><h2>${greeting()}</h2><div class="muted">${esc(longDate(TODAY))}</div></div>
       <div class="sunchip">${icon('sunset', 28)}<span>Sunset</span><span>${esc(t12(sun))}</span></div></section>
     ${installCard()}
@@ -459,7 +458,6 @@ S.today = () => {
 // an update she can't skip. Before the lock screen, "Updating Lifehack…"; while she's using it,
 // "Lifehack needs to update" covers every screen with one button. (In the app, an older Lifehack
 // never keeps running, because it could drop what a newer one saved.)
-function updateBar() { return ''; }
 S.updating = () => `<main class="screen center"><p class="big">Lifehack</p><h1>Updating Lifehack…</h1>
   <p>There's a new version. It takes a moment, then you unlock Lifehack as usual.</p>
   ${st.updateStuck ? `<p class="bad">Lifehack can't update right now. Check your Wi-Fi or signal.</p>

@@ -9,13 +9,13 @@ import { titheOf } from '../core/tithes.js';
 import { wcAct, wcDetailLines, wcFormHtml, wcInput, wcLinkHtml, wcPageHtml, wcTapNames, wcEditTaps, wcTileHtml } from './cardview.js';
 import { addDays, daysBetween } from '../core/dates.js';
 import { icon } from '../icons.js';
-import { canEdit, dayInText, esc, offerUndo, render, set, shortDay, st, toast, today, when, zone } from './ui.js';
+import { canEdit, dayInText, esc, offerUndo, render, renderLate, set, shortDay, st, toast, today, when, zone } from './ui.js';
 import { txText, statementGuess, LOOK_BACK, bankCardOf, cardPaymentRows, cardName } from '../core/bank.js';
 import { mdyShort } from './calendar.js';
 import { withMenu } from './ui.js';
 import { placesTileHtml } from './places.js';
 import { secondTitheNow, titheStillToMove, firstTitheLeft } from './tithes.js';
-import { afterSnapshot, chargesToPick, fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, wcBankSide, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
+import { chargesToPick, fetchBank, needsDetailsCards, spendFor, helperChecksTileHtml, moneyCardHtml, billHintsFor, depositHintsFor, titheAccount, bankCardRow, cardOwed, wcBankSide, bankChoices, bankForBill, freeBankCards, linkCard, matchCards, putCheck, bankHere, atmAsksFor, bankName, bankGlance } from './balances.js';
 import * as moves from '../core/moves.js';
 import { sortEnvelopes } from '../core/cash.js';
 import { addMove, removeMove, envAmount, cashTileHtml, cashTotal } from './cash.js';
@@ -518,9 +518,8 @@ export async function autoCardPayments() {
       }
     }
   } finally { logging = false; }
-  if (changed) render();
+  if (changed) renderLate();
 }
-afterSnapshot.push(autoCardPayments);
 function pickTarget() {
   const x = st.tpick;
   if (!x) return null;
@@ -874,6 +873,7 @@ const wcIo = {
 export const wcTyped = (e) => wcInput(e, wcIo);
 
 export const section = {
+  afterBank: [autoCardPayments], // after each new bank check (balances.js)
   // Her information: loaded at unlock, and again after a sync brings changes.
   load: loadMoney,
   screens: {

@@ -199,7 +199,8 @@ async function limit(env, key, max, windowMs) {
   if (row && row.count > max) fail(429, 'slow_down');
 }
 
-// Who is calling. By default the device must be approved and, for helpers, past the 24-hour wait.
+// Who is calling. By default the device must be approved and its key ready (for every phone that's
+// as soon as she says Yes; there's no 24-hour wait since Dec 2).
 async function authDevice(request, env, { pending = false, owner = false } = {}) {
   const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
   if (!m) fail(401, 'no_token');
@@ -567,8 +568,8 @@ async function listDevices(request, env) {
   })) });
 }
 
-// Cancel: signs out a device that never got the key (a helper still in the 24-hour wait):
-// its token stops working and its copy of the key is deleted. A device that has had the key is
+// Cancel: signs out a device that never got the key: its token stops working and any copy of the key
+// locked for it is deleted. A device that has had the key is
 // removed with a new key instead (rekey, below), so it can't open anything saved afterwards.
 async function removeDevice(request, env) {
   const dev = await authDevice(request, env, { owner: true });
@@ -586,7 +587,7 @@ async function removeDevice(request, env) {
 }
 
 // This phone's copy of the current key, the key chain, and the phones a new key is locked
-// for (approved and not removed, a helper in the 24-hour wait too). Only public keys here.
+// for (approved and not removed, one still waiting for its key too). Only public keys here.
 async function getKeys(request, env) {
   const dev = await authDevice(request, env);
   const hh = dev.household_id, v = await keyVersion(env, hh);

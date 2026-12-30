@@ -70,11 +70,8 @@ export const contactIo = {
 // Kept for the calendar's item page and Add (they show a contact's card and links).
 export const contactLinksHtml = (c, opts) => cv.contactLinksK(c, opts);
 export const contactCardHtml = (r, opts) => cv.contactCardK(contactIo, r, opts);
-export const contactListHtml = (mode) => cv.contactListK(contactIo, mode);
 // Where a contact's page goes back to: where she came from, or its list on People.
 const listOf = (r) => (r?.data.kind === 'person' ? 'contacts' : 'bizContacts');
-// Typing into the contact form: "address.city", "portals.0.url" and so on.
-export function setDraftField(path, value) { cv.setDraftFieldK(contactIo, path, value); }
 export async function contactAction(act, b) {
   switch (act) {
     case 'openContact': st.contactId = b.dataset.id; st.contactBack = ['event', 'health', 'bday', 'person', 'allPeople', 'families', 'family'].includes(st.screen) ? st.screen : listOf(contactById(b.dataset.id)); set({ screen: 'contact' }); return true;

@@ -9,13 +9,11 @@ import * as store from '../core/store.js';
 import * as cc from '../core/car.js';
 import * as contactsCore from '../core/contacts.js';
 import * as money from '../core/money.js';
-import * as expensesCore from '../core/expenses.js';
 import { canEdit, dayLabel, offerUndo, render, set, st, toast, today, withMenu, zone } from './ui.js';
 import * as bank from '../core/bank.js';
 import { carApptLog, carLinkAskHtml, carLinkWanted, carAboutHtml, carAct, carBillsHtml, carBillSaved, carCx, carDueOn, carEditHtml, carEvRowHtml, carHistoryHtml, carInput, carPageHtml, carRemHtml, carSpentHtml, carTapNames, carEditTaps, carTileText, carTodayHtml, currentCar, remEditHtml, svcEditHtml } from './carview.js';
 import { addFile, fileBtn } from './files.js';
-import { addMove, removeMove, restoreMove, allEnvelopes, envAmount } from './cash.js';
-import { spendFrom } from '../core/cash.js';
+import { allEnvelopes, saveExpense } from './cash.js';
 import { contactName } from './health.js';
 import { remindersChanged } from './settings.js';
 import { expand } from '../core/events.js';
@@ -29,28 +27,6 @@ export async function loadCars() {
   st.carRems = await store.allWith('car_reminders', 'from');
 }
 
-// A service's expense (Jen, Nov 30): saved or taken off with its envelope line, as a calendar
-// expense is. Returns a function that puts back what was there before.
-async function setExpense(serviceId, data) {
-  const id = cc.carExpenseId(serviceId), was = (st.expenses ||= []).find((r) => r.id === id) || null;
-  const oldLine = was ? await removeMove(expensesCore.expMoveId(id)) : null;
-  if (data) {
-    await store.put('expenses', data, { id, date: data.date });
-    st.expenses = [...st.expenses.filter((r) => r.id !== id), { id, table: 'expenses', date: data.date, data }];
-    const env = data.env ? (st.cash || []).find((r) => r.id === data.env) : null;
-    const used = env ? spendFrom({ amount: envAmount(env) }, data.amount).used : 0;
-    if (used) await addMove(env, { env: env.id, date: data.date, at: Date.now(), amount: -used, note: expensesCore.lineNote(data.title, ''), from: { expense: id } }, { id: expensesCore.expMoveId(id) });
-  } else if (was) {
-    await store.remove(id);
-    st.expenses = st.expenses.filter((r) => r.id !== id);
-  }
-  return async () => {
-    await removeMove(expensesCore.expMoveId(id));
-    if (was) { await store.put('expenses', was.data, { id, date: was.data.date }); st.expenses = [...st.expenses.filter((r) => r.id !== id), was]; }
-    else if ((st.expenses || []).some((r) => r.id === id)) { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); }
-    if (oldLine) await restoreMove(oldLine);
-  };
-}
 const TABLE_KEY = { cars: 'cars', car_service: 'carService', car_reminders: 'carRems' };
 
 // What the shared screens read and change.
@@ -79,7 +55,7 @@ export const carIo = {
     return id;
   },
   async remove(table, id) { await store.remove(id); const key = TABLE_KEY[table]; st[key] = (st[key] || []).filter((r) => r.id !== id); },
-  setExpense,
+  setExpense: (serviceId, data) => saveExpense(cc.carExpenseId(serviceId), data),
   async addContact(name) {
     const { contact } = contactsCore.tidy({ ...contactsCore.emptyContact('vendor'), name });
     const id = await store.put('contacts', contact);

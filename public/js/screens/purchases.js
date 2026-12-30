@@ -6,46 +6,21 @@
 // Table: 'purchases' (core/purchases.js has its shape), and its expense in 'expenses' (purchase, kind 'Big purchase').
 import * as store from '../core/store.js';
 import * as pc from '../core/purchases.js';
-import * as expensesCore from '../core/expenses.js';
 import * as bank from '../core/bank.js';
 import * as cc from '../core/car.js';
 import { canEdit, offerUndo, render, set, st, toast, today, withMenu, zone } from './ui.js';
 import { buyAct, buyEditHtml, buyEditTaps, buyInput, buyItemHtml, buyListHtml, buyOfferHtml, buyTapNames, buyTile, buyTodayHtml, chargeKeepHtml, keepCx } from './buyview.js';
 import { carAct, svcFromCharge } from './carview.js';
 import { carIo } from './car.js';
-import { bankHere, chargeExtras, heldNow } from './balances.js';
+import { bankHere, heldNow } from './balances.js';
 import { contactName } from './health.js';
 import { addFile, fileBtn } from './files.js';
-import { addMove, removeMove, restoreMove, allEnvelopes, envAmount } from './cash.js';
-import { spendFrom } from '../core/cash.js';
+import { allEnvelopes, saveExpense } from './cash.js';
 import { remindersChanged } from './settings.js';
 import { depositsOf } from '../core/pay.js';
 
 // Table 'purchaseOfferSeen' (C3): the $300 offers she said No thanks to, { tx }, one per charge.
 export async function loadPurchases() { st.purchases = await store.all('purchases'); st.offerSeen = await store.all('purchaseOfferSeen'); }
-
-// A purchase's expense: saved or taken off with its envelope line, as a car service's is.
-// Returns a function that puts back what was there before.
-async function setExpense(purchaseId, data) {
-  const id = pc.buyExpenseId(purchaseId), was = (st.expenses ||= []).find((r) => r.id === id) || null;
-  const oldLine = was ? await removeMove(expensesCore.expMoveId(id)) : null;
-  if (data) {
-    await store.put('expenses', data, { id, date: data.date });
-    st.expenses = [...st.expenses.filter((r) => r.id !== id), { id, table: 'expenses', date: data.date, data }];
-    const env = data.env ? (st.cash || []).find((r) => r.id === data.env) : null;
-    const used = env ? spendFrom({ amount: envAmount(env) }, data.amount).used : 0;
-    if (used) await addMove(env, { env: env.id, date: data.date, at: Date.now(), amount: -used, note: expensesCore.lineNote(data.title, ''), from: { expense: id } }, { id: expensesCore.expMoveId(id) });
-  } else if (was) {
-    await store.remove(id);
-    st.expenses = st.expenses.filter((r) => r.id !== id);
-  }
-  return async () => {
-    await removeMove(expensesCore.expMoveId(id));
-    if (was) { await store.put('expenses', was.data, { id, date: was.data.date }); st.expenses = [...st.expenses.filter((r) => r.id !== id), was]; }
-    else if ((st.expenses || []).some((r) => r.id === id)) { await store.remove(id); st.expenses = st.expenses.filter((r) => r.id !== id); }
-    if (oldLine) await restoreMove(oldLine);
-  };
-}
 
 // What the shared screens read and change.
 export const buyIo = {
@@ -61,7 +36,7 @@ export const buyIo = {
     return id;
   },
   async remove(id) { await store.remove(id); st.purchases = (st.purchases || []).filter((r) => r.id !== id); },
-  setExpense,
+  setExpense: (purchaseId, data) => saveExpense(pc.buyExpenseId(purchaseId), data),
   async photo(kind) { const f = await addFile(kind); return f ? { id: f.id, kind: f.kind } : null; },
   fileHtml: (file, title) => fileBtn(file, st.screen, title, 'See it'),
   dropFile: (file) => { if (file?.id) store.removeFile(file.id); },
@@ -91,8 +66,6 @@ export const buyIo = {
   logService: (c, back) => { if (!svcFromCharge(carIo, c, back)) toast('Add your car first, on More → Car.'); },
   openService: (id) => carAct('svcOpen', { id }, carIo),
 };
-// Under each charge on Balances (C3): what it was kept as, or Keep as big purchase.
-chargeExtras.push((acct) => { const cx = keepCx(buyIo); return (t) => chargeKeepHtml(buyIo, cx, acct, t); });
 // For the rest of the app: More's tile, Today's card, the phone reminders.
 export const buyTileLine = () => buyTile(buyIo);
 export const buyToday = () => buyTodayHtml(buyIo);
@@ -105,6 +78,8 @@ const draw = (title, inner, back) => withMenu(title, 'washer', inner, back);
 const itemName = () => (st.purchases || []).find((r) => r.id === st.buyId)?.data.what || 'Big purchase';
 export const section = {
   load: loadPurchases,
+  // Under each charge on Balances (C3): what it was kept as, or Keep as big purchase.
+  chargeExtra: (acct) => { const cx = keepCx(buyIo); return (t) => chargeKeepHtml(buyIo, cx, acct, t); },
   screens: {
     buy: { tab: 'more', draw: () => draw('Big purchases', buyListHtml(buyIo), 'own') },
     buyItem: { tab: 'more', draw: () => draw(itemName(), buyItemHtml(buyIo), 'buy') },
