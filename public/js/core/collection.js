@@ -402,6 +402,64 @@ export function alreadyHave(items, cand, exceptId = null) {
   return out;
 }
 
+// ---- is it the same one? (the Dec 29 review, C3 to C5) ----
+// One rule for a scan, one she types in, and a list: 'same' when there's nothing to doubt, 'maybe'
+// when something is missing or doesn't agree, '' when it's another thing. A code that matches is
+// always the same one, and is checked before this. A movie or game from another year may be a
+// remake; a book needs its author to be sure.
+function sameAuthor(a, b) {
+  const x = core(a), y = core(b);
+  if (!x || !y) return '';
+  const wx = x.split(' '), wy = y.split(' '), tight = (w) => w.join('');
+  if (tight(wx) === tight(wy) || tight([...wx].sort()) === tight([...wy].sort())) return 'yes';
+  const [few, many] = wx.length < wy.length ? [wx, wy] : [wy, wx];
+  return wx[wx.length - 1] === wy[wy.length - 1] || few.every((w) => many.includes(w)) || oneEdit(x, y) ? 'part' : 'no';
+}
+const otherYear = (a, b) => !!a.year && !!b.year && Number(a.year) !== Number(b.year);
+export function matchOf(have, cand) {
+  if (!closeEnough(have.name, cand.name)) return '';
+  const a = itemType(have), b = itemType(cand), exact = core(have.name) === core(cand.name);
+  if (a && b && a !== b) return '';
+  if (a === 'book' || b === 'book') {
+    const who = sameAuthor(have.author, cand.author);
+    return who === 'no' ? '' : exact && who === 'yes' ? 'same' : 'maybe';
+  }
+  return exact && a === b && !otherYear(have, cand) ? 'same' : 'maybe';
+}
+// Why it's only a possible match, in her words: what's missing on hers, or what doesn't agree.
+export function whyMaybe(have, cand) {
+  const a = itemType(have), b = itemType(cand), out = [];
+  if (have.wish) out.push('On your Wish list.');
+  if (core(have.name) !== core(cand.name)) out.push('The name is a little different.');
+  if (a === 'book' || b === 'book') {
+    const who = sameAuthor(have.author, cand.author);
+    if (!have.author) out.push('Yours has no author saved.');
+    else if (!cand.author) out.push('This one has no author.');
+    else if (who === 'part') out.push(`Yours is by ${have.author}. This one is by ${cand.author}.`);
+  } else if (otherYear(have, cand)) out.push(`Yours is from ${have.year}. This one is from ${cand.year}.`);
+  else if (a !== b) out.push(a ? 'The barcode doesn’t say what kind of thing this is.' : `Yours isn’t marked as a ${b}.`);
+  return out.join(' ');
+}
+// What a scan's looked-up title is, against everything she has: { status: 'have' | 'wish' |
+// 'maybe' | '', have: her items to show, noCode: the ones its barcode can be saved on }.
+export function scanMatches(items, looked) {
+  if (!looked?.title) return { status: '', have: [], noCode: [] };
+  const cand = { ...looked, name: looked.title }, by = { same: [], maybe: [] };
+  // With no kind (a barcode site's plain name), a name alone is never sure.
+  for (const i of items) { const m = matchOf(i.data, cand); if (m) by[m === 'same' && itemType(cand) ? 'same' : 'maybe'].push(i); }
+  const mine = (l) => l.filter((i) => !i.data.wish), wish = (l) => l.filter((i) => i.data.wish);
+  const [status, have] = mine(by.same).length ? ['have', mine(by.same)]
+    : mine(by.maybe).length ? ['maybe', [...mine(by.maybe), ...wish(by.same)]]
+      : by.same.length ? ['wish', by.same] : by.maybe.length ? ['maybe', by.maybe] : ['', []];
+  return { status, have, noCode: withoutCode(have) };
+}
+// One she's typing in that she may have already: { item, sure } or null, the surest first.
+export function dupOf(items, data, exceptId = null) {
+  const found = alreadyHave(items, data, exceptId).map((x) => ({ item: x.item, m: x.why === 'isbn' || x.why === 'barcode' ? 'same' : matchOf(x.item.data, data) })).filter((x) => x.m);
+  const best = found.find((x) => x.m === 'same') || found[0];
+  return best ? { item: best.item, sure: best.m === 'same' } : null;
+}
+
 // ---- an item ----
 export function emptyItem(today, tags = []) {
   return { name: '', tags: [...tags], bought: today, from: '', done: '', photos: { finished: null, box: null }, preview: '', forWho: '', price: '', note: '', author: '', isbn: '', barcode: '', given: null, year: '', pages: '', lookup: '', wish: false,
@@ -507,8 +565,6 @@ export function findByCode(items, code) {
   const k = codeKey(code.isbn || code.barcode);
   return k ? items.filter((i) => codeKeys(i.data).includes(k)) : [];
 }
-// A book she added by hand (no code yet) with the same title and author as one just looked up.
-export const sameBookNoCode = (items, book) => items.filter((i) => !codeKeys(i.data).length && book.author && core(i.data.name) === core(book.title) && core(i.data.author) === core(book.author));
 // The name an item gets when she saves a book by its ISBN with no signal.
 export const pendingName = (isbn) => `Book ${isbn}`;
 
@@ -533,9 +589,7 @@ export function lookedLine(l) {
   if (l.type === 'game') return [l.category || (l.gameKind && l.gameKind !== 'Other' ? `${l.gameKind} game` : ''), l.year, l.publisher].filter(Boolean).join(' · ');
   return [l.year, l.pages ? `${l.pages} pages` : ''].filter(Boolean).join(' · ');
 }
-// A movie or game she typed in by hand (same type, a close name) that a scan just named: hers already.
-export const sameLooked = (items, l) => (l?.title && ['movie', 'game'].includes(l.type) ? items.filter((i) => itemType(i.data) === l.type && closeEnough(i.data.name, l.title)) : []);
-// Of those, the ones with no barcode yet, so Scan can offer to save it on them.
+// The ones with no barcode yet, so Scan can offer to save it on them.
 export const withoutCode = (items) => items.filter((i) => !codeKeys(i.data).length);
 
 // ---- gifts for a person (Birthdays, session 5) ----
@@ -621,7 +675,9 @@ export const boughtNow = (data, today) => ({ ...data, wish: false, bought: today
 // list pasted twice is all hers already, but a second DVD of something she has one of is a copy.
 // A remake (the same title, another year) is never hers already. One on her Wish list is marked
 // and stays ticked; Add moves it into her collection, bought today (importFound).
-// { rows: [{ data, have: item | null, copy: bool, wish: item | null }], skipped: n } or { error }.
+// A book by another author is never hers already; one whose author is only partly the same is a
+// possible match (`maybe`), left unticked with its box, so she decides (the Dec 29 review, C4).
+// { rows: [{ data, have: item | null, copy: bool, wish: item | null, maybe: item | null }], skipped: n } or { error }.
 const IMPORT_FIELDS = ['type', 'name', 'author', 'year', 'pages', 'publisher', 'minutes', 'series', 'volume', 'category', 'summary', 'format', 'rating', 'gameKind', 'players', 'ages', 'isbn', 'barcode', 'note', 'tags', 'animated', 'toyKind', 'batteries'];
 // alreadyHave for many candidates at once (Add many at once, a shelf of 800, Jen, Dec 2): the same
 // answers in the same order, with each name worked out once and looked up by its length, so a
@@ -669,8 +725,8 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     const r = cleanCollItem(d, today);
     if (r.error) { skipped++; continue; }
     const byCode = (x) => x.why === 'isbn' || x.why === 'barcode';
-    const otherYear = (x) => x.data.year && r.data.year && Number(x.data.year) !== Number(r.data.year);
-    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item)));
+    const who = (x) => (r.data.type === 'book' ? sameAuthor(x.item.data.author, r.data.author) : '');
+    const like = (have) => have(r.data).filter((x) => byCode(x) || ((x.why !== 'name' || itemType(x.item.data) === r.data.type) && !otherYear(x.item.data, r.data) && !['no', 'part'].includes(who(x))));
     const mine = like(ownedHave);
     const sameFormat = (x) => !x.data.format || !r.data.format || x.data.format === r.data.format;
     const have = mine.find((x) => !claimed.has(x.item.id) && (byCode(x) || !sameThing(x.item.data, r.data) || sameFormat(x.item)))?.item || null;
@@ -682,7 +738,8 @@ export function readImport(text, items, today, { liveTagIds = [] } = {}) {
     // what she already added). Only when it's the same thing, never a name that's merely close.
     const same = have && (mine.some((x) => x.item === have && byCode(x)) || sameThing(have.data, r.data));
     const fill = same ? importChanges(have.data, r.data, 'fill').fields : [], replace = same ? importChanges(have.data, r.data, 'replace').fields : [];
-    rows.push({ data: r.data, have, copy, wish, fill, replace });
+    const maybe = !have && !wish && !copy ? ownedHave(r.data).find((x) => itemType(x.item.data) === r.data.type && who(x) === 'part')?.item || null : null;
+    rows.push({ data: r.data, have, copy, wish, maybe, fill, replace });
     seen.set(key, [...(seen.get(key) || []), r.data]);
   }
   if (!rows.length) return { error: 'Nothing in that list has a title. Ask Claude for the list again.' };
@@ -711,7 +768,7 @@ export function changeWords(d, fields) {
   return names.length <= 3 ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }
 // Which rows start ticked: new ones, Wish list finds, and ones she has that the list adds to.
-export const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : true);
+export const importStartsOn = (r, mode = 'fill') => (r.have ? (mode === 'replace' ? r.replace : r.fill).length > 0 : !r.maybe);
 // One from the list that was on her Wish list: hers now, bought today, with what the list knows
 // filling only what's empty (her own words are kept).
 export function importFound(wishData, listData, today) {

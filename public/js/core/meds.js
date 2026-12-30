@@ -94,6 +94,19 @@ export function addFill(med, date, qty = med.supply) {
   return { ...med, fills: [...(med.fills || []), { date, qty }].sort((a, b) => a.date.localeCompare(b.date)).slice(-50) };
 }
 
+// Her fills after the medicine's form is saved. "Last filled" is the newest fill as the form opened
+// (lastWas; '' when there was none): a later day adds a fill, the same or an earlier day corrects
+// that one, and so does another number in a fill. If she changed neither, her fills stay as they
+// are, with any fill another phone added meanwhile (the Dec 29 review, H1).
+export function fillsFrom(now = [], { date, supply, lastWas = '', dateWas = '', supplyWas = null }) {
+  const same = date === dateWas && Number(supply) === Number(supplyWas);
+  if (!date || (same && (lastWas || now.length))) return [...now];
+  const fill = { date, qty: Number(supply) }, i = now.findIndex((f) => f.date === lastWas);
+  if (lastWas && date <= lastWas && i < 0) return [...now]; // the fill she corrected isn't there any more
+  const fills = lastWas && date <= lastWas ? now.map((f, j) => (j === i ? fill : f)) : [...now.filter((f) => f.date !== date), fill];
+  return fills.sort((a, b) => a.date.localeCompare(b.date));
+}
+
 // The refill reminders her phone uploads (Fix 3): at 9 am, remindDays before each one runs
 // out, in her time zone. Generic words only.
 export function buildRefillReminders(meds, today, timeZone, now = Date.now(), days = 30) {

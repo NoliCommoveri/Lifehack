@@ -160,6 +160,7 @@ export async function cashAction(act, b) {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
       const r = (st.cash || []).find((x) => x.id === d.id);
       st.envDraft = r ? { id: r.id, name: r.data.name, amount: String(envAmount(r)), tithe: !!r.data.tithe } : { id: null, name: '', amount: '', tithe: false, back: d.back || 'cash' };
+      store.startFrom(st.envDraft, r?.id);
       set({ screen: 'envEdit', msg: '' }); return true;
     }
     case 'envTithe': st.envDraft.tithe = !!d.v; set({}); return true;
@@ -168,7 +169,7 @@ export async function cashAction(act, b) {
       const was = (st.cash || []).find((r) => r.id === x.id);
       const { data, error } = cash.cleanEnvelope({ ...x, amount: was ? envAmount(was) : x.amount }, others);
       if (error) { set({ msg: error }); return true; }
-      const id = await store.put('cash', data, { id: x.id || undefined });
+      const id = await store.put('cash', data, { id: x.id || undefined, from: x });
       const rec = { id, table: 'cash', data };
       st.cash = [...(st.cash || []).filter((r) => r.id !== id), rec];
       // A new envelope's history starts with the cash she typed.
@@ -223,14 +224,14 @@ export async function cashAction(act, b) {
     case 'envLine': {
       if (!canEdit()) { toast(VIEW_ONLY); return true; }
       const m = moves().find((x) => x.id === d.id);
-      st.envLineId = d.id; st.envMv = { note: m?.data.note || '' };
+      st.envLineId = d.id; st.envMv = store.startFrom({ note: m?.data.note || '' }, m?.id);
       set({ screen: 'envLine', msg: '' }); return true;
     }
     case 'envLineSave': {
       const m = moves().find((x) => x.id === st.envLineId);
       if (!m) return true;
       const data = { ...m.data, note: String(st.envMv?.note || '').trim().replace(/\s+/g, ' ').slice(0, 60) };
-      await store.put('cash_moves', data, { id: m.id, date: data.date }); keep({ ...m, data });
+      await store.put('cash_moves', data, { id: m.id, date: data.date, from: st.envMv }); keep({ ...m, data });
       st.envMv = null; st.envId = m.data.env;
       set({ screen: 'envPage', msg: '' }); toast('Saved.'); return true;
     }

@@ -93,9 +93,15 @@ export function move(ev, date, newDate, newTime, newId) {
     return { updated: { ...ev, date: newDate, time: newTime, marks, movedFrom: ev.movedFrom || date }, created: null };
   }
   const exceptions = [...(ev.exceptions || []).filter((e) => e.date !== date), { date, kind: 'override', overrideRecordId: newId }];
-  const created = { kind: ev.kind, title: ev.title, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date, ...(ev.car ? { car: ev.car, carReminder: ev.carReminder || '' } : {}) };
+  // Everything about it comes along (where it is, who it's with, its car); only what makes it a
+  // series doesn't (the Dec 29 review, A1).
+  const created = { ...ev, contactId: ev.contactId || null, notes: ev.notes || '', remind: ev.remind ?? null, date: newDate, time: newTime, repeat: null, exceptions: [], marks: {}, movedFrom: date };
   return { updated: { ...ev, exceptions }, created };
 }
+
+// The record a moved day becomes: the same one on every phone, so moving the same day on two phones
+// makes one item, not two (the Dec 29 review, A2).
+export const movedId = (seriesId, date) => `${seriesId.slice(0, 50)}-m${date.replace(/-/g, '')}`;
 
 // "Delete just this one" on a repeating item.
 export function skip(ev, date) {

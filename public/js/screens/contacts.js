@@ -53,8 +53,9 @@ export const contactIo = {
     const t = today();
     return expand(st.events.filter((e) => e.data.contactId === id), t, addDays(t, 365)).filter((o) => o.status === 'planned').slice(0, 3).map((o) => evRow(o, true)).join('');
   },
-  async saveFamily(id, data) {
-    id = await store.put('families', data, id ? { id } : {});
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async saveFamily(id, data, from) {
+    id = await store.put('families', data, id ? { id, from } : {});
     st.families = [...(st.families || []).filter((r) => r.id !== id), { id, table: 'families', data }];
     return id;
   },
@@ -81,7 +82,8 @@ export async function contactAction(act, b) {
     case 'newContact': st.cdraft = cv.newDraftK(contactIo, b.dataset.k || 'doctor'); st.cReturn = st.screen === 'bizContacts' ? 'bizContacts' : 'contacts'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'editContact': {
       const r = contactById(st.contactId);
-      st.cdraft = cv.newDraftK(contactIo, r.data.kind, r);
+      st.cdraft = store.startFrom(cv.newDraftK(contactIo, r.data.kind, r), r.id);
+      store.startFrom(st.cdraft, ppl.personOfContact(st.people, r.id)?.id); // their name is on their person
       st.cReturn = 'contact'; set({ screen: 'contactEdit', msg: '' }); return true;
     }
     case 'cKind': {
@@ -99,7 +101,7 @@ export async function contactAction(act, b) {
       // A Person's names, Relationship to you and Kid or adult are kept on their person: the one she
       // added a phone number for, or theirs (People, Jen, Dec 4).
       const fp = contact.kind === 'person' ? forPerson : null;
-      const newId = await savePersonOrContact(contact, { id, names, forPerson: fp });
+      const newId = await savePersonOrContact(contact, { id, names, forPerson: fp, from: st.cdraft });
       if (contact.kind === 'person') await cv.setFamilyK(contactIo, ppl.personOfContact(st.people, newId)?.id, family); // a family's people are people (People P2)
       const back = st.cReturn;
       st.cdraft = null;

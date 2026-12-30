@@ -53,7 +53,7 @@ test('every section loads its information at unlock and again after a sync (Sess
     assert.equal(typeof sections.find((s) => s.file === f)?.load, 'function', `${f} has a load`);
   }
   const body = (fn) => { const i = all.indexOf(fn); return all.slice(i, all.indexOf('\n}\n', i)); };
-  assert.match(body('export async function loadAll'), /for \(const s of router\.sections\) if \(s\.load\) await s\.load\(\)/);
+  assert.match(all, /export const loadAll = \(\) => store\.reload\(async \(\) => \{[^}]*for \(const s of router\.sections\) if \(s\.load\) await s\.load\(\);/);
   assert.match(body('async function afterUnlock'), /await loadAll\(\)/);
   assert.match(body('async function syncOnce'), /if \(pulled\) await loadAll\(\)/);
   const called = [...body('async function syncOnce').matchAll(/\b(load[A-Z]\w*)\(/g)].map((m) => m[1]);

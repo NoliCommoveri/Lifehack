@@ -81,9 +81,10 @@ export const feastIo = {
   families: () => st.families || [],
   peopleAll: () => st.people || [], // with data.name (records.js relinkPeople)
   birthdays: () => bdaysLinked(), // each with the contact it is, through its person (core/people.js)
-  async save(table, id, data) {
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async save(table, id, data, from) {
     const key = TABLE_KEY[table];
-    id = await store.put(table, data, id ? { id } : {});
+    id = await store.put(table, data, id ? { id, from } : {});
     st[key] = [...(st[key] || []).filter((r) => r.id !== id), { id, table, data }];
     if (['feast_trips', 'feast_stays', 'services'].includes(table)) remindersChanged(); // the night-before reminders follow the trip's days and the services
     return id;

@@ -19,6 +19,7 @@ export const TX_DAYS = 30;             // how far back to ask for charges (Simpl
 export const TX_KEEP = 150;            // charges kept for each account, newest first; pending ones are always kept
 export const STALE_MS = 2 * DAY;       // an account not updated in 2 days turns amber on her phone
 const ALERT_EVERY = 3 * DAY;
+const ASK_MS = 60 * 1000;             // SimpleFIN gets this long to answer
 export const ALERT_TITLE = 'Lifehack: her banks';
 export const ALERT_TEXT = 'One of her bank connections needs attention. Her phone shows which, in Money, Balances.';
 const enc = new TextEncoder();
@@ -42,7 +43,7 @@ export function readAccessUrl(text) {
 }
 export async function claim(claimUrl, fetchFn = fetch) {
   let res;
-  try { res = await fetchFn(claimUrl, { method: 'POST', headers: { 'Content-Length': '0' } }); } catch { return { error: 'simplefin_unreachable' }; }
+  try { res = await fetchFn(claimUrl, { method: 'POST', headers: { 'Content-Length': '0' }, signal: AbortSignal.timeout(ASK_MS) }); } catch { return { error: 'simplefin_unreachable' }; }
   if (res.status === 403) return { error: 'token_used' };
   if (!res.ok) return { error: 'simplefin_unreachable' };
   const access = readAccessUrl(await res.text());
@@ -76,13 +77,15 @@ export const newBankKey = () => b64u(crypto.getRandomValues(new Uint8Array(32)))
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : '');
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
 const ms = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n * 1000 : null; };
+// The items of a list in the answer; anything in it that isn't one is left out.
+const items = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
 // What's kept from one answer, before it's locked: each account's name, balance and last
 // charges, and SimpleFIN's messages (like a bank asking her to sign in again).
 export function shapeSnapshot(data, now = Date.now()) {
-  const conns = new Map((Array.isArray(data?.connections) ? data.connections : []).map((c) => [str(c.conn_id, 100), str(c.name || c.org_name, 100)]));
-  const accounts = (Array.isArray(data?.accounts) ? data.accounts : []).slice(0, 60).map((a) => {
+  const conns = new Map(items(data?.connections).map((c) => [str(c.conn_id, 100), str(c.name || c.org_name, 100)]));
+  const accounts = items(data?.accounts).slice(0, 60).map((a) => {
     const conn = str(a.conn_id, 100);
-    const tx = (Array.isArray(a.transactions) ? a.transactions : []).map((t) => ({
+    const tx = items(a.transactions).map((t) => ({
       id: str(t.id, 100), amount: num(t.amount), desc: str(t.description || t.payee || t.memo, 120),
       posted: ms(t.posted), at: ms(t.transacted_at), pending: !!t.pending || !ms(t.posted),
     })).filter((t) => t.amount !== null).sort((x, y) => (y.at || y.posted || now) - (x.at || x.posted || now))
@@ -95,7 +98,7 @@ export function shapeSnapshot(data, now = Date.now()) {
     };
   }).filter((a) => a.id && a.balance !== null);
   const errors = [
-    ...(Array.isArray(data?.errlist) ? data.errlist : []).map((e) => ({ code: str(e.code, 40) || 'gen', msg: str(e.msg, 300), conn: str(e.conn_id, 100), acct: str(e.account_id, 100) })),
+    ...items(data?.errlist).map((e) => ({ code: str(e.code, 40) || 'gen', msg: str(e.msg, 300), conn: str(e.conn_id, 100), acct: str(e.account_id, 100) })),
     ...(Array.isArray(data?.errors) ? data.errors : []).map((m) => ({ code: 'gen', msg: str(m, 300), conn: '', acct: '' })),
   ].slice(0, 30);
   return { v: 1, fetchedAt: now, accounts, errors };
@@ -106,7 +109,7 @@ export async function fetchAccounts(access, { now = Date.now(), fetchFn = fetch 
   u.username = ''; u.password = '';
   const url = `${u.href.replace(/\/$/, '')}/accounts?version=2&pending=1&start-date=${Math.floor((now - TX_DAYS * DAY) / 1000)}`;
   let res;
-  try { res = await fetchFn(url, { headers: { Authorization: 'Basic ' + auth } }); } catch { return { status: 'failed' }; }
+  try { res = await fetchFn(url, { headers: { Authorization: 'Basic ' + auth }, signal: AbortSignal.timeout(ASK_MS) }); } catch { return { status: 'failed' }; }
   if (res.status === 402) return { status: 'renew' };      // the SimpleFIN subscription lapsed
   if (res.status === 403) return { status: 'disabled' };   // access turned off or removed on SimpleFIN
   if (!res.ok) return { status: 'failed' };
@@ -162,6 +165,9 @@ const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
 
 // ---------- one check ----------
 // Returns the connection's new status. Never throws for SimpleFIN's or the key's problems.
+// The check is counted, and the next one's time set, before SimpleFIN is asked: an answer Lifehack
+// can't handle, or two checks at once, can't ask again past the day's limit. 'busy': another
+// check has it.
 export async function checkOne(env, row, { now = Date.now(), fetchFn = env.bankFetch || fetch, pushFetch } = {}) {
   const db = env.DB, hh = row.household_id;
   const fresh = row.check_day === utcDay(now);
@@ -172,15 +178,20 @@ export async function checkOne(env, row, { now = Date.now(), fetchFn = env.bankF
     return 'cap';
   }
   const access = await openAccess(env, hh, row.access_ct);
+  const mine = await db.prepare(`UPDATE bank_connections SET last_check_at = ?2, next_check_at = ?3, check_day = ?4, checks_today = ?5, fails_today = ?6
+      WHERE household_id = ?1 AND last_check_at IS ?7 AND access_ct = ?8 RETURNING household_id`)
+    .bind(hh, now, next, utcDay(now), checks + (access ? 1 : 0), fails, row.last_check_at ?? null, row.access_ct).first();
+  if (!mine) return 'busy';
   let status, snap;
-  if (!access) status = 'nokey';
-  else ({ status, snap } = await fetchAccounts(access, { now, fetchFn }));
+  try {
+    if (!access) status = 'nokey';
+    else ({ status, snap } = await fetchAccounts(access, { now, fetchFn }));
+  } catch (e) { console.error('bank answer:', e?.message ?? e); status = 'failed'; }
   const got = snap ? snap.accounts.length : null;
   // An answer with no accounts at all, after one that had some, is a failed check: her last
   // balances stay as they were (Jen, Dec 4: SimpleFIN once sent none while her banks were fine).
   if (got === 0 && row.kept_accounts > 0) status = 'failed';
-  const ok = status === 'ok' || status === 'warning';
-  if (ok) {
+  if (status === 'ok' || status === 'warning') try {
     const phones = (await db.prepare(OWNER_PHONES).bind(hh).all()).results;
     const sealed = [];
     for (const p of phones) {
@@ -190,10 +201,11 @@ export async function checkOne(env, row, { now = Date.now(), fetchFn = env.bankF
       db.prepare('DELETE FROM bank_snapshots WHERE household_id = ?1').bind(hh),
       ...sealed.map(([id, data]) => db.prepare('INSERT INTO bank_snapshots (household_id, device_id, fetched_at, data) VALUES (?1, ?2, ?3, ?4)').bind(hh, id, now, data)),
     ]);
-  }
-  await db.prepare(`UPDATE bank_connections SET status = ?2, last_check_at = ?3, last_ok_at = ?4, next_check_at = ?5, check_day = ?6,
-      checks_today = ?7, fails_today = ?8, last_accounts = ?9, kept_accounts = ?10, last_codes = ?11 WHERE household_id = ?1`)
-    .bind(hh, status, now, ok ? now : row.last_ok_at ?? null, next, utcDay(now), checks + (access ? 1 : 0), fails + (ok ? 0 : 1),
+  } catch (e) { console.error('bank copies:', e?.message ?? e); status = 'failed'; } // like an answer too big to keep: her last balances stay
+  const ok = status === 'ok' || status === 'warning';
+  await db.prepare(`UPDATE bank_connections SET status = ?2, last_ok_at = ?3, fails_today = ?4, last_accounts = ?5, kept_accounts = ?6, last_codes = ?7
+      WHERE household_id = ?1`)
+    .bind(hh, status, ok ? now : row.last_ok_at ?? null, fails + (ok ? 0 : 1),
       snap ? got : row.last_accounts ?? null, ok ? got : row.kept_accounts ?? null, snap ? codesOf(snap.errors) : row.last_codes ?? null).run();
   await maybeAlert(env, { ...row, status, last_ok_at: ok ? now : row.last_ok_at }, { now, fetchFn: pushFetch });
   return status;
@@ -258,6 +270,7 @@ export async function refresh(env, dev, { now = Date.now(), fetchFn = env.bankFe
   if (!row) return { error: 'not_connected', status: 404 };
   if (row.last_check_at && now - row.last_check_at < NOW_GAP) return { error: 'too_soon', status: 429, retryAt: row.last_check_at + NOW_GAP };
   const r = await checkOne(env, row, { now, fetchFn });
+  if (r === 'busy') return { error: 'too_soon', status: 429, retryAt: now + NOW_GAP };
   if (r === 'cap') return { error: 'too_many_today', status: 429 };
   return { state: await bankState(env, dev, now) };
 }

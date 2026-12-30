@@ -168,7 +168,7 @@ test('a payment she didn\'t mark is logged from the bank, with its amount, and m
   const c = card();
   const a = money.logCardPayment(c, RULE(c), row('2026-11-28', 250));
   assert.equal(a.nextDue, '2027-01-02');
-  assert.deepEqual(a.payments[0], { due: '2026-12-02', paidOn: '2026-11-28', amount: 250, tx: { key: 'dc|2026-11-28250', acct: 'dc', amount: 250, day: '2026-11-28' }, auto: true });
+  assert.deepEqual(a.payments[0], { id: 'tx:dc|2026-11-28250', due: '2026-12-02', paidOn: '2026-11-28', amount: 250, tx: { key: 'dc|2026-11-28250', acct: 'dc', amount: 250, day: '2026-11-28' }, auto: true });
   assert.equal(money.logCardPayment(a, RULE(a), row('2026-11-28', 250)), null, 'the same row once');
   // More before that due date: kept toward the same bill, the due date stays.
   const b = money.logCardPayment(a, RULE(a), row('2026-12-01', 100));

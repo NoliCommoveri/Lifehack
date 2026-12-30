@@ -280,14 +280,14 @@ export async function hvAct(act, d, io) {
     case 'wtRange': s.wtRange = d.k; io.render(); return true;
     case 'wtMore': s.wtMore = !s.wtMore; io.render(); return true;
     case 'wtAdd': s.wForm = { id: null, lb: '', date: today, note: '' }; s.hvMsg = ''; io.go('weightEdit'); return true;
-    case 'wtOpen': { const w = io.weights().find((x) => x.id === d.id); if (!w) return true; s.wForm = { id: w.id, lb: wtLb(w.lb), date: w.date, note: w.note || '' }; s.hvMsg = ''; io.go('weightEdit'); return true; }
+    case 'wtOpen': { const w = io.weights().find((x) => x.id === d.id); if (!w) return true; s.wForm = { id: w.id, lb: wtLb(w.lb), date: w.date, note: w.note || '' }; io.started?.(s.wForm); s.hvMsg = ''; io.go('weightEdit'); return true; }
     case 'wtSave': {
       const f = s.wForm || {};
       f.lb = hvVal('wtLb', f.lb); f.date = hvVal('wtDate', f.date) || today; f.note = hvVal('wtNote', f.note);
       const { weighIn, error } = wtClean(f, today);
       if (error) return msg(error);
       const was = f.id ? io.weights().find((x) => x.id === f.id) : null;
-      const id = await io.save('weight', f.id, weighIn);
+      const id = await io.save('weight', f.id, weighIn, f);
       s.wForm = null; s.hvMsg = ''; s.htab = 'weight'; io.go('health');
       if (was) { const { id: _i, ...old } = was; io.undo(`Changed to ${wtLb(weighIn.lb)} lb.`, async () => { await io.save('weight', id, old); }); }
       else io.undo(`Saved ${wtLb(weighIn.lb)} lb.`, async () => { await io.remove('weight', id); });
@@ -315,7 +315,7 @@ export async function hvAct(act, d, io) {
     case 'flOpen': {
       const c = io.checkIns().find((x) => x.id === d.id);
       if (!c) return true;
-      s.flForm = { id: c.id, mood: c.mood, sick: !!c.sick, symptoms: [...(c.symptoms || [])], other: c.other || '', note: c.note || '', date: c.date, time: c.time, back: io.st.screen === 'feelDay' ? 'feelDay' : 'health' };
+      s.flForm = { id: c.id, mood: c.mood, sick: !!c.sick, symptoms: [...(c.symptoms || [])], other: c.other || '', note: c.note || '', date: c.date, time: c.time, back: io.st.screen === 'feelDay' ? 'feelDay' : 'health' }; io.started?.(s.flForm);
       s.hvMsg = ''; io.go('feelEdit'); return true;
     }
     case 'flMood': flKeep(s); s.flForm.mood = Number(d.n); s.hvMsg = ''; io.render(); return true;
@@ -333,7 +333,7 @@ export async function hvAct(act, d, io) {
       const { checkIn, error } = flClean(f, today);
       if (error) return msg(error);
       const was = f.id ? io.checkIns().find((x) => x.id === f.id) : null;
-      const id = await io.save('feel', f.id, checkIn);
+      const id = await io.save('feel', f.id, checkIn, f);
       const back = f.back === 'feelDay' && io.checkIns().some((x) => x.date === s.flDay) ? 'feelDay' : 'health';
       s.flForm = null; s.hvMsg = ''; s.htab = 'feel'; io.go(back);
       const day = flDays(io.checkIns(), checkIn.date, checkIn.date)[0];

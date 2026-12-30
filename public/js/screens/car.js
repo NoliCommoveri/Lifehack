@@ -20,13 +20,13 @@ import { contactName } from './health.js';
 import { remindersChanged } from './settings.js';
 import { expand } from '../core/events.js';
 import { addDays } from '../core/dates.js';
-import { evById, putEvent } from './calendar.js';
+import { evById, putEvent, showEvent } from './calendar.js';
 import { heldNow } from './balances.js';
 
 export async function loadCars() {
   st.cars = await store.all('cars');
   st.carService = await store.all('car_service');
-  st.carRems = await store.all('car_reminders');
+  st.carRems = await store.allWith('car_reminders', 'from');
 }
 
 // A service's expense (Jen, Nov 30): saved or taken off with its envelope line, as a calendar
@@ -71,9 +71,10 @@ export const carIo = {
   payWith: () => [...(st.cards || []).map((r) => r.data.name), ...allEnvelopes().map((e) => e.name)],
   shops: () => (st.contacts || []).filter((r) => r.data.kind === 'vendor' && r.data.name).map((r) => ({ id: r.id, name: r.data.name })).sort((a, b) => a.name.localeCompare(b.name)),
   contactName: (id) => contactName(id),
-  async save(table, id, data) {
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async save(table, id, data, from) {
     const key = TABLE_KEY[table];
-    id = await store.put(table, data, id ? { id } : {});
+    id = await store.put(table, data, id ? { id, from } : {});
     st[key] = [...(st[key] || []).filter((r) => r.id !== id), { id, table, data }];
     return id;
   },
@@ -107,7 +108,7 @@ export const carIo = {
     st.draft = { id: null, kind: 'appointment', title, date, time: '', repeat: 'none', remind: 120, notes: '', contactId: contactId || null, car, carReminder };
     set({ screen: 'edit', msg: '' });
   },
-  openAppt(id, date) { st.occ = { id, date }; st.eventBack = st.screen === 'carRem' ? 'carRem' : 'car'; set({ screen: 'event', moving: false }); },
+  openAppt(id, date) { st.occ = { id, date }; st.eventBack = st.screen === 'carRem' ? 'carRem' : 'car'; showEvent(); },
   async linkAppt(id, car, carReminder) { const r = evById(id); if (r) await putEvent(r.id, { ...r.data, car, carReminder }); },
   copy: (text) => { navigator.clipboard?.writeText(text).then(() => toast('Copied.'), () => toast(text)); },
   go: (screen) => set({ screen, msg: '' }),

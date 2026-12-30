@@ -137,9 +137,24 @@ function fail(status, message) { const e = new Error(message); e.status = status
 async function body(request, max = 2 * 1024 * 1024) {
   return (await bodyText(request, max)).data;
 }
+// What was sent, stopping as soon as it's over the limit instead of reading all of it first.
+async function readUpTo(request, max) {
+  if (Number(request.headers.get('Content-Length')) > max) fail(413, 'too_large');
+  const parts = []; let size = 0;
+  for (const reader = request.body?.getReader(); reader;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => {}); fail(413, 'too_large'); }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all;
+}
 async function bodyText(request, max = 2 * 1024 * 1024) {
-  const text = await request.text();
-  if (text.length > max) fail(413, 'too_large');
+  const text = new TextDecoder().decode(await readUpTo(request, max));
   try { return { text, data: JSON.parse(text || '{}') }; } catch { fail(400, 'bad_json'); }
 }
 async function sha256(text) {
@@ -163,7 +178,16 @@ function deviceWrap(v) {
   if (!v || typeof v !== 'object') fail(400, 'missing_fields');
   return JSON.stringify({ epk: field(v.epk, 200, true), data: field(v.data, 512, true) });
 }
-const ip = (request) => request.headers.get('CF-Connecting-IP') || 'unknown';
+// Who a guessing limit counts: one address, or for IPv6 the home network (its first half), which
+// has a new address for every try.
+export function network(address) {
+  const a = String(address || 'unknown');
+  if (!a.includes(':')) return a;
+  const [head, tail = ''] = a.split('::'), h = head.split(':').filter(Boolean), t = tail.split(':').filter(Boolean);
+  const all = a.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return all.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+const ip = (request) => network(request.headers.get('CF-Connecting-IP'));
 
 // Fix 21: count requests per key in fixed windows; refuse past the limit.
 async function limit(env, key, max, windowMs) {

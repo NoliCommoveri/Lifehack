@@ -72,7 +72,7 @@ test('mark paid moves the next due date forward, by the bill’s months', () => 
   const r = bill('w', { name: 'Water', amount: 40, every: 3, nextDue: '2026-11-30' }).data;
   const after = markPaid(r, r.rule, '2026-12-01', 40);
   assert.equal(after.nextDue, '2027-02-28');
-  assert.deepEqual(after.payments, [{ due: '2026-11-30', paidOn: '2026-12-01', amount: 40 }]);
+  assert.deepEqual(after.payments, [{ id: 'due:2026-11-30', due: '2026-11-30', paidOn: '2026-12-01', amount: 40 }]);
   assert.equal(r.payments.length, 0); // the old record is unchanged, for Undo
   assert.equal(markPaid(after, after.rule, '2027-02-20', 41).nextDue, '2027-05-30'); // back to the 30th
 });

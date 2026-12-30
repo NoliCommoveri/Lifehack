@@ -1,6 +1,6 @@
 // Calendar: the month and week, adding, done, moved and cancelled items.
 // Part of the screens (public/js/app.js is the router).
-import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, repeatId, skip, stopRepeat } from '../core/events.js';
+import { WHERE, atHome, whereText, KINDS, toAsk, expand, weekOf, recentTitles, REPEATS, REMINDS, repeatLabel, contactForTitle, mark, move, movedId, repeatId, skip, stopRepeat } from '../core/events.js';
 import * as store from '../core/store.js';
 import { icon } from '../icons.js';
 import * as money from '../core/money.js';
@@ -31,8 +31,8 @@ const KIND_ICON = { appointment: 'heart', event: 'calendar', item: 'list' };
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || KINDS[1];
 export async function loadEvents() { st.events = await store.all('events'); }
 export const evById = (id) => st.events.find((r) => r.id === id);
-export async function putEvent(id, data) {
-  const newId = await store.put('events', data, id ? { id, date: data.date } : { date: data.date });
+export async function putEvent(id, data, from = null) {
+  const newId = await store.put('events', data, id ? { id, date: data.date, from } : { date: data.date });
   const i = st.events.findIndex((r) => r.id === newId);
   if (i >= 0) st.events[i] = { ...st.events[i], data }; else st.events.push({ id: newId, table: 'events', date: data.date, data });
   return newId;
@@ -380,19 +380,19 @@ async function saveDraft() {
   const data = { exceptions: [], marks: {}, ...(old || {}), kind: d.kind, title: d.title, date: d.date, time: d.time || '', repeat: keepUntil(REPEATS.find((r) => r.id === d.repeat)?.rule ?? null, old, d.repeat), notes: (d.notes || '').trim(), remind: d.remind ?? null, contactId: contactById(d.contactId) ? d.contactId : null,
     where: d.kind === 'event' && d.where ? d.where : null, place: d.kind === 'event' && d.where === 'other' ? String(d.place || '').trim().slice(0, 80) : '',
     ...(d.car ? { car: d.car, carReminder: d.carReminder || '' } : {}) }; // made from a car reminder (C2)
-  const id = await putEvent(d.id, data);
+  const id = await putEvent(d.id, data, d);
   // "Is this for your car?" once, for a new appointment with a shop she's had car service from (C2).
   st.carLinkAsk = !old && !data.car && data.kind === 'appointment' ? carLinkFor(id, data.contactId) : null;
   st.draft = null; st.calDay = d.date; st.calMonth = d.date.slice(0, 7);
   toast(old ? 'Saved.' : `Added to your calendar for ${dayInText(d.date)}.`);
   remindersChanged();
-  if (old) { st.occ = { id, date: st.occ?.id === id ? st.occ.date : d.date }; return set({ screen: 'calendar', moving: false, msg: '' }); }
+  if (old) { st.occ = { id, date: st.occ?.id === id ? st.occ.date : d.date }; return set({ screen: 'calendar', msg: '' }); }
   set({ screen: 'calendar', msg: '' });
 }
 export function eventHtml() {
   const r = evById(st.occ?.id);
   if (!r) return `<main class="screen"><section class="card"><p>This item isn't on your calendar any more.</p></section><button class="btn2" data-act="go" data-to="calendar">Back to the calendar</button></main>`;
-  const ev = r.data, date = st.occ.date, status = ev.marks?.[date] || 'planned', id = esc(r.id);
+  const ev = r.data, date = st.occ.date, status = ev.marks?.[date] || 'planned', id = esc(r.id), k = r.id + '|' + date;
   const head = `<section class="card stack"><div class="row" style="align-items:center;flex-wrap:nowrap">${icon(KIND_ICON[ev.kind] || 'calendar', 28)}<h2 style="margin:0;flex:1">${esc(ev.title)}</h2></div>
     <div class="line"><span>Day</span><strong>${esc(longDate(date))}</strong></div>
     <div class="line"><span>Time</span><strong>${esc(ev.time ? t12(ev.time) : 'All day')}</strong></div>
@@ -407,7 +407,7 @@ export function eventHtml() {
   const home = atHome(ev);
   const costs = home ? '' : eventExpensesHtml(r.id, date, ev.title);
   if (!canEdit()) return `<main class="screen">${head}${costs}<p class="small muted">${VIEW_ONLY}</p></main>`;
-  if (st.moving) {
+  if (st.movingKey === k && st.moveDraft) {
     const m = st.moveDraft;
     const times = `<option value="">All day</option>` + timeChoices(6 * 60, 21 * 60 + 45).map((x) => `<option value="${x}" ${x === m.time ? 'selected' : ''}>${esc(t12(x))}</option>`).join('');
     return `<main class="screen">${head}<section class="card stack"><p class="label">Move it to</p>
@@ -419,11 +419,11 @@ export function eventHtml() {
   // Done, Change and Note side by side, above Call and Text (Jen, Nov 29). Change opens
   // Reschedule and Cancel it.
   const acts = status === 'planned'
-    ? `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${date}">Done</button><button class="btn2" data-act="occChange" aria-expanded="${!!st.occChanging}">Change</button><button class="btn2" data-act="occNote" aria-expanded="${!!st.occNoting}">Note</button></div>
-       ${st.occChanging ? `<div class="row"><button class="btn2" data-act="occMove">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancel it</button></div>` : ''}`
-    : `<div class="row"><button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button><button class="btn2" data-act="occNote" style="flex:0 0 auto">Note</button></div>`;
-  const noteBox = st.occNoting ? `<section class="card stack"><label class="stack"><span class="label">Note${ev.repeat ? ' (for every one)' : ''}</span><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list">${esc(ev.notes || '')}</textarea></label>
-    <div class="row"><button class="btn" data-act="occNoteSave">Save</button><button class="btn2" data-act="occNote">Cancel</button></div></section>` : '';
+    ? `<div class="acts3"><button class="btn" data-act="occDone" data-id="${id}" data-d="${date}">Done</button><button class="btn2" data-act="occChange" data-k="${esc(k)}" aria-expanded="${st.changeKey === k}">Change</button><button class="btn2" data-act="occNote" data-k="${esc(k)}" aria-expanded="${st.noteFor === k}">Note</button></div>
+       ${st.changeKey === k ? `<div class="row"><button class="btn2" data-act="occMove" data-id="${id}" data-d="${date}">Reschedule</button><button class="btn2" data-act="occCancel" data-id="${id}" data-d="${date}">Cancel it</button></div>` : ''}`
+    : `<div class="row"><button class="btn2" data-act="occPlanned" data-id="${id}" data-d="${date}">Undo: mark it ${status === 'done' ? 'not done' : 'not cancelled'}</button><button class="btn2" data-act="occNote" data-k="${esc(k)}" aria-expanded="${st.noteFor === k}" style="flex:0 0 auto">Note</button></div>`;
+  const noteBox = st.noteFor === k ? `<section class="card stack"><label class="stack"><span class="label">Note${ev.repeat ? ' (for every one)' : ''}</span><textarea id="evNote" class="input" rows="3" placeholder="For example Bring my med list">${esc(ev.notes || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="occNoteSave" data-id="${id}">Save</button><button class="btn2" data-act="occNote" data-k="${esc(k)}">Cancel</button></div></section>` : '';
   const del = ev.repeat
     ? `<div class="row"><button class="btn2" data-act="delOne">Delete just this one</button><button class="btn2" data-act="delAll">Delete every one</button></div>`
     : '<button class="btn2" data-act="delAll">Delete</button>';
@@ -441,11 +441,11 @@ export async function calendarAction(act, b) {
       const d = addDays(st.calDay || today(), 7 * Number(b.dataset.n));
       st.calDay = d; st.calMonth = d.slice(0, 7); render(); return true;
     }
-    case 'dayNoteOpen': st.dayNoteOpen = !b.dataset.close; render(); if (st.dayNoteOpen) document.getElementById('dayNote')?.focus(); return true;
+    case 'dayNoteOpen': st.dayNoteOpen = b.dataset.close ? false : store.startFrom({}, dayNoteOf(st.calDay || today())?.id); render(); if (st.dayNoteOpen) document.getElementById('dayNote')?.focus(); return true;
     case 'dayNoteSave': {
       const iso = b.dataset.d, text = String(document.getElementById('dayNote')?.value || '').trim().slice(0, 300), r = dayNoteOf(iso);
       if (r && !text) { await store.remove(r.id); st.dayNotes = st.dayNotes.filter((x) => x.id !== r.id); }
-      else if (text) { const id = await store.put('daynotes', { date: iso, text }, r ? { id: r.id, date: iso } : { date: iso }); st.dayNotes = [...(st.dayNotes || []).filter((x) => x.id !== id), { id, table: 'daynotes', date: iso, data: { date: iso, text } }]; }
+      else if (text) { const id = await store.put('daynotes', { date: iso, text }, r ? { id: r.id, date: iso, from: st.dayNoteOpen || null } : { date: iso }); st.dayNotes = [...(st.dayNotes || []).filter((x) => x.id !== id), { id, table: 'daynotes', date: iso, data: { date: iso, text } }]; }
       st.dayNoteOpen = false; toast(text ? 'Note saved.' : 'Note taken off.'); render(); return true;
     }
     case 'calToday': st.calDay = today(); st.calMonth = today().slice(0, 7); render(); return true;
@@ -474,10 +474,10 @@ export async function calendarAction(act, b) {
     case 'saveEvent': await saveDraft(); return true;
     case 'cancelEdit': { st.draft = null; set({ screen: 'calendar', msg: '' }); return true; }
     case 'occChange': st.changeKey = st.changeKey === b.dataset.k ? null : b.dataset.k; st.noteFor = null; render(); return true;
-    case 'occNote': st.noteFor = st.noteFor === b.dataset.k ? null : b.dataset.k; st.changeKey = null; render(); return true;
+    case 'occNote': st.noteFor = st.noteFor === b.dataset.k ? null : b.dataset.k; st.noteFrom = st.noteFor ? store.startFrom({}, st.noteFor.split('|')[0]) : null; st.changeKey = null; render(); return true;
     case 'occNoteSave': {
       const r = evById(b.dataset.id), notes = String(document.getElementById('evNote')?.value || '').trim().slice(0, 2000);
-      await putEvent(r.id, { ...r.data, notes }); st.noteFor = null;
+      await putEvent(r.id, { ...r.data, notes }, st.noteFrom); st.noteFor = null; st.noteFrom = null;
       toast(notes ? 'Note saved.' : 'Note taken off.'); render(); return true;
     }
     case 'pickAllDay': st.draft.time = ''; render(); return true;
@@ -485,7 +485,7 @@ export async function calendarAction(act, b) {
     // Today's rows and the week open that day on the calendar, where the item shows in full.
     case 'openOcc': st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); st.changeKey = null; st.noteFor = null; set({ screen: 'calendar' });
       document.getElementById('dayList')?.scrollIntoView({ block: 'start' }); return true;
-    case 'openOccScreen': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; set({ screen: 'event', moving: false }); return true;
+    case 'openOccScreen': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.eventBack = ['today', 'calendar'].includes(st.screen) ? st.screen : 'calendar'; showEvent(); return true;
     case 'occDone': case 'occCancel': case 'occPlanned': {
       const r = evById(b.dataset.id), date = b.dataset.d, before = r.data;
       const status = act === 'occDone' ? 'done' : act === 'occCancel' ? 'cancelled' : 'planned';
@@ -505,18 +505,17 @@ export async function calendarAction(act, b) {
     }
     case 'askMoved': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.calView = 'month'; st.calDay = b.dataset.d; st.calMonth = b.dataset.d.slice(0, 7); startMove(); set({ screen: 'calendar' }); return true;
     case 'occMove': st.occ = { id: b.dataset.id, date: b.dataset.d }; st.changeKey = null; startMove(); return true;
-    case 'moveCancel': st.movingKey = null; st.moveDraft = null; set({ moving: false }); return true;
+    case 'moveCancel': st.movingKey = null; st.moveDraft = null; render(); return true;
     case 'moveSave': {
       const r = evById(st.occ.id), m = st.moveDraft, before = r.data;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date || '')) return toast('Pick the new day first.'), true;
-      const newId = store.newRecordId();
+      const newId = movedId(r.id, st.occ.date);
       const { updated, created } = move(before, st.occ.date, m.date, m.time, newId);
       await putEvent(r.id, updated);
       if (created) await putEvent(newId, created);
       remindersChanged();
       st.occ = { id: created ? newId : r.id, date: m.date };
       st.movingKey = null; st.moveDraft = null; st.calDay = m.date; st.calMonth = m.date.slice(0, 7);
-      set({ moving: false });
       offerUndo(`Moved to ${dayInText(m.date)}.`, async () => {
         await putEvent(r.id, before);
         if (created) await deleteEvent(newId);
@@ -529,7 +528,7 @@ export async function calendarAction(act, b) {
       if (b.dataset.id) st.occ = { id: b.dataset.id, date: b.dataset.d };
       st.changeKey = null;
       const r = evById(st.occ.id), ev = r.data;
-      st.draft = { id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null, where: ev.where || null, place: ev.place || '' };
+      st.draft = store.startFrom({ id: r.id, kind: ev.kind, title: ev.title, date: ev.date, time: ev.time || '', repeat: repeatId(ev.repeat), remind: ev.remind ?? null, notes: ev.notes || '', contactId: ev.contactId || null, where: ev.where || null, place: ev.place || '' }, r.id);
       set({ screen: 'edit', msg: '' }); return true;
     }
     case 'workTap': if (!canEdit()) { toast(VIEW_ONLY); return true; } st.workTap = b.dataset.d || null; render(); return true;
@@ -564,6 +563,9 @@ export async function calendarAction(act, b) {
   }
   return false;
 }
+// An item's own page (Car's See the appointment opens it): its taps, and what they open, are the
+// same as on the calendar's day list (st.changeKey, st.noteFor, st.movingKey).
+export function showEvent() { st.changeKey = null; st.noteFor = null; st.movingKey = null; st.moveDraft = null; set({ screen: 'event' }); }
 function startMove() {
   const ev = evById(st.occ.id).data;
   st.moveDraft = { date: st.occ.date, time: ev.time || '', from: st.occ.date };
@@ -583,7 +585,7 @@ export const section = {
     calendar: { tab: 'calendar', draw: () => withMenu('Calendar', 'calendar', calendarHtml().replace('<main class="screen">', () => '<main class="screen">' + carLinkAsk())) },
     add: { tab: 'add', draw: () => withMenu('Add', 'plus', addHtml()) },
     edit: { tab: 'add', draw: () => withMenu(st.draft.id ? 'Change' : 'Add ' + kindOf(st.draft.kind).label.toLowerCase(), 'plus', editHtml(), st.draft.id ? 'event' : 'add') },
-    event: { tab: 'calendar', draw: () => withMenu(kindOf(evById(st.occ?.id)?.data.kind).label, 'calendar', eventHtml(), st.moving ? null : st.eventBack || 'calendar') },
+    event: { tab: 'calendar', draw: () => withMenu(kindOf(evById(st.occ?.id)?.data.kind).label, 'calendar', eventHtml(), st.movingKey ? null : st.eventBack || 'calendar') },
   },
   // Its other taps: true when one was handled.
   act: calendarAction,

@@ -312,7 +312,7 @@ export async function contactViewAct(act, ds, io) {
     case 'famFold': { const o = s.famsOpen || []; s.famsOpen = o.includes(ds.id) ? o.filter((x) => x !== ds.id) : [...o, ds.id]; return io.render(); }
     case 'famOpen': s.famId = ds.id; return io.go('family');
     case 'famNew': s.famDraft = { id: null, name: '', members: [], note: '', newOne: null, back: 'families' }; s.famMsg = ''; return io.go('familyEdit');
-    case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; s.famMsg = ''; return io.go('familyEdit'); }
+    case 'famChange': { const f = familyByK(io, s.famId); if (!f) return; s.famDraft = { id: f.id, name: f.data.name, members: [...(f.data.members || [])], note: f.data.note || '', newOne: null, back: 'family' }; io.started?.(s.famDraft); s.famMsg = ''; return io.go('familyEdit'); }
     // Make a family (People P2): the first one ticked ticks everyone with their last name too.
     case 'famPick': { const d = s.famDraft; d.members = d.members.includes(ds.id) ? d.members.filter((m) => m !== ds.id) : d.id ? [...d.members, ds.id] : fam.tickSameLast(d.members, ds.id, io.people(), io.families(), d.id); return io.render(); }
     case 'famNewOne': s.famDraft.newOne = { first: '', last: '', relation: '', kidAdult: '' }; io.render(); return globalThis.document?.querySelector('[data-famf="newFirst"]')?.focus();
@@ -328,7 +328,7 @@ export async function contactViewAct(act, ds, io) {
     case 'famSave': {
       const d = s.famDraft, { data, error } = fam.cleanFamily(d, io.people());
       if (error) { s.famMsg = error; return io.render(); }
-      const id = await io.saveFamily(d.id, data);
+      const id = await io.saveFamily(d.id, data, d);
       for (const o of fam.takeOutOfOthers(io.families(), id, data.members)) await io.saveFamily(o.id, o.data);
       s.famDraft = null; s.famMsg = ''; s.famId = id;
       io.toast(d.id ? 'Saved.' : `Made ${data.name}.`); return io.go('family');

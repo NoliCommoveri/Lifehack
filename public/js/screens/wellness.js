@@ -31,8 +31,9 @@ export const hvIo = {
     st.healthSetup = { ...(st.healthSetup || { range: null, alert: null, allergies: '' }), ...patch };
     await store.put('health', st.healthSetup, { id: HEALTH_ID });
   },
-  async save(table, id, data) {
-    id = await store.put(table, data, { ...(id ? { id } : {}), date: data.date });
+  started: (x, id = x?.id) => store.startFrom(x, id), // a form opened on a record: its save starts from this version
+  async save(table, id, data, from) {
+    id = await store.put(table, data, { ...(id ? { id, from } : {}), date: data.date });
     st[KEY[table]] = [...(st[KEY[table]] || []).filter((r) => r.id !== id), { id, ...data }];
     return id;
   },

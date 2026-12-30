@@ -31,6 +31,7 @@ import { budgetCatBy, budgetCatHtml, budgetCatOpen, budgetCatSave, budgetCatTitl
 const TITHE_SETUP_ID = 'tithe-setup';
 const planId = (year) => 'holy-plan-' + year;
 export async function loadTithes() {
+  if (budYear) await budIo.save(); // a budget amount she just typed isn't saved yet: it goes first
   st.titheSetup = (await store.get(TITHE_SETUP_ID))?.data || null;
   st.plans = {};
   for (const r of await store.all('holy_plan')) st.plans[r.data.year] = r.data;

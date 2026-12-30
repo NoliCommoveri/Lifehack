@@ -34,7 +34,7 @@ export async function loadHealth() {
   st.procs = await store.all('procedures');
   st.labs = await store.all('labs');
 }
-const saveHealthSetup = () => store.put('health', st.healthSetup, { id: HEALTH_ID });
+const saveHealthSetup = (from) => store.put('health', st.healthSetup, { id: HEALTH_ID, from });
 const medById = (id) => st.meds.find((m) => m.id === id);
 export const contactName = (id) => (id && contactById(id)?.data.name) || '';
 export function healthHtml() {
@@ -188,7 +188,9 @@ export function medPrintHtml() {
 }
 function medDraftOf(r) {
   const m = r ? r.data : meds.emptyMed(), lf = meds.lastFill(m);
-  return { ...m, id: r?.id || null, lastDate: lf?.date || today(), lastQty: lf?.qty ?? null };
+  // lastWas and supplyWas: as the form opened, so saving a note never touches her fills.
+  const lastDate = lf?.date || today();
+  return store.startFrom({ ...m, id: r?.id || null, lastDate, lastWas: lf?.date || '', dateWas: lastDate, supplyWas: m.supply }, r?.id);
 }
 export async function healthAction(act, b) {
   const d = b.dataset;
@@ -232,13 +234,14 @@ export async function healthAction(act, b) {
     case 'healthSetupOpen': {
       const h = st.healthSetup;
       st.gdraft = { lo: h.range?.lo ?? '', hi: h.range?.hi ?? '', alo: h.alert?.lo ?? '', ahi: h.alert?.hi ?? '', allergies: h.allergies || '' };
+      store.startFrom(st.gdraft, HEALTH_ID);
       set({ screen: 'healthSetup', msg: '' }); return true;
     }
     case 'healthSetupSave': {
       const g = st.gdraft, r = sugar.cleanRange(g.lo, g.hi), a = sugar.cleanRange(g.alo, g.ahi);
       if (r.error || a.error) { set({ msg: r.error ? 'Your range: ' + r.error : 'Alert numbers: ' + a.error }); return true; }
       st.healthSetup = { ...st.healthSetup, range: r.range, alert: a.range, allergies: String(g.allergies || '').trim().slice(0, 200) };
-      await saveHealthSetup(); toast('Saved.');
+      await saveHealthSetup(g); toast('Saved.');
       set({ screen: 'health', msg: '' }); return true;
     }
     case 'medNew': st.mdraft = medDraftOf(null); set({ screen: 'medEdit', msg: '' }); return true;
@@ -249,15 +252,10 @@ export async function healthAction(act, b) {
     case 'medRemind': st.mdraft.remindDays = d.v === '' ? null : Number(d.v); render(); return true;
     case 'medSave': {
       const m = st.mdraft, prev = m.id ? medById(m.id)?.data : null;
-      let fills = prev ? [...prev.fills] : [];
-      // "Last filled" is the newest fill: a later day adds one, the same or an earlier day corrects it.
-      if (m.lastDate) {
-        const last = fills[fills.length - 1], fill = { date: m.lastDate, qty: Number(m.supply) };
-        if (!last || m.lastDate > last.date) fills.push(fill); else fills[fills.length - 1] = fill;
-      }
+      const fills = meds.fillsFrom(prev?.fills, { date: m.lastDate, supply: m.supply, lastWas: m.lastWas, dateWas: m.dateWas, supplyWas: m.supplyWas });
       const { med, error } = meds.cleanMed({ ...m, fills });
       if (error) { set({ msg: error }); return true; }
-      const id = await store.put('meds', med, m.id ? { id: m.id } : {});
+      const id = await store.put('meds', med, m.id ? { id: m.id, from: m } : {});
       const i = st.meds.findIndex((x) => x.id === id);
       if (i >= 0) st.meds[i] = { ...st.meds[i], data: med }; else st.meds.push({ id, table: 'meds', data: med });
       st.mdraft = null; remindersChanged(); toast(`${med.name} saved.`);
@@ -579,11 +577,11 @@ async function historyAction(act, b) {
     case 'vFilter': st.vFilter = JSON.parse(d.v); render(); return true;
     case 'newDoctor': st.cdraft = { ...contacts.emptyContact('doctor'), id: null }; st.cReturn = 'health'; set({ screen: 'contactEdit', msg: '' }); return true;
     case 'procNew': st.proc = { id: null, what: '', who: '', where: '', year: '', month: '', notes: '' }; set({ screen: 'procEdit', msg: '' }); return true;
-    case 'procOpen': { const r = st.procs.find((x) => x.id === d.id); if (!r) return true; if (!canEdit()) return true; st.proc = { id: r.id, where: '', ...r.data, year: (r.data.when || '').slice(0, 4), month: (r.data.when || '').slice(5, 7) }; set({ screen: 'procEdit', msg: '' }); return true; }
+    case 'procOpen': { const r = st.procs.find((x) => x.id === d.id); if (!r) return true; if (!canEdit()) return true; st.proc = { id: r.id, where: '', ...r.data, year: (r.data.when || '').slice(0, 4), month: (r.data.when || '').slice(5, 7) }; store.startFrom(st.proc, r.id); set({ screen: 'procEdit', msg: '' }); return true; }
     case 'procSave': {
       const { procedure, error } = visits.cleanProcedure(st.proc);
       if (error) { set({ msg: error }); return true; }
-      const id = await store.put('procedures', procedure, st.proc.id ? { id: st.proc.id } : {});
+      const id = await store.put('procedures', procedure, st.proc.id ? { id: st.proc.id, from: st.proc } : {});
       st.procs = [...st.procs.filter((r) => r.id !== id), { id, table: 'procedures', data: procedure }];
       st.proc = null; st.htab = 'history'; set({ screen: 'health', msg: '' }); toast('Saved.'); return true;
     }
@@ -637,6 +635,7 @@ async function historyAction(act, b) {
       const r = labById(d.id);
       if (!r?.data.file) return true;
       st.lab = newLabDraft({ how: 'read', date: r.data.date, orderedBy: r.data.orderedBy, title: r.data.title, file: r.data.file, replaces: r.id, kept: r.data.file.id });
+      store.startFrom(st.lab, r.id);
       set({ screen: 'labAdd', msg: '' });
       const bytes = await store.getFile(r.data.file.id, API_URL, await store.getMeta('token'));
       if (!bytes) { st.lab.read = []; set({ msg: "This report hasn't reached this phone yet. Try again on Wi-Fi." }); return true; }
@@ -655,7 +654,7 @@ async function historyAction(act, b) {
       }
       const { report, error } = labs.cleanReport({ date: x.date, orderedBy: x.orderedBy, title: x.title, results, file: x.file }, today());
       if (error) { set({ msg: error }); return true; }
-      const id = await store.put('labs', report, x.replaces ? { id: x.replaces, date: report.date } : { date: report.date });
+      const id = await store.put('labs', report, x.replaces ? { id: x.replaces, date: report.date, from: x } : { date: report.date });
       const gone = labs.fileToRemoveOnSave(x); // the kept report's old file, now replaced
       if (gone) await store.removeFile(gone);
       st.labs = [...st.labs.filter((r) => r.id !== id), { id, table: 'labs', date: report.date, data: report }];

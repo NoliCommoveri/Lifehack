@@ -1,5 +1,8 @@
 // A tiny in-memory stand-in for Dexie (IndexedDB), with only what core/store.js uses, so the
 // phone's real sync code runs in tests. Each `new FakeDexie()` is its own phone.
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const inside = new AsyncLocalStorage();
 function table(primary) {
   const rows = new Map();
   const copy = (r) => (r ? structuredClone(r) : r);
@@ -31,7 +34,15 @@ export class FakeDexie {
       return this;
     } };
   }
-  async transaction(_mode, ...args) { return args[args.length - 1](); }
+  // One at a time, and a transaction inside another joins it, as in a real database.
+  transaction(_mode, ...args) {
+    const fn = args[args.length - 1];
+    if (inside.getStore() === this) return Promise.resolve().then(fn);
+    const run = () => inside.run(this, fn);
+    const out = (this.last || Promise.resolve()).then(run, run);
+    this.last = out.catch(() => {});
+    return out;
+  }
 }
 
 // Loads a fresh copy of store.js as one phone (its own database and session).

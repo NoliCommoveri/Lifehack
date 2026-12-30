@@ -1075,11 +1075,11 @@ export async function studyAct(act, d, io) {
       if (d.k === 'own') { const nx = d.b ? { book: d.b, ch: Number(d.c) } : bible.nextChapter(sd.studied(io.entries(), io.marks())); s.sForm.passages = [{ book: nx.book, chapters: [nx.ch] }]; } s.sMsg = ''; io.go('studyEdit'); return true;
     case 'sOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
-      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible', batch: s.screen === 'studyBatch' && !!s.batch }; s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
+      s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible', batch: s.screen === 'studyBatch' && !!s.batch }; io.started?.(s.sForm); s.sMsg = ''; v.ask = null; io.go('studyEdit'); return true;
     }
     // I watched it (Next up, or a planned entry's form): Check it and save, When? on today.
     case 'sWatch': case 'sCheck': {
-      if (act === 'sWatch') { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; }
+      if (act === 'sWatch') { const e = io.entries().find((x) => x.id === d.id); if (!e) return true; s.sForm = { ...formFromEntry(e), back: BACKS.includes(s.screen) ? s.screen : 'bible' }; io.started?.(s.sForm); }
       Object.assign(s.sForm, { status: 'done', done: io.today() }); s.sForm.ui.check = true; s.sMsg = ''; io.go('studyEdit'); return true;
     }
     case 'sStatus': f.status = ['planned', 'started'].includes(d.v) ? d.v : 'done'; f.ui.endAsk = null; if (f.status === 'done' && !f.done) f.done = io.today(); if (f.status === 'started') startForm(f, io.today()); io.render(); return true;
@@ -1090,7 +1090,7 @@ export async function studyAct(act, d, io) {
       const was = e.data, { order, ...rest } = was, data = { ...rest, status: 'started', done: null, at: Date.now() };
       if (!data.len && fiLenOf(data.fi)) data.len = fiLenOf(data.fi);
       await io.save('study', e.id, data);
-      if (s.screen === 'studyEdit' && s.sForm?.id === e.id) s.sForm = { ...formFromEntry({ id: e.id, data }), back: s.sForm.back };
+      if (s.screen === 'studyEdit' && s.sForm?.id === e.id) { s.sForm = { ...formFromEntry({ id: e.id, data }), back: s.sForm.back }; io.started?.(s.sForm); }
       io.render();
       io.undo(`Started: ${sd.entryTitle(data)}.`, async () => { await io.save('study', e.id, was); io.render(); });
       return true;
@@ -1178,7 +1178,7 @@ export async function studyAct(act, d, io) {
     case 'rvOpen': {
       const e = io.entries().find((x) => x.id === d.id); if (!e) return true;
       const r = d.r ? (io.reviews?.() || []).find((x) => x.id === d.r) : null;
-      s.rvp = null; s.rv = { id: e.id, rid: r?.id || null, screen: s.screen, ...sd.reviewForm(r, io.today()), msg: '' };
+      s.rvp = null; s.rv = { id: e.id, rid: r?.id || null, screen: s.screen, ...sd.reviewForm(r, io.today()), msg: '' }; io.started?.(s.rv, s.rv.rid);
       io.render(); globalThis.window?.scrollTo?.(0, 0); return true;
     }
     case 'rvClose': s.rv = null; s.rvp = null; io.render(); return true;
@@ -1189,7 +1189,7 @@ export async function studyAct(act, d, io) {
       const c = sd.cleanReview(w, e, io.today());
       if (c.msg) { w.msg = c.msg; io.render(); return true; }
       const was = w.rid ? (io.reviews?.() || []).find((x) => x.id === w.rid)?.data : null;
-      const id = await io.save('studyReview', w.rid, c.data);
+      const id = await io.save('studyReview', w.rid, c.data, w);
       s.rv = null; io.render();
       io.undo(`Saved ${sd.minsText(c.data.mins)} of review.`, async () => { if (was) await io.save('studyReview', id, was); else await io.remove('studyReview', id); io.render(); });
       return true;
@@ -1277,7 +1277,7 @@ export async function studyAct(act, d, io) {
       // A new independent study with no topic or note joins that day's taps (one entry a day).
       if (!before && data.kind === 'own' && !data.topic && !data.note) ({ id, data } = sd.joinDay(io.entries(), data));
       const existed = id ? io.entries().find((x) => x.id === id)?.data : null;
-      id = await io.save('study', id, data);
+      id = await io.save('study', id, data, f);
       const back = f.back || 'bible', was = before || existed;
       // Add several: remembered in the sitting (before the page is drawn), a short note, no Undo.
       const inBatch = f.batch && s.batch;
@@ -1410,7 +1410,7 @@ export async function studyAct(act, d, io) {
     case 'spNew': s.sSpk = newSpeakerForm('', 'studySpeakers'); s.sMsg = ''; io.go('studySpeaker'); return true;
     case 'spOpen': {
       const sp = speakerById(cx(), d.id); if (!sp) return true;
-      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) };
+      s.sSpk = { ...speakerFormFrom(sp, io.st.screen === 'studyCong' ? 'studyCong' : 'studySpeakers'), mine: !!io.mySpeakers()[sp.id], shipped: sd.allSpeakers().some((x) => x.id === sp.id) }; io.started?.(s.sSpk);
       s.sMsg = ''; io.go('studySpeaker'); return true;
     }
     case 'spRole': {
@@ -1426,7 +1426,7 @@ export async function studyAct(act, d, io) {
       const role = (r) => (r === '\u0000' ? '' : clean(r));
       const data = { title: clean(a.title), first: sd.tidyName(a.first), last: sd.tidyName(a.last), congs: a.congs.map((c) => ({ id: c.id, role: role(c.role) })), role: a.congs.length ? '' : role(a.role), mine: true };
       const taken = new Set(cx().speakers.map((x) => x.id));
-      const id = await io.save('speakers', a.id || sd.newSpeakerId(data.first, data.last, taken), data);
+      const id = await io.save('speakers', a.id || sd.newSpeakerId(data.first, data.last, taken), data, a);
       s.sSpk = null; s.sMsg = '';
       if (a.back === 'studyEdit' && s.sForm) { s.sForm.speaker = sd.speakerRef({ id, ...data }); s.sForm.ui.spText = ''; if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length === 1) s.sForm.cong = sd.congRef(congById(cx(), data.congs[0].id)); else if (s.sForm.kind === 'sermon' && !s.sForm.cong && data.congs.length > 1) s.sForm.ui.askCong = true; }
       io.go(a.back || 'studySpeakers'); io.toast(`Saved ${sd.speakerName(data)}.`);
@@ -1443,7 +1443,7 @@ export async function studyAct(act, d, io) {
     case 'cgNew': s.sCong = newCongForm('', 'studySpeakers'); s.sMsg = ''; io.go('studyCong'); return true;
     case 'cgOpen': {
       const c = congById(cx(), d.id); if (!c) return true;
-      s.sCong = { id: c.id, mine: !!io.myCongs()[c.id] && !sd.allCongs().some((x) => x.id === c.id), city: c.city, state: c.state, country: c.country, back: 'studySpeakers' };
+      s.sCong = { id: c.id, mine: !!io.myCongs()[c.id] && !sd.allCongs().some((x) => x.id === c.id), city: c.city, state: c.state, country: c.country, back: 'studySpeakers' }; io.started?.(s.sCong);
       s.sMsg = ''; io.go('studyCong'); return true;
     }
     case 'cgSave': {
@@ -1452,7 +1452,7 @@ export async function studyAct(act, d, io) {
       if (!city && (!country || country === 'US')) { s.sMsg = 'Type the city or area.'; io.render(); return true; }
       if (country === 'US' && !c.state) { s.sMsg = 'Pick the state, or Outside the US.'; io.render(); return true; }
       const data = { city, state: c.state || '', country, mine: true };
-      const id = await io.save('congs', c.id || sd.newCongId(city, data.state, country, new Set(cx().congs.map((x) => x.id))), data);
+      const id = await io.save('congs', c.id || sd.newCongId(city, data.state, country, new Set(cx().congs.map((x) => x.id))), data, c);
       s.sCong = null; s.sMsg = '';
       if (c.back === 'studyEdit' && s.sForm) { s.sForm.cong = sd.congRef({ id, ...data }); s.sForm.ui.congText = ''; }
       if (c.back === 'studySpeaker' && s.sSpk) { s.sSpk.congs.push({ id, role: '' }); s.sSpk.ui.congText = ''; }

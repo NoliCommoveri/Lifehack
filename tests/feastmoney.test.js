@@ -209,8 +209,10 @@ test('the Feast budget page: the slider and boxes, a category by percentage or d
   reset(); globalThis.confirm = () => true;
   assert.equal(input({ budbox: 'total' }, '2,000'), true);
   T.budgetPicked({ target: { dataset: { budbox: 'total' } } });
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal((await storeM.get('holy-plan-' + y)).data.feast.total, 2000);
+  // The save starts by itself when she leaves the box: waited for, up to 5 seconds.
+  const savedTotal = async () => (await storeM.get('holy-plan-' + y))?.data.feast?.total;
+  for (const until = Date.now() + 5000; await savedTotal() !== 2000 && Date.now() < until;) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(await savedTotal(), 2000);
   await act('tCatOpen', { c: '' });
   st.tcat.name = 'Souvenirs';
   input({ budbox: 'pct' }, '10');

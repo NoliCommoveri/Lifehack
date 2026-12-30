@@ -18,12 +18,12 @@ import { addFile, sendFilesNow, shrinkPhoto } from './files.js';
 import { API_URL } from '../config.js';
 import * as account from '../core/account.js';
 import { BARCODES, canScanBarcodes, scanQr } from '../qr.js';
-import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanCamHtml, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvShowInHtml, cvTypeHtml } from './collview.js';
+import { cvBasicsHtml, cvBucketIcon, cvCopiesHtml, cvCopiesLine, cvCopiesTag, cvJump, cvListHtml, cvNewCopy, cvBucketKindHtml, cvIconName, cvImportHtml, cvImportTicked, cvCoversHtml, cvCoversButton, cvGiftAskHtml, cvGiftPickHtml, cvGiftRows, cvLentCardHtml, askTitle, cvNeedsCover, cvCoverAsk, cvCoverKind, cvDupHtml, cvDupOf, cvSnapButton, cvSnapHtml, cvSnapPool, cvSnapSlot, cvImportAll, cvImportMode, cvImportDoneWords, cvLentHtml, cvLentTag, cvWhoHtml, cvWhoList, cvGivenLentCard, cvGivenLentPage, GL_TITLE, cvLentText, cvMoreHtml, cvNameExample, cvNameLabel, cvPhotoSlots, cvPrintLines, cvRowLine, cvScanCamHtml, cvScanFindHtml, cvScanFoundHtml, cvScanOutHtml, cvShowInHtml, cvTypeHtml } from './collview.js';
 
 export async function loadCollection() {
   st.cItems = await store.all('collection');
   st.cTags = await store.all('collection_tags');
-  st.cBuckets = await store.all('collection_buckets');
+  st.cBuckets = await store.allWith('collection_buckets', 'name');
 }
 const items = () => st.cItems || [];
 const tags = () => st.cTags || [];
@@ -52,8 +52,8 @@ const bucket = () => buckets().find((b) => b.id === st.cBucketId) || null;
 const whenLine = (d, kit) => [d.wish ? 'On your Wish list' : `Bought ${day(d.bought)}`, kit && /^\d{4}-/.test(d.done || '') ? `Completed ${day(d.done)}` : '', d.from].filter(Boolean).join(' · ');
 // "Given to Cousin Beth 12/25" (the year only when it isn't this year).
 export const givenText = (g) => { const [y, m, dd] = String(g.on || '').split('-'); return `Given${g.to ? ` to ${tagLabel(g.to)}` : ''}${y ? ` ${m}/${dd}${y === today().slice(0, 4) ? '' : '/' + y}` : ''}`; };
-const saveRec = async (table, list, id, data) => {
-  const rid = await store.put(table, data, id ? { id } : {});
+const saveRec = async (table, list, id, data, from = null) => {
+  const rid = await store.put(table, data, id ? { id, from } : {});
   return [...list.filter((r) => r.id !== rid), { id: rid, table, data }];
 };
 
@@ -200,10 +200,7 @@ export function itemHtml() {
     ${st.cMore ? `<section class="card stack"><p class="label" style="margin:0">For (optional)</p><div class="chips"><button class="chip" data-act="cFor" data-v="" aria-pressed="${!d.forWho}">No one</button>${live.filter((t) => t.data.kind === 'person').map((t) => `<button class="chip" data-act="cFor" data-v="${esc(t.id)}" aria-pressed="${d.forWho === t.id}">${esc(c.tagName(t, contacts()))}</button>`).join('')}</div>
       <label class="stack"><span class="label">Price (optional)</span><input class="input" data-itf="price" inputmode="decimal" value="${esc(d.price ?? '')}" placeholder="For example 24.99"></label>
       <label class="stack"><span class="label">Note (optional)</span><textarea class="input" data-itf="note" rows="2" maxlength="500">${esc(d.note)}</textarea></label></section>` : ''}
-    ${dup?.wish && !wish ? `<section class="card note stack"><strong>${esc(dup.name)} is on your Wish list. Did you find it?</strong>
-      <div class="row"><button class="btn" data-act="cBought" data-id="${esc(dup.id)}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`
-    : dup ? `<section class="card note stack"><strong>${esc(dup.name)} is ${dup.wish ? 'already on your Wish list' : `already in your collection (bought ${esc(day(dup.bought))})`}. Add another anyway?</strong>
-      <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${esc(dup.id)}" data-back="collItem">See photos</button></div></section>` : ''}
+    ${cvDupHtml(dup, wish, day)}
     ${st.msg ? `<p class="bad" role="alert">${esc(st.msg)}</p>` : ''}
     <button class="btn main" data-act="cSave" ${st.busy ? 'disabled' : ''}>Save</button>
     ${d.id ? '<button class="btn2" data-act="cDelete">Delete</button>' : ''}
@@ -349,6 +346,12 @@ async function lookupItem(code) {
     return { ok: true, found: !!r.found, looked: r.found ? { ...r.item, type: r.kind === 'other' ? '' : r.kind } : null, cover: r.cover || '' };
   } catch (e) { return { ok: false, offline: e.code === 'offline', busy: e.code === 'busy' }; }
 }
+// What a looked-up title matches of hers (core/collection.js scanMatches). False: nothing.
+function setMatches(s) {
+  const m = c.scanMatches(items(), s.looked);
+  if (m.status) Object.assign(s, m);
+  return !!m.status;
+}
 // A scanned or typed code: already hers, or looked up.
 async function checkCode(raw) {
   st.cScanFind = '';
@@ -366,9 +369,8 @@ async function checkCode(raw) {
     if (!p.ok) { s.status = 'toy'; s.why = p.offline ? 'offline' : p.busy ? 'busy' : 'down'; return render(); }
     if (!p.found) { s.status = 'toy'; return render(); }
     s.looked = p.looked; s.cover = p.cover;
+    if (setMatches(s)) return render();
     if (!p.looked.type) { s.status = 'toy'; s.why = 'other'; return render(); }
-    const same = c.sameLooked(items(), p.looked);
-    if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = c.withoutCode(s.have); return render(); }
     s.status = 'found'; return render();
   }
   const r = await lookup(code.isbn);
@@ -376,8 +378,7 @@ async function checkCode(raw) {
   if (!r.ok) { s.status = 'offline'; s.down = !r.offline; return render(); }
   if (!r.found) { s.status = 'none'; return render(); }
   s.book = r.book; s.cover = r.cover; s.looked = { ...r.book, type: 'book' };
-  const same = c.alreadyHave(items(), { name: r.book.title, author: r.book.author }).filter((x) => x.why === 'title').map((x) => x.item);
-  if (same.length) { s.status = same.some((i) => !i.data.wish) ? 'have' : 'wish'; s.have = s.status === 'have' ? same.filter((i) => !i.data.wish) : same; s.noCode = c.sameBookNoCode(s.have, r.book); return render(); }
+  if (setMatches(s)) return render();
   s.status = 'book'; render();
 }
 // A looked-up book, movie or game into a draft: its title, every field still empty, and the cover as its photo.
@@ -482,6 +483,8 @@ async function addTag(name, ref) {
   st.cTagText = ''; st.cTagNew = null;
   return id;
 }
+// Of these photos, the ones none of her items use.
+const unused = (ids) => { const used = new Set(items().flatMap((r) => photos.filesOf('collection', r.data))); return ids.filter((f) => !used.has(f)); };
 // Files added to a draft and not saved: removed when she cancels.
 async function dropUnsaved(d) {
   const saved = new Set(photos.filesOf('collection', items().find((r) => r.id === d.id)?.data));
@@ -517,6 +520,7 @@ export async function collAction(act, b) {
       const r = items().find((x) => x.id === d.id);
       if (!r) return true;
       st.cDraft = { ...structuredClone(r.data), id: r.id, price: r.data.price ?? '', back: d.back || 'coll', added: [] };
+      store.startFrom(st.cDraft, r.id);
       if (c.itemType(r.data) === 'game') Object.assign(st.cDraft, c.videoGame(r.data) || {});
       st.cDup = null; st.cMore = c.itemType(r.data) === 'toy' || !!(r.data.forWho || r.data.price != null || r.data.note); st.cDetails = false; st.cTagNew = null;
       set({ screen: 'collItem', msg: '' });
@@ -740,7 +744,7 @@ export async function collAction(act, b) {
       const x = { ...c.emptyItem(today(), s.code.isbn && bookTag ? [bookTag.id] : []), id: null, back: 'coll', added: [], type: s.code.isbn ? 'book' : '' };
       if (s.code.isbn) {
         x.isbn = s.code.isbn;
-        if (s.status === 'book') await applyFound(x, s.looked, s.cover);
+        if (s.looked) await applyFound(x, s.looked, s.cover);
         else if (s.status === 'offline') { x.name = c.pendingName(s.code.isbn); x.lookup = 'pending'; }
       } else {
         x.barcode = s.code.barcode;
@@ -756,9 +760,12 @@ export async function collAction(act, b) {
       // Whatever the lookup found fills only what's still empty on it (Jen, Dec 2).
       const was = r.data, data = c.applyLooked({ ...was, isbn: s.code.isbn || was.isbn, barcode: s.code.barcode || was.barcode }, s.looked ? { ...s.looked, title: '' } : null);
       st.cItems = await saveRec('collection', items(), r.id, data);
+      const before = { status: s.status, have: s.have, noCode: s.noCode };
       s.noCode = (s.noCode || []).filter((y) => y.id !== r.id); st.cScanFind = '';
+      // She says a possible match is the same one: it's hers.
+      if (s.status === 'maybe') Object.assign(s, { status: data.wish ? 'wish' : 'have', have: items().filter((y) => y.id === r.id), noCode: [] });
       render();
-      offerUndo(`Saved the barcode on ${data.name}.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); });
+      offerUndo(`Saved the barcode on ${data.name}.`, async () => { await store.put('collection', was, { id: r.id }); st.cItems = items().map((y) => (y.id === r.id ? { ...y, data: was } : y)); Object.assign(s, before); });
       return true;
     }
     case 'cGift': {
@@ -812,19 +819,21 @@ export async function collAction(act, b) {
       keepItem();
       const x = st.cDraft, { data, error } = c.cleanCollItem(x, today());
       if (error) { set({ msg: error }); return true; }
-      const dup = c.alreadyHave(items(), data, x.id)[0];
-      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = { id: dup.item.id, name: dup.item.data.name, bought: dup.item.data.bought, wish: !!dup.item.data.wish }; set({ msg: '' }); return true; }
+      const dup = cvDupOf(c.dupOf(items(), data, x.id), data);
+      if (dup && !d.anyway && !x.id && !x.copy) { st.cDup = dup; set({ msg: '' }); return true; }
       const was = x.id ? items().find((r) => r.id === x.id) : null;
-      st.cItems = await saveRec('collection', items(), x.id, data);
+      st.cItems = await saveRec('collection', items(), x.id, data, x);
       const id = x.id || st.cItems[st.cItems.length - 1].id;
-      // A photo the item no longer uses (replaced) is removed.
-      if (was) for (const f of photos.droppedFiles('collection', was.data, data)) await store.removeFile(f).catch(() => {});
+      // A photo the item no longer uses (replaced) stays until the Undo is gone, so Undo brings it
+      // back; then it's removed. Undo removes the new one instead. Never one another item uses.
+      const old = unused(was ? photos.droppedFiles('collection', was.data, data) : []);
       st.cDup = null; st.cDraft = null;
       set({ screen: x.back || 'coll', msg: '' });
       offerUndo(`Saved ${data.name}.`, async () => {
         if (was) { await store.put('collection', was.data, { id }); st.cItems = items().map((r) => (r.id === id ? was : r)); }
         else { await store.remove(id); st.cItems = items().filter((r) => r.id !== id); }
-      });
+        for (const f of unused(photos.filesOf('collection', data))) await store.removeFile(f).catch(() => {});
+      }, { files: old });
       sendFilesNow(await store.getMeta('token'));
       return true;
     }
@@ -839,7 +848,7 @@ export async function collAction(act, b) {
       return true;
     }
     case 'cBucketNew': st.cbDraft = { id: null, name: '', kind: 'plain', tags: [], notDoneOnly: false, color: c.COLORS[buckets().length % c.COLORS.length], order: buckets().length }; st.cTagNew = null; set({ screen: 'collBucketEdit', msg: '' }); return true;
-    case 'cBucketEdit': { const bk = bucket(); if (!bk) return true; st.cbDraft = { id: bk.id, ...structuredClone(bk.data) }; st.cTagNew = null; set({ screen: 'collBucketEdit', msg: '' }); return true; }
+    case 'cBucketEdit': { const bk = bucket(); if (!bk) return true; st.cbDraft = store.startFrom({ id: bk.id, ...structuredClone(bk.data) }, bk.id); st.cTagNew = null; set({ screen: 'collBucketEdit', msg: '' }); return true; }
     case 'cbKind': keepBucket(); st.cbDraft.kind = d.v; render(); return true;
     case 'cbNotDone': keepBucket(); st.cbDraft.notDoneOnly = !st.cbDraft.notDoneOnly; render(); return true;
     case 'cbHideGiven': keepBucket(); st.cbDraft.hideGiven = !st.cbDraft.hideGiven; render(); return true;
@@ -858,7 +867,7 @@ export async function collAction(act, b) {
       keepBucket();
       const x = st.cbDraft, { data, error } = c.cleanBucket(x, buckets().filter((y) => y.id !== x.id));
       if (error) { set({ msg: error }); return true; }
-      st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, data);
+      st.cBuckets = await saveRec('collection_buckets', buckets(), x.id, data, x);
       st.cBucketId = x.id || st.cBuckets[st.cBuckets.length - 1].id;
       st.cbDraft = null; st.cbSearch = ''; toast(`Saved ${data.name}.`); set({ screen: 'collBucket', msg: '' }); return true;
     }
@@ -888,7 +897,7 @@ export async function collAction(act, b) {
       await store.remove(t.id); st.cTags = tags().filter((x) => x.id !== d.id); st.cTagOpen = null;
       if (out.empty.length) {
         st.cBucketId = out.empty[0]; const bk = bucket();
-        st.cbDraft = { id: bk.id, ...structuredClone(bk.data) };
+        st.cbDraft = store.startFrom({ id: bk.id, ...structuredClone(bk.data) }, bk.id);
         set({ screen: 'collBucketEdit', msg: `${bk.data.name} has no tags now. Pick one for it.` }); return true;
       }
       toast(`Deleted the ${n} tag.`); render(); return true;

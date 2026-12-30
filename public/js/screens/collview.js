@@ -148,10 +148,11 @@ export function cvImportHtml(imp, canAdd) {
   const box = (r) => !r.have || changes(r).length > 0;
   const tag = (r) => {
     if (r.have) return changes(r).length ? `<span class="ctag">You have this · ${mode === 'replace' ? 'changes' : 'adds'} ${escV(ccol.changeWords(r.data, changes(r)))}</span>` : '<span class="ctag given">You have this</span>';
-    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>' : '';
+    return r.wish ? '<span class="ctag todo">On your Wish list</span>' : r.copy ? '<span class="ctag">Another copy</span>'
+      : r.maybe ? `<span class="ctag todo">Possible match: ${escV([r.maybe.data.name, r.maybe.data.author].filter(Boolean).join(', '))}</span>` : '';
   };
   return `<main class="screen">
-    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
+    <p style="margin:0"><strong>${i.rows.length} in the list.</strong> ${i.rows.some((r) => r.have) ? 'The ones you already have are marked.' : 'None of them are in your collection yet.'}${i.rows.some((r) => r.copy) ? ' Another copy (like a DVD and a Blu-ray of the same movie) is kept as a copy.' : ''}${i.rows.some((r) => r.wish) ? ' The ones on your Wish list are marked, and Add moves them into your collection, bought today.' : ''}${i.rows.some((r) => r.maybe) ? ' Tick a possible match only if it’s a different one.' : ''}${i.skipped ? ` ${i.skipped} had no title and were left out.` : ''}</p>
     ${canUpdate ? `<section class="card stack"><p class="label" style="margin:0">The ones you already have</p><div class="chips"><button class="chip" data-act="cImportMode" data-v="fill" aria-pressed="${mode === 'fill'}">Fill in what's missing</button><button class="chip" data-act="cImportMode" data-v="replace" aria-pressed="${mode === 'replace'}">Replace with the list's details</button></div>
       <span class="muted small">${mode === 'fill' ? 'Only empty details are filled in. Nothing you typed changes.' : 'Every detail in the list replaces yours. Your notes, names and tags stay.'} Untick any you want left as they are.</span></section>` : ''}
     <div class="row"><button class="btn2" data-act="cImportAll" data-v="1">Tick all</button><button class="btn2" data-act="cImportAll" data-v="">Untick all</button></div>
@@ -231,6 +232,21 @@ export function cvLookedCardHtml(l, coverSrc) {
 }
 const keepCodeV = (s, canEdit) => (s.noCode?.length && canEdit ? `<section class="card stack"><span>Save this barcode on it, so a scan finds it even with no signal?</span>${s.noCode.map((r) => `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">Save it on ${escV(r.data.name)}</button>`).join('')}</section>` : '');
 const SAVED_V = 'The barcode is saved, so next time a scan says you already bought it.';
+// Nothing says what it is, so nothing can say she doesn't have it (the Dec 29 review, C5).
+const NO_MATCH_V = '<strong>Barcode not found. Search by title.</strong>';
+// Saving something she may have already: dup is { id, name, bought, wish, why } (cvDupOf).
+// adding to the Wish list: `wish`. dayText(iso): a date in words.
+export const cvDupOf = (found, data) => (found ? { id: found.item.id, name: found.item.data.name, bought: found.item.data.bought, wish: !!found.item.data.wish, why: found.sure ? '' : ccol.whyMaybe({ ...found.item.data, wish: false }, data) || 'The name is the same.' } : null);
+export function cvDupHtml(dup, wish, dayText) {
+  if (!dup) return '';
+  if (dup.wish && !wish) {
+    return `<section class="card note stack"><strong>${escV(dup.name)} is on your Wish list. Did you find it?</strong>
+      <div class="row"><button class="btn" data-act="cBought" data-id="${escV(dup.id)}" data-done="1">Yes, I bought it</button><button class="btn2" data-act="cSave" data-anyway="1">Add another</button></div></section>`;
+  }
+  const where = dup.wish ? 'already on your Wish list' : `${dup.why ? '' : 'already '}in your collection (bought ${escV(dayText(dup.bought))})`;
+  return `<section class="card note stack"><strong>${dup.why ? 'Possible match: ' : ''}${escV(dup.name)} is ${where}. ${dup.why ? `${escV(dup.why)} Add this one anyway?` : 'Add another anyway?'}</strong>
+      <div class="row"><button class="btn" data-act="cSave" data-anyway="1">Add another</button><button class="btn2" data-act="cPhotos" data-id="${escV(dup.id)}" data-back="collItem">See photos</button></div></section>`;
+}
 export function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
   const card = cvLookedCardHtml(s.looked, coverSrc);
   const add = (label) => (canEdit ? `<button class="btn main" data-act="cScanAdd">${icon('plus', 24)} ${escV(label)}</button>` : '');
@@ -239,17 +255,18 @@ export function cvScanOutHtml(s, { haveHtml, canEdit, coverSrc }) {
     case 'looking': return '<section class="card"><p style="margin:0">Looking it up…</p></section>';
     case 'have': return `<section class="card stack chave"><h2 style="margin:0">You already bought it</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
     case 'wish': return `<section class="card stack chave"><h2 style="margin:0">It's on your Wish list</h2>${card}${haveHtml(s.have)}</section>${keepCodeV(s, canEdit)}`;
+    case 'maybe': return `<section class="card stack chave"><h2 style="margin:0">Possible match</h2><p style="margin:0">You may have this one already. Check before you buy it.</p>${card}${s.have.map((r) => `<div>${haveHtml([r])}<p class="muted small" style="margin:0 0 0.4rem">${escV(ccol.whyMaybe(r.data, { ...s.looked, name: s.looked.title }))}</p>${canEdit && s.noCode.some((x) => x.id === r.id) ? `<button class="btn2" data-act="cScanKeep" data-id="${escV(r.id)}">It’s the same one, save the barcode on it</button>` : ''}</div>`).join('')}</section>${add('Add it')}`;
     case 'book': case 'found': return `<section class="card stack">${card}<p style="margin:0"><strong>Not in your collection yet.</strong></p>${tmdb}</section>${add('Add it')}`;
-    case 'none': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> Neither book site knows this number, so type its name and take a photo.</p></section>${add('Add it')}`;
+    case 'none': return `<section class="card stack"><p style="margin:0">${NO_MATCH_V} Neither book site knows this number. If it isn’t one of yours, add it: type its name and take a photo.</p></section>${add('Add it')}`;
     case 'toy': {
       const why = s.why === 'other' && s.looked?.title ? `It looks like ${escV(s.looked.title)}. Check its name and take a photo.`
         : s.why === 'busy' ? 'The barcode site is busy today, so name it yourself and take a photo.'
           : s.why === 'offline' ? 'No signal, so it can’t be looked up now. Name it and take a photo.'
             : s.why === 'down' ? 'The barcode site didn’t answer, so name it yourself and take a photo.'
               : 'Name it and take a photo.';
-      return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${why} ${SAVED_V}</p></section>${add('Add it')}`;
+      return `<section class="card stack"><p style="margin:0">${s.why === 'other' ? '<strong>Not in your collection yet.</strong>' : NO_MATCH_V} ${why} ${SAVED_V}</p></section>${add('Add it')}`;
     }
-    case 'offline': return `<section class="card stack"><p style="margin:0"><strong>Not in your collection yet.</strong> ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
+    case 'offline': return `<section class="card stack"><p style="margin:0">${NO_MATCH_V} ${s.down ? "The book sites didn't answer" : 'No signal'}, so the title can't be looked up now. Save it by its number, and the title fills in later.</p></section>${add('Save it by its number')}`;
     default: return '';
   }
 }

@@ -433,7 +433,7 @@ export async function carAct(act, d, io) {
     case 'carOpen': s.carId = d.id; s.carAsk = s.carAsk?.car === d.id ? s.carAsk : null; io.go('car'); return true;
     case 'carNew': s.carForm = newCarForm('car'); s.carMsg = ''; io.go('carEdit'); return true;
     case 'carAbout': io.go('carAbout'); return true;
-    case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); s.carMsg = ''; io.go('carEdit'); return true; }
+    case 'carChange': { const r = carRec(); if (!r) return true; s.carForm = carFormFrom(r, 'carAbout'); io.started?.(s.carForm); s.carMsg = ''; io.go('carEdit'); return true; }
     case 'carMore': s.carForm.more = true; io.render(); return true;
     case 'carPaidOff': s.carForm.paidOff = !s.carForm.paidOff; io.render(); return true;
     case 'carPaid': s.carForm.paidWith = s.carForm.paidWith === d.v ? '' : d.v; io.render(); return true;
@@ -443,7 +443,7 @@ export async function carAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? carById(cx(), f.id) : null;
       if (was) { car.billIds = was.data.billIds; car.gone = was.data.gone; } // ticked on the Bills page; Sold or gone on About
-      const id = await io.save('cars', f.id, car);
+      const id = await io.save('cars', f.id, car, f);
       s.carId = id; s.carForm = null; s.carMsg = '';
       io.go(was ? 'carAbout' : 'car');
       if (was) io.undo(`Saved ${car.name}.`, async () => { await io.save('cars', id, was.data); io.render(); });
@@ -493,7 +493,7 @@ export async function carAct(act, d, io) {
       s.carId = r.id; s.svcForm = newSvcForm(r.id, io.today(), [], 'add'); s.carMsg = ''; io.go('carSvc'); return true;
     }
     case 'svcNew': s.carId = d.car || s.carId; s.svcForm = newSvcForm(d.car || s.carId, io.today(), [], s.screen === 'carHistory' ? 'carHistory' : 'car'); s.carMsg = ''; io.go('carSvc'); return true;
-    case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); s.carMsg = ''; io.go('carSvc'); return true; }
+    case 'svcOpen': { const r = io.services().find((x) => x.id === d.id); if (!r) return true; s.carId = r.data.car; s.svcForm = svcFormFrom(r, io, ['carHistory', 'carSpent'].includes(s.screen) ? s.screen : 'car'); io.started?.(s.svcForm); s.carMsg = ''; io.go('carSvc'); return true; }
     case 'svcWhat': { const f = s.svcForm; f.what = f.what.includes(d.v) ? f.what.filter((w) => w !== d.v) : [...f.what, d.v]; io.render(); return true; }
     case 'svcWhatAdd': { const f = s.svcForm, w = String(f.own || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (w && !f.what.includes(w)) f.what.push(w); f.own = ''; f.ownOpen = false; io.render(); return true; }
     case 'svcShop': { const f = s.svcForm; f.where = f.where?.contactId === d.id ? null : { contactId: d.id }; if (f.where) f.whereText = ''; io.render(); return true; }
@@ -520,7 +520,7 @@ export async function carAct(act, d, io) {
       // "Also add … to my contacts": a Business contact, and the service points at it.
       if (!f.where && typed && f.keepShop) service.where = { contactId: await io.addContact(typed.slice(0, 60)) };
       const was = f.id ? io.services().find((x) => x.id === f.id) : null;
-      const id = await io.save('car_service', f.id, service);
+      const id = await io.save('car_service', f.id, service, f);
       const car = carById(cx(), service.car);
       const putBack = await io.setExpense(id, cc.serviceExpense(id, service, car?.data.name || 'Car'));
       // A photo taken off or replaced: kept until the Undo is gone, then removed.
@@ -574,7 +574,7 @@ export async function carAct(act, d, io) {
       io.undo(`${r.data.what}: asks again ${mdy(to)}.`, async () => { await io.save('car_reminders', r.id, r.data); io.changed(); io.render(); });
       return true;
     }
-    case 'remChange': { const r = io.reminders().find((x) => x.id === d.id); if (!r) return true; s.remForm = { ...cc.emptyReminder(r.data.car, io.today()), ...r.data, id: r.id, own: '', back: 'carRem' }; s.carMsg = ''; io.go('carRemEdit'); return true; }
+    case 'remChange': { const r = io.reminders().find((x) => x.id === d.id); if (!r) return true; s.remForm = { ...cc.emptyReminder(r.data.car, io.today()), ...r.data, id: r.id, own: '', back: 'carRem' }; io.started?.(s.remForm); s.carMsg = ''; io.go('carRemEdit'); return true; }
     case 'remStop': {
       const r = io.reminders().find((x) => x.id === d.id); if (!r) return true;
       await io.save('car_reminders', r.id, { ...r.data, stopped: true });
@@ -593,7 +593,7 @@ export async function carAct(act, d, io) {
       if (error) return msg(error);
       const was = f.id ? io.reminders().find((x) => x.id === f.id) : null;
       if (was) reminder.snoozedTo = was.data.snoozedTo && was.data.from === reminder.from && was.data.months === reminder.months ? was.data.snoozedTo : '';
-      const id = await io.save('car_reminders', f.id, reminder);
+      const id = await io.save('car_reminders', f.id, reminder, f);
       s.remForm = null; s.carMsg = ''; s.remId = id;
       io.changed(); io.go(was ? 'carRem' : 'car');
       const due = mdy(cc.dueOn(reminder, io.services()));

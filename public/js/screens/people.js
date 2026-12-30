@@ -78,7 +78,7 @@ async function peopleAction(act, b) {
   switch (act) {
     case 'personOpen': openPerson(d.id, st.screen === 'person' ? st.personBack : st.screen === 'allPeople' ? 'allPeople' : st.screen); return true;
     case 'personNew': st.pdraft = pv.personDraftPv(null, 'allPeople'); st.pmsg = ''; set({ screen: 'personEdit' }); return true;
-    case 'personChange': st.pdraft = pv.personDraftPv(personR(st.personId), 'person'); st.pmsg = ''; set({ screen: 'personEdit' }); return true;
+    case 'personChange': st.pdraft = store.startFrom(pv.personDraftPv(personR(st.personId), 'person'), st.personId); st.pmsg = ''; set({ screen: 'personEdit' }); return true;
     case 'pKidAdult': { const x = st.pdraft; x.kidAdult = x.kidAdult === d.v ? '' : d.v; render(); return true; }
     case 'personCancel': { const back = st.pdraft?.back || 'allPeople'; st.pdraft = null; set({ screen: back }); return true; }
     // "Is this someone already here?": their page, and nothing new is made.
@@ -89,7 +89,7 @@ async function peopleAction(act, b) {
       if (error) { st.pmsg = error; render(); return true; }
       const was = x.id ? personR(x.id) : null, id = x.id || store.newRecordId();
       // Their name is kept here only, so their contact and their birthday show it too (Jen, Dec 4).
-      await putPerson(id, { ...(was?.data || {}), ...person, contactId: was?.data.contactId || null });
+      await putPerson(id, { ...(was?.data || {}), ...person, contactId: was?.data.contactId || null }, x);
       st.pdraft = null; st.pmsg = '';
       toast(pv.personSavedPv(ppl.pName(person), !x.id));
       openPerson(id, x.id ? undefined : 'allPeople');
